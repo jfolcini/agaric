@@ -19,6 +19,8 @@
 //! `fs_path` coercion happen where rows are written, and the bytes never enter
 //! the doc.
 
+use loro::{ContainerID, ContainerTrait, ContainerType};
+
 use super::*;
 
 pub(super) const FIELD_FILENAME: &str = "filename";
@@ -171,6 +173,14 @@ impl LoroEngine {
             }
         }
         Ok(Some(entries))
+    }
+
+    /// Whether this doc has ever had `attachment_id` on `block_id`, in the block's
+    /// map as a purge hid it too.
+    pub(crate) fn knew_attachment(&self, block_id: &str, attachment_id: &str) -> bool {
+        let root = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
+        let map = ContainerID::new_mergeable(&root.id(), block_id, ContainerType::Map);
+        self.doc.has_container(&map) && self.doc.get_map(map).get(attachment_id).is_some()
     }
 
     /// The block whose map holds `attachment_id`, if any.

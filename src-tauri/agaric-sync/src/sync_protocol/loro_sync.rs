@@ -1530,7 +1530,7 @@ async fn project_pass_d(
 /// pull.
 pub(super) async fn defer_to_the_sweep(
     tx: &mut sqlx::SqliteConnection,
-    block_ids: &[&str],
+    block_ids: &[impl serde::Serialize],
 ) -> Result<(), AppError> {
     if block_ids.is_empty() {
         return Ok(());
@@ -3173,6 +3173,8 @@ async fn import_and_project_saving(
 
     let purged = (purged_blocks.as_slice(), tombstone_purged);
     project_pass_d(&mut tx, engine, purged, &had).await?;
+    // Back in this doc, short of what was removed while they were away.
+    defer_to_the_sweep(&mut tx, &replaced).await?;
 
     let written_on = left.iter().chain(tombstone_purged);
     let mut written =

@@ -21,12 +21,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{
-    RecordedWrite, record_unseen, record_what_the_moves_lacked, recorded_writes,
+    AS_SEEDED, RecordedWrite, record_unseen, record_what_the_moves_lacked, recorded_writes,
 };
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
 use agaric_engine::loro::engine::{BlockWrite, LoroEngine, UnseenWrites};
+use agaric_engine::loro::projection::reproject_page_aliases_from_engine;
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
@@ -72,7 +73,12 @@ pub(super) async fn record_unseen_writes(
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
-        let writes = recorded(space_id, block.came_at, &block.writes);
+        let came_at = if block.as_seeded {
+            AS_SEEDED
+        } else {
+            block.came_at
+        };
+        let writes = recorded(space_id, came_at, &block.writes);
         let entry = by_block.entry(&block.block_id).or_default();
         entry.0 |= edited;
         entry.1.extend(writes);
@@ -254,6 +260,7 @@ pub(super) async fn settle_what_moved(
     keep_what_was_put_elsewhere(registry, &mut deferred, &mut fates);
     let seeded = seed_placed_blocks(tx, engines, device_id, &deferred, &fates).await?;
     changed.extend(apply_writes(tx, engines, device_id, &deferred, &seeded).await?);
+    drop_what_no_longer_is(tx, engines, device_id, &deferred).await?;
     let mut known = HashSet::new();
     changed.retain(|block| known.insert(block.clone()));
     rederive_under(tx, &changed).await?;
@@ -297,7 +304,8 @@ async fn keep_places_to_come(
 ) -> Result<Vec<String>, AppError> {
     let mut kept = Vec::new();
     for block in held {
-        let mut writes = block.writes.iter().rev();
+        let by_user = |recorded: &&RecordedWrite| recorded.came_at != AS_SEEDED;
+        let mut writes = block.writes.iter().rev().filter(by_user);
         let Some(place) = writes.find(|recorded| {
             matches!(&recorded.write, BlockWrite::Place { parent, .. } if waiting.contains(parent))
         }) else {
@@ -441,14 +449,69 @@ async fn apply_writes(
     let (deleted, left) = write_in_place(tx, engines, device_id, &last, seeded).await?;
     changed.extend(deleted);
     groups.extend(left);
+    changed.extend(rank_rows(tx, registry, device_id, &groups).await?);
+    Ok(changed)
+}
+
+/// Write the positions of the blocks under each parent of `groups` as its doc
+/// has them. Returns those blocks.
+async fn rank_rows(
+    tx: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    groups: &BTreeSet<(SpaceId, String)>,
+) -> Result<Vec<BlockId>, AppError> {
+    let mut ranked = Vec::new();
     for (space_id, parent) in groups {
-        let order = registry.with_engine(&space_id, device_id, |engine| {
-            engine.children_ordered_block_ids(Some(&parent))
+        let order = registry.with_engine(space_id, device_id, |engine| {
+            engine.children_ordered_block_ids(Some(parent))
         })??;
         agaric_engine::loro::projection::reproject_dense_positions(tx, &order).await?;
-        changed.extend(order.iter().map(|id| BlockId::from_trusted(id)));
+        ranked.extend(order.iter().map(|id| BlockId::from_trusted(id)));
     }
-    Ok(changed)
+    Ok(ranked)
+}
+
+/// Take from the rows of `deferred` the files and aliases the doc a move
+/// brought each block to does not hold: removed before that move, in a doc the
+/// block has left. A file no doc has ever had stays: the boot backfill has not
+/// reached it.
+async fn drop_what_no_longer_is(
+    tx: &mut SqliteConnection,
+    (registry, _): EngineWrite<'_>,
+    device_id: &str,
+    deferred: &[Deferred],
+) -> Result<(), AppError> {
+    for block in deferred {
+        let id = block.id.as_str();
+        let [space_id] = &registry.spaces_containing(id)[..] else {
+            continue;
+        };
+        let held = registry.with_engine(space_id, device_id, |engine| {
+            let Some(_) = engine.moved_at(id) else {
+                return Ok::<_, AppError>(None);
+            };
+            let files = engine.read_attachments(id)?.unwrap_or_default();
+            let aliases = engine.read_page_aliases(id)?.unwrap_or_default();
+            Ok(Some((files, aliases)))
+        })??;
+        let Some((files, aliases)) = held else {
+            continue;
+        };
+        let shown = sqlx::query_scalar!("SELECT id FROM attachments WHERE block_id = ?", id)
+            .fetch_all(&mut *tx)
+            .await?;
+        for file in shown {
+            let held = files.iter().any(|held| held.attachment_id == file);
+            if !held && registry.knew_attachment(id, &file) {
+                sqlx::query!("DELETE FROM attachments WHERE id = ?", file)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+        }
+        reproject_page_aliases_from_engine(&mut *tx, id, &aliases).await?;
+    }
+    Ok(())
 }
 
 /// Write each block's `writes` in the doc named with it, and the rows they
@@ -489,10 +552,17 @@ async fn write_in_place(
         }
     }
     let mut changed = reproject_rows(tx, engines, device_id, written).await?;
+    if !across.is_empty() {
+        // One that goes is seeded there from its rows, in their order.
+        rank_rows(tx, registry, device_id, &groups).await?;
+    }
     for (id, parent, after) in &across {
         if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
             groups.extend(from);
-            groups.insert((to, (*parent).clone()));
+            let arrived = (to, (*parent).clone());
+            // The parent can be the next to go.
+            rank_rows(tx, registry, device_id, &BTreeSet::from([arrived.clone()])).await?;
+            groups.insert(arrived);
         }
     }
     // The new parent can be in the Trash, and one can have gone on with the
@@ -597,12 +667,12 @@ async fn writes_to_apply(
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
+        came_at,
         in_doc,
         write,
-        ..
     } in last
     {
-        if *in_doc {
+        if *in_doc || *came_at == AS_SEEDED {
             continue;
         }
         let applies = match write {

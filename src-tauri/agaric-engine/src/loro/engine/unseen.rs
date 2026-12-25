@@ -74,6 +74,11 @@ impl BlockWrite {
         }
     }
 
+    /// It is on the node, not in a map kept by block, which twins share.
+    pub fn is_on_the_node(&self) -> bool {
+        matches!(self, Self::Text(_) | Self::Deleted(_) | Self::Place { .. })
+    }
+
     /// Whether it put text, a tag or a file on the block.
     pub fn adds(&self) -> bool {
         matches!(
@@ -117,8 +122,10 @@ pub struct UnseenWrites {
     pub left: bool,
     /// See [`Unseen::came_at`].
     pub came_at: i64,
-    /// This device created the block, and the purge never saw that.
+    /// This device made the node, and the purge never saw that.
     pub created: bool,
+    /// `writes` is the place alone that this device's own move gave it.
+    pub as_seeded: bool,
     pub writes: Vec<BlockWrite>,
 }
 
@@ -507,22 +514,30 @@ impl LoroEngine {
                     .entry(from)
                     .or_insert_with(|| OwnWrites::since(self, space_id, from..until));
                 let created = node.peer == own && node.counter >= seen;
-                let mut writes = Vec::new();
+                let seeded = created && self.node_i64(node, FIELD_MOVED_AT).is_some();
+                let mut place = None;
                 if created {
-                    // Its rows have the rest.
                     let tree = reader.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
-                    writes.extend(self.own_place_in(&tree, node, (&reader.touched, seen)));
-                } else {
-                    writes.extend(reader.on(&block_id, node)?);
+                    place = self.own_place_in(&tree, node, (&reader.touched, seen));
                 }
+                // The rows of a block created here have the rest.
+                let writes = if created && !seeded {
+                    place.take().into_iter().collect()
+                } else {
+                    reader.on(&block_id, node)?
+                };
+                let of = |writes: Vec<BlockWrite>, as_seeded| UnseenWrites {
+                    block_id: block_id.clone(),
+                    left,
+                    came_at: self.came_at(node),
+                    created,
+                    as_seeded,
+                    writes,
+                };
+                let placed = writes.iter().any(|w| matches!(w, BlockWrite::Place { .. }));
+                unseen.extend(place.filter(|_| !placed).map(|place| of(vec![place], true)));
                 if created || !writes.is_empty() {
-                    unseen.push(UnseenWrites {
-                        block_id,
-                        left,
-                        came_at: self.came_at(node),
-                        created,
-                        writes,
-                    });
+                    unseen.push(of(writes, false));
                 }
             }
         }
@@ -1043,11 +1058,32 @@ impl LoroEngine {
         }
         let had = self.doc.frontiers_to_vv(&Frontiers::from_id(purge))?;
         let tree = self.tree();
+        let unseen_drag = |node: TreeID| {
+            let op = tree.get_last_move_id(&node)?;
+            (op.peer != own && !had.includes_id(op)).then_some(op)
+        };
         chain_in(&tree, node)
             .take_while(|node| *node != top)
-            .filter_map(|node| tree.get_last_move_id(&node))
-            .filter(|op| !had.includes_id(*op))
+            .filter_map(|node| unseen_drag(node).or_else(|| self.voided_by(node, unseen_drag)))
             .max_by_key(|op| self.lamport_of(*op))
+    }
+
+    /// The `unseen_drag` that put a block under `node` which this device had put
+    /// `node` under: of the two, that would make a ring, the later one is void.
+    fn voided_by(&self, node: TreeID, unseen_drag: impl Fn(TreeID) -> Option<ID>) -> Option<ID> {
+        let tree = self.tree();
+        let mut pending = tree.children(TreeParentId::Node(node)).unwrap_or_default();
+        while let Some(under) = pending.pop() {
+            if let Some(op) = unseen_drag(under) {
+                let unseen = self.own_ops_seen_by(op)..self.own_ops();
+                let own = Touched::by(&self.doc, self.doc.peer_id(), unseen);
+                if own.placed.contains_key(&node) {
+                    return Some(op);
+                }
+            }
+            pending.extend(tree.children(TreeParentId::Node(under)).unwrap_or_default());
+        }
+        None
     }
 
     fn lamport_of(&self, op: ID) -> Option<Lamport> {
@@ -1148,6 +1184,16 @@ impl LoroEngine {
                 .is_some_and(|op| op.peer == self.doc.peer_id());
         let (true, Some(TreeParentId::Node(under))) = (placed_here, tree.parent(node)) else {
             return None;
+        };
+        // Another device had put that block under this one: its drag stands, and
+        // this one is where it was.
+        let block_id = self.block_id_of(node);
+        let now = self.tree();
+        let was = chain_in(&now, under).find(|above| self.block_id_of(*above) == block_id);
+        let (tree, node, under) = match was.map(|was| (was, now.parent(was))) {
+            Some((was, Some(TreeParentId::Node(under)))) => (&now, was, under),
+            Some(_) => return None,
+            None => (tree, node, under),
         };
         let siblings = tree.children(TreeParentId::Node(under)).unwrap_or_default();
         let before = siblings.iter().take_while(|sibling| **sibling != node);
@@ -1617,6 +1663,7 @@ mod tests {
             left,
             came_at: 0,
             created: false,
+            as_seeded: false,
             writes,
         }
     }

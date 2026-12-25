@@ -861,6 +861,20 @@ impl LoroEngineRegistry {
         saws
     }
 
+    /// The move that brought `block_id` to a doc last, after `at`, if one did: the
+    /// doc and what that move had seen. The caller must hold no engine guard.
+    pub fn brought_last(&self, block_id: &str, at: i64) -> Option<(SpaceId, MoveSaw)> {
+        let asked = std::iter::once(block_id).collect();
+        let nothing = loro::VersionVector::default();
+        let moves = self.probe_engines(|engine| Some(engine.brought_by_moves(&asked, &nothing)));
+        let moves = moves
+            .into_iter()
+            .flat_map(|(doc, moves)| moves.into_iter().map(move |brought| (doc.clone(), brought)))
+            .filter(|(_, brought)| brought.at > at);
+        let last = moves.max_by(|(a, one), (b, other)| (one.at, b).cmp(&(other.at, a)));
+        last.map(|(doc, brought)| (doc, brought.saw))
+    }
+
     /// Another doc holds a copy of `block_id` that a later move put there, and
     /// neither that move nor one it followed had seen this one, which made its
     /// node with `made` in `space_id`'s doc at `at`: they are no two steps of
@@ -984,7 +998,9 @@ impl LoroEngineRegistry {
             .filter_map(|(space, trace)| {
                 let (top, at) = trace.purged.as_ref()?;
                 let id = trace.block_id.as_str();
-                let went_on = at.is_some_and(|at| landed_at.contains(&(id, at)));
+                // Dragged under a page's old node, it did not leave with that.
+                let left = at.filter(|at| trace.moved_at.is_none_or(|came| came < *at));
+                let went_on = left.is_some_and(|at| landed_at.contains(&(id, at)));
                 (!went_on).then_some(((space, trace.node), id, top.as_str(), *at))
             })
             .collect();
@@ -1026,6 +1042,16 @@ impl LoroEngineRegistry {
             .into_iter()
             .flat_map(|(_, ids)| ids)
             .collect()
+    }
+
+    /// Whether any registered engine has ever had `attachment_id` on
+    /// `block_id`. The caller must hold no engine guard.
+    pub fn knew_attachment(&self, block_id: &str, attachment_id: &str) -> bool {
+        let knew = self.probe_engines(|engine| {
+            let knew = engine.knew_attachment(block_id, attachment_id);
+            knew.then_some(())
+        });
+        !knew.is_empty()
     }
 
     /// The registered space and block whose engine holds an entry for

@@ -5,6 +5,8 @@
 //! tag) plus their shared `create_block_impl` / `move_block_impl` cores and
 //! the tag-map keying helpers.
 
+use loro::{ContainerID, ContainerTrait, ContainerType};
+
 use super::*;
 
 impl LoroEngine {
@@ -975,6 +977,64 @@ impl LoroEngine {
         self.doc.commit();
         Ok(())
     }
+
+    /// Bring the map of `block_id` under `root` back where a purge hid it and
+    /// it still holds something.
+    fn reveal_hidden_map(&self, root: &LoroMap, block_id: &str) -> Result<(), AppError> {
+        if root.get(block_id).is_some() {
+            return Ok(());
+        }
+        let map = ContainerID::new_mergeable(&root.id(), block_id, ContainerType::Map);
+        if self.doc.has_container(&map) && !self.doc.get_map(map).is_empty() {
+            root.ensure_mergeable_map(block_id).map_err(|e| {
+                AppError::validation(format!("loro: reveal the map of {block_id}: {e}"))
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Take out all the maps kept for the block `id` hold. Deleting its key only
+    /// hides them, and the next write under the key brings them back whole: a
+    /// page that moves out of this doc and returns would get back what it held
+    /// when it left. So the entries go first, with those another device wrote in
+    /// a map that was hidden already.
+    fn empty_the_maps_of(&mut self, id: &str) -> Result<(), AppError> {
+        let now = agaric_store::db::now_ms();
+        for root in [
+            BLOCK_PROPERTIES_ROOT,
+            BLOCK_TAGS_ROOT,
+            PAGE_ALIASES_ROOT,
+            BLOCK_ATTACHMENTS_ROOT,
+        ] {
+            self.reveal_hidden_map(&self.doc.get_map(root), id)?;
+        }
+        for entry in self.read_attachments(id)?.unwrap_or_default() {
+            if entry.deleted_at.is_none() {
+                // Each commits, and takes the message along.
+                self.doc.set_next_commit_message(NO_EDIT);
+                self.apply_delete_attachment(id, &entry.attachment_id, now)?;
+            }
+        }
+        for alias in self.read_page_aliases(id)?.unwrap_or_default() {
+            self.doc.set_next_commit_message(NO_EDIT);
+            self.apply_remove_page_alias(id, &alias)?;
+        }
+        self.doc.set_next_commit_message(NO_EDIT);
+        for root in [BLOCK_PROPERTIES_ROOT, BLOCK_TAGS_ROOT] {
+            if let Some(Ok(Container::Map(map))) = self
+                .doc
+                .get_map(root)
+                .get(id)
+                .map(loro::ValueOrContainer::into_container)
+            {
+                map.clear().map_err(|e| {
+                    AppError::validation(format!("loro: purge block {id}: clear maps: {e}"))
+                })?;
+            }
+        }
+        Ok(())
+    }
+
     /// Mirrors `PurgeBlock` — hard-removes the block's tree node
     /// (`tree.delete`), plus its `block_properties`, `block_tags`,
     /// `page_aliases` and `block_attachments` entries (matches the SQL purge
@@ -1028,29 +1088,8 @@ impl LoroEngine {
         let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
         let aliases_root: LoroMap = self.doc.get_map(PAGE_ALIASES_ROOT);
         let attachments_root: LoroMap = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
-        // Deleting a block's key only hides its maps, and the next write
-        // under the key brings them back whole: a page that moves out of
-        // this doc and returns would get back what it held when it left. So
-        // the entries go first.
-        let now = agaric_store::db::now_ms();
         for id in &purge_ids {
-            for entry in self.read_attachments(id)?.unwrap_or_default() {
-                if entry.deleted_at.is_none() {
-                    self.apply_delete_attachment(id, &entry.attachment_id, now)?;
-                }
-            }
-            for alias in self.read_page_aliases(id)?.unwrap_or_default() {
-                self.apply_remove_page_alias(id, &alias)?;
-            }
-            for root in [&props_root, &tags_root] {
-                if let Some(Ok(Container::Map(map))) =
-                    root.get(id).map(loro::ValueOrContainer::into_container)
-                {
-                    map.clear().map_err(|e| {
-                        AppError::validation(format!("loro: purge block {id}: clear maps: {e}"))
-                    })?;
-                }
-            }
+            self.empty_the_maps_of(id)?;
         }
         for id in &purge_ids {
             if attachments_root.get(id).is_some() {

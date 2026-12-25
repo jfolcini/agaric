@@ -22,6 +22,10 @@ use std::collections::{HashMap, HashSet};
 use crate::loro::engine::{AttachmentFields, BlockWrite, Brought, MoveSaw, PropertyValue, Unseen};
 use crate::loro::registry::LoroEngineRegistry;
 
+/// [`RecordedWrite::came_at`] of the place this device's own move gave a block,
+/// which its user did not: for a block no other doc has.
+pub const AS_SEEDED: i64 = i64::MIN;
+
 /// One entry of `sync_deferred_purges.writes`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordedWrite {
@@ -265,6 +269,16 @@ pub async fn record_what_the_moves_lacked(
                 !later.any(|later| later.same_slot(write))
             });
         }
+        let made: HashMap<&str, loro::ID> = blocks
+            .iter()
+            .map(|(id, made)| (id.as_str(), *made))
+            .collect();
+        for (doc, unseen) in &mut unseen {
+            for unseen in unseen.iter_mut().filter(|unseen| !unseen.writes.is_empty()) {
+                let copy = (space_id, at, made[unseen.block_id.as_str()]);
+                drop_what_a_later_move_saw(registry, copy, (doc, unseen), had)?;
+            }
+        }
         for (doc, unseen) in unseen {
             for Unseen {
                 block_id,
@@ -285,6 +299,37 @@ pub async fn record_what_the_moves_lacked(
             }
         }
     }
+    Ok(())
+}
+
+/// Leave out of `unseen`, writes in `doc` that the move of `at` missed, which
+/// made the node `made` in `space_id`'s doc, what the last move of the block had
+/// seen: that copy stays. One made from this misses the same. In one doc the two
+/// can share the maps kept by block, and the older seed can have won there.
+fn drop_what_a_later_move_saw(
+    registry: &LoroEngineRegistry,
+    (space_id, at, made): (&SpaceId, i64, loro::ID),
+    (doc, unseen): (&SpaceId, &mut Unseen),
+    had: &loro::VersionVector,
+) -> Result<(), AppError> {
+    let Some((last_in, saw)) = registry.brought_last(&unseen.block_id, at) else {
+        return Ok(());
+    };
+    let of_this = saw.get(space_id.as_str());
+    let of_this = of_this.and_then(|saw| loro::VersionVector::decode(saw).ok());
+    if of_this.is_some_and(|saw| saw.includes_id(made)) {
+        return Ok(());
+    }
+    let asked = std::iter::once(unseen.block_id.as_str()).collect();
+    let missed = registry.writes_unseen_with(&asked, &saw, (space_id, had))?;
+    let mut missed = missed.into_iter().filter(|(of, _)| of == doc);
+    let missed = missed.next().map(|(_, missed)| missed).unwrap_or_default();
+    unseen.writes.retain(|write| {
+        last_in == *space_id && !write.is_on_the_node()
+            || missed.iter().any(|still| {
+                still.came_at == unseen.came_at && still.writes.iter().any(|w| w.same_slot(write))
+            })
+    });
     Ok(())
 }
 

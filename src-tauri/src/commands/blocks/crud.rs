@@ -1644,7 +1644,6 @@ pub async fn move_blocks_to_space_inner(
 
     super::space_move::drop_acknowledged_losses_in_tx(
         &mut tx,
-        materializer,
         device_id,
         &block_ids_json,
         &space_id,

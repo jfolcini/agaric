@@ -551,6 +551,24 @@ impl Device {
         }
     }
 
+    /// Put `page` last under `under`, unless that is below it, or at the root.
+    pub(super) async fn try_nest(&self, page: &BlockId, under: Option<&BlockId>) {
+        let (page, under) = (page.clone(), under.cloned());
+        let nested = crate::commands::move_block_inner(
+            &self.pool,
+            self.id,
+            &self.mat,
+            page,
+            under,
+            i64::MAX,
+        );
+        match nested.await {
+            Ok(_) | Err(AppError::Validation { .. } | AppError::InvalidOperation(_)) => {}
+            Err(e) => panic!("nest a page: {e}"),
+        }
+        self.mat.flush_background().await.unwrap();
+    }
+
     /// What it has now in each of `slots`.
     pub(super) async fn values(
         &self,
@@ -634,7 +652,7 @@ impl Device {
         .unwrap()
     }
 
-    async fn has_tag(&self, block: &BlockId, tag: &BlockId) -> bool {
+    pub(super) async fn has_tag(&self, block: &BlockId, tag: &BlockId) -> bool {
         sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM block_tags WHERE block_id = ? AND tag_id = ?)",
         )
