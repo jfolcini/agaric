@@ -6,7 +6,7 @@
 use proptest::prelude::*;
 
 use super::two_device_move_tests::Device;
-use agaric_core::error::AppError;
+use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpRef;
 
@@ -99,6 +99,19 @@ fn done_or_refused<T>(what: &str, result: Result<T, AppError>) {
     }
 }
 
+/// A page kept in the Trash has the title of the page deleted for good, which
+/// a device shows until its pull is complete.
+fn back_or_title_taken<T>(result: Result<T, AppError>) {
+    match result {
+        Ok(_)
+        | Err(AppError::Validation {
+            code: Some(ValidationCode::DuplicatePageTitle),
+            ..
+        }) => {}
+        Err(e) => panic!("restore: {e}"),
+    }
+}
+
 async fn live_page(dev: &Device, page: &BlockId) -> bool {
     dev.row(page).await.is_some() && !dev.trashed(page).await
 }
@@ -143,7 +156,8 @@ impl TrashStep {
                         .fetch_one(pool)
                         .await
                         .unwrap();
-                    dev.restore(&block, at).await;
+                    let back = crate::commands::restore_block_inner(pool, id, mat, block, at).await;
+                    back_or_title_taken(back);
                 }
             }
             Self::RestoreSeveral { blocks } => {
@@ -151,13 +165,13 @@ impl TrashStep {
                 if !blocks.is_empty() {
                     let back =
                         crate::commands::restore_blocks_by_ids_inner(pool, id, mat, blocks).await;
-                    back.unwrap();
+                    back_or_title_taken(back);
                 }
             }
             Self::RestoreAll => {
-                crate::commands::restore_all_deleted_inner(pool, id, mat)
-                    .await
-                    .unwrap();
+                back_or_title_taken(
+                    crate::commands::restore_all_deleted_inner(pool, id, mat).await,
+                );
             }
             Self::Redo => dev.try_redo(before).await,
             Self::UndoSeveral { page, steps } => {

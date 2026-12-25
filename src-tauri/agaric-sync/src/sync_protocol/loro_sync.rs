@@ -1571,13 +1571,26 @@ async fn defer_doubled_blocks(
     }
     let mut swept = Vec::new();
     for (newest, ids) in elsewhere {
-        let (states, _, _) = read_projection_states(registry, device_id, &newest, &ids, &[])?;
         let engine = (registry, device_id, &newest);
-        let tombstones = project_passes_abc(&mut *tx, engine, &ids, &states).await?;
+        let (ids, tombstones) = project_from_doc(tx, engine, ids).await?;
         super::carry_writes::rederive_under(tx, &ids).await?;
         swept.push((newest, tombstones));
     }
     Ok(swept)
+}
+
+/// Write the rows of `ids` from the doc `engine` names, parents first. Returns
+/// them in that order, and Pass C's swept tombstones.
+async fn project_from_doc(
+    tx: &mut sqlx::SqliteConnection,
+    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    mut ids: Vec<agaric_core::ulid::BlockId>,
+) -> Result<(Vec<agaric_core::ulid::BlockId>, Vec<String>), AppError> {
+    let (registry, device_id, space_id) = engine;
+    registry.with_engine(space_id, device_id, |doc| doc.sort_parents_first(&mut ids))?;
+    let (states, _, _) = read_projection_states(registry, device_id, space_id, &ids, &[])?;
+    let swept = project_passes_abc(tx, engine, &ids, &states).await?;
+    Ok((ids, swept))
 }
 
 /// Passes A, B and C over `changed_blocks` of `space_id`'s doc, in the order
@@ -1689,9 +1702,7 @@ pub(super) async fn reproject_rows(
     let (registry, _) = engines;
     let mut changed = Vec::new();
     for (space_id, ids) in by_space {
-        let (states, _, _) = read_projection_states(registry, device_id, &space_id, &ids, &[])?;
-        let swept =
-            project_passes_abc(&mut *tx, (registry, device_id, &space_id), &ids, &states).await?;
+        let (ids, swept) = project_from_doc(tx, (registry, device_id, &space_id), ids).await?;
         tombstone_in_engine(tx, engines, device_id, &space_id, &swept).await?;
         changed.extend(ids);
     }

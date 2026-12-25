@@ -2094,3 +2094,39 @@ async fn a_tag_taken_off_a_block_dragged_off_a_page_moved_twice_stays_off_7775()
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// B restored a block and the one above it, deleted one after the other, from a
+/// page that A moved. The block is the older of the two, so its id sorts first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_restored_with_the_one_above_it_is_kept_7775() {
+    let (a, b, page, [one, two]) = plan().await;
+    b.drag(&one, &two, 0).await;
+    let one_at = b.delete(&one).await;
+    let two_at = b.delete(&two).await;
+    settle(&a, &b, &BOTH).await;
+    a.move_page(&page, PERSONAL).await;
+    b.restore(&two, two_at).await;
+    b.restore(&one, one_at).await;
+
+    settle(&a, &b, &BOTH).await;
+    assert_shown(&a, &b, &page, &["2", "  1"]).await;
+}
+
+/// The space's own page is the first of its doc's roots, in no space itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purged_page_leaves_the_roots_ranked_as_the_doc_has_them_7775() {
+    let a = Device::new("device-A").await;
+    let gone = a.page("Gone", PERSONAL).await;
+    let stays = a.page("Stays", PERSONAL).await;
+    let rank = async || -> i64 {
+        sqlx::query_scalar("SELECT position FROM blocks WHERE id = ?")
+            .bind(stays.as_str())
+            .fetch_one(&a.pool)
+            .await
+            .unwrap()
+    };
+    let before = rank().await;
+    a.trash(&gone).await;
+    a.delete_for_good(&gone).await;
+    assert_eq!(rank().await, before - 1);
+}

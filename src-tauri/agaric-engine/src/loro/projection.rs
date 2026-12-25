@@ -759,6 +759,7 @@ pub async fn record_purged_groups(
 /// stored order, once the purged rows are gone. An import writes the engine's
 /// dense rank to the blocks it changed alone, so over a gap that rank collides
 /// with an untouched sibling's and SQL orders the two apart from the engine.
+/// A space's page, in no space itself, is a root of its own doc.
 pub async fn rank_purged_groups(conn: &mut SqliteConnection) -> Result<(), AppError> {
     // dynamic-sql: a TEMP table, which the macros cannot check.
     sqlx::query(
@@ -766,12 +767,12 @@ pub async fn rank_purged_groups(conn: &mut SqliteConnection) -> Result<(), AppEr
          FROM ( \
              SELECT id, ROW_NUMBER() OVER ( \
                         PARTITION BY parent_id, \
-                                     CASE WHEN parent_id IS NULL THEN space_id END \
+                                     CASE WHEN parent_id IS NULL THEN COALESCE(space_id, id) END \
                         ORDER BY position, id \
                     ) AS rank \
              FROM blocks \
              WHERE parent_id IN (SELECT parent_id FROM _purged_groups) \
-                OR (parent_id IS NULL AND space_id IN ( \
+                OR (parent_id IS NULL AND COALESCE(space_id, id) IN ( \
                        SELECT space_id FROM _purged_groups WHERE parent_id IS NULL)) \
          ) AS r \
          WHERE blocks.id = r.id AND blocks.position IS NOT r.rank",
