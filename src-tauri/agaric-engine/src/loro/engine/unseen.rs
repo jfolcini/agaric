@@ -527,6 +527,7 @@ impl LoroEngine {
         had: &VersionVector,
     ) -> Result<Vec<UnseenWrites>, AppError> {
         let own = self.doc.peer_id();
+        let taken = self.taken_before(had)?;
         let mut by_cut: BTreeMap<ID, Vec<(String, Purge, Option<i64>)>> = BTreeMap::new();
         for (block_id, purges) in self.purges(block_ids) {
             let Some(last) = purges.last() else { continue };
@@ -540,7 +541,8 @@ impl LoroEngine {
                 let cut = if had.includes_id(purge.op) {
                     last
                 } else {
-                    purge.op
+                    let first = taken.get(&purge.node).filter(|_| purge.op.peer != own);
+                    first.copied().unwrap_or(purge.op)
                 };
                 let purged = (block_id.clone(), purge, left_at);
                 by_cut.entry(cut).or_default().push(purged);
@@ -589,6 +591,48 @@ impl LoroEngine {
         }
         unseen.sort_by(|a, b| (&a.block_id, a.left_at).cmp(&(&b.block_id, b.left_at)));
         Ok(unseen)
+    }
+
+    /// The nodes that another device took from this doc with a page, by the first
+    /// of the marks that did, where it has got more of what this device wrote by
+    /// a later one. A drag made here meanwhile can put the block on a page that
+    /// left after: that purge had seen writes the first had not. Marks the doc
+    /// `had` were asked about then.
+    fn taken_before(&self, had: &VersionVector) -> Result<HashMap<TreeID, ID>, AppError> {
+        let own = self.doc.peer_id();
+        let mut marks: Vec<(Counter, ID, TreeID)> = Vec::new();
+        for (peer, end) in self.doc.oplog_vv().iter().filter(|(peer, _)| **peer != own) {
+            let known = had.get(peer).copied().unwrap_or(0);
+            let span = IdSpan::new(*peer, known, *end);
+            let ops = self.doc.export_json_in_id_span(span).into_iter();
+            for op in ops.flat_map(|change| change.ops) {
+                let ContainerID::Normal {
+                    peer: by, counter, ..
+                } = op.container
+                else {
+                    continue;
+                };
+                if let JsonOpContent::Map(JsonMapOp::Insert { key, .. }) = op.content
+                    && key == FIELD_LEFT_AT
+                {
+                    let mark = ID::new(*peer, op.counter);
+                    marks.push((self.own_ops_seen_by(mark), mark, TreeID::new(by, counter)));
+                }
+            }
+        }
+        marks.sort_unstable();
+        let most = marks.last().map(|(seen, ..)| *seen);
+        let mut taken = HashMap::new();
+        for (_, mark, top) in marks.iter().filter(|(seen, ..)| Some(*seen) < most) {
+            let doc = fork_at(&self.doc, &Frontiers::from_id(*mark))?;
+            let tree = doc.get_tree(super::BLOCKS_TREE_ROOT);
+            let mut pending = vec![*top];
+            while let Some(node) = pending.pop() {
+                taken.entry(node).or_insert(*mark);
+                pending.extend(tree.children(TreeParentId::Node(node)).unwrap_or_default());
+            }
+        }
+        Ok(taken)
     }
 
     /// What this device wrote on the live node of each of `block_ids` since it
@@ -1386,11 +1430,17 @@ impl<'a> OwnWrites<'a> {
     ) -> Result<Vec<BlockWrite>, AppError> {
         let meta = self.engine.tree().get_meta(node);
         let seeded = meta.is_ok_and(|meta| self.touched.key(&meta.id(), FIELD_MOVED_AT).is_some());
-        if seeded {
-            self.on(block_id, node)
-        } else {
-            Ok(Vec::new())
+        if !seeded {
+            return Ok(Vec::new());
         }
+        let mut writes = self.on(block_id, node)?;
+        // A drag from another doc is a move too, of the block alone.
+        let placed = |write: &BlockWrite| matches!(write, BlockWrite::Place { .. });
+        if !writes.iter().any(placed) && !self.engine.came_with_the_one_above(node) {
+            let tree = self.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
+            writes.extend(self.place(&tree, node, self.ops.start));
+        }
+        Ok(writes)
     }
 
     fn on(&mut self, block_id: &str, node: TreeID) -> Result<Vec<BlockWrite>, AppError> {

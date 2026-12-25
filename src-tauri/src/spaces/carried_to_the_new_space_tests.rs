@@ -3024,3 +3024,66 @@ async fn a_block_dragged_to_a_page_both_moved_does_not_go_with_the_other_7775() 
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// A had moved a page when it got what B set on a block of it, and then moved
+/// the page B had meanwhile put the first one in, or dragged the block to.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_property_that_came_between_the_moves_of_two_pages_is_kept_7775() {
+    for nested in [true, false] {
+        let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+        let spaces = [PERSONAL, WORK];
+        let [page, other] = [
+            a.page("Plan", PERSONAL).await,
+            a.page("Other", PERSONAL).await,
+        ];
+        let one = a.block(&page, "1").await;
+        met(&a, &b, &spaces).await;
+
+        a.move_page(&page, WORK).await;
+        b.set(&one, "kind", "by B").await;
+        a.pull(&b, &spaces).await;
+        a.move_page(&other, WORK).await;
+        let holder = if nested {
+            b.try_nest(&page, Some(&other)).await;
+            &page
+        } else {
+            b.drag(&one, &other, 0).await;
+            &other
+        };
+
+        settle(&a, &b, &spaces).await;
+        for device in [&a, &b] {
+            let ctx = format!("{}, nested: {nested}", device.id);
+            assert_eq!(device.outline(holder).await, ["1 kind=by B"], "{ctx}");
+        }
+        assert_same_notes(&a, &b, &spaces).await;
+    }
+}
+
+/// A dragged a block off a page B had moved, and B brought the page back
+/// before it had that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_off_a_moved_page_stays_off_when_that_comes_back_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    let two = a.block(&other, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.drag(&two, &one, 0).await;
+    b.move_page(&other, WORK).await;
+    b.pull(&a, &spaces).await;
+    a.pull(&b, &spaces).await;
+    b.move_page(&other, PERSONAL).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1", "  2"], "{}", device.id);
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
