@@ -523,10 +523,9 @@ impl LoroEngine {
 
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), those whose page left without them or brought them
-    /// back on another node, the
-    /// Trash pages of the local blocks kept from that purge, and whether it
-    /// merged any twin.
+    /// gone after the rebuild), those whose page left without them or brought
+    /// them back on another node, the Trash pages of the local blocks kept from
+    /// that purge, and whether it merged any twin.
     fn reindex_purged_and_kept(&mut self, had: &VersionVector) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();

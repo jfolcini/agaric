@@ -1,0 +1,26 @@
+# Session 5288 — what was done on a page both devices move
+
+Issue #7775, second round: pages moved through several spaces, back, or by both devices at once, with the files, aliases, defined properties and repeating tasks on them. The mechanism of session 5284 stays; this fixes where it did not look.
+
+**The loss session 5284 left is gone, and it did not need the author of each value.** The block B had dragged off the page was never purged on B, so nothing asked what the purge had not seen. The import now asks for each block the leaving page had on the moving device (`taken_off_before`), judged by that same purge. `known_loss` is out of the random test.
+
+**What a user would have lost**, each with its named case in `carried_to_the_new_space_tests.rs`:
+
+- What was set on a block dragged off a page that another device moved away and back (`a_property_of_a_block_dragged_off…`).
+- What was set, tagged, attached or named before the older of two moves to different spaces. The device's own move empties the block's maps, so its writes are read as of just before that (`what_was_set_before_the_older…`).
+- The same where the winning device took the page away and back: the doc holds the block again, and that hid that it had left (`what_was_set_on_a_page_the_other_device_moved_away_and_back…`).
+- What was written before two moves to one space. The copies merge, and no purge names what the other one lacks (`what_was_written_before_two_moves_to_one_space…`, `merged_copies`). This also replaces `carry_text_to_replacing_nodes`, which did it for text written after the move.
+- A value the older of two moves left behind for want of a definition, on a page the newer one took to a space that has it: the drop read as a removal by the user (`a_value_left_behind…`).
+
+**What came back after it was removed:**
+
+- A file or an alias removed before the same device moved the page. The new doc says nothing of either, and silence was read as "not backfilled yet" (`a_file_removed_before_the_move…`).
+- An alias removed after it had been carried. The doc the page left still had the claim (`an_alias_and_a_file_carried_and_then_removed…`).
+- An alias removed, or a file renamed, between the docs of a sync that was cut off: a no-op in the newer copy, which never had it (`what_is_done_to_an_alias_and_a_file_after_a_cut_off_pull…`).
+
+**Traps**
+
+- A move's seed is not a write. Where two copies merge, the block's maps are shared and hold both seeds, so "after its own seed" counts for every node of the pair, not only for the one it seeded.
+- A key rename beside a move loses nothing: the value stays under the old key, as it does without a move.
+
+**The random test** has a third arrangement, `OfBoth`: both devices move pages and the tag, and write beside each other, so all of it has to be there in the end. It knows files, aliases, places, repeating tasks and a property one of the three spaces does not define.

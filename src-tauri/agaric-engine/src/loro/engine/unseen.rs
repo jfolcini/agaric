@@ -257,9 +257,20 @@ impl LoroEngine {
                     .entry(purge)
                     .or_insert_with(|| OwnWrites::since(self, seen..purge, then.clone())),
             };
+            // Merged nodes and the one kept share the block's maps, which each
+            // device's move seeded.
+            let kept = nodes.last().copied();
+            let twin = |node: TreeID| self.was_merged(node) || Some(node) == kept;
+            let twins = nodes.iter().filter(|node| twin(**node));
+            let last_seed = twins.filter_map(|node| reader.seeded(*node)).max();
             let mut writes = Vec::new();
             for node in nodes {
-                writes.extend(reader.on(block_id, node)?);
+                let seeded = if twin(node) {
+                    last_seed
+                } else {
+                    reader.seeded(node)
+                };
+                writes.extend(reader.on(block_id, node, seeded)?);
             }
             if !writes.is_empty() {
                 unseen.push(((*block_id).to_owned(), writes));
@@ -319,7 +330,8 @@ impl LoroEngine {
                     // Its rows have the rest.
                     writes.extend(self.own_place_in(&self.tree(), purge.node, seen));
                 } else {
-                    writes.extend(reader.on(&block_id, purge.node)?);
+                    let seeded = reader.seeded(purge.node);
+                    writes.extend(reader.on(&block_id, purge.node, seeded)?);
                 }
                 if created || !writes.is_empty() {
                     unseen.push(UnseenWrites {
@@ -363,9 +375,9 @@ impl LoroEngine {
     }
 
     /// Those of `block_ids` that both this device and another moved to this
-    /// space, as copies the move that brought the other one had not seen all of. The later of the
-    /// two moves is no matter: both copies are one now, and each device adds
-    /// what the other's lacks.
+    /// space, as copies the move that brought the other one had not seen all
+    /// of. The later of the two moves is no matter: both copies are one now,
+    /// and each device adds what the other's lacks.
     pub fn merged_copies(
         &self,
         block_ids: &HashSet<&str>,
@@ -514,7 +526,8 @@ impl LoroEngine {
             let reader = readers
                 .entry(before)
                 .or_insert_with(|| OwnWrites::standing(self, before));
-            own.insert((*block_id).to_owned(), reader.on(block_id, node)?);
+            let seeded = reader.seeded(node);
+            own.insert((*block_id).to_owned(), reader.on(block_id, node, seeded)?);
         }
         Ok(own)
     }
@@ -886,15 +899,25 @@ impl<'a> OwnWrites<'a> {
             .map(|op| op.counter))
     }
 
-    fn on(&mut self, block_id: &str, node: TreeID) -> Result<Vec<BlockWrite>, AppError> {
+    /// The op that ended this device's seed of `node`, for one its move made.
+    fn seeded(&self, node: TreeID) -> Option<Counter> {
+        let meta = self.engine.tree().get_meta(node).ok()?;
+        self.touched.key(&meta.id(), FIELD_MOVED_AT)
+    }
+
+    /// What it wrote on `node` of `block_id` after its op `seeded`.
+    fn on(
+        &mut self,
+        block_id: &str,
+        node: TreeID,
+        seeded: Option<Counter>,
+    ) -> Result<Vec<BlockWrite>, AppError> {
         let mut writes = Vec::new();
         let meta = self
             .engine
             .tree()
             .get_meta(node)
             .map_err(|e| AppError::validation(format!("loro: writes on {block_id}: {e}")))?;
-        // A move made here ends its seed of the block with this.
-        let seeded = self.touched.key(&meta.id(), FIELD_MOVED_AT);
         let from = seeded.map_or(self.ops.start, |op| self.ops.start.max(op));
         if from >= self.ops.end {
             return Ok(writes);
@@ -1491,6 +1514,102 @@ mod tests {
 
         let text = BlockWrite::Text("edited on B".to_owned());
         assert_eq!(unseen(&b, &ALL), [wrote("OLD", Some(5), vec![text])]);
+    }
+
+    /// Both devices moved `P` here, and each writes on it once it has. The one
+    /// whose node goes and the one whose node stays both name what they wrote,
+    /// and neither names the values its move seeded.
+    #[test]
+    fn what_each_device_wrote_on_a_page_both_moved_here_is_named_7775() {
+        let mut pair = ["DEV-A", "DEV-B"].map(|id| LoroEngine::with_peer_id(id).unwrap());
+        for engine in &mut pair {
+            for (id, kind, parent) in [("P", "page", None), ("OLD", "content", Some("P"))] {
+                engine
+                    .apply_create_block(id, kind, "as synced", parent, 0)
+                    .unwrap();
+            }
+            let seed = PropertyValue::Str("seeded".to_owned());
+            engine
+                .apply_set_property_typed("OLD", "kind", &seed)
+                .unwrap();
+            engine.stamp_moved_at("P", 10).unwrap();
+        }
+        let [mut a, mut b] = pair;
+        a.apply_edit_via_diff_splice("OLD", "edited on A").unwrap();
+        b.apply_add_tag("OLD", "T").unwrap();
+        let had =
+            [a.version_vector(), b.version_vector()].map(|vv| VersionVector::decode(&vv).unwrap());
+        pull(&a, &mut b);
+        pull(&b, &mut a);
+
+        let named = |engine: &LoroEngine, had: &VersionVector| {
+            let ids = ALL.into_iter().collect();
+            assert_eq!(
+                engine.moved_here_too(had),
+                ["OLD".to_owned(), "P".to_owned()].into()
+            );
+            let copies = engine.merged_copies(&ids, had);
+            let [copy] = copies.as_slice() else {
+                panic!("one copy: {copies:?}");
+            };
+            assert!(copy.moved_here);
+            assert_eq!((copy.left_at, copy.blocks.len()), (10, 2));
+            let mut named = engine.writes_unseen_with(&ids, None).unwrap();
+            // Once for each of the two nodes that share the block's maps.
+            named.iter_mut().for_each(|(_, writes)| writes.dedup());
+            named
+        };
+        let text = BlockWrite::Text("edited on A".to_owned());
+        assert_eq!(named(&a, &had[0]), [("OLD".to_owned(), vec![text])]);
+        assert_eq!(
+            named(&b, &had[1]),
+            [("OLD".to_owned(), vec![tag("T", true)])]
+        );
+        let now = VersionVector::decode(&a.version_vector()).unwrap();
+        assert_eq!(a.merged_copies(&ALL.into_iter().collect(), &now), []);
+    }
+
+    /// B dragged a block off `P` before it heard that `P` had left with it, so
+    /// the purge left B's node alone.
+    #[test]
+    fn what_was_written_on_a_block_dragged_off_a_page_that_left_is_named_7775() {
+        let (mut a, mut b) = pair();
+        let value = PropertyValue::Str("by B".to_owned());
+        b.apply_set_property_typed("OLD", "kind", &value).unwrap();
+        b.apply_set_property_typed("APART", "kind", &value).unwrap();
+        b.apply_move_block_to("OLD", Some("Q"), 0).unwrap();
+        leave(&mut a, 5);
+        let had = VersionVector::decode(&b.version_vector()).unwrap();
+        pull(&a, &mut b);
+
+        assert_eq!(b.put_elsewhere(&had), ["OLD".to_owned()].into());
+        let writes = vec![place("Q", &[]), property("kind", Some("by B"))];
+        assert_eq!(
+            unseen_since(&b, &ALL, &had),
+            [wrote("OLD", Some(5), writes)]
+        );
+        let now = VersionVector::decode(&b.version_vector()).unwrap();
+        assert!(b.put_elsewhere(&now).is_empty());
+        assert_eq!(unseen_since(&b, &ALL, &now), []);
+    }
+
+    /// The purge a device's own move makes empties the block's maps.
+    #[test]
+    fn what_was_written_before_an_own_move_took_the_page_is_named_7775() {
+        let (_, mut b) = pair();
+        let value = PropertyValue::Str("by B".to_owned());
+        b.apply_set_property_typed("OLD", "kind", &value).unwrap();
+        b.apply_add_tag("APART", "T").unwrap();
+        leave(&mut b, 5);
+
+        assert_eq!(
+            b.writes_unseen_with(&ALL.into_iter().collect(), None)
+                .unwrap(),
+            [
+                ("APART".to_owned(), vec![tag("T", true)]),
+                ("OLD".to_owned(), vec![property("kind", Some("by B"))]),
+            ]
+        );
     }
 
     /// The rows of a block dragged onto the page come off its purged node

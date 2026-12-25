@@ -1474,10 +1474,12 @@ async fn what_was_set_before_the_older_of_two_moves_is_kept_7775() {
 /// Both devices moved the page to the same space, so one copy of each block is
 /// merged into the other. What each wrote before its move is kept.
 async fn moved_to_one_space_by_both(a_moves_first: bool) {
-    let (a, b, page, [one, two, _]) = plan().await;
+    let (a, b, page, [one, two, three]) = plan().await;
     let tag = a.tag_block("tag", WORK).await;
     let dir = tempfile::TempDir::new().unwrap();
     a.set(&two, "stage", "as synced").await;
+    a.set(&one, "level", "as synced").await;
+    a.set(&one, "kind", "as synced").await;
     met(&a, &b, &BOTH).await;
 
     a.set(&one, "kind", "from A").await;
@@ -1494,8 +1496,10 @@ async fn moved_to_one_space_by_both(a_moves_first: bool) {
     let (first, second) = if a_moves_first { (&a, &b) } else { (&b, &a) };
     first.move_page(&page, PERSONAL).await;
     second.move_page(&page, PERSONAL).await;
+    first.edit(&three, "edited after").await;
 
-    let outline = ["edited on B DOING", "1 kind=from A level=from B #tag", "3"];
+    let one_shown = "1 kind=from A level=from B #tag";
+    let outline = ["edited on B DOING", one_shown, "edited after"];
     ends_as(&a, &b, &page, &outline).await;
     for device in [&a, &b] {
         let id = device.id;

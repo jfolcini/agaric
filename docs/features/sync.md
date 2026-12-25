@@ -114,8 +114,8 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Same names from two devices**: if two devices each create a page with the same name (case ignored) in a space while apart, both pages are kept.
   The one created later is renamed `Foo (2)`, with a toast and an entry in History.
   Two tags with the same name merge into the older one, and two pages for the same journal day merge into the older page.
-- **A page moved to another space on two devices**: if both devices move a page to the same space while apart, the next sync leaves one copy of the page and of each of its blocks, with the text either of them wrote on it after its own move.
-  If they move it to different spaces, the move made last wins on both devices and the page leaves the other space.
+- **A page moved to another space on two devices**: if both devices move a page to the same space while apart, the next sync leaves one copy of the page and of each of its blocks, with what either of them did on it, before its own move or after.
+  If they move it to different spaces, the move made last wins on both devices and the page leaves the other space; what either device did on it goes along.
   A move made on a device that had already received the other one counts as the later, whatever the two clocks read.
   When neither move recorded a time (both made by a version older than this rule), the page ends in the space with the lowest id.
   A tag that both devices refiled while apart is settled the same way.
