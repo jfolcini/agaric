@@ -4,7 +4,7 @@ import type { SortKey } from '@/lib/bindings'
 import { parseSortWord, pressHeading, readSortKeys, sortPlace, sortWord } from '@/lib/column-sort'
 
 const by = (key: string, desc = false): SortKey => ({ source: { type: 'Property', key }, desc })
-const title = (desc = false): SortKey => ({ source: { type: 'Column', name: 'title' }, desc })
+const title = (desc = false): SortKey => ({ source: { type: 'Column', name: 'content' }, desc })
 
 describe('pressHeading', () => {
   it('sorts up, then down, then not at all', () => {

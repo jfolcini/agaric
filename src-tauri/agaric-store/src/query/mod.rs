@@ -57,6 +57,8 @@ pub mod engine;
 pub mod projection;
 
 #[cfg(test)]
+mod random_tests;
+#[cfg(test)]
 mod sort_tests;
 #[cfg(test)]
 mod tests;
@@ -389,9 +391,12 @@ pub enum SortColumn {
     Position,
     /// `b.priority`. NULL priorities sort last.
     Priority,
-    /// The block's text, which is a page's title, without regard to case or
-    /// accents. A block with none sorts last.
+    /// Title of the page the block is on, in the Pages view's Alphabetical
+    /// order (`pages_cache.title_sort_key`). Blocks on no page sort last.
     Title,
+    /// The block's text, which is a page's own title, without regard to case or
+    /// accents. A block with none sorts last.
+    Content,
     /// `b.due_date`. Blocks without one sort last.
     DueDate,
     /// `b.scheduled_date`. Blocks without one sort last.

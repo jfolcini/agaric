@@ -1,4 +1,4 @@
-# Session 5287 — a table's columns move and hide from their headings
+# Session 5289 — a table's columns move and hide from their headings
 
 Step 3 of #7856: a heading drags its column to where a line shows, and its menu sorts, moves and hides, in a query block's table and in a tag's. The columns button, now on a tag's table too, brings a hidden one back.
 

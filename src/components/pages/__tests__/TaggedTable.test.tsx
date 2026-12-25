@@ -247,7 +247,7 @@ describe('a tag with fields', () => {
     await user.keyboard('{/Shift}')
     const sort = [
       { source: { type: 'Property', key: 'effort' }, desc: true },
-      { source: { type: 'Column', name: 'title' }, desc: false },
+      { source: { type: 'Column', name: 'content' }, desc: false },
     ]
     await waitFor(async () => expect(await storedTable()).toMatchObject({ sort }))
     unmount()

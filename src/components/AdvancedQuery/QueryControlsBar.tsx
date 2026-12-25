@@ -60,6 +60,7 @@ const SORT_COLUMNS: readonly SortColumn[] = [
   'position',
   'priority',
   'title',
+  'content',
   'taskState',
   'dueDate',
   'scheduledDate',

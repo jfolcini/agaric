@@ -221,7 +221,7 @@ describe('QueryResultTable', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sort by Content' }))
     expect(onSort).toHaveBeenCalledWith([
-      { source: { type: 'Column', name: 'title' }, desc: false },
+      { source: { type: 'Column', name: 'content' }, desc: false },
     ])
 
     await user.click(screen.getByRole('button', { name: 'Sort by State' }))
@@ -294,7 +294,7 @@ describe('QueryResultTable', () => {
 
     await user.keyboard('{Enter}')
     expect(onSort).toHaveBeenCalledWith([
-      { source: { type: 'Column', name: 'title' }, desc: false },
+      { source: { type: 'Column', name: 'content' }, desc: false },
     ])
 
     onSort.mockClear()
@@ -327,7 +327,7 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sort={[{ source: { type: 'Column', name: 'title' }, desc: false }]}
+        sort={[{ source: { type: 'Column', name: 'content' }, desc: false }]}
         onSort={vi.fn()}
       />,
     )
@@ -345,7 +345,7 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sort={[{ source: { type: 'Column', name: 'title' }, desc: true }]}
+        sort={[{ source: { type: 'Column', name: 'content' }, desc: true }]}
         onSort={vi.fn()}
       />,
     )

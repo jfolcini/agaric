@@ -62,6 +62,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'advancedQuery.aggregate.op.min',
     'advancedQuery.aggregate.target.position',
     'advancedQuery.builder.rootLabel',
+    'advancedQuery.sort.column.content',
     'advancedQuery.sort.column.position',
     'advancedQuery.view.board',
     'agendaFilter.tag',

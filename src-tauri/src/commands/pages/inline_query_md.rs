@@ -50,9 +50,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use regex::Regex;
 
 use agaric_store::filters::{FilterExpr, FilterPrimitive, PropertyPredicate, PropertyValue};
+use agaric_store::query::SortKey;
 
 /// The structured payload of a `v2:` inline query block. Mirrors the TS
-/// `InlineQuerySpec` in `src/lib/inline-query-spec.ts` (`{ filter, table?, columns? }`)
+/// `InlineQuerySpec` in `src/lib/inline-query-spec.ts` (`{ filter, table?, columns?, sort? }`)
 /// so a Rust-encoded payload is byte-compatible with the frontend decoder and
 /// vice-versa. `filter` deserializes into the query engine's OWN
 /// [`FilterExpr`] type, so no schema is re-implemented here.
@@ -67,6 +68,9 @@ pub struct InlineQuerySpec {
     /// from the rows. Carried so an export/import round-trip keeps it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<Vec<String>>,
+    /// The table's sort; absent ⇒ the engine's own order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<Vec<SortKey>>,
 }
 
 /// Which resolution map a ref field routes through. The field POSITION in the
@@ -560,6 +564,7 @@ mod tests {
             filter,
             table: false,
             columns: None,
+            sort: None,
         };
         format!("{{{{query {}}}}}", encode_v2(&spec).unwrap())
     }
@@ -683,6 +688,17 @@ mod tests {
             serde_json::json!(["due_date", "owner"]),
             "columns dropped: {imported}"
         );
+    }
+
+    #[test]
+    fn export_import_roundtrip_keeps_the_table_sort() {
+        let mut spec = payload_json(&stored_v2(tag_leaf(TAG_ULID)));
+        spec["sort"] = serde_json::json!([
+            {"source": {"type": "Property", "key": "rating"}, "desc": true},
+            {"source": {"type": "Column", "name": "dueDate"}, "desc": false},
+        ]);
+        let imported = export_then_import(&stored_v2_json(&spec));
+        assert_eq!(payload_json(&imported)["sort"], spec["sort"]);
     }
 
     #[test]
