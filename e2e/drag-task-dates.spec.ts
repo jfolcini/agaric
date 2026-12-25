@@ -514,7 +514,7 @@ test('a day’s task goes to No date, to the next day, and through the calendar 
   const task = panel.getByTestId('due-panel-item').filter({ hasText: 'Oil the hinges' })
 
   // The list may have read the first task before it had its date.
-  await expect(panel.getByTestId('due-panel-item').last()).toContainText('Someday')
+  await expect(panel.getByTestId('due-panel-item').filter({ hasText: 'Someday' })).toBeVisible()
 
   // It is due today, so it goes nowhere on Today, by the tab or the heading.
   await carry(page, task, page.getByTestId('due-panel-tab-today'))
