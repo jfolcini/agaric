@@ -174,9 +174,13 @@ function buildQueryArgs(
   // term is present (the engine REJECTS it otherwise with an `InvalidSort`
   // validation error). The controls picker only OFFERS Relevance while a term is
   // set, but a stale Relevance key survives the user clearing the term
-  // afterwards — drop it here so the wire request is always engine-valid.
-  const cleanSort =
-    trimmedFulltext !== '' ? sortRaw : sortRaw.filter((k) => k.source.type !== 'Relevance')
+  // afterwards — drop it here so the wire request is always engine-valid. A
+  // property sort whose property is not picked yet orders nothing.
+  const cleanSort = sortRaw.filter(({ source }) =>
+    source.type === 'Property'
+      ? source.key !== ''
+      : source.type !== 'Relevance' || trimmedFulltext !== '',
+  )
   // When a pre-compiled boolean `FilterExpr` is supplied (the
   // nested-builder surface) send it VERBATIM, bypassing the flat-`filters`
   // conjunction entirely. Other callers pass only `filters`, so `filterExpr` is

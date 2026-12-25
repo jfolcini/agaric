@@ -23,6 +23,7 @@ use agaric_sync::sync_events::{RecordingEventSink, SyncEvent, SyncEventSink};
 use agaric_sync::sync_protocol::loro_sync::{
     ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
 };
+use agaric_sync::sync_protocol::{collect_ops_for_peer, get_local_heads, insert_replicated_op};
 
 struct Device {
     id: &'static str,
@@ -232,14 +233,9 @@ async fn sync(from: &Device, to: &Device, space: &str) {
 
 /// Store `from`'s op log on `to` as audit rows, as a session does.
 async fn send_op_log(from: &Device, to: &Device) {
-    let read = agaric_store::db::ReadPool(from.pool.clone());
-    for op in agaric_store::op_log::get_ops_since(&read, from.id, 0)
-        .await
-        .unwrap()
-    {
-        agaric_engine::dag::ingest_replicated_record(&to.pool, &op, "user")
-            .await
-            .unwrap();
+    let heads = get_local_heads(&to.pool).await.unwrap();
+    for op in collect_ops_for_peer(&from.pool, &heads).await.unwrap() {
+        insert_replicated_op(&to.pool, &op).await.unwrap();
     }
 }
 

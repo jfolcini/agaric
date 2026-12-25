@@ -1137,9 +1137,7 @@ pub async fn project_delete_property_to_sql(
         // semantics for a reserved key added without a mapping arm (drift).
         if let Some(col) = reserved_key_blocks_column(key) {
             // dynamic-sql: `col` is a fixed internal literal from the helper's
-            // allowlist, never user input — safe to interpolate. (`space` has
-            // its own branch below and never reaches here, so no page-group
-            // fan-out.)
+            // allowlist, never user input — safe to interpolate.
             sqlx::query(sqlx::AssertSqlSafe(format!(
                 "UPDATE blocks SET {col} = NULL WHERE id = ?"
             )))
@@ -1151,19 +1149,10 @@ pub async fn project_delete_property_to_sql(
                 "project_delete_property_to_sql: unrecognised reserved key '{key}'",
             )));
         }
-    } else if key == SPACE_PROPERTY_KEY {
-        // `space` is column-backed only — project the logged
-        // `DeleteProperty(space)` op to clear `blocks.space_id` for the whole
-        // owning-page group; no block_properties row. Parity with the set path.
-        sqlx::query!(
-            "UPDATE blocks SET space_id = NULL WHERE id = ? OR page_id = ?",
-            block_id,
-            block_id
-        )
-        .execute(&mut *conn)
-        .await?;
-        agaric_store::cache::sync_pages_cache_space_ids(&mut *conn, &[block_id]).await?;
-    } else {
+    } else if key != SPACE_PROPERTY_KEY {
+        // `space` stays: only the undo of the first space a page or tag got
+        // logs its delete, and the undo of the create, which comes next, finds
+        // the doc to delete the block from by its space.
         sqlx::query!(
             "DELETE FROM block_properties WHERE block_id = ? AND key = ?",
             block_id,

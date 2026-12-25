@@ -106,7 +106,7 @@ describe('undoing a cross-space move (#5057)', () => {
     expect(membership()).toBe(SPACE_A)
   })
 
-  it('clears the membership when the page had no space to begin with', () => {
+  it('leaves the page in its first space', () => {
     const row = blocks.get(PAGE)
     if (row) row['space_id'] = null
     opLog.length = 0
@@ -151,12 +151,7 @@ describe('a space write covers the page group', () => {
     dispatch('set_property', { blockId: 'P1', key: 'space', value: { ...typed, value_ref: home } })
     expect(childSpace()).toBe(home)
 
-    const cleared = dispatch('delete_property', { blockId: 'P1', key: 'space' }) as {
-      op_refs: Array<{ device_id: string; seq: number }>
-    }
-    expect(childSpace()).toBe(null)
-
-    dispatch('undo_ops', { ops: cleared.op_refs })
+    expect(() => dispatch('delete_property', { blockId: 'P1', key: 'space' })).toThrow()
     expect(childSpace()).toBe(home)
   })
 })

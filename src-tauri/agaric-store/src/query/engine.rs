@@ -177,6 +177,7 @@ impl QueryCursor {
 }
 
 /// The definitions of the property keys `sort` names, the built-in ones first.
+/// A key kept in a block column sorts by that column and needs none.
 async fn read_sort_definitions(
     pool: &SqlitePool,
     space_id: &str,
@@ -187,6 +188,9 @@ async fn read_sort_definitions(
         let SortSource::Property { key } = &key.source else {
             continue;
         };
+        if property_column(key).is_some() {
+            continue;
+        }
         let def = match crate::op::builtin_property_def(key) {
             Some(def) => SortDefinition {
                 value_type: Some(def.value_type.to_string()),
@@ -250,7 +254,8 @@ fn property_sort_expr(
     ));
     let value = format!(
         "COALESCE(sp{n}.value_num, sp{n}.value_bool, sp{n}.value_date, \
-         NULLIF(sp{n}.value_text, ''), sr{n}.content, {item})"
+         NULLIF(sp{n}.value_text, ''), \
+         IIF(sr{n}.id IS NULL, {item}, NULLIF(sr{n}.content, '')))"
     );
     let ranked = match &def.options {
         Some(options) => option_rank(&value, bind(&mut sort.binds, options)),
