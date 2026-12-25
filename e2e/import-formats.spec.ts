@@ -65,6 +65,16 @@ async function switchToEmptyWork(page: Page): Promise<void> {
   await expect.poll(async () => (await todayPage()) !== null).toBe(true)
   const created = await todayPage()
   if (created === null) throw new Error("Work's journal page for today vanished")
+  // The open day gets its first block next, which needs its page.
+  await expect
+    .poll(async () => {
+      const { blocks } = await ipc<{ blocks: unknown[] }>(page, 'load_page_subtree', {
+        rootBlockId: created.id,
+        scope: { kind: 'active', space_id: WORK },
+      })
+      return blocks.length
+    })
+    .toBe(1)
   await ipc(page, 'delete_block', { blockId: created.id })
 }
 

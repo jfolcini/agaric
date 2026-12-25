@@ -402,6 +402,7 @@ async fn merge_one_snapshot(
     pool: &SqlitePool,
     engine: &EngineReloadCtx<'_>,
     materializer: &dyn ApplyHost,
+    event_sink: &Arc<dyn SyncEventSink>,
     remote_device_id: &str,
     loro_msg: LoroSyncMessage,
     changed_page_ids: &mut Vec<String>,
@@ -422,8 +423,12 @@ async fn merge_one_snapshot(
         ApplyOutcome::Imported {
             changed_blocks,
             changed_page_ids: touched,
+            kept,
             ..
         } => {
+            if let Some(report) = loro_sync::local_text_kept_report(&kept) {
+                event_sink.on_sync_event(report);
+            }
             for pid in touched {
                 if !changed_page_ids.contains(&pid) {
                     changed_page_ids.push(pid);
@@ -686,6 +691,7 @@ async fn merge_snapshot_catchup(
             pool,
             &engine,
             materializer,
+            event_sink,
             remote_device_id,
             loro_msg,
             &mut merged.page_ids,

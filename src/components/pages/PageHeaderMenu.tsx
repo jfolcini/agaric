@@ -447,21 +447,22 @@ export function PageHeaderMenu({
     else itemRefs.current.delete(id)
   }, [])
 
-  const focusItem = useCallback((id: string | null) => {
+  const focusItem = useCallback((id: string | null, options?: FocusOptions) => {
     if (id == null) return
     setActiveId(id)
-    itemRefs.current.get(id)?.focus()
+    itemRefs.current.get(id)?.focus(options)
   }, [])
 
   // On open, focus the first menuitem, Add alias. We wait a frame so the Radix
-  // portal content is mounted before we focus.
+  // portal content is mounted before we focus. The row is in view then: a scroll to it would undo
+  // the user's own.
   useEffect(() => {
     if (!kebabOpen) {
       // oxlint-disable-next-line react/set-state-in-effect -- clears the roving focus id on close; a plain derive would discard the user's arrow-key moves; the guarded adjust is out of scope; see #4407
       setActiveId(null)
       return
     }
-    const raf = requestAnimationFrame(() => focusItem('addAlias'))
+    const raf = requestAnimationFrame(() => focusItem('addAlias', { preventScroll: true }))
     return () => cancelAnimationFrame(raf)
   }, [kebabOpen, focusItem])
 

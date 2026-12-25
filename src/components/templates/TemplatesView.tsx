@@ -246,7 +246,8 @@ export function TemplatesView(): React.ReactElement {
           type="submit"
           variant="outline"
           loading={isCreating}
-          disabled={!newTemplateName.trim()}
+          // A list still loading was read without the new template, and would replace it.
+          disabled={loading || !newTemplateName.trim()}
           aria-label={t('templates.create')}
         >
           <Plus />

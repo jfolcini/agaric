@@ -110,7 +110,6 @@ pub async fn revoke_mcp_agent_inner(pool: &SqlitePool, id: String) -> Result<(),
 /// Tauri command: every MCP agent on this device. Delegates to
 /// [`list_mcp_agents_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_mcp_agents(pool: State<'_, ReadPool>) -> Result<Vec<McpAgent>, AppError> {
     list_mcp_agents_inner(&pool.0)
         .await
@@ -120,7 +119,6 @@ pub async fn list_mcp_agents(pool: State<'_, ReadPool>) -> Result<Vec<McpAgent>,
 /// Tauri command: create an MCP agent. Delegates to
 /// [`create_mcp_agent_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn create_mcp_agent(
     pool: State<'_, WritePool>,
     name: String,
@@ -136,7 +134,6 @@ pub async fn create_mcp_agent(
 /// Tauri command: revoke an MCP agent. Delegates to
 /// [`revoke_mcp_agent_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn revoke_mcp_agent(pool: State<'_, WritePool>, id: String) -> Result<(), AppError> {
     revoke_mcp_agent_inner(&pool.0, id)
         .await

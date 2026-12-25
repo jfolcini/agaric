@@ -18,7 +18,7 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/react'
 import { toast } from 'sonner'
@@ -26,7 +26,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { CodeLanguageSelector } from '@/components/editor-toolbar/CodeLanguageSelector'
 import { CODE_LANGUAGES } from '@/components/FormattingToolbar/toolbar-config'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
@@ -301,34 +300,7 @@ describe('CodeLanguageSelector', () => {
       vi.mocked(invoke).mockReset()
     })
 
-    it.each(['rust', t('toolbar.plainText')])(
-      'outside a code block: %s clears the bulleted block’s list style',
-      async (row) => {
-        seedBlocks()
-        vi.mocked(invoke).mockImplementation(async (cmd: string, args?: InvokeArgs) =>
-          dispatch(cmd, args),
-        )
-        await setListStyle(blockId, 'bullet')
-        expect(styleOf()).toBe('bullet')
-        const user = userEvent.setup()
-        render(
-          <CodeLanguageSelector
-            editor={makeEditor()}
-            blockId={blockId}
-            isCodeBlock={false}
-            currentLanguage=""
-            onClose={vi.fn()}
-          />,
-        )
-
-        await user.click(screen.getByRole('button', { name: row }))
-
-        await vi.waitFor(() => expect(styleOf()).toBe('none'))
-        expect(toast.error).not.toHaveBeenCalled()
-      },
-    )
-
-    it('commits the code block first, so the clear is in the edit’s undo entry (#6156)', async () => {
+    it('is cleared by the code block’s own edit, in its undo entry (#6156)', async () => {
       seedBlocks()
       vi.mocked(invoke).mockImplementation(async (cmd: string, args?: InvokeArgs) =>
         dispatch(cmd, args),
@@ -363,12 +335,15 @@ describe('CodeLanguageSelector', () => {
           .pages.get('PAGE_1')
           ?.undoStack.map((e) => e.refs?.map((r) => r.seq).length),
       ).toEqual([2])
+      // A second clear would take the bullet an undo had brought back by then.
+      await act(async () => {})
+      expect(
+        vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'delete_property'),
+      ).toHaveLength(1)
     })
 
-    it('toasts when clearing the list style fails', async () => {
-      vi.mocked(invoke).mockImplementation(
-        mockInvokeCommands({ delete_property: () => Promise.reject(new Error('boom')) }),
-      )
+    it('toasts when saving the code block fails', async () => {
+      const unregister = registerActiveDraftFlush(blockId, () => Promise.reject(new Error('boom')))
       const user = userEvent.setup()
       render(
         <CodeLanguageSelector
@@ -383,6 +358,7 @@ describe('CodeLanguageSelector', () => {
       await user.click(screen.getByRole('button', { name: 'rust' }))
 
       await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('slash.turnIntoFailed')))
+      unregister()
       expect(mockToggleCodeBlock).toHaveBeenCalledWith({ language: 'rust' })
     })
   })

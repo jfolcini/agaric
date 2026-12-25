@@ -861,6 +861,43 @@ async fn unflushed_draft_with_no_newer_seq_is_still_recovered_1256() {
     assert_eq!(content.as_deref(), Some("genuinely unflushed content"));
 }
 
+/// The log's ops are gone after a compaction, so the draft's anchor is 0, and
+/// the next sync brings this device's own old ops back from a peer. The user
+/// wrote none of them after the draft.
+#[tokio::test]
+async fn an_unflushed_draft_outlives_its_devices_own_ops_coming_back_from_a_peer() {
+    let (pool, _dir) = test_pool().await;
+    let (peer, _peer_dir) = test_pool().await;
+    let device_id = "dev-returned";
+    let block_id = "block-returned";
+    insert_test_block(&pool, block_id, "created").await;
+    save_draft(&pool, device_id, block_id, "created, and typed since", None)
+        .await
+        .unwrap();
+    let created = OpPayload::CreateBlock(CreateBlockPayload {
+        block_id: BlockId::test_id(block_id),
+        block_type: "content".into(),
+        parent_id: None,
+        position: Some(0),
+        index: None,
+        content: "created".into(),
+    });
+    let returned = append_local_op(&peer, device_id, created).await.unwrap();
+    agaric_engine::dag::ingest_replicated_record(&pool, &returned, "user")
+        .await
+        .unwrap();
+
+    let report = recover_at_boot_test(&pool, device_id).await.unwrap();
+
+    assert_eq!(report.drafts_recovered, vec![block_id.to_owned()]);
+    let content: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
+        .bind(block_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(content.as_deref(), Some("created, and typed since"));
+}
+
 // === 2. Empty / no-op cases ===
 
 #[tokio::test]
@@ -2568,6 +2605,7 @@ async fn draft_recovery_at_10k_ops() {
          WHERE block_id = ?1 \
          AND op_type IN ('edit_block', 'create_block') \
          AND device_id = ?2 \
+         AND is_replicated = 0 \
          AND seq > ?3",
     )
     .bind(target.as_str().to_ascii_uppercase())
@@ -2717,6 +2755,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
          WHERE block_id = ?1 \
          AND op_type IN ('edit_block', 'create_block') \
          AND device_id = ?2 \
+         AND is_replicated = 0 \
          AND seq > ?3";
 
     // The production site still runs exactly this query.

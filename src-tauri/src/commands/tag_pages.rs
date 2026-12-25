@@ -69,7 +69,6 @@ pub async fn create_tag_page_inner(
 /// Tauri command: the page a tag's notes are written on, created when the
 /// tag has none. Delegates to [`create_tag_page_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn create_tag_page(
     ctx: State<'_, WriteCtx>,
     tag_id: BlockId,
@@ -130,7 +129,6 @@ pub async fn create_tag_page_titled_inner(
 /// Tauri command: the page a `[[Tag/x]]` link names, with its tag.
 /// Delegates to [`create_tag_page_titled_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn create_tag_page_titled(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,

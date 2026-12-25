@@ -46,7 +46,6 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { startTransition, useCallback, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
-import { insertEmojiIntoActiveEditor } from '@/editor/insert-emoji'
 import { takesBuiltQuery } from '@/lib/query-utils'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
@@ -94,7 +93,6 @@ export interface UseBlockDialogsResult {
   openVoiceNoteRecorder: (blockId: string) => void
   openMeetingDialog: (blockId: string) => void
   openMoveToPage: (ids: string[]) => void
-  handleEmojiSelect: (char: string) => void
   handleQuerySave: (expression: string) => Promise<void>
 }
 
@@ -238,11 +236,6 @@ export function useBlockDialogs({
   const openMoveToPage = useCallback((ids: string[]) => {
     startTransition(() => setMovingIds(ids))
   }, [])
-  // Insert the chosen native emoji at the caret via the active roving editor.
-  // The dialog dismisses itself on select (closeOnSelect default).
-  const handleEmojiSelect = useCallback((char: string) => {
-    insertEmojiIntoActiveEditor(char)
-  }, [])
 
   const handleQuerySave = async (expression: string) => {
     // Capture the target block once at entry; `queryBuilderBlockId` is read
@@ -282,7 +275,6 @@ export function useBlockDialogs({
     openVoiceNoteRecorder,
     openMeetingDialog,
     openMoveToPage,
-    handleEmojiSelect,
     handleQuerySave,
   }
 }

@@ -2,6 +2,7 @@ import { devices, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  afterFrame,
   createPageFromPagesView,
   expect,
   focusBlock,
@@ -94,6 +95,7 @@ test('a click below that closes the block menu or the slash list starts no line 
   const menu = page.getByRole('menu')
   await page.getByTestId('block-static').first().click({ button: 'right' })
   await expect(menu).toBeVisible()
+  await afterFrame(page)
   await pressBelow(page)
   await expect(menu).toHaveCount(0)
   await expect(page.getByTestId('block-editor')).toHaveCount(0)
@@ -103,6 +105,7 @@ test('a click below that closes the block menu or the slash list starts no line 
   await page.keyboard.press('End')
   await page.keyboard.type(' /tem')
   await expect(page.getByTestId('suggestion-popup')).toBeVisible()
+  await afterFrame(page)
   await pressBelow(page)
   await expect(page.getByTestId('suggestion-popup')).toHaveCount(0)
   await expect(page.getByTestId('block-editor')).toHaveCount(0)

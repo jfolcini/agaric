@@ -47,7 +47,7 @@ import type {
   SlashCommandContext,
 } from '@/components/block-tree/use-block-slash-commands/types'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
-import { insertEmojiIntoActiveEditor } from '@/editor/insert-emoji'
+import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { blockDocJson } from '@/editor/page-mode/page-document'
 import type { PickerItem } from '@/editor/SuggestionList'
@@ -241,7 +241,7 @@ export function usePageSlashCommands({
         }}
         emojiPickerOpen={emojiOpen}
         setEmojiPickerOpen={setEmojiOpen}
-        handleEmojiSelect={insertEmojiIntoActiveEditor}
+        handleEmojiSelect={(char) => insertEmoji(editor, char)}
         voiceNoteBlockId={voiceBlockId}
         setVoiceNoteBlockId={setVoiceBlockId}
         moveToPage={moveToPage}
