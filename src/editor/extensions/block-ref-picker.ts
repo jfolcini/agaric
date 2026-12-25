@@ -4,7 +4,8 @@
  * Three ways to insert a block reference:
  * 1. **Picker** — Type (( to open the suggestion popup, select from list.
  * 2. **Input rule** — Type ((text)) (with closing parens) to auto-resolve
- *    when an exact-match block exists. On no match the typed ((text)) stays.
+ *    when an exact-match block exists, or as ((ULID)), a copied reference typed
+ *    out. On no match the typed ((text)) stays.
  * 3. **Command** — `resolveBlockRefFromSelection` resolves the current
  *    selection to a block_ref via the same exact-match rule.
  *
@@ -19,6 +20,7 @@ import {
   resolveAndInsertPickerToken,
   resolveRangeToPickerToken,
 } from '@/editor/extensions/picker-plugin'
+import { ULID_RE } from '@/editor/markdown-common'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
 
@@ -101,7 +103,9 @@ export const BlockRefPicker = Extension.create<BlockRefPickerOptions>({
             text: innerText,
             typed: match[0],
             range,
-            items: extensionOptions.items,
+            items: ULID_RE.test(innerText)
+              ? () => [{ id: innerText, label: innerText }]
+              : extensionOptions.items,
             matchItem: matchBlockRefItem,
             tokenFor: (id) => ({ type: 'block_ref', attrs: { id } }),
             loggerComponent: 'BlockRefPicker',

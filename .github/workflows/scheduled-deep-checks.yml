@@ -995,7 +995,7 @@ jobs:
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-nextest via prebuilt binary
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
@@ -1242,7 +1242,7 @@ jobs:
         # PINNED (#3393): the shard counts above are derived from per-mutant
         # costs measured under 27.1.0, and shards must agree on how the mutant
         # list is divided — a floating version can change either.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-mutants@${{ steps.pins.outputs.cargo_mutants }},cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
@@ -3102,7 +3102,7 @@ jobs:
       - name: Install prek + non-Rust lint tools via prebuilt binaries
         # Mirrors the lint job's first (ungated) tool install: prek runs the
         # whole suite; zizmor/taplo/typos/sqruff/shellcheck/shfmt are invoked by prek hooks.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: prek@${{ steps.pins.outputs.prek }},zizmor@${{ steps.pins.outputs.zizmor }},taplo-cli@${{ steps.pins.outputs.taplo_cli }},typos-cli@${{ steps.pins.outputs.typos_cli }},shellcheck@${{ steps.pins.outputs.shellcheck }},shfmt@${{ steps.pins.outputs.shfmt }}
@@ -3113,7 +3113,7 @@ jobs:
       - name: Install cargo plugins via prebuilt binaries
         # cargo-deny/cargo-machete are invoked by prek Rust hooks.
         # No cargo-nextest: no prek hook runs it.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }}
@@ -3381,7 +3381,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
 
@@ -3446,7 +3446,7 @@ jobs:
 
       - name: Install cargo-nextest
         if: ${{ !cancelled() && runner.os == 'Windows' }}
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
 
