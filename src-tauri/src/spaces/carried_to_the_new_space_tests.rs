@@ -2296,3 +2296,23 @@ async fn a_dragged_block_deleted_for_good_before_its_page_lands_goes_from_both_7
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+/// Both devices moved the page, B last, with a block of its own under one that
+/// A deleted, and B deleted the page. A's copy lands on B and is dropped; the
+/// Trash times under it are those of B's copy on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_only_the_kept_copy_has_keeps_its_trash_time_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let third = a.space("Third").await;
+    let all = [PERSONAL, WORK, third.as_str()];
+    met(&a, &b, &all).await;
+
+    a.move_page(&page, PERSONAL).await;
+    a.trash(&one).await;
+    b.block(&one, "by B").await;
+    b.move_page(&page, third.as_str()).await;
+    b.trash(&page).await;
+
+    settle(&a, &b, &all).await;
+    assert_same_notes(&a, &b, &all).await;
+}

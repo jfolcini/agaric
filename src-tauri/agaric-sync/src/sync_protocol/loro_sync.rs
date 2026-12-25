@@ -1572,6 +1572,17 @@ async fn defer_doubled_blocks(
     let mut swept = Vec::new();
     for (newest, ids) in elsewhere {
         let engine = (registry, device_id, &newest);
+        // What this import wrote on one went to the rows under it too, and
+        // those can be in the newest doc alone.
+        let ids: std::collections::BTreeSet<String> =
+            registry.with_engine(&newest, device_id, |doc| {
+                let under = ids.iter().map(|id| doc.subtree_ids(id.as_str()));
+                under.flatten().collect()
+            })?;
+        let ids = ids
+            .iter()
+            .map(|id| agaric_core::ulid::BlockId::from_trusted(id));
+        let ids = ids.collect();
         let (ids, tombstones) = project_from_doc(tx, engine, ids).await?;
         super::carry_writes::rederive_under(tx, &ids).await?;
         swept.push((newest, tombstones));
