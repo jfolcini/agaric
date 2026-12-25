@@ -164,7 +164,7 @@ describe('the word of a text query', () => {
 
   it('has nothing Markdown or the search would read in it, whatever the text', () => {
     const op = fc.constantFrom<ColumnFilterOp>('contains', 'is', 'starts', 'eq', 'on')
-    fc.assert(
+    void fc.assert(
       fc.property(
         fc.string({ unit: 'grapheme', minLength: 1 }),
         op,
