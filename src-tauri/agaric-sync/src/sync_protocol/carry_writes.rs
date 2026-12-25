@@ -24,8 +24,8 @@ use agaric_engine::apply::awaiting_move::{
     RecordedWrite, in_order_made, record_unseen, record_what_a_drop_lost,
 };
 use agaric_engine::apply::loro_apply::{
-    EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under,
-    set_parent_in_rows, stamp_move,
+    EngineWrite, clear_own_trash_time, move_time_after, prune_subtree_from_space_doc,
+    seed_block_under, set_parent_in_rows, stamp_move,
 };
 use agaric_engine::loro::engine::{BlockWrite, LoroEngine};
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
@@ -671,6 +671,8 @@ async fn move_across(
         groups.extend(old.map(|old| (from.clone(), old)));
         prune_subtree_from_space_doc(tx, engines, device_id, id, from, Some((*at, None))).await?;
         set_parent_in_rows(tx, id, None).await?;
+        // A delete of the block itself is on its list, and still to be written.
+        clear_own_trash_time(tx, device_id, id).await?;
     }
     for (place, at, docs, _) in moves {
         let (id, parent) = (place.id, place.parent);

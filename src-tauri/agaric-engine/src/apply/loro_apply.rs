@@ -716,6 +716,36 @@ pub async fn seed_block_under(
     Ok(true)
 }
 
+/// Take `block_id` and the blocks under it out of the Trash in SQL when a
+/// delete this device made put it there. For a block it had dragged off what it
+/// deleted, where only a doc that does not have the drag still has the block:
+/// another device put it in the Trash along with that.
+pub async fn clear_own_trash_time(
+    conn: &mut sqlx::SqliteConnection,
+    device_id: &str,
+    block_id: &str,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "WITH RECURSIVE under(id, depth) AS ( \
+             SELECT id, 0 FROM blocks WHERE id = ?1 \
+             UNION ALL \
+             SELECT b.id, u.depth + 1 FROM blocks b JOIN under u ON b.parent_id = u.id \
+              WHERE u.depth < 100 \
+         ) \
+         UPDATE blocks SET deleted_at = NULL \
+          WHERE id IN (SELECT id FROM under) \
+            AND deleted_at = (SELECT top.deleted_at FROM blocks top WHERE top.id = ?1) \
+            AND EXISTS (SELECT 1 FROM op_log \
+                 WHERE device_id = ?2 AND op_type = 'delete_block' \
+                   AND created_at = blocks.deleted_at)",
+        block_id,
+        device_id,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 /// Put `block_id` under `parent` in SQL alone.
 pub async fn set_parent_in_rows(
     conn: &mut sqlx::SqliteConnection,

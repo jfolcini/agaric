@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE under(id, depth) AS ( SELECT id, 0 FROM blocks WHERE id = ?1 UNION ALL SELECT b.id, u.depth + 1 FROM blocks b JOIN under u ON b.parent_id = u.id WHERE u.depth < 100 ) UPDATE blocks SET deleted_at = NULL WHERE id IN (SELECT id FROM under) AND deleted_at = (SELECT top.deleted_at FROM blocks top WHERE top.id = ?1) AND EXISTS (SELECT 1 FROM op_log WHERE device_id = ?2 AND op_type = 'delete_block' AND created_at = blocks.deleted_at)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "6094d942d4d19c06203ed23b8f3eb637f81ede13813dba0f40296f963d29852e"
+}

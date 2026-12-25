@@ -2565,3 +2565,28 @@ async fn a_block_and_the_one_under_it_turned_round_stay_so_7775() {
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+/// Between two docs of a pull B drags a block to the page that waits and puts
+/// the page it was on in the Trash; A has all of that before B has A's page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_waiting_page_is_not_trashed_when_a_pulls_first_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let child = a.block(&one, "child").await;
+    let mine = a.block(&one, "mine").await;
+    let other = a.page("Other", WORK).await;
+    met(&a, &b, &BOTH).await;
+    a.move_page(&other, PERSONAL).await;
+    b.import(&a, WORK).await;
+    b.drag(&one, &other, 0).await;
+    b.edit(&child, "child edited").await;
+    b.trash(&mine).await;
+    b.trash(&page).await;
+
+    a.pull(&b, &BOTH).await;
+    let shown = ["1", "  child edited"];
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, shown, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
