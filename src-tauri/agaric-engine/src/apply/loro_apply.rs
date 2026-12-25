@@ -1348,6 +1348,30 @@ fn seed_attachments(
     Ok(())
 }
 
+/// `rows`, parents first, without the blocks only another space's doc holds and
+/// what is under them: one put under a waiting block is there in the rows
+/// alone, and the sweep that ends the pull takes it out of its doc.
+fn without_blocks_held_elsewhere(
+    engines: EngineWrite<'_>,
+    space_id: &agaric_store::space::SpaceId,
+    rows: Vec<SubtreeRow>,
+) -> Vec<SubtreeRow> {
+    let mut elsewhere = std::collections::HashSet::new();
+    let mut here = Vec::with_capacity(rows.len());
+    for row in rows {
+        let above = row.parent_id.as_ref();
+        let holders = engines.0.spaces_containing(&row.id);
+        if above.is_some_and(|id| elsewhere.contains(id))
+            || (!holders.is_empty() && !holders.contains(space_id))
+        {
+            elsewhere.insert(row.id);
+        } else {
+            here.push(row);
+        }
+    }
+    here
+}
+
 /// Hydrate a page's whole block subtree into its (now-resolved) space
 /// engine at space-assignment time.
 ///
@@ -1464,7 +1488,7 @@ pub async fn hydrate_page_subtree_into_engine(
     //    engine guard — the per-space guard is `!Send` and cannot cross an
     //    `.await`, so all SQL reads must complete before the sync seed scope.
     let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
-    for row in rows {
+    for row in without_blocks_held_elsewhere(engines, space_id, rows) {
         nodes.push(read_seed_node(conn, row).await?);
     }
     let (sql_ranks, only) = match rank {

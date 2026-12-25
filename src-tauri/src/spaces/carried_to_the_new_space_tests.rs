@@ -1719,9 +1719,6 @@ async fn a_drag_the_moving_device_heard_of_outlives_its_next_moves_7775() {
     a.move_page(&page, WORK).await;
     a.move_page(&page, PERSONAL).await;
 
-    eprintln!(
-        "DBGT ==== a_drag_the_moving_device_heard_of_outlives_its_next_moves_7775 page {page} other {other} one {one}"
-    );
     settle(&a, &b, &BOTH).await;
     for device in [&a, &b] {
         let id = device.id;
@@ -1744,9 +1741,6 @@ async fn a_drag_back_onto_a_page_yet_to_arrive_is_kept_7775() {
     b.import(&a, WORK).await;
     b.drag(&one, &page, 0).await;
 
-    eprintln!(
-        "DBGT ==== a_drag_back_onto_a_page_yet_to_arrive_is_kept_7775 page {page} other {other} one {one}"
-    );
     settle(&a, &b, &BOTH).await;
     for device in [&a, &b] {
         let id = device.id;
@@ -1804,6 +1798,50 @@ async fn what_was_carried_outlives_a_move_back_7775() {
             ["1 kind=from B stage=from A"],
             "{id}"
         );
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B removed a file and moved the page away and back, all before A hears.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_removed_before_the_page_came_back_is_gone_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let dir = tempfile::TempDir::new().unwrap();
+    let file = b.attach(dir.path(), &one, "gone.png").await;
+    met(&a, &b, &BOTH).await;
+
+    b.detach(file).await;
+    b.move_page(&page, PERSONAL).await;
+    b.move_page(&page, WORK).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.attachments(&one).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B had added a block to the page before it heard, in one doc of two, that the
+/// page left, and then drags one of another page under it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_under_a_new_one_that_waits_is_in_one_doc_7775() {
+    let (a, b, page, _) = plan::<1>().await;
+    let stays = a.page("Stays", WORK).await;
+    let dragged = a.block(&stays, "dragged").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    let new = b.block(&page, "new").await;
+    b.import(&a, WORK).await;
+    b.drag(&dragged, &new, 0).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        let shown = device.outline(&page).await;
+        assert_eq!(shown, ["1", "new", "  dragged"], "{id}");
+        assert_eq!(device.outline(&stays).await, [""; 0], "{id}");
+        assert_eq!(device.holders(&dragged), [PERSONAL], "{id}");
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }

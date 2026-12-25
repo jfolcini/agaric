@@ -20,7 +20,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::awaiting_move::{RecordedWrite, record_what_a_drop_lost, record_writes};
+use agaric_engine::apply::awaiting_move::{
+    LAST, RecordedWrite, record_what_a_drop_lost, record_writes,
+};
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
@@ -305,7 +307,7 @@ async fn apply_writes(
         } else {
             own_writes.get(id).map_or(&[][..], Vec::as_slice)
         };
-        let writes = writes_to_apply(tx, registry, device_id, (block, space_id), since).await?;
+        let writes = writes_to_apply(tx, (block, space_id), since).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
@@ -527,13 +529,9 @@ fn in_order<'a>(
 }
 
 /// The last write of each slot in `block`'s record that still counts in
-/// `space_id`'s doc, where this device has written `since` the block came. One
-/// recorded after that is what it wrote last: all it writes on a block with
-/// writes on record is recorded too.
+/// `space_id`'s doc, where this device has written `since` the block came.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
-    device_id: &str,
     (block, space_id): (&Deferred, &SpaceId),
     since: &[BlockWrite],
 ) -> Result<Vec<BlockWrite>, AppError> {
@@ -542,11 +540,6 @@ async fn writes_to_apply(
         last.retain(|earlier| !earlier.write.same_slot(&write.write));
         last.push(write);
     }
-    if last.is_empty() {
-        return Ok(Vec::new());
-    }
-    let id = block.id.as_str();
-    let came = registry.with_engine(space_id, device_id, |engine| engine.moved_at(id))?;
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
@@ -554,8 +547,7 @@ async fn writes_to_apply(
         write,
     } in last
     {
-        let superseded =
-            *left_at <= came.unwrap_or(0) && since.iter().any(|later| later.same_slot(write));
+        let superseded = *left_at != LAST && since.iter().any(|later| later.same_slot(write));
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?

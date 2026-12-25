@@ -25,8 +25,14 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 - A drag off a page both devices moved: the drop of the older copy forgot what the winning move had seen, as the page had taken that copy along (`a_drag_off_a_page_both_devices_move…`).
 - The order of blocks under one that is carried (`blocks_under_one_that_is_carried…`).
 
+- A drag onto a page yet to arrive, where the end of the pull moves another block first (`a_drag_back_onto_a_page_yet_to_arrive…`), and one the moving device heard of before it moved the page away and back (`a_drag_the_moving_device_heard_of…`). What is written on a waiting block is now recorded as later than any move.
+- What the other device had carried, once this one moves the page back. A value another device writes while a purge empties the map stays hidden in the doc, and the next copy's map showed it on one device only (`what_was_carried_outlives_a_move_back…`). A seed clears it.
+- A block dragged under a new one that waits ended in two docs, and then on its old page (`a_block_dragged_under_a_new_one_that_waits…`).
+
 **What came back after it was removed:**
 
+- What a third device had removed from a page before it moved: the put-back took it for hidden by the move (`what_a_third_device_removed…`). It now asks for the purge that hid it.
+- A file removed before its page went away and came back in one pull (`a_file_removed_before_the_page_came_back…`).
 - A file or an alias removed before the same device moved the page. The new doc says nothing of either, and silence was read as "not backfilled yet" (`a_file_removed_before_the_move…`).
 - An alias removed after it had been carried. The doc the page left still had the claim (`an_alias_and_a_file_carried_and_then_removed…`).
 - An alias removed, or a file renamed, between the docs of a sync that was cut off: a no-op in the newer copy, which never had it (`what_is_done_to_an_alias_and_a_file_after_a_cut_off_pull…`).

@@ -25,10 +25,15 @@ pub struct RecordedWrite {
     /// The space whose doc the block was in, or the one its row names.
     pub space_id: String,
     /// When the block's page left that doc: a write in a doc the page reached
-    /// by a later move is the later one.
+    /// by a later move is the later one. [`LAST`] for one made while the block
+    /// waited.
     pub left_at: i64,
     pub write: BlockWrite,
 }
+
+/// Later than any move: all this device writes on a block with writes on
+/// record is recorded too, so what a doc is yet to bring was written before.
+pub const LAST: i64 = i64::MAX;
 
 /// Add `writes` to the row of `block_id`, which it gets if it has none.
 /// `edited` marks it to be kept in the Trash should its page turn out purged.
@@ -138,9 +143,6 @@ pub async fn record_what_a_drop_lost(
 /// A local op on a waiting block, to be recorded once it has applied.
 pub struct WaitingWrite {
     block_id: String,
-    /// The last move of the block this device has heard of: what the doc it
-    /// left is yet to bring was written before this.
-    after: i64,
     space_id: String,
     edited: bool,
     write: Write,
@@ -190,7 +192,7 @@ pub async fn record_restored(
     if concerned {
         for id in restored {
             // The space of a delete is not read.
-            record_as_last(conn, id, "", false, BlockWrite::Deleted(None), 0).await?;
+            record_as_last(conn, id, "", false, BlockWrite::Deleted(None)).await?;
         }
     }
     Ok(())
@@ -243,11 +245,11 @@ pub(super) async fn write_on_a_waiting_block(
         }
         None => false,
     };
-    let copies = registry.copies_of(block_id.as_str());
+    let two_copies = registry.spaces_containing(block_id.as_str()).len() > 1;
     if !out_of_reach && !waits(conn, registry, block_id.as_str()).await? {
         // What is done to a block two docs have can leave no trace in the newer:
         // it may have the block so already, or not what the rows still show.
-        if copies.len() < 2 && !has_writes_on_record(conn, block_id.as_str()).await? {
+        if !two_copies && !has_writes_on_record(conn, block_id.as_str()).await? {
             return Ok(None);
         }
         if matches!(write, Write::Slot(_)) {
@@ -263,10 +265,8 @@ pub(super) async fn write_on_a_waiting_block(
     .fetch_optional(&mut *conn)
     .await?
     .flatten();
-    let moved_at = copies.into_iter().filter_map(|(_, at)| at).max();
     Ok(Some(WaitingWrite {
         block_id: block_id.into_string(),
-        after: moved_at.unwrap_or(0),
         space_id: space_id.unwrap_or_default(),
         edited,
         write,
@@ -456,35 +456,26 @@ impl WaitingWrite {
                 };
                 for sibling in placed_under(conn, &parent).await? {
                     let write = place_in(&parent, &order, &sibling);
-                    record_as_last(conn, &sibling, &self.space_id, false, write, 0).await?;
+                    record_as_last(conn, &sibling, &self.space_id, false, write).await?;
                 }
                 place_in(&parent, &order, id)
             }
         };
-        record_as_last(conn, id, &self.space_id, self.edited, write, self.after).await
+        record_as_last(conn, id, &self.space_id, self.edited, write).await
     }
 }
 
-/// Record `write` on `block_id` after every write its row holds already, and
-/// those a move at `after` is yet to add.
+/// Record `write` on `block_id` after every other.
 async fn record_as_last(
     conn: &mut SqliteConnection,
     block_id: &str,
     space_id: &str,
     edited: bool,
     write: BlockWrite,
-    after: i64,
 ) -> Result<(), AppError> {
-    let left_at = sqlx::query_scalar!(
-        r#"SELECT COALESCE(MAX(json_extract(w.value, '$.left_at')), 0) AS "at!: i64"
-           FROM sync_deferred_purges d, json_each(d.writes) w WHERE d.block_id = ?"#,
-        block_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
     let write = RecordedWrite {
         space_id: space_id.to_owned(),
-        left_at: left_at.max(after).saturating_add(1),
+        left_at: LAST,
         write,
     };
     record_writes(conn, block_id, edited, &[write]).await

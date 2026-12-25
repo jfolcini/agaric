@@ -3114,6 +3114,12 @@ async fn import_and_project_saving(
     let mut written =
         super::carry_writes::record_unseen_writes(&mut tx, engine, written_on, &had).await?;
     let swept_elsewhere = defer_doubled_blocks(&mut tx, engine, &changed_blocks, &left).await?;
+    // Back in this doc, short of what was removed while they were away.
+    let replaced: Vec<&str> = replaced
+        .iter()
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
+    defer_to_the_sweep(&mut tx, &replaced).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
     written.extend(healed);
