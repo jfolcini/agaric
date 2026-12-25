@@ -191,6 +191,23 @@ describe('a query block', () => {
     expect(screen.getByRole('table')).toContainElement(document.activeElement as HTMLElement)
   })
 
+  it('opens on its rows again after its filter was asked', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', 5)
+    render(<Block initial="property:kind=book table:true" />)
+    const options = await screen.findByRole('button', { name: 'Options for Rating' })
+    await user.click(options)
+    await user.click(screen.getByRole('button', { name: 'Filter…' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Value' }), '5{Enter}')
+    await user.click(options)
+    expect(await screen.findByRole('button', { name: 'Hide' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Filter…' }))
+    await user.keyboard('{Escape}')
+    await user.click(options)
+    expect(await screen.findByRole('button', { name: 'Hide' })).toBeInTheDocument()
+  })
+
   it('keeps its chips in sight when no row matches', async () => {
     const user = userEvent.setup()
     render(<Block initial="prop:kind=book table:true filters:rating:gte:9" />)

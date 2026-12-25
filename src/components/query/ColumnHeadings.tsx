@@ -399,6 +399,7 @@ function HeadingMenu({
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onCloseAutoFocus={(e) => {
+        setFiltering(false)
         if (!focusNext.current) return
         e.preventDefault()
         focusNext.current.focus()
