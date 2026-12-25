@@ -252,10 +252,10 @@ fn compile_related_at(
              AND {outer}.content NOT GLOB '{{{{query *}}}}'"
         ),
         Relation::LinkedFrom => format!(
-            "{here} IN (SELECT l.target_id, {row}.space_id FROM blocks {row} \
-               JOIN blocks src ON src.page_id = {row}.id \
+            "{here} IN (SELECT l.target_id, src.space_id FROM blocks src \
                JOIN block_links l ON l.source_id = src.id \
-             WHERE {page} AND src.deleted_at IS NULL \
+             WHERE src.page_id IN (SELECT {row}.id FROM blocks {row} WHERE {page}) \
+               AND src.deleted_at IS NULL \
                AND src.content NOT GLOB '{{{{query *}}}}')"
         ),
         Relation::Property { key } => {
