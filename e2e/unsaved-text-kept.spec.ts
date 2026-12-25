@@ -91,8 +91,8 @@ function expectOnlyRefusedSaves(page: Page): void {
 
 /** Once the backend answers, leaving the page saves the text and drops the draft. */
 async function expectSavedOnLeave(page: Page, seeded: SeededPage, id: string): Promise<void> {
-  expectOnlyRefusedSaves(page)
   await answerEdits(page)
+  expectOnlyRefusedSaves(page)
   await navigateToView(page, 'Tags')
   await expect.poll(() => backendText(page, seeded, id)).toBe(TYPED)
   await expect.poll(() => drafts(page)).toEqual([])
