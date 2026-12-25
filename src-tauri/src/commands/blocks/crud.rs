@@ -1,3 +1,4 @@
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 use agaric_core::error::ValidationCode;
 use agaric_store::op::{
@@ -120,7 +121,7 @@ pub async fn create_block_inner_with_id(
     )
     .await?;
     tx.enqueue_background(op_record);
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(block)
 }
 
@@ -483,7 +484,7 @@ pub async fn edit_block_inner_with_base(
         base_text.as_deref(),
     )
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(row)
 }
 
@@ -594,6 +595,7 @@ async fn write_edit_in_tx(
         reject_spaced_tag_name(&to_text)?;
     }
     reject_duplicate_name(tx, &existing.block_type, &block_id, &to_text).await?;
+    tx.note_text_before(&block_id, existing.content.as_deref());
     let block_type = existing.block_type;
     let parent_id = existing.parent_id;
     let position = existing.position;
@@ -3202,7 +3204,7 @@ pub async fn create_blocks_batch_inner(
         created.push(block.await?);
     }
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
 
     Ok(created)
 }

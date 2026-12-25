@@ -151,6 +151,7 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
         'saved_view',
         'icon',
         'tag_properties',
+        'tag_defaults',
         'pdf_attachment',
         'pdf_page',
         'pdf_boxes',

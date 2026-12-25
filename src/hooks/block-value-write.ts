@@ -64,7 +64,7 @@ async function writeValue(blockId: string, target: BlockValueTarget): Promise<Op
  * Reverse a write's own ops, and re-read its pages. Those ops are above each
  * page's undo stack, which does not hold them, so the stacks start over.
  */
-async function takeBack(pageIds: readonly string[], refs: OpRef[]): Promise<void> {
+export async function takeBack(pageIds: readonly string[], refs: OpRef[]): Promise<void> {
   try {
     for (const newestFirst of inChunks(refs.toReversed(), MAX_REVERT_OPS)) {
       unwrap(await commands.undoOps(newestFirst))

@@ -3232,10 +3232,10 @@ describe('PageModeEditor properties (#5743)', () => {
       await screen.findByRole('button', { name: t('block.showAllProperties', { count: 4 }) }),
     )
     const drawer = await screen.findByRole('dialog', { name: t('property.drawerTitle') })
-    // Its rows in the block's order: the second is `location`'s.
+    // Its rows by key, as the backend answers them: the third is `location`'s.
     await within(drawer).findByTestId('property-value-input-location')
     fireEvent.click(
-      within(drawer).getAllByRole('button', { name: t('property.delete') })[1] as HTMLElement,
+      within(drawer).getAllByRole('button', { name: t('property.delete') })[2] as HTMLElement,
     )
     await waitFor(() => {
       expect(backendProps(ids[0] as string)).not.toHaveProperty('location')

@@ -34,6 +34,7 @@ import { editBlock } from '@/lib/edit-block'
 import { parsePayloadObject } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { dispatchPropertyChange } from '@/lib/property-change-dispatch'
 import { queryClient } from '@/lib/query-client'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 import { renamePage } from '@/stores/page-rename'
@@ -80,15 +81,17 @@ function isRestorable(entry: HistoryEntry): boolean {
  * no visible block to patch and its undo state was already cleared on
  * unmount.
  */
-function applyRestoredContentToStore(blockId: string, content: string, opRefs?: OpRef[]): void {
+function applyRestoredContentToStore(
+  blockId: string,
+  content: string,
+  record: (pageId: string) => void,
+): void {
   forEachPageStore((pageId, store) => {
     if (!storeOwnsBlock(store, blockId)) return
     store.setState((state) => ({
       blocks: state.blocks.map((b) => (b.id === blockId ? { ...b, content } : b)),
     }))
-    const { onNewAction } = useUndoStore.getState()
-    if (opRefs) onNewAction(pageId, opRefs)
-    else onNewAction(pageId)
+    record(pageId)
   })
 }
 
@@ -224,6 +227,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   const handleUndoRestore = useCallback(
     async (
       targetBlockId: string,
+      opRefs: OpRef[],
       previousContent: string,
       restoredContent: string,
       isPage: boolean,
@@ -234,7 +238,17 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
           await editBlock(targetBlockId, previousContent, { base: restoredContent }),
         )
         const written = resp.content ?? previousContent
-        applyRestoredContentToStore(targetBlockId, written, resp.op_refs)
+        // Past its text, a write's ops are the defaults of the tags it gave.
+        const defaults = [...opRefs.slice(1), ...resp.op_refs.slice(1)]
+        if (defaults.length > 0) {
+          unwrap(await commands.undoOps(defaults.toReversed()))
+          dispatchPropertyChange({ block_id: targetBlockId, changed_keys: [] })
+        }
+        const { onNewAction, reanchorAfterRemoteOps } = useUndoStore.getState()
+        applyRestoredContentToStore(targetBlockId, written, (pageId) =>
+          // The page's stack holds the defaults that are gone, so it starts over.
+          defaults.length > 0 ? reanchorAfterRemoteOps(pageId) : onNewAction(pageId, resp.op_refs),
+        )
         if (isPage) renamePage(targetBlockId, written, spaceId)
         notify.success(t('history.restoreUndone'))
       } catch (err) {
@@ -287,7 +301,9 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         }
 
         const resp = unwrap(await editBlock(blockId, toText, { replaceAll: true }))
-        applyRestoredContentToStore(blockId, toText, resp.op_refs)
+        applyRestoredContentToStore(blockId, toText, (pageId) =>
+          useUndoStore.getState().onNewAction(pageId, resp.op_refs),
+        )
         // A restored PAGE block's `content` IS its title, and `editBlock` only
         // writes the raw block row, so the picker's name caches, open tabs and
         // recents would keep the pre-revert title. `renamePage`
@@ -302,7 +318,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
             action: {
               label: t('action.undo'),
               onClick: () => {
-                void handleUndoRestore(blockId, captured, toText, isPage, spaceId)
+                void handleUndoRestore(blockId, resp.op_refs, captured, toText, isPage, spaceId)
               },
             },
           })
