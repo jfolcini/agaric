@@ -33,20 +33,7 @@ fn check_block_id_shape(block_id: &str) -> Result<(), AppError> {
 /// path in `commands::edit_block_inner`. This ensures `blocks.content` is
 /// always consistent with the op_log after recovery.
 ///
-/// ## Materializer note
-///
-/// `recover_at_boot` receives the already-created materializer, and the
-/// boot-time op-log replay (step 1.5) has fully drained the foreground
-/// queue before the draft loop runs. The synthetic op is therefore
-/// dispatched as a foreground `ApplyOp` after the recovery tx commits, so
-/// the per-space `LoroEngine` (authoritative per `loro/snapshot.rs`)
-/// observes the recovered content and the apply cursor advances over the
-/// synthetic seq. Without this dispatch the engine misses the recovered
-/// text permanently once a later op's `MAX`-semantics cursor advance leaps
-/// past the synthetic seq — risking old-text resurrection on a later CRDT
-/// merge or `save_all_engines`. Background cache rebuilds (tags, pages,
-/// FTS, block_links) are still handled separately by
-/// `refresh_caches_for_recovered_drafts`.
+/// The derived caches are left to `refresh_caches_for_recovered_drafts`.
 pub(super) async fn recover_single_draft(
     pool: &SqlitePool,
     device_id: &str,
@@ -125,6 +112,12 @@ pub(super) async fn recover_single_draft(
                 .await?;
                 agaric_engine::apply::kernel::apply_op_projected(&mut tx, &record, state, false)
                     .await?;
+                // As a command's commit does for its ops.
+                agaric_store::cache::raise_pages_last_edited_ms(
+                    &mut tx,
+                    &[(draft.block_id.as_str(), record.created_at)],
+                )
+                .await?;
                 Ok(true)
             }
         }

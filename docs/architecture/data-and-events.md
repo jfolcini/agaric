@@ -447,7 +447,7 @@ The queue carries **two structurally different payload classes**, and only one o
      Losing this class silently drops a user's write, not a cache entry.
    - Live incoming sync does **not** go through this path — it applies via the CRDT-native `apply_remote` (`src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs`), which imports the Loro update and reprojects to SQL directly, and writes no `ApplyOp` row.
      Its projection does seed class (1) rows, for the cache and FTS rebuilds it owes (`seed_inbound_sync_rebuilds_tx`), so a kill before they run leaves them to the sweeper.
-     `ApplyOp`/`BatchApplyOps` persistence is exercised in production by a replay boot and draft recovery only.
+     `ApplyOp`/`BatchApplyOps` persistence is exercised in production by a replay boot only.
      While such an op is parked, boot keeps replaying: `recover_at_boot` leaves the saved-rows marker absent (`retry_queue::has_parked_apply_ops`).
    - Its counters are `fg_apply_dropped` / `fg_apply_dropped_persisted` (`src-tauri/agaric-engine/src/materializer/metrics.rs`), separate from `bg_dropped` / `bg_dropped_global`; neither is surfaced in the frontend.
 

@@ -5363,8 +5363,7 @@ async fn recover_at_boot_includes_replay_step() {
     }
 
     // Add a draft for a block that exists in `blocks` (we must insert
-    // it manually because replay applies via the materializer queue,
-    // and the draft path requires the row to exist before flushing).
+    // it manually because the draft path requires the row to exist).
     // The id must be alphanumeric per the draft-recovery shape check.
     let draft_block_id = "BOOTDRAFTBLK";
     insert_test_block(&pool, draft_block_id, "old draft target").await;
@@ -6880,6 +6879,15 @@ async fn a_draft_is_written_back_with_its_delta_or_not_at_all() {
     .unwrap();
     first.shutdown();
     drop(first);
+    // dynamic-sql: static SQL, test-only: the page was last edited long ago.
+    sqlx::query(
+        "INSERT OR REPLACE INTO pages_cache (page_id, title, last_edited_ms, updated_at) \
+         VALUES (?, 'a page', 1, 1)",
+    )
+    .bind(PAGE_ID)
+    .execute(&pool)
+    .await
+    .unwrap();
     // dynamic-sql: static SQL, test-only: a peer's block is in a saved row and
     // its op, a copy for the history, is applied by no boot.
     let mut tx = pool.begin().await.unwrap();
@@ -6945,6 +6953,18 @@ async fn a_draft_is_written_back_with_its_delta_or_not_at_all() {
             .await
             .unwrap();
     assert_eq!(indexed.as_deref(), Some("from the peer, and typed here"));
+    let (last_edited, written): (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT last_edited_ms FROM pages_cache WHERE page_id = ?), \
+                (SELECT MAX(created_at) FROM op_log WHERE op_type = 'edit_block')",
+    )
+    .bind(PAGE_ID)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        last_edited, written,
+        "the page was last edited by the draft"
+    );
     fourth.shutdown();
 }
 
