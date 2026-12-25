@@ -38,6 +38,21 @@ impl Device {
         }
     }
 
+    /// A device over a copy of the vault saved at `db`, its documents not yet loaded.
+    pub(super) async fn on_a_copy_of(id: &'static str, db: &std::path::Path) -> Self {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("test.db");
+        std::fs::copy(db, &path).unwrap();
+        let pool = crate::db::init_pool(&path).await.unwrap();
+        let mat = Materializer::new(pool.clone());
+        Self {
+            pool,
+            mat,
+            id,
+            _dir: dir,
+        }
+    }
+
     fn registry(&self) -> &agaric_engine::loro::registry::LoroEngineRegistry {
         &self.mat.loro_state().registry
     }
@@ -119,6 +134,16 @@ impl Device {
 
     /// Import `space`'s doc from `from`, with the fan-out a session runs.
     pub(super) async fn import(&self, from: &Device, space: &str) {
+        self.import_past(from, space, None).await;
+    }
+
+    /// [`Device::import`] of what this device lacks alone, as a session asks for.
+    pub(super) async fn import_news(&self, from: &Device, space: &str) {
+        let has = self.registry().loro_vv(&SpaceId::from_trusted(space));
+        self.import_past(from, space, has.as_deref()).await;
+    }
+
+    async fn import_past(&self, from: &Device, space: &str, has: Option<&[u8]>) {
         use agaric_sync::sync_protocol::loro_sync::{
             ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
         };
@@ -127,7 +152,7 @@ impl Device {
             from.registry(),
             &SpaceId::from_trusted(space),
             from.id,
-            None,
+            has,
         )
         .await
         .unwrap()
@@ -136,7 +161,7 @@ impl Device {
             .await
             .unwrap();
         let ApplyOutcome::Imported { changed_blocks, .. } = outcome else {
-            panic!("a snapshot imports, got {outcome:?}");
+            panic!("the doc imports, got {outcome:?}");
         };
         self.mat
             .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
