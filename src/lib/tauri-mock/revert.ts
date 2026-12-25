@@ -188,11 +188,11 @@ function revertPropertyMap(
 
   // `space` is the `blocks.space_id` column, not a property row. The
   // four other column-backed keys ride dedicated op types that
-  // `revertBlockRowField` restores; `space` rides the generic one.
+  // `revertBlockRowField` restores; `space` rides the generic one. A page's
+  // first space has none before it and stays.
   if (key === 'space') {
-    if (b && (opType === 'set_property' || fromValue != null)) {
-      const spaceId = (fromValue?.['value_ref'] as string | null | undefined) ?? null
-      setPageGroupSpace(blocks, blockId, spaceId)
+    if (b && fromValue != null) {
+      setPageGroupSpace(blocks, blockId, (fromValue['value_ref'] as string | null) ?? null)
     }
     return true
   }

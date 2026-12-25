@@ -724,6 +724,12 @@ export function createReducers({
         settle()
         await reconcileProvisionalMoveSuccess(set, get, handle, resp.created.position)
         adoptWrittenText(save, blockId, before, resp.block.content)
+        adoptWrittenText(
+          { isNewest: () => !savesInFlight.has(newId) },
+          newId,
+          after,
+          resp.created.content,
+        )
         notifyUndoNewAction(rootParentId, [
           ...resp.op_refs,
           ...(await leaveListIfTextDid(blockId, previousContent, before)),

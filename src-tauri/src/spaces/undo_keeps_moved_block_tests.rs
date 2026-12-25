@@ -126,7 +126,7 @@ impl Device {
     }
 
     /// Store `from`'s op log as audit rows, as a session does beside the doc.
-    async fn receive_op_log(&self, from: &Device) {
+    pub(super) async fn receive_op_log(&self, from: &Device) {
         let ops = agaric_store::op_log::get_ops_since(
             &agaric_store::db::ReadPool(from.pool.clone()),
             from.id,
@@ -151,7 +151,7 @@ impl Device {
 
     /// What the integrity check finds between the rows, the views built from
     /// them and the docs.
-    async fn divergences(&self) -> Vec<String> {
+    pub(super) async fn divergences(&self) -> Vec<String> {
         let today = chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
         crate::commands::reconciliation::compute_reconciliation_report_inner(
             &self.pool,
