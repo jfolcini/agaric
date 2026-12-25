@@ -380,6 +380,10 @@ impl LoroEngine {
             } else {
                 self.shown_before_the_purge(&tree, node)
             };
+            // One that came under a page that had left was never on a page there.
+            if !live && !shown.includes_id(ID::new(node.peer, node.counter)) {
+                continue;
+            }
             let arrived_at = self.moved_here_at(node);
             let better = |known: &NodeThen| (live, arrived_at) > (known.live, known.arrived_at);
             if then.get(&block_id).is_none_or(better) {
