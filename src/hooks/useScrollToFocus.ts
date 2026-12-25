@@ -27,10 +27,8 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
+import { LOADING_FRAMES } from '@/hooks/useScrollRestore'
 import { shouldReduceMotion } from '@/lib/preferences'
-
-/** About three seconds at 60 Hz: the longest a scroll follows its target. */
-const FOLLOW_FRAMES = 180
 
 export interface UseScrollToFocusOptions {
   /**
@@ -96,7 +94,7 @@ export function useScrollToFocus(
 
 /**
  * Scroll to what `find` returns, and again whenever content that loads later moves it or makes the
- * room to reach it, for FOLLOW_FRAMES or until the user acts. Returns what stops it.
+ * room to reach it, for LOADING_FRAMES or until the user acts. Returns what stops it.
  */
 function follow(find: () => Element | null, options: ScrollIntoViewOptions): () => void {
   let frames = 0
@@ -109,7 +107,7 @@ function follow(find: () => Element | null, options: ScrollIntoViewOptions): () 
     const now = `${top}/${scroller?.scrollHeight}`
     if (el && now !== place) el.scrollIntoView(options)
     if (el) place = now
-    if (++frames < FOLLOW_FRAMES) rafId = requestAnimationFrame(step)
+    if (++frames < LOADING_FRAMES) rafId = requestAnimationFrame(step)
     else stop()
   }
   const acts = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const

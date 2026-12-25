@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-/** About three seconds at 60 Hz: the longest a restore waits for its view's content. */
-const RESTORE_FRAMES = 180
+/** About three seconds at 60 Hz: the longest a scroll waits for content that is still loading. */
+export const LOADING_FRAMES = 180
 
 /**
  * Saves and restores scroll position per view key on a scrollable container.
@@ -49,7 +49,7 @@ export function useScrollRestore(
   // loading (a page's blocks arrive over IPC), and a position past what is drawn
   // clamps, so it is set again each frame as the content grows: until it holds, the
   // user scrolls by hand, the view itself scrolls (to a block opened from a link), or
-  // RESTORE_FRAMES pass. Not first set a frame later: the view may have scrolled by then.
+  // LOADING_FRAMES pass. Not first set a frame later: the view may have scrolled by then.
   useEffect(() => {
     if (!container) return undefined
     if (prevViewRef.current === viewKey) return undefined
@@ -64,7 +64,7 @@ export function useScrollRestore(
       // oxlint-disable-next-line react/immutability -- a DOM element, which only this scrolls back
       container.scrollTop = target
       reached = container.scrollTop
-      if (++frames < RESTORE_FRAMES) rafId = requestAnimationFrame(again)
+      if (++frames < LOADING_FRAMES) rafId = requestAnimationFrame(again)
     }
     const again = () => {
       if (container.scrollTop <= reached && container.scrollTop < target) place()
