@@ -44,6 +44,7 @@ const FILTERS: usize = 30;
 fn assert_summaries(
     got: &[AggregateResult],
     expected: &[Option<f64>],
+    specs: &[AggregateSpec],
 ) -> Result<(), TestCaseError> {
     prop_assert_eq!(got.len(), expected.len());
     for (got, expected) in got.iter().zip(expected) {
@@ -53,7 +54,7 @@ fn assert_summaries(
             (Some(got), Some(expected)) => (got - expected).abs() < 1e-9,
             (got, expected) => got == *expected,
         };
-        prop_assert!(near, "{:?} is not {:?}", got, expected);
+        prop_assert!(near, "{:?} is not {:?} in {:?}", got, expected, specs);
     }
     Ok(())
 }
@@ -248,7 +249,7 @@ fn groups_and_summaries_are_the_references() {
             let mut request = request(filter);
             request.aggregates.clone_from(&summaries);
             let flat = compile_and_run(&pool, request.clone()).await.unwrap();
-            assert_summaries(&flat.aggregates, &summary(&slots))?;
+            assert_summaries(&flat.aggregates, &summary(&slots), &summaries)?;
 
             let expected = vault.grouped(&slots, &key);
             let sort = sort.map(|(index, desc)| GroupSort {
@@ -262,7 +263,7 @@ fn groups_and_summaries_are_the_references() {
             let first = compile_and_run(&pool, request.clone()).await.unwrap();
             let total = i64::try_from(expected.len()).ok();
             prop_assert_eq!(first.total_count, total, "{:?}", request);
-            assert_summaries(&first.aggregates, &summary(&slots))?;
+            assert_summaries(&first.aggregates, &summary(&slots), &summaries)?;
             let mut groups = first.groups;
             let mut cursor = first.next_cursor;
             while cursor.is_some() {
@@ -277,7 +278,7 @@ fn groups_and_summaries_are_the_references() {
             groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.key.cmp(&b.key)));
             prop_assert_eq!(labels(&groups), expected_labels(&expected), "{:?}", request);
             for (group, (_, slots)) in groups.iter().zip(&expected) {
-                assert_summaries(&group.aggregates, &summary(slots))?;
+                assert_summaries(&group.aggregates, &summary(slots), &summaries)?;
                 let Some(inner) = &spec.inner else {
                     assert_members(&vault, group, slots)?;
                     prop_assert_eq!(group.group_count, None);
@@ -295,7 +296,7 @@ fn groups_and_summaries_are_the_references() {
                         return Err(TestCaseError::fail(format!("{subgroup:?} of {request:?}")));
                     };
                     prop_assert_eq!(subgroup.count, i64::try_from(slots.len()).unwrap());
-                    assert_summaries(&subgroup.aggregates, &summary(slots))?;
+                    assert_summaries(&subgroup.aggregates, &summary(slots), &summaries)?;
                     assert_members(&vault, subgroup, slots)?;
                 }
             }

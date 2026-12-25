@@ -279,6 +279,7 @@ export const references: Record<string, string> = {
   'searchQuery.propKeyValueRequired': '{{prefix}}: key=value erforderlich',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: 'key=value' erwartet",
   'searchQuery.propKeyEmpty': '{{prefix}}: Der Schlüssel darf nicht leer sein',
+  'searchQuery.propKeyParens': 'keine Eigenschaft heißt {{key}}',
   'searchQuery.tagBesideUnder':
     'tag: und #tag können nicht mit under: kombiniert werden; verwende under: für alle Tags',
   'searchQuery.unbalancedParen': 'diese Klammer hat kein Gegenstück',

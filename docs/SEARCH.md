@@ -176,6 +176,7 @@ A query block also takes filters that hold a query of their own, which another b
 | `linked-from:(…)` | A page that passes the query links to the block, from anywhere on it. |
 | `prop:KEY:(…)` | The block's property `KEY` holds a page that passes the query, alone or in a list: `prop:author:(prop:country=France)`. |
 
+Only pages of the space you are in count.
 Between the parentheses goes any filter, with `OR`, `NOT` and further such filters, but no free text.
 `NOT on-page:(tag:#client)` keeps the blocks on every other page.
 The search box takes none of these, since they would run on each key you type: the chip turns invalid and says so.

@@ -1,7 +1,7 @@
 /**
  * The Advanced query's block facets in its "Add filter" menu: State, Block
  * type, Due date, Scheduled, Created, Page path, Links to,
- * On a page that… and Has parent matching, each
+ * On a page that… and its siblings, and Has parent matching, each
  * driven through its editor. They compile to SQL in the query engine, so the
  * spec runs on the real backend (`REAL_BACKEND_SPECS`). Every block it seeds
  * carries one rare word, and the full-text term confines the results to them,
@@ -34,11 +34,12 @@ const LINK_TARGET = 'Getting Started'
  * Seed, all under one word: a page ("notebook"), a TODO due 2030-01-10
  * ("alpha"), a DONE scheduled 2030-02-01 ("beta"), a block linking to
  * the seeded {@link LINK_TARGET} page ("gamma"), a child of the TODO ("delta"),
- * and a block created in 2020 ("epsilon").
+ * and a block created in 2020 ("epsilon"), whose `client` is {@link LINK_TARGET}.
+ * A block of {@link LINK_TARGET} without the word links to the page.
  */
 async function seed(page: Page): Promise<void> {
   const space = SEED_IDS.SPACE_PERSONAL
-  await ipc(page, 'create_page_in_space', {
+  const notebook = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
     content: `${WORD} notebook`,
     spaceId: space,
@@ -51,6 +52,20 @@ async function seed(page: Page): Promise<void> {
     scope: { kind: 'active', space_id: space },
     blockId: OLD_BLOCK_ID,
   })
+  await ipc(page, 'create_property_def', {
+    spaceId: space,
+    key: 'client',
+    valueType: 'ref',
+    options: null,
+  })
+  await ipc(page, 'set_property', {
+    blockId: OLD_BLOCK_ID,
+    key: 'client',
+    value: { value_ref: SEED_IDS.PAGE_GETTING_STARTED },
+  })
+  await seedSearchBlocks(page, [
+    { content: `see [[${notebook}]]`, parentId: SEED_IDS.PAGE_GETTING_STARTED },
+  ])
   const [alpha] = await seedSearchBlocks(page, [
     { content: `${WORD} alpha`, todo: 'TODO', due: '2030-01-10' },
     { content: `${WORD} beta`, todo: 'DONE', scheduled: '2030-02-01' },
@@ -202,6 +217,31 @@ test.describe('Advanced query block facets @search', () => {
     await removeLeaf(page, 'on a page that: path: Zephyrine Note')
   })
 
+  for (const { row, property, chip, found } of [
+    { row: 'Links to a page that…', chip: 'links to a page that', found: 'gamma' },
+    { row: 'Linked from a page that…', chip: 'linked from a page that', found: 'notebook' },
+    {
+      row: 'Property is a page that…',
+      property: 'client',
+      chip: 'client is a page that',
+      found: 'epsilon',
+    },
+  ]) {
+    test(`${row} holds a name keeps what that page is tied to`, async ({ page }) => {
+      const pop = await pickFilterRow(page, row, root(page))
+      if (property) await chooseSelectOption(page, 'Property key', property)
+      const matcher = pop.getByTestId('matcher-editor')
+      const pathPop = await pickFilterRow(page, 'Page path', matcher)
+      await pathPop.getByRole('textbox', { name: 'Page path' }).fill(LINK_TARGET)
+      await pathPop.getByRole('button', { name: 'Add', exact: true }).click()
+      await matcher.getByRole('button', { name: 'Add', exact: true }).click()
+
+      await expect(leaf(page, `${chip}: path: ${LINK_TARGET}`)).toBeVisible()
+      await expectRows(page, [found])
+      await removeLeaf(page, `${chip}: path: ${LINK_TARGET}`)
+    })
+  }
+
   test('Has parent matching a TODO keeps the TODO’s child', async ({ page }) => {
     const pop = await pickFilterRow(page, 'Has parent matching', root(page))
     const matcher = pop.getByTestId('matcher-editor')
@@ -214,5 +254,18 @@ test.describe('Advanced query block facets @search', () => {
     await expect(leaf(page, 'parent: state: TODO')).toBeVisible()
     await expectRows(page, ['delta'])
     await removeLeaf(page, 'parent: state: TODO')
+  })
+
+  test('Has a block below without a state keeps the TODO over it', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'Has a block below that…', root(page))
+    const matcher = pop.getByTestId('matcher-editor')
+    const statePop = await pickFilterRow(page, 'State', matcher)
+    await statePop.getByRole('checkbox', { name: 'No state (unset)' }).click()
+    await statePop.getByRole('button', { name: 'Add', exact: true }).click()
+    await matcher.getByRole('button', { name: 'Add', exact: true }).click()
+
+    await expect(leaf(page, 'has below: state: none')).toBeVisible()
+    await expectRows(page, ['alpha'])
+    await removeLeaf(page, 'has below: state: none')
   })
 })
