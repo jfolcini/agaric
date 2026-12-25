@@ -123,6 +123,13 @@ fn placed_by<'a>(
     })
 }
 
+fn placed_at(parent: &str, after: &[String]) -> BlockWrite {
+    BlockWrite::Place {
+        parent: parent.to_owned(),
+        after: after.to_vec(),
+    }
+}
+
 /// Write the rows of the blocks under each of `placed`, in no doc, from the
 /// nodes the import purged.
 async fn project_purged_subtrees(
@@ -317,9 +324,12 @@ async fn seed_placed_blocks(
                     continue;
                 }
             }
+            let place = placed_at(parent, after);
             for space_id in registry.spaces_containing(id) {
-                let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
-                put_there(guard.engine_mut(), id, (parent, after))?;
+                registry
+                    .for_space_recording(&space_id, device_id, revert)?
+                    .engine_mut()
+                    .carry_block_write(id, &place)?;
             }
             seeded.insert(id.to_owned());
         }
@@ -328,21 +338,6 @@ async fn seed_placed_blocks(
             return Ok(seeded);
         }
     }
-}
-
-/// Place `id`, which this device just seeded where its user had put it. The seed
-/// can have it there already, so it is noted on it as well.
-fn put_there(
-    engine: &mut LoroEngine,
-    id: &str,
-    (parent, after): (&str, &[String]),
-) -> Result<(), AppError> {
-    engine.place_after(id, parent, after)?;
-    let place = BlockWrite::Place {
-        parent: parent.to_owned(),
-        after: after.to_vec(),
-    };
-    engine.note_writes_in_the_seed(id, &[place])
 }
 
 /// Apply the recorded writes of each of `deferred` a doc holds, and write its
@@ -435,7 +430,7 @@ async fn write_in_place(
                     rewritten.push(BlockId::from_trusted(&under));
                 }
             }
-            engine.apply_block_write(id, write)?;
+            engine.carry_block_write(id, write)?;
         }
     }
     let mut changed = reproject_rows(tx, engines, device_id, written).await?;
@@ -615,9 +610,10 @@ async fn move_across(
     prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some(at)).await?;
     seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;
     stamp_move(engines, device_id, id, &to, at, saws)?;
-    let mut guard = registry.for_space_recording(&to, device_id, revert)?;
-    put_there(guard.engine_mut(), id, (parent, after))?;
-    drop(guard);
+    registry
+        .for_space_recording(&to, device_id, revert)?
+        .engine_mut()
+        .carry_block_write(id, &placed_at(parent, after))?;
     Ok(Some((old_parent.map(|old| (from, old)), to)))
 }
 

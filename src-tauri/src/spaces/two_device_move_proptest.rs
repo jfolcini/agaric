@@ -276,9 +276,11 @@ impl Notes {
                 };
                 let (under, to) = &targets[under % targets.len()];
                 if from == to {
-                    dev.try_drag(block, under, slot).await;
-                    // Dragged to where it is, it changes no row.
-                    self.left_at.remove(block.as_str());
+                    let dragged = dev.try_drag(block, under, slot).await;
+                    if dragged {
+                        // Dragged to where it is, it changes no row.
+                        self.left_at.remove(block.as_str());
+                    }
                 }
             }
             Op::Edit { block } => {
@@ -401,7 +403,7 @@ impl Notes {
 
 impl Device {
     /// [`Device::drag`], unless `under` is `block` or below it.
-    async fn try_drag(&self, block: &BlockId, under: &BlockId, slot: i64) {
+    async fn try_drag(&self, block: &BlockId, under: &BlockId, slot: i64) -> bool {
         let moved = crate::commands::move_block_inner(
             &self.pool,
             self.id,
@@ -411,11 +413,12 @@ impl Device {
             slot,
         )
         .await;
+        self.mat.flush_background().await.unwrap();
         match moved {
-            Ok(_) | Err(AppError::Validation { .. } | AppError::InvalidOperation(_)) => {}
+            Ok(_) => true,
+            Err(AppError::Validation { .. } | AppError::InvalidOperation(_)) => false,
             Err(e) => panic!("drag {block} under {under}: {e}"),
         }
-        self.mat.flush_background().await.unwrap();
     }
 
     /// Undo the last op after `before`, unless another device's write is in its way.

@@ -11,9 +11,9 @@ use std::ops::Range;
 
 use agaric_core::error::AppError;
 use loro::{
-    ContainerID, ContainerTrait, ContainerType, Counter, Frontiers, ID, IdSpan, JsonMapOp,
-    JsonOpContent, JsonTreeOp, Lamport, LoroDoc, LoroMap, LoroTree, LoroValue, PeerID, TreeID,
-    TreeParentId, VersionVector,
+    ContainerID, ContainerTrait, ContainerType, Counter, Frontiers, ID, IdSpan, JsonChange,
+    JsonMapOp, JsonOpContent, JsonTreeOp, Lamport, LoroDoc, LoroMap, LoroTree, LoroValue, PeerID,
+    TreeID, TreeParentId, VersionVector,
 };
 use serde::{Deserialize, Serialize};
 
@@ -130,6 +130,7 @@ pub type MoveSaw = HashMap<String, Vec<u8>>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeTrace {
     pub block_id: String,
+    pub node: TreeID,
     /// When a space move brought it here ([`LoroEngine::stamp_moved_at`]).
     pub moved_at: Option<i64>,
     /// The block whose purge took it, and when that one left for another
@@ -172,13 +173,41 @@ struct Touched {
 
 impl Touched {
     fn by(doc: &LoroDoc, peer: PeerID, ops: Range<Counter>) -> Self {
+        let changes = doc.export_json_in_id_span(IdSpan::new(peer, ops.start, ops.end));
+        Self::in_changes(changes, &[])
+    }
+
+    /// Those of its user alone: a block's maps are kept by its id, so what a
+    /// move seeded on a later node of it is in the maps of the one before.
+    fn by_user(doc: &LoroDoc, peer: PeerID, ops: Range<Counter>) -> Self {
+        let changes = doc.export_json_in_id_span(IdSpan::new(peer, ops.start, ops.end));
+        let mut seeds = Vec::new();
+        for op in changes.iter().flat_map(|change| &change.ops) {
+            if let JsonOpContent::Map(JsonMapOp::Insert { key, .. }) = &op.content
+                && key == FIELD_MOVED_AT
+                && let ContainerID::Normal {
+                    peer: by, counter, ..
+                } = op.container
+                && by == peer
+            {
+                seeds.push(counter..op.counter);
+            }
+        }
+        Self::in_changes(changes, &seeds)
+    }
+
+    /// Without what `seeds` wrote in the maps kept by block.
+    fn in_changes(changes: Vec<JsonChange>, seeds: &[Range<Counter>]) -> Self {
         let mut touched = Self::default();
-        for change in doc.export_json_in_id_span(IdSpan::new(peer, ops.start, ops.end)) {
+        for change in changes {
             if change.msg.as_deref() == Some(NO_EDIT) {
                 continue;
             }
             for op in change.ops {
+                let seeded = matches!(op.container, ContainerID::Root { .. })
+                    && seeds.iter().any(|seed| seed.contains(&op.counter));
                 match op.content {
+                    JsonOpContent::Map(_) if seeded => {}
                     JsonOpContent::Map(
                         JsonMapOp::Insert { key, .. } | JsonMapOp::Delete { key },
                     ) => {
@@ -674,11 +703,61 @@ impl LoroEngine {
             });
             traces.push(NodeTrace {
                 block_id,
+                node,
                 moved_at: self.node_i64(node, FIELD_MOVED_AT),
                 purged,
             });
         }
         traces
+    }
+
+    /// A device purged `node` for good where it is: its delete had seen it
+    /// there, and no mark of a page leaving. Another device's move can have
+    /// taken the same page, which then shows the mark of that one.
+    pub fn purged_for_good(&self, node: TreeID) -> bool {
+        let tree = self.tree();
+        let had = |op| self.doc.frontiers_to_vv(&Frontiers::from_id(op));
+        let path: Vec<TreeID> = chain_in(&tree, node).collect();
+        let Some(placed) = tree.get_last_move_id(&node).and_then(had) else {
+            return false;
+        };
+        let (mut deletes, mut marks) = (Vec::new(), Vec::new());
+        // Such a delete comes after what put the node there.
+        for (peer, end) in self.doc.oplog_vv().iter() {
+            let span = IdSpan::new(*peer, placed.get(peer).copied().unwrap_or(0), *end);
+            let changes = self.doc.export_json_in_id_span(span);
+            for op in changes.into_iter().flat_map(|change| change.ops) {
+                let id = ID::new(*peer, op.counter);
+                match op.content {
+                    JsonOpContent::Tree(JsonTreeOp::Delete { target }) => {
+                        deletes.push((id, target));
+                    }
+                    JsonOpContent::Map(JsonMapOp::Insert { key, .. }) if key == FIELD_LEFT_AT => {
+                        marks.push((id, op.container));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        deletes.into_iter().any(|(op, target)| {
+            let (Some(depth), Some(had), Ok(meta)) = (
+                path.iter().position(|above| *above == target),
+                had(op),
+                tree.get_meta(target),
+            ) else {
+                return false;
+            };
+            let on = meta.id();
+            let marked = marks
+                .iter()
+                .any(|(mark, of)| *of == on && had.includes_id(*mark));
+            let mut below = path[..depth].iter();
+            !marked
+                && below.all(|node| {
+                    tree.get_last_move_id(node)
+                        .is_some_and(|put| had.includes_id(put))
+                })
+        })
     }
 
     /// Write `write` onto the live node of `block_id`. A `Place` goes through
@@ -710,6 +789,66 @@ impl LoroEngine {
             BlockWrite::Deleted(None) => self.apply_restore_block(block_id),
             BlockWrite::Place { parent, after } => self.place_after(block_id, parent, after),
         }
+    }
+
+    /// [`Self::apply_block_write`] for a write this device carries here. It
+    /// leaves an op of its own also where the doc holds the same already: the
+    /// next move is asked what it had seen, and an earlier write on the same
+    /// slot, in the doc the block left, would be all there is.
+    pub fn carry_block_write(
+        &mut self,
+        block_id: &str,
+        write: &BlockWrite,
+    ) -> Result<(), AppError> {
+        let before = self.own_ops();
+        self.apply_block_write(block_id, write)?;
+        if self.own_ops() > before {
+            return Ok(());
+        }
+        let Some(node) = self.node_for(block_id) else {
+            return Ok(());
+        };
+        let other = match write {
+            BlockWrite::Place { .. } => {
+                let tree = self.tree();
+                let parent = tree.parent(node);
+                let siblings = parent.and_then(|parent| tree.children(parent));
+                let at = siblings.and_then(|all| all.iter().position(|one| *one == node));
+                // A move to where it is writes nothing.
+                tree.mov(node, TreeParentId::Root).map_err(|e| {
+                    AppError::validation(format!("loro: place {block_id} again: {e}"))
+                })?;
+                return self.move_block_impl(block_id, node, parent, at.unwrap_or(0));
+            }
+            BlockWrite::Text(text) => BlockWrite::Text(format!("{text} ")),
+            BlockWrite::Property { key, value } => BlockWrite::Property {
+                key: key.clone(),
+                value: match value {
+                    Some(_) => None,
+                    None => Some(PropertyValue::Str(String::new())),
+                },
+            },
+            BlockWrite::Tag { id, on } => BlockWrite::Tag {
+                id: id.clone(),
+                on: !on,
+            },
+            BlockWrite::Alias { alias, on } => BlockWrite::Alias {
+                alias: alias.clone(),
+                on: !on,
+            },
+            BlockWrite::File {
+                id,
+                fields,
+                deleted_at,
+            } => BlockWrite::File {
+                id: id.clone(),
+                fields: fields.clone(),
+                deleted_at: deleted_at.xor(Some(0)),
+            },
+            BlockWrite::Deleted(at) => BlockWrite::Deleted(at.xor(Some(0))),
+        };
+        self.apply_block_write(block_id, &other)?;
+        self.apply_block_write(block_id, write)
     }
 
     /// Put `block_id` under `parent`, right behind the first of `after` that
@@ -993,7 +1132,7 @@ struct OwnWrites<'a> {
 
 impl<'a> OwnWrites<'a> {
     fn since(engine: &'a LoroEngine, space_id: &'a str, ops: Range<Counter>) -> Self {
-        let touched = Touched::by(&engine.doc, engine.doc.peer_id(), ops.clone());
+        let touched = Touched::by_user(&engine.doc, engine.doc.peer_id(), ops.clone());
         Self {
             engine,
             ops,
