@@ -87,7 +87,7 @@ import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
 import { Alert } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
-import { findAnchorBlock } from '@/editor/anchor-block'
+import { pageAnchors } from '@/editor/anchor-block'
 import type { TextPoint } from '@/editor/click-caret'
 import { pageFootnotes } from '@/editor/footnotes'
 import { parse, serialize } from '@/editor/markdown-serializer'
@@ -617,10 +617,7 @@ export function BlockTree({
     searchBlockRefs: resolve.searchBlockRefs,
     onCreatePage: resolve.onCreatePage,
     onCreateTag: resolve.onCreateTag,
-    findAnchor: (pageId, anchor) => {
-      const page = pageId ?? pageStore.getState().rootParentId
-      return page === null ? Promise.resolve(undefined) : findAnchorBlock(page, anchor)
-    },
+    ...pageAnchors(() => pageStore.getState().rootParentId),
     searchSlashCommands: searchSlashMenu,
     onSlashCommand: dispatch.thunks.slashCommand,
     onCheckbox: dispatch.thunks.checkbox,

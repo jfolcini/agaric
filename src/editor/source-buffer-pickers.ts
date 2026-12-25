@@ -8,13 +8,14 @@
  */
 
 import { type Editor, Extension, getTextContentFromNodes } from '@tiptap/core'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import { type EditorState, PluginKey } from '@tiptap/pm/state'
 
 import { completedTag } from '@/editor/extensions/at-tag-picker'
 import {
-  itemsWithTypedDay,
-  parseTypedLink,
+  linkItems,
   pickedLinkLabel,
+  type SearchHeadings,
 } from '@/editor/extensions/block-link-picker'
 import { createPickerPlugin } from '@/editor/extensions/picker-plugin'
 import { fenceBefore } from '@/editor/source-buffer-blocks'
@@ -29,6 +30,8 @@ export interface SourceBufferPickersOptions {
   searchPages: Search
   searchTags: Search
   searchBlockRefs: Search
+  /** The headings `[[Page#` lists. */
+  searchHeadings: SearchHeadings
 }
 
 const pagePickerKey = new PluginKey('sourcePagePicker')
@@ -90,6 +93,13 @@ function insertText(
     .run()
 }
 
+/** Whether the `![[…` whose `[[…` is `range` is its block's whole text, the one place an embed renders. */
+function embedsAt(doc: PMNode, range: { from: number; to: number }): boolean {
+  const $from = doc.resolve(range.from)
+  const before = $from.parent.textContent.slice(0, $from.parentOffset)
+  return /^\s*(?:- )?!$/.test(before) && range.to === $from.end()
+}
+
 /** Whether what the picker matched over `range` is still open: a link typed through its `closer` is done. */
 function stillOpen(
   state: EditorState,
@@ -105,7 +115,12 @@ export const SourceBufferPickers = Extension.create<SourceBufferPickersOptions>(
   priority: 1100,
 
   addOptions() {
-    return { searchPages: () => [], searchTags: () => [], searchBlockRefs: () => [] }
+    return {
+      searchPages: () => [],
+      searchTags: () => [],
+      searchBlockRefs: () => [],
+      searchHeadings: () => Promise.resolve([]),
+    }
   },
 
   addProseMirrorPlugins() {
@@ -125,10 +140,18 @@ export const SourceBufferPickers = Extension.create<SourceBufferPickersOptions>(
           !insideUlidToken(state.doc, range.to),
         editor,
         items: (query) =>
-          itemsWithTypedDay(options.searchPages, parseTypedLink(query)?.base ?? query),
+          linkItems({ items: options.searchPages, searchHeadings: options.searchHeadings }, query),
         command: ({ editor: ed, range, props }) => {
           const typed = ed.state.doc.textBetween(range.from + 2, range.to)
-          insertText(ed, pagePickerKey, range, pageLinkText(props as PickerItem, typed))
+          const item = props as PickerItem
+          const embed = item.isBlock && embedsAt(ed.state.doc, range)
+          const ref = embed ? `{{embed ((${item.id}))}}` : `((${item.id}))`
+          insertText(
+            ed,
+            pagePickerKey,
+            { from: embed ? range.from - 1 : range.from, to: range.to },
+            item.isBlock ? ref : pageLinkText(item, typed),
+          )
         },
       }),
       createPickerPlugin({
