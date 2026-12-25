@@ -616,15 +616,17 @@ async fn drop_stale_copies(
             let saw = super::awaiting_move::what_put_it_there(registry, device_id, block, newest)?
                 .map(|(_, saw)| saw);
             let left = left_at.map(|at| (at, saw));
-            let under = registry.with_engine(stale, device_id, |engine| {
-                engine.children_ordered_block_ids(Some(block))
-            })??;
+            let mut under = Vec::new();
+            for id in registry.with_engine(stale, device_id, |engine| engine.subtree_ids(block))? {
+                let parent = registry.with_engine(stale, device_id, |e| e.read_parent(&id))??;
+                under.extend(parent.filter(|_| id != block).map(|parent| (id, parent)));
+            }
             prune_subtree_from_space_doc(conn, engines, device_id, block, stale, left).await?;
-            // One only this copy had goes with the kept one.
-            for child in under {
-                if registry.spaces_containing(&child).is_empty() {
-                    let child = agaric_core::ulid::BlockId::from_trusted(&child);
-                    seed_block_under(conn, engines, device_id, &child, block).await?;
+            // What only this copy had goes with the kept one.
+            for (id, parent) in under {
+                if registry.spaces_containing(&id).is_empty() {
+                    let id = agaric_core::ulid::BlockId::from_trusted(&id);
+                    seed_block_under(conn, engines, device_id, &id, &parent).await?;
                 }
             }
         }
