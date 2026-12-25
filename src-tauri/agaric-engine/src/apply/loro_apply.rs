@@ -608,8 +608,13 @@ async fn drop_stale_copies(
             continue;
         };
         let goes_along = Some(newest) == newest_page && going.iter().any(|id| id == block);
+        // One dragged off the page elsewhere does not leave with it.
         let moved_at = copies.iter().find(|(space_id, _)| space_id == newest);
-        let left_at = moved_at.and_then(|(_, at)| *at).filter(|_| !goes_along);
+        let left_at = if goes_along {
+            Some(at)
+        } else {
+            moved_at.and_then(|(_, at)| *at)
+        };
         for (stale, _) in copies.iter().filter(|(space_id, _)| space_id != newest) {
             let copy = (block, stale, newest);
             super::awaiting_move::record_what_the_newest_copy_lacks(
@@ -618,8 +623,18 @@ async fn drop_stale_copies(
             .await?;
             let saw = super::awaiting_move::what_put_it_there(registry, device_id, block, newest)?
                 .map(|(_, saw)| saw);
-            let left = Some((left_at.unwrap_or(at), saw));
+            let left = left_at.map(|at| (at, saw));
+            let under = registry.with_engine(stale, device_id, |engine| {
+                engine.children_ordered_block_ids(Some(block))
+            })??;
             prune_subtree_from_space_doc(conn, engines, device_id, block, stale, left).await?;
+            // One only this copy had goes with the kept one.
+            for child in under {
+                if registry.spaces_containing(&child).is_empty() {
+                    let child = agaric_core::ulid::BlockId::from_trusted(&child);
+                    seed_block_under(conn, engines, device_id, &child, block).await?;
+                }
+            }
         }
     }
     Ok(())
