@@ -139,6 +139,16 @@ struct Purge {
     top: TreeID,
 }
 
+/// The delete that took a node from the doc as one device had it.
+struct Taken {
+    op: ID,
+    /// The deleted node: the one asked for or one above it.
+    top: TreeID,
+}
+
+/// The doc as of an op.
+type Views = BTreeMap<ID, LoroDoc>;
+
 /// The containers and keys a span of this device's ops wrote, each with the
 /// number of the last op that did.
 #[derive(Default)]
@@ -274,7 +284,13 @@ impl LoroEngine {
         had: &VersionVector,
     ) -> Result<Vec<UnseenWrites>, AppError> {
         let own = self.doc.peer_id();
-        let mut by_cut: BTreeMap<ID, Vec<(String, Purge, Option<i64>)>> = BTreeMap::new();
+        let mut views = Views::new();
+        let mut by_cut: BTreeMap<ID, Vec<(String, TreeID, Option<i64>)>> = BTreeMap::new();
+        for (block_id, node, purge) in self.purged_in_a_twins_view(block_ids, had, &mut views)? {
+            let left_at = self.left_at(purge.top);
+            let purged = (block_id, node, left_at);
+            by_cut.entry(purge.op).or_default().push(purged);
+        }
         for (block_id, purges) in self.purges(block_ids) {
             let Some(last) = purges.last() else { continue };
             let gone = self.left_at(last.top).is_none();
@@ -287,9 +303,9 @@ impl LoroEngine {
                 let cut = if had.includes_id(purge.op) || self.was_merged(purge.node) {
                     last
                 } else {
-                    purge.op
+                    self.first_taken_by(purge, &mut views)?
                 };
-                let purged = (block_id.clone(), purge, left_at);
+                let purged = (block_id.clone(), purge.node, left_at);
                 by_cut.entry(cut).or_default().push(purged);
             }
         }
@@ -301,14 +317,14 @@ impl LoroEngine {
             }
             let seen = ops.start;
             let mut reader = OwnWrites::since(self, ops, Some(Frontiers::from_id(cut)));
-            for (block_id, purge, left_at) in purged {
-                let created = purge.node.peer == own && purge.node.counter >= seen;
+            for (block_id, node, left_at) in purged {
+                let created = node.peer == own && node.counter >= seen;
                 let mut writes = Vec::new();
                 if created {
                     // Its rows have the rest.
-                    writes.extend(self.own_place_in(&self.tree(), purge.node, seen));
+                    writes.extend(self.own_place_in(&self.tree(), node, seen));
                 } else {
-                    writes.extend(reader.on(&block_id, purge.node)?);
+                    writes.extend(reader.on(&block_id, node)?);
                 }
                 if created || !writes.is_empty() {
                     unseen.push(UnseenWrites {
@@ -507,12 +523,7 @@ impl LoroEngine {
     /// The node at the top of `node`'s chain: the deleted one, for a purged
     /// node.
     fn top_of(&self, node: TreeID) -> TreeID {
-        let tree = self.tree();
-        let mut top = node;
-        while let Some(TreeParentId::Node(parent)) = tree.parent(top) {
-            top = parent;
-        }
-        top
+        top_in(&self.tree(), node)
     }
 
     /// How many ops this device has written in this doc.
@@ -540,6 +551,82 @@ impl LoroEngine {
             .filter_map(|node| tree.get_last_move_id(&node))
             .filter(|op| !had.includes_id(*op))
             .max_by_key(|op| self.lamport_of(*op))
+    }
+
+    /// The delete that took `purge.node` from the device that made `purge`.
+    /// This device can have dragged the block, off a page that device had
+    /// purged already, onto the one `purge` took: that device had it no more.
+    fn first_taken_by(&self, purge: Purge, views: &mut Views) -> Result<ID, AppError> {
+        let had = self.doc.frontiers_to_vv(&Frontiers::from_id(purge.op));
+        let tree = self.tree();
+        let above = |node: &TreeID| match tree.parent(*node) {
+            Some(TreeParentId::Node(parent)) => Some(parent),
+            _ => None,
+        };
+        let dragged = std::iter::successors(Some(purge.node), above)
+            .filter_map(|node| tree.get_last_move_id(&node))
+            .any(|op| had.as_ref().is_some_and(|had| !had.includes_id(op)));
+        if !dragged {
+            return Ok(purge.op);
+        }
+        let taken = self.taken_in_view(purge.op, purge.node, views)?;
+        Ok(taken.map_or(purge.op, |taken| taken.op))
+    }
+
+    /// The nodes of `block_ids` whose block has another node, made by a device
+    /// that had purged them: its page left this doc and came back, and this
+    /// device had dragged the block off it. Nothing purged the node here. The
+    /// purge is the one that device made; one before the doc `had` the other
+    /// node was answered for then.
+    fn purged_in_a_twins_view(
+        &self,
+        block_ids: &HashSet<&str>,
+        had: &VersionVector,
+        views: &mut Views,
+    ) -> Result<Vec<(String, TreeID, Taken)>, AppError> {
+        let tree = self.tree();
+        let mut nodes: BTreeMap<String, Vec<TreeID>> = BTreeMap::new();
+        for node in tree.nodes() {
+            if let Some(id) = self.block_id_of(node)
+                && block_ids.contains(id.as_str())
+            {
+                nodes.entry(id).or_default().push(node);
+            }
+        }
+        let mut purged = Vec::new();
+        for (block_id, nodes) in nodes {
+            for node in &nodes {
+                if matches!(tree.is_node_deleted(node), Ok(true)) && !self.was_merged(*node) {
+                    continue;
+                }
+                let born = nodes.iter().map(|twin| ID::new(twin.peer, twin.counter));
+                for born in born.filter(|born| !had.includes_id(*born)) {
+                    if let Some(taken) = self.taken_in_view(born, *node, views)? {
+                        purged.push((block_id.clone(), *node, taken));
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(purged)
+    }
+
+    /// The delete that took `node` from the doc as of `view`, if one had.
+    fn taken_in_view(
+        &self,
+        view: ID,
+        node: TreeID,
+        views: &mut Views,
+    ) -> Result<Option<Taken>, AppError> {
+        if let std::collections::btree_map::Entry::Vacant(entry) = views.entry(view) {
+            entry.insert(fork_at(&self.doc, &Frontiers::from_id(view))?);
+        }
+        let tree = views[&view].get_tree(super::BLOCKS_TREE_ROOT);
+        if !matches!(tree.is_node_deleted(&node), Ok(true)) {
+            return Ok(None);
+        }
+        let top = top_in(&tree, node);
+        Ok(tree.get_last_move_id(&top).map(|op| Taken { op, top }))
     }
 
     fn lamport_of(&self, op: ID) -> Option<Lamport> {
@@ -898,6 +985,15 @@ fn read_saw(meta: &LoroMap, field: &str) -> Option<MoveSaw> {
         _ => Vec::new(),
     };
     Some(docs.iter().map(|(id, v)| (id.clone(), vv(v))).collect())
+}
+
+/// The node at the top of `node`'s chain.
+fn top_in(tree: &LoroTree, node: TreeID) -> TreeID {
+    let mut top = node;
+    while let Some(TreeParentId::Node(parent)) = tree.parent(top) {
+        top = parent;
+    }
+    top
 }
 
 fn fork_at(doc: &LoroDoc, then: &Frontiers) -> Result<LoroDoc, AppError> {

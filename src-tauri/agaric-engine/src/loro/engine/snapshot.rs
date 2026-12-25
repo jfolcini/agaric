@@ -523,13 +523,14 @@ impl LoroEngine {
 
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), those a page brought back on another node, the
+    /// gone after the rebuild), those another node came for, the
     /// Trash pages of the local blocks kept from that purge, and whether it
     /// merged any twin.
     fn reindex_purged_and_kept(&mut self) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();
         let merged = !twins.is_empty();
+        let twin_ids: std::collections::HashSet<&String> = twins.iter().map(|(_, id)| id).collect();
         if merged {
             self.merge_twin_nodes(&twins);
             self.rebuild_index();
@@ -547,8 +548,9 @@ impl LoroEngine {
         let replaced = before
             .iter()
             .filter(|(id, node)| {
-                self.index.get(*id).is_some_and(|now| now != *node)
-                    && self.left_for_another_space(**node)
+                twin_ids.contains(id)
+                    || self.index.get(*id).is_some_and(|now| now != *node)
+                        && self.left_for_another_space(**node)
             })
             .map(|(id, _)| agaric_core::ulid::BlockId::from_trusted(id))
             .collect();

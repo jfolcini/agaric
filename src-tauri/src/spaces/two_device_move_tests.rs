@@ -26,7 +26,7 @@ impl Device {
         let pool = crate::db::init_pool(&dir.path().join("test.db"))
             .await
             .unwrap();
-        let mat = Materializer::new(pool.clone());
+        let mat = Self::boot(&pool, id).await;
         super::bootstrap::bootstrap_spaces(&pool, id, &mat)
             .await
             .unwrap();
@@ -38,7 +38,23 @@ impl Device {
         }
     }
 
-    fn registry(&self) -> &agaric_engine::loro::registry::LoroEngineRegistry {
+    /// The app over a copy of this device's database, which is closed.
+    pub(super) async fn copied(&self) -> Self {
+        self.pool.close().await;
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("test.db");
+        std::fs::copy(self._dir.path().join("test.db"), &path).unwrap();
+        let pool = crate::db::init_pool(&path).await.unwrap();
+        let mat = Self::boot(&pool, self.id).await;
+        Self {
+            pool,
+            mat,
+            id: self.id,
+            _dir: dir,
+        }
+    }
+
+    pub(super) fn registry(&self) -> &agaric_engine::loro::registry::LoroEngineRegistry {
         &self.mat.loro_state().registry
     }
 
@@ -117,8 +133,18 @@ impl Device {
         self.mat.flush_background().await.unwrap();
     }
 
-    /// Import `space`'s doc from `from`, with the fan-out a session runs.
+    /// Import `space`'s whole doc from `from`, with the fan-out a session runs.
     pub(super) async fn import(&self, from: &Device, space: &str) {
+        self.receive(from, space, None).await.unwrap();
+    }
+
+    /// Import what `from` has of `space`'s doc past `vv`, as a session sends it.
+    pub(super) async fn receive(
+        &self,
+        from: &Device,
+        space: &str,
+        vv: Option<Vec<u8>>,
+    ) -> Result<(), agaric_core::error::AppError> {
         use agaric_sync::sync_protocol::loro_sync::{
             ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
         };
@@ -127,16 +153,14 @@ impl Device {
             from.registry(),
             &SpaceId::from_trusted(space),
             from.id,
-            None,
+            vv.as_deref(),
         )
         .await
         .unwrap()
         .expect("#1257 freshness gate must not refuse a consistent engine");
-        let outcome = apply_remote(&self.pool, self.registry(), self.id, msg)
-            .await
-            .unwrap();
+        let outcome = apply_remote(&self.pool, self.registry(), self.id, msg).await?;
         let ApplyOutcome::Imported { changed_blocks, .. } = outcome else {
-            panic!("a snapshot imports, got {outcome:?}");
+            panic!("the doc imports, got {outcome:?}");
         };
         self.mat
             .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
@@ -144,6 +168,27 @@ impl Device {
             .unwrap();
         // A write that follows finds the page of each block it brought.
         self.mat.flush_inbound_rebuilds().await.unwrap();
+        Ok(())
+    }
+
+    /// The process is killed, and the app boots again over its database.
+    pub(super) async fn restart(&mut self) {
+        self.mat.shutdown();
+        self.mat = Self::boot(&self.pool, self.id).await;
+        self.mat.flush_background().await.unwrap();
+    }
+
+    async fn boot(pool: &SqlitePool, id: &str) -> Materializer {
+        let mat = Materializer::new(pool.clone());
+        let registry = &mat.loro_state().registry;
+        agaric_engine::loro::snapshot::rehydrate_registry(pool, registry, id)
+            .await
+            .unwrap();
+        agaric_sync::recovery::reset_recovery_guard();
+        agaric_sync::recovery::recover_at_boot(pool, id, &mat, registry)
+            .await
+            .unwrap();
+        mat
     }
 
     /// What ends a completed pull session.

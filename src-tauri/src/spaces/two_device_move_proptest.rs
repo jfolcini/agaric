@@ -24,6 +24,7 @@ use super::tests::deferred_purges;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_store::space::SpaceId;
 
 // Each case builds two vaults and runs the real commands and import path.
 const CASES: u32 = 48;
@@ -140,6 +141,7 @@ where
         })
 }
 
+#[derive(Clone)]
 struct Notes {
     pages: Vec<BlockId>,
     blocks: Vec<BlockId>,
@@ -151,6 +153,8 @@ struct Notes {
     /// What was last written of each block's text, properties, task state and
     /// tag: `(block, column or key)` to value.
     written: HashMap<(BlockId, &'static str), Option<String>>,
+    /// The one device that writes on each block; empty when all do on any.
+    writer: HashMap<BlockId, &'static str>,
 }
 
 /// The blocks a device has, live or in its Trash, and the space of each.
@@ -160,12 +164,54 @@ struct Shown {
 }
 
 impl Notes {
+    /// The pages of `a`, two blocks on each, before any other device has them.
+    async fn on(a: &Device) -> Self {
+        let mut notes = Notes {
+            pages: Vec::new(),
+            blocks: Vec::new(),
+            tag: a.tag_block("tag", SPACE_PERSONAL_ULID).await,
+            ops: 0,
+            before: HashMap::new(),
+            written: HashMap::new(),
+            writer: HashMap::new(),
+        };
+        for n in 0..PAGES {
+            let page = a.page(&format!("Page {n}"), SPACE_PERSONAL_ULID).await;
+            for text in ["first", "second"] {
+                notes.blocks.push(a.block(&page, text).await);
+            }
+            notes.pages.push(page);
+        }
+        notes
+    }
+
+    /// `dev` can undo what it does from now on, and nothing before.
+    async fn starts(&mut self, dev: &Device) {
+        let last =
+            sqlx::query_scalar("SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?")
+                .bind(dev.id)
+                .fetch_one(&dev.pool)
+                .await
+                .unwrap();
+        self.before.insert(dev.id, last);
+    }
+
+    fn may_write(&self, dev: &Device, block: &BlockId) -> bool {
+        self.writer
+            .get(block)
+            .is_none_or(|writer| *writer == dev.id)
+    }
+
     async fn shown(&self, dev: &Device) -> Shown {
         let mut shown = Shown {
             live: Vec::new(),
             trashed: Vec::new(),
         };
-        for block in &self.blocks {
+        for block in self
+            .blocks
+            .iter()
+            .filter(|block| self.may_write(dev, block))
+        {
             let row: Option<(Option<String>, Option<i64>)> =
                 sqlx::query_as("SELECT space_id, deleted_at FROM blocks WHERE id = ?")
                     .bind(block.as_str())
@@ -197,7 +243,11 @@ impl Notes {
             Op::Move { page, to } => dev.move_page(&self.pages[page], spaces[to]).await,
             Op::Add { under } => {
                 let (under, _) = &targets[under % targets.len()];
-                self.blocks.push(dev.block(under, &text).await);
+                let block = dev.block(under, &text).await;
+                if !self.writer.is_empty() {
+                    self.writer.insert(block.clone(), dev.id);
+                }
+                self.blocks.push(block);
             }
             Op::Restore => {
                 if let Some((block, at)) = trashed.last() {
@@ -262,8 +312,44 @@ impl Notes {
         }
     }
 
+    /// Each page and block is in one doc, once, with its row filed there, and
+    /// nothing waits.
+    async fn assert_settled(&self, dev: &Device) {
+        for block in self.pages.iter().chain(&self.blocks) {
+            let holders = dev.holders(block);
+            assert_eq!(holders.len(), 1, "{}: one doc holds {block}", dev.id);
+            assert_eq!(
+                dev.nodes(&holders[0], block),
+                1,
+                "{}: {block} is in its doc once",
+                dev.id
+            );
+            assert_eq!(
+                dev.row(block).await.and_then(|(_, space)| space),
+                Some(holders[0].clone()),
+                "{}: {block}'s row is filed in the space whose doc holds it",
+                dev.id
+            );
+        }
+        assert_eq!(
+            deferred_purges(&dev.pool).await,
+            Vec::<String>::new(),
+            "{}: nothing waits to be swept",
+            dev.id
+        );
+        assert_eq!(
+            dev.reported_copies().await,
+            Vec::<String>::new(),
+            "{}: the integrity check finds no block held twice",
+            dev.id
+        );
+    }
+
     async fn assert_written(&self, dev: &Device) {
         for ((block, what), value) in &self.written {
+            if !self.may_write(dev, block) {
+                continue;
+            }
             let shown: Option<String> = sqlx::query_scalar(
                 "SELECT CASE ?2 \
                      WHEN 'text' THEN b.content \
@@ -275,9 +361,10 @@ impl Notes {
             )
             .bind(block.as_str())
             .bind(what)
-            .fetch_one(&dev.pool)
+            .fetch_optional(&dev.pool)
             .await
-            .unwrap();
+            .unwrap()
+            .unwrap_or_else(|| panic!("{}: {block} is gone", dev.id));
             assert_eq!(&shown, value, "{}: {what} of {block}", dev.id);
         }
     }
@@ -383,49 +470,25 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let third = a.space("Third").await;
     let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
-    let mut notes = Notes {
-        pages: Vec::new(),
-        blocks: Vec::new(),
-        tag: a.tag_block("tag", SPACE_PERSONAL_ULID).await,
-        ops: 0,
-        before: HashMap::new(),
-        written: HashMap::new(),
-    };
-    for n in 0..PAGES {
-        let page = a.page(&format!("Page {n}"), SPACE_PERSONAL_ULID).await;
-        for text in ["first", "second"] {
-            notes.blocks.push(a.block(&page, text).await);
-        }
-        notes.pages.push(page);
-    }
+    let mut notes = Notes::on(&a).await;
     met(&a, &b, &spaces).await;
     for device in [&a, &b] {
-        let last = sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
-            .bind(device.id)
-            .fetch_one(&device.pool)
-            .await
-            .unwrap();
-        notes.before.insert(device.id, last);
+        notes.starts(device).await;
     }
 
     let mut between_docs = false;
-    // A block B drags off a page A has moved away and back since A pulled what
-    // B set on it, and B did not pull, loses that: the one known loss.
-    let mut a_is_ahead = false;
-    let known_loss =
-        |a_is_ahead: bool, op: &Op| b_only_writes && a_is_ahead && matches!(op, Op::Drag { .. });
     for round in rounds {
         for op in &round.on_a {
             notes.run(&a, &spaces, op).await;
         }
-        for op in round.on_b.iter().filter(|op| !known_loss(a_is_ahead, op)) {
+        for op in &round.on_b {
             notes.run(&b, &spaces, op).await;
         }
         if let Some((docs, then)) = &round.cut_off {
             for doc in docs {
                 b.import(&a, spaces[*doc]).await;
             }
-            for op in then.iter().filter(|op| !known_loss(a_is_ahead, op)) {
+            for op in then {
                 notes.run(&b, &spaces, op).await;
             }
             between_docs = true;
@@ -435,7 +498,6 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
             if *a_first {
                 a.pull(&b, &order).await;
             }
-            a_is_ahead = !both && (*a_first || a_is_ahead);
             if !both {
                 continue;
             }
@@ -461,55 +523,37 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     }
 
     for dev in [&a, &b] {
-        for block in notes.pages.iter().chain(&notes.blocks) {
-            let holders = dev.holders(block);
-            assert_eq!(holders.len(), 1, "{}: one doc holds {block}", dev.id);
-            assert_eq!(
-                dev.nodes(&holders[0], block),
-                1,
-                "{}: {block} is in its doc once",
-                dev.id
-            );
-            assert_eq!(
-                dev.row(block).await.and_then(|(_, space)| space),
-                Some(holders[0].clone()),
-                "{}: {block}'s row is filed in the space whose doc holds it",
-                dev.id
-            );
-        }
-        assert_eq!(
-            deferred_purges(&dev.pool).await,
-            Vec::<String>::new(),
-            "{}: nothing waits to be swept",
-            dev.id
-        );
-        assert_eq!(
-            dev.reported_copies().await,
-            Vec::<String>::new(),
-            "{}: the integrity check finds no block held twice",
-            dev.id
-        );
+        notes.assert_settled(dev).await;
     }
     assert_same_notes(&a, &b, &spaces).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
 
-fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool) {
+fn run_cases<S, F>(cases: S, run: impl Fn(S::Value) -> F)
+where
+    S: Strategy,
+    F: Future<Output = ()>,
+{
     let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig {
         cases: CASES,
         source_file: Some(file!()),
         ..ProptestConfig::default()
     });
-    let result = runner.run(&prop::collection::vec(rounds, 1..=4), |rounds| {
-        Runtime::new()
-            .unwrap()
-            .block_on(run_case(&rounds, b_only_writes));
+    let result = runner.run(&cases, |case| {
+        Runtime::new().unwrap().block_on(run(case));
         Ok(())
     });
     if let Err(failure) = result {
         panic!("{failure}\n{runner}");
     }
+}
+
+fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool) {
+    let rounds = prop::collection::vec(rounds, 1..=4);
+    run_cases(rounds, |rounds| async move {
+        run_case(&rounds, b_only_writes).await;
+    });
 }
 
 #[test]
@@ -520,4 +564,259 @@ fn two_devices_that_both_move_pages_between_three_spaces_converge_7586() {
 #[test]
 fn nothing_written_on_pages_another_device_moves_is_lost_7775() {
     check(round(a_move, a_write), true);
+}
+
+const DEVICES: [&str; 3] = ["device-A", "device-B", "device-C"];
+
+/// How a pull ends: swept, broken off after so many docs, or with the app
+/// killed inside the import of one. It boots again after a kill.
+#[derive(Debug, Clone)]
+enum End {
+    Whole,
+    Cut { after: usize, killed: bool },
+    KilledIn(usize),
+}
+
+#[derive(Debug, Clone)]
+enum Step {
+    Do(usize, Op),
+    Pull {
+        by: usize,
+        from: usize,
+        order: Vec<usize>,
+        end: End,
+    },
+    Restart(usize),
+}
+
+fn a_step(mover: BoxedStrategy<Op>, writer: BoxedStrategy<Op>) -> impl Strategy<Value = Step> {
+    let end = prop_oneof![
+        4 => Just(End::Whole),
+        3 => (0..=SPACES, any::<bool>()).prop_map(|(after, killed)| End::Cut { after, killed }),
+        1 => (0..SPACES).prop_map(End::KilledIn),
+    ];
+    let order = Just((0..SPACES).collect::<Vec<_>>()).prop_shuffle();
+    let pull = (0..DEVICES.len(), 1..DEVICES.len(), order, end).prop_map(|(by, on, order, end)| {
+        let from = (by + on) % DEVICES.len();
+        Step::Pull {
+            by,
+            from,
+            order,
+            end,
+        }
+    });
+    prop_oneof![
+        3 => mover.prop_map(|op| Step::Do(0, op)),
+        4 => (1..DEVICES.len(), writer).prop_map(|(dev, op)| Step::Do(dev, op)),
+        5 => pull,
+        1 => (0..DEVICES.len()).prop_map(Step::Restart),
+    ]
+}
+
+impl Device {
+    /// Import what this device lacks of `space`'s doc.
+    async fn receive_news(&self, from: &Device, space: &str) -> Result<(), AppError> {
+        let vv = self.registry().loro_vv(&SpaceId::from_trusted(space));
+        self.receive(from, space, vv).await
+    }
+
+    /// The app is killed inside the import of `space`'s doc: what the import
+    /// brought is in the inbox and in no other row.
+    async fn die_in_import(&self, from: &Device, space: &str) {
+        sqlx::query(
+            "CREATE TRIGGER died_7775 BEFORE DELETE ON loro_sync_inbox \
+             BEGIN SELECT RAISE(ABORT, 'died in the import'); END",
+        )
+        .execute(&self.pool)
+        .await
+        .unwrap();
+        let saved: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(id), 0) FROM loro_doc_delta")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        self.receive_news(from, space)
+            .await
+            .expect_err("the import dies before its rows commit");
+        sqlx::query("DROP TRIGGER died_7775")
+            .execute(&self.pool)
+            .await
+            .unwrap();
+        // A failed import, unlike a killed one, saves what the engine took.
+        sqlx::query("DELETE FROM loro_doc_delta WHERE id > ?")
+            .bind(saved)
+            .execute(&self.pool)
+            .await
+            .unwrap();
+    }
+
+    async fn pull_until(&mut self, from: &Device, order: &[&str], end: &End) {
+        let landing = match *end {
+            End::Whole => order.len(),
+            End::Cut { after, .. } | End::KilledIn(after) => after,
+        };
+        for space in &order[..landing] {
+            self.receive_news(from, space).await.unwrap();
+        }
+        match *end {
+            End::Whole => self.end_session().await,
+            End::Cut { killed: false, .. } => {}
+            End::Cut { killed: true, .. } => self.restart().await,
+            End::KilledIn(n) => {
+                self.die_in_import(from, order[n]).await;
+                self.restart().await;
+            }
+        }
+    }
+}
+
+/// Every device pulls from every other, `times` over.
+async fn all_pull(devices: &[Device], spaces: &[&str], times: usize) {
+    for _ in 0..times {
+        for by in devices {
+            for from in devices.iter().filter(|from| from.id != by.id) {
+                by.pull(from, spaces).await;
+            }
+        }
+    }
+}
+
+impl Notes {
+    /// The parent of each block `dev` writes on and when it went to the Trash,
+    /// the live ones under one parent in their order.
+    async fn own_blocks(&self, dev: &Device) -> Vec<(String, String, Option<i64>)> {
+        let own = self
+            .blocks
+            .iter()
+            .filter(|block| self.may_write(dev, block));
+        let own = serde_json::to_string(&own.collect::<Vec<_>>()).unwrap();
+        sqlx::query_as(
+            "SELECT parent_id, id, deleted_at FROM blocks \
+             WHERE id IN (SELECT value FROM json_each(?)) \
+             ORDER BY deleted_at IS NOT NULL, parent_id, \
+                 CASE WHEN deleted_at IS NULL THEN position END, id",
+        )
+        .bind(own)
+        .fetch_all(&dev.pool)
+        .await
+        .unwrap()
+    }
+}
+
+/// What every case starts from, built once: three devices that have met.
+struct Met {
+    devices: Vec<Device>,
+    third: BlockId,
+    notes: Notes,
+}
+
+impl Met {
+    async fn new(a_only_moves: bool) -> Self {
+        let mut devices = Vec::new();
+        for id in DEVICES {
+            devices.push(Device::new(id).await);
+        }
+        let third = devices[0].space("Third").await;
+        let mut notes = Notes::on(&devices[0]).await;
+        if a_only_moves {
+            for (n, block) in notes.blocks.iter().enumerate() {
+                notes.writer.insert(block.clone(), DEVICES[1 + n % 2]);
+            }
+        }
+        let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
+        all_pull(&devices, &spaces, 1).await;
+        for dev in &devices {
+            notes.starts(dev).await;
+            dev.mat.flush_background().await.unwrap();
+            dev.mat.shutdown();
+        }
+        Self {
+            devices,
+            third,
+            notes,
+        }
+    }
+}
+
+/// `a_only_moves`: A does nothing but move pages, B and C each write on blocks
+/// of their own, and neither loses anything.
+async fn run_three(met: &Met, steps: &[Step], a_only_moves: bool) {
+    let mut devices = Vec::new();
+    for dev in &met.devices {
+        devices.push(dev.copied().await);
+    }
+    let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, met.third.as_str()];
+    let mut notes = met.notes.clone();
+
+    let mut between_docs = [false; DEVICES.len()];
+    for step in steps {
+        let (by, from, order, end) = match step {
+            Step::Do(dev, op) => {
+                notes.run(&devices[*dev], &spaces, op).await;
+                continue;
+            }
+            Step::Restart(dev) => {
+                devices[*dev].restart().await;
+                continue;
+            }
+            Step::Pull {
+                by,
+                from,
+                order,
+                end,
+            } => (*by, *from, order, end),
+        };
+        let order: Vec<&str> = order.iter().map(|n| spaces[*n]).collect();
+        let before = notes.own_blocks(&devices[by]).await;
+        let [dev, from] = devices.get_disjoint_mut([by, from]).unwrap();
+        dev.pull_until(from, &order, end).await;
+        let whole = matches!(end, End::Whole);
+        if a_only_moves && by > 0 && whole {
+            notes.assert_written(dev).await;
+            if !between_docs[by] {
+                let after = notes.own_blocks(dev).await;
+                assert_eq!(after, before, "{}: after a pull", dev.id);
+            }
+        }
+        between_docs[by] = !whole;
+    }
+
+    let mut before = Vec::new();
+    for dev in &devices {
+        before.push(notes.own_blocks(dev).await);
+    }
+    all_pull(&devices, &spaces, 3).await;
+    for (n, dev) in devices.iter().enumerate() {
+        if a_only_moves && n > 0 {
+            notes.assert_written(dev).await;
+            if !between_docs[n] {
+                let after = notes.own_blocks(dev).await;
+                assert_eq!(after, before[n], "{}: at the end", dev.id);
+            }
+        }
+        notes.assert_settled(dev).await;
+        assert_same_notes(&devices[0], dev, &spaces).await;
+    }
+    for dev in &devices {
+        dev.mat.shutdown();
+    }
+}
+
+fn check_three(steps: impl Strategy<Value = Step>, a_only_moves: bool) {
+    let met = Runtime::new().unwrap().block_on(Met::new(a_only_moves));
+    let steps = prop::collection::vec(steps, 1..=16);
+    run_cases(steps, |steps| {
+        let met = &met;
+        async move { run_three(met, &steps, a_only_moves).await }
+    });
+}
+
+#[test]
+fn three_devices_whose_syncs_break_off_converge_7775() {
+    let any = || a_move_or_a_write().boxed();
+    check_three(a_step(any(), any()), false);
+}
+
+#[test]
+fn nothing_two_devices_write_on_moved_pages_is_lost_when_syncs_break_off_7775() {
+    check_three(a_step(a_move().boxed(), a_write().boxed()), true);
 }

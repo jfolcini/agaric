@@ -1641,3 +1641,41 @@ async fn a_tag_taken_off_after_a_cut_off_pull_stays_off_7775() {
     settle(&a, &b, &BOTH).await;
     assert_shown(&a, &b, &page, &["1"]).await;
 }
+
+/// A pulled what B set on a block of a page A had moved. B, which had not
+/// heard of the move, then dragged the block onto another page. A had moved
+/// that one too, or the first one back.
+async fn a_block_set_and_dragged_off_a_page_that_had_left(other_leaves: bool) {
+    let (a, b, page, [one, _]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let target = a.block(&other, "target").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.set(&one, "kind", "from B").await;
+    a.pull(&b, &BOTH).await;
+    if other_leaves {
+        a.move_page(&other, PERSONAL).await;
+    } else {
+        a.move_page(&page, WORK).await;
+    }
+    b.drag(&one, &target, 0).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let shown = device.outline(&other).await;
+        assert_eq!(shown, ["target", "  1 kind=from B"], "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_set_on_a_block_dragged_from_one_moved_page_to_another_is_kept_7775() {
+    a_block_set_and_dragged_off_a_page_that_had_left(true).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_set_on_a_block_dragged_off_a_page_that_came_back_is_kept_7775() {
+    a_block_set_and_dragged_off_a_page_that_had_left(false).await;
+}
