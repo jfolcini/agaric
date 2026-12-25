@@ -2107,7 +2107,9 @@ describe('App', () => {
         setView('tags')
         act(() => scrollTo(main, 300))
         setView('trash')
-        act(() => useJournalStore.setState({ scrollToDate: '2026-01-02' }))
+        act(() => {
+          useJournalStore.setState({ scrollToDate: '2026-01-02' })
+        })
         setView('tags')
         expect(main.scrollTop).toBe(300)
       })

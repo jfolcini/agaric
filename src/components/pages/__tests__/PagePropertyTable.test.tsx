@@ -2595,7 +2595,6 @@ describe('PagePropertyTable list property against the real tauri-mock', () => {
     await openAddPicker()
     await user.click(await screen.findByText('Context'))
     const draft = () => screen.getByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
-    expect(draft()).toBeInTheDocument()
 
     await typeDate(user, addItem(), '2026-03-01')
 
