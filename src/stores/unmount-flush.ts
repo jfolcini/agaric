@@ -34,6 +34,7 @@ import {
 } from '@/lib/inline-property-parse'
 import { scanNameTokens, type TagToken } from '@/lib/name-tokens'
 import type { TodoState } from '@/lib/task-states'
+import { unsavedEdit } from '@/lib/unsaved-edits'
 import {
   bumpFlushSeq,
   commitCheckboxState,
@@ -117,8 +118,8 @@ export function tagsWrittenAsText(content: string): TagToken[] {
 
 /**
  * What leaving a block saves: `changed`, the editor's text where it differs from its baseline
- * `base`. With a save of another text still unanswered the baseline has not moved, so text put back
- * to `base` meanwhile reads as unchanged, and is saved over the one on its way.
+ * `base`. With a save of another text unanswered or failed the baseline has not moved, so text put
+ * back to `base` reads as unchanged, and is saved over that one.
  */
 export function textToSave(
   changed: string | null,
@@ -128,7 +129,7 @@ export function textToSave(
 ): string | null {
   if (changed !== null || !pageStore) return changed
   const { blocksById, editInFlight } = pageStore.getState()
-  if (!editInFlight(blockId)) return null
+  if (!editInFlight(blockId) && unsavedEdit(blockId) === undefined) return null
   return (blocksById.get(blockId)?.content ?? base) === base ? null : base
 }
 

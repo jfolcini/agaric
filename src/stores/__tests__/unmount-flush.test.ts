@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { TagCacheRow } from '@/lib/bindings'
+import { markSaved, markUnsaved } from '@/lib/unsaved-edits'
 import { bumpFlushSeq } from '@/stores/inline-property-commit'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -531,5 +532,13 @@ describe('textToSave', () => {
     },
   ] as const)('saves $what', ({ args: [changed, shown, inFlight], saves }) => {
     expect(textToSave(changed, 'base', 'B1', store(shown, inFlight))).toBe(saves)
+  })
+  it('saves the text put back over one whose save failed', () => {
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({ save_draft: () => null, delete_draft: () => null }),
+    )
+    void markUnsaved('B1', 'sent', 'base')
+    expect(textToSave(null, 'base', 'B1', store('sent', false))).toBe('base')
+    markSaved('B1')
   })
 })

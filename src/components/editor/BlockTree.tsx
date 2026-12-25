@@ -135,7 +135,7 @@ import {
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndoWhile } from '@/stores/undo-holds'
-import { runUnmountFlush } from '@/stores/unmount-flush'
+import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
 // The slash-command pickers mount only while open; lazy so the date
@@ -849,12 +849,13 @@ export function BlockTree({
         // lag live typing. Flush the mounted editor first so the conversion reads
         // the live text.
         const editor = editorHere()
-        // In this order: `unmount()` clears the other two.
         const left = editor && {
           loaded: editor.originalMarkdown,
           stored: editor.storedMarkdown,
-          typed: editor.unmount(),
+          typed: null as string | null,
         }
+        // Last: `unmount()` clears the other two.
+        if (left) left.typed = textToSave(editor.unmount(), left.stored, blockId, pageStore)
         const flushed =
           left && left.typed !== null
             ? runUnmountFlush({

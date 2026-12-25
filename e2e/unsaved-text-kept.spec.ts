@@ -212,6 +212,68 @@ test.describe('typed text a save could not write is kept @editor @pages', () => 
     })
   }
 
+  for (const [way, act, reads] of [
+    [
+      'Backspace merges the block',
+      async (page: Page) => {
+        await page.keyboard.press('Home')
+        await page.keyboard.press('Backspace')
+      },
+      ['alphabeta', 'gamma'],
+    ],
+    [
+      'its menu merges the block',
+      async (page: Page) => {
+        await row(page, id).click({ button: 'right' })
+        await page.getByRole('menuitem', { name: 'Move & arrange' }).click()
+        await page.getByRole('menuitem', { name: 'Merge with previous' }).click()
+      },
+      ['alphabeta', 'gamma'],
+    ],
+    [
+      'its menu turns the block into a heading',
+      async (page: Page) => {
+        await row(page, id).click({ button: 'right' })
+        await page.getByRole('menuitem', { name: /Turn into/ }).click()
+        await page.getByRole('menuitem', { name: 'Heading 1' }).click()
+      },
+      ['alpha', '# beta', 'gamma'],
+    ],
+  ] as const) {
+    test(`text taken back while its save waits stays taken back when ${way}`, async ({ page }) => {
+      await openPage(page, TITLE)
+      await focusBlockById(page, id)
+      await page.keyboard.press('Control+End')
+      const answer = await holdFirstEdit(page)
+      await page.keyboard.type('!')
+      await answer.sent()
+      await page.keyboard.press('Backspace')
+
+      await act(page)
+      await answer.release()
+
+      await expect
+        .poll(async () => (await backendBlocks(page, seeded.pageId)).map((b) => b.text))
+        .toEqual(reads)
+    })
+  }
+
+  test('text taken back after its save failed stays taken back', async ({ page }) => {
+    await openPage(page, TITLE)
+    await typeUnsaved(page)
+    await expect(page.getByText(NOT_SAVED)).toBeVisible()
+    for (let i = 0; i < ' typed'.length; i += 1) await page.keyboard.press('Backspace')
+    await answerEdits(page)
+
+    await navigateToView(page, 'Tags')
+    await openPage(page, TITLE)
+    await expect(row(page, id)).toHaveText('beta')
+    await expect(page.getByTestId('block-not-saved')).toHaveCount(0)
+    expect(await backendText(page, seeded, id)).toBe('beta')
+    await expect.poll(() => drafts(page)).toEqual([])
+    expectOnlyRefusedSaves(page)
+  })
+
   test('a block left by changing view, and the page opened again', async ({ page }) => {
     await openPage(page, TITLE)
     await typeUnsaved(page)
