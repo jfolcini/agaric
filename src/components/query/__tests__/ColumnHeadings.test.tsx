@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { ColumnDrag, ColumnHeadings } from '@/components/query/ColumnHeadings'
-import type { TableColumn } from '@/components/query/QueryResultTable'
+import type { TableColumn } from '@/components/query/ColumnHeadings'
 import type { SortKey } from '@/lib/bindings'
 
 const touch = vi.hoisted(() => ({ on: false }))
@@ -88,6 +88,28 @@ describe('with a mouse and a keyboard', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Sort by Priority' })).toHaveFocus(),
     )
+  })
+
+  it('leaves the focus on the heading after a hidden one when none before it takes it', async () => {
+    const user = userEvent.setup()
+    render(<Table canSort={false} />)
+    await user.click(menuButton('Priority'))
+    await user.click(row('Hide'))
+    await waitFor(() => expect(menuButton('Author')).toHaveFocus())
+  })
+
+  it('keeps a right click, on a heading or in its menu, from the block around the table', async () => {
+    const user = userEvent.setup()
+    const onContextMenu = vi.fn<() => void>()
+    render(
+      <div onContextMenu={onContextMenu}>
+        <Table />
+      </div>,
+    )
+    await user.pointer({ target: row('Sort by Rating'), keys: '[MouseRight]' })
+    await user.pointer({ target: row('Hide'), keys: '[MouseRight]' })
+    expect(onContextMenu).not.toHaveBeenCalled()
+    expect(row('Hide')).toBeInTheDocument()
   })
 
   it('has no place for the title but the first', async () => {

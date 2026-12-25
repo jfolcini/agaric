@@ -243,7 +243,7 @@ Results load more on demand and stay in the active space.
 A heading of a table sorts the whole result by its column, up, then down, then not at all; `Shift` + click or `Shift` + `Enter` adds a column, which orders the rows the others leave level.
 Numbers go by size, dates by time, options in the order of the property, a page by its title, text without regard to case; a row without a value is last either way.
 A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
-A heading's menu sorts, moves its column left or right and hides it: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
+A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
 The sort is saved in the block, as its columns are.
 An older text query that compares a priority or a state with anything but `=` has headings that do not sort.
 

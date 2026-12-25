@@ -14,6 +14,7 @@ import { axe } from 'vitest-axe'
 
 import { refuseInvoke } from '@/__tests__/helpers/invoke'
 import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
+import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
@@ -85,6 +86,25 @@ describe('TagPropertiesSection', () => {
 
     await user.click(await screen.findByRole('button', { name: removeLabel('context') }))
     await waitFor(() => expect(tagKeys()).toEqual(['project']))
+  })
+
+  it('shows a key again that was hidden in the table when it left the tag', async () => {
+    const user = userEvent.setup()
+    const table = (hidden: string[]) => JSON.stringify({ sort: [], order: ['context'], hidden })
+    const stored = async () =>
+      ((await dispatch('get_properties', { blockId: WORK })) as PropertyRow[]).find(
+        ({ key }) => key === 'tag_table',
+      )?.value_text
+    await dispatch('set_property', {
+      blockId: WORK,
+      key: 'tag_table',
+      value: { value_text: table(['project', 'effort']) },
+    })
+    render(<TagPropertiesSection tagId={WORK} />)
+    await user.click(await screen.findByRole('button', { name: t('property.addProperty') }))
+    await user.click(await screen.findByText('Project'))
+    await waitFor(async () => expect(await stored()).toBe(table(['effort'])))
+    await waitFor(() => expect(tagKeys()).toEqual(['context', 'project']))
   })
 
   it('says so when the keys cannot be read, and when a change is not saved', async () => {

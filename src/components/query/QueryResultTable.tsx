@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { PageIcon } from '@/components/common/PageIcon'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
-import { ColumnDrag, ColumnHeadings } from '@/components/query/ColumnHeadings'
+import { ColumnDrag, ColumnHeadings, type TableColumn } from '@/components/query/ColumnHeadings'
 import {
   QueryResultRowContent,
   useRefTitleResolver,
@@ -19,15 +19,6 @@ import type { BlockRow, PropertyRow, SortKey } from '@/lib/bindings'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
-
-/** Column definition for table mode. */
-export interface TableColumn {
-  key: string
-  label: string
-  /** When set, this is a custom-property column whose cell value is read from
-   * the `customProps` side map under this key (rather than off `BlockRow`). */
-  propKey?: string
-}
 
 export interface QueryResultTableProps {
   /** The block results to render in the table in the order of the query. */

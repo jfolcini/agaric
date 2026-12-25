@@ -8,7 +8,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyRow, SortKey } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { TAG_TABLE_KEY } from '@/lib/block-utils'
-import { readSortKeys } from '@/lib/column-sort'
+import { readSortKeys, withoutKeys } from '@/lib/column-sort'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -39,7 +39,8 @@ export function withColumns(
   shown: string[] | null,
 ): TagTable {
   if (shown === null) return { ...table, order: [], hidden: [] }
-  return { ...table, order: shown, hidden: keys.filter((key) => !shown.includes(key)) }
+  const hidden = keys.filter((key) => !shown.includes(key))
+  return { ...table, sort: withoutKeys(table.sort, hidden), order: shown, hidden }
 }
 
 export function readTagTable(value: string | null | undefined): TagTable {

@@ -120,6 +120,14 @@ it('writes a moved and a hidden column into the block', async () => {
   expect(saved).toBe('tag:#work table:true columns:priority,due_date')
 })
 
+it('takes a hidden column out of the sort with it', async () => {
+  const user = userEvent.setup()
+  render(<Block initial="tag:#work table:true columns:todo_state,priority sort:priority,content" />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Priority' }))
+  await user.click(screen.getByRole('button', { name: 'Hide' }))
+  expect(saved).toBe('tag:#work table:true columns:todo_state sort:content')
+})
+
 it('does not sort an older query the engine cannot run', async () => {
   // The mock's `filtered_blocks_query` has no `!=` on a task field.
   mockedInvoke.mockImplementation(

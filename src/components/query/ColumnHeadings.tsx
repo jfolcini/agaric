@@ -33,7 +33,6 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { reorderAccessibility, usePointerDragSensor } from '@/components/layout/reorder-dnd'
-import type { TableColumn } from '@/components/query/QueryResultTable'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
@@ -43,6 +42,15 @@ import { announce } from '@/lib/announcer'
 import type { SortKey } from '@/lib/bindings'
 import { pressHeading, sortDirection, sortPlace } from '@/lib/column-sort'
 import { cn } from '@/lib/utils'
+
+/** Column definition for table mode. */
+export interface TableColumn {
+  key: string
+  label: string
+  /** When set, this is a custom-property column whose cell value is read from
+   * the `customProps` side map under this key (rather than off `BlockRow`). */
+  propKey?: string
+}
 
 /** The property key a column stands for, as a query names it. */
 export function columnKey(col: TableColumn): string {
@@ -186,7 +194,11 @@ function Heading(props: OneHeadingProps): React.ReactElement {
   const menu = (
     <HeadingMenu
       {...props}
-      before={() => cell.current?.previousElementSibling?.querySelector('button') ?? null}
+      neighbour={() =>
+        cell.current?.previousElementSibling?.querySelector('button') ??
+        cell.current?.nextElementSibling?.querySelector('button') ??
+        null
+      }
       close={() => setMenuOpen(false)}
     />
   )
@@ -205,14 +217,16 @@ function Heading(props: OneHeadingProps): React.ReactElement {
       {...listeners}
       // A table can sit in a note's block, whose own hold and swipe start here too.
       onTouchStart={(e) => {
-        listeners?.['onTouchStart']?.(e)
+        // The dimmed area behind the menu's sheet is no part of the heading, though React bubbles it here.
+        if (e.currentTarget.contains(e.target as Node)) listeners?.['onTouchStart']?.(e)
         if (hasMenu) e.stopPropagation()
       }}
       onContextMenu={(e) => {
-        // From the menu itself, which React bubbles here.
-        if (!hasMenu || !e.currentTarget.contains(e.target as Node)) return
-        e.preventDefault()
+        if (!hasMenu) return
         e.stopPropagation()
+        // From the menu itself, which React bubbles here.
+        if (!e.currentTarget.contains(e.target as Node)) return
+        e.preventDefault()
         // On touch it is the hold that lifts the column.
         if (!isTouch) setMenuOpen(true)
       }}
@@ -292,16 +306,16 @@ function HeadingMenu({
   sort,
   onSort,
   onColumns,
-  before,
+  neighbour,
   close,
 }: OneHeadingProps & {
-  /** The control of the heading before this one. */
-  before: () => HTMLElement | null
+  /** The control of the heading before this one, or else of the one after it. */
+  neighbour: () => HTMLElement | null
   close: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
   const place = sortPlace(sort, col.key)
-  // A hidden column takes its heading along, so the focus goes to the one before it.
+  // A hidden column takes its heading along, so the focus goes to the one beside it.
   const focusNext = useRef<HTMLElement | null>(null)
   const sortBy = (next: SortKey[]) => {
     onSort?.(next)
@@ -369,7 +383,7 @@ function HeadingMenu({
           </PopoverMenuItem>
           <PopoverMenuItem
             onClick={() => {
-              focusNext.current = before()
+              focusNext.current = neighbour()
               onColumns(keys.toSpliced(index, 1))
               close()
             }}
