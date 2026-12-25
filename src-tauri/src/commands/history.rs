@@ -1025,9 +1025,6 @@ pub async fn apply_reverse_in_tx(
         OpPayload::SetProperty(p) => {
             apply_reverse_set_property(tx, state, device_id, p).await?;
         }
-        // The first space a page got, taken back: no page is in no space. The
-        // undo of its create needs that space too, to find the page's doc.
-        OpPayload::DeleteProperty(p) if p.key == agaric_store::op::SPACE_PROPERTY_KEY => {}
         OpPayload::DeleteProperty(p) => {
             apply_reverse_delete_property(tx, state, device_id, p).await?;
         }
@@ -3007,7 +3004,7 @@ pub async fn undo_page_group_inner(
 ///   them; an allow-list so a future non-user origin stays out until chosen.
 /// - **No birth ops**: the root's `create_block` and first
 ///   `set_property(space)` push no frontend undo entry, and reversing them
-///   trashes the open page or takes back nothing. "First" counts
+///   trashes the open page or leaves it in no space. "First" counts
 ///   replicated rows, as `reverse::property_ops::find_prior_property` does.
 /// - **No reversed op**: an op already undone or reverted has nothing left to
 ///   take back, so the newest op still standing seeds the group.

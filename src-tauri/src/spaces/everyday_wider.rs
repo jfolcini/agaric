@@ -3,6 +3,10 @@
 //! Every step runs the command the app runs and is judged by what it changed on
 //! that device's screen: each difference is a write that knew what the device
 //! showed. After a settle every slot must show a write no later write had seen.
+// Pushed to be read and run, not merged as it is: its steps move into
+// `everyday_history_tests.rs` one by one, under the project's lints there.
+#![allow(clippy::all, clippy::pedantic, clippy::restriction)]
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
@@ -1101,7 +1105,7 @@ impl World {
             let at = cuts[n % cuts.len()];
             format!("{}{what}{}", &t[..at], &t[at..])
         };
-        // The roots the Trash lists, latest first.
+        // The roots the Trash lists, latest first. It lists no space.
         let listed = || {
             let mut l: Vec<(i64, String)> = rows
                 .iter()
@@ -1112,7 +1116,7 @@ impl World {
                         .and_then(|p| rows.get(p))
                         .and_then(|p| p.trashed);
                     r.trashed
-                        .filter(|at| above != Some(*at))
+                        .filter(|at| above != Some(*at) && !r.slots.contains_key("is_space"))
                         .map(|at| (at, b.clone()))
                 })
                 .collect();
@@ -1125,6 +1129,9 @@ impl World {
                 .take(3)
                 .map(|x| BlockId::from_trusted(&x.1))
                 .collect()
+        };
+        let all_ids = |l: Vec<(i64, String)>| -> Vec<BlockId> {
+            l.into_iter().map(|x| BlockId::from_trusted(&x.1)).collect()
         };
         let personal = SPACE_PERSONAL_ULID;
         let r: Result<(), AppError> = match k {
@@ -1938,8 +1945,13 @@ impl World {
                     .await
                     .map(drop)
             }
-            K::RestoreAll => c::restore_all_deleted_inner(&pool, me, mat).await.map(drop),
-            K::EmptyTrash => c::purge_all_deleted_inner(&pool, me, mat).await.map(drop),
+            // The app sends both the ids of all it lists.
+            K::RestoreAll => c::restore_blocks_by_ids_inner(&pool, me, mat, all_ids(listed()))
+                .await
+                .map(drop),
+            K::EmptyTrash => c::purge_blocks_by_ids_inner(&pool, me, mat, all_ids(listed()))
+                .await
+                .map(drop),
             K::RestoreMany => c::restore_blocks_by_ids_inner(&pool, me, mat, ids(listed()))
                 .await
                 .map(drop),
