@@ -1999,6 +1999,30 @@ async fn a_rename_after_a_cut_off_pull_is_kept_7775() {
     }
 }
 
+/// Each device dragged a block of one page under a block of the other, and B
+/// moved the page. Both drags would put the two under each other, so the later
+/// one, B's, does not count, and its block is on the page that has left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_blocks_dragged_under_each_other_beside_a_move_are_kept_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let two = a.block(&other, "2").await;
+    a.block(&one, "under 1").await;
+    met(&a, &b, &BOTH).await;
+
+    a.drag(&two, &one, 0).await;
+    b.edit(&two, "2 by B").await;
+    b.drag(&one, &two, 0).await;
+    b.move_page(&page, PERSONAL).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let shown = ["1", "  2 by B", "  under 1"];
+        assert_eq!(device.outline(&page).await, shown, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
 /// A put a block of the page elsewhere and then moved the page, as B had with
 /// the block still on it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

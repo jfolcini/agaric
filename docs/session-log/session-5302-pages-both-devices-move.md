@@ -1,4 +1,4 @@
-# Session 5301 — what was done on a page both devices move
+# Session 5302 — what was done on a page both devices move
 
 Issue #7775, second round: pages moved through several spaces, back, or by both devices at once, with the files, aliases, defined properties and repeating tasks on them. The mechanism of session 5291 stays; this fixes where it did not look.
 
@@ -31,6 +31,8 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 - The later of two texts, one written before and one after the device's own move, where both had moved the page: both carry one time, and the earlier doc was recorded second (`text_written_before_and_after…`, `left: ["before"], right: ["after"]`).
 - The same over one more hop: this device moved the page away and back, and the other one's later move left its time on the node this device had left first, so the oldest text looked newest (`the_later_text_of_a_page_moved_away_and_back…`, `left: ["first", "2"], right: ["then", "2"]`).
 - A block dragged under a new one that waits ended in two docs, and then on its old page (`a_block_dragged_under_a_new_one_that_waits…`).
+
+- Two blocks the devices dragged under each other while one moved the page: the doc voids the later drag, so its block was on the page that had left, and no device carried it (`two_blocks_dragged_under_each_other_beside_a_move…`, `left: 0, right: 1` docs that hold it).
 
 **What came back after it was removed:**
 
@@ -68,6 +70,5 @@ Of the lines written after those 44, 34 more, one build and a switch. 18 were ki
 **Left:**
 
 - Three devices: A and B both move a page to one space, A moves it back, and C removes a value there. When B's older move and C's removal meet, the value comes back on all three. The put-back sees that a move had emptied the page, not that C's removal is why the value is gone.
-- The random test ended once, after 145 clean runs, with a block that no doc of device A holds: each device had dragged a block and B had moved both pages. Not yet reduced to a named case.
 - Both devices move a page to one space, B sets a value, A pulls it and changes it before B pulls: B puts its own back. `claude/moved-pages-drags` traces both copies to the node they were made from and keeps A's (`a_change_of_what_was_written_after_both_moved…` there).
 - B moves a page between the docs of a sync that was cut off. Its move had seen A's old doc but not what A's move brought, so what A set there is lost. That belongs to syncs that break off; the random test keeps cut-offs out of `OfBoth` until then.

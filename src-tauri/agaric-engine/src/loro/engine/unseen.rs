@@ -924,11 +924,35 @@ impl LoroEngine {
         }
         let had = self.doc.frontiers_to_vv(&Frontiers::from_id(purge))?;
         let tree = self.tree();
-        self.path_of(node)
-            .take_while(|node| *node != top)
-            .filter_map(|node| tree.get_last_move_id(&node))
-            .filter(|op| op.peer != own && !had.includes_id(*op))
+        let unseen_drag = |node: TreeID| {
+            let op = tree.get_last_move_id(&node)?;
+            (op.peer != own && !had.includes_id(op)).then_some(op)
+        };
+        let below = self.path_of(node).take_while(|node| *node != top);
+        below
+            .filter_map(|node| unseen_drag(node).or_else(|| self.voided_by(node, unseen_drag)))
             .max_by_key(|op| self.lamport_of(*op))
+    }
+
+    /// The `unseen_drag` that put a block under `node` which this device had
+    /// put `node` under: its own drag, the later one, counts for nothing.
+    fn voided_by(&self, node: TreeID, unseen_drag: impl Fn(TreeID) -> Option<ID>) -> Option<ID> {
+        let tree = self.tree();
+        let mut pending = tree.children(TreeParentId::Node(node)).unwrap_or_default();
+        while let Some(under) = pending.pop() {
+            if let Some(op) = unseen_drag(under) {
+                let unseen = self.own_ops_seen_by(op)..self.own_ops();
+                let span = IdSpan::new(self.doc.peer_id(), unseen.start, unseen.end);
+                let changes = self.doc.export_json_in_id_span(span);
+                let mut ops = changes.iter().flat_map(|change| &change.ops);
+                if ops.any(|op| matches!(op.content, JsonOpContent::Tree(JsonTreeOp::Move { target, .. }) if target == node))
+                {
+                    return Some(op);
+                }
+            }
+            pending.extend(tree.children(TreeParentId::Node(under)).unwrap_or_default());
+        }
+        None
     }
 
     fn lamport_of(&self, op: ID) -> Option<Lamport> {
@@ -1018,8 +1042,20 @@ impl LoroEngine {
         let placed_here = tree
             .get_last_move_id(&node)
             .is_some_and(|op| op.peer == self.doc.peer_id() && op.counter >= since);
-        let (true, Some(TreeParentId::Node(under))) = (placed_here, tree.parent(node)) else {
+        let (true, Some(TreeParentId::Node(mut under))) = (placed_here, tree.parent(node)) else {
             return None;
+        };
+        // Another device had put `under` below `node`: that drag stands, and
+        // the block is where it was.
+        let now = self.tree();
+        let tree = if self.path_of(under).any(|above| above == node) {
+            let Some(TreeParentId::Node(was)) = now.parent(node) else {
+                return None;
+            };
+            under = was;
+            &now
+        } else {
+            tree
         };
         let siblings = tree.children(TreeParentId::Node(under)).unwrap_or_default();
         let before = siblings.iter().take_while(|sibling| **sibling != node);
