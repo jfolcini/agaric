@@ -27,7 +27,7 @@ use agaric_engine::apply::awaiting_move::{
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
-use agaric_engine::loro::engine::{BlockWrite, DroppedCopy, LoroEngine};
+use agaric_engine::loro::engine::{BlockWrite, LoroEngine, MergedCopies};
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
@@ -47,11 +47,15 @@ pub(super) async fn record_unseen_writes(
     tx: &mut SqliteConnection,
     engine: (&LoroEngineRegistry, &str, &SpaceId),
     (left, had): (impl Iterator<Item = &BlockId>, &loro::VersionVector),
-    merged: &[DroppedCopy],
+    merged: &MergedCopies,
 ) -> Result<Vec<BlockId>, AppError> {
     let (registry, device_id, space_id) = engine;
-    for copy in merged {
+    for copy in &merged.copies {
         record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;
+    }
+    for (id, place) in &merged.unplaced {
+        let place = recorded(space_id, WHILE_WAITING, std::slice::from_ref(place));
+        record_writes(tx, id, false, &place).await?;
     }
     let left: HashSet<&str> = left.map(BlockId::as_str).collect();
     if left.is_empty() {

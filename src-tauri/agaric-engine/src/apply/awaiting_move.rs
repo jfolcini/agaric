@@ -832,3 +832,149 @@ async fn attachment_row(
         (BlockId::from_trusted(&row.block_id), fields)
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIRST: &str = "01AAAAAAAAAAAAAAAAAAAAAAA1";
+    const SECOND: &str = "01AAAAAAAAAAAAAAAAAAAAAAA2";
+    const THIRD: &str = "01AAAAAAAAAAAAAAAAAAAAAAA3";
+
+    struct Device(&'static str, LoroEngineRegistry);
+
+    impl Device {
+        fn on<T>(&self, space: &str, run: impl FnOnce(&mut LoroEngine) -> T) -> T {
+            let space = SpaceId::from_trusted(space);
+            self.1.with_engine(&space, self.0, run).unwrap()
+        }
+
+        fn new(id: &'static str) -> Self {
+            Self(id, LoroEngineRegistry::new())
+        }
+
+        /// A page in the first space.
+        fn with_page(id: &'static str) -> Self {
+            let device = Self::new(id);
+            device.on(FIRST, create);
+            device
+        }
+
+        fn has(&self) -> MoveSaw {
+            let docs = self.1.versions().into_iter();
+            docs.map(|(space, vv)| (space.as_str().to_owned(), vv))
+                .collect()
+        }
+
+        fn pull(&self, from: &Device) {
+            for space in [FIRST, SECOND, THIRD] {
+                let had = self.on(space, |engine| engine.version_vector());
+                let update = from.on(space, |engine| engine.export_update_since(&had).unwrap());
+                self.on(space, |engine| {
+                    engine.import_with_changed_purged_tagscope(&update).unwrap();
+                });
+            }
+        }
+
+        /// The page goes from space to space; returns its new node.
+        fn moves(&self, from: &str, to: &str, at: i64) -> TreeID {
+            let saw = self.has();
+            self.on(from, |engine| {
+                engine.mark_left_at("P", at, None).unwrap();
+                engine.apply_purge_block("P").unwrap();
+            });
+            self.on(to, |engine| {
+                create(engine);
+                engine.stamp_moved_at("P", at).unwrap();
+                engine.note_what_the_move_saw("P", saw).unwrap();
+            });
+            self.node(to)
+        }
+
+        fn node(&self, space: &str) -> TreeID {
+            self.on(space, |engine| engine.live_nodes(vec!["P".to_owned()])[0].1)
+        }
+
+        /// What a copy whose move had seen `saw` can lack of the page on `node`,
+        /// and whether it reflects some of that.
+        fn apart(&self, space: &str, node: TreeID, saw: &MoveSaw) -> Vec<(String, TreeID, bool)> {
+            let mut trail = Trail {
+                registry: &self.1,
+                device_id: self.0,
+                block_ids: ["P"].into(),
+                then: HashMap::new(),
+                saw: HashMap::new(),
+            };
+            let space = SpaceId::from_trusted(space);
+            let apart = trail.apart("P", (&space, node), saw).unwrap();
+            let read =
+                |(space, node, shown): Apart| (space.as_str().to_owned(), node, shown.is_some());
+            apart.into_iter().map(read).collect()
+        }
+    }
+
+    fn create(engine: &mut LoroEngine) {
+        engine
+            .apply_create_block_at("P", "page", "Plan", None, 0)
+            .unwrap();
+    }
+
+    fn lacks(space: &str, node: TreeID) -> (String, TreeID, bool) {
+        (space.to_owned(), node, false)
+    }
+
+    fn shares(space: &str, node: TreeID) -> (String, TreeID, bool) {
+        (space.to_owned(), node, true)
+    }
+
+    #[test]
+    fn two_copies_are_followed_back_to_the_node_both_come_from_7775() {
+        let a = Device::with_page("DEV-A");
+        let b = Device::new("DEV-B");
+        b.pull(&a);
+        let first = a.node(FIRST);
+        // B's copy is made from the first node, however far A went.
+        let theirs = b.has();
+        assert_eq!(a.apart(FIRST, first, &theirs), [shares(FIRST, first)]);
+        let second = a.moves(FIRST, SECOND, 5);
+        let third = a.moves(SECOND, THIRD, 6);
+        let apart = [
+            lacks(THIRD, third),
+            lacks(SECOND, second),
+            shares(FIRST, first),
+        ];
+        assert_eq!(a.apart(THIRD, third, &theirs), apart);
+
+        // Once B has the second node or the last, no more is asked about.
+        b.pull(&a);
+        assert_eq!(a.apart(THIRD, third, &b.has()), [shares(THIRD, third)]);
+    }
+
+    /// B took the page on twice, and A still had it where it was.
+    #[test]
+    fn a_copy_moved_on_twice_is_followed_back_too_7775() {
+        let a = Device::with_page("DEV-A");
+        let b = Device::new("DEV-B");
+        b.pull(&a);
+        let first = a.node(FIRST);
+        b.moves(FIRST, SECOND, 5);
+        let theirs = b.has();
+        b.moves(SECOND, THIRD, 6);
+        a.pull(&b);
+        assert_eq!(a.apart(FIRST, first, &theirs), [shares(FIRST, first)]);
+    }
+
+    /// What A wrote before B put the page where A had it was settled then.
+    #[test]
+    fn the_way_back_ends_at_a_node_another_device_made_7775() {
+        let a = Device::with_page("DEV-A");
+        let (b, c) = (Device::new("DEV-B"), Device::new("DEV-C"));
+        b.pull(&a);
+        c.pull(&a);
+        let of_b = b.moves(FIRST, SECOND, 5);
+        a.pull(&b);
+        let of_a = a.moves(SECOND, THIRD, 6);
+        let apart = [lacks(THIRD, of_a), lacks(SECOND, of_b)];
+        assert_eq!(a.apart(THIRD, of_a, &c.has()), apart);
+    }
+}

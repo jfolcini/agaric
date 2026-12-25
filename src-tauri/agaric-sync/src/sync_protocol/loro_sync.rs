@@ -1658,6 +1658,10 @@ pub(super) async fn keep_latest_moves(
                 .await?;
         }
     }
+    for (space_id, ids) in &mut kept {
+        // One can have gone with the page above it.
+        ids.retain(|id| registry.spaces_containing(id.as_str()).contains(space_id));
+    }
     let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
     changed.extend(seed_what_only_a_copy_had(tx, engines, device_id, under_losing).await?);
     Ok(changed)

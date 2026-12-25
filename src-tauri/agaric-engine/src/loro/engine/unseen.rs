@@ -133,6 +133,16 @@ pub struct DroppedCopy {
     pub until: Option<Counter>,
 }
 
+/// What an import that merged the copies two devices' moves put here left to
+/// be carried.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MergedCopies {
+    /// For what this device wrote before its move.
+    pub copies: Vec<DroppedCopy>,
+    /// Where it put a block since, under one that is not here any more.
+    pub unplaced: Vec<(String, BlockWrite)>,
+}
+
 /// The node a device had a block on when it moved it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NodeThen {
@@ -585,23 +595,26 @@ impl LoroEngine {
     /// block, and one is kept: the text, place and Trash state on the other are
     /// on a deleted node nobody reads, and the seed of the other device can have
     /// written over the block's maps. Only the device that wrote carries, so it
-    /// arrives once. Returns the copies merged, for what it wrote before its
-    /// move, and whether there was anything to carry.
+    /// arrives once. Returns what is left to carry, and whether it wrote
+    /// anything.
     pub(super) fn carry_to_kept_nodes(
         &mut self,
         before: &HashMap<String, TreeID>,
         had: &VersionVector,
-    ) -> Result<(Vec<DroppedCopy>, bool), AppError> {
+    ) -> Result<(MergedCopies, bool), AppError> {
         let mut merged = self.merged_since(before, had);
         let until = had.get(&self.doc.peer_id()).copied().unwrap_or(0);
-        let copies = self.merged_copies(&merged, until);
+        let mut left = MergedCopies {
+            copies: self.merged_copies(&merged, until),
+            unplaced: Vec::new(),
+        };
         // One whose page has left since has no node to write on: the purge tells
         // what it missed.
         merged.retain(|merged| {
             merged.old.peer == self.doc.peer_id() && self.node_for(&merged.block_id).is_some()
         });
         let Some(first) = merged.iter().map(|merged| merged.old.counter).min() else {
-            return Ok((copies, false));
+            return Ok((left, false));
         };
         let mut reader = OwnWrites::since(self, first..until, None);
         let mut as_merged: BTreeMap<PeerID, OwnWrites<'_>> = BTreeMap::new();
@@ -642,10 +655,15 @@ impl LoroEngine {
         });
         for (block_id, writes) in &carried {
             for write in writes {
-                self.apply_block_write(block_id, write)?;
+                match write {
+                    BlockWrite::Place { parent, .. } if self.node_for(parent).is_none() => {
+                        left.unplaced.push(((*block_id).to_owned(), write.clone()));
+                    }
+                    _ => self.apply_block_write(block_id, write)?,
+                }
             }
         }
-        Ok((copies, !carried.is_empty()))
+        Ok((left, !carried.is_empty()))
     }
 
     /// Write again what this device's seed of each of `unlinked` put in the
@@ -1963,5 +1981,246 @@ mod tests {
             Some("edited on A")
         );
         assert_eq!(read(&b), None);
+    }
+
+    fn ids<'a>(ids: &[&'a str]) -> HashSet<&'a str> {
+        ids.iter().copied().collect()
+    }
+
+    /// What A did before it moved the page, and what B did beside it, with the
+    /// block A dragged there.
+    #[test]
+    fn a_page_reads_as_it_was_before_it_left_7775() {
+        let (mut a, mut b) = pair();
+        a.apply_add_tag("OLD", "T").unwrap();
+        a.apply_move_block_to("APART", Some("P"), 2).unwrap();
+        leave(&mut a, 5);
+        b.apply_edit_via_diff_splice("OTHER", "by B").unwrap();
+        let had = b.doc.oplog_vv();
+        pull(&a, &mut b);
+
+        let mut found = b.before_the_purges(&ids(&ALL), &had).unwrap();
+        assert_eq!(found.len(), 1);
+        let (before, taken) = found.remove(0);
+        assert_eq!(ids(&["P", "OLD", "OTHER", "APART"]), {
+            taken.iter().map(String::as_str).collect()
+        });
+        assert_eq!(before.read_tags("OLD").unwrap(), ["T"]);
+        assert_eq!(before.read_block("OTHER").unwrap().unwrap().content, "by B");
+        let known = b.doc.oplog_vv();
+        assert!(b.before_the_purges(&ids(&ALL), &known).unwrap().is_empty());
+        let had = VersionVector::default();
+        assert!(a.before_the_purges(&ids(&ALL), &had).unwrap().is_empty());
+    }
+
+    /// The doc is not read again for a page whose rows cannot differ, nor for
+    /// one purged for good.
+    #[test]
+    fn a_page_that_left_untouched_or_for_good_is_not_read_7775() {
+        for for_good in [false, true] {
+            let (mut a, mut b) = pair();
+            if for_good {
+                a.apply_edit_via_diff_splice("OLD", "by A").unwrap();
+                a.apply_purge_block("P").unwrap();
+            } else {
+                a.apply_purge_block("Q").unwrap();
+                leave(&mut a, 5);
+            }
+            let had = b.doc.oplog_vv();
+            pull(&a, &mut b);
+            let found = b.before_the_purges(&ids(&ALL), &had).unwrap();
+            assert_eq!(found.len(), 0, "for good: {for_good}");
+        }
+    }
+
+    /// A third device's writes count as well.
+    #[test]
+    fn what_a_third_device_wrote_is_in_a_page_before_it_left_7775() {
+        let (mut a, mut b) = pair();
+        let mut c = LoroEngine::with_peer_id("DEV-C").unwrap();
+        pull(&a, &mut c);
+        c.apply_edit_via_diff_splice("OLD", "by C").unwrap();
+        pull(&c, &mut a);
+        leave(&mut a, 5);
+        let had = b.doc.oplog_vv();
+        pull(&a, &mut b);
+
+        let found = b.before_the_purges(&ids(&ALL), &had).unwrap();
+        let read = |engine: &LoroEngine| engine.read_block("OLD").unwrap().map(|b| b.content);
+        assert_eq!(
+            found.iter().map(|(e, _)| read(e)).collect::<Vec<_>>(),
+            [Some("by C".to_owned())]
+        );
+    }
+
+    /// A dropped its older copy, then the page came back and left once more.
+    #[test]
+    fn a_dropped_copy_is_named_though_the_page_left_again_7775() {
+        let (mut a, mut b) = pair();
+        let old = b.node_for("OLD").unwrap();
+        b.apply_edit_via_diff_splice("OLD", "edited on B").unwrap();
+        let saw: MoveSaw = [("S".to_owned(), vec![1])].into();
+        a.mark_left_at("P", 5, Some(saw.clone())).unwrap();
+        a.apply_purge_block("P").unwrap();
+        for (id, parent) in [("P", None), ("OLD", Some("P"))] {
+            a.apply_create_block_at(id, "content", "back", parent, 0)
+                .unwrap();
+        }
+        leave(&mut a, 9);
+        let had = b.doc.oplog_vv();
+        pull(&a, &mut b);
+
+        let dropped = DroppedCopy {
+            nodes: vec![("OLD".to_owned(), old)],
+            left_at: 5,
+            saw,
+            until: None,
+        };
+        assert_eq!(b.dropped_copies(&ids(&["OLD"]), &had), [dropped]);
+        assert_eq!(unseen_since(&b, &["OLD"], &had), []);
+        let known = b.doc.oplog_vv();
+        assert_eq!(b.dropped_copies(&ids(&["OLD"]), &known), []);
+    }
+
+    /// `UNDER` came with `NEW` by B's own move; then B dragged it, or not.
+    #[test]
+    fn a_place_a_move_gave_is_told_from_a_drag_7775() {
+        for dragged in [false, true] {
+            let (mut a, mut b) = pair();
+            for (id, parent) in [("NEW", None), ("UNDER", Some("NEW"))] {
+                b.apply_create_block_at(id, "content", "moved", parent, 0)
+                    .unwrap();
+            }
+            b.stamp_moved_at("NEW", 3).unwrap();
+            if dragged {
+                b.apply_create_block_at("LAST", "content", "", Some("NEW"), 1)
+                    .unwrap();
+                b.apply_move_block_to("UNDER", Some("NEW"), 1).unwrap();
+            }
+            b.apply_move_block_to("NEW", Some("P"), 0).unwrap();
+            leave(&mut a, 5);
+            pull(&a, &mut b);
+            let seeded: Vec<(String, bool)> = unseen(&b, &["NEW", "UNDER"])
+                .into_iter()
+                .map(|block| (block.block_id, block.as_seeded))
+                .collect();
+            let of = |id: &str, seeded| (id.to_owned(), seeded);
+            assert_eq!(seeded, [of("NEW", false), of("UNDER", !dragged)]);
+        }
+    }
+
+    /// One B put on a page A had moved here has that page's time.
+    #[test]
+    fn a_block_put_on_a_page_another_device_moved_is_a_drag_7775() {
+        let (mut a, mut b) = pair();
+        a.stamp_moved_at("P", 3).unwrap();
+        pull(&a, &mut b);
+        b.apply_create_block_at("NEW", "content", "", Some("P"), 0)
+            .unwrap();
+        b.stamp_moved_at("NEW", 3).unwrap();
+        leave(&mut a, 5);
+        pull(&a, &mut b);
+        assert_eq!(unseen(&b, &["NEW"]).len(), 1);
+        assert!(!unseen(&b, &["NEW"])[0].as_seeded);
+    }
+
+    /// Where a device had a block that had seen the page come, or go again.
+    #[test]
+    fn the_node_a_block_was_on_is_the_live_or_the_last_one_7775() {
+        let (mut a, _) = pair();
+        let first = a.node_for("OLD").unwrap();
+        let before = a.doc.oplog_vv();
+        leave(&mut a, 5);
+        let gone = a.doc.oplog_vv();
+        for (id, parent) in [("P", None), ("OLD", Some("P"))] {
+            a.apply_create_block_at(id, "content", "back", parent, 0)
+                .unwrap();
+        }
+        a.stamp_moved_at("P", 7).unwrap();
+        let second = a.node_for("OLD").unwrap();
+        let back = a.doc.oplog_vv();
+
+        let then = |saw: &VersionVector| {
+            let mut then = a.nodes_as_of(&ids(&["OLD"]), &saw.encode()).unwrap();
+            then.remove("OLD").unwrap()
+        };
+        let at = |node, arrived_at, live| (node, arrived_at, live);
+        let read = |then: &NodeThen| (then.node, then.arrived_at, then.live);
+        assert_eq!(read(&then(&before)), at(first, None, true));
+        assert_eq!(then(&before).shown, before);
+        assert_eq!(read(&then(&gone)), at(first, None, false));
+        assert_eq!(read(&then(&back)), at(second, Some(7), true));
+        // A purged node shows what its purge had, not what came after.
+        let own = a.doc.peer_id();
+        assert_eq!(then(&gone).shown.get(&own), gone.get(&own));
+        assert!(a.nodes_as_of(&ids(&["OLD"]), &[]).unwrap().is_empty());
+
+        // More than this device has is on its way.
+        let mut ahead = back.clone();
+        ahead.insert(own, back.get(&own).unwrap() + 10);
+        assert_eq!(then(&ahead).shown, back);
+    }
+
+    /// The writes on each node, after what was shown and before `until`.
+    #[test]
+    fn writes_are_read_by_node_7775() {
+        let (_, mut b) = pair();
+        let first = b.node_for("OLD").unwrap();
+        b.apply_add_tag("OLD", "T1").unwrap();
+        let shown = b.doc.oplog_vv();
+        b.apply_add_tag("OLD", "T2").unwrap();
+        leave(&mut b, 5);
+        for (id, parent) in [("P", None), ("OLD", Some("P"))] {
+            b.apply_create_block_at(id, "content", "back", parent, 0)
+                .unwrap();
+        }
+        b.stamp_moved_at("P", 7).unwrap();
+        let second = b.node_for("OLD").unwrap();
+        let seeded = b.own_ops();
+        b.apply_add_tag("OLD", "T3").unwrap();
+
+        let writes = |node, shown: Option<&VersionVector>, until| {
+            let mut on = b.writes_on(&[("OLD", node)], shown, until).unwrap();
+            let on = on.remove(0);
+            (on.node, on.left_at, on.writes)
+        };
+        let (t1, t2, t3) = (tag("T1", true), tag("T2", true), tag("T3", true));
+        assert_eq!(writes(first, None, None).2, [t1, t2.clone()]);
+        assert_eq!(
+            writes(first, Some(&shown), None),
+            (first, Some(5), vec![t2])
+        );
+        assert_eq!(writes(second, None, None), (second, None, vec![t3]));
+        assert_eq!(writes(second, None, Some(seeded)).2, []);
+    }
+
+    /// The last of the nodes this device's own moves gave a block.
+    #[test]
+    fn the_last_seed_a_block_has_no_more_is_named_7775() {
+        let (mut a, _) = pair();
+        assert_eq!(a.last_seeds_taken(&ids(&["OLD"])), []);
+        leave(&mut a, 5);
+        assert_eq!(
+            a.last_seeds_taken(&ids(&["OLD"])),
+            [],
+            "no move put it here"
+        );
+        let mut last = None;
+        for (at, left_at) in [(6, 7), (8, 9)] {
+            for (id, parent) in [("P", None), ("OLD", Some("P"))] {
+                a.apply_create_block_at(id, "content", "back", parent, 0)
+                    .unwrap();
+            }
+            a.stamp_moved_at("P", at).unwrap();
+            let node = a.node_for("OLD").unwrap();
+            leave(&mut a, left_at);
+            last = Some(LastSeed {
+                block_id: "OLD".to_owned(),
+                node,
+                at,
+                left_at,
+            });
+        }
+        assert_eq!(a.last_seeds_taken(&ids(&["OLD"])), Vec::from_iter(last));
     }
 }

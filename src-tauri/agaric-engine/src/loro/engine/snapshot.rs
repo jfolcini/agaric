@@ -464,7 +464,7 @@ impl LoroEngine {
                 purged: Vec::new(),
                 replaced: Vec::new(),
                 had,
-                merged: Vec::new(),
+                merged: super::MergedCopies::default(),
                 tag_scope,
                 def_keys: sorted(cap.def_keys),
                 pending,
@@ -954,7 +954,7 @@ struct Reindexed {
     replaced: Vec<agaric_core::ulid::BlockId>,
     kept: Vec<super::KeptLocalText>,
     merged: bool,
-    copies: Vec<super::DroppedCopy>,
+    copies: super::MergedCopies,
 }
 
 /// What to feed the shared import driver: one blob, or a batch that
@@ -1006,7 +1006,7 @@ pub struct ImportDelta {
     pub had: VersionVector,
     /// The copies of blocks this import merged into the ones another device's
     /// move had put here, or the other way round.
-    pub merged: Vec<super::DroppedCopy>,
+    pub merged: super::MergedCopies,
     /// How to refresh the derived inherited-tag cache.
     pub tag_scope: TagScope,
     /// Keys whose definition this import created, changed or deleted in the
@@ -1040,7 +1040,7 @@ impl ImportDelta {
             purged: Vec::new(),
             replaced: Vec::new(),
             had: VersionVector::default(),
-            merged: Vec::new(),
+            merged: super::MergedCopies::default(),
             tag_scope: TagScope::Subtrees(Vec::new()),
             def_keys: Vec::new(),
             pending,
