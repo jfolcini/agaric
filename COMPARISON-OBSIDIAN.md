@@ -32,7 +32,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 | Outlining | Lists in a document | The whole app is an outline: indent, drag, zoom, collapse, multi-select and move blocks |
 | Editor extras | Vim key bindings, multiple cursors, `%%comments%%`, highlight colours, slides | Highlight colours, Obsidian's six in its form; none of the rest. A comment arrives as a visible comment callout |
 | Tables, math, diagrams, callouts, footnotes | All built in | All built in; callouts show in a fixed set of styles |
-| Links | `[[Note]]`, `[[Note#Heading]]`, `[[Note#^id]]`; names in the file | The same forms can be typed; stored as ids and shown as chips. A rename changes no other block |
+| Links | `[[Note]]`, `[[Note#Heading]]`, `[[Note#^id]]`; names in the file | The same forms can be typed, or picked: `#` after a page's name lists its headings. Stored as ids and shown as chips. A rename changes no other block |
 | Embeds | `![[Note]]`, headings, blocks, images, audio, video, PDF | Pages, headings and blocks, live, a row with its checkbox, which ticks in place, and read-only property chips; no attachments |
 | Backlinks | Linked and unlinked mentions, and an outgoing links pane | Linked and unlinked references with filters |
 | Properties | In a note's YAML front matter, so per file: text, list, number, checkbox, date, date and time | On any block or page: text, number, date, date and time, select, reference, boolean, URL, and a list of any of them but boolean |
@@ -50,7 +50,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 | Web capture | An official Web Clipper for the major browsers | None. Pasted HTML becomes blocks, an `agaric://capture` link opens Quick Capture on desktop, and on Android text shared or selected in another app opens it |
 | Publishing and sharing | Obsidian Publish; shared vaults through Sync; real-time collaboration is on the roadmap | None; single user by design |
 | History and recovery | File recovery snapshots on the device; version history in Sync | Every change is an operation: history per block and page, restore to a point, an in-app Trash. Old operations are compacted after a retention period. A daily copy of the database is kept beside it, and Settings restores one |
-| Agents and automation | A CLI that drives the running app, `obsidian://` links, a headless client for Sync and Publish, and official agent skills and connectors. An agent can also edit the files directly. An MCP server is on the roadmap, not shipped | An MCP server with an agent per client: its own token, read-only or read-write mode and spaces, edits named in History and undoable. `agaric-mcp call` for scripts ([a guide](docs/guides/second-brain-with-an-agent.md)) |
+| Agents and automation | A CLI that drives the running app, `obsidian://` links, a headless client for Sync and Publish, and official agent skills and connectors. An agent can also edit the files directly. An MCP server is on the roadmap, not shipped | An MCP server with an agent per client: its own token and spaces, each read-only or read-write, edits named in History and undoable. `agaric-mcp call` for scripts ([a guide](docs/guides/second-brain-with-an-agent.md)) |
 | Importers | An official importer for Notion, Evernote, OneNote, Apple Notes, Google Keep, Bear, Roam, Logseq and more | Markdown, Obsidian vaults, Logseq graphs, Org, Notion, Evernote, Joplin, bibliographies |
 | Languages | Many interface translations; right-to-left layout | English, German, Spanish, French and Portuguese, each complete, and a documented path to add more ([docs/TRANSLATING.md](docs/TRANSLATING.md)). Right-to-left blocks in notes, mirrored; not a right-to-left interface |
 | Encryption at rest | None for the local vault | None for the local database |
@@ -76,7 +76,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 - **Properties and task state on any block**, with select and reference types.
 - **Rename safety and history.** Links hold ids, and every change to every block can be inspected and reverted.
 - **PDF highlights and comments as blocks**, today.
-- **Scoped agent access.** Each MCP client has a mode and a set of spaces, and its edits are named and undoable.
+- **Scoped agent access.** Each MCP client has a set of spaces, reading and writing in some and only reading others if you like, and its edits are named and undoable.
 - **Free software**, with no third-party code running inside it.
 
 ## Moving from Obsidian

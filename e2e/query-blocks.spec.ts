@@ -548,7 +548,7 @@ test.describe('Query result reactivity @editor @search', () => {
     // Now click to re-enter edit mode and change to tag:personal
     await firstBlock.locator('[data-testid="block-static"]').click()
     const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
-    await expect(editor).toBeVisible()
+    await expect(editor).toBeFocused()
 
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('{{query tag:personal}}', { delay: 20 })

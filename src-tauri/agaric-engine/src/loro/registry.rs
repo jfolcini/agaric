@@ -863,28 +863,29 @@ impl LoroEngineRegistry {
         // A block goes from doc to doc as its pages do. Where the trail ends:
         // the block whose purge took it last, and when that one left, if it
         // did.
-        let ends: Vec<(&str, Option<(i64, &str)>)> = traces
+        let ends: Vec<(&str, &str, Option<i64>)> = traces
             .iter()
             .filter_map(|trace| {
                 let (top, at) = trace.purged.as_ref()?;
                 let id = trace.block_id.as_str();
                 let went_on = at.is_some_and(|at| landed_at.contains(&(id, at)));
-                (!went_on).then_some((id, at.map(|at| (at, top.as_str()))))
+                (!went_on).then_some((id, top.as_str(), *at))
             })
             .collect();
-        let tops = ends.iter().filter_map(|(_, end)| Some(end.as_ref()?.1));
+        let tops = ends.iter().map(|(_, top, _)| *top);
         let landed: std::collections::HashSet<(String, i64)> = traces_of(&tops.collect())
             .into_iter()
             .filter_map(|trace| Some((trace.block_id, trace.moved_at?)))
             .collect();
         let mut fates: std::collections::HashMap<String, Fate> = std::collections::HashMap::new();
-        for (id, end) in ends {
-            let fate = match end {
-                None => Fate::Purged,
-                Some((at, top)) if !landed.contains(&(top.to_owned(), at)) => Fate::OnItsWay,
-                Some((_, top)) => Fate::LeftBehind {
-                    page_held: !self.spaces_containing(top).is_empty(),
-                },
+        for (id, top, left_at) in ends {
+            let page_held = !self.spaces_containing(top).is_empty();
+            let fate = match left_at {
+                Some(at) if !landed.contains(&(top.to_owned(), at)) => Fate::OnItsWay,
+                // Unmarked, as a build before the mark moved it: a page that
+                // is held has moved all the same.
+                None if !page_held => Fate::Purged,
+                _ => Fate::LeftBehind { page_held },
             };
             // Two devices can have moved it at once; one that may still come
             // counts.
