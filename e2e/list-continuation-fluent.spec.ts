@@ -30,7 +30,9 @@ test('Enter typed right after "- milk" continues the bullet list @editor', async
   await page.keyboard.press('Control+End')
   await page.keyboard.press('Enter')
   await waitForStableBlockRows(page, SEED_ROWS + 1)
-  await expect(rows(page).nth(SEED_ROWS).locator('[data-testid="block-editor"]')).toBeVisible()
+  await expect(
+    rows(page).nth(SEED_ROWS).getByRole('textbox', { name: 'Block editor' }),
+  ).toBeFocused()
 
   await page.keyboard.type('- milk')
   await page.keyboard.press('Enter')
@@ -58,7 +60,9 @@ test('Enter typed right after a slash-command list style continues the list @edi
   await page.keyboard.press('Control+End')
   await page.keyboard.press('Enter')
   await waitForStableBlockRows(page, SEED_ROWS + 1)
-  await expect(rows(page).nth(SEED_ROWS).locator('[data-testid="block-editor"]')).toBeVisible()
+  await expect(
+    rows(page).nth(SEED_ROWS).getByRole('textbox', { name: 'Block editor' }),
+  ).toBeFocused()
 
   await page.keyboard.type('milk')
   await typeSlashCommand(page, 'bullet')

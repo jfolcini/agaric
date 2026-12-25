@@ -379,7 +379,8 @@ pub enum SortColumn {
     Position,
     /// `b.priority`. NULL priorities sort last.
     Priority,
-    /// Page title (`pages_cache.title`) of the block's owning page.
+    /// Title of the page the block is on, in the Pages view's Alphabetical
+    /// order (`pages_cache.title_sort_key`). Blocks on no page sort last.
     Title,
 }
 

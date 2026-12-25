@@ -99,10 +99,16 @@ test.describe('Agenda list virtualization (#548) @journal', () => {
             ?.textContent,
       )
     await expect(rows.first()).not.toHaveAttribute('data-row-index', '0')
+    // A row names its page once that is read.
+    await expect(rows.filter({ hasText: 'Untitled' })).toHaveCount(0)
     const text = await inMiddle()
 
     await navigateToView(page, 'Pages')
     await navigateToView(page, 'Journal')
+    // The day opens first, at its own top, and is as long once its tasks have loaded.
+    const main = page.locator('#main-content')
+    await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
+    expect(await main.evaluate((el) => el.scrollTop)).toBe(0)
     await page.getByRole('tab', { name: 'Agenda view' }).click()
 
     await expect(rows.filter({ hasText: text ?? '' })).toBeInViewport()

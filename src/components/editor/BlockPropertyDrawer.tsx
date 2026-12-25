@@ -47,6 +47,7 @@ import {
   opensDraftRow,
   APP_MANAGED_BUILTIN_KEYS,
   SYSTEM_MANAGED_PROPERTY_KEYS,
+  withUnfilledRows,
 } from '@/lib/property-save-utils'
 import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -180,7 +181,7 @@ export function BlockPropertyDrawer({
     if (!blockId) return
     try {
       const props = await getProperties(blockId)
-      setProperties(Array.isArray(props) ? props : [])
+      setProperties((shown) => withUnfilledRows(Array.isArray(props) ? props : [], shown))
     } catch (err) {
       logger.warn(
         'BlockPropertyDrawer',
@@ -277,7 +278,7 @@ export function BlockPropertyDrawer({
         if (!params) return
         await setProperty(params)
         const updated = await getProperties(blockId)
-        setProperties(Array.isArray(updated) ? updated : [])
+        setProperties((shown) => withUnfilledRows(Array.isArray(updated) ? updated : [], shown))
       } catch (err) {
         logger.error(
           'BlockPropertyDrawer',

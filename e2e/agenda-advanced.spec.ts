@@ -459,15 +459,10 @@ test.describe('Page-centric agenda defaults @journal', () => {
 
     // Verify page group headers contain page names from seed data
     const groupHeaders = page.getByTestId('agenda-group-header')
-    const headerCount = await groupHeaders.count()
-    expect(headerCount).toBeGreaterThanOrEqual(1)
-
     // At least one header should contain a known page name
-    const allHeaderText = await groupHeaders.allTextContents()
-    const hasKnownPage = allHeaderText.some(
-      (text) => text.includes('Projects') || text.includes('Meetings') || text.includes('No page'),
-    )
-    expect(hasKnownPage).toBe(true)
+    await expect(
+      groupHeaders.filter({ hasText: /Projects|Meetings|No page/ }).first(),
+    ).toBeVisible()
   })
 
   test('sort by page reorders items alphabetically by page title', async ({ page }) => {

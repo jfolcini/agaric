@@ -1335,8 +1335,8 @@ fn tool_desc_query() -> ToolDescription {
                                     LinksTo {target}, LinkedFrom {source} (a page: links held \
                                     by any block on it), ChildOf {parent}, \
                                     HasParentMatching {matcher: <where>}, PathGlob {pattern, \
-                                    exclude} (blocks on a page whose lower-case title matches the \
-                                    GLOB). \
+                                    exclude} (blocks on a page whose title matches the glob in \
+                                    any case; one with no wildcard matches anywhere in it). \
                                     Property predicate: Exists, \
                                     NotExists, or Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
                                     {value: {type: Text|Num|Date|Ref, value}}. Date predicate: \

@@ -14,10 +14,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { TagCacheRow } from '@/lib/bindings'
+import { markSaved, markUnsaved } from '@/lib/unsaved-edits'
 import { bumpFlushSeq } from '@/stores/inline-property-commit'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
-import { classifyUnmountFlush, runUnmountFlush, settlePendingSaves } from '@/stores/unmount-flush'
+import {
+  classifyUnmountFlush,
+  runUnmountFlush,
+  settlePendingSaves,
+  textToSave,
+} from '@/stores/unmount-flush'
 
 /** What `set_todo_state` answers: the block, and the refs of the ops it appended. */
 const stateRow = () => withOps(makeBlockRow({ id: 'BLOCK', todo_state: 'TODO' }))
@@ -501,4 +507,38 @@ describe('a deferred branch writes its text before its IPC answers', () => {
       expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', text, { baseText: 'old text' })
     },
   )
+})
+
+describe('textToSave', () => {
+  const store = (content: string | null, inFlight: boolean) => ({
+    getState: () => ({
+      blocksById: new Map([['B1', { ...makeBlockRow({ id: 'B1', content }), depth: 0 }]]),
+      editInFlight: () => inFlight,
+    }),
+  })
+
+  it.each([
+    { what: 'the changed text, whatever is on its way', args: ['new', 'sent', true], saves: 'new' },
+    {
+      what: 'the text put back while another is on its way',
+      args: [null, 'sent', true],
+      saves: 'base',
+    },
+    { what: 'nothing once that save has answered', args: [null, 'sent', false], saves: null },
+    {
+      what: 'nothing when what is on its way is the text',
+      args: [null, 'base', true],
+      saves: null,
+    },
+  ] as const)('saves $what', ({ args: [changed, shown, inFlight], saves }) => {
+    expect(textToSave(changed, 'base', 'B1', store(shown, inFlight))).toBe(saves)
+  })
+  it('saves the text put back over one whose save failed', () => {
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({ save_draft: () => null, delete_draft: () => null }),
+    )
+    void markUnsaved('B1', 'sent', 'base')
+    expect(textToSave(null, 'base', 'B1', store('sent', false))).toBe('base')
+    markSaved('B1')
+  })
 })

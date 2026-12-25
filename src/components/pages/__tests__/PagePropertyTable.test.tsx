@@ -23,6 +23,7 @@ import {
   type CommandReturns,
   mockInvokeCommands,
   type TypedInvokeHandlers,
+  deferred,
 } from '@/__tests__/helpers/invoke'
 import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import type { AppError } from '@/lib/app-error'
@@ -2099,6 +2100,30 @@ describe('PagePropertyTable refetch on property changes made elsewhere (#5287)',
     await waitFor(() => {
       expect(screen.getByLabelText(valueLabel('context'))).toHaveValue('draft')
     })
+  })
+
+  it('keeps a draft row added before the save of another property answers', async () => {
+    const user = userEvent.setup()
+    properties.set(PAGE_ID, new Map([['project', makeProp('project', { value_text: 'alpha' })]]))
+    const answer = deferred<void>()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'set_property') await answer.promise
+      return dispatch(cmd, args)
+    })
+    render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await user.selectOptions(await screen.findByLabelText(valueLabel('project')), 'beta')
+    await openAddPicker()
+    await user.click(await screen.findByText('Context'))
+    expect(await screen.findByLabelText(valueLabel('context'))).toBeInTheDocument()
+
+    mockedInvoke.mockClear()
+    answer.resolve(undefined)
+    await waitFor(() => {
+      expect(mockedInvoke).toHaveBeenCalledWith('get_properties', { blockId: PAGE_ID })
+    })
+    await act(async () => {})
+    expect(screen.getByLabelText(valueLabel('project'))).toHaveValue('beta')
+    expect(screen.getByLabelText(valueLabel('context'))).toBeInTheDocument()
   })
 
   it('shows a property written behind it and keeps an unsaved draft row', async () => {
