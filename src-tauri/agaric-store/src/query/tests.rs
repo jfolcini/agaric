@@ -606,9 +606,8 @@ async fn sort_by_last_edited_desc() {
 
 #[tokio::test]
 async fn sort_by_title_ascending_with_keyset_pagination() {
-    // Guards the correlated-subquery → LEFT JOIN materialisation for the Title
-    // sort: the sort key (`pages_cache.title`) must drive the
-    // ORDER BY and the keyset WHERE identically across page boundaries.
+    // The sort key must drive the ORDER BY and the keyset WHERE identically
+    // across page boundaries.
     let (pool, _d) = test_pool().await;
 
     // Register the space (blocks.space_id REFERENCES spaces(id)).
@@ -636,20 +635,15 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
     ];
     for (id, title) in pages {
         sqlx::query(
-            "INSERT INTO blocks (id, block_type, page_id, space_id) VALUES (?, 'page', ?, ?)",
+            "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
+             VALUES (?1, 'page', ?2, ?1, ?3)",
         )
         .bind(id)
-        .bind(id)
+        .bind(title)
         .bind(SPACE)
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query("INSERT INTO pages_cache (page_id, title, updated_at) VALUES (?, ?, 0)")
-            .bind(id)
-            .bind(title)
-            .execute(&pool)
-            .await
-            .unwrap();
     }
 
     let make = |cursor: Option<String>| AdvancedQueryRequest {
@@ -681,7 +675,7 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
             "01PAGE000000000000000000A".to_string(), // Apple
             "01PAGE000000000000000000B".to_string(), // Banana
         ],
-        "Title-ascending page 1 must order by pages_cache.title"
+        "Title-ascending page 1 must order by the title"
     );
     assert!(p1.has_more, "third page (Cherry) remains");
 
@@ -3216,7 +3210,7 @@ async fn has_parent_matching_depth_exceeded_is_rejected() {
 /// reverted in the grouped path (`grouped_date_bucket_key_is_correlated_index_seek_2269`).
 ///
 /// This pins the flat statement's shape against the REAL correlated expression
-/// the engine now emits (see `resolve_sort` / `SortJoins` in `engine.rs`): a
+/// the engine now emits (see `LAST_EDITED_EXPR` in `engine.rs`): a
 /// correlated `SEARCH` on the composite index, and NO `MATERIALIZE` node nor a
 /// standalone full `SCAN op_log`.
 #[tokio::test]

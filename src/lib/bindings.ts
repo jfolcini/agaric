@@ -4873,8 +4873,20 @@ export type SortColumn =
 "position" | 
 /**  `b.priority`. NULL priorities sort last. */
 "priority" | 
-/**  Page title (`pages_cache.title`) of the block's owning page. */
-"title";
+/**
+ *  The block's text, which is a page's title, without regard to case or
+ *  accents. A block with none sorts last.
+ */
+"title" | 
+/**  `b.due_date`. Blocks without one sort last. */
+"dueDate" | 
+/**  `b.scheduled_date`. Blocks without one sort last. */
+"scheduledDate" | 
+/**
+ *  `b.todo_state` in the order of the built-in states, then any other as
+ *  text. Blocks that are no task sort last.
+ */
+"taskState";
 
 /**  Sort direction. */
 export type SortDir = "Asc" | "Desc";
@@ -4894,7 +4906,8 @@ export type SortKey = {
 /**
  *  The thing a [`SortKey`] orders by.
  * 
- *  Internally-tagged on `"type"`. `Column` sorts on a fixed block column.
+ *  Internally-tagged on `"type"`. `Column` sorts on a fixed block column,
+ *  `Property` on any property's value.
  *  `Relevance` sorts on the full-text `bm25` rank and is ONLY valid when the
  *  request carries a `fulltext` term — the engine rejects it otherwise
  *  (there is no rank channel to sort on). `Aggregate` (group-by aggregate)
@@ -4909,6 +4922,14 @@ export type SortSource =
  *  impossible by construction.
  */
 { type: "Column"; name: SortColumn } | 
+/**
+ *  Sort by a property's value, in the order of its type: numbers by size,
+ *  dates by time, a select in its options' order, a checkbox unchecked
+ *  first, a page by its title, text without regard to case or accents, a
+ *  list by its first item. Where a key holds both, numbers come before
+ *  text. A block without the property is last in both directions.
+ */
+{ type: "Property"; key: string } | 
 /**
  *  Sort by full-text relevance (`fts.rank`, a `bm25` score — lower is
  *  better). Only valid when the request carries a `fulltext` term;

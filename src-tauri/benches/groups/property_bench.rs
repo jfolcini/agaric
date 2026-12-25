@@ -10,6 +10,7 @@
 //!   6. `set_due_date_inner`
 //!   7. `set_scheduled_date_inner`
 //!   8. an advanced-query property filter over list rows
+//!   9. an advanced query sorted by a property
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group};
 
@@ -21,7 +22,7 @@ use agaric_lib::db::init_pool;
 use agaric_lib::materializer::Materializer;
 use agaric_store::filters::FilterExpr;
 use agaric_store::filters::primitive::{FilterPrimitive, PropertyPredicate, PropertyValue};
-use agaric_store::query::{AdvancedQueryRequest, compile_and_run};
+use agaric_store::query::{AdvancedQueryRequest, SortColumn, SortKey, SortSource, compile_and_run};
 
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -489,18 +490,27 @@ async fn seed_filter_vault(pool: &SqlitePool) {
 
 /// The advanced query's `key = v7`, first page with its total count.
 fn eq_v7_request(key: &str) -> AdvancedQueryRequest {
+    let filter = FilterExpr::leaf(FilterPrimitive::HasProperty {
+        key: key.to_string(),
+        predicate: PropertyPredicate::Eq {
+            value: PropertyValue::Text {
+                value: "v7".to_string(),
+            },
+        },
+    });
+    filter_vault_request(filter, Vec::new(), None)
+}
+
+fn filter_vault_request(
+    filter: FilterExpr,
+    sort: Vec<SortKey>,
+    cursor: Option<String>,
+) -> AdvancedQueryRequest {
     AdvancedQueryRequest {
         space_id: FILTER_SPACE.to_string(),
-        filter: FilterExpr::leaf(FilterPrimitive::HasProperty {
-            key: key.to_string(),
-            predicate: PropertyPredicate::Eq {
-                value: PropertyValue::Text {
-                    value: "v7".to_string(),
-                },
-            },
-        }),
-        sort: Vec::new(),
-        cursor: None,
+        filter,
+        sort,
+        cursor,
         limit: None,
         fulltext: None,
         group_by: None,
@@ -535,6 +545,57 @@ fn bench_property_filter_list(c: &mut Criterion) {
 }
 
 // ===========================================================================
+// 9. A query sorted by a property
+// ===========================================================================
+
+/// Every block of the 100,000-block space sorted by a text property a fifth of
+/// them hold, by a list's first item and by text, beside the sort by creation;
+/// and the page after the first, which the keyset resumes at.
+fn bench_property_sort(c: &mut Criterion) {
+    let rt = Runtime::new().unwrap();
+    let dir = TempDir::new().unwrap();
+    let pool = rt.block_on(fresh_pool(&dir, "property_sort"));
+    rt.block_on(seed_filter_vault(&pool));
+    let property = |key: &str| SortSource::Property {
+        key: key.to_string(),
+    };
+    let column = |name| SortSource::Column { name };
+    let request = |source: &SortSource, cursor| {
+        let sort = vec![SortKey {
+            source: source.clone(),
+            desc: false,
+        }];
+        filter_vault_request(FilterExpr::all(Vec::new()), sort, cursor)
+    };
+
+    let mut group = c.benchmark_group("property_sort");
+    group.sample_size(10);
+    for (label, source) in [
+        ("created", column(SortColumn::Created)),
+        ("title", column(SortColumn::Title)),
+        ("text", property("status")),
+        ("list", property("authors")),
+    ] {
+        let first = rt
+            .block_on(compile_and_run(&pool, request(&source, None)))
+            .unwrap();
+        // Shape probe: the whole space matches, and its first page is full.
+        assert_eq!(first.total_count, Some(FILTER_BLOCKS as i64), "{label}");
+        assert_eq!(first.rows.len(), 50, "{label}");
+        for (page, cursor) in [("first", None), ("second", first.next_cursor)] {
+            group.bench_function(BenchmarkId::new(label, page), |b| {
+                b.to_async(&rt).iter(|| async {
+                    compile_and_run(&pool, request(&source, cursor.clone()))
+                        .await
+                        .unwrap()
+                });
+            });
+        }
+    }
+    group.finish();
+}
+
+// ===========================================================================
 // Harness
 // ===========================================================================
 
@@ -548,4 +609,5 @@ criterion_group!(
     bench_set_due_date,
     bench_set_scheduled_date,
     bench_property_filter_list,
+    bench_property_sort,
 );

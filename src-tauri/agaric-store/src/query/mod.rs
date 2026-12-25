@@ -22,7 +22,8 @@
 //! * [`QueryResultRow::score`] — the ranking channel. `Some(bm25)` when the
 //!   request carried a `fulltext` term; `None` for purely structural
 //!   queries. A future vector pass may also fill it.
-//! * [`SortSource`] — a tagged enum with `Column` and `Relevance` variants.
+//! * [`SortSource`] — a tagged enum with `Column`, `Property` and `Relevance`
+//!   variants.
 //!   `Aggregate` / `VectorScore` are reserved for the aggregate / vector
 //!   PRs and are intentionally NOT added yet (there is no aggregate or
 //!   vector channel to sort on).
@@ -55,6 +56,8 @@
 pub mod engine;
 pub mod projection;
 
+#[cfg(test)]
+mod sort_tests;
 #[cfg(test)]
 mod tests;
 
@@ -343,7 +346,8 @@ pub struct SortKey {
 
 /// The thing a [`SortKey`] orders by.
 ///
-/// Internally-tagged on `"type"`. `Column` sorts on a fixed block column.
+/// Internally-tagged on `"type"`. `Column` sorts on a fixed block column,
+/// `Property` on any property's value.
 /// `Relevance` sorts on the full-text `bm25` rank and is ONLY valid when the
 /// request carries a `fulltext` term — the engine rejects it otherwise
 /// (there is no rank channel to sort on). `Aggregate` (group-by aggregate)
@@ -357,6 +361,12 @@ pub enum SortSource {
     /// a literal SQL column, so SQL injection through a sort key is
     /// impossible by construction.
     Column { name: SortColumn },
+    /// Sort by a property's value, in the order of its type: numbers by size,
+    /// dates by time, a select in its options' order, a checkbox unchecked
+    /// first, a page by its title, text without regard to case or accents, a
+    /// list by its first item. Where a key holds both, numbers come before
+    /// text. A block without the property is last in both directions.
+    Property { key: String },
     /// Sort by full-text relevance (`fts.rank`, a `bm25` score — lower is
     /// better). Only valid when the request carries a `fulltext` term;
     /// otherwise the engine rejects it with a validation error.
@@ -379,8 +389,16 @@ pub enum SortColumn {
     Position,
     /// `b.priority`. NULL priorities sort last.
     Priority,
-    /// Page title (`pages_cache.title`) of the block's owning page.
+    /// The block's text, which is a page's title, without regard to case or
+    /// accents. A block with none sorts last.
     Title,
+    /// `b.due_date`. Blocks without one sort last.
+    DueDate,
+    /// `b.scheduled_date`. Blocks without one sort last.
+    ScheduledDate,
+    /// `b.todo_state` in the order of the built-in states, then any other as
+    /// text. Blocks that are no task sort last.
+    TaskState,
 }
 
 /// One row of an advanced-query page: a block plus its forward-compat

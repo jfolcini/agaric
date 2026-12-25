@@ -6,7 +6,7 @@
  *
  *   - Full-text term (debounced) → `AdvancedQueryRequest.fulltext`.
  *   - Multi-key sort → `AdvancedQueryRequest.sort` (each `SortKey` is a labelled
- *     `SortColumn`, or `Relevance` — only offered when a full-text term is set,
+ *     `SortColumn`, a `Property` key, or `Relevance` — only offered when a full-text term is set,
  *     since the engine rejects `Relevance` without `fulltext`).
  *   - Group-by → `AdvancedQueryRequest.groupBy` (None default, one of the
  *     single-dimension `GroupKey`s, a `Property` key, or a `DateBucket`
@@ -60,6 +60,9 @@ const SORT_COLUMNS: readonly SortColumn[] = [
   'position',
   'priority',
   'title',
+  'taskState',
+  'dueDate',
+  'scheduledDate',
 ]
 
 /** The single-dimension `GroupKey`s offered in the group-by picker (None = no grouping). */
@@ -84,8 +87,8 @@ const AGG_COLUMNS: readonly AggregateColumn[] = ['priority', 'position']
 /** Sentinel option value for "no group-by / no target" (Select needs a string). */
 const NONE = '__none__'
 /**
- * Sentinel value encoding the `Property` variant in the aggregate
- * target Select and the group-by Select (mirrors `RELEVANCE` below for
+ * Sentinel value encoding the `Property` variant in the sort, aggregate
+ * target and group-by Selects (mirrors `RELEVANCE` below for
  * `SortSource`). Selecting it reveals a property-key text input; the emitted
  * target / group key is `{ type: 'Property', key }` once a key is typed.
  */
@@ -118,7 +121,8 @@ export interface QueryControlsBarProps {
 
 /** Serialise a `SortSource` to a stable Select option value. */
 function sortSourceValue(source: SortSource): string {
-  return source.type === 'Relevance' ? RELEVANCE : source.name
+  if (source.type === 'Relevance') return RELEVANCE
+  return source.type === 'Property' ? PROPERTY : source.name
 }
 
 export function QueryControlsBar({
@@ -189,10 +193,18 @@ export function QueryControlsBar({
   const removeSortKey = (index: number): void => {
     onSortChange(sort.filter((_, i) => i !== index))
   }
-  const setSortSource = (index: number, value: string): void => {
-    const source: SortSource =
-      value === RELEVANCE ? { type: 'Relevance' } : { type: 'Column', name: value as SortColumn }
+  const putSortSource = (index: number, source: SortSource): void => {
     onSortChange(sort.map((k, i) => (i === index ? { ...k, source } : k)))
+  }
+  const setSortSource = (index: number, value: string): void => {
+    putSortSource(
+      index,
+      value === RELEVANCE
+        ? { type: 'Relevance' }
+        : value === PROPERTY
+          ? { type: 'Property', key: '' }
+          : { type: 'Column', name: value as SortColumn },
+    )
   }
   const setSortDir = (index: number, value: string): void => {
     onSortChange(sort.map((k, i) => (i === index ? { ...k, desc: value === 'desc' } : k)))
@@ -291,11 +303,15 @@ export function QueryControlsBar({
               <li
                 // oxlint-disable-next-line react/no-array-index-key -- engine-typed `SortKey[]` (no id, can hold duplicate source/dir pairs); rows are positional and the whole array is replaced on edit, so index is the stable identity here
                 key={index}
-                className="flex items-center gap-2"
+                className="flex flex-wrap items-center gap-2"
                 data-testid="advanced-query-sort-row"
               >
                 <Select value={sourceVal} onValueChange={(v) => setSortSource(index, v)}>
-                  <SelectTrigger size="sm" aria-label={t('advancedQuery.sort.sourceLabel')}>
+                  <SelectTrigger
+                    size="sm"
+                    className="min-w-0 flex-1"
+                    aria-label={t('advancedQuery.sort.sourceLabel')}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -304,16 +320,32 @@ export function QueryControlsBar({
                         {t(`advancedQuery.sort.column.${col}`)}
                       </SelectItem>
                     ))}
+                    <SelectItem value={PROPERTY}>{t('advancedQuery.group.property')}</SelectItem>
                     {hasFulltext && (
                       <SelectItem value={RELEVANCE}>{t('advancedQuery.sort.relevance')}</SelectItem>
                     )}
                   </SelectContent>
                 </Select>
+                {key.source.type === 'Property' && (
+                  <PropertyKeySelect
+                    // Below `sm` the key takes a line of its own, as a summary's does.
+                    className="w-40 max-sm:order-last max-sm:w-full"
+                    value={key.source.key}
+                    onChange={(property) =>
+                      putSortSource(index, { type: 'Property', key: property })
+                    }
+                    aria-label={t('advancedQuery.sort.propertyKeyLabel')}
+                  />
+                )}
                 <Select
                   value={key.desc ? 'desc' : 'asc'}
                   onValueChange={(v) => setSortDir(index, v)}
                 >
-                  <SelectTrigger size="sm" aria-label={t('advancedQuery.sort.dirLabel')}>
+                  <SelectTrigger
+                    size="sm"
+                    className="min-w-0 flex-1"
+                    aria-label={t('advancedQuery.sort.dirLabel')}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
