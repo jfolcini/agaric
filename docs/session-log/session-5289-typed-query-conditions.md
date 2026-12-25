@@ -8,6 +8,10 @@ Step 1 of #7858. The search box and query blocks read, through the one parser: c
 
 **A query block does not link to the page it looks for.** Typed queries put `[[id]]` in the block's text, which the link index reads, so `links-to:` would have listed the block that asks. `links-to` and `linked-from` leave query blocks out, as `tag:` already did for tags.
 
+**Links at 100K blocks.** The new `query::scale_tests` measurement showed *Linked from* a page, which the builder already had, reading that page again for every candidate block: minutes for one query. Both link filters now read the links once, as an `IN` list; `linked-from:` takes milliseconds.
+
+**Pills.** A query block's page chip showed as its id (`prop:author=[[01MA…]]`); it now shows the page's title, as a tag chip shows its tag.
+
 **Chips.** Under a `NOT`, the search box showed `state:TODO` for a query that leaves TODO out. The chip now reads `NOT state:TODO`.
 
 Red first: `typed-conditions.test.ts` on the parser before it knew the words; `QueryResult.text.test.tsx` *runs a NOT*; the *says NOT on the chips* case. `conformance/fixtures/query_text_conditions_match_search.json` holds 19 texts to the same rows in the search box, a query block, the backend and the mock; `query-typed-conditions.spec.ts` runs on the real backend.
