@@ -317,6 +317,20 @@ describe('applyAutocompleteReplacement', () => {
     expect(nextValue).toBe('tag:#"my tag" ')
   })
 
+  it.each([
+    ['in progress', '"in progress"'],
+    ['1..3', '"1..3"'],
+    ['[[Rome]]', '"[[Rome]]"'],
+    ['4', '4'],
+    ['2026-01-05', '2026-01-05'],
+    ['done', 'done'],
+  ])('writes the picked property value %s as %s', (picked, written) => {
+    const anchor = detectAutocompleteAnchor('prop:k=', 7)
+    expect(applyAutocompleteReplacement('prop:k=', 7, anchor, picked).nextValue).toBe(
+      `prop:k=${written} `,
+    )
+  })
+
   it('returns the input unchanged when there is no anchor', () => {
     const { nextValue, nextCaret } = applyAutocompleteReplacement('hello', 5, null, 'world')
     expect(nextValue).toBe('hello')
