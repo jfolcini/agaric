@@ -29,7 +29,7 @@
 //! `prop:KEY=VALUE` matching is **TYPED**: the value is parsed to the
 //! single most-specific `PropertyValue` (finite `f64` → `Num`/`value_num`;
 //! ISO `YYYY-MM-DD` → `Date`/`value_date`; otherwise `Text`/`value_text`;
-//! `Ref` is never auto-inferred — search has no ref syntax) and compiled to
+//! `Ref` is never auto-inferred — a `[[page]]` comes in `filter_expr`) and compiled to
 //! a SINGLE-column match through the shared
 //! `SearchProjection::compile_has_property`, exactly like every other
 //! surface (Pages browser, advanced query, backlinks). This module only

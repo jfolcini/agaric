@@ -184,9 +184,9 @@ fn meta_date_to_primitive(pred: &MetaDatePredicate) -> DatePredicate {
 ///    no definition holds a day).
 /// 3. Else → [`PropertyValue::Text`] (compared against `value_text`).
 ///
-/// [`PropertyValue::Ref`] is deliberately NOT inferred: search has no ref
-/// syntax, so a 26-char ULID-shaped string is ordinary text and matches
-/// `value_text` only.
+/// [`PropertyValue::Ref`] is deliberately NOT inferred: the frontend sends a
+/// `[[page]]` value in `filter_expr`, so a 26-char ULID-shaped string here is
+/// ordinary text and matches `value_text` only.
 fn infer_property_value(raw: &str) -> PropertyValue {
     if let Some(n) = raw.parse::<f64>().ok().filter(|n| n.is_finite()) {
         return PropertyValue::Num { value: n };
