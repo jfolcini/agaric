@@ -289,7 +289,7 @@ So an all-spaces search where one space declares a key `date` and another `datet
 `DESIRED_AGENDA_SQL` takes only ten-character `value_date`s, so a datetime is no agenda date.
 
 **Properties for tagged blocks (#6755).**
-A tag block's `tag_properties` list names property keys.
+A tag block's `tag_properties` list names property keys, and its `tag_table` holds, as JSON, how the tag's page shows them as a table (`src/components/pages/use-tag-table.ts`).
 `list_suggested_properties(block_id)` answers, in one query, each key the block does not hold that a tag on it lists: a tag attached to it or written inline in it (`block_tags` ∪ `block_tag_refs`), or a live tag of the same space whose name it nests under (`TAG_AND_NESTED_IDS_SQL`), the first tag by name winning a key two list.
 The frontend shows them as empty rows; nothing is stored for a suggestion.
 `set_property_on_tagged_blocks` selects the blocks itself in one `BEGIN IMMEDIATE` transaction, the set the tag page lists (attached or inline, pages and content blocks, live, the tag's space, no template page or saved view), optionally with the blocks of nested tags; it validates the value against the key's definition in the tag's space, refuses built-in and internal keys, recounts against the preview's `TaggedWriteCounts` (`UnacknowledgedPropertyLoss`), refuses more blocks than one undo reverts (`MAX_REVERT_OPS`), and appends one ordinary `SetProperty` per block that changes, so the returned op refs revert in one `undo_ops`.

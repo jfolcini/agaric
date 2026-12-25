@@ -29,17 +29,24 @@ function listedKeys(rows: PropertyRow[] | undefined): string[] {
 }
 
 /** The keys `tagId` itself lists. Unread ones are no empty list: a write replaces the whole of it. */
-export function useTagKeys(tagId: string): UseQueryResult<string[]> {
+export const useTagKeys = (tagId: string): UseQueryResult<string[]> => useTagRows(tagId, listedKeys)
+
+/** What `select` reads of `tagId`'s own properties. */
+export function useTagRows<T>(
+  tagId: string,
+  select: (rows: PropertyRow[]) => T,
+): UseQueryResult<T> {
   const { t } = useTranslation()
   return useQuery(
     {
       queryKey: [...TAG_FIELDS_KEY, tagId],
       staleTime: 0,
-      queryFn: async (): Promise<string[]> => {
+      select,
+      queryFn: async (): Promise<PropertyRow[]> => {
         try {
-          return listedKeys(unwrap(await commands.getProperties(tagId)))
+          return unwrap(await commands.getProperties(tagId))
         } catch (err) {
-          reportIpcError('useTagKeys', 'tagProperties.loadFailed', err, t, { tagId })
+          reportIpcError('useTagRows', 'tagProperties.loadFailed', err, t, { tagId })
           throw err
         }
       },

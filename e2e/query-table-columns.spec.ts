@@ -52,6 +52,50 @@ test('picked query table columns keep their order after navigating away and back
   )
 })
 
+test('a heading sorts every match, not the first page of them, and the block keeps it @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const { ids } = await seedPage(
+    page,
+    'Runs',
+    Array.from({ length: 60 }, (_, n): [number, string] => [0, `Run ${n + 1}`]),
+  )
+  for (const [n, id] of ids.entries()) {
+    await ipc(page, 'set_property', {
+      blockId: id,
+      key: 'distance',
+      value: {
+        value_text: null,
+        value_num: n + 1,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+  }
+  await seedPage(page, 'Longest runs', [[0, '{{query type:property key:distance table:true}}']])
+  await openPageByTitle(page, 'Longest runs')
+  const table = page.locator('[data-testid="query-result"] table')
+  const first = table.locator('tbody tr').first()
+  await expect(table.locator('tbody tr')).toHaveCount(50)
+
+  const heading = table.getByRole('button', { name: 'Sort by Distance' })
+  await heading.click()
+  await expect(first).toContainText('Run 1')
+  await expect(table.getByRole('columnheader', { name: 'Sort by Distance' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
+  await heading.click()
+  await expect(first).toContainText('Run 60')
+  // The heading is still there under the pointer and the focus: the table never went away.
+  await expect(heading).toBeFocused()
+
+  await reopenPage(page, 'Longest runs')
+  await expect(first).toContainText('Run 60')
+})
+
 test('a column whose only value is removed stays until the page is opened again @search @editor', async ({
   page,
 }) => {

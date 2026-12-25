@@ -1119,11 +1119,15 @@ describe('restoring a space file', () => {
       )
     }
 
-    /** Each tag's colour and offered keys, re-queried by name. */
-    async function tagSettings(
-      tags: Map<string, Props>,
-    ): Promise<Record<string, { color?: string | null; properties?: PropertyList | null }>> {
-      const out: Record<string, { color?: string | null; properties?: PropertyList | null }> = {}
+    interface TagSettings {
+      color?: string | null
+      properties?: PropertyList | null
+      table?: string | null
+    }
+
+    /** Each tag's colour, offered keys and table, re-queried by name. */
+    async function tagSettings(tags: Map<string, Props>): Promise<Record<string, TagSettings>> {
+      const out: Record<string, TagSettings> = {}
       for (const [index, name] of [...tags.keys()].entries()) {
         const rows = (await invoke('get_properties', { blockId: `TAG${index}` })) as Array<{
           key: string
@@ -1132,9 +1136,11 @@ describe('restoring a space file', () => {
         }>
         const color = rows.find((r) => r.key === 'color')
         const properties = rows.find((r) => r.key === 'tag_properties')
+        const table = rows.find((r) => r.key === 'tag_table')
         out[name] = {
           ...(color === undefined ? {} : { color: color.value_text }),
           ...(properties === undefined ? {} : { properties: properties.value_list }),
+          ...(table === undefined ? {} : { table: table.value_text }),
         }
       }
       return out
@@ -1149,7 +1155,7 @@ describe('restoring a space file', () => {
           propertyDefinitions: [],
           titles: {},
           tags: [
-            { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'] },
+            { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'], table: '{}' },
             { name: 'work/meeting', properties: ['agenda'] },
             { name: 'red', color: '#ff0000' },
             { name: 'bare', properties: [] },
@@ -1160,7 +1166,7 @@ describe('restoring a space file', () => {
 
       expect(restored.warnings).toEqual([])
       expect(await tagSettings(tags)).toStrictEqual({
-        work: { color: 'accent-blue', properties: ['effort', 'owner'] },
+        work: { color: 'accent-blue', properties: ['effort', 'owner'], table: '{}' },
         'work/meeting': { properties: ['agenda'] },
         red: { color: '#ff0000' },
         bare: {},
@@ -1174,6 +1180,7 @@ describe('restoring a space file', () => {
           new Map([
             ['color', { value_text: 'accent-green', value_list: null }],
             ['tag_properties', { value_text: null, value_list: ['mine'] }],
+            ['tag_table', { value_text: '{"sort":[]}', value_list: null }],
           ]),
         ],
       ])
@@ -1183,13 +1190,13 @@ describe('restoring a space file', () => {
         spaceFile({
           propertyDefinitions: [],
           titles: {},
-          tags: [{ name: 'work', color: 'accent-blue', properties: ['effort'] }],
+          tags: [{ name: 'work', color: 'accent-blue', properties: ['effort'], table: '{}' }],
         }),
         'SPACE',
       )
 
       expect(await tagSettings(tags)).toEqual({
-        work: { color: 'accent-green', properties: ['mine'] },
+        work: { color: 'accent-green', properties: ['mine'], table: '{"sort":[]}' },
       })
     })
 
@@ -1239,6 +1246,11 @@ describe('restoring a space file', () => {
     [
       'a colour that is no string',
       { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', color: 1 }] },
+      'not a tag',
+    ],
+    [
+      'a table that is no string',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', table: {} }] },
       'not a tag',
     ],
     [

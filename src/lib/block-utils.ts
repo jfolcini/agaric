@@ -18,7 +18,7 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
  * (`is_space`, `accent_color`), the template flags, the list style, the
  * image presentation keys, a page's `bookmark` (its place in the sidebar's bookmarks), `saved_view`, which makes a page
  * a saved view (`src/lib/saved-views.ts`), a page's `icon` (`src/lib/page-icons.ts`), a tag's `tag_properties` (the keys its
- * blocks are offered), a PDF highlight's or comment's place
+ * blocks are offered) and `tag_table` (how its page shows them, {@link TAG_TABLE_KEY}), a PDF highlight's or comment's place
  * (`pdf_attachment`, `pdf_page`, `pdf_boxes`; `src/lib/pdf-highlights.ts`),
  * and a canvas page's marker and its cards' place and look (`canvas`,
  * `canvas_rect`, `canvas_shape`, `canvas_color`).
@@ -46,6 +46,7 @@ export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
   'saved_view',
   'icon',
   'tag_properties',
+  'tag_table',
   'pdf_attachment',
   'pdf_page',
   'pdf_boxes',
@@ -54,6 +55,9 @@ export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
   'canvas_shape',
   'canvas_color',
 ]
+
+/** Holds how a tag's page shows its table (`use-tag-table.ts`). */
+export const TAG_TABLE_KEY = 'tag_table'
 
 /**
  * A canvas connector's key is this prefix and its target card's id,

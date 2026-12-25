@@ -83,9 +83,8 @@ describe('QueryResultTable', () => {
         ]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
     expect(screen.getByRole('button', { name: 'Plan' })).toHaveTextContent('🌱Plan')
@@ -103,9 +102,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO', priority: '1', parent_id: 'P1', page_id: 'P1' })]}
         columns={columns}
         pageTitles={new Map([['P1', 'Project Page']])}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -124,9 +122,8 @@ describe('QueryResultTable', () => {
           results={[makeBlock({ parent_id: 'P1', page_id: 'P1' })]}
           columns={defaultColumns}
           pageTitles={new Map([['P1', 'Project Page']])}
-          sortKey={null}
-          sortDir="asc"
-          onColumnSort={vi.fn()}
+          sort={[]}
+          onSort={vi.fn()}
         />,
       )
       expect(
@@ -146,9 +143,8 @@ describe('QueryResultTable', () => {
         results={results}
         columns={defaultColumns}
         pageTitles={new Map([['P1', 'Dune']])}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />
     )
     const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
@@ -180,9 +176,8 @@ describe('QueryResultTable', () => {
         results={results}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -199,9 +194,8 @@ describe('QueryResultTable', () => {
         results={[]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -211,8 +205,8 @@ describe('QueryResultTable', () => {
     expect(rows).toHaveLength(1) // only header row
   })
 
-  it('calls onColumnSort when clicking a column header', async () => {
-    const onColumnSort = vi.fn()
+  it('tells the sort when clicking a column header', async () => {
+    const onSort = vi.fn()
     const user = userEvent.setup()
 
     render(
@@ -220,17 +214,20 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={onColumnSort}
+        sort={[]}
+        onSort={onSort}
       />,
     )
 
     await user.click(screen.getByRole('button', { name: 'Sort by Content' }))
-    expect(onColumnSort).toHaveBeenCalledWith('content')
+    expect(onSort).toHaveBeenCalledWith([
+      { source: { type: 'Column', name: 'title' }, desc: false },
+    ])
 
     await user.click(screen.getByRole('button', { name: 'Sort by State' }))
-    expect(onColumnSort).toHaveBeenCalledWith('todo_state')
+    expect(onSort).toHaveBeenCalledWith([
+      { source: { type: 'Column', name: 'taskState' }, desc: false },
+    ])
   })
 
   it('ticks a task in its content cell, and draws no checkbox for a block that is none', async () => {
@@ -251,9 +248,8 @@ describe('QueryResultTable', () => {
         ]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         onNavigate={onNavigate}
       />,
     )
@@ -279,7 +275,7 @@ describe('QueryResultTable', () => {
   })
 
   it('triggers sort on Enter / Space when column header has keyboard focus', async () => {
-    const onColumnSort = vi.fn()
+    const onSort = vi.fn()
     const user = userEvent.setup()
 
     render(
@@ -287,9 +283,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={onColumnSort}
+        sort={[]}
+        onSort={onSort}
       />,
     )
 
@@ -298,13 +293,17 @@ describe('QueryResultTable', () => {
     expect(contentSortBtn).toHaveFocus()
 
     await user.keyboard('{Enter}')
-    expect(onColumnSort).toHaveBeenCalledWith('content')
+    expect(onSort).toHaveBeenCalledWith([
+      { source: { type: 'Column', name: 'title' }, desc: false },
+    ])
 
-    onColumnSort.mockClear()
+    onSort.mockClear()
     const statusSortBtn = screen.getByRole('button', { name: 'Sort by State' })
     statusSortBtn.focus()
     await user.keyboard(' ')
-    expect(onColumnSort).toHaveBeenCalledWith('todo_state')
+    expect(onSort).toHaveBeenCalledWith([
+      { source: { type: 'Column', name: 'taskState' }, desc: false },
+    ])
   })
 
   it('does not have role="grid" on the table', () => {
@@ -313,9 +312,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -329,9 +327,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey="content"
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[{ source: { type: 'Column', name: 'title' }, desc: false }]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -348,9 +345,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey="content"
-        sortDir="desc"
-        onColumnSort={vi.fn()}
+        sort={[{ source: { type: 'Column', name: 'title' }, desc: true }]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -367,9 +363,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'Navigate me', parent_id: 'P1', page_id: 'P1' })]}
         columns={[{ key: 'content', label: 'Content' }]}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         onNavigate={onNavigate}
       />,
     )
@@ -390,9 +385,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'No parent', parent_id: null, page_id: null })]}
         columns={[{ key: 'content', label: 'Content' }]}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         onNavigate={onNavigate}
       />,
     )
@@ -411,9 +405,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'Task', parent_id: 'P1', page_id: 'P1' })]}
         columns={[{ key: 'content', label: 'Content' }]}
         pageTitles={pageTitles}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -431,9 +424,8 @@ describe('QueryResultTable', () => {
           results={[makeBlock({ id: 'B1', content: 'Task', parent_id: 'PARENT', page_id: 'P1' })]}
           columns={[{ key: 'content', label: 'Content' }]}
           pageTitles={new Map([['P1', 'Project Page']])}
-          sortKey={null}
-          sortDir="asc"
-          onColumnSort={vi.fn()}
+          sort={[]}
+          onSort={vi.fn()}
         />,
       )
 
@@ -453,9 +445,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'Task', parent_id: 'P1', page_id: 'P1' })]}
         columns={[{ key: 'content', label: 'Content' }]}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -470,9 +461,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'Raw content' })]}
         columns={[{ key: 'content', label: 'Content' }]}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         resolveBlockTitle={resolveBlockTitle}
       />,
     )
@@ -493,9 +483,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'Task', due_date: '2025-06-01' })]}
         columns={columns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -522,9 +511,8 @@ describe('QueryResultTable', () => {
         ]}
         columns={columns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -545,9 +533,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'Task' })]}
         columns={columns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         customProps={customProps}
       />,
     )
@@ -568,9 +555,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ id: 'B1', content: 'Task' })]}
         columns={columns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         customProps={new Map()}
       />,
     )
@@ -595,9 +581,8 @@ describe('QueryResultTable', () => {
         ]}
         columns={columns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -621,9 +606,8 @@ describe('QueryResultTable', () => {
         ]}
         columns={columns}
         pageTitles={new Map([['P1', 'Page']])}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -644,9 +628,8 @@ describe('QueryResultTable', () => {
         results={[makeBlock({ todo_state: 'TODO' })]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -679,9 +662,8 @@ describe('QueryResultTable', () => {
         ]}
         columns={columns}
         pageTitles={new Map([['P1', 'Page']])}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -716,9 +698,8 @@ describe('QueryResultTable — rich content cell (#4719)', () => {
         results={[linkedRow()]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         resolveBlockTitle={resolveTitleProp}
       />,
     )
@@ -754,9 +735,8 @@ describe('QueryResultTable — rich content cell (#4719)', () => {
         results={[linkedRow()]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />,
     )
 
@@ -775,9 +755,8 @@ describe('QueryResultTable — rich content cell (#4719)', () => {
         results={[linkedRow()]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         resolveBlockTitle={resolveTitleProp}
         onNavigate={onNavigate}
       />,
@@ -809,9 +788,8 @@ describe('QueryResultTable — rich content cell (#4719)', () => {
         ]}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
         resolveBlockTitle={resolveTitleProp}
       />,
     )
@@ -831,9 +809,8 @@ describe('QueryResultTable — rich content cell (#4719)', () => {
         results={results}
         columns={defaultColumns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
+        onSort={vi.fn()}
       />
     )
     const { rerender } = render(table([a, b, page]))

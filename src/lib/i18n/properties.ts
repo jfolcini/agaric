@@ -53,19 +53,6 @@ export const properties: Record<string, string> = {
   'query.resultCountPartial_one': 'first {{count}} loaded',
   'query.resultCountPartial_other': 'first {{count}} loaded',
 
-  // Translators: Query block table: note under the table after a column sort while more rows
-  // remain unloaded. {{count}} = rows loaded; "load more" refers to the Load more button below.
-  // An inline `table:true` query sorts CLIENT-SIDE over the
-  // pages already loaded (`useQuerySorting` has no pagination notion), while
-  // `useQueryExecution` pages at 50 with a Load-more button below the table. So
-  // a column sort answers "what is the top one?" over the loaded prefix only,
-  // not the whole result set. Say so next to the existing partial-count label
-  // rather than letting the affordance imply a full-column sort.
-  'query.sortPartialNotice_one':
-    'Sorted within the {{count}} loaded row only — load more to sort the full result set.',
-  'query.sortPartialNotice_other':
-    'Sorted within the {{count}} loaded rows only — load more to sort the full result set.',
-
   // Translators: Query block header badge for a query made in the advanced builder, whose text
   // cannot be shown. {{count}} = number of filter conditions.
   // Label for a structured (`v2:`) inline query, whose payload is opaque
@@ -833,9 +820,9 @@ export const properties: Record<string, string> = {
   // Translators: Query block table: screen-reader label of a column header that sorts by that
   // column. {{column}} = column name.
   'queryResult.sortBy': 'Sort by {{column}}',
-  // Accessible name for the same header when more pages remain
-  // unloaded: the sort is over the loaded rows, not the column.
-  'queryResult.sortByPartial': 'Sort by {{column}} (loaded rows only)',
+  // The same header when several columns sort the table. {{place}} = which of them orders the
+  // rows first, second and so on, {{total}} = how many there are.
+  'queryResult.sortByNth': 'Sort by {{column}}, {{place}} of {{total}}',
 
   // Translators: Query block table cells (task state, properties): screen-reader label of an
   // editable cell ({{column}} = column name, {{value}} = its value), and the toast after an edit.

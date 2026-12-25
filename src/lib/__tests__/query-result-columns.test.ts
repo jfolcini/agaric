@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { makeBlock } from '@/__tests__/fixtures'
-import type { PropertyRow } from '@/lib/bindings'
-import type { FilterExpr } from '@/lib/bindings'
+import type { FilterExpr, PropertyRow, SortKey } from '@/lib/bindings'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import {
   buildCustomPropsMap,
-  columnSortValue,
   propertyRowDisplay,
+  queryMatches,
   readQueryColumns,
+  readQuerySort,
   writeQueryColumns,
+  writeQuerySort,
 } from '@/lib/query-result-columns'
 
 function row(overrides: Partial<PropertyRow> & { key: string }): PropertyRow {
@@ -89,36 +89,6 @@ describe('buildCustomPropsMap', () => {
   })
 })
 
-describe('columnSortValue', () => {
-  const block = makeBlock({ id: 'B1', content: 'Hi', todo_state: 'TODO' })
-  const rows = {
-    B1: [
-      row({ key: 'area', value_text: 'fe' }),
-      row({ key: 'authors', value_list: ['Zed', 'Ann'] }),
-      row({ key: 'pages', value_num: 0 }),
-    ],
-  }
-  const value = (key: string, of = block) =>
-    columnSortValue(of, key, rows, (id) => (id === 'fe' ? 'Frontend' : id))
-
-  it('reads a block field as it is', () => {
-    expect(value('content')).toBe('Hi')
-    expect(value('todo_state')).toBe('TODO')
-    expect(value('priority')).toBeNull()
-  })
-
-  it('reads a property: a title for an id, a number as one, a list by its first item', () => {
-    expect(value('prop:area')).toBe('Frontend')
-    expect(value('prop:authors')).toBe('Zed')
-    expect(value('prop:pages')).toBe(0)
-  })
-
-  it('is null without a value', () => {
-    expect(value('prop:missing')).toBeNull()
-    expect(value('prop:area', makeBlock({ id: 'B2' }))).toBeNull()
-  })
-})
-
 describe('the user-set built-ins (#5364)', () => {
   it('keeps meeting_date as a column and drops the app-managed repeat-until', () => {
     const map = buildCustomPropsMap({
@@ -157,5 +127,17 @@ describe('the columns a query names (#6544)', () => {
       'type:tag expr:project table:true columns:due_date',
     )
     expect(writeQueryColumns(written, null)).toBe(text)
+  })
+  it('keeps the columns and the sort apart, and takes both off for what it matches', () => {
+    const sort: SortKey[] = [{ source: { type: 'Property', key: 'owner' }, desc: true }]
+    for (const query of [v2, 'state:TODO table:true']) {
+      expect(readQuerySort(query)).toEqual([])
+      const both = writeQuerySort(writeQueryColumns(query, ['owner']), sort)
+      expect(readQueryColumns(both)).toEqual(['owner'])
+      expect(readQuerySort(both)).toEqual(sort)
+      expect(readQuerySort(writeQueryColumns(both, ['effort']))).toEqual(sort)
+      expect(readQueryColumns(writeQuerySort(both, []))).toEqual(['owner'])
+      expect(queryMatches(both)).toBe(query)
+    }
   })
 })

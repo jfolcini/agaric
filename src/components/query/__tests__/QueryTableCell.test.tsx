@@ -492,9 +492,7 @@ describe('a query table cell and its definition', () => {
         results={[makeBlock({ id: 'B1', content: 'Row one', page_id: 'P1' })]}
         columns={columns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
         customProps={new Map([['B1', new Map([['estimate', 'soon']])]])}
         propertyRows={{ B1: [makePropertyRow({ key: 'estimate', value_text: 'soon' })] }}
       />,

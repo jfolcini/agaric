@@ -1,6 +1,6 @@
 import { Pencil, Search } from 'lucide-react'
 import type React from 'react'
-import { Fragment, lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -10,19 +10,18 @@ import {
   type QueryColumnPickerProps,
 } from '@/components/query/QueryColumnPicker'
 import { QueryResultList } from '@/components/query/QueryResultList'
-import { QueryResultTable } from '@/components/query/QueryResultTable'
+import { QueryResultTable, type QueryResultTableProps } from '@/components/query/QueryResultTable'
 import { useQueryTableColumns } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { useQueryExecution } from '@/hooks/useQueryExecution'
-import { useQuerySorting } from '@/hooks/useQuerySorting'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import type { PropertyRow } from '@/lib/bindings'
+import type { PropertyRow, SortKey } from '@/lib/bindings'
 import { countFilterLeaves, decodeInlineQueryPayload } from '@/lib/inline-query-spec'
-import { buildCustomPropsMap } from '@/lib/query-result-columns'
+import { buildCustomPropsMap, readQuerySort, writeQuerySort } from '@/lib/query-result-columns'
 import { chipTagId, isLegacyQueryText, readQueryText } from '@/lib/query-text'
 import { OPERATOR_SYMBOLS, parseQueryExpression } from '@/lib/query-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -129,8 +128,8 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
   }
 
   for (const [key, value] of Object.entries(parsed.params)) {
-    // The column list is the table's layout, not a filter.
-    if (key === 'type' || key === 'columns') continue
+    // The columns and the sort are the table's layout, not a filter.
+    if (key === 'type' || key === 'columns' || key === 'sort') continue
     pills.push(
       <Badge key={`param-${key}`} tone="secondary">
         {key}: {value}
@@ -177,48 +176,8 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
 }
 
 /**
- * A column sort in an inline query table is a `toSorted` over
- * `results` (`useQuerySorting`), which holds only the pages loaded so far,
- * while `useQueryExecution` pages at 50 with a Load-more button below the
- * table. "Click Priority to see the top task" therefore answers over the loaded
- * prefix: a P3 row can sit at the top while P0 rows wait in pages 2-4. Until
- * the sort is pushed into the query, say what the sort actually covers, next to
- * the existing partial-count label (`query.resultCountPartial`) in the header.
- *
- * Only rendered once a sort is applied — an unsorted partial table is already
- * labelled by that count. Extracted as its own component so the guard chain
- * does not add decision points to `QueryResult`'s cyclomatic complexity.
- */
-export function SortPartialNotice({
-  loading,
-  error,
-  tableMode,
-  hasMore,
-  sortKey,
-  loadedCount,
-}: {
-  loading: boolean
-  error: string | null
-  tableMode: boolean
-  hasMore: boolean
-  sortKey: string | null
-  loadedCount: number
-}): React.ReactElement | null {
-  const { t } = useTranslation()
-  if (loading || error || !tableMode || !hasMore || sortKey == null) return null
-  return (
-    <output
-      data-testid="query-sort-partial-notice"
-      className="block px-3 pb-1 text-xs text-muted-foreground"
-    >
-      {t('query.sortPartialNotice', { count: loadedCount })}
-    </output>
-  )
-}
-
-/**
  * The column picker, for a table a block holds. A component of its own
- * so its guard adds no decision point to `QueryResult`, as `SortPartialNotice`.
+ * so its guard adds no decision point to `QueryResult`.
  */
 function ColumnPickerSlot({
   blockId,
@@ -230,6 +189,17 @@ function ColumnPickerSlot({
 }): React.ReactElement | null {
   if (!blockId || !tableMode) return null
   return <QueryColumnPicker {...picker} />
+}
+
+/** The sort a query names, and, when it `canSort`, its change written into the block. */
+function useTableSort(
+  expression: string,
+  canSort: boolean,
+  write: (next: string) => Promise<boolean>,
+): Pick<QueryResultTableProps, 'sort' | 'onSort'> {
+  const sort = useMemo(() => readQuerySort(expression), [expression])
+  const onSort = (next: SortKey[]) => void write(writeQuerySort(expression, next))
+  return { sort, onSort: canSort ? onSort : undefined }
 }
 
 export interface QueryResultProps {
@@ -267,6 +237,7 @@ export function QueryResult({
     hasMore,
     loadingMore,
     pageTitles,
+    sortable,
     resultsUpdatedAt,
     handleLoadMore,
     fetchResults,
@@ -310,11 +281,6 @@ export function QueryResult({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on every fetch, not on `results`: a property-only change leaves the ids, and so `results`, alone
   }, [tableMode, resultsUpdatedAt, t, blockId])
 
-  const { sortedResults, sortKey, sortDir, handleColumnSort } = useQuerySorting({
-    results,
-    propertyRows,
-  })
-
   // The page store's `edit()` action (tolerant of no ambient
   // `PageBlockStoreProvider`, e.g. in isolated tests: falls back to a shared
   // empty store whose writes are inert). Selecting the action itself (not a
@@ -342,6 +308,8 @@ export function QueryResult({
     customProps,
     writeExpression,
   })
+
+  const tableSort = useTableSort(expression, sortable, writeExpression)
 
   const handleBuilderSave = useCallback(
     async (newExpression: string) => {
@@ -471,28 +439,16 @@ export function QueryResult({
           )}
           {!loading && !error && results.length > 0 && tableMode && (
             <QueryResultTable
-              results={sortedResults}
+              results={results}
               columns={columns}
               pageTitles={pageTitles}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onColumnSort={handleColumnSort}
+              {...tableSort}
               onNavigate={onNavigate}
               resolveBlockTitle={resolveBlockTitle}
               customProps={customProps}
               propertyRows={propertyRows}
-              // The sort is client-side over the loaded pages.
-              partial={hasMore}
             />
           )}
-          <SortPartialNotice
-            loading={loading}
-            error={error}
-            tableMode={tableMode}
-            hasMore={hasMore}
-            sortKey={sortKey}
-            loadedCount={results.length}
-          />
           {!loading && !error && (
             <LoadMoreButton
               hasMore={hasMore}

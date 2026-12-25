@@ -175,6 +175,7 @@ export const references: Record<string, string> = {
   'taggedItems.nothing':
     'Rien ne porte encore cette étiquette. Écrivez {{tag}} dans une note pour l’utiliser.',
   'taggedItems.loadFailed': 'Impossible de charger les éléments qui portent cette étiquette.',
+  'taggedItems.tableSaveFailed': 'Impossible d’enregistrer le tableau.',
   'taggedItems.noChildren': 'Aucun bloc enfant.',
   'taggedItems.moreChildren_one': '{{count}} bloc de plus — ouvrez le bloc pour le voir',
   'taggedItems.moreChildren_other': '{{count}} blocs de plus — ouvrez le bloc pour les voir',

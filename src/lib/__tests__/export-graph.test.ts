@@ -1273,6 +1273,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           T1: [
             row('color', { value_text: 'accent-blue' }),
             row('tag_properties', { value_list: ['effort', 'owner'] }),
+            row('tag_table', { value_text: '{"sort":[]}' }),
           ],
           T2: [row('note', { value_text: 'kept elsewhere' })],
           T3: [row('tag_properties', { value_list: ['agenda'] })],
@@ -1280,6 +1281,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           T5: [row('color', {}), row('tag_properties', {})],
           T6: [row('color', { value_text: '' })],
           T7: [row('tag_properties', { value_list: [] })],
+          T8: [row('tag_table', { value_text: '{}' })],
           T9: [row('tag_properties', { value_list: ['owner', 3] })],
         }
       },
@@ -1292,9 +1294,15 @@ describe('the space file and the title line (#6277 decision 8)', () => {
       propertyDefinitions: [],
       titles: {},
       tags: [
-        { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'] },
+        {
+          name: 'work',
+          color: 'accent-blue',
+          properties: ['effort', 'owner'],
+          table: '{"sort":[]}',
+        },
         { name: 'work/meeting', properties: ['agenda'] },
         { name: 'red', color: '#ff0000' },
+        { name: 'unread', table: '{}' },
         { name: 'mixed-keys', properties: ['owner'] },
       ],
     })

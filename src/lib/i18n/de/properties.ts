@@ -24,10 +24,6 @@ export const properties: Record<string, string> = {
   'query.resultCount_other': '{{count}} Ergebnisse',
   'query.resultCountPartial_one': '{{count}} bisher geladen',
   'query.resultCountPartial_other': '{{count}} bisher geladen',
-  'query.sortPartialNotice_one':
-    'Nur innerhalb der {{count}} geladenen Zeile sortiert — lade mehr, um alle Ergebnisse zu sortieren.',
-  'query.sortPartialNotice_other':
-    'Nur innerhalb der {{count}} geladenen Zeilen sortiert — lade mehr, um alle Ergebnisse zu sortieren.',
   'query.advancedQueryLabel_one': 'Erweiterte Abfrage · {{count}} Bedingung',
   'query.advancedQueryLabel_other': 'Erweiterte Abfrage · {{count}} Bedingungen',
   'advancedQuery.description':
@@ -507,7 +503,7 @@ export const properties: Record<string, string> = {
   'list.rangeSelectHint': 'Tipp: Mit Shift+Klick mehrere Einträge am Stück auswählen',
   'query.resultsListLabel': 'Abfrageergebnisse',
   'queryResult.sortBy': 'Nach {{column}} sortieren',
-  'queryResult.sortByPartial': 'Nach {{column}} sortieren (nur geladene Zeilen)',
+  'queryResult.sortByNth': 'Nach {{column}} sortieren, {{place}} von {{total}}',
   'queryResult.cell.edit': '{{column}} bearbeiten: {{value}}',
   'queryResult.cell.set': '{{column}} festlegen',
   'queryResult.cell.updated': '{{column}} aktualisiert',
