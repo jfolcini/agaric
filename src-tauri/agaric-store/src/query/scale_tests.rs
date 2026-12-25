@@ -14,7 +14,8 @@ use crate::test_support::test_pool;
 
 const SPACE: &str = "01SPACE00000000000000000A";
 
-/// Block 0 of every hundred is a page; the rest sit under it. Every tenth
+/// Block 0 of every hundred is a page; the rest are its outline, three to a
+/// parent. Every tenth
 /// block has a number and a page as properties, every fifth links to a page. A
 /// quarter of the pages are French.
 async fn seed(pool: &SqlitePool) {
@@ -26,7 +27,7 @@ async fn seed(pool: &SqlitePool) {
          INSERT INTO blocks (id, block_type, content, parent_id, page_id, space_id, position, \
                              todo_state, due_date) \
          SELECT printf('01B%023d', i), iif(i % 100 = 0, 'page', 'content'), 'block ' || i, \
-                iif(i % 100 = 0, NULL, printf('01B%023d', i - i % 100)), \
+                iif(i % 100 = 0, NULL, printf('01B%023d', i - i % 100 + (i % 100 - 1) / 3)), \
                 printf('01B%023d', i - i % 100), '01SPACE00000000000000000A', i % 100 + 1, \
                 CASE WHEN i % 100 = 0 THEN NULL WHEN i % 7 = 0 THEN 'TODO' \
                      WHEN i % 7 = 1 THEN 'DONE' END, \

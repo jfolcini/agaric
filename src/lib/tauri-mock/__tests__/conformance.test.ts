@@ -164,7 +164,11 @@ const BACKEND_ONLY_WRITE = new Set<string>([
   'undo_todo_state_batch',
 ])
 
-const RELATED_FIXTURES = new Set(['query_related_blocks', 'query_linked_page_blocks'])
+const RELATED_FIXTURES = new Set([
+  'query_related_blocks',
+  'query_linked_page_blocks',
+  'query_below_blocks',
+])
 
 describe('tauri-mock ⇄ backend conformance (#763)', () => {
   beforeEach(() => {

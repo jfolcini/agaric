@@ -1,7 +1,7 @@
 /**
  * The Advanced query's block facets in its "Add filter" menu: State, Block
  * type, Due date, Scheduled, Created, Page path, Links to,
- * On a page that… and its three siblings, and Has parent matching, each
+ * On a page that… and its siblings, and Has parent matching, each
  * driven through its editor. They compile to SQL in the query engine, so the
  * spec runs on the real backend (`REAL_BACKEND_SPECS`). Every block it seeds
  * carries one rare word, and the full-text term confines the results to them,
@@ -254,5 +254,18 @@ test.describe('Advanced query block facets @search', () => {
     await expect(leaf(page, 'parent: state: TODO')).toBeVisible()
     await expectRows(page, ['delta'])
     await removeLeaf(page, 'parent: state: TODO')
+  })
+
+  test('Has a block below without a state keeps the TODO over it', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'Has a block below that…', root(page))
+    const matcher = pop.getByTestId('matcher-editor')
+    const statePop = await pickFilterRow(page, 'State', matcher)
+    await statePop.getByRole('checkbox', { name: 'No state (unset)' }).click()
+    await statePop.getByRole('button', { name: 'Add', exact: true }).click()
+    await matcher.getByRole('button', { name: 'Add', exact: true }).click()
+
+    await expect(leaf(page, 'has below: state: none')).toBeVisible()
+    await expectRows(page, ['alpha'])
+    await removeLeaf(page, 'has below: state: none')
   })
 })
