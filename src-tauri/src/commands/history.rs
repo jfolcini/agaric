@@ -1713,7 +1713,7 @@ pub async fn list_page_history_inner(
 /// Batch revert: compute and apply reverse ops for a list of op refs.
 ///
 /// All ops are processed in a single transaction for atomicity. Ops are
-/// sorted newest-first (by `created_at DESC, seq DESC`) and reversed in
+/// sorted newest-first (`compute_reverses_newest_first`) and reversed in
 /// that order. Non-reversible ops cause early abort (before any are applied).
 #[instrument(skip_all, fields(ops_count = ops.len()), err(level = "info"))]
 pub async fn revert_ops_inner(
@@ -2860,9 +2860,8 @@ async fn undo_group_size(
 ///     — here the walk additionally carries `seq`, so it projects the concrete
 ///     `(device_id, seq)` of every op in the group instead of just the count.
 ///  2. The enumerated ops are reverted through the shared
-///     `revert_ops_in_tx`, which sorts them newest-first
-///     (`created_at DESC, seq DESC, device_id DESC`) and applies the reverses
-///     in that order. `skip_non_reversible = false` keeps the interactive
+///     `revert_ops_in_tx`, which sorts them newest-first and applies the
+///     reverses in that order. `skip_non_reversible = false` keeps the interactive
 ///     contract: a single non-reversible op aborts the whole batch before any
 ///     reverse is applied.
 ///
