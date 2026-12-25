@@ -104,11 +104,7 @@ async fn paged(pool: &SqlitePool, sort: &[SortKey], limit: i64) -> Vec<usize> {
         .await
         .unwrap();
         order.extend(page.rows.iter().map(|r| {
-            let number = r
-                .block
-                .id
-                .as_str()
-                .trim_start_matches(|c: char| !c.is_ascii_digit());
+            let number = r.block.id.as_str().strip_prefix("01R0W").unwrap();
             number.parse::<usize>().unwrap()
         }));
         assert!(order.len() <= 100, "the pages repeat rows: {order:?}");
