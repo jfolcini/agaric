@@ -317,6 +317,7 @@ describe('paste', () => {
       ed.destroy()
 
       const fenced = build(`\`\`\`\nf${open}\n\`\`\``)
+      // Two positions lie between lines, so the line break counts twice.
       caret(fenced, `\`\`\`\n\nf${open}`.length)
       paste(fenced, `((${REF}))`)
       expect(text(fenced)).toBe(`\`\`\`\nf${open}((${REF}))\n\`\`\``)
