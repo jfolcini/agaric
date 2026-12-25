@@ -292,7 +292,8 @@ impl LoroEngine {
                     nodes: vec![(block_id, node)],
                     left_at,
                     saw,
-                    until: None,
+                    // The import can have merged two copies: that came after.
+                    until: had.get(&self.doc.peer_id()).copied(),
                 };
                 dropped.insert(top, copy);
             }
