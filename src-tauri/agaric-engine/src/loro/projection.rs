@@ -1286,9 +1286,10 @@ pub async fn project_remove_page_alias_to_sql(
 }
 
 /// Re-project a block's attachments from the engine after an import or in
-/// disaster recovery. A live entry inserts its row, or renames the row
-/// it has; a tombstone deletes the row. A row the engine holds no entry for is
-/// left alone: the boot backfill has not reached it yet.
+/// disaster recovery. A live entry inserts its row, or gives the row it has its
+/// name and its time, which the undo of a delete stamps anew; a tombstone
+/// deletes the row. A row the engine holds no entry for is left alone: the boot
+/// backfill has not reached it yet.
 ///
 /// The entry's name and path come from a peer, so they get the sanitising
 /// and coercion the op apply path runs. `fs_path` and
@@ -1324,8 +1325,9 @@ pub async fn reproject_attachments_from_engine(
             "INSERT INTO attachments \
                  (id, block_id, mime_type, filename, size_bytes, fs_path, created_at, content_hash) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
-             ON CONFLICT(id) DO UPDATE SET filename = excluded.filename \
-             WHERE filename <> excluded.filename",
+             ON CONFLICT(id) DO UPDATE \
+                 SET filename = excluded.filename, created_at = excluded.created_at \
+             WHERE filename <> excluded.filename OR created_at <> excluded.created_at",
             id,
             block_id,
             f.mime_type,

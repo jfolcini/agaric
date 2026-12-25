@@ -396,6 +396,41 @@ impl World {
         });
     }
 
+    /// What a step wrote over the same value is a write too: a drag to where the
+    /// block is, a task state it had.
+    async fn restated(&mut self, d: usize, after: &Rows) {
+        // dynamic-sql: a test read, not on the app's path
+        let ops: Vec<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT DISTINCT block_id, op_type, json_extract(payload, '$.key') FROM op_log \
+             WHERE device_id = ? AND seq > ? AND is_replicated = 0 AND block_id IS NOT NULL \
+             AND op_type IN ('move_block', 'set_property', 'delete_property')",
+        )
+        .bind(self.devs[d].id)
+        .bind(self.done_to[d])
+        .fetch_all(&self.devs[d].pool)
+        .await
+        .unwrap();
+        for (block, op, key) in ops {
+            let Some(row) = after.get(&block) else {
+                continue;
+            };
+            let (slot, value) = match key.as_deref().unwrap_or_default() {
+                _ if op == "move_block" => ("parent", row.parent.clone().unwrap_or_default()),
+                "space" => continue,
+                k => {
+                    let slot = match k {
+                        "todo_state" => "todo",
+                        "due_date" => "due",
+                        "scheduled_date" => "sched",
+                        k => k,
+                    };
+                    (slot, row.slots.get(slot).cloned().unwrap_or_default())
+                }
+            };
+            self.wrote(d, &block, slot, value);
+        }
+    }
+
     fn name(&self, id: &str) -> String {
         let find = |list: &[Option<BlockId>], what: &str| {
             list.iter()
@@ -711,6 +746,7 @@ impl World {
                     self.keeps(*k, &before, &after);
                 }
                 self.saw(*d, &before, &after, false);
+                self.restated(*d, &after).await;
                 let last = self.last_op(*d).await;
                 if last > self.done_to[*d] {
                     // Undo does not take back a new space or a restore to an earlier point.
@@ -804,6 +840,7 @@ impl World {
             self.same("undo", &done.before, &after);
         }
         self.saw(d, &before, &after, false);
+        self.restated(d, &after).await;
         self.undone[d].push(Undone {
             refs: results.into_iter().map(|r| r.new_op_ref).rev().collect(),
             before,
@@ -842,6 +879,7 @@ impl World {
             self.same("redo", &undone.before, &after);
         }
         self.saw(d, &before, &after, false);
+        self.restated(d, &after).await;
         let last = self.last_op(d).await;
         if last >= from {
             self.did[d].push(Done {
@@ -874,6 +912,7 @@ impl World {
             import(&self.devs[to], &self.devs[from], s).await;
         }
         if !cut {
+            self.bring_op_log(to, from).await;
             self.devs[to].end_session().await;
             let news = self.seen[from].clone();
             self.seen[to].extend(news);
@@ -909,6 +948,62 @@ impl World {
         }
         self.done_to[to] = self.last_op(to).await;
         self.stale[to] = before;
+    }
+
+    /// Every op `from` holds and `to` lacks, stored as a session stores them.
+    async fn bring_op_log(&self, to: usize, from: usize) {
+        type Op = (String, i64, Option<String>, String, String, String, i64);
+        // dynamic-sql: a test read, not on the app's path
+        let ops: Vec<(Op, Option<String>, String)> = sqlx::query_as::<
+            _,
+            (
+                String,
+                i64,
+                Option<String>,
+                String,
+                String,
+                String,
+                i64,
+                Option<String>,
+                String,
+            ),
+        >(
+            "SELECT device_id, seq, parent_seqs, hash, op_type, payload, created_at, block_id, \
+             origin FROM op_log WHERE device_id <> ? ORDER BY device_id, seq",
+        )
+        .bind(self.devs[to].id)
+        .fetch_all(&self.devs[from].pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| ((r.0, r.1, r.2, r.3, r.4, r.5, r.6), r.7, r.8))
+        .collect();
+        // dynamic-sql: a test read, not on the app's path
+        let held: Vec<(String, i64)> =
+            sqlx::query_as("SELECT device_id, MAX(seq) FROM op_log GROUP BY device_id")
+                .fetch_all(&self.devs[to].pool)
+                .await
+                .unwrap();
+        for ((device_id, seq, parent_seqs, hash, op_type, payload, created_at), block_id, origin) in
+            ops
+        {
+            if held.iter().any(|(d, s)| *d == device_id && *s >= seq) {
+                continue;
+            }
+            let record = agaric_store::op_log::OpRecord {
+                device_id,
+                seq,
+                parent_seqs,
+                hash,
+                op_type,
+                payload,
+                created_at,
+                block_id,
+            };
+            agaric_engine::dag::ingest_replicated_record(&self.devs[to].pool, &record, &origin)
+                .await
+                .unwrap();
+        }
     }
 
     /// The file phase: `to` asks `from` for the bytes it lacks.

@@ -1965,7 +1965,12 @@ pub(super) async fn shared_rows(pool: &SqlitePool) -> SharedRows {
         .await,
         links: rows(
             pool,
-            "SELECT source_id, target_id FROM block_links ORDER BY source_id, target_id",
+            // One at either end of which is a trashed block shows nowhere,
+            // and a restore indexes it.
+            "SELECT source_id, target_id FROM block_links \
+             WHERE source_id IN (SELECT id FROM blocks WHERE deleted_at IS NULL) \
+               AND target_id IN (SELECT id FROM blocks WHERE deleted_at IS NULL) \
+             ORDER BY source_id, target_id",
         )
         .await,
         tags: rows(
@@ -1983,12 +1988,17 @@ pub(super) async fn shared_rows(pool: &SqlitePool) -> SharedRows {
         .await,
         tag_refs: rows(
             pool,
-            "SELECT source_id, tag_id FROM block_tag_refs ORDER BY source_id, tag_id",
+            "SELECT source_id, tag_id FROM block_tag_refs \
+             WHERE source_id IN (SELECT id FROM blocks WHERE deleted_at IS NULL) \
+               AND tag_id IN (SELECT id FROM blocks WHERE deleted_at IS NULL) \
+             ORDER BY source_id, tag_id",
         )
         .await,
         page_links: rows(
             pool,
             "SELECT source_page_id, target_page_id, edge_count FROM page_link_cache \
+             WHERE source_page_id IN (SELECT id FROM blocks WHERE deleted_at IS NULL) \
+               AND target_page_id IN (SELECT id FROM blocks WHERE deleted_at IS NULL) \
              ORDER BY source_page_id, target_page_id",
         )
         .await,
