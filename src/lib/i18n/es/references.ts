@@ -24,6 +24,7 @@ export const references: Record<string, string> = {
   'references.filtersAppliedBadge': '{{count}}',
   'references.filtersAppliedAriaLabel_one': '{{count}} filtro aplicado',
   'references.filtersAppliedAriaLabel_other': '{{count}} filtros aplicados',
+  'referencing.loadFailed': 'No se ha podido cargar {{title}}',
   'outgoingLinks.header': 'Enlaces salientes',
   'outgoingLinks.empty': 'Ningún bloque de esta página enlaza a otro sitio.',
   'outgoingLinks.loadFailed': 'No se han podido cargar los enlaces salientes',

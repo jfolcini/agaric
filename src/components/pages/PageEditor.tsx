@@ -27,6 +27,7 @@ import { PageHeader } from '@/components/pages/PageHeader'
 import { PageMetadataBar } from '@/components/pages/PageMetadataBar'
 import { PageSourceEditor } from '@/components/pages/PageSourceEditor'
 import { PagesTreeSection } from '@/components/pages/PagesTreeSection'
+import { ReferencingSections } from '@/components/pages/ReferencingSections'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
 import { TagNotesSection } from '@/components/pages/TagNotesSection'
 import { TagPageLink } from '@/components/pages/TagPageLink'
@@ -587,12 +588,12 @@ function PageOutlineFooter({
         />
       </FeatureErrorBoundary>
 
-      {/* The page's references, after a rule that ends its own content: incoming
-          links, incoming mentions (collapsed), outgoing links (collapsed, #6749).
+      {/* The page's references, after a rule that ends its own content: what holds
+          it under a property, incoming links, incoming mentions (collapsed), outgoing links (collapsed, #6749).
           Each section hides itself while it has nothing to show, and the rule and
           the label show only beside a section (`group-has-[section]`). Each sits
           in its own FeatureErrorBoundary, so a malformed-ref crash in one parser
-          blanks neither the host page nor the other two (UX Tier 3). */}
+          blanks neither the host page nor the others (UX Tier 3). */}
       <div className="page-references group/refs flex flex-col gap-1">
         <div className="hidden flex-col gap-3 pt-4 pb-1 group-has-[section]/refs:flex">
           <Separator />
@@ -600,6 +601,9 @@ function PageOutlineFooter({
             <h2>{t('references.panelLabel')}</h2>
           </SectionGroupHeader>
         </div>
+        <FeatureErrorBoundary name="ReferencingSections">
+          <ReferencingSections pageId={pageId} onNavigateToPage={onNavigateToPage} />
+        </FeatureErrorBoundary>
         <FeatureErrorBoundary name="LinkedReferences">
           <LinkedReferences targetId={referencesTargetId} onNavigateToPage={onNavigateToPage} />
         </FeatureErrorBoundary>

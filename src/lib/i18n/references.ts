@@ -54,6 +54,11 @@ export const references: Record<string, string> = {
   'references.filtersAppliedAriaLabel_one': '{{count}} filter applied',
   'references.filtersAppliedAriaLabel_other': '{{count}} filters applied',
 
+  // Translators: Under a page, first in its references, a section per property that has this page as
+  // its value: on a person's page, the books with that person as author. {{title}} = its heading,
+  // the tag and the property's name, like "#book · Author". Error.
+  'referencing.loadFailed': 'Failed to load {{title}}',
+
   // ── Outgoing links ────────────────────────────────────────
   // Translators: Under a page (PageEditor), beside Incoming links: what this page's blocks link to,
   // grouped by target page. Collapsible header (also the list's screen-reader name; the number of

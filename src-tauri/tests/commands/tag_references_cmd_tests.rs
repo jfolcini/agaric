@@ -221,4 +221,103 @@ impl Fixture {
             .await
             .unwrap();
     }
+
+    async fn hold(&self, block: &BlockId, key: &str, page: &BlockId) {
+        let value = PropertyValueFields {
+            value_ref: Some(page.clone()),
+            ..Default::default()
+        };
+        self.set(block, key, value).await.unwrap();
+    }
+
+    /// Each key under which `page` is a value, with the tags that list it.
+    async fn referencing(&self, page: &BlockId) -> Vec<(String, Vec<String>)> {
+        settle(&self.mat).await;
+        list_referencing_keys_inner(&self.pool, page.clone())
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|held| (held.key, held.tags))
+            .collect()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_knows_the_keys_that_hold_it_7857() {
+    let f = fixture().await;
+    for key in ["author", "reviewer", "viewer", "owner", "lender"] {
+        f.define(&f.space, key, false, "ref").await;
+    }
+    f.define(&f.space, "editors", true, "ref").await;
+    f.define(&f.space, "mentions", true, "text").await;
+    let list = |items: &[&str]| PropertyValueFields {
+        value_list: Some(PropertyList(
+            items
+                .iter()
+                .map(|i| PropertyListItem::Text((*i).into()))
+                .collect(),
+        )),
+        ..Default::default()
+    };
+    let other = create_space_inner(&f.pool, DEV, &f.mat, "Other".into(), None)
+        .await
+        .unwrap()
+        .into_string();
+    f.define(&other, "lender", false, "ref").await;
+    for (tag, space) in [
+        ("Book", &f.space),
+        ("article", &f.space),
+        ("old", &f.space),
+        ("zine", &other),
+    ] {
+        let id = f.tag(tag, space).await;
+        f.set(&id, "tag_properties", list(&["author"]))
+            .await
+            .unwrap();
+        if tag == "old" {
+            delete_block_inner(&f.pool, DEV, &f.mat, id).await.unwrap();
+        }
+    }
+    let frank = f.page("Frank", None).await;
+    assert_eq!(f.referencing(&frank).await, vec![], "no value holds it");
+
+    let dune = f.page("Dune", None).await;
+    f.hold(&dune, "author", &frank).await;
+    let note = append_child(&f.pool, &f.mat, &dune, "a note").await;
+    f.set(&note, "editors", list(&[dune.as_str(), frank.as_str()]))
+        .await
+        .unwrap();
+    // Not one of these holds it where a query would list it.
+    f.set(&note, "mentions", list(&[frank.as_str()]))
+        .await
+        .unwrap();
+    let form = f.page("Form", None).await;
+    f.hold(&form, "reviewer", &frank).await;
+    f.set(&form, "template", text("true")).await.unwrap();
+    let view = f.page("View", None).await;
+    f.hold(&view, "viewer", &frank).await;
+    f.set(&view, "saved_view", text("{}")).await.unwrap();
+    let loan = f.page("Loan", None).await;
+    f.hold(&loan, "lender", &frank).await;
+    move_blocks_to_space_inner(&f.pool, DEV, &f.mat, vec![loan], other.clone(), &[])
+        .await
+        .unwrap();
+    let gone = f.page("Gone", None).await;
+    f.hold(&gone, "owner", &frank).await;
+    delete_block_inner(&f.pool, DEV, &f.mat, gone)
+        .await
+        .unwrap();
+
+    let names = |tags: &[&str]| tags.iter().map(|t| (*t).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        f.referencing(&frank).await,
+        vec![
+            ("author".to_owned(), names(&["article", "Book"])),
+            ("editors".to_owned(), names(&[])),
+        ]
+    );
+    assert_eq!(
+        f.referencing(&dune).await,
+        vec![("editors".to_owned(), names(&[]))]
+    );
 }
