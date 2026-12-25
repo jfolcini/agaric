@@ -18,7 +18,7 @@ import type {
   PropertyValue,
 } from '@/lib/bindings'
 import { decodeInlineQueryPayload } from '@/lib/inline-query-spec'
-import { compileQueryTextWithTags } from '@/lib/query-text'
+import { compileQueryTextWithTags, isLegacyQueryText } from '@/lib/query-text'
 import { buildPageMetaRow, metaRowMatchesExpr } from '@/lib/tauri-mock/handlers/shared'
 import { blocks, blockTags, properties } from '@/lib/tauri-mock/seed'
 
@@ -27,7 +27,18 @@ const TAGS = ['01ARZ3NDEKTSV4RRFFQ69G5FB0', '01ARZ3NDEKTSV4RRFFQ69G5FB1']
 const STATES = ['TODO', 'DOING', 'DONE', 'CANCELLED']
 const DAYS = ['2026-01-05', '2026-02-28', '2026-03-01']
 /** Words a text might misread: spaces, quotes, a filter's shape, an `OR`, a number, a day. */
-const VALUES = ['Ann', 'two words', 'a "quoted" word', 'tag:x', 'OR', '(x)', '3', DAYS[0] ?? '', '']
+const VALUES = [
+  'Ann',
+  'two words',
+  'a "quoted" word',
+  'tag:x',
+  'x type:y',
+  'OR',
+  '(x)',
+  '3',
+  DAYS[0] ?? '',
+  '',
+]
 const KEYS = ['author', 'rating', 'due_date']
 
 const oneOf = <T>(values: readonly T[]) => fc.constantFrom(...values)
@@ -148,6 +159,7 @@ function readBack(line: string): FilterExpr {
   const expression = line.slice('{{query '.length, -'}}'.length)
   const structured = decodeInlineQueryPayload(expression)
   if (structured !== null) return structured.filter
+  if (isLegacyQueryText(expression)) throw new Error(`read as the older form: ${expression}`)
   const compiled = compileQueryTextWithTags(expression, [])
   if (!compiled.ok) throw new Error(`the block refuses its own text: ${expression}`)
   return compiled.filter
