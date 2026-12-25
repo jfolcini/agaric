@@ -336,6 +336,10 @@ export function QueryResult({
   })
 
   const { headings, filters, setFilters } = useTableView(expression, sortable, writeExpression)
+  // The headings stay for the filters that leave no row, and the focus with them.
+  const table = tableMode && (results.length > 0 || filters.length > 0)
+  const ready = !loading && !error
+  const noResults = <EmptyState message={t('query.noResults')} compact />
 
   const handleBuilderSave = useCallback(
     async (newExpression: string) => {
@@ -452,10 +456,8 @@ export function QueryResult({
               </Button>
             </div>
           )}
-          {!loading && !error && results.length === 0 && (
-            <EmptyState message={t('query.noResults')} compact />
-          )}
-          {!loading && !error && results.length > 0 && !tableMode && (
+          {ready && !table && results.length === 0 && noResults}
+          {ready && !table && results.length > 0 && (
             <QueryResultList
               results={results}
               pageTitles={pageTitles}
@@ -464,7 +466,7 @@ export function QueryResult({
               density="compact"
             />
           )}
-          {!loading && !error && results.length > 0 && tableMode && (
+          {ready && table && (
             <QueryResultTable
               results={results}
               columns={columns}
@@ -476,9 +478,10 @@ export function QueryResult({
               customProps={customProps}
               propertyRows={propertyRows}
               onEditing={setEditing}
+              lastRow={results.length === 0 && noResults}
             />
           )}
-          {!loading && !error && (
+          {ready && (
             <LoadMoreButton
               hasMore={hasMore}
               loading={loadingMore}

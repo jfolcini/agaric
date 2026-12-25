@@ -107,10 +107,10 @@ export function addColumnFilter(
 
 // ── The word of a text query ────────────────────────────────────────────
 
-/** Percent-encoded, with the characters Markdown and the search syntax read. */
+/** Percent-encoded, with the characters Markdown and the search syntax read: a `_` only outside a word. */
 const encodePart = (text: string): string =>
   encodeURIComponent(text).replace(
-    /[*~()]/g,
+    /[*~()]|(?<![a-z0-9])_|_(?![a-z0-9])/gi,
     (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
   )
 
