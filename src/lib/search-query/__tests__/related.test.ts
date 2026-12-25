@@ -130,6 +130,13 @@ describe('a filter on another block, typed', () => {
     })
   })
 
+  it('in a group with an OR it leaves nothing of itself to the text search', () => {
+    const { filters, freeText } = parseQuery('((on-page:(state:TODO) OR tag:#a) tag:#b)')
+    expect(filters.map(({ kind }) => kind)).toEqual(['related', 'tag', 'tag'])
+    expect(freeText).toBe('')
+    expect(filters[0]?.span).toEqual([2, 22])
+  })
+
   it('the search box refuses it and says where it works', () => {
     const { filters } = parse('cats on-page:(tag:#client)')
     expect(filters).toEqual([
