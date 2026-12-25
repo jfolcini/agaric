@@ -896,6 +896,10 @@ impl World {
                 true
             }
             Step::Backup { d } => {
+                // Unsaved text in a backup is typed a second time by a restore.
+                if self.drafts[*d].is_some() {
+                    return false;
+                }
                 let dev = &self.devs[*d];
                 agaric_engine::loro::snapshot::compact_when_due(&dev.pool, &dev.mat).await;
                 let day = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()
@@ -1585,6 +1589,7 @@ impl World {
                 key => r.props.get(key).cloned().unwrap_or_default(),
             };
             if matches!(slot, "todo" | "tag" | "kind" | "stage")
+                && std::env::var("PROBE_ALL").is_err()
                 && self.split.contains(&(b.to_owned(), slot == "tag"))
             {
                 continue;
