@@ -1679,3 +1679,155 @@ async fn what_was_set_on_a_block_dragged_from_one_moved_page_to_another_is_kept_
 async fn what_was_set_on_a_block_dragged_off_a_page_that_came_back_is_kept_7775() {
     a_block_set_and_dragged_off_a_page_that_had_left(false).await;
 }
+
+// Between two docs: B has the doc the page moved to and not yet the one it
+// left, so a block B added is filed in the new space and is in the old doc.
+
+/// B added a block under `1`, which A's move takes along, and one on the page.
+/// Returns them after B pulled the new doc alone; `trashed`, in the Trash.
+async fn added_and_between_docs(
+    trashed: bool,
+) -> (Device, Device, BlockId, [BlockId; 1], [BlockId; 2]) {
+    let (a, b, page, [one]) = plan().await;
+    let under = b.block(&one, "under").await;
+    let beside = b.block(&page, "beside").await;
+    if trashed {
+        b.trash(&beside).await;
+        b.trash(&under).await;
+    }
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    (a, b, page, [one], [under, beside])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn blocks_deleted_together_between_two_docs_stay_deleted_7775() {
+    let (a, b, page, _, added) = added_and_between_docs(false).await;
+    crate::commands::delete_blocks_by_ids_inner(&b.pool, b.id, &b.mat, added.to_vec())
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    ends_as(&a, &b, &page, &["1"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_restored_between_two_docs_stays_restored_7775() {
+    let (a, b, page, _, [under, beside]) = added_and_between_docs(true).await;
+    for (block, text) in [(under, "under"), (beside, "beside")] {
+        let at = b.trash_times().await[text];
+        b.restore(&block, at).await;
+    }
+    ends_as(&a, &b, &page, &["1", "  under", "beside"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn blocks_restored_together_between_two_docs_stay_restored_7775() {
+    let (a, b, page, _, added) = added_and_between_docs(true).await;
+    crate::commands::restore_blocks_by_ids_inner(&b.pool, b.id, &b.mat, added.to_vec())
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    ends_as(&a, &b, &page, &["1", "  under", "beside"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_deleted_for_good_between_two_docs_stays_gone_7775() {
+    let (a, b, page, _, [under, beside]) = added_and_between_docs(true).await;
+    crate::commands::purge_block_inner(&b.pool, b.id, &b.mat, under.clone())
+        .await
+        .unwrap();
+    crate::commands::purge_blocks_by_ids_inner(&b.pool, b.id, &b.mat, vec![beside.clone()])
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    ends_as(&a, &b, &page, &["1"]).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&under).await, None, "{}", device.id);
+        assert_eq!(device.row(&beside).await, None, "{}", device.id);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_undone_between_two_docs_stays_undone_7775() {
+    let (a, b, page, _) = plan::<1>().await;
+    let one = b.block(&page, "one").await;
+    let two = b.block(&page, "two").await;
+    b.drag(&two, &one, 0).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.undo_last("move_block").await;
+    ends_as(&a, &b, &page, &["1", "one", "two"]).await;
+}
+
+/// Move `page` as a build before the marks did: the move finds no copy to
+/// mark in the old doc.
+async fn move_unmarked(device: &Device, page: &BlockId) {
+    let work = agaric_store::space::SpaceId::from_trusted(WORK);
+    let registry = &device.mat.loro_state().registry;
+    registry
+        .with_engine(&work, device.id, |engine| {
+            engine.apply_purge_block(page.as_str())
+        })
+        .unwrap()
+        .unwrap();
+    device.move_page(page, PERSONAL).await;
+}
+
+/// A move made before the update that marks the page it takes out of a doc,
+/// first synced after it: the page another doc holds has moved all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_page_an_older_build_moved_goes_along_7775() {
+    for first in BOTH {
+        let (a, b, page, [one]) = plan().await;
+        let other = a.page("Other", WORK).await;
+        let dragged = a.block(&other, "dragged").await;
+        met(&a, &b, &BOTH).await;
+
+        b.edit(&one, "edited on B").await;
+        b.drag(&dragged, &page, 1).await;
+        move_unmarked(&a, &page).await;
+        b.import(&a, first).await;
+
+        ends_as(&a, &b, &page, &["edited on B", "dragged"]).await;
+    }
+}
+
+/// The import puts an added block in the Trash before the sweep can tell that
+/// the page moved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_added_to_a_page_an_older_build_moved_is_in_the_trash_7775() {
+    for first in BOTH {
+        let (a, b, page, [_]) = plan().await;
+        b.block(&page, "added on B").await;
+        move_unmarked(&a, &page).await;
+        b.import(&a, first).await;
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+            let trash: Vec<String> = device.trash_times().await.into_keys().collect();
+            assert_eq!(trash, ["Plan", "added on B"], "{}", device.id);
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
+    }
+}
+
+/// No doc has the page: the purge was one for good, and takes what B dragged
+/// there with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_page_purged_for_good_goes_with_it_7775() {
+    let (a, b, page, [_]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let dragged = a.block(&other, "dragged").await;
+    met(&a, &b, &BOTH).await;
+
+    b.drag(&dragged, &page, 0).await;
+    a.purge(&page).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+        assert!(device.trash_times().await.is_empty(), "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}

@@ -30,7 +30,7 @@ pub async fn resolve_doc_space(
 /// pull cut off after the doc of the space a page moved to files the page's
 /// blocks there, and one this device had put on it is still in the old doc.
 /// With `parent`, the doc is to hold both.
-pub(super) fn doc_with(
+pub fn doc_with(
     registry: &crate::loro::registry::LoroEngineRegistry,
     block_id: &agaric_core::ulid::BlockId,
     parent: Option<&agaric_core::ulid::BlockId>,

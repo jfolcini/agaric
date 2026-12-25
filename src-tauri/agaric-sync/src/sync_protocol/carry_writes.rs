@@ -57,17 +57,12 @@ pub(super) async fn record_unseen_writes(
     let mut unseen = registry.with_engine(space_id, device_id, |engine| {
         engine.unseen_writes(&left, had)
     })??;
-    for block in &mut unseen {
-        // A purge wins over a move onto the purged page.
-        if !block.left {
-            block
-                .writes
-                .retain(|write| !matches!(write, BlockWrite::Place { .. }));
-        }
-    }
     drop_what_was_written_since(registry, device_id, &mut unseen)?;
+    // A purge wins over a move onto the purged page. Whether an unmarked one
+    // is that, the sweep can tell (`fates_of`).
     let placed: HashSet<&str> = unseen
         .iter()
+        .filter(|block| block.left)
         .filter(|block| placed_by(block.writes.iter()).is_some())
         .map(|block| block.block_id.as_str())
         .filter(|id| registry.spaces_containing(id).is_empty())
