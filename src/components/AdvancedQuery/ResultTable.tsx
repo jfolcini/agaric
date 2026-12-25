@@ -28,7 +28,8 @@ export interface ResultTableProps extends Pick<
   /** The property keys chosen as columns, or `null` to derive them. */
   chosen: string[] | null
   filters: readonly ColumnFilter[]
-  onColumns: (keys: string[] | null) => void
+  /** Told the chosen columns, and the ones that were shown and are not any more. */
+  onColumns: (keys: string[] | null, hidden: string[]) => void
 }
 
 export function ResultTable({
@@ -63,7 +64,7 @@ export function ResultTable({
         {...table}
         results={rows}
         columns={columns}
-        onColumns={onColumns}
+        onColumns={picker.onChange}
         customProps={customProps}
         propertyRows={propertyRows}
         onEditing={setEditing}

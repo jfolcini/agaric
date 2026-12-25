@@ -882,6 +882,22 @@ describe('AdvancedQueryView', () => {
       expect(await screen.findByText('Emma')).toBeInTheDocument()
     })
 
+    it('takes a hidden column out of the sort, and leaves the rest of it', async () => {
+      const user = userEvent.setup()
+      const by = (key: string) => ({ source: { type: 'Property' as const, key }, desc: false })
+      const created = { source: { type: 'Column' as const, name: 'created' as const }, desc: true }
+      const store = useAdvancedQueryStore.getState()
+      store.setView(SPACE, 'table')
+      store.setSort(SPACE, [by('rating'), created])
+      render(<AdvancedQueryView />)
+      await user.click(await screen.findByRole('button', { name: 'Options for Kind' }))
+      await user.click(screen.getByRole('button', { name: 'Hide' }))
+      expect(controls().sort).toEqual([by('rating'), created])
+      await user.click(screen.getByRole('button', { name: 'Options for Rating' }))
+      await user.click(screen.getByRole('button', { name: 'Hide' }))
+      expect(controls().sort).toEqual([created])
+    })
+
     it('keeps a row whose list no longer matches until its editor is closed, then says none is left', async () => {
       const user = userEvent.setup()
       await dispatch('create_property_def', {

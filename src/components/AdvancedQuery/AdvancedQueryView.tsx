@@ -55,6 +55,7 @@ import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { AggregateSpec, FilterPrimitive, GroupSpec, QueryGroup, SortKey } from '@/lib/bindings'
 import { addColumnFilter, type ColumnFilter, withColumnFilters } from '@/lib/column-filter'
+import { withoutKeys } from '@/lib/column-sort'
 import { cn } from '@/lib/utils'
 import {
   type BuilderPath,
@@ -400,7 +401,10 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
                   onFilter={(added) =>
                     handleColumnFiltersChange(addColumnFilter(columnFilters, added))
                   }
-                  onColumns={(keys) => setColumns(spaceKey, keys)}
+                  onColumns={(keys, hidden) => {
+                    setColumns(spaceKey, keys)
+                    handleSortChange(withoutKeys(controls.sort, hidden))
+                  }}
                   onNavigate={openPage}
                 />
 

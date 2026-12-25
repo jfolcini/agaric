@@ -1,7 +1,7 @@
 /**
  * The headings of a query block's table write its sort and its columns into the
  * block, and the query asks the engine for the sort. What order comes back is the engine's, which
- * the mock does not have: `e2e/table-sort.spec.ts` shows it.
+ * the mock does not have: `e2e/query-table-columns.spec.ts` shows it.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -118,6 +118,14 @@ it('writes a moved and a hidden column into the block', async () => {
   await user.click(screen.getByRole('button', { name: 'Options for State' }))
   await user.click(screen.getByRole('button', { name: 'Hide' }))
   expect(saved).toBe('tag:#work table:true columns:priority,due_date')
+})
+
+it('takes a hidden column out of the sort with it', async () => {
+  const user = userEvent.setup()
+  render(<Block initial="tag:#work table:true columns:todo_state,priority sort:priority,content" />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Priority' }))
+  await user.click(screen.getByRole('button', { name: 'Hide' }))
+  expect(saved).toBe('tag:#work table:true columns:todo_state sort:content')
 })
 
 it('does not sort an older query the engine cannot run', async () => {

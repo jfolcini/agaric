@@ -1,4 +1,4 @@
-# Session 5288 — a heading sorts the whole table
+# Session 5296 — a heading sorts the whole table
 
 Step 2 of #7856: a heading of a query block's table or of a tag's table sorts through the engine, over every match, where it sorted the rows loaded so far. `Shift` with a click or `Enter` adds a column under the others. The order is kept: in the block's query, and on the tag.
 

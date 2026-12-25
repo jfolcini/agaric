@@ -21,6 +21,7 @@ import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { useQueryExecution } from '@/hooks/useQueryExecution'
 import type { SortKey } from '@/lib/bindings'
 import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
+import { withoutKeys } from '@/lib/column-sort'
 import { countFilterLeaves, decodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import {
   queryMatches,
@@ -300,7 +301,10 @@ export function QueryResult({
     matches: queryMatches(expression),
     results,
     customProps,
-    onChange: (keys) => void writeExpression(writeQueryColumns(expression, keys)),
+    onChange: (keys, hidden) => {
+      const sort = withoutKeys(readQuerySort(expression), hidden)
+      void writeExpression(writeQuerySort(writeQueryColumns(expression, keys), sort))
+    },
   })
 
   const handleBuilderSave = useCallback(

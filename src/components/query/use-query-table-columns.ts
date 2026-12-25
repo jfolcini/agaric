@@ -8,8 +8,8 @@ import type { TFunction } from 'i18next'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { columnKey, type TableColumn } from '@/components/query/ColumnHeadings'
 import type { QueryColumnPickerProps } from '@/components/query/QueryColumnPicker'
-import type { TableColumn } from '@/components/query/QueryResultTable'
 import type { BlockRow } from '@/lib/bindings'
 import type { ColumnFilter } from '@/lib/column-filter'
 import { CUSTOM_COLUMN_PREFIX } from '@/lib/column-sort'
@@ -63,7 +63,8 @@ export function useQueryTableColumns({
   matches: string
   results: BlockRow[]
   customProps: Map<string, Map<string, string>>
-  onChange: QueryColumnPickerProps['onChange']
+  /** Told the chosen columns, and the ones that were shown and are not any more. */
+  onChange: (keys: string[] | null, hidden: string[]) => void
 }): { columns: TableColumn[]; picker: QueryColumnPickerProps } {
   // `t` is in every memo below: its identity changes with the language, and the headings follow it.
   const { t } = useTranslation()
@@ -98,13 +99,23 @@ export function useQueryTableColumns({
       ),
     [seen, t, chosen],
   )
+  const change = (keys: string[] | null) => {
+    const shown = keys ?? columns.map(columnKey)
+    onChange(
+      keys,
+      columns
+        .slice(1)
+        .map(columnKey)
+        .filter((key) => !shown.includes(key)),
+    )
+  }
   return {
     columns,
     picker: {
       columns: columns.filter((col) => col.key !== 'content'),
       pickable,
       named: chosen !== null,
-      onChange,
+      onChange: change,
     },
   }
 }
