@@ -1713,7 +1713,7 @@ pub async fn list_page_history_inner(
 /// Batch revert: compute and apply reverse ops for a list of op refs.
 ///
 /// All ops are processed in a single transaction for atomicity. Ops are
-/// sorted newest-first (by `created_at DESC, seq DESC`) and reversed in
+/// sorted newest-first (`compute_reverses_newest_first`) and reversed in
 /// that order. Non-reversible ops cause early abort (before any are applied).
 #[instrument(skip_all, fields(ops_count = ops.len()), err(level = "info"))]
 pub async fn revert_ops_inner(
@@ -2860,9 +2860,8 @@ async fn undo_group_size(
 ///     — here the walk additionally carries `seq`, so it projects the concrete
 ///     `(device_id, seq)` of every op in the group instead of just the count.
 ///  2. The enumerated ops are reverted through the shared
-///     `revert_ops_in_tx`, which sorts them newest-first
-///     (`created_at DESC, seq DESC, device_id DESC`) and applies the reverses
-///     in that order. `skip_non_reversible = false` keeps the interactive
+///     `revert_ops_in_tx`, which sorts them newest-first and applies the
+///     reverses in that order. `skip_non_reversible = false` keeps the interactive
 ///     contract: a single non-reversible op aborts the whole batch before any
 ///     reverse is applied.
 ///
@@ -3291,7 +3290,6 @@ fn first_missing_ref<'a>(
 
 /// Tauri command: list page history. Delegates to [`list_page_history_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_page_history(
     pool: State<'_, ReadPool>,
     page_id: String,
@@ -3307,7 +3305,6 @@ pub async fn list_page_history(
 
 /// Tauri command: batch revert ops. Delegates to [`revert_ops_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn revert_ops(
     ctx: State<'_, WriteCtx>,
     ops: Vec<OpRef>,
@@ -3319,7 +3316,6 @@ pub async fn revert_ops(
 
 /// Tauri command: point-in-time restore. Delegates to [`restore_page_to_op_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_page_to_op(
     ctx: State<'_, WriteCtx>,
     page_id: String,
@@ -3342,7 +3338,6 @@ pub async fn restore_page_to_op(
 /// [`undo_op_inner`]. The frontend passes the exact `OpRef` it captured when
 /// the action was performed, killing the positional-offset race (#2446).
 #[tauri::command]
-#[specta::specta]
 pub async fn undo_op(ctx: State<'_, WriteCtx>, op_ref: OpRef) -> Result<UndoResult, AppError> {
     undo_op_inner(ctx.pool(), ctx.device_id(), ctx.materializer(), op_ref)
         .await
@@ -3353,7 +3348,6 @@ pub async fn undo_op(ctx: State<'_, WriteCtx>, op_ref: OpRef) -> Result<UndoResu
 /// [`undo_ops_inner`]. The `undo_page_group` successor: a coalesced undo
 /// group is an explicit ref-set revert with atomic-abort semantics.
 #[tauri::command]
-#[specta::specta]
 pub async fn undo_ops(
     ctx: State<'_, WriteCtx>,
     ops: Vec<OpRef>,
@@ -3365,7 +3359,6 @@ pub async fn undo_ops(
 
 /// Tauri command: redo page op. Delegates to [`redo_page_op_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn redo_page_op(
     ctx: State<'_, WriteCtx>,
     undo_device_id: String,
@@ -3386,7 +3379,6 @@ pub async fn redo_page_op(
 /// group in a single IMMEDIATE transaction. Delegates to
 /// [`undo_page_group_inner`] (#2190).
 #[tauri::command]
-#[specta::specta]
 pub async fn undo_page_group(
     ctx: State<'_, WriteCtx>,
     page_id: String,
@@ -3470,7 +3462,6 @@ pub async fn compute_edit_diff_inner(
 /// Tauri command: compute word-level diff for an edit_block history entry.
 /// Delegates to [`compute_edit_diff_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn compute_edit_diff(
     pool: State<'_, ReadPool>,
     device_id: String,
@@ -3630,7 +3621,6 @@ pub async fn compute_block_vs_current_diff_inner(
 /// keyset instead of bare per-device `seq`, which is not a valid global
 /// upper bound across devices.
 #[tauri::command]
-#[specta::specta]
 pub async fn compute_block_vs_current_diff(
     pool: State<'_, ReadPool>,
     block_id: BlockId,

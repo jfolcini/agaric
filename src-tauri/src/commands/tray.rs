@@ -10,7 +10,6 @@ use agaric_core::error::AppError;
 
 /// Whether closing the window keeps the app running.
 #[tauri::command]
-#[specta::specta]
 #[instrument(skip(read_pool), err(level = "info"))]
 pub async fn get_keep_running(read_pool: State<'_, ReadPool>) -> Result<bool, AppError> {
     tray::keep_running(&read_pool.0)
@@ -21,7 +20,6 @@ pub async fn get_keep_running(read_pool: State<'_, ReadPool>) -> Result<bool, Ap
 /// Turn it on, with the menu's words, or off. Sent again while on, it only puts
 /// the new words on the menu.
 #[tauri::command]
-#[specta::specta]
 #[instrument(skip(app, write_pool, text), err(level = "info"))]
 pub async fn set_keep_running<R: Runtime>(
     app: AppHandle<R>,

@@ -446,7 +446,6 @@ pub fn cancel_sync_inner(
 
 /// Tauri command: list all sync peers. Delegates to [`list_peer_refs_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_peer_refs(pool: State<'_, ReadPool>) -> Result<Vec<PeerRef>, AppError> {
     list_peer_refs_inner(&pool.0)
         .await
@@ -455,7 +454,6 @@ pub async fn list_peer_refs(pool: State<'_, ReadPool>) -> Result<Vec<PeerRef>, A
 
 /// Tauri command: delete (unpair) a sync peer. Delegates to [`delete_peer_ref_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_peer_ref(pool: State<'_, WritePool>, peer_id: String) -> Result<(), AppError> {
     delete_peer_ref_inner(&pool.0, peer_id)
         .await
@@ -475,7 +473,6 @@ pub async fn delete_peer_ref(pool: State<'_, WritePool>, peer_id: String) -> Res
 /// user's override, and clearing that override is what reveals the name
 /// underneath.
 #[tauri::command]
-#[specta::specta]
 pub async fn update_peer_name(
     pool: State<'_, WritePool>,
     peer_id: String,
@@ -488,7 +485,6 @@ pub async fn update_peer_name(
 
 /// Tauri command: set a peer's last-known network address for direct connection.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_peer_address(
     peer_id: String,
     address: String,
@@ -501,7 +497,6 @@ pub async fn set_peer_address(
 
 /// Tauri command: return the local device's persistent UUID.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_device_id(device_id: State<'_, DeviceId>) -> Result<String, AppError> {
     Ok(get_device_id_inner(&device_id))
 }
@@ -509,7 +504,6 @@ pub async fn get_device_id(device_id: State<'_, DeviceId>) -> Result<String, App
 /// Tauri command: start a new pairing session.
 /// Generates a passphrase + QR SVG and stores the session in managed state.
 #[tauri::command]
-#[specta::specta]
 pub async fn start_pairing(
     pool: State<'_, WritePool>,
     pairing_state: State<'_, PairingState>,
@@ -524,7 +518,6 @@ pub async fn start_pairing(
 /// Tauri command: confirm pairing with a remote device.
 /// Stores the peer ref in the database and clears the pairing session.
 #[tauri::command]
-#[specta::specta]
 pub async fn confirm_pairing(
     passphrase: String,
     // The host a scanned QR named, or `None` when the passphrase was
@@ -547,7 +540,6 @@ pub async fn confirm_pairing(
 
 /// Tauri command: cancel an in-progress pairing session.
 #[tauri::command]
-#[specta::specta]
 pub async fn cancel_pairing(
     pool: State<'_, WritePool>,
     pairing_state: State<'_, PairingState>,
@@ -564,7 +556,6 @@ pub async fn cancel_pairing(
 /// backoff at once; a scheduled call passes `false` and gets state `"backoff"`
 /// for such a peer.
 #[tauri::command]
-#[specta::specta]
 pub async fn start_sync<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     peer_id: String,
@@ -602,7 +593,6 @@ pub async fn start_sync<R: tauri::Runtime>(
 
 /// Tauri command: cancel an active sync session.
 #[tauri::command]
-#[specta::specta]
 pub async fn cancel_sync(
     cancel_flag: State<'_, crate::SyncCancelFlag>,
     scheduler: State<'_, Arc<SyncScheduler>>,
@@ -618,7 +608,6 @@ pub async fn cancel_sync(
 /// emitted (the daemon can start before the webview finishes mounting —
 /// same race `get_recovery_status` covers for `recovery:degraded`).
 #[tauri::command]
-#[specta::specta]
 pub async fn get_mdns_status(state: State<'_, MdnsStatusState>) -> Result<MdnsStatus, AppError> {
     let guard = state
         .0
@@ -636,7 +625,6 @@ pub async fn get_mdns_status(state: State<'_, MdnsStatusState>) -> Result<MdnsSt
 /// `daemon_loop`, so a webview that is still mounting misses the live
 /// `sync:internet_facing_bind` event essentially every time.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_bind_exposure_status(
     state: State<'_, BindExposureStatusState>,
 ) -> Result<BindExposureStatus, AppError> {
@@ -649,7 +637,6 @@ pub async fn get_bind_exposure_status(
 
 /// Tauri command: the address this device's sync endpoint is bound to (#6526).
 #[tauri::command]
-#[specta::specta]
 pub async fn get_local_sync_address(
     scheduler: State<'_, Arc<SyncScheduler>>,
 ) -> Result<Option<LocalSyncAddress>, AppError> {
@@ -658,7 +645,6 @@ pub async fn get_local_sync_address(
 
 /// Tauri command: read the device-local sync relay preference (#4549).
 #[tauri::command]
-#[specta::specta]
 pub async fn get_sync_relay_settings(
     pool: State<'_, ReadPool>,
 ) -> Result<SyncRelaySettings, AppError> {
@@ -670,7 +656,6 @@ pub async fn get_sync_relay_settings(
 /// Tauri command: list quarantined sync deltas (#6057). Delegates to
 /// [`list_quarantined_sync_slots_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_quarantined_sync_slots(
     pool: State<'_, ReadPool>,
     limit: i64,
@@ -683,7 +668,6 @@ pub async fn list_quarantined_sync_slots(
 /// Tauri command: retry a quarantined sync delta at the next start (#6057).
 /// Delegates to [`readmit_quarantined_sync_slot_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn readmit_quarantined_sync_slot(
     pool: State<'_, WritePool>,
     id: i64,
@@ -695,7 +679,6 @@ pub async fn readmit_quarantined_sync_slot(
 
 /// Tauri command: persist the device-local sync relay preference (#4549).
 #[tauri::command]
-#[specta::specta]
 pub async fn set_sync_relay_settings(
     pool: State<'_, WritePool>,
     settings: SyncRelaySettings,
@@ -724,7 +707,6 @@ pub async fn set_sync_relay_settings(
 /// every repeat). Returns "not blocked" on every non-Android platform, where
 /// nothing ever writes it.
 #[tauri::command]
-#[specta::specta]
 pub fn get_os_network_block_status() -> Result<OsNetworkBlockStatus, AppError> {
     Ok(agaric_sync::sync_daemon::android_network_block::current_status())
 }

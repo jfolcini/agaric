@@ -97,7 +97,6 @@ pub(crate) fn prepare_notification(
 /// [`AppError::InvalidOperation`]; a blank title surfaces as
 /// [`AppError::Validation`].
 #[tauri::command]
-#[specta::specta]
 pub async fn notify_task<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     notification: TaskNotification,
@@ -196,7 +195,6 @@ fn create_reminder_channel<R: tauri::Runtime>(
 
 /// Tauri command: read the device-local reminder preferences (#4554).
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip(pool), err(level = "info"))]
 pub async fn get_reminder_settings(
     pool: tauri::State<'_, ReadPool>,
@@ -209,7 +207,6 @@ pub async fn get_reminder_settings(
 /// Tauri command: persist the device-local reminder preferences (#4554).
 /// A `time` that is not `HH:MM` surfaces as [`AppError::Validation`].
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip(pool), err(level = "info"))]
 pub async fn set_reminder_settings(
     pool: tauri::State<'_, WritePool>,
@@ -223,7 +220,6 @@ pub async fn set_reminder_settings(
 /// Tauri command: persist the reminder notification's words in the UI
 /// language. A blank string surfaces as [`AppError::Validation`].
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip(pool), err(level = "info"))]
 pub async fn set_reminder_text(
     pool: tauri::State<'_, WritePool>,
@@ -249,7 +245,6 @@ pub(crate) fn reminder_notifier<R: tauri::Runtime>(
 /// are the numbers of the alarms the caller has just cancelled. See
 /// [`reminders::hand_over`].
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip(app, pool), err(level = "info"))]
 pub async fn hand_over_reminders<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

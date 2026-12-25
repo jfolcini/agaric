@@ -1,0 +1,367 @@
+//! Random filters over random vaults, against a reference answer (#7855).
+//!
+//! Example tests check the filters someone thought of. These build a small
+//! vault ([`model`]), draw filters over every primitive an advanced query
+//! takes ([`generate`]), and hold the engine to a plain evaluator over the
+//! same rows ([`evaluate`]).
+//!
+//! **Adding a primitive:** `Vault::matches_leaf` stops compiling until it says
+//! what the primitive means; write that from `docs/architecture/filters.md`.
+//! Then add it to `generate::primitive`, or
+//! `every_allowed_primitive_is_generated` fails. A primitive that reads
+//! something the vault lacks adds it to `model::Row`.
+//!
+//! **Adding a sort:** the same with `Vault::sort_value` and
+//! `generate::SORT_COLUMNS`. **A group key or a summary:** `Vault::labels` or
+//! `Vault::number`, and `generate::group_key` or `generate::summaries`.
+//!
+//! A day asked of a datetime key is the device's day. On a machine in UTC, as
+//! CI's are, that is the stored day: `TZ=America/New_York` tells them apart.
+
+mod evaluate;
+mod generate;
+mod model;
+
+use std::collections::BTreeSet;
+use std::future::Future;
+
+use proptest::prelude::*;
+use proptest::strategy::ValueTree;
+use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+use sqlx::SqlitePool;
+
+use super::*;
+use crate::filters::primitive::FilterPrimitive;
+use model::Vault;
+
+/// How many vaults each property is tried on, and filters on each: a vault
+/// costs a database, a filter one query.
+const VAULTS: u32 = 20;
+const FILTERS: usize = 30;
+
+/// A summary the engine computed, beside the reference's: equal but for the
+/// order the numbers were added in.
+fn assert_summaries(
+    got: &[AggregateResult],
+    expected: &[Option<f64>],
+) -> Result<(), TestCaseError> {
+    prop_assert_eq!(got.len(), expected.len());
+    for (got, expected) in got.iter().zip(expected) {
+        #[allow(clippy::cast_precision_loss, reason = "a vault has few rows")]
+        let got = got.count.map(|n| n as f64).or(got.value);
+        let near = match (got, expected) {
+            (Some(got), Some(expected)) => (got - expected).abs() < 1e-9,
+            (got, expected) => got == *expected,
+        };
+        prop_assert!(near, "{:?} is not {:?}", got, expected);
+    }
+    Ok(())
+}
+
+/// Try `law` on random vaults, each with random `input`. The seed is fixed,
+/// so a run answers for the change it is on; `QUERY_TEST_VAULTS=2000` tries
+/// that many vaults from a new seed.
+fn for_vaults<S, F>(input: S, law: impl Fn(Vault, SqlitePool, S::Value) -> F)
+where
+    S: Strategy,
+    F: Future<Output = Result<(), TestCaseError>>,
+{
+    let more = std::env::var("QUERY_TEST_VAULTS").ok();
+    let config = Config {
+        cases: more.as_ref().map_or(VAULTS, |n| n.parse().unwrap()),
+        failure_persistence: None,
+        // Under the 60 s a test may run.
+        max_shrink_time: 20_000,
+        max_shrink_iters: u32::MAX,
+        ..Config::default()
+    };
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut runner = if more.is_some() {
+        TestRunner::new(config)
+    } else {
+        TestRunner::new_with_rng(config, TestRng::deterministic_rng(RngAlgorithm::ChaCha))
+    };
+    let outcome = runner.run(&(input, generate::vault()), |(input, vault)| {
+        runtime.block_on(async {
+            let (pool, _dir) = crate::test_support::test_pool().await;
+            vault.write(&pool).await;
+            law(vault, pool, input).await
+        })
+    });
+    if let Err(failure) = outcome {
+        panic!("{failure}");
+    }
+}
+
+fn filters() -> impl Strategy<Value = Vec<FilterExpr>> {
+    prop::collection::vec(generate::filter(), FILTERS)
+}
+
+fn request(filter: FilterExpr) -> AdvancedQueryRequest {
+    AdvancedQueryRequest {
+        space_id: model::SPACES[0].to_owned(),
+        filter,
+        sort: Vec::new(),
+        cursor: None,
+        limit: None,
+        fulltext: None,
+        group_by: None,
+        aggregates: Vec::new(),
+    }
+}
+
+/// The ids the engine returns for `filter`, in one page.
+async fn engine_ids(pool: &SqlitePool, filter: &FilterExpr) -> BTreeSet<String> {
+    let response = compile_and_run(pool, request(filter.clone()))
+        .await
+        .unwrap();
+    assert!(!response.has_more, "a vault fits one page");
+    response
+        .rows
+        .iter()
+        .map(|row| row.block.id.as_str().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_random_filter_returns_what_the_reference_says() {
+    for_vaults(filters(), |vault, pool, filters| async move {
+        for filter in filters {
+            let expected: BTreeSet<String> =
+                vault.answer(&filter).into_iter().map(model::id).collect();
+            prop_assert_eq!(engine_ids(&pool, &filter).await, expected, "{:?}", filter);
+        }
+        Ok(())
+    });
+}
+
+/// The evaluator's `match` makes a new primitive compile only once it has a
+/// meaning; this makes it be drawn too.
+#[test]
+fn every_allowed_primitive_is_generated() {
+    let mut drawn = BTreeSet::new();
+    let mut runner = TestRunner::deterministic();
+    for _ in 0..2000 {
+        let filter = generate::filter().new_tree(&mut runner).unwrap().current();
+        note_primitives(&filter, &mut drawn);
+    }
+    let mut allowed: BTreeSet<&str> = QUERY_ALLOWED_KEYS.iter().copied().collect();
+    allowed.insert("tag-or-ref");
+    assert_eq!(
+        drawn, allowed,
+        "draw the new primitive in generate::primitive"
+    );
+}
+
+fn note_primitives(filter: &FilterExpr, drawn: &mut BTreeSet<&'static str>) {
+    match filter {
+        FilterExpr::Leaf { primitive } => {
+            // `Tag` and `TagOrRef` share a key.
+            drawn.insert(match primitive {
+                FilterPrimitive::TagOrRef { .. } => "tag-or-ref",
+                other => other.allowed_key(),
+            });
+            if let FilterPrimitive::HasParentMatching { matcher } = primitive {
+                note_primitives(matcher, drawn);
+            }
+        }
+        FilterExpr::And { children } | FilterExpr::Or { children } => {
+            for child in children {
+                note_primitives(child, drawn);
+            }
+        }
+        FilterExpr::Not { child } => note_primitives(child, drawn),
+    }
+}
+
+/// The pages of an answer, joined, and the count its first page gives.
+async fn engine_pages(
+    pool: &SqlitePool,
+    request: &AdvancedQueryRequest,
+) -> (Vec<String>, Option<i64>) {
+    let mut request = request.clone();
+    let mut ids = Vec::new();
+    let mut total = None;
+    loop {
+        let response = compile_and_run(pool, request.clone()).await.unwrap();
+        if request.cursor.is_none() {
+            total = response.total_count;
+        }
+        ids.extend(response.rows.iter().map(|r| r.block.id.as_str().to_owned()));
+        assert_eq!(response.has_more, response.next_cursor.is_some());
+        assert!(ids.len() <= 10 * model::SLOTS, "the pages do not end");
+        request.cursor = response.next_cursor;
+        if request.cursor.is_none() {
+            return (ids, total);
+        }
+    }
+}
+
+/// Ties and missing values included: `Vault::sorted` is one total order, and
+/// the pages must follow it row by row.
+#[test]
+fn the_pages_joined_are_the_whole_answer_in_order() {
+    let runs = prop::collection::vec((generate::filter(), generate::sort(), 1..7_i64), 12);
+    for_vaults(runs, |vault, pool, runs| async move {
+        for (filter, sort, limit) in runs {
+            let expected: Vec<String> = vault
+                .sorted(vault.answer(&filter), &sort)
+                .into_iter()
+                .map(model::id)
+                .collect();
+            let mut request = request(filter);
+            request.sort = sort;
+            request.limit = Some(limit);
+            let (ids, total) = engine_pages(&pool, &request).await;
+            prop_assert_eq!(total, i64::try_from(expected.len()).ok());
+            prop_assert_eq!(ids, expected, "{:?}", request);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn groups_and_summaries_are_the_references() {
+    let run = (
+        generate::filter(),
+        generate::group_key(),
+        generate::summaries(),
+        1..5_i64,
+    );
+    let runs = prop::collection::vec(run, 12);
+    for_vaults(runs, |vault, pool, runs| async move {
+        for (filter, key, summaries, limit) in runs {
+            let slots = vault.answer(&filter);
+            let summary = |slots: &[usize]| -> Vec<Option<f64>> {
+                summaries
+                    .iter()
+                    .map(|spec| vault.summary(slots, spec))
+                    .collect()
+            };
+            let mut request = request(filter);
+            request.aggregates.clone_from(&summaries);
+            let flat = compile_and_run(&pool, request.clone()).await.unwrap();
+            assert_summaries(&flat.aggregates, &summary(&slots))?;
+
+            let expected = vault.grouped(&slots, &key);
+            request.group_by = Some(GroupSpec { key });
+            request.limit = Some(limit);
+            let first = compile_and_run(&pool, request.clone()).await.unwrap();
+            let total = i64::try_from(expected.len()).ok();
+            prop_assert_eq!(first.total_count, total, "{:?}", request);
+            assert_summaries(&first.aggregates, &summary(&slots))?;
+            let mut groups = first.groups;
+            let mut cursor = first.next_cursor;
+            while cursor.is_some() {
+                request.cursor = cursor;
+                let next = compile_and_run(&pool, request.clone()).await.unwrap();
+                prop_assert!(!next.groups.is_empty() && groups.len() <= expected.len());
+                groups.extend(next.groups);
+                cursor = next.next_cursor;
+            }
+            let labels = |groups: &[QueryGroup]| -> Vec<(String, i64)> {
+                groups.iter().map(|g| (g.key.clone(), g.count)).collect()
+            };
+            let expected_labels: Vec<(String, i64)> = expected
+                .iter()
+                .map(|(label, slots)| (label.clone(), i64::try_from(slots.len()).unwrap()))
+                .collect();
+            prop_assert_eq!(labels(&groups), expected_labels, "{:?}", request);
+            for (group, (label, slots)) in groups.iter().zip(&expected) {
+                let preview = usize::try_from(engine::GROUP_MEMBER_PREVIEW).unwrap();
+                let members: Vec<String> = vault
+                    .sorted(slots.clone(), &[])
+                    .into_iter()
+                    .take(preview)
+                    .map(model::id)
+                    .collect();
+                let got: Vec<String> = group
+                    .members
+                    .iter()
+                    .map(|row| row.block.id.as_str().to_owned())
+                    .collect();
+                prop_assert_eq!(got, members, "group {} of {:?}", label, request);
+                assert_summaries(&group.aggregates, &summary(slots))?;
+            }
+        }
+        Ok(())
+    });
+}
+
+// ── Laws that need no reference ─────────────────────────────────────────
+
+/// The filter asks the engine for templates by name, or to leave them out, so
+/// it also decides what "everything" is; the laws that compare a filter with
+/// its negation hold for the rest.
+fn names_templates(filter: &FilterExpr) -> bool {
+    evaluate::asks_for_templates(filter, true) || evaluate::asks_for_templates(filter, false)
+}
+
+fn not(filter: &FilterExpr) -> FilterExpr {
+    FilterExpr::Not {
+        child: Box::new(filter.clone()),
+    }
+}
+
+#[test]
+fn a_filter_and_its_negation_split_the_space() {
+    for_vaults(filters(), |_, pool, filters| async move {
+        let everything = engine_ids(&pool, &default_filter()).await;
+        for filter in filters.iter().filter(|f| !names_templates(f)) {
+            let matching = engine_ids(&pool, filter).await;
+            let rest = engine_ids(&pool, &not(filter)).await;
+            prop_assert!(matching.is_disjoint(&rest), "in both: {:?}", filter);
+            let both: BTreeSet<String> = matching.union(&rest).cloned().collect();
+            prop_assert_eq!(&both, &everything, "in neither: {:?}", filter);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_double_negation_changes_nothing() {
+    for_vaults(filters(), |_, pool, filters| async move {
+        for filter in &filters {
+            prop_assert_eq!(
+                engine_ids(&pool, &not(&not(filter))).await,
+                engine_ids(&pool, filter).await,
+                "{:?}",
+                filter
+            );
+        }
+        Ok(())
+    });
+}
+
+/// The order of children is free, and so is De Morgan's way round.
+#[test]
+fn children_commute_and_de_morgan_holds() {
+    let children = prop::collection::vec(prop::collection::vec(generate::filter(), 0..4), 10);
+    for_vaults(children, |_, pool, runs| async move {
+        for children in runs {
+            let mut reversed = children.clone();
+            reversed.reverse();
+            let negated: Vec<FilterExpr> = children.iter().map(not).collect();
+            let all = |children: Vec<FilterExpr>| FilterExpr::And { children };
+            let any = |children: Vec<FilterExpr>| FilterExpr::Or { children };
+            for (one, other) in [
+                (all(children.clone()), all(reversed.clone())),
+                (any(children.clone()), any(reversed)),
+                (not(&all(children.clone())), any(negated.clone())),
+                (not(&any(children)), all(negated)),
+            ] {
+                prop_assert_eq!(
+                    engine_ids(&pool, &one).await,
+                    engine_ids(&pool, &other).await,
+                    "{:?}",
+                    one
+                );
+            }
+        }
+        Ok(())
+    });
+}
