@@ -4,6 +4,8 @@ The ten-pass end-to-end round before 1.1.0 found one more failure after 1,696 cl
 
 **A search result opened in the wrong place.** On a page last left scrolled elsewhere, clicking a result showed the old place, not the block. Restoring the page's scroll position overwrote the jump. The restore now gives way when the view scrolls itself. This needed no delay: 4 of 4 runs fail on `main`.
 
+The same happened when the block was the page's first: it was on screen already, so nothing scrolled and the old place came back. 3 of 5 runs fail on `main`, none of 20 after. A view opened on a block or a day now starts at the top.
+
 **A day's reference count landed at the top of the day.** The jump to the references ran once, before the tasks above them were read, and what loaded later pushed them down. The jump now follows its target until the content is there or the user acts. With answers 200 ms late, 5 of 5 fail before and none after.
 
 **The Agenda lost its place, and gave it to the day.** Both shared one scroll position. A day opened as far down as the Agenda had been (10 of 10 before, none after), and the Agenda at its top when the day had loaded first.

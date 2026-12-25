@@ -16,11 +16,19 @@ const RESTORE_FRAMES = 180
  * never re-fires an effect, which previously left the very first view
  * without a scroll listener until the first navigation.
  *
+ * `landing`: the view opens on a place of its own (a block, a day), so it starts at the top and
+ * scrolls there itself. A place already on screen scrolls nothing, so it could not be told apart
+ * from a view still loading.
+ *
  * Respects `prefers-reduced-motion` automatically — the global CSS rule
  * in `index.css` sets `scroll-behavior: auto` when reduced motion is
  * preferred.
  */
-export function useScrollRestore(container: HTMLElement | null, viewKey: string): void {
+export function useScrollRestore(
+  container: HTMLElement | null,
+  viewKey: string,
+  landing = false,
+): void {
   const scrollPositions = useRef<Map<string, number>>(new Map())
   const prevViewRef = useRef(viewKey)
 
@@ -46,7 +54,7 @@ export function useScrollRestore(container: HTMLElement | null, viewKey: string)
     if (!container) return undefined
     if (prevViewRef.current === viewKey) return undefined
     prevViewRef.current = viewKey
-    const target = scrollPositions.current.get(viewKey) ?? 0
+    const target = landing ? 0 : (scrollPositions.current.get(viewKey) ?? 0)
     let reached = 0
     let frames = 0
     let rafId = 0
@@ -70,5 +78,5 @@ export function useScrollRestore(container: HTMLElement | null, viewKey: string)
       container.removeEventListener('touchstart', stop)
       container.removeEventListener('keydown', stop)
     }
-  }, [viewKey, container])
+  }, [viewKey, container, landing])
 }

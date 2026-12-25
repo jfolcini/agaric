@@ -697,7 +697,13 @@ function App() {
   // soon as the boot-gated viewport mounts, not on the first navigation.
   // The Agenda is a journal mode with a list of its own, so a place of its own in it.
   const inAgenda = useJournalStore((s) => s.mode === 'agenda') && currentView === 'journal'
-  useScrollRestore(mainContentEl, inAgenda ? 'agenda' : viewKey)
+  const landsOnBlock = useNavigationStore((s) => s.selectedBlockId !== null)
+  const landsInJournal = useJournalStore((s) => (s.scrollToDate ?? s.scrollToPanel) !== null)
+  useScrollRestore(
+    mainContentEl,
+    inAgenda ? 'agenda' : viewKey,
+    currentView === 'journal' ? landsInJournal : landsOnBlock,
+  )
 
   // ── View change fade ─────────────────────────────────────────────
   // Started by hand: one page after another changes no element here, and a `key`

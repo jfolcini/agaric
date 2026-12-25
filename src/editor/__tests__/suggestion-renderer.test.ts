@@ -491,6 +491,30 @@ describe('results while the next ones load', () => {
       renderer.onExit()
     })
 
+    it('gives the list nothing to take when there are none', () => {
+      const { renderer, at } = pressed('Enter')
+      const list = mockReactRenderer.mock.instances.at(-1) as any
+      // React draws the empty list later: until then it holds the earlier rows and takes Enter.
+      const taken = vi.fn(() => true)
+      list.ref = { onKeyDown: taken }
+      renderer.onUpdate(at({ query: 'b', loading: false }))
+      expect(
+        renderer.onKeyDown({ event: new KeyboardEvent('keydown', { key: 'Enter' }) } as any),
+      ).toBe(false)
+      expect(taken).not.toHaveBeenCalled()
+      renderer.onExit()
+    })
+
+    it('is not Shift+Enter, which breaks the line', () => {
+      const { renderer, at } = pressed('Enter')
+      renderer.onUpdate(at({ query: 'be' }))
+      const event = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true })
+      renderer.onKeyDown({ event } as any)
+      renderer.onUpdate(at({ query: 'be', items: [B], loading: false }))
+      expect(command).not.toHaveBeenCalled()
+      renderer.onExit()
+    })
+
     it('is dropped when more is typed', () => {
       const { renderer, at, keys } = pressed('Enter')
       renderer.onUpdate(at({ query: 'be' }))

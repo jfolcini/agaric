@@ -343,4 +343,32 @@ describe('useScrollRestore', () => {
     expect(el.scrollTop).toBe(1500)
     el.remove()
   })
+
+  it('opens at the top a view left scrolled down that lands on a block of its own', () => {
+    let max = 2000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(
+      ({ viewKey, landing }) => useScrollRestore(el, viewKey, landing),
+      { initialProps: { viewKey: 'page', landing: false } },
+    )
+    act(() => {
+      el.scrollTop = 600
+      el.dispatchEvent(new Event('scroll'))
+    })
+    rerender({ viewKey: 'search', landing: false })
+
+    // The block is the first one: the view has nothing to scroll, before or after it has loaded.
+    max = 0
+    rerender({ viewKey: 'page', landing: true })
+    max = 2000
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    rerender({ viewKey: 'page', landing: false })
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    expect(el.scrollTop).toBe(0)
+    el.remove()
+  })
 })

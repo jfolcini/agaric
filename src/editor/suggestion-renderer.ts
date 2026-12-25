@@ -439,9 +439,14 @@ export function createSuggestionRenderer(
       // Tab: autocomplete with the currently highlighted item (same as Enter)
       const autocompleteKey = getShortcutKeys('suggestionAutocomplete').toLowerCase()
       const autocompletes = event.key.toLowerCase() === autocompleteKey
-      if (latest?.loading && (autocompletes || event.key === 'Enter')) {
-        heldPick = { key: event.key, query: latest.query }
-        return true
+      if (autocompletes || event.key === 'Enter') {
+        if (latest?.loading) {
+          if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false
+          heldPick = { key: event.key, query: latest.query }
+          return true
+        }
+        // The list is asked only when it has rows: React may not have drawn it empty yet.
+        if (shownItems.length === 0) return false
       }
       if (autocompletes) {
         const syntheticEnter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })

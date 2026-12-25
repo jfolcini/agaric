@@ -146,6 +146,37 @@ test('clicking a result shows its block on a page last left scrolled elsewhere @
   await expect(row.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
 })
 
+test('clicking a result that is the first block of a page last left scrolled down shows it @search', async ({
+  page,
+}) => {
+  await openSearchView(page)
+  await seedSearchBlocks(
+    page,
+    Array.from({ length: 80 }, (_, i) => ({ content: `filler row ${i}` })),
+  )
+  await openPage(page, 'Projects')
+  const main = page.locator('#main-content')
+  await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
+  const target = await page.getByTestId('sortable-block').first().getAttribute('data-block-id')
+  if (target === null) throw new Error('the page has no block')
+  await ipc(page, 'edit_block', { blockId: target, toText: `${MARK} first` })
+  await waitIndexed(page, target)
+  await main.evaluate((el) => el.scrollTo(0, 1500))
+  await navigateToView(page, 'Search')
+  await submitSearch(page, MARK)
+  await page.getByRole('option', { name: `${MARK} first` }).click()
+
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+  const row = page.locator(`[data-testid="sortable-block"][data-block-id="${target}"]`)
+  await expect(row.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
+  // The page's old place could only come back once it is tall enough to hold it.
+  await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
+  await main.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  await expect(row).toBeInViewport()
+})
+
 test.describe('Command palette actions @search @settings', () => {
   async function runPaletteCommand(page: Page, name: string): Promise<void> {
     await page.getByTestId('header-search-button').click()
