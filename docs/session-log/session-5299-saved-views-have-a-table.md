@@ -12,6 +12,7 @@ What was not obvious:
 - **A read in progress must not take the presses.** The view made its results inert while they were read again, and every cell's write starts a read: the review lost nine of ten presses on the next cell. A table's results are dimmed only.
 - **The rows of the query before stand until the new ones come**, so a table starts its columns over with the answer, not with the question, or another query's (and another space's) columns stay.
 - **A filter of a heading is a condition**: the summary names it, and no longer says that every block matches.
+- ***Load more* waits for the read an edit started.** The next page's own read cancels it, and the old value stayed on screen; the review of the fixes found it. The query block and a tag's rows had the same gap (`useLoadMore`).
 
 Shown red, each on its named assertion, with `just falsify`:
 

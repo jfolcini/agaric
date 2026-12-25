@@ -149,22 +149,24 @@ it('does not sort an older query the engine cannot run', async () => {
   expect(screen.queryByRole('button', { name: /^Sort by/ })).not.toBeInTheDocument()
 })
 
+/** A page that is a book by `author`. */
+async function add(title: string, author: string): Promise<string> {
+  const id = (await dispatch('create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })) as string
+  for (const [key, value_text] of [
+    ['kind', 'book'],
+    ['author', author],
+  ] as const) {
+    await dispatch('set_property', { blockId: id, key, value: { value_text } })
+  }
+  return id
+}
+
 it('keeps a row, and what is typed in it, that the cell edited before took out of the results', async () => {
   const user = userEvent.setup()
-  const add = async (title: string, author: string) => {
-    const id = (await dispatch('create_page_in_space', {
-      parentId: null,
-      content: title,
-      spaceId: SEED_IDS.SPACE_PERSONAL,
-    })) as string
-    for (const [key, value_text] of [
-      ['kind', 'book'],
-      ['author', author],
-    ] as const) {
-      await dispatch('set_property', { blockId: id, key, value: { value_text } })
-    }
-    return id
-  }
   const dune = await add('Dune', 'Frank')
   await add('Emma', 'Jane')
   render(<Block initial="prop:kind=book table:true" />)
@@ -181,4 +183,23 @@ it('keeps a row, and what is typed in it, that the cell edited before took out o
   const stored = (await dispatch('get_properties', { blockId: dune })) as PropertyRow[]
   expect(stored.find(({ key }) => key === 'author')?.value_text).toBe('Frank Herbert')
   expect(screen.getByRole('button', { name: 'Edit Author: Jane' })).toBeInTheDocument()
+})
+
+it('shows a row that came while a cell was edited with its properties', async () => {
+  const user = userEvent.setup()
+  await add('Persuasion', 'Austen')
+  await add('Emma', 'Jane')
+  render(<Block initial="prop:kind=book table:true" />)
+  const first = (await screen.findByText('Persuasion')).closest('tr') as HTMLElement
+  await user.click(await within(first).findByRole('button', { name: 'Edit Author: Austen' }))
+  await add('Ubik', 'Dick')
+  await user.type(screen.getByRole('textbox'), 'X')
+  await user.click(screen.getByRole('button', { name: 'Edit Author: Jane' }))
+  await within(first).findByRole('button', { name: 'Edit Author: AustenX' })
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  expect(screen.queryByText('Ubik')).not.toBeInTheDocument()
+
+  await user.keyboard('{Escape}')
+  expect(screen.getByText('Ubik')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Edit Author: Dick' })).toBeInTheDocument()
 })

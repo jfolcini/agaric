@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'react'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useToday } from '@/hooks/useToday'
 import { isValidation, unwrap } from '@/lib/app-error'
 import type {
@@ -385,6 +386,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     dataUpdatedAt,
     error: queryError,
     isLoading,
+    isFetching,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -475,9 +477,13 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     }
   }
 
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const handleLoadMore = useLoadMore({
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch,
+  })
 
   const fetchResults = useCallback(() => {
     void refetch()

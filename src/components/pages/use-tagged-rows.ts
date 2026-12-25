@@ -1,8 +1,9 @@
 /** The rows a tag is on directly, newest first unless its table sorts, a page of them at a time. */
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import type {
@@ -146,9 +147,6 @@ export function useTaggedRows(tagId: string, part: TaggedPart) {
     () => new Map((pages ?? []).flatMap((p) => Array.from(p.titles))),
     [pages],
   )
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const loadMore = useLoadMore(query)
   return { ...query, rows, properties, pageTitles, total: pages?.[0]?.totalCount ?? null, loadMore }
 }

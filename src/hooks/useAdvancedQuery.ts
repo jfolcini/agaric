@@ -26,6 +26,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { isValidation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type {
@@ -409,9 +410,13 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         : t('query.failed')
   }
 
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const handleLoadMore = useLoadMore({
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch,
+  })
 
   const fetchResults = useCallback(() => {
     void refetch()
