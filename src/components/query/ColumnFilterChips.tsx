@@ -26,6 +26,20 @@ function valuesText({ op, values }: ColumnFilter, t: TFunction): string {
   return shown.join(', ')
 }
 
+/** A filter in words, as its chip says it: `Rating ≥ 4`. */
+export function columnFilterText(
+  filter: ColumnFilter,
+  t: TFunction,
+  resolveTitle: (id: string) => string,
+): string {
+  const value = namesPage(filter)
+    ? displayPageTitle(resolveTitle(pageOfValue(filter.values[0] ?? '')))
+    : valuesText(filter, t)
+  return [namedColumn(filter.column, t).label, t(OP_LABELS[filter.op]), value]
+    .filter((part) => part !== '')
+    .join(' ')
+}
+
 function Chip({
   filter,
   onRemove,
@@ -34,18 +48,7 @@ function Chip({
   onRemove: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  const page = useResolveStore((s) =>
-    namesPage(filter)
-      ? displayPageTitle(s.resolveTitle(pageOfValue(filter.values[0] ?? '')))
-      : null,
-  )
-  const summary = [
-    namedColumn(filter.column, t).label,
-    t(OP_LABELS[filter.op]),
-    page ?? valuesText(filter, t),
-  ]
-    .filter((part) => part !== '')
-    .join(' ')
+  const summary = useResolveStore((s) => columnFilterText(filter, t, s.resolveTitle))
   return (
     <FilterPill
       label={summary}

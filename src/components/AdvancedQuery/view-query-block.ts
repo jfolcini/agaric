@@ -46,6 +46,9 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 const directed = (sort: SortKey[]): SortKey[] =>
   sort.map(({ source, desc }) => ({ source, desc: desc ?? false }))
 
+/** The order a query with words has anyway. */
+const BEST_FIRST: SortKey[] = [{ source: { type: 'Relevance' }, desc: false }]
+
 /** The query a block reads from `query`'s line once it is pasted; `null` when a paste changes it. */
 function pastedQuery(query: string): string | null {
   const line = pastable(queryLine(query))
@@ -57,13 +60,12 @@ function pastedQuery(query: string): string | null {
  * `null` when no such line holds its conditions.
  */
 function readableBlock(spec: SavedQuerySpec): ViewQueryBlock | null {
-  const { columns, sort } = spec
+  const { columns } = spec
+  const sort = same(directed(spec.sort), BEST_FIRST) ? [] : spec.sort
   const conditions = filterToQueryText(spec.filter, spec.fulltext)
   if (conditions === null) return null
-  let query = writeQueryFilters(
-    spec.view === 'table' ? `${conditions} table:true` : conditions,
-    spec.filters ?? [],
-  )
+  let query = spec.view === 'table' ? `${conditions} table:true` : conditions
+  if (spec.filters) query = writeQueryFilters(query, spec.filters)
   const leftOut: ViewOnlyPart[] = []
   const add = (part: ViewOnlyPart, next: string, holds: (pasted: string) => boolean): void => {
     const pasted = pastedQuery(next)

@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next'
 
 import { pageFilterSummary } from '@/components/PageBrowser/PageBrowserFilterRow'
 import type { FilterPrimitive, GroupKey, SortKey } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
 import { displayPageTitle } from '@/lib/date-utils'
 import type { AdvancedQueryControls, BuilderGroupNode, BuilderNode } from '@/stores/advancedQuery'
 
@@ -107,14 +108,18 @@ function groupText(key: GroupKey, t: TFunction): string {
   return t(`advancedQuery.group.${key.type.charAt(0).toLowerCase()}${key.type.slice(1)}`)
 }
 
-/** The query's conditions, full-text term, sort and grouping, joined by ` · `. */
+/** The query's conditions, what its headings filter by, its full-text term, sort and grouping, joined by ` · `. */
 export function querySummary(
   builder: BuilderGroupNode,
   controls: AdvancedQueryControls,
   t: TFunction,
   leafLabel: (primitive: FilterPrimitive) => string,
+  columnFilterLabel: (filter: ColumnFilter) => string,
 ): string {
-  const parts = [filterText(builder, t, leafLabel)]
+  const parts = controls.columnFilters.map(columnFilterLabel)
+  // An empty builder says that every block matches, which a heading's filter makes untrue.
+  const saysAll = builder.children.length === 0 && builder.op === 'And' && !builder.negated
+  if (parts.length === 0 || !saysAll) parts.unshift(filterText(builder, t, leafLabel))
   const text = controls.fulltext.trim()
   if (text !== '') parts.push(t('advancedQuery.summary.text', { text }))
   if (controls.sort.length > 0) {

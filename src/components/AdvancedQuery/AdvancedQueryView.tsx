@@ -24,6 +24,7 @@
  * an empty query; loading a saved view folds it.
  */
 
+import { parseISO } from 'date-fns'
 import { SearchX } from 'lucide-react'
 import type React from 'react'
 import { useId, useMemo, useState } from 'react'
@@ -44,7 +45,7 @@ import { ResultTable, type ResultTableProps } from '@/components/AdvancedQuery/R
 import { SavedViews } from '@/components/AdvancedQuery/SavedViews'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
-import { ColumnFilterChips } from '@/components/query/ColumnFilterChips'
+import { ColumnFilterChips, columnFilterText } from '@/components/query/ColumnFilterChips'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
@@ -53,6 +54,7 @@ import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { listCardVariants } from '@/components/ui/list-item'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
+import { useToday } from '@/hooks/useToday'
 import type { AggregateSpec, FilterPrimitive, GroupSpec, QueryGroup, SortKey } from '@/lib/bindings'
 import { addColumnFilter, type ColumnFilter, withColumnFilters } from '@/lib/column-filter'
 import { withoutKeys } from '@/lib/column-sort'
@@ -84,6 +86,13 @@ const shownLayout = (asked: QueryViewMode, boardAvailable: boolean): QueryViewMo
 /** A table that found nothing keeps its headings, whose menus take back what they asked. */
 const keepsHeadings = (layout: QueryViewMode, totalCount: number | null): boolean =>
   layout === 'table' && totalCount !== null
+
+/**
+ * The results while they are read again. A table's stay in reach: a cell's
+ * write starts a read, and the next press is on the next cell.
+ */
+const staleClass = (layout: QueryViewMode): string =>
+  cn('opacity-60 transition-opacity', layout !== 'table' && 'pointer-events-none')
 
 /** The results as the layout asked for has them; a board draws its own. */
 function ResultRows({
@@ -151,9 +160,11 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   // hook's `JSON.stringify` dep-key) recompute exactly when needed.
   const builderExpr = useMemo(() => builderTreeToFilterExpr(builder), [builder])
   const { columnFilters } = controls
+  const today = useToday()
   const filterExpr = useMemo(
-    () => withColumnFilters(builderExpr, columnFilters),
-    [builderExpr, columnFilters],
+    // The day, for a filter such as *this week*.
+    () => withColumnFilters(builderExpr, columnFilters, parseISO(today)),
+    [builderExpr, columnFilters, today],
   )
 
   const propertyDefs = useSpacePropertyDefs()
@@ -207,8 +218,12 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const [formOpen, setFormOpen] = useState(() => isEmptyQuery(builder, controls))
   const formId = useId()
   const summary = useResolveStore((s) =>
-    querySummary(builder, controls, t, (primitive) =>
-      builderLeafLabel(primitive, t, s.resolveTitle),
+    querySummary(
+      builder,
+      controls,
+      t,
+      (primitive) => builderLeafLabel(primitive, t, s.resolveTitle),
+      (filter) => columnFilterText(filter, t, s.resolveTitle),
     ),
   )
 
@@ -359,10 +374,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
             than unmounted and replaced by a spinner, so builder/sort/group edits
             don't blank the pane. */}
             {!error && !isEmpty && (
-              <div
-                aria-busy={loading}
-                className={cn(loading && 'pointer-events-none opacity-60 transition-opacity')}
-              >
+              <div aria-busy={loading} className={loading ? staleClass(layout) : undefined}>
                 <p
                   className="px-1 pb-1 text-xs text-muted-foreground"
                   data-testid="advanced-query-total"
@@ -392,7 +404,8 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
                   groups={groups}
                   groupBy={controls.groupBy}
                   updatedAt={resultsUpdatedAt}
-                  matches={JSON.stringify([builderExpr, controls.fulltext])}
+                  matches={JSON.stringify([spaceKey, builderExpr, controls.fulltext])}
+                  loading={loading}
                   pageTitles={pageTitles}
                   chosen={controls.columns}
                   filters={columnFilters}

@@ -414,7 +414,10 @@ describe('QueryControlsBar — view (#6542)', () => {
     const byTag = { ...baseProps, view: 'table', groupBy: { key: { type: 'Tag' } } } as const
     const { rerender } = render(<QueryControlsBar {...byTag} boardAvailable={false} />)
     expect(segment(t('advancedQuery.view.table'))).toBeChecked()
-    expect(view()).toHaveAccessibleDescription(t('advancedQuery.view.tableHint'))
+    // And why there is no board for them.
+    expect(view()).toHaveAccessibleDescription(
+      `${t('advancedQuery.view.tableHint')} ${t('advancedQuery.view.boardHint')}`,
+    )
     rerender(<QueryControlsBar {...baseProps} view="table" boardAvailable />)
     expect(view()).not.toHaveAccessibleDescription()
   })

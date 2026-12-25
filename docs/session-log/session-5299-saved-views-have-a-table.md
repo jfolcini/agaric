@@ -9,8 +9,11 @@ What was not obvious:
 - **A table has no groups.** A group key set for a board stays for the way back; the bar says the table shows none, and the summary leaves it out.
 - **A copy carries the order now, from a list too.** The block runs it, and the toast's "without its order" was only true because the line did not say it. What no word can say (*created*, a key with a comma) goes in the coded form, which has no place for search words, so a view with both still loses it and the toast names it.
 - **Rows stand still while a cell is edited**, as on a tag's page: a write can take the row out of the results.
+- **A read in progress must not take the presses.** The view made its results inert while they were read again, and every cell's write starts a read: the review lost nine of ten presses on the next cell. A table's results are dimmed only.
+- **The rows of the query before stand until the new ones come**, so a table starts its columns over with the answer, not with the question, or another query's (and another space's) columns stay.
+- **A filter of a heading is a condition**: the summary names it, and no longer says that every block matches.
 
 Shown red, each on its named assertion, with `just falsify`:
 
-- `npx vitest run src/components/AdvancedQuery src/stores/__tests__/advancedQuery.test.ts`: groups asked for under a table, a filter left out of the query, a summary that names the groups or calls a filtered view empty, columns lost on load, a hidden column that still sorts, rows that move while a cell is edited, headings lost when nothing matches, and in the copy the groups, an order by relevance and the parts it could not carry.
-- `just e2e-bridge e2e/advanced-query-saved-views.spec.ts`: the view shown as a table, with its columns not read back.
+- `npx vitest run src/components/AdvancedQuery src/stores/__tests__/advancedQuery.test.ts`: groups asked for under a table, a filter left out of the query, a summary that names the groups or calls a filtered view empty, columns lost on load, a hidden column that still sorts, rows that move while a cell is edited, headings lost when nothing matches, columns of another space, "no blocks match" while a grouped query turns into a table, a summary that says every block matches beside a filter, no word on why there is no board, and in the copy the groups, best-first named as a loss, words that look like a filter, and the parts it could not carry.
+- `just e2e-bridge e2e/advanced-query-saved-views.spec.ts`: the view shown as a table, with its columns not read back; a press on the next cell while the last one is saved, with the results inert.

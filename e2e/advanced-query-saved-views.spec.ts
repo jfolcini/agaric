@@ -317,9 +317,8 @@ test.describe('Copy as query block @search @editor @pages', () => {
   )
 })
 
-test('a view shown as a table keeps its order, columns and filters, and its copy has them too @search @editor @pages', async ({
-  page,
-}) => {
+/** 56 rated blocks: the best are the first made, so newest-first puts them past the first page of 50. */
+async function seedRated(page: Page): Promise<void> {
   const num = (value: number) => ({
     value_text: null,
     value_num: value,
@@ -334,7 +333,6 @@ test('a view shown as a table keeps its order, columns and filters, and its copy
     options: null,
     multiple: false,
   })
-  // The best are the first made, so newest-first puts them past the first page of 50.
   const books = await seedSearchBlocks(
     page,
     Array.from({ length: 56 }, (_, i) => ({ content: `tapir book${i}`, todo: 'TODO' })),
@@ -343,7 +341,12 @@ test('a view shown as a table keeps its order, columns and filters, and its copy
     await ipc(page, 'set_property', { blockId: id, key: 'rating', value: num(i < 4 ? 9 - i : 1) })
   }
   await settleBackend(page)
+}
 
+test('a view shown as a table keeps its order, columns and filters, and its copy has them too @search @editor @pages', async ({
+  page,
+}) => {
+  await seedRated(page)
   await navigateToView(page, 'Advanced query')
   await page.getByRole('searchbox', { name: 'Full-text search' }).fill('tapir')
   await expect(page.getByTestId('advanced-query-total')).toHaveText('56 matching blocks')
@@ -403,4 +406,26 @@ test('a view shown as a table keeps its order, columns and filters, and its copy
   await openPageByTitle(page, 'Projects')
   await openPageByTitle(page, 'Best books')
   await expectBest(page.getByTestId('query-result'))
+})
+
+test('a press on the next cell opens it, though the last one is being saved @search', async ({
+  page,
+}) => {
+  await seedRated(page)
+  await navigateToView(page, 'Advanced query')
+  await page.getByRole('searchbox', { name: 'Full-text search' }).fill('tapir')
+  await expect(page.getByTestId('advanced-query-total')).toHaveText('56 matching blocks')
+  await page.getByRole('radio', { name: 'Table', exact: true }).click()
+  const rows = page.getByTestId('advanced-query-table').locator('[data-query-result]')
+  const cell = (n: number) => rows.nth(n).getByRole('button', { name: /^Edit Rating/ })
+  const editor = (n: number) => rows.nth(n).getByRole('spinbutton')
+  await cell(0).click()
+  for (const n of [0, 1, 2, 3, 4]) {
+    await editor(n).fill('3')
+    // As long as a finger holds it: the write is under way when it is let go.
+    await cell(n + 1).click({ delay: 80 })
+    await expect(editor(n + 1)).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+  await expect(rows.getByRole('button', { name: 'Edit Rating: 3' })).toHaveCount(5)
 })

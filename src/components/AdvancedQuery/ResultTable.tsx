@@ -6,6 +6,7 @@
 
 import { SearchX } from 'lucide-react'
 import type React from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -23,6 +24,7 @@ export interface ResultTableProps extends Pick<
 > {
   /** When `results` were last read. */
   updatedAt: number
+  loading: boolean
   /** What the query matches, which the columns it derives go by. */
   matches: string
   /** The property keys chosen as columns, or `null` to derive them. */
@@ -35,6 +37,7 @@ export interface ResultTableProps extends Pick<
 export function ResultTable({
   results,
   updatedAt,
+  loading,
   matches,
   chosen,
   filters,
@@ -45,10 +48,13 @@ export function ResultTable({
   const [rows, setEditing] = useHeldWhileEditing(results)
   // The found ones too: they show as soon as a cell's editor lets go of the held.
   const { propertyRows, customProps } = useRowProperties([...rows, ...results], true, updatedAt)
+  // The rows of the query before stand until this one's come, and hold no column of it.
+  const [answered, setAnswered] = useState(matches)
+  if (!loading && answered !== matches) setAnswered(matches)
   const { columns, picker } = useQueryTableColumns({
     chosen,
     filters,
-    matches,
+    matches: answered,
     results: rows,
     customProps,
     onChange: onColumns,
@@ -66,9 +72,8 @@ export function ResultTable({
         onEditing={setEditing}
         headEnd={<QueryColumnPicker {...picker} />}
         lastRow={
-          rows.length === 0 && (
-            <EmptyState icon={SearchX} message={t('advancedQuery.noResults')} compact />
-          )
+          rows.length === 0 &&
+          !loading && <EmptyState icon={SearchX} message={t('advancedQuery.noResults')} compact />
         }
       />
     </div>

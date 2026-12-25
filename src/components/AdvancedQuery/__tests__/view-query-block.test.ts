@@ -152,6 +152,20 @@ describe('viewQueryBlock', () => {
     expect(blockOf(view({ sort, fulltext: 'budget' })).leftOut).toEqual(['order'])
   })
 
+  it('says nothing of best-first, the order words have anyway', () => {
+    const sort: SavedQuerySpec['sort'] = [{ source: { type: 'Relevance' }, desc: false }]
+    expect(blockOf(view({ sort, fulltext: 'budget' }))).toEqual({
+      line: '{{query budget state:TODO}}',
+      leftOut: [],
+    })
+  })
+
+  it('keeps words that look like a filter of the headings', () => {
+    expect(blockOf(view({ filter: all(), fulltext: '"a filters:b c"' })).line).toBe(
+      '{{query "a filters:b c"}}',
+    )
+  })
+
   it('says nothing of the groups a table does not show', () => {
     expect(blockOf(view({ view: 'table', group_by: { key: { type: 'State' } } })).leftOut).toEqual(
       [],

@@ -1,7 +1,7 @@
 /**
- * QueryColumnPicker — chooses and orders the columns of an inline query table.
- * The choice is written into the query itself (`readQueryColumns`),
- * so it syncs with the block; until the user picks, the table derives its
+ * QueryColumnPicker — chooses and orders the columns of a results table. Whoever
+ * shows the table keeps the choice: a query block in its text, a saved view in
+ * its payload, a tag in `tag_table`. Until the user picks, the table derives its
  * columns from the rows.
  */
 

@@ -64,7 +64,7 @@ const TODO_SPEC: SavedQuerySpec = {
   aggregates: [],
 }
 
-const ORDER: SavedQuerySpec['sort'] = [{ source: { type: 'Relevance' } }]
+const WORST_FIRST: SavedQuerySpec['sort'] = [{ source: { type: 'Relevance' }, desc: true }]
 
 const OTHER_SPEC: SavedQuerySpec = { ...SAMPLE_SPEC, fulltext: '' }
 
@@ -379,7 +379,7 @@ describe('SavedViews', () => {
   it('copies a view as a query block, saying what the line leaves out', async () => {
     await saveView(SPACE_ID, 'Grouped', {
       kind: 'query',
-      spec: { ...TODO_SPEC, group_by: { key: { type: 'State' } }, sort: ORDER },
+      spec: { ...TODO_SPEC, group_by: { key: { type: 'State' } }, sort: WORST_FIRST },
     })
     await saveView(SPACE_ID, 'Plain', { kind: 'query', spec: TODO_SPEC })
     renderPicker()

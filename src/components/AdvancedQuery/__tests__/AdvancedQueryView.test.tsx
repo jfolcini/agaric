@@ -902,6 +902,48 @@ describe('AdvancedQueryView', () => {
       expect(screen.getByRole('button', { name: 'Edit Author: Dick' })).toBeInTheDocument()
     })
 
+    it('starts its columns over in another space', async () => {
+      render(<AdvancedQueryView />)
+      act(() => useAdvancedQueryStore.getState().setView(SPACE, 'table'))
+      await waitFor(() => expect(headings()).toContain('Rating'))
+      const other = SEED_IDS.SPACE_WORK
+      act(() => {
+        useAdvancedQueryStore.getState().addLeaf(other, [], book)
+        useAdvancedQueryStore.getState().setView(other, 'table')
+        useSpaceStore.setState({ currentSpaceId: other })
+      })
+      expect(await screen.findByText(t('advancedQuery.noResults'))).toBeInTheDocument()
+      expect(headings()).toEqual(['Content'])
+    })
+
+    it('does not say that nothing matches while a grouped query turns into a table', async () => {
+      let answer = () => {}
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      mockedInvoke.mockImplementation(async (cmd, args) => {
+        if (cmd !== 'run_advanced_query') return await dispatch(cmd, args as InvokeArgs)
+        // The mock groups nothing.
+        if ((args as { request: AdvancedQueryRequest }).request.groupBy) {
+          return makeResponse({
+            rows: [],
+            groups: [{ key: 'TODO', count: 2, members: [] }],
+            totalCount: 1,
+          })
+        }
+        await answered
+        return await dispatch(cmd, args as InvokeArgs)
+      })
+      useAdvancedQueryStore.getState().setGroupBy(SPACE, { key: { type: 'State' } })
+      render(<AdvancedQueryView />)
+      await screen.findByText('1 group')
+      act(() => useAdvancedQueryStore.getState().setView(SPACE, 'table'))
+      await screen.findByRole('table')
+      expect(screen.queryByText(t('advancedQuery.noResults'))).not.toBeInTheDocument()
+      answer()
+      expect(await screen.findByText('Dune')).toBeInTheDocument()
+    })
+
     it('takes a hidden column out of the sort, and leaves the rest of it', async () => {
       const user = userEvent.setup()
       const by = (key: string) => ({ source: { type: 'Property' as const, key }, desc: false })
