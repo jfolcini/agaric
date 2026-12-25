@@ -34,6 +34,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  afterFrame,
   activePopover,
   activeSheet,
   attachFile,
@@ -501,6 +502,8 @@ test.describe('Table ops selector (#1170) @editor', () => {
   async function openTableOps(page: Page) {
     const trigger = page.getByRole('button', { name: 'Table', exact: true })
     await expect(trigger).toBeVisible()
+    // The slash menu that made the table gives the focus back a frame later, which closes a popover.
+    await afterFrame(page)
     await trigger.click()
   }
 

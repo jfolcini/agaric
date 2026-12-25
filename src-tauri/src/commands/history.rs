@@ -9,10 +9,12 @@ use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_engine::apply::awaiting_move::{record_restored, undo_on_a_waiting_block};
 use agaric_engine::apply::loro_apply::{
     apply_delete_attachment_via_loro, apply_remove_page_alias_via_loro,
-    apply_rename_attachment_via_loro, resolve_doc_space,
+    apply_rename_attachment_via_loro, doc_with, resolve_doc_space,
 };
+use agaric_engine::apply::pages_cache::{PreOpState, maintain_pages_cache_counts_after_op};
 use agaric_engine::apply::property_defs::{
     apply_rename_property_key_via_loro, apply_rename_property_option_via_loro,
     apply_rewrite_properties_via_loro, apply_set_property_def_via_loro,
@@ -193,9 +195,9 @@ async fn reverse_move_preflight(
 /// Reverse a [`OpPayload::MoveBlock`] inside an existing transaction as a
 /// single inseparable unit: the current-state preflight
 /// ([`reverse_move_preflight`]), the raw `parent_id`/`position` UPDATE, the
-/// `page_id` / `space_id` re-derivation of the moved subtree, the engine move
-/// ([`reverse_move_in_engine`]) and the dense ranks of BOTH affected sibling
-/// groups.
+/// `page_id` / `space_id` re-derivation of the moved subtree and the recount of
+/// the pages it touches, the engine move ([`reverse_move_in_engine`]) and the
+/// dense ranks of BOTH affected sibling groups.
 ///
 /// The reverse-apply path ([`apply_reverse_in_tx`]) never enters `apply_op_tx`,
 /// so the ranks the forward path writes are written here: the raw UPDATE's
@@ -254,13 +256,13 @@ async fn reverse_move_block(
 
     // Read before the reparent below. A move changes both groups, the one it
     // leaves and the one it joins, so both are ranked again.
-    let old_parent_id: Option<String> = sqlx::query_scalar!(
-        "SELECT parent_id FROM blocks WHERE id = ?",
+    let before = sqlx::query!(
+        "SELECT parent_id, page_id FROM blocks WHERE id = ?",
         move_block_id_str
     )
-    .fetch_optional(&mut **tx)
-    .await?
-    .flatten();
+    .fetch_one(&mut **tx)
+    .await?;
+    let old_parent_id = before.parent_id;
 
     // Raw write of the PROVISIONAL `new_position`, which the ranks below replace.
     // The raw reparent UPDATE lives behind the `blocks`-owning engine crate
@@ -273,12 +275,15 @@ async fn reverse_move_block(
     )
     .await?;
 
-    // Refresh `page_id` AND `space_id` for the moved block and its
-    // descendants synchronously, mirroring `move_block_inner`. Without this sync
-    // update, callers reading right after commit see a stale `page_id` /
-    // `space_id` for the moved subtree until the async `RebuildPageIds`
-    // materializer task lands.
-    agaric_store::block_descendants::rederive_page_and_space_ids(tx, move_block_id_str).await?;
+    // As the forward move does: `page_id` and `space_id` of the moved subtree,
+    // and the counts of the pages it leaves, joins and links to, in this
+    // transaction. No background task recounts after a move.
+    let pre_state = PreOpState::Move {
+        block_id: move_block_id_str.to_owned(),
+        src_page: before.page_id,
+        old_parent_id: old_parent_id.clone(),
+    };
+    maintain_pages_cache_counts_after_op(tx, &pre_state, None).await?;
 
     // The engine moves the block and both groups take its ranks, trashed
     // siblings counted, as the forward move does.
@@ -354,6 +359,8 @@ async fn reverse_move_in_engine(
         );
         return Ok(None);
     };
+    let parent = p.new_parent_id.as_ref();
+    let space_id = doc_with(&state.registry, &p.block_id, parent, space_id);
     let placed = agaric_store::op::MoveBlockPayload {
         new_index: Some(i64::try_from(slot).unwrap_or(i64::MAX)),
         ..p.clone()
@@ -1109,7 +1116,7 @@ async fn apply_reverse_delete_block(
         agaric_store::block_descendants::DescendantWalkFilter::Active,
     )
     .await?;
-    let space_id = resolve_doc_space(tx, &p.block_id, true).await?;
+    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
     // Borrowed serialization (`to_string(&cohort)`) so `cohort` stays
     // alive for the engine fan-out below; `serde_json::Error` converts to
     // `AppError::Json`.
@@ -1348,7 +1355,7 @@ async fn apply_reverse_restore_block(
     // set; restoring the ancestor chain mirrors the forward path's
     // `dispatch_restored` so a later reproject does
     // not re-delete the reconnected ancestors in SQL.
-    let space_id = resolve_doc_space(tx, &p.block_id, true).await?;
+    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
     drive_reverse_engine(state, device_id, space_id, "restore_block", |engine| {
         for id in &restored {
             engine.apply_restore_block(id)?;
@@ -1360,6 +1367,7 @@ async fn apply_reverse_restore_block(
     // Pages list reads its rows from there.
     agaric_store::cache::insert_missing_pages_cache_rows(tx, &restored).await?;
     crate::materializer::seed_restored_cohort_repairs_tx(tx, &restored, &[]).await?;
+    record_restored(tx, &state.registry, &restored).await?;
     Ok(restored)
 }
 
@@ -1395,7 +1403,7 @@ async fn apply_reverse_edit_block(
     // `apply_edit_block_via_loro`. `apply_edit_via_diff_splice` computes
     // the minimal diff from the engine's CURRENT content to `to_text`.
     // The present-guard mirrors the forward path's block-absent fallback.
-    let space_id = resolve_doc_space(tx, &p.block_id, true).await?;
+    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
     drive_reverse_engine(state, device_id, space_id, "edit_block", |engine| {
         if engine.read_block(block_id_str)?.is_some() {
             engine.apply_edit_via_diff_splice(block_id_str, &p.to_text)?;
@@ -1426,7 +1434,7 @@ async fn apply_reverse_add_tag(
     // Mirror the tag association into the per-space engine's
     // `block_tags` map (idempotent, per-key LWW), matching the forward
     // `apply_add_tag_via_loro`, so the exported CRDT carries the tag.
-    let space_id = resolve_doc_space(tx, &p.block_id, true).await?;
+    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
     drive_reverse_engine(state, device_id, space_id, "add_tag", |engine| {
         if engine.read_block(block_id_str)?.is_some() {
             engine.apply_add_tag(block_id_str, tag_id_str)?;
@@ -1457,7 +1465,7 @@ async fn apply_reverse_remove_tag(
     // Mirror the tag removal into the per-space engine (idempotent
     // — no-ops when the tag is absent), matching the forward
     // `apply_remove_tag_via_loro`.
-    let space_id = resolve_doc_space(tx, &p.block_id, true).await?;
+    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
     drive_reverse_engine(state, device_id, space_id, "remove_tag", |engine| {
         if engine.read_block(block_id_str)?.is_some() {
             engine.apply_remove_tag(block_id_str, tag_id_str)?;
@@ -1597,7 +1605,7 @@ async fn apply_reverse_set_property(
     // enter the engine map on the forward path, so they are driven here too.
     // `PropertyValue::from(p)` recovers the native typed value by the same
     // precedence the forward path uses.
-    let space_id = resolve_doc_space(tx, &p.block_id, true).await?;
+    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
     drive_reverse_engine(state, device_id, space_id, "set_property", |engine| {
         if engine.read_block(p.block_id.as_str())?.is_some() {
             let value = agaric_engine::loro::engine::PropertyValue::from(p);
@@ -1631,7 +1639,7 @@ async fn apply_reverse_delete_property(
     // `apply_delete_property_via_loro`. The `space` key is EXCLUDED: it is
     // column-backed and never in the engine property map.
     if p.key != agaric_store::op::SPACE_PROPERTY_KEY {
-        let space_id = resolve_doc_space(tx, &p.block_id, true).await?;
+        let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
         drive_reverse_engine(state, device_id, space_id, "delete_property", |engine| {
             if engine.read_block(p.block_id.as_str())?.is_some() {
                 engine.apply_delete_property(p.block_id.as_str(), &p.key)?;
@@ -1671,7 +1679,6 @@ async fn apply_reverse_add_attachment(
         device_id,
         p,
         op_created_at,
-        false,
     )
     .await
 }
@@ -2177,6 +2184,7 @@ async fn apply_reverses_in_order(
         )
         .await?;
 
+        let waiting = undo_on_a_waiting_block(tx, &state.registry, &op_record).await?;
         // A distinct-move group's MoveBlock reverses bypass
         // `apply_reverse_in_tx` and call `reverse_move_block` directly so
         // OTHER group members targeting a DIFFERENT parent than this op are
@@ -2205,6 +2213,10 @@ async fn apply_reverses_in_order(
                 apply_reverse_in_tx(tx, state, device_id, reverse_payload, op_ts, app_data_dir)
                     .await?,
             );
+        }
+
+        if let Some(waiting) = waiting {
+            waiting.record(tx).await?;
         }
 
         let undone = undo_result(op_ref, reversed_op_type, reverse_payload, &op_record);
@@ -2596,6 +2608,8 @@ pub async fn redo_page_op_inner(
     )
     .await?;
 
+    let registry = &materializer.loro_state().registry;
+    let waiting = undo_on_a_waiting_block(&mut tx, registry, &op_record).await?;
     let cohort_fanout = apply_reverse_in_tx(
         &mut tx,
         materializer.loro_state(),
@@ -2605,6 +2619,9 @@ pub async fn redo_page_op_inner(
         materializer.app_data_dir().as_deref(),
     )
     .await?;
+    if let Some(waiting) = waiting {
+        waiting.record(&mut tx).await?;
+    }
 
     // Retain the identity fields the UndoResult needs after the tx
     // consumes its owned clone.
@@ -3263,7 +3280,6 @@ fn first_missing_ref<'a>(
 
 /// Tauri command: list page history. Delegates to [`list_page_history_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_page_history(
     pool: State<'_, ReadPool>,
     page_id: String,
@@ -3279,7 +3295,6 @@ pub async fn list_page_history(
 
 /// Tauri command: batch revert ops. Delegates to [`revert_ops_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn revert_ops(
     ctx: State<'_, WriteCtx>,
     ops: Vec<OpRef>,
@@ -3291,7 +3306,6 @@ pub async fn revert_ops(
 
 /// Tauri command: point-in-time restore. Delegates to [`restore_page_to_op_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_page_to_op(
     ctx: State<'_, WriteCtx>,
     page_id: String,
@@ -3314,7 +3328,6 @@ pub async fn restore_page_to_op(
 /// [`undo_op_inner`]. The frontend passes the exact `OpRef` it captured when
 /// the action was performed, killing the positional-offset race (#2446).
 #[tauri::command]
-#[specta::specta]
 pub async fn undo_op(ctx: State<'_, WriteCtx>, op_ref: OpRef) -> Result<UndoResult, AppError> {
     undo_op_inner(ctx.pool(), ctx.device_id(), ctx.materializer(), op_ref)
         .await
@@ -3325,7 +3338,6 @@ pub async fn undo_op(ctx: State<'_, WriteCtx>, op_ref: OpRef) -> Result<UndoResu
 /// [`undo_ops_inner`]. The `undo_page_group` successor: a coalesced undo
 /// group is an explicit ref-set revert with atomic-abort semantics.
 #[tauri::command]
-#[specta::specta]
 pub async fn undo_ops(
     ctx: State<'_, WriteCtx>,
     ops: Vec<OpRef>,
@@ -3337,7 +3349,6 @@ pub async fn undo_ops(
 
 /// Tauri command: redo page op. Delegates to [`redo_page_op_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn redo_page_op(
     ctx: State<'_, WriteCtx>,
     undo_device_id: String,
@@ -3358,7 +3369,6 @@ pub async fn redo_page_op(
 /// group in a single IMMEDIATE transaction. Delegates to
 /// [`undo_page_group_inner`] (#2190).
 #[tauri::command]
-#[specta::specta]
 pub async fn undo_page_group(
     ctx: State<'_, WriteCtx>,
     page_id: String,
@@ -3442,7 +3452,6 @@ pub async fn compute_edit_diff_inner(
 /// Tauri command: compute word-level diff for an edit_block history entry.
 /// Delegates to [`compute_edit_diff_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn compute_edit_diff(
     pool: State<'_, ReadPool>,
     device_id: String,
@@ -3602,7 +3611,6 @@ pub async fn compute_block_vs_current_diff_inner(
 /// keyset instead of bare per-device `seq`, which is not a valid global
 /// upper bound across devices.
 #[tauri::command]
-#[specta::specta]
 pub async fn compute_block_vs_current_diff(
     pool: State<'_, ReadPool>,
     block_id: BlockId,

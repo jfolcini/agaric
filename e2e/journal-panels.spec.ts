@@ -143,6 +143,7 @@ test.describe('Today’s tabs @journal', () => {
     await navigateToView(page, 'Journal')
     await expect(page.locator('.done-panel').getByText('Update dependencies')).toBeAttached()
     const pane = page.locator('#main-content')
+    await expect(pane.getByTestId('block-tree').getByTestId('sortable-block')).toHaveCount(5)
     await pane.hover()
     await page.mouse.wheel(0, 100)
     const scrolled = () => pane.evaluate((el) => el.scrollTop)

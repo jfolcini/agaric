@@ -268,6 +268,28 @@ describe('an autoFocus field in a modal', () => {
     act(() => screen.getByRole('button', { name: 'Behind', hidden: true }).focus())
     expect(field).toHaveFocus()
   })
+
+  // The journal's day comes in after the window has opened: Radix hid what was there then, and
+  // never what holds a live region.
+  it('keeps the focus from what came in behind it later', () => {
+    const app = (late: boolean) => (
+      <div id="root">
+        <div aria-live="polite" />
+        {late && <button type="button">Late</button>}
+        <Dialog open>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Title</DialogTitle>
+            {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- what is tested */}
+            <input aria-label="Name" autoFocus />
+          </DialogContent>
+        </Dialog>
+      </div>
+    )
+    const { rerender } = render(app(false))
+    rerender(app(true))
+    act(() => screen.getByRole('button', { name: 'Late' }).focus())
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+  })
 })
 
 describe('Dialog a11y', () => {

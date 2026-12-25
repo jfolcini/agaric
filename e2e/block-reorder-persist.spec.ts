@@ -72,6 +72,8 @@ test.describe('block reorder by the drag handle, stored @editor', () => {
     await row(page, ids[2]).hover()
     await dragBlock(page, row(page, ids[2]).getByTestId('drag-handle'), row(page, ids[0]))
     await dndClickGuardLifted(page)
+    // Moved, it opens to edit; a page left before that shows it so on return.
+    await expect(row(page, ids[2]).locator('[contenteditable="true"]')).toBeFocused()
 
     await expect.poll(() => storedOrder(page, pageId)).toEqual(['three', 'one', 'two'])
     await reopenPage(page, 'Reorder by mouse')
@@ -95,6 +97,7 @@ test.describe('block reorder by the drag handle, stored @editor', () => {
     }
 
     await expect.poll(() => storedOrder(page, pageId)).toEqual(['two', 'one', 'three'])
+    await expect(row(page, ids[0]).locator('[contenteditable="true"]')).toBeFocused()
     await reopenPage(page, 'Reorder by keys')
     await expect(shownOrder(page)).toHaveText(['two', 'one', 'three'])
   })

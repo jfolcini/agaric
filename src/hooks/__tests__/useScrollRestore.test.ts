@@ -314,4 +314,66 @@ describe('useScrollRestore', () => {
     expect(el.scrollTop).toBe(0)
     el.remove()
   })
+
+  it.each([
+    { left: 0, to: 'a new view', by: 'before its first frame' },
+    { left: 600, to: 'a view left scrolled elsewhere', by: 'once its content arrives' },
+  ])('leaves $to where it scrolls itself $by', ({ left }) => {
+    let max = 2000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(el, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    act(() => {
+      el.scrollTop = left
+      el.dispatchEvent(new Event('scroll'))
+    })
+    rerender({ viewKey: 'pages' })
+    act(() => {
+      vi.advanceTimersByTime(16)
+    })
+
+    max = 0
+    rerender({ viewKey: 'page' })
+    max = 2000
+    el.scrollTop = 1500
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    expect(el.scrollTop).toBe(1500)
+    el.remove()
+  })
+
+  it('opens at the top a view left scrolled down that lands on a block of its own', () => {
+    let max = 2000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(
+      ({ viewKey, landing }) => useScrollRestore(el, viewKey, landing),
+      { initialProps: { viewKey: 'page', landing: false } },
+    )
+    act(() => {
+      el.scrollTop = 600
+      el.dispatchEvent(new Event('scroll'))
+    })
+    rerender({ viewKey: 'search', landing: false })
+
+    // The block is the first one: the view has nothing to scroll, before or after it has loaded.
+    max = 0
+    rerender({ viewKey: 'page', landing: true })
+    max = 2000
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    rerender({ viewKey: 'page', landing: false })
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    expect(el.scrollTop).toBe(0)
+
+    // The top is where it was left from now on.
+    rerender({ viewKey: 'search', landing: false })
+    rerender({ viewKey: 'page', landing: false })
+    expect(el.scrollTop).toBe(0)
+    el.remove()
+  })
 })

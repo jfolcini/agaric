@@ -452,6 +452,78 @@ describe('results while the next ones load', () => {
     expect(lastRenderedItems()).toEqual([])
     renderer.onExit()
   })
+
+  describe('a pick pressed before they are in', () => {
+    const B = { id: 'B', label: 'Beta' }
+    const command = vi.fn()
+
+    /** A picker listing A whose query just became `b`, and `key` pressed in it. */
+    function pressed(key: string) {
+      command.mockClear()
+      const dom = document.createElement('div')
+      const keys: string[] = []
+      dom.addEventListener('keydown', (e) => keys.push(e.key))
+      const editor = { view: { dom } }
+      const at = (overrides: Record<string, unknown>) => props({ editor, command, ...overrides })
+      const renderer = createSuggestionRenderer()
+      renderer.onStart(at({}))
+      renderer.onUpdate(at({ items: [A], loading: false }))
+      renderer.onUpdate(at({ query: 'b' }))
+      const event = new KeyboardEvent('keydown', { key })
+      expect(renderer.onKeyDown({ event } as any)).toBe(true)
+      expect(command).not.toHaveBeenCalled()
+      return { renderer, at, keys }
+    }
+
+    it.each(['Enter', 'Tab'])('%s takes the first of them, not of the previous ones', (key) => {
+      const { renderer, at, keys } = pressed(key)
+      renderer.onUpdate(at({ query: 'b', items: [B], loading: false }))
+      expect(command.mock.calls).toEqual([[B]])
+      expect(keys).toEqual([])
+      renderer.onExit()
+    })
+
+    it('goes to the editor when there are none', () => {
+      const { renderer, at, keys } = pressed('Enter')
+      renderer.onUpdate(at({ query: 'b', loading: false }))
+      expect(command).not.toHaveBeenCalled()
+      expect(keys).toEqual(['Enter'])
+      renderer.onExit()
+    })
+
+    it('gives the list nothing to take when there are none', () => {
+      const { renderer, at } = pressed('Enter')
+      const list = mockReactRenderer.mock.instances.at(-1) as any
+      // React draws the empty list later: until then it holds the earlier rows and takes Enter.
+      const taken = vi.fn(() => true)
+      list.ref = { onKeyDown: taken }
+      renderer.onUpdate(at({ query: 'b', loading: false }))
+      expect(
+        renderer.onKeyDown({ event: new KeyboardEvent('keydown', { key: 'Enter' }) } as any),
+      ).toBe(false)
+      expect(taken).not.toHaveBeenCalled()
+      renderer.onExit()
+    })
+
+    it('is not Shift+Enter, which breaks the line', () => {
+      const { renderer, at } = pressed('Enter')
+      renderer.onUpdate(at({ query: 'be' }))
+      const event = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true })
+      renderer.onKeyDown({ event } as any)
+      renderer.onUpdate(at({ query: 'be', items: [B], loading: false }))
+      expect(command).not.toHaveBeenCalled()
+      renderer.onExit()
+    })
+
+    it('is dropped when more is typed', () => {
+      const { renderer, at, keys } = pressed('Enter')
+      renderer.onUpdate(at({ query: 'be' }))
+      renderer.onUpdate(at({ query: 'be', items: [B], loading: false }))
+      expect(command).not.toHaveBeenCalled()
+      expect(keys).toEqual([])
+      renderer.onExit()
+    })
+  })
 })
 
 describe('outside-click dismissal', () => {

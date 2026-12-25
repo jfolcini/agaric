@@ -11,7 +11,7 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
 import { toast } from 'sonner'
@@ -1100,6 +1100,33 @@ describe('BlockPropertyDrawer', () => {
         }),
       )
     })
+  })
+
+  it('keeps a draft added before the save of another property answers', async () => {
+    const user = userEvent.setup()
+    setupMock(
+      [makeProp('work', { value_text: 'x' })],
+      [makeDef('work', 'text'), makeDef('assignee', 'text')],
+    )
+    const answers = mockedInvoke.getMockImplementation()
+    const answer = deferred<void>()
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'set_property') await answer.promise
+      return answers?.(cmd, args)
+    })
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+    await user.type(await screen.findByTestId('property-value-input-work'), 'y')
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.click(await screen.findByText('Assignee'))
+    expect(await screen.findByTestId('property-value-input-assignee')).toBeInTheDocument()
+
+    mockedInvoke.mockClear()
+    answer.resolve(undefined)
+    await waitFor(() => {
+      expect(mockedInvoke).toHaveBeenCalledWith('get_properties', { blockId: 'BLOCK_1' })
+    })
+    await act(async () => {})
+    expect(screen.getByTestId('property-value-input-assignee')).toBeInTheDocument()
   })
 
   it('drops an empty text draft on blur without any set_property', async () => {
