@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH class AS (\n               SELECT t.id, t.content FROM block_properties bp\n               JOIN blocks t ON t.id = bp.block_id\n               WHERE bp.key = 'tag_referenced_by' AND t.space_id = ?1\n                 AND t.block_type = 'tag' AND t.deleted_at IS NULL\n                 AND EXISTS (SELECT 1 FROM json_each(bp.value_list) j WHERE j.value = ?2)\n           ),\n           tagset(class_id, tag_id) AS (\n               SELECT c.id, n.id FROM class c JOIN blocks n\n                 ON n.id = c.id\n                 OR (n.block_type = 'tag' AND n.deleted_at IS NULL AND n.space_id = ?1\n                     AND substr(n.content, 1, length(c.content) + 1)\n                         = (c.content || '/') COLLATE NOCASE)\n           ),\n           tagged(class_id, block_id) AS (\n               -- CROSS: from the tags, or SQLite scans every tagging of the vault.\n               SELECT s.class_id, bt.block_id FROM tagset s\n               CROSS JOIN block_tags bt ON bt.tag_id = s.tag_id\n               UNION\n               SELECT s.class_id, r.source_id FROM tagset s\n               CROSS JOIN block_tag_refs r ON r.tag_id = s.tag_id\n           )\n           SELECT c.id AS \"tag_id!: String\", c.content AS \"name!: String\",\n                  (SELECT json_group_array(b.id ORDER BY b.id) FROM tagged x\n                   JOIN blocks b ON b.id = x.block_id\n                   WHERE x.class_id = c.id AND b.block_type = 'page'\n                     AND b.deleted_at IS NULL AND b.space_id = ?1\n                     AND NOT EXISTS (SELECT 1 FROM block_properties p\n                                     WHERE p.block_id = b.id\n                                       AND (p.key = 'saved_view'\n                                            OR (p.key = 'template' AND p.value_text = 'true')))\n                  ) AS \"page_ids!: String\"\n           FROM class c ORDER BY c.content COLLATE NOCASE, c.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "tag_id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "name": "page_ids!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "501566a97884a352841cd7ae4f289893af15fa26ade891dd1a1cc208c7309b0a"
+}

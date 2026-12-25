@@ -51,10 +51,12 @@ pub async fn list_reference_classes_inner(
                          = (c.content || '/') COLLATE NOCASE)
            ),
            tagged(class_id, block_id) AS (
-               SELECT s.class_id, bt.block_id FROM tagset s JOIN block_tags bt ON bt.tag_id = s.tag_id
+               -- CROSS: from the tags, or SQLite scans every tagging of the vault.
+               SELECT s.class_id, bt.block_id FROM tagset s
+               CROSS JOIN block_tags bt ON bt.tag_id = s.tag_id
                UNION
                SELECT s.class_id, r.source_id FROM tagset s
-               JOIN block_tag_refs r ON r.tag_id = s.tag_id
+               CROSS JOIN block_tag_refs r ON r.tag_id = s.tag_id
            )
            SELECT c.id AS "tag_id!: String", c.content AS "name!: String",
                   (SELECT json_group_array(b.id ORDER BY b.id) FROM tagged x

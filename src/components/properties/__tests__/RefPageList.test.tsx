@@ -10,12 +10,13 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { refuseInvoke } from '@/__tests__/helpers/invoke'
+import { mockInvokeCommands, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { RefPageList, type RefPageListProps } from '@/components/properties/RefPageList'
 import { t } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blockTags, blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -50,9 +51,9 @@ beforeEach(async () => {
   mockedInvoke.mockImplementation(async (...call) => dispatch(call[0], call[1]))
 })
 
-async function authorTakesWork(): Promise<void> {
+async function authorTakesWork(tag: string = WORK): Promise<void> {
   await dispatch('set_property', {
-    blockId: WORK,
+    blockId: tag,
     key: 'tag_referenced_by',
     value: { value_list: ['author'] },
   })
@@ -72,6 +73,25 @@ describe('RefPageList', () => {
     expect(await axe(container)).toHaveNoViolations()
     await user.click(lines.getByRole('button', { name: 'Getting Started' }))
     expect(onPick).toHaveBeenCalledWith(PAGES[0])
+  })
+
+  it('names every tag the key takes and puts the pages of each first', async () => {
+    const other = SEED_IDS.TAG_PERSONAL
+    await authorTakesWork()
+    await authorTakesWork(other)
+    await dispatch('add_tag', { blockId: SEED_IDS.PAGE_QUICK_NOTES, tagId: WORK })
+    await dispatch('add_tag', { blockId: SEED_IDS.PAGE_GETTING_STARTED, tagId: other })
+    renderList()
+    const tag = '#personal, #work'
+    expect(await screen.findByText(t('properties.refPagesTagged', { tag }))).toBeInTheDocument()
+    expect(screen.queryByText(t('properties.refOtherPages'))).not.toBeInTheDocument()
+  })
+
+  it('shows and finds a page tagged in its title by the name of the tag', async () => {
+    useResolveStore.setState({ cache: new Map() })
+    renderList({ pages: [{ id: 'P', content: `Zadie Smith #[${WORK}]` }], search: 'smith work' })
+    expect(await screen.findByRole('button', { name: 'Zadie Smith work' })).toBeInTheDocument()
+    expect(screen.queryByText(/\[/)).not.toBeInTheDocument()
   })
 
   it('gives no headings to a key that takes any page', async () => {
@@ -94,6 +114,33 @@ describe('RefPageList', () => {
     expect(page.content).toBe('Quick')
     expect(blocks.get(page.id)).toMatchObject({ block_type: 'page', content: 'Quick' })
     expect([...(blockTags.get(page.id) ?? [])]).toEqual([WORK])
+  })
+
+  it('creates one page for two presses', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          create_page_in_space: async (args) => {
+            await held
+            return (await dispatch('create_page_in_space', args)) as string
+          },
+        },
+        { fallback: async (cmd, args) => await dispatch(cmd, args) },
+      ),
+    )
+    const user = userEvent.setup()
+    const { onPick } = renderList({ search: 'New' })
+    const create = await createButton()
+    await user.click(create)
+    expect(create).toBeDisabled()
+    await user.click(create)
+    release()
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1))
+    expect(create).toBeEnabled()
   })
 
   it('creates an untagged page for a key that takes any, and offers none for a name in use', async () => {
@@ -122,10 +169,14 @@ describe('RefPageList', () => {
     await authorTakesWork()
     const user = userEvent.setup()
     const restore = refuseInvoke(mockedInvoke, ['create_page_in_space'])
-    const { onPick } = renderList({ search: 'New' })
+    const { onPick, rerender } = renderList({ search: 'New' })
     await user.click(await createButton())
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(onPick).not.toHaveBeenCalled()
+    rerender(
+      <RefPageList propKey="author" pages={PAGES} search="Newer" savingId={null} onPick={onPick} />,
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     restore()
 
     refuseInvoke(mockedInvoke, ['add_tag'])

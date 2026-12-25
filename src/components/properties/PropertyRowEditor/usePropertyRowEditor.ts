@@ -69,7 +69,6 @@ export interface RefPickerEditorState {
   setOpen: (v: boolean) => void
   search: string
   setSearch: (v: string) => void
-  /** The space's pages, without those a list already holds. */
   pages: PageHeading[]
   savingRefPageId: string | null
   handleOpen: () => void
@@ -233,11 +232,6 @@ export function usePropertyRowEditor({
       })
   }, [t, currentSpaceId])
 
-  const offeredPages = useMemo(() => {
-    const held = new Set(prop.value_list ?? [])
-    return held.size === 0 ? refPages : refPages.filter((p) => !held.has(p.id))
-  }, [refPages, prop.value_list])
-
   const handleSelectRefPage = useCallback(
     async (page: RefPage) => {
       // Sub-fix 8 — show a Spinner gated on the same Promise as the
@@ -289,7 +283,7 @@ export function usePropertyRowEditor({
       setOpen: setRefPickerOpen,
       search: refSearch,
       setSearch: setRefSearch,
-      pages: offeredPages,
+      pages: refPages,
       savingRefPageId,
       handleOpen: handleOpenRefPicker,
       handleSelectPage: handleSelectRefPage,

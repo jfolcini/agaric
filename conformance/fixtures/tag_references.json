@@ -143,7 +143,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 10,
+      "count": 12,
       "ops": [
         {
           "key": "tag_referenced_by",
@@ -178,6 +178,13 @@
         },
         {
           "op_type": "delete_block"
+        },
+        {
+          "op_type": "rename_property_key"
+        },
+        {
+          "key": "tag_referenced_by",
+          "op_type": "set_property"
         }
       ]
     },
@@ -204,7 +211,7 @@
       {
         "block_id": "B8",
         "key": "tag_referenced_by",
-        "value": ["author", "host"],
+        "value": ["author", "guest"],
         "value_type": "List"
       }
     ]
@@ -273,6 +280,12 @@
       "error": "validation",
       "name": "a_text_is_no_list",
       "returns": []
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "host_is_renamed",
+      "returns": ["guest#value_type=ref#options=null#builtin=false"]
     }
   ],
   "expected_queries": [
@@ -291,7 +304,15 @@
       "cursor": null,
       "error": null,
       "has_more": null,
-      "name": "host_takes_one",
+      "name": "host_takes_none",
+      "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "guest_takes_one",
       "rows": ["B8#name=Group#page_ids=[]"],
       "total_count": null
     }
@@ -416,6 +437,17 @@
       "expect_error": "validation",
       "name": "a_text_is_no_list",
       "via": "command"
+    },
+    {
+      "args": {
+        "newKey": "guest",
+        "oldKey": "host",
+        "spaceId": "$SPACE"
+      },
+      "command": "rename_property_key",
+      "comment": "`Group` takes the renamed key; `person`, which does not list it, is left alone.",
+      "name": "host_is_renamed",
+      "via": "command"
     }
   ],
   "queries": [
@@ -434,8 +466,18 @@
         "spaceId": "$SPACE"
       },
       "command": "list_reference_classes",
-      "comment": "`Group` alone.",
-      "name": "host_takes_one"
+      "comment": "None: the key was renamed.",
+      "expect_empty": true,
+      "name": "host_takes_none"
+    },
+    {
+      "args": {
+        "key": "guest",
+        "spaceId": "$SPACE"
+      },
+      "command": "list_reference_classes",
+      "comment": "`Group`, under the new key.",
+      "name": "guest_takes_one"
     }
   ],
   "seed": {
@@ -505,7 +547,13 @@
       }
     ],
     "properties": [],
-    "property_defs": [],
+    "property_defs": [
+      {
+        "key": "host",
+        "options": null,
+        "value_type": "ref"
+      }
+    ],
     "tags": []
   }
 }

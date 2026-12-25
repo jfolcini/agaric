@@ -20,17 +20,17 @@ import { useSpaceStore } from '@/stores/space'
 const KEY = 'tag_referenced_by'
 const NONE: ReferenceClass[] = []
 
-/** The tags whose pages `key` takes, by name; `undefined` until they are read. */
-export function useReferenceClasses(key: string): ReferenceClass[] | undefined {
+/** The tags whose pages `key` takes, by name; `undefined` until they are read, and for no key. */
+export function useReferenceClasses(key: string | null): ReferenceClass[] | undefined {
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const { data, isError } = useQuery(
     {
       queryKey: [...TAG_FIELDS_KEY, 'reference', spaceId, key],
       staleTime: 0,
-      enabled: spaceId !== null,
+      enabled: spaceId !== null && key !== null,
       queryFn: async (): Promise<ReferenceClass[]> => {
         try {
-          return unwrap(await commands.listReferenceClasses(spaceId ?? '', key))
+          return unwrap(await commands.listReferenceClasses(spaceId ?? '', key ?? ''))
         } catch (err) {
           // Every page is still offered, without an order.
           logger.warn('useReferenceClasses', 'reading the tags of a key failed', { key }, err)

@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { type RefPage, RefPageList } from '@/components/properties/RefPageList'
+import { useReferenceClasses } from '@/components/properties/use-reference-classes'
 import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { unwrap } from '@/lib/app-error'
@@ -235,6 +236,9 @@ export function BlockPropertyEditor({
     [selectOptions, activeIndex, commitSelectOption],
   )
 
+  // `RefPageList` shows a spinner until these are read.
+  const refClasses = useReferenceClasses(isRefProp && editingProp ? editingProp.key : null)
+
   // ── Position + autoUpdate for the value popup ──────────────────────────
   useEffect(() => {
     if (!editingProp) return
@@ -295,7 +299,7 @@ export function BlockPropertyEditor({
     }
 
     return autoUpdate(anchor, popup, update)
-  }, [editingProp, selectOptions, isRefProp, refPages])
+  }, [editingProp, selectOptions, isRefProp, refPages, refClasses])
 
   // ── Outside-click for the value popup ──────────────────────────────────
   useEffect(() => {

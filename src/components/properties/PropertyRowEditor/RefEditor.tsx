@@ -59,6 +59,7 @@ export function RefEditor({ prop, state, ariaLabel }: RefEditorProps) {
         <RefPageList
           propKey={prop.key}
           pages={pages}
+          held={prop.value_list}
           search={search}
           selectedId={prop.value_ref}
           savingId={savingRefPageId}

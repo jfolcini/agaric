@@ -144,6 +144,7 @@ function AddItemControl(props: AddItemControlProps): React.ReactElement {
               value_date: null,
               value_ref: null,
               value_bool: null,
+              value_list: items,
             }}
             state={refPicker}
             ariaLabel={ariaLabel}
