@@ -94,14 +94,14 @@
 | Nested tags | `#a/b` is a real hierarchy: `tag:a` matches `#a/b`, the Tags view nests them (help, *Tags*) | `/` nests by name: `tag:#a` matches `#a/b` in search, query blocks and the query builder, and the Tags view nests them (`docs/features/tags-and-links.md`); no filter for the one tag without its nested tags | Done |
 | Tag rename | Core since 1.16: *Rename* and *Move to…* in the Tags view apply to the tag and its nested tags in every note, and a drag nests a tag (changelog) | Built in; chips hold the id, so one rename shows everywhere, and a question asks whether the tags nested under it follow (#7721, `docs/features/tags-and-links.md`). No drag to nest a tag | Done |
 | A tag's page | Not in the *Tags* help page: clicking a tag searches for it | A tag's page lists what carries the tag and holds notes on it, kept as a page titled `Tag/name`; it also names the properties its blocks are offered and sets one on them all, with Undo (`docs/features/tags-and-links.md`, #6755). A tag with such properties shows what it is on as a table with a column for each, edited in its cells (`src/components/pages/TaggedTable.tsx`, #7673) | Better vs core |
-| Boolean tag queries | Search operators | Search's `tag:` (AND), `OR` with parentheses and `not-tag:` | Done |
+| Boolean tag queries | Search operators | Search's `tag:` (AND), `OR` with parentheses and `not-tag:`, each matching a tag attached to the block or typed in its text (#7825) | Done |
 | Inherited tags | A file's tags apply to the file | A tag on a block can apply to its descendants, opt-in with `under:` in search and in a typed query block (#6742); not in the query builder's form | Partial |
 
 ## 6. Search
 
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
-| Engine | In-app search over notes and canvases; relevance sort and accent-insensitive matching since 1.15.1, relevance by default since 1.16 | SQLite FTS5 trigram with bm25 relevance and keyset pagination, over text as the editor shows it (escapes decoded, code raw, a `((ref))` as its target's first line, #6330); a term shorter than `TRIGRAM_MIN_LEN` (`src-tauri/agaric-store/src/fts/search/sanitizer.rs`) is found by a scan of the same text (`docs/SEARCH.md`, #6752); **matching is not accent-insensitive** | Partial |
+| Engine | In-app search over notes and canvases; relevance sort and accent-insensitive matching since 1.15.1, relevance by default since 1.16 | SQLite FTS5 trigram with bm25 relevance and keyset pagination, over text as the editor shows it (escapes decoded, code raw, a `((ref))` as its target's first line, #6330); a term shorter than `TRIGRAM_MIN_LEN` (`src-tauri/agaric-store/src/fts/search/sanitizer.rs`) is found by a scan of the same text (`docs/SEARCH.md`, #6752); case and the accents of the letters A to Z are ignored, both ways (`cafe`, *café*); accented Greek and Cyrillic letters, regex mode, `path:`, find in page and replace tell accents apart (#7823) | Done |
 | Operators | `file:`, `path:`, `content:`, `match-case:`, `ignore-case:`, `tag:`, `line:`, `block:`, `section:`, `task:`, `task-todo:`, `task-done:`, `[property:value]`, `OR`, `-`, parentheses | `tag:`, `not-tag:`, `under:`, `path:`, `not-path:`, `state:`, `not-state:`, `priority:`, `not-priority:`, `due:`, `scheduled:`, `edited:` (the block's last change, #7634), `prop:`, `not-prop:` (`src/lib/search-query/register.ts`); FTS5 `AND` / `OR` / `NOT` on text terms; `OR` and parentheses also join filters (`state:TODO (tag:#work OR tag:#home)`, #6742), but `NOT` takes no filter or group (`docs/SEARCH.md`) | Partial |
 | Scope of a match | File, or `line:` / `block:` / `section:` when asked | Always the block | Design choice |
 | Regex | `/pattern/`, JavaScript flavour, combinable with operators | A regex toggle in find-across-pages and in `Ctrl+F` | Done |
@@ -286,7 +286,7 @@
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
 | Agent access without any API | **Yes, by construction.** An agent that can read a folder can read and edit the vault | No. The database is opaque. The desktop mirror (off by default) gives an agent a folder of `.md` files, and with *Read changes back* on, an outside edit, new file, rename or delete is read into the vault as one undoable save (§1) | Partial |
-| First-party MCP | Not shipped: "MCP" is active on the roadmap, "for agents that don't support Obsidian CLI or Obsidian Headless" | A bundled MCP bridge with a read-only tool set and a read-write one (`src-tauri/src/mcp/tools_ro.rs`, `src-tauri/src/mcp/tools_rw.rs`), each client an agent with a token, a mode and a space allow-list (`docs/features/agent-access.md`); desktop only | Better |
+| First-party MCP | Not shipped: "MCP" is active on the roadmap, "for agents that don't support Obsidian CLI or Obsidian Headless" | A bundled MCP bridge with a read-only tool set and a read-write one (`src-tauri/src/mcp/tools_ro.rs`, `src-tauri/src/mcp/tools_rw.rs`), each client an agent with a token and the spaces it may use, each read-only or read-write; text comes back with names instead of ids (`docs/features/agent-access.md`, #7821); desktop only | Better |
 | First-party automation | CLI (1.12), URI scheme, headless Sync and Publish, and official agent skills and connectors (help, *Connectors*) | MCP, `agaric-mcp call <tool> <json>` for scripts, and `agaric://` links (page, block, settings, capture), which an agent can use to link the notes it cites (`docs/features/agent-access.md`, #7799) | Partial |
 | In-app AI | Not in the app; the Web Clipper has a language-model "Interpreter"; community plugins | None | Gap |
 | Audit of agent edits | Whatever the file history or git shows | Ops stamped `agent:<name>` and badged with the name in the History view; an in-memory activity feed (`ACTIVITY_RING_CAPACITY`) with an Undo per call and a session revert that asks first (`docs/features/agent-access.md`) | Partial |
@@ -332,7 +332,7 @@ No points are awarded. Each line counts the rows of one section by the status Ag
 | 3. Linking and Transclusion | 0 | 5 | 6 | 0 |
 | 4. Properties and Bases | 3 | 5 | 3 | 0 |
 | 5. Tags | 1 | 4 | 1 | 0 |
-| 6. Search | 0 | 4 | 3 | 1 |
+| 6. Search | 0 | 5 | 2 | 1 |
 | 7. Queries | 1 | 1 | 4 | 0 |
 | 8. Tasks and Agenda | 4 | 1 | 2 | 0 |
 | 9. Daily Notes and Journal | 1 | 1 | 2 | 1 |
@@ -353,7 +353,7 @@ No points are awarded. Each line counts the rows of one section by the status Ag
 | 24. Performance, Accessibility and Localisation | 0 | 0 | 2 | 2 |
 | 25. Platforms, Packaging and Updates | 0 | 1 | 3 | 1 |
 | 26. Licence, Governance and Longevity | 1 | 2 | 1 | 0 |
-| **Total (176 rows)** | **19** | **51** | **84** | **22** |
+| **Total (176 rows)** | **19** | **52** | **83** | **22** |
 <!-- scorecard:end -->
 
 How to read it:
