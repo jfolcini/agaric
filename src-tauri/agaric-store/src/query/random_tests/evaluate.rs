@@ -152,6 +152,17 @@ impl Vault {
         }
     }
 
+    /// Attached, or written in the text of anything but a query block: a query
+    /// names a tag to look for it.
+    fn carries(&self, row: &Row, tag: usize) -> bool {
+        row.tags.contains(&tag) || (!row.is_query && self.names(row, tag))
+    }
+
+    /// Written in the text, and not in the Trash.
+    fn names(&self, row: &Row, tag: usize) -> bool {
+        row.inline_tags.contains(&tag) && self.rows.get(&tag).is_some_and(|tag| !tag.trashed)
+    }
+
     fn slot_of(&self, wanted: &str) -> Option<usize> {
         self.rows.keys().copied().find(|slot| id(*slot) == wanted)
     }
