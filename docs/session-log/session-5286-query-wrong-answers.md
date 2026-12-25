@@ -17,6 +17,8 @@ branch), disagreed with the engine on five things a query in 1.1.0 can do.
 - **A date held as text is not a number.** `2026-01-05` summed as 2026, and
   `1.2.3` as 1.2: a limitation the code recorded, two GLOBs to remove. #6206's
   test used `1-2` as its misfit; it uses `7` now, which still passes the guard.
+  A number left as text under a `datetime` key summed too: that type was
+  missing from the list of those with a column of their own.
 - **"Sum" before its property is picked, over no results,** failed with "row
   not found": a bare `NULL` is no aggregate, so nothing came back to read.
 

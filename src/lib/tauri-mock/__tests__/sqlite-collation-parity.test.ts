@@ -152,7 +152,7 @@ describe('BINARY memcmps UTF-8 bytes, not UTF-16 code units', () => {
       }) as { rows: Array<Record<string, unknown>> }
     ).rows
 
-    // `ORDER BY pc.title` (`query/engine.rs`), `pages_cache.title` is BINARY.
+    // `ORDER BY pc.title_sort_key` (`query/engine.rs`), which is BINARY.
     expect(rows.map((r) => r['content'])).toEqual([KATAKANA, APPLE])
   })
 })
