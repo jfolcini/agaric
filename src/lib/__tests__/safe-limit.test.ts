@@ -8,7 +8,7 @@
  * range instead of throwing an uncaught render error).
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -89,8 +89,8 @@ describe('clampLimit', () => {
     }
   })
 
-  it('always yields an in-range integer for any double input (fuzz)', () => {
-    fc.assert(
+  it('always yields an in-range integer for any double input (fuzz)', async () => {
+    await fc.assert(
       fc.property(
         // Any double — includes ±Infinity, NaN, sub-1, huge, fractional.
         fc.double({ noDefaultInfinity: false, noNaN: false }),

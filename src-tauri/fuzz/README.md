@@ -85,7 +85,7 @@ production toolchain stays pinned; only fuzzing uses nightly.
 
 ```sh
 rustup toolchain install nightly      # one-time
-cargo install cargo-fuzz              # one-time
+bash scripts/pins.sh install cargo-fuzz  # one-time, from the repo root
 
 cd src-tauri/fuzz
 cargo +nightly fuzz run <target> -- -max_total_time=120

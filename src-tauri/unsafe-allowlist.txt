@@ -44,3 +44,8 @@ src/android_jni.rs
 # per-user DACL so the MCP pipe is not squattable/readable by other local
 # users. Each unsafe block is justified inline with `// SAFETY:`.
 src/mcp/mod.rs
+
+# Linux: ends the process before the C libraries' destructors, which crash an X11
+# thread that `tao` leaves running. `on_exit` and `_exit` have no safe wrapper in
+# the crates we use.
+src/skip_library_teardown.rs

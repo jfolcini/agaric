@@ -995,7 +995,7 @@ jobs:
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-nextest via prebuilt binary
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
@@ -1242,7 +1242,7 @@ jobs:
         # PINNED (#3393): the shard counts above are derived from per-mutant
         # costs measured under 27.1.0, and shards must agree on how the mutant
         # list is divided — a floating version can change either.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-mutants@${{ steps.pins.outputs.cargo_mutants }},cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
@@ -1649,9 +1649,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download every shard's output
@@ -1668,7 +1668,7 @@ jobs:
       - name: Merge the shards into one mutants.out
         id: merge
         # The merge is only as complete as the shards that uploaded, and with
-        # `fail-fast: false` across 21 jobs the realistic failure is a HANDFUL
+        # `fail-fast: false` the realistic failure is a HANDFUL
         # of dead shards, not all of them. The shards that DID run are real
         # signal, so a short merge is published — what must not run on a short
         # set is the FILER'S REWRITE: the missing shards' survivors are simply
@@ -1695,10 +1695,11 @@ jobs:
           # still writes an outcomes.json (carrying that Baseline verdict) and
           # an empty missed.txt. Counting files would therefore read the exact
           # week this gate exists to catch — the `agaric` suite outgrowing
-          # `--timeout`, all 31 of its shards aborting on a Timeout baseline —
+          # `--timeout`, all of its shards aborting on a Timeout baseline —
           # as a FULL merge, and let the filer resolve away every `agaric`
           # survivor (#3364). Usable means what the per-shard zero-coverage
-          # guard means by it: `Baseline` summary == Success.
+          # guard means by it: `Baseline` summary == Success. A shard cut short
+          # after that has tested fewer mutants than its `mutants.json` lists.
           merged=0
           # `parsed` is the subset the concatenation below may read. A shard
           # SIGKILLed by `--kill-after` or cancelled at the job cap can upload a
@@ -1714,7 +1715,13 @@ jobs:
             fi
             parsed+=("$outcome")
             if [ "$summary" = "Success" ]; then
-              merged=$((merged + 1))
+              tested=$(jq '.total_mutants // 0' "$outcome")
+              listed=$(jq length "$(dirname "$outcome")/mutants.json" 2>/dev/null) || listed='?'
+              if [ "$listed" != '?' ] && [ "$tested" -ge "$listed" ]; then
+                merged=$((merged + 1))
+              else
+                echo "::warning::shard '$(dirname "$outcome")' was cut short: it tested $tested of $listed mutants, so it does not count toward the merged total."
+              fi
             else
               echo "::warning::shard '$(dirname "$outcome")' tested nothing (baseline summary=$summary) — it uploaded output but its slice is uncovered, so it does not count toward the merged total."
             fi
@@ -1724,11 +1731,11 @@ jobs:
             echo "expected=$expected"
           } >> "$GITHUB_OUTPUT"
           if [ "$merged" -eq 0 ]; then
-            echo "::error::no shard produced usable results (${#outcomes[@]} of $expected uploaded an outcomes.json, none of them with a successful baseline). Nothing to merge; the filer's \`--require-input\` will red rather than read an empty missed.txt as 'no rust survivors' (#3364)."
+            echo "::error::no shard produced usable results (${#outcomes[@]} of $expected uploaded an outcomes.json, each cut short or without a successful baseline). Nothing to merge; the filer's \`--require-input\` will red rather than read an empty missed.txt as 'no rust survivors' (#3364)."
             exit 1
           fi
           if [ "$merged" -lt "$expected" ]; then
-            echo "::warning::SHORT MERGE: only $merged of $expected mutants shards produced usable results. The missing shards' survivors are absent from this week's missed.txt, so \`file-mutation-survivors\` runs --dry-run: it would otherwise report them as resolved, drop them from the tracking issue's marker block and re-report them as new next week (#3364). The merged artifact below still unions every shard whose output was READABLE, unusable ones included: such a shard contributes an empty missed.txt against its full mutants.json, which is what renders its package as \`0 of N  <-- NOT COVERED\` in the summary. Re-run the failed shards for a full week."
+            echo "::warning::SHORT MERGE: only $merged of $expected mutants shards produced full results. What the others did not test is absent from this week's missed.txt, so \`file-mutation-survivors\` runs --dry-run: it would otherwise report them as resolved, drop them from the tracking issue's marker block and re-report them as new next week (#3364). The merged artifact below still unions every shard whose output was READABLE, unusable ones included: a shard cut short contributes what it tested, and one without a baseline an empty missed.txt, both against their full mutants.json, so the summary shows their package tested below its generated count. Re-run those shards for a full week."
           fi
           mkdir -p mutants.out
           # The four lists are one finding per line, and the shards partition
@@ -1963,9 +1970,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download every group's reports
@@ -2100,9 +2107,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download cargo-mutants survivor list
@@ -2316,45 +2323,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Restore the accumulated fuzz corpus (#4496)
-        # Coverage-guided fuzzing reaches depth only if the corpus ACCUMULATES
-        # across weekly runs; without it every run re-explores the shallow
-        # frontier `-max_total_time` reaches from the committed seeds, and
-        # reports `ok` for doing so. The corpus lives in a 90-day `fuzz-corpus`
-        # artifact, not the Actions cache: under the shared quota's LRU
-        # eviction a weekly entry was gone before the next run (#5853).
-        #
-        # This takes the newest unexpired `fuzz-corpus` artifact from a `main`
-        # run and unions it with the committed seeds. None found (the first
-        # run, or 90 days without an upload) fuzzes from the seeds alone. A
-        # feature-branch dispatch also starts from main's corpus, and uploads
-        # nothing.
-        #
-        # `continue-on-error` so a failed lookup or download still fuzzes from
-        # the seeds. The cmin and upload steps are gated on this step's
-        # `outcome`, so such a run never publishes a seeds-only corpus as the
-        # newest artifact.
-        id: corpus-restore
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          run_id="$(gh api "repos/$GH_REPO/actions/artifacts?name=fuzz-corpus&per_page=100" --jq '
-            [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")]
-            | max_by(.created_at) | .workflow_run.id // empty')"
-          if [ -z "$run_id" ]; then
-            echo "::warning::no fuzz-corpus artifact from main: fuzzing from the committed seeds only. Expected on the first run after #5853; on any later run suspect the upload step."
-          else
-            # Into a scratch dir first: `gh run download` refuses to overwrite a
-            # file, and `corpus/` already holds the committed seeds.
-            gh run download "$run_id" --name fuzz-corpus --dir "$RUNNER_TEMP/fuzz-corpus"
-            cp -R "$RUNNER_TEMP/fuzz-corpus/." src-tauri/fuzz/corpus/
-            echo "corpus restored from run $run_id (warm start)"
-          fi
-          find src-tauri/fuzz/corpus -type f | wc -l | xargs echo "corpus files on disk before fuzzing:"
-
       - name: Prepare apt (free dpkg lock, bound downloads)
         uses: ./.github/actions/prepare-apt
 
@@ -2407,12 +2375,50 @@ jobs:
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-fuzz
-        # From crates.io at an exact version with its own lockfile: taiki-e has
-        # no checksummed manifest for cargo-fuzz and would fall back to an
-        # unverified prebuilt binary.
-        # `+$FUZZ_TOOLCHAIN`: a bare `cargo` here would pull the repo's pinned
+        # RUSTUP_TOOLCHAIN: a bare `cargo` here would pull the repo's pinned
         # toolchain (see the target-list step).
-        run: cargo +"$FUZZ_TOOLCHAIN" install cargo-fuzz --version "$(bash scripts/pins.sh version cargo-fuzz)" --locked
+        run: RUSTUP_TOOLCHAIN="$FUZZ_TOOLCHAIN" bash scripts/pins.sh install cargo-fuzz
+
+      - name: Restore the accumulated fuzz corpus (#4496)
+        # After every install, so that no step that fills a shared cache runs
+        # with a downloaded artifact in the tree.
+        # Coverage-guided fuzzing reaches depth only if the corpus ACCUMULATES
+        # across weekly runs; without it every run re-explores the shallow
+        # frontier `-max_total_time` reaches from the committed seeds, and
+        # reports `ok` for doing so. The corpus lives in a 90-day `fuzz-corpus`
+        # artifact, not the Actions cache: under the shared quota's LRU
+        # eviction a weekly entry was gone before the next run (#5853).
+        #
+        # This takes the newest unexpired `fuzz-corpus` artifact from a `main`
+        # run and unions it with the committed seeds. None found (the first
+        # run, or 90 days without an upload) fuzzes from the seeds alone. A
+        # feature-branch dispatch also starts from main's corpus, and uploads
+        # nothing.
+        #
+        # `continue-on-error` so a failed lookup or download still fuzzes from
+        # the seeds. The cmin and upload steps are gated on this step's
+        # `outcome`, so such a run never publishes a seeds-only corpus as the
+        # newest artifact.
+        id: corpus-restore
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run_id="$(gh api "repos/$GH_REPO/actions/artifacts?name=fuzz-corpus&per_page=100" --jq '
+            [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")]
+            | max_by(.created_at) | .workflow_run.id // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::warning::no fuzz-corpus artifact from main: fuzzing from the committed seeds only. Expected on the first run after #5853; on any later run suspect the upload step."
+          else
+            # Into a scratch dir first: `gh run download` refuses to overwrite a
+            # file, and `corpus/` already holds the committed seeds.
+            gh run download "$run_id" --name fuzz-corpus --dir "$RUNNER_TEMP/fuzz-corpus"
+            cp -R "$RUNNER_TEMP/fuzz-corpus/." src-tauri/fuzz/corpus/
+            echo "corpus restored from run $run_id (warm start)"
+          fi
+          find src-tauri/fuzz/corpus -type f | wc -l | xargs echo "corpus files on disk before fuzzing:"
 
       - name: Fuzz each parser target
         working-directory: src-tauri/fuzz
@@ -2870,9 +2876,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Download per-target fuzz status
@@ -3096,28 +3102,26 @@ jobs:
       - name: Install prek + non-Rust lint tools via prebuilt binaries
         # Mirrors the lint job's first (ungated) tool install: prek runs the
         # whole suite; zizmor/taplo/typos/sqruff/shellcheck/shfmt are invoked by prek hooks.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: prek@${{ steps.pins.outputs.prek }},zizmor@${{ steps.pins.outputs.zizmor }},taplo-cli@${{ steps.pins.outputs.taplo_cli }},typos-cli@${{ steps.pins.outputs.typos_cli }},shellcheck@${{ steps.pins.outputs.shellcheck }},shfmt@${{ steps.pins.outputs.shfmt }}
 
       - name: Install sqruff (sha256-checked)
-        uses: ./.github/actions/install-sqruff
+        run: bash scripts/pins.sh install sqruff
 
       - name: Install cargo plugins via prebuilt binaries
         # cargo-deny/cargo-machete are invoked by prek Rust hooks.
         # No cargo-nextest: no prek hook runs it.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }}
 
-      - name: Install sqlx-cli (custom features, cargo fallback)
+      - name: Install sqlx-cli (custom features, compiled)
         # Same as the lint job: sqlx-cli's feature set isn't in taiki-e's binary
         # list, so compile from source on every run (this lane has no cargo cache).
-        run: |
-          v="$(bash scripts/pins.sh version sqlx-cli)"
-          if ! grep -qx "sqlx-cli-sqlx $v" < <(cargo sqlx --version 2>/dev/null); then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
+        run: bash scripts/pins.sh install sqlx-cli
 
       # sqlx offline cache check of `src-tauri/.sqlx`, the one cache, with
       # `--workspace` on both sides as `just gen-sqlx` writes it. This is the
@@ -3135,15 +3139,8 @@ jobs:
 
       - name: Install lychee (prebuilt binary)
         # The `lychee` prek hook is a `local` hook calling the system binary;
-        # install it the same pinned+checksummed way the lint job does.
-        run: |
-          set -euo pipefail
-          bash scripts/pins.sh fetch lychee linux-x86_64 /tmp/lychee.tar.gz
-          mkdir -p "${HOME}/.local/bin"
-          tar -xzf /tmp/lychee.tar.gz -C /tmp lychee-x86_64-unknown-linux-gnu/lychee
-          install -m 0755 /tmp/lychee-x86_64-unknown-linux-gnu/lychee "${HOME}/.local/bin/lychee"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
-          "${HOME}/.local/bin/lychee" --version
+        # install it the way the lint job does.
+        run: bash scripts/pins.sh install lychee
 
       - name: Restore lychee link-check cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -3217,17 +3214,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Read pins.txt
-        id: pins
-        run: bash scripts/pins.sh github-output
-
       - name: Install Node at the `engines.node` floor
         # The Node floor is checked weekly here, not per PR. The exact floor
-        # of `engines.node` (pins.sh reads its first x.y.z), not a floating 24,
-        # so the lane tests the lowest version we claim to support.
+        # of `engines.node`, not a floating 24, so the lane tests the lowest
+        # version we claim to support. `stale-pins` goes red when the pin and
+        # `engines.node` differ.
         uses: ./.github/actions/setup-node
         with:
-          node-version: ${{ steps.pins.outputs.node_floor }}
+          pin: node-floor
           cache: npm
 
       - name: Install npm dependencies (Node floor)
@@ -3283,9 +3277,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: Compare every pin with its upstream
@@ -3387,7 +3381,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
 
@@ -3452,7 +3446,7 @@ jobs:
 
       - name: Install cargo-nextest
         if: ${{ !cancelled() && runner.os == 'Windows' }}
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
 
@@ -3499,9 +3493,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
 
       - name: File, update or close the single scheduled-failure tracking issue

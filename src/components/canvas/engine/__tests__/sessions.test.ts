@@ -4,7 +4,7 @@
  * to a connector, what deleting a connector leaves, and where a new card finds a free spot.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { fitHeight, SIDES } from '@/components/canvas/engine/geometry'
@@ -108,9 +108,9 @@ describe('toggled', () => {
 })
 
 describe('resized', () => {
-  it('leaves a rect a stored one can be read back from, for every shape, handle and travel', () => {
+  it('leaves a rect a stored one can be read back from, for every shape, handle and travel', async () => {
     const whole = fc.integer({ min: -5000, max: 5000 })
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.record({ x: whole, y: whole, w: fc.integer({ min: 1, max: 2000 }) }),
         fc.integer({ min: 1, max: 2000 }),
@@ -370,7 +370,7 @@ describe('new card spots', () => {
     expect(freeSpot(box(320, 0), 'right', () => true)).toEqual(box(320, 0))
   })
 
-  it('never lands on a card it was given while a spot it tries is free', () => {
+  it('never lands on a card it was given while a spot it tries is free', async () => {
     const spot = fc
       .record({
         x: fc.integer({ min: -100, max: 100 }),
@@ -379,7 +379,7 @@ describe('new card spots', () => {
         h: fc.integer({ min: 1, max: 60 }),
       })
       .map(({ x, y, w, h }) => box(x * 10, y * 10, w * 10, h * 10))
-    fc.assert(
+    await fc.assert(
       fc.property(
         spot,
         fc.constantFrom(...SIDES),

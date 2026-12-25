@@ -8,11 +8,16 @@
  * names a block when typed: import drops those markers, so no block keeps one.
  */
 
+import { Heading } from 'lucide-react'
+
+import type { PickerItem } from '@/editor/SuggestionList'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, commands } from '@/lib/bindings'
+import { blockFirstLineOr } from '@/lib/block-title'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
 import { buildFlatTree } from '@/lib/tree-utils'
+import { shownTitle } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 /** Rust's `char::is_whitespace`, which its `trim` and `split_whitespace` read. */
@@ -52,15 +57,48 @@ export function anchorBlockIn(
   })?.id
 }
 
+/** The headings among `blocks`, the subtree of page `pageId`, whose text holds `text`, in page order. */
+export function headingItems(blocks: BlockRow[], pageId: string, text: string): PickerItem[] {
+  const wanted = normalizeHeadingAnchor(text)
+  return buildFlatTree(blocks, pageId).flatMap((block) => {
+    if (headingText(block.content ?? '') === undefined) return []
+    const label = shownTitle(blockFirstLineOr(block.content))
+    if (!normalizeHeadingAnchor(label).includes(wanted)) return []
+    return [{ id: block.id, label, icon: Heading, isBlock: true }]
+  })
+}
+
+async function pageBlocks(pageId: string): Promise<BlockRow[]> {
+  const spaceId = useSpaceStore.getState().currentSpaceId
+  if (spaceId === null) return []
+  return unwrap(await commands.loadPageSubtree(pageId, requireActiveScope(spaceId))).blocks
+}
+
+/** The `[[Page#` picker's rows: the headings of page `pageId` that hold `text`. */
+async function searchHeadings(pageId: string, text: string): Promise<PickerItem[]> {
+  return headingItems(await pageBlocks(pageId), pageId, text)
+}
+
 /** The block `anchor` names on page `pageId` in the active space; none when the page cannot load. */
 export async function findAnchorBlock(pageId: string, anchor: string): Promise<string | undefined> {
-  const spaceId = useSpaceStore.getState().currentSpaceId
-  if (spaceId === null) return undefined
   try {
-    const { blocks } = unwrap(await commands.loadPageSubtree(pageId, requireActiveScope(spaceId)))
-    return anchorBlockIn(blocks, pageId, anchor)
+    return anchorBlockIn(await pageBlocks(pageId), pageId, anchor)
   } catch (err) {
     logger.warn('anchor-block', 'could not load the page an anchor names', { pageId }, err)
     return undefined
+  }
+}
+
+/** The `[[` picker's anchor lookups for an editor whose own page is `ownPage()`. */
+export function pageAnchors(ownPage: () => string | null) {
+  return {
+    findAnchor: async (pageId: string | undefined, anchor: string) => {
+      const page = pageId ?? ownPage()
+      return page === null ? undefined : findAnchorBlock(page, anchor)
+    },
+    searchHeadings: async (pageId: string | undefined, text: string) => {
+      const page = pageId ?? ownPage()
+      return page === null ? [] : searchHeadings(page, text)
+    },
   }
 }

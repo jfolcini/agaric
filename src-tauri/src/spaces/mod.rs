@@ -49,4 +49,6 @@ mod two_device_move_proptest;
 #[cfg(test)]
 mod two_device_move_tests;
 #[cfg(test)]
+mod undo_in_trash_tests;
+#[cfg(test)]
 mod undo_keeps_moved_block_tests;

@@ -24,6 +24,7 @@ import type { NodeType, Node as PMNode, Schema } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
+import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
 import {
   fenceAfter,
   fenceBefore,
@@ -293,8 +294,13 @@ const SourceBufferBehaviour = Extension.create<SourceBufferOptions>({
           clipboardTextParser: (text, $context) => textLines($context.doc.type.schema, text),
           handlePaste(view, event, slice) {
             const pasted = incoming(view.state.schema, event.clipboardData, slice, pageIds)
+            const { tr, selection } = view.state
+            // A copied reference takes the `((` or `[[` it was pasted after with it.
+            const text = event.clipboardData?.getData('text/plain') ?? ''
+            const start = copiedReference(text) === null ? null : openedBrackets(view.state)
+            if (start !== null) tr.delete(start, selection.from)
             // A paste that would split a ULID token lands beside it.
-            view.dispatch(pasteLines(clampSelectionToTokens(view.state.tr), pasted))
+            view.dispatch(pasteLines(clampSelectionToTokens(tr), pasted))
             return true
           },
           handleDrop(view, event, slice, moved) {

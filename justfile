@@ -278,10 +278,10 @@ pin-sha256 +urls:
       echo "${sum%% *}  $url"
     done
 
-# Move a pin in pins.txt to <version> and recompute its sha256s from the new downloads (a file pin rewrites its own file: `node` .nvmrc, `rust` rust-toolchain.toml, `npm` package.json). Review the diff.
+# Move a pin in pins.txt to <version> and recompute its sha256s from the new downloads (a file pin rewrites its own file: `node` .nvmrc, `rust` rust-toolchain.toml, `npm` package.json). Refuses a version younger than 7 days without --allow-young. Review the diff.
 [group('pins')]
-pin-bump name version:
-    node scripts/pins.mjs bump {{ name }} {{ version }}
+pin-bump name version *flags:
+    node scripts/pins.mjs bump {{ name }} {{ version }} {{ flags }}
 
 # List pins behind their upstream (the weekly scheduled-deep-checks lane runs the same).
 [group('pins')]

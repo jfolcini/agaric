@@ -3,16 +3,13 @@ description: >-
   `actions/setup-node` plus the npm that `package.json` pins. No Node release
   bundles npm 12 yet, so every job that resolves dependencies installs the
   `packageManager` pin on top of Node's own npm. Assumes the repository is
-  already checked out. A job that only runs `node scripts/…` keeps plain
-  `actions/setup-node` with `package-manager-cache: false`.
+  already checked out.
 
 inputs:
-  node-version:
-    description: >-
-      Passed to `actions/setup-node`. Empty, the default, takes the exact pin in
-      `.nvmrc`.
+  pin:
+    description: The pins.txt name of the Node to install, `node` (`.nvmrc`) or `node-floor`.
     required: false
-    default: ''
+    default: node
   cache:
     description: Passed to `actions/setup-node`; empty leaves the cache input unset.
     required: false
@@ -22,18 +19,52 @@ inputs:
     required: false
     default: 'true'
 
+  npm:
+    description: "`false` keeps Node's own npm, for a job that only runs `node scripts/…`."
+    required: false
+    default: 'true'
+
 runs:
   using: composite
   steps:
+    - name: Fetch the pinned Node (sha256-checked)
+      # Into the tool cache, in place of the runner image's copy, where the step
+      # below finds it and downloads nothing.
+      id: node
+      shell: bash
+      env:
+        PIN: ${{ inputs.pin }}
+      run: |
+        set -euo pipefail
+        version="$(bash scripts/pins.sh version "$PIN")"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        platform="$(bash scripts/pins.sh platform)"
+        case "$platform" in *-x86_64) arch=x64 ;; *) arch=arm64 ;; esac
+        cache="$RUNNER_TOOL_CACHE"
+        if [ "$RUNNER_OS" = Windows ]; then cache="$(cygpath -u "$cache")"; fi
+        dir="$cache/node/$version/$arch"
+        tmp="$(mktemp -d)"
+        bash scripts/pins.sh fetch "$PIN" "$platform" "$tmp/node"
+        mkdir "$tmp/out"
+        if [ "$RUNNER_OS" = Windows ]; then
+          7z x -y -o"$(cygpath -w "$tmp/out")" "$(cygpath -w "$tmp/node")" >/dev/null
+        else
+          tar -xf "$tmp/node" -C "$tmp/out"
+        fi
+        rm -rf "$dir"
+        mkdir -p "$(dirname "$dir")"
+        mv "$tmp"/out/node-* "$dir"
+        touch "$dir.complete"
+        rm -rf "$tmp"
+
     - name: Install Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: ${{ inputs.node-version }}
-        # Only without an explicit version: both set makes setup-node warn.
-        node-version-file: ${{ inputs.node-version == '' && '.nvmrc' || '' }}
+        node-version: ${{ steps.node.outputs.version }}
         cache: ${{ inputs.cache }}
         package-manager-cache: ${{ inputs.package-manager-cache }}
 
     - name: Install the pinned npm (package.json packageManager)
+      if: inputs.npm != 'false'
       shell: bash
       run: bash scripts/require-npm.sh --install

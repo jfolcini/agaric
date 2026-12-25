@@ -11,7 +11,7 @@
  *
  * Sub-fix 4: a desktop-only Shift+Click range-select hint is
  * appended to the right of the toolbar, mirroring the
- * HistorySelectionToolbar:63-65 pattern, so the gesture surfaces in
+ * `HistorySelectionToolbar` pattern, so the gesture surfaces in
  * every batch context (history, trash). Hidden on touch
  * via `hidden sm:inline` so we don't show a desktop-only affordance.
  */

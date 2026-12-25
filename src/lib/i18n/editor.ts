@@ -455,6 +455,7 @@ export const editor: Record<string, string> = {
   'suggestion.noResults.blockRef':
     'No results — block references can only point at existing blocks',
   'suggestion.noResults.emoji': 'No emoji match',
+  'suggestion.hint.headings': 'Type # after a page’s name for its headings',
   'suggestion.hint.minChars': 'Type at least 2 characters to search',
   // Translators: announcement for screen readers, spoken as the list updates; {{count}} = number
   // of items in the popup list.

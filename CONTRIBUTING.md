@@ -34,7 +34,7 @@ After bootstrap, every `git commit` runs the fast subset (lint + format + static
 
 > **Claude Code on the web / cloud VMs:** bootstrap runs **automatically**. The repo ships a `SessionStart` hook ([`.claude/hooks/session-start.sh`](.claude/hooks/session-start.sh)) that runs `scripts/setup.sh --install-system-deps` when `CLAUDE_CODE_REMOTE=true`, so a fresh cloud session lands build- and commit-ready with no manual step. That flag — remote-only, never used by local setup — installs the Linux WebKit/GTK development packages the Rust workspace needs to *compile and test*, not merely to run the app. For the fastest startup you can *also* paste `bash scripts/setup.sh --install-system-deps` into your environment's **Setup script** field in the web UI — that runs once and is filesystem-cached across sessions. (The git hooks are wired in the background once the pre-commit-stage tools are installed; until then commits run no hooks. See [`docs/BUILD.md`](docs/BUILD.md#claude-code-on-the-web).)
 
-If you'd rather wire just the git hooks by hand (e.g. you already have the toolchain): `cargo install --locked prek --version "$(bash scripts/pins.sh version prek)" && prek install` (add `-f` to overwrite stale shims); the version is the one CI runs, from `pins.txt`. **If you cannot install prek at all** (e.g. no Rust toolchain): your patch is welcome anyway; CI runs the same gate on the PR.
+If you'd rather wire just the git hooks by hand (e.g. you already have the toolchain): `bash scripts/pins.sh install prek && prek install` (add `-f` to overwrite stale shims); the version is the one CI runs, from `pins.txt`, and its sha256 is checked. **If you cannot install prek at all** (e.g. no Rust toolchain): your patch is welcome anyway; CI runs the same gate on the PR.
 
 ### Working in a `git worktree`
 
@@ -45,8 +45,8 @@ If you'd rather wire just the git hooks by hand (e.g. you already have the toolc
 A [`justfile`](justfile) at the repo root provides short, discoverable aliases for the everyday commands (`just dev`, `just test`, `just check`, `just fmt`, …). It is a thin façade — every recipe shells out to the canonical entry point (`npm` script, `cargo`, `prek`, or a `scripts/*` helper), so `package.json` and `prek.toml` stay the source of truth and the justfile cannot silently drift from them. Nothing in the build, CI, or git hooks depends on it, so you can call the underlying commands directly, with one exception: regenerate the sqlx cache with `just gen-sqlx`, never a bare `cargo sqlx prepare` ([AGENTS.md](AGENTS.md#build-commands)). `scripts/setup.sh` installs `just`.
 
 ```bash
-cargo install --locked just   # one-time install
-just                          # list every recipe (alias for `just --list`)
+bash scripts/pins.sh install just   # one-time install
+just                                # list every recipe (alias for `just --list`)
 ```
 
 ### Editor setup (VS Code)

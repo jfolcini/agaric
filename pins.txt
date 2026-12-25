@@ -1,9 +1,10 @@
 # Every tool, toolchain and download the build fetches from outside the repo,
 # in one place (AGENTS.md § Supply-chain pinning). Workflows, composite
 # actions and the setup scripts read this file through scripts/pins.sh; the
-# lockfiles, Actions SHAs, the Gradle verification file and the file pins
-# (`FILE_PINS` in scripts/pins.mjs: `.nvmrc`, `rust-toolchain.toml`,
-# package.json's `packageManager`) pin the rest.
+# lockfiles, Actions SHAs and the Gradle verification file pin the rest. The
+# versions of node, rust and npm are not here but in `.nvmrc`,
+# `rust-toolchain.toml` and package.json's `packageManager` (`FILE_PINS` in
+# scripts/pins.mjs).
 #
 #   version <name> <version> <upstream>
 #   asset   <name> <platform> <sha256> <url>    `{version}` expands to the version
@@ -16,36 +17,70 @@
 #   github:<repo>[@<tag-prefix>]   newest GitHub release
 #   crate:<name>     newest stable version on crates.io
 #   lock:<crate>     the version of <crate> in src-tauri/Cargo.lock
-#   temurin:<major>  newest Temurin JDK release of that major, in the Adoptium
-#                    API's semver form, which folds a point release's fourth
-#                    field into the build number; setup-java matches that form
+#   ubuntu:<series>/<package>   the version in that series' -updates pocket;
+#                    any difference is stale
 #   android-emulator newest stable-channel emulator build
 #   android-sdk:<pkg>;<major>   newest stable <pkg> release of that major
+#   android-archive:<package>   newest archive of that one SDK package, by the
+#                    API level and revision in its file name (`37.0_r02`)
+#   playwright:<browser>   the browser version of the Playwright package-lock.json
+#                    resolves; any difference is stale
+#   engines:<tool>   the first x.y.z of package.json's engines.<tool>; any
+#                    difference is stale
 #   tauri-bundler:<tool>   the name tauri-bundler's prepare_tools fetches at the
 #                    Tauri CLI tag package-lock.json resolves; any difference
 #                    is stale
 #   docker:<repo>@<tag>    the digest the Docker Hub tag points to
 #   rust-nightly     today's nightly; flagged once the pin is 28 days old
 # Every pin names an upstream (scripts/pins.test.mjs). Left floating on
-# purpose: runner images, apt and brew packages; the Android platform and
-# emulator system image, which follow the app's target and test SDK levels
-# (`platforms;android-<N>`, `api-level`), not a release line; the Gradle
-# files `cargo tauri android init` generates; and the snaps publish-snap.yml's
-# build installs (snapcraft, LXD, the base and the GNOME and Mesa content
-# snaps), which the Snap Store serves by channel, with no digest to pin.
+# purpose: runner images, apt and brew packages; the Gradle files
+# `cargo tauri android init` generates; and the snaps publish-snap.yml's build
+# installs (snapcraft, LXD, the base and the GNOME and Mesa content snaps),
+# which the Snap Store serves by channel, with no digest to pin.
 # Platforms: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64
+# (openjdk-17 is two packages of one version, so its platforms name the package)
 
 # --- Hook and CI tools (taiki-e/install-action in CI, setup-hooks.sh locally) ---
-version taplo-cli     0.10.0   taiki:taplo-cli
-version typos-cli     1.53.0   taiki:typos-cli
-version cargo-deny    0.22.3   taiki:cargo-deny
-version cargo-machete 0.10.1   taiki:cargo-machete
 version cargo-mutants 27.1.0   taiki:cargo-mutants
 version cargo-auditable 0.7.8  taiki:cargo-auditable
+
+version taplo-cli     0.10.0   taiki:taplo-cli
+asset   taplo-cli linux-x86_64   8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-x86_64.gz
+asset   taplo-cli linux-aarch64  033681d01eec8376c3fd38fa3703c79316f5e14bb013d859943b60a07bccdcc3 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-aarch64.gz
+asset   taplo-cli darwin-x86_64  898122cde3a0b1cd1cbc2d52d3624f23338218c91b5ddb71518236a4c2c10ef2 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-darwin-x86_64.gz
+asset   taplo-cli darwin-arm64   713734314c3e71894b9e77513c5349835eefbd52908445a0d73b0c7dc469347d https://github.com/tamasfe/taplo/releases/download/{version}/taplo-darwin-aarch64.gz
+
+version typos-cli     1.53.0   taiki:typos-cli
+asset   typos-cli linux-x86_64   e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-x86_64-unknown-linux-musl.tar.gz
+asset   typos-cli linux-aarch64  836dc050ba38f728ec8ed35ecb6d47d2959a8a6a9f22003c2dac0e08e605f7e6 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-aarch64-unknown-linux-musl.tar.gz
+asset   typos-cli darwin-x86_64  5324d78ad8e0ee0579e515fdfb473c5730b5c76ebbc3da99832f5c48bd08e3b2 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-x86_64-apple-darwin.tar.gz
+asset   typos-cli darwin-arm64   a4877e9ec7062dcd4115a65184c31452dbdc59f06e42c81e13a2230710d92717 https://github.com/crate-ci/typos/releases/download/v{version}/typos-v{version}-aarch64-apple-darwin.tar.gz
+
+version cargo-deny    0.22.3   taiki:cargo-deny
+asset   cargo-deny linux-x86_64   f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c https://github.com/EmbarkStudios/cargo-deny/releases/download/{version}/cargo-deny-{version}-x86_64-unknown-linux-musl.tar.gz
+asset   cargo-deny linux-aarch64  7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d https://github.com/EmbarkStudios/cargo-deny/releases/download/{version}/cargo-deny-{version}-aarch64-unknown-linux-musl.tar.gz
+asset   cargo-deny darwin-arm64   be9bf38764d7b87998a27cd1897e507161bd6ac18fca12609cb292b6853ba4c9 https://github.com/EmbarkStudios/cargo-deny/releases/download/{version}/cargo-deny-{version}-aarch64-apple-darwin.tar.gz
+
+version cargo-machete 0.10.1   taiki:cargo-machete
+asset   cargo-machete linux-x86_64   785d381985140ffa172246d82089adeb7f2eb9c774d961c48f77a4494023afb5 https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-x86_64-unknown-linux-musl.tar.gz
+asset   cargo-machete linux-aarch64  32271da65eee1b52af60aad7ed34c0466d05b58988fbaeadda510bcef5765282 https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-aarch64-unknown-linux-musl.tar.gz
+asset   cargo-machete darwin-x86_64  19c7384d636a27032ff0b4695b67e79b75a366e5c0573b220bd12bc71b59b435 https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-x86_64-apple-darwin.tar.gz
+asset   cargo-machete darwin-arm64   0659860970e26179d730d1a2e99fc6513e41fea122ad5451d7ae43234fc1ebab https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-aarch64-apple-darwin.tar.gz
+
 version just          1.59.0   crate:just
+asset   just linux-x86_64   409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-unknown-linux-musl.tar.gz
+asset   just linux-aarch64  23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-unknown-linux-musl.tar.gz
+asset   just darwin-x86_64  036ead9df9bc31dbae9934ae3b4236ed124d0bafcffd33439460ae084d5c9cb7 https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-apple-darwin.tar.gz
+asset   just darwin-arm64   6574cea774ed4cae12e24b6aa11857de33e80dab4667cf628fd5840df96a2a9d https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-apple-darwin.tar.gz
+
+# No release binaries upstream for every platform: the crate, compiled with the
+# Cargo.lock inside it.
 version sqlx-cli      0.9.1    lock:sqlx
+asset   sqlx-cli any 7e99f14841a9fe8e5650ccda3dd7607f1f22c33af86b17b4872488a2146bcdfe https://static.crates.io/crates/sqlx-cli/sqlx-cli-{version}.crate
 version tauri-driver  2.2.0    crate:tauri-driver
+asset   tauri-driver any e30cb8c0fed79ad2b125538070ab988296d72dfb67db7acfb2c53a020b26ad31 https://static.crates.io/crates/tauri-driver/tauri-driver-{version}.crate
 version cargo-fuzz    0.13.2   crate:cargo-fuzz
+asset   cargo-fuzz any 5acfd01930e49823e58c30dd8012d3338a620377d7c7d4cc140ca4b2169400e2 https://static.crates.io/crates/cargo-fuzz/cargo-fuzz-{version}.crate
 
 version prek          0.6.1    taiki:prek
 asset   prek linux-x86_64   438cfd5f6d9eb0e9159c62132e45bd988d352858ee60a0dc2d5edb47729d512e https://github.com/j178/prek/releases/download/v{version}/prek-x86_64-unknown-linux-musl.tar.gz
@@ -59,11 +94,11 @@ asset   zizmor linux-aarch64  aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa08
 asset   zizmor darwin-x86_64  8b609d38243c6dd6ddd29bf93d02d886eb507383fe4735b1cde73e66e4de4f29 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-x86_64-apple-darwin.tar.gz
 asset   zizmor darwin-arm64   68516d45723aac36e9c87c47d56e8418009fcb919c6ceb44514d85b9d0c1c011 https://github.com/zizmorcore/zizmor/releases/download/v{version}/zizmor-aarch64-apple-darwin.tar.gz
 
-version cargo-nextest 0.9.152  taiki:cargo-nextest
-asset   cargo-nextest linux-x86_64   d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-gnu.tar.gz
-asset   cargo-nextest linux-aarch64  ca1f81a5b86533eb45ab97e0064aa88e925e53aab9a698ca6331a7cad1f85f07 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-aarch64-unknown-linux-gnu.tar.gz
-asset   cargo-nextest darwin-x86_64  2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
-asset   cargo-nextest darwin-arm64   2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
+version cargo-nextest 0.9.154  taiki:cargo-nextest
+asset   cargo-nextest linux-x86_64   4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-gnu.tar.gz
+asset   cargo-nextest linux-aarch64  991bd6d0abb41769429936b95e3ae3f925e61a6098cc205d73aca3b1bffabe80 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-aarch64-unknown-linux-gnu.tar.gz
+asset   cargo-nextest darwin-x86_64  0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
+asset   cargo-nextest darwin-arm64   0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
 
 version shellcheck    0.12.0   taiki:shellcheck
 asset   shellcheck linux-x86_64   28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.x86_64.tar.xz
@@ -79,6 +114,8 @@ asset   shfmt darwin-arm64   f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519a
 
 version sqruff        0.44.0   github:quarylabs/sqruff@v
 asset   sqruff linux-x86_64  3d0dd223770e99fb17199c16327bdf15bf238261a001815aa172f140817d7e9a https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-x86_64-musl.tar.gz
+asset   sqruff linux-aarch64 51f7be35efb9585aafd9240323792bedef7e5bd3dd48bcc686c7b7b60be4cc32 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-aarch64-musl.tar.gz
+asset   sqruff darwin-x86_64 ebc6c05781c2144cf581549ee9288138401a9df94162117d0d96554c23dbc7a7 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-x86_64.tar.gz
 asset   sqruff darwin-arm64  a4246a192080b9d9d6ef3a747fce3cba4daed42da3c80a097670cd4ed4c4fa41 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-aarch64.tar.gz
 
 version lychee        0.24.2   github:lycheeverse/lychee@lychee-v
@@ -86,13 +123,6 @@ asset   lychee linux-x86_64   1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af97304
 asset   lychee linux-aarch64  91a7bd65685da41b90ccb9bc867a3d649a7818042dae04ff405e55a25bddee4c https://github.com/lycheeverse/lychee/releases/download/lychee-v{version}/lychee-aarch64-unknown-linux-gnu.tar.gz
 asset   lychee darwin-x86_64  887503a9cff667d322b8d0892b40bf49976eb9507af8483220a3706cdad55978 https://github.com/lycheeverse/lychee/releases/download/lychee-v{version}/lychee-x86_64-apple-darwin.tar.gz
 asset   lychee darwin-arm64   c9d3740ea2d891854d37116c9fba840f37b6e7c89d330e7db84ac333631c4977 https://github.com/lycheeverse/lychee/releases/download/lychee-v{version}/lychee-aarch64-apple-darwin.tar.gz
-
-asset   taplo-cli linux-x86_64   8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-x86_64.gz
-asset   taplo-cli linux-aarch64  033681d01eec8376c3fd38fa3703c79316f5e14bb013d859943b60a07bccdcc3 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-aarch64.gz
-
-version cargo-binstall 1.29.0  github:cargo-bins/cargo-binstall@v
-asset   cargo-binstall linux-x86_64   c8e8f2b51819b8b58603d38419898a610b9e571182a3344afe5e728004c62609 https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-x86_64-unknown-linux-musl.tgz
-asset   cargo-binstall linux-aarch64  0c68315ba8b896fdcade22d1b570466a5c0f042bf16f7ca7f45a1cec6b47157f https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-aarch64-unknown-linux-musl.tgz
 
 version nvm           0.42.0   github:nvm-sh/nvm@v
 asset   nvm any  8c0bc6548cde57706635d080161aeb5c7bf90052a62f25f70e5a126a984d4280 https://raw.githubusercontent.com/nvm-sh/nvm/v{version}/nvm.sh
@@ -130,9 +160,50 @@ asset   type2-runtime linux-x86_64  2fca8b443c92510f1483a883f60061ad09b46b978b26
 # The image scripts/in-jammy.sh builds the Linux bundles in, for its glibc.
 version ubuntu-jammy  sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f docker:library/ubuntu@22.04
 
-# --- Toolchains whose installers take no hash (exact version is the pin) ---
-version temurin       17.0.21+100000002   temurin:17
-version android-emulator 16970787 android-emulator
-version android-ndk   27.3.13750724 android-sdk:ndk;27
-version android-build-tools 36.1.0 android-sdk:build-tools;36
+# --- Java, to build and sign for Android ---
+# Launchpad keeps every version; the Ubuntu mirrors drop superseded ones.
+version openjdk-17    17.0.21.1+2-1~24.04.1  ubuntu:noble/openjdk-17-jdk-headless
+asset   openjdk-17 linux-x86_64-jre  e7c01b78a2cbbafbb2f7ca9e03b85b4553db2c090ccb3175d8aff00ea47a2d63 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jre-headless_{version}_amd64.deb
+asset   openjdk-17 linux-x86_64-jdk  288c75d61943a1d7284868fae125118aa4b25c31294f090e209f4b0c614f2719 https://launchpad.net/ubuntu/+archive/primary/+files/openjdk-17-jdk-headless_{version}_amd64.deb
+
+# --- Toolchains ---
+# The versions of rust, node and npm are in the files their own tools read.
+# rust's asset is the channel manifest, which has the sha256 of every component:
+# rustup installs, then `pins.sh verify-rust` compares what it installed from.
+asset   rust any  5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273 https://static.rust-lang.org/dist/channel-rust-{version}.toml
 version rust-nightly  2026-12-09  rust-nightly
+asset   rust-nightly any  cbe888c568b4c1863398a39cfafa8ea5df94e8fe4263dde3169bbc02f2bdc8fd https://static.rust-lang.org/dist/{version}/channel-rust-nightly.toml
+
+asset   node linux-x86_64    e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17 https://nodejs.org/dist/v{version}/node-v{version}-linux-x64.tar.xz
+asset   node linux-aarch64   1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31 https://nodejs.org/dist/v{version}/node-v{version}-linux-arm64.tar.xz
+asset   node darwin-x86_64   9f749d88dc6e897408052afabe47634f9543b3f79a1e019324cbc8adba4c4862 https://nodejs.org/dist/v{version}/node-v{version}-darwin-x64.tar.xz
+asset   node darwin-arm64    b44dda7ea8b483f634fc68905757ce3f75f20a52467d748a12dfc364eb605960 https://nodejs.org/dist/v{version}/node-v{version}-darwin-arm64.tar.xz
+asset   node windows-x86_64  97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc https://nodejs.org/dist/v{version}/node-v{version}-win-x64.zip
+# The oldest Node package.json's `engines` allows, for the weekly test on it.
+version node-floor 22.23.4 engines:node
+asset   node-floor linux-x86_64  1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce https://nodejs.org/dist/v{version}/node-v{version}-linux-x64.tar.xz
+asset   npm any  fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897 https://registry.npmjs.org/npm/-/npm-{version}.tgz
+
+# Unpacked by scripts/install-android-sdk.sh. Google names the NDK's and the
+# build-tools' files after another form of the version: change it before a bump.
+version android-platform     37.0_r02       android-archive:platforms;android-37.0
+asset   android-platform linux-x86_64      840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d https://dl.google.com/android/repository/platform-{version}.zip
+version android-build-tools  36.1.0         android-sdk:build-tools;36
+asset   android-build-tools linux-x86_64   a7b5889e4a79fcf3b0976bef40d401f4240fb1eed891d9d91169da1111e11d78 https://dl.google.com/android/repository/build-tools_r36.1_linux.zip
+version android-ndk          27.3.13750724  android-sdk:ndk;27
+asset   android-ndk linux-x86_64           601246087a682d1944e1e16dd85bc6e49560fe8b6d61255be2829178c8ed15d9 https://dl.google.com/android/repository/android-ndk-r27d-linux.zip
+version android-emulator     16970787       android-emulator
+asset   android-emulator linux-x86_64      a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26 https://dl.google.com/android/repository/emulator-linux_x64-{version}.zip
+version android-system-image 34_r04         android-archive:system-images;android-34;default;x86_64
+asset   android-system-image linux-x86_64  b57f6386af25b0fe5488e77196b43c03778c6760e6f4311611d090391b9cb2b3 https://dl.google.com/android/repository/sys-img/android/x86_64-{version}.zip
+
+# The browsers of the Playwright in package-lock.json (scripts/install-chromium.sh):
+# a Playwright bump that moves them needs both bumped in the same commit.
+version chromium                161.0.8219.4 playwright:chromium
+asset   chromium linux-x86_64                 bab3d35844e4db61a3393fef2347fb6c8f41d2e8a5eaafb2aa87e4696684d859 https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-linux64.zip
+asset   chromium darwin-arm64                 8a19ebf4f00a0c1a45565d5bdba8d256dcdca26c1abc467515b01e0ad95a85bf https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-mac-arm64.zip
+asset   chromium darwin-x86_64                4409170ff479014c6404d35de9bb9cee90406d3b3454dfadb5a367981fc27c5b https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-x64/chrome-mac-x64.zip
+version chromium-headless-shell 161.0.8219.4 playwright:chromium-headless-shell
+asset   chromium-headless-shell linux-x86_64  5a72bbd73f9031eaca95a604d8e0c2a88286bf35109f2036928ca28c0152a430 https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chrome-headless-shell-linux64.zip
+asset   chromium-headless-shell darwin-arm64  e83e1a940a6cda44cdc72a07c85da0452997723018761cf560de28cb7d3535c7 https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-arm64/chrome-headless-shell-mac-arm64.zip
+asset   chromium-headless-shell darwin-x86_64 92462e2436870bcefffb92ddcfc02d3f6132cd121761d48aa97819ba984b321a https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-x64/chrome-headless-shell-mac-x64.zip

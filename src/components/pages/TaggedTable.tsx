@@ -16,11 +16,7 @@ import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
-import {
-  TAGGED_ITEMS_KEY,
-  useRowPageTitles,
-  useTaggedRows,
-} from '@/components/pages/use-tagged-rows'
+import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
 import { SortPartialNotice } from '@/components/query/QueryResult'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import { namedColumn } from '@/components/query/use-query-table-columns'
@@ -134,8 +130,8 @@ export function TaggedTable({
     ],
     [keys, t],
   )
-  const pageTitles = useRowPageTitles(query.rows)
   const untitled = t('common.untitled')
+  const { pageTitles } = query
   const { handleBlockClick } = useBlockNavigation({
     onNavigateToPage,
     pageTitles,

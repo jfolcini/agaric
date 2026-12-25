@@ -7,6 +7,7 @@ import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
+import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { ReactRenderer } from '@tiptap/react'
 import { createRef } from 'react'
 import { toast } from 'sonner'
@@ -2044,6 +2045,183 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(docTexts(editor)).toEqual(['first', '\\[x\\] means unknown!'])
     expect(backendText(ids[1] as string)).toBe('\\[x\\] means unknown!')
     expect(container.querySelector('[data-testid="task-marker"]')).toBeNull()
+  })
+
+  describe('a marker held as text stays text when undone or moved (#7846)', () => {
+    /** The page `texts` in page mode, block 1 of it under test, and what a step on it needs. */
+    async function open(texts: string[]) {
+      const { pageId, ids } = seedPage(texts)
+      const { container, handle } = renderPageMode(pageId)
+      const editor = await editorIn(container)
+      const id = ids[1] as string
+      return {
+        editor,
+        id,
+        before: { shown: docTexts(editor), stored: backendPage(pageId), block: held(id) },
+        now: () => ({ shown: docTexts(editor), stored: backendPage(pageId), block: held(id) }),
+        save: () =>
+          act(async () => {
+            await handle.current?.flush()
+          }),
+        undo: () => act(() => void editor.commands.undo()),
+        redo: () => act(() => void editor.commands.redo()),
+        /** Delete the blocks from index `from` up to `to`, whole, as an undo step of its own. */
+        remove: (from: number, to: number) =>
+          act(() => {
+            const { tr } = editor.state
+            editor.view.dispatch(
+              closeHistory(tr).delete(at(editor, from, 0) - 2, at(editor, to, 0) - 2),
+            )
+          }),
+      }
+    }
+
+    /** Block `id`'s task state and properties in the backend. */
+    function held(id: string) {
+      return [backendState(id), dispatch('get_properties', { blockId: id })]
+    }
+
+    it.each(['[x] means unknown', '[ ] is a box', 'key:: value', 'a #name'])(
+      'the deleted block `%s` comes back as it was, before and after a save, and again after a redo',
+      async (text) => {
+        const { editor, before, now, save, undo, redo, remove } = await open([
+          'first',
+          text,
+          'last',
+        ])
+
+        remove(1, 2)
+        undo()
+        await save()
+        expect(now()).toEqual(before)
+
+        redo()
+        await save()
+        expect(docTexts(editor)).toHaveLength(2)
+        undo()
+        await save()
+        expect(now()).toEqual(before)
+
+        redo()
+        await save()
+        undo()
+        await save()
+        expect(now()).toEqual(before)
+      },
+    )
+
+    it('several blocks deleted at once come back as they were, a real task still one', async () => {
+      const { editor, id, save, undo, remove } = await open(['[ ] a box', 'buy milk', '[x] b', 'c'])
+      dispatch('set_todo_state', { blockId: id, state: 'DOING' })
+      const shown = docTexts(editor)
+
+      remove(0, 3)
+      await save()
+      undo()
+      await save()
+
+      expect(docTexts(editor)).toEqual(shown)
+      expect(backendState(id)).toBe('DOING')
+      expect(backendText(id)).toBe('buy milk')
+    })
+
+    it('a marker deleted from its block comes back as text, also past text typed since', async () => {
+      const { editor, id, before, now, save, undo } = await open(['first', '[x] means unknown'])
+      act(() => {
+        editor.view.dispatch(editor.state.tr.delete(at(editor, 1, 0), at(editor, 1, 4)))
+      })
+      caretTo(editor, 0)
+      await save()
+      expect(backendText(id)).toBe('means unknown')
+
+      typeAt(editor, 1, 13, '!')
+      undo()
+      expect(docTexts(editor)).toEqual(['first', 'means unknown'])
+      undo()
+      caretTo(editor, 0)
+      await save()
+
+      expect(now().shown).toEqual(before.shown)
+      expect(now().block).toEqual(before.block)
+    })
+
+    it.each([
+      ['before', false],
+      ['after', true],
+    ])('a block cut and pasted elsewhere %s a save keeps its text', async (_, saved) => {
+      const { editor, id, before, now, save, remove } = await open(['first', '[x] means', 'last'])
+      const cut = editor.state.doc.slice(at(editor, 1, 0) - 2, at(editor, 2, 0) - 2)
+      const { dom } = editor.view.serializeForClipboard(cut)
+
+      remove(1, 2)
+      if (saved) await save()
+      act(() => {
+        editor.commands.setTextSelection(at(editor, 1, 4))
+        editor.view.pasteHTML(dom.innerHTML)
+      })
+      await save()
+
+      expect(blockIdOf(editor.state.doc.child(2))).toBe(id)
+      expect(now().shown).toEqual(['first', 'last', before.shown[1]])
+      expect(now().block).toEqual(before.block)
+    })
+
+    it('a marker typed but not yet the task becomes it when its deleted block comes back', async () => {
+      const { editor, id, save, undo, remove } = await open(['first', 'buy milk', 'last'])
+      act(() => {
+        editor.view.focus()
+      })
+      typeAt(editor, 1, 0, '[ ] ')
+      await act(async () => {
+        await flushActiveDraft()
+      })
+      expect(backendState(id)).toBeNull()
+
+      remove(1, 2)
+      await save()
+      undo()
+      caretTo(editor, 0)
+      await save()
+
+      expect(backendState(id)).toBe('TODO')
+      expect(docTexts(editor)).toEqual(['first', 'buy milk', 'last'])
+    })
+
+    it('a typed marker undone, left and redone becomes the task', async () => {
+      const { editor, id, save, undo, redo } = await open(['first', 'buy milk'])
+      typeAt(editor, 1, 0, '[ ] ')
+      undo()
+      caretTo(editor, 0)
+      await save()
+      expect(docTexts(editor)).toEqual(['first', 'buy milk'])
+      expect(backendState(id)).toBeNull()
+
+      redo()
+      caretTo(editor, 0)
+      await save()
+
+      expect(backendState(id)).toBe('TODO')
+      expect(docTexts(editor)).toEqual(['first', 'buy milk'])
+    })
+
+    it('a marker typed as the undo history drops its oldest steps becomes the task', async () => {
+      const { editor, id, save } = await open(['first', 'buy milk'])
+      const step = (index: number, text: string) => {
+        const { tr } = editor.state
+        act(() => editor.view.dispatch(closeHistory(tr).insertText(text, at(editor, index, 0))))
+      }
+      // Until the next step is the one that drops them.
+      const probe = () =>
+        undoDepth(editor.state.apply(closeHistory(editor.state.tr).insertText('x', 2)))
+      while (probe() > undoDepth(editor.state)) step(0, 'x')
+
+      step(1, '[ ] ')
+      caretTo(editor, 0)
+      await save()
+
+      expect(backendState(id)).toBe('TODO')
+      expect(backendText(id)).toBe('buy milk')
+    })
   })
 
   it('a typed `- [x] ` gives DONE, and `TODO` stays a word, as in block mode', async () => {

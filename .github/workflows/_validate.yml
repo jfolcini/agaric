@@ -167,9 +167,9 @@ jobs:
         # The classifier picks a UI change's e2e specs with node
         # (`e2e-related.sh --pr-tier`); on a node that cannot run those scripts
         # it would run both e2e lanes whole on every PR, and say so only in its log.
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/setup-node
         with:
-          node-version-file: .nvmrc
+          npm: false
           package-manager-cache: false
       - id: classify
         shell: bash
@@ -511,6 +511,11 @@ jobs:
           rust: ${{ needs.detect-changes.outputs.backend }}
           rust-shared-key: rust-lint
 
+      - name: Every crate version new in a Cargo.lock is at least 7 days old
+        # HEAD is GitHub's merge of the pull request, so HEAD^1 is `main`.
+        if: github.event_name == 'pull_request' && needs.detect-changes.outputs.backend == 'true'
+        run: node scripts/pins.mjs crates HEAD^1
+
       - name: Script unit tests (node:test)
         # Lives in `lint`, not `vitest` (#4544). `lint` is gated on
         # `docs_only != 'true'`, needs no frontend build to run a node:test
@@ -627,13 +632,13 @@ jobs:
       # cargo (sqruff/typos/taplo run standalone binaries), and all must run on
       # every non-docs PR — so they are installed regardless of the backend flag.
       - name: Install prek + non-Rust lint tools via prebuilt binaries
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: prek@${{ steps.pins.outputs.prek }},zizmor@${{ steps.pins.outputs.zizmor }},taplo-cli@${{ steps.pins.outputs.taplo_cli }},typos-cli@${{ steps.pins.outputs.typos_cli }},shellcheck@${{ steps.pins.outputs.shellcheck }},shfmt@${{ steps.pins.outputs.shfmt }}
 
       - name: Install sqruff (sha256-checked)
-        uses: ./.github/actions/install-sqruff
+        run: bash scripts/pins.sh install sqruff
 
       # ci/path-conditional-jobs: the cargo-* plugins are invoked only by the
       # Rust prek hooks (cargo-deny/cargo-machete) + the cargo deny steps below,
@@ -649,12 +654,12 @@ jobs:
         # tag bump or a tool-version pin change. cargo-nextest lives on
         # the cargo-tests job (the only consumer); this job needs the
         # lint set.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }}
 
-      - name: Install sqlx-cli (custom features, cargo fallback)
+      - name: Install sqlx-cli (custom features, compiled)
         # ci/path-conditional-jobs: sqlx-cli compiles from source and is used
         # only by the sqlx offline-cache-check steps below, so it is gated on
         # backend == 'true' — a backend-less PR skips those checks.
@@ -662,10 +667,8 @@ jobs:
         # sqlx-cli with the right features set isn't covered by
         # taiki-e/install-action's binary list — has to compile from source.
         # Cached across runs via Swatinem/rust-cache's cache-bin: 'true';
-        # only recompiles when Cargo.lock invalidates that cache.
-        run: |
-          v="$(bash scripts/pins.sh version sqlx-cli)"
-          if ! grep -qx "sqlx-cli-sqlx $v" < <(cargo sqlx --version 2>/dev/null); then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
+        # only recompiles when Cargo.lock invalidates that cache or the pin moves.
+        run: bash scripts/pins.sh install sqlx-cli
 
       - name: Install lychee (prebuilt binary)
         # The `lychee` pre-commit hook (prek.toml `[[repos.hooks]] id = "lychee"`)
@@ -674,17 +677,8 @@ jobs:
         # normal dev box (see commit bd3dc79c for the failure modes).
         # That means CI must put a `lychee` binary on PATH explicitly —
         # `taiki-e/install-action` doesn't manifest lychee, so we pull the
-        # official prebuilt release directly. Fast (~1s) and avoids the
-        # slow `cargo install` compile.
-        run: |
-          set -euo pipefail
-          # Checked against pins.txt before anything is extracted.
-          bash scripts/pins.sh fetch lychee linux-x86_64 /tmp/lychee.tar.gz
-          mkdir -p "${HOME}/.local/bin"
-          tar -xzf /tmp/lychee.tar.gz -C /tmp lychee-x86_64-unknown-linux-gnu/lychee
-          install -m 0755 /tmp/lychee-x86_64-unknown-linux-gnu/lychee "${HOME}/.local/bin/lychee"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
-          "${HOME}/.local/bin/lychee" --version >/dev/null
+        # official prebuilt release directly, checked against pins.txt.
+        run: bash scripts/pins.sh install lychee
 
       - name: Restore lychee link-check cache
         # Persist the lychee URL cache across runs so we don't re-hit the
@@ -1008,7 +1002,7 @@ jobs:
         # Only the tools the reduced doc-hook set needs — no cargo-deny /
         # sqruff / zizmor / taplo (those gate code, which a docs-only diff
         # does not touch).
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: prek@${{ steps.pins.outputs.prek }},typos-cli@${{ steps.pins.outputs.typos_cli }}
@@ -1016,15 +1010,7 @@ jobs:
       - name: Install lychee (prebuilt binary)
         # The `lychee` prek hook is a `local` hook calling the system
         # binary; install it the same way the full `lint` job does.
-        run: |
-          set -euo pipefail
-          # Checked against pins.txt before anything is extracted.
-          bash scripts/pins.sh fetch lychee linux-x86_64 /tmp/lychee.tar.gz
-          mkdir -p "${HOME}/.local/bin"
-          tar -xzf /tmp/lychee.tar.gz -C /tmp lychee-x86_64-unknown-linux-gnu/lychee
-          install -m 0755 /tmp/lychee-x86_64-unknown-linux-gnu/lychee "${HOME}/.local/bin/lychee"
-          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
-          "${HOME}/.local/bin/lychee" --version >/dev/null
+        run: bash scripts/pins.sh install lychee
 
       - name: Restore lychee link-check cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1666,7 +1652,7 @@ jobs:
         # don't have to swap runners. Output is lcov (industry standard,
         # consumable by Codecov / coveralls / VSCode coverage gutters) plus
         # a JSON summary the step below renders as a markdown table.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }},cargo-llvm-cov
@@ -1794,7 +1780,7 @@ jobs:
       - name: Install cargo-nextest via prebuilt binary
         # nextest is the test runner for the UDS smoke test below. Prebuilt
         # binary via taiki-e/install-action keeps cold-cache cost tiny.
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}

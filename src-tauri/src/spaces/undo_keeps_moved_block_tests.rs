@@ -11,7 +11,7 @@ const SPACE: [&str; 1] = [SPACE_PERSONAL_ULID];
 
 impl Device {
     /// Drag `block` under `parent`, after the blocks it holds.
-    async fn move_under(&self, block: &BlockId, parent: &BlockId) {
+    pub(super) async fn move_under(&self, block: &BlockId, parent: &BlockId) {
         crate::commands::move_block_inner(
             &self.pool,
             self.id,
@@ -26,7 +26,7 @@ impl Device {
     }
 
     /// This device's create of `block`.
-    async fn create_of(&self, block: &BlockId) -> OpRef {
+    pub(super) async fn create_of(&self, block: &BlockId) -> OpRef {
         self.op_on(block, "create_block").await
     }
 
@@ -103,7 +103,7 @@ impl Device {
     }
 
     /// Delete `block` by hand. Returns the time the Trash has it under.
-    async fn delete(&self, block: &BlockId) -> i64 {
+    pub(super) async fn delete(&self, block: &BlockId) -> i64 {
         let deleted =
             crate::commands::delete_block_inner(&self.pool, self.id, &self.mat, block.clone())
                 .await
@@ -141,7 +141,7 @@ impl Device {
         }
     }
 
-    async fn trashed(&self, block: &BlockId) -> bool {
+    pub(super) async fn trashed(&self, block: &BlockId) -> bool {
         sqlx::query_scalar("SELECT deleted_at IS NOT NULL FROM blocks WHERE id = ?")
             .bind(block.as_str())
             .fetch_one(&self.pool)

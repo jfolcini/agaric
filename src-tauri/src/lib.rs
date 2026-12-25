@@ -24,6 +24,8 @@ mod android_jni;
 #[cfg(target_os = "linux")]
 pub mod appimage_integration;
 #[cfg(target_os = "linux")]
+mod skip_library_teardown;
+#[cfg(target_os = "linux")]
 mod snap_single_instance;
 // The ONE seam that resolves the app-data directory ("the vault"),
 // honouring `AGARIC_DATA_DIR` and refusing to fall back to the real vault under
@@ -3552,6 +3554,9 @@ fn build_invoke_handler<R: tauri::Runtime>(
 pub fn run() {
     use db::WritePool;
     use tauri_specta::Builder;
+
+    #[cfg(target_os = "linux")]
+    skip_library_teardown::skip_library_teardown();
 
     // In a snap, before anything opens a window, the database or a
     // socket: become the one instance or hand this launch to it and exit.

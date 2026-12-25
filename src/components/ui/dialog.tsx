@@ -5,6 +5,7 @@ import { CloseButtonIcon, closeButtonClassName } from '@/components/ui/close-but
 import {
   DIALOG_BODY_VIEWPORT_CLASS,
   DIALOG_CONTENT_BASE,
+  keepFocusFromBehind,
   keepOpenOnToast,
   OVERLAY_SCRIM_CLASS,
 } from '@/components/ui/dialog-shared'
@@ -54,6 +55,7 @@ const DialogContent = ({
       ref={ref}
       data-slot="dialog-content"
       className={cn(DIALOG_CONTENT_BASE, className)}
+      onBlur={keepFocusFromBehind}
       onInteractOutside={(event) => {
         keepOpenOnToast(event)
         onInteractOutside?.(event)

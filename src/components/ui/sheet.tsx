@@ -7,6 +7,7 @@ import { createContext, use, useEffect, useState, useSyncExternalStore } from 'r
 import { CloseButtonIcon, closeButtonClassName } from '@/components/ui/close-button'
 import {
   DIALOG_BODY_VIEWPORT_CLASS,
+  keepFocusFromBehind,
   keepOpenOnToast,
   OVERLAY_SCRIM_CLASS,
 } from '@/components/ui/dialog-shared'
@@ -149,6 +150,7 @@ const SheetContent = ({
           'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
         className,
       )}
+      onBlur={keepFocusFromBehind}
       onInteractOutside={(event) => {
         keepOpenOnToast(event)
         onInteractOutside?.(event)

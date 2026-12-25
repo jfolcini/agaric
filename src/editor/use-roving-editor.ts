@@ -67,6 +67,7 @@ import { MermaidCodeBlockView } from '@/editor/extensions/MermaidCodeBlockView'
 import { PropertyPicker, propertyPickerPluginKey } from '@/editor/extensions/property-picker'
 import { QueryHint } from '@/editor/extensions/query-hint'
 import { QueryPicker, queryPickerPluginKey } from '@/editor/extensions/query-picker'
+import { RefPaste } from '@/editor/extensions/ref-paste'
 import { SlashCommand, slashCommandPluginKey } from '@/editor/extensions/slash-command'
 import { TagRef } from '@/editor/extensions/tag-ref'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
@@ -542,6 +543,8 @@ export interface ContentExtensionOptions {
   searchBlockRefs: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /** The block a typed `[[Page#anchor]]` names (#6033); none drops the anchor. */
   findAnchor?: BlockLinkPickerOptions['findAnchor']
+  /** The headings `[[Page#` lists; none lists the pages alone. */
+  searchHeadings?: BlockLinkPickerOptions['searchHeadings']
   /** `- ` and `1. ` start a list, on which block mode's list-style and checkbox rules build. */
   listInputRules: boolean
   /** The footnote numbering of the page; by default read from page mode's document (#6033). */
@@ -641,8 +644,10 @@ export function contentExtensions(o: ContentExtensionOptions) {
       items: o.searchPages,
       onCreate: o.onCreatePage,
       findAnchor: o.findAnchor,
+      searchHeadings: o.searchHeadings,
     }),
     BlockRefPicker.configure({ items: o.searchBlockRefs }),
+    RefPaste,
   ]
   return { text, lists, blocks, inline, chips }
 }
@@ -713,6 +718,8 @@ export interface RovingEditorOptions {
   searchBlockRefs?: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /** The block a typed `[[Page#anchor]]` names (#6033); none drops the anchor. */
   findAnchor?: BlockLinkPickerOptions['findAnchor']
+  /** The headings `[[Page#` lists; none lists the pages alone. */
+  searchHeadings?: BlockLinkPickerOptions['searchHeadings']
   /** Whether a linked block is active or deleted; a deleted `[[link]]` is broken. */
   resolveBlockStatus?: ((id: string) => 'active' | 'deleted') | undefined
   /** Whether a tag is active or deleted; a deleted tag is broken. */
@@ -887,6 +894,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   const onListStyleRef = useRef(onListStyle)
   const searchBlockRefsRef = useRef(options.searchBlockRefs ?? noBlockRefs)
   const findAnchorRef = useRef(options.findAnchor)
+  const searchHeadingsRef = useRef(options.searchHeadings)
   const searchTagsRef = useRef(searchTags)
   const searchPagesRef = useRef(searchPages)
   const searchSlashCommandsRef = useRef(searchSlashCommands)
@@ -911,6 +919,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     onListStyleRef.current = onListStyle
     searchBlockRefsRef.current = options.searchBlockRefs ?? noBlockRefs
     findAnchorRef.current = options.findAnchor
+    searchHeadingsRef.current = options.searchHeadings
     searchTagsRef.current = searchTags
     searchPagesRef.current = searchPages
     searchSlashCommandsRef.current = searchSlashCommands
@@ -951,6 +960,8 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       searchBlockRefs: (query: string) => searchBlockRefsRef.current(query),
       findAnchor: (pageId: string | undefined, anchor: string) =>
         findAnchorRef.current?.(pageId, anchor) ?? Promise.resolve(undefined),
+      searchHeadings: (pageId: string | undefined, text: string) =>
+        searchHeadingsRef.current?.(pageId, text) ?? Promise.resolve([]),
       listInputRules,
       footnotes: () => footnotesRef.current?.() ?? NO_FOOTNOTES,
     })

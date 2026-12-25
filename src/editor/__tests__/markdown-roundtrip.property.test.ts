@@ -20,7 +20,7 @@
  * `- - [ ]` shape.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -676,8 +676,8 @@ const CONVERGENCE_SEEDS: readonly DocNode[] = [
 // -- Properties ---------------------------------------------------------------
 
 describe('property: serialize→parse→serialize is a strict fixpoint', () => {
-  it('the first serialize of any generated doc is byte-identical after a reparse', () => {
-    fc.assert(
+  it('the first serialize of any generated doc is byte-identical after a reparse', async () => {
+    await fc.assert(
       fc.property(
         arbDoc.filter((d) => !hasGreedyAdjacency(d)),
         (d) => {
@@ -698,8 +698,8 @@ describe('property: one parse pass reaches the canonical fixed point', () => {
   // Docs WITH greedy same-type adjacency are allowed here: the sibling merge
   // may rewrite the string once (absorbed table row escaping, ordered renumbering),
   // after which serialize∘parse must be byte-stable forever.
-  it('serialize(parse(·)) converges after at most one normalization pass', () => {
-    fc.assert(
+  it('serialize(parse(·)) converges after at most one normalization pass', async () => {
+    await fc.assert(
       fc.property(arbDoc, (d) => {
         const md1 = serialize(d)
         const md2 = serialize(parse(md1))
@@ -913,8 +913,8 @@ const arbDeepListDoc: fc.Arbitrary<DocNode> = fc
   .filter((d) => !hasGreedyAdjacency(d))
 
 describe('property (#4019): deep, heterogeneous list nesting is a strict fixpoint', () => {
-  it('a depth-4 list with mixed item children re-serializes byte-identically', () => {
-    fc.assert(
+  it('a depth-4 list with mixed item children re-serializes byte-identically', async () => {
+    await fc.assert(
       fc.property(arbDeepListDoc, (d) => {
         const md1 = serialize(d)
         expect(serialize(parse(md1))).toBe(md1)
@@ -962,8 +962,8 @@ const arbBuriedMarkerDoc: fc.Arbitrary<DocNode> = fc
   })
 
 describe('property (#4019): a marker-like paragraph never resurrects as a list', () => {
-  it('survives as a paragraph at every indent and nesting depth', () => {
-    fc.assert(
+  it('survives as a paragraph at every indent and nesting depth', async () => {
+    await fc.assert(
       fc.property(arbBuriedMarkerDoc, (d) => {
         const md = serialize(d)
         expect(parse(md)).toEqual(d)
@@ -1024,8 +1024,8 @@ const arbForeignMarkdown: fc.Arbitrary<string> = fc
   .map(([lines, eol]) => lines.join(eol))
 
 describe('property (#4019): foreign markdown import converges in one pass', () => {
-  it('serialize(parse(·)) is a fixed point after the first normalization', () => {
-    fc.assert(
+  it('serialize(parse(·)) is a fixed point after the first normalization', async () => {
+    await fc.assert(
       fc.property(arbForeignMarkdown, (md) => {
         const md1 = serialize(parse(md))
         const md2 = serialize(parse(md1))
@@ -1044,8 +1044,8 @@ describe('property (#4019): foreign markdown import converges in one pass', () =
 // stronger and structural: the line ending carries no meaning at all.
 
 describe('property (#4051): a CRLF document parses as its LF twin', () => {
-  it('is structurally identical, and stores no CR', () => {
-    fc.assert(
+  it('is structurally identical, and stores no CR', async () => {
+    await fc.assert(
       fc.property(arbForeignLines, (lines) => {
         const lf = lines.join('\n')
         const parsed = parse(lf.replaceAll('\n', '\r\n'))
@@ -1061,8 +1061,8 @@ describe('property (#4051): a CRLF document parses as its LF twin', () => {
     )
   })
 
-  it('holds for a document whose last line has no newline to pair its CR with', () => {
-    fc.assert(
+  it('holds for a document whose last line has no newline to pair its CR with', async () => {
+    await fc.assert(
       fc.property(arbForeignLines, (lines) => {
         const lf = lines.join('\n')
         expect(parse(`${lf.replaceAll('\n', '\r\n')}\r`)).toEqual(parse(lf))
@@ -1099,8 +1099,8 @@ const arbTabIndentedPair: fc.Arbitrary<readonly [string, string]> = fc
   ])
 
 describe('property (#4052): a leading tab parses as the columns it occupies', () => {
-  it('a tab-indented document parses as its 4-column twin', () => {
-    fc.assert(
+  it('a tab-indented document parses as its 4-column twin', async () => {
+    await fc.assert(
       fc.property(arbTabIndentedPair, ([tabbed, spaced]) => {
         fc.pre(!tabbed.includes('```'))
         expect(parse(tabbed)).toEqual(parse(spaced))
@@ -1109,8 +1109,8 @@ describe('property (#4052): a leading tab parses as the columns it occupies', ()
     )
   })
 
-  it('and converges in one pass like any other foreign document', () => {
-    fc.assert(
+  it('and converges in one pass like any other foreign document', async () => {
+    await fc.assert(
       fc.property(arbTabIndentedPair, ([tabbed]) => {
         const md1 = serialize(parse(tabbed))
         expect(serialize(parse(md1))).toBe(md1)
@@ -1144,8 +1144,8 @@ const arbFootnoteBlock: fc.Arbitrary<BlockLevelNode> = fc.oneof(
 )
 
 describe('property (#6033): footnote references round-trip among any inline nodes', () => {
-  it('the first serialize is byte-identical after a reparse', () => {
-    fc.assert(
+  it('the first serialize is byte-identical after a reparse', async () => {
+    await fc.assert(
       fc.property(
         fc
           .array(arbFootnoteBlock, { minLength: 1, maxLength: 2 })

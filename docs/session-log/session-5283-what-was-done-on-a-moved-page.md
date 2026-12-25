@@ -1,4 +1,4 @@
-# Session 5271 — what was done on a moved page follows it
+# Session 5283 — what was done on a moved page follows it
 
 Issue #7775: one device moves a page to another space, the other had worked on it offline. Since #7718 its text and its new blocks followed the page; properties, task states, tags, order and deletes did not, nor did anything after a second move or after a sync that was cut off.
 

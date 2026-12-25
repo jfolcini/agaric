@@ -548,8 +548,7 @@ async fn apply_attachment_op(
     match op_type {
         OpType::AddAttachment => {
             let p: AddAttachmentPayload = serde_json::from_str(&record.payload)?;
-            apply_add_attachment_via_loro(conn, state, device_id, &p, record.created_at, replay)
-                .await
+            apply_add_attachment_via_loro(conn, state, device_id, &p, record.created_at).await
         }
         OpType::DeleteAttachment => {
             let p: DeleteAttachmentPayload = serde_json::from_str(&record.payload)?;

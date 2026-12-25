@@ -5,7 +5,7 @@
  * what it cannot read and whose writer keeps it.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { makePropertyRow } from '@/__tests__/fixtures'
@@ -31,8 +31,8 @@ const arbRect = fc.record({
 })
 
 describe('canvas_rect codec', () => {
-  it('parseRect(formatRect(r)) is r for every integer rect', () => {
-    fc.assert(
+  it('parseRect(formatRect(r)) is r for every integer rect', async () => {
+    await fc.assert(
       fc.property(arbRect, (r) => {
         expect(parseRect(formatRect(r))).toEqual(r)
       }),
@@ -43,8 +43,8 @@ describe('canvas_rect codec', () => {
     expect(formatRect({ x: -10, y: 20, w: 240, h: 120 })).toBe('[-10,20,240,120]')
   })
 
-  it('parseRect never throws, and what it returns is a valid rect', () => {
-    fc.assert(
+  it('parseRect never throws, and what it returns is a valid rect', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), fc.json()), (text) => {
         const r = parseRect(text)
         if (r === null) return
@@ -85,8 +85,8 @@ describe('canvas_shape reader', () => {
     for (const shape of SHAPES) expect(parseShape(shape)).toBe(shape)
   })
 
-  it('never throws, and reads anything but a known shape as a rectangle', () => {
-    fc.assert(
+  it('never throws, and reads anything but a known shape as a rectangle', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.string(), fc.constantFrom(...SHAPES, 'rectangle', 'Ellipse')),
         (s) => {
@@ -104,8 +104,8 @@ describe('canvas_color reader', () => {
     for (const color of COLOR_NAMES) expect(parseColor(color)).toBe(color)
   })
 
-  it('never throws, and reads anything but a known accent as no colour', () => {
-    fc.assert(
+  it('never throws, and reads anything but a known accent as no colour', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),
@@ -134,13 +134,13 @@ describe('isCanvasPage', () => {
 const ULID = '01HZ0000000000000000000ABC'
 
 describe('connector keys', () => {
-  it('edgeTarget(edgeKey(id)) is id for every uppercase ULID', () => {
+  it('edgeTarget(edgeKey(id)) is id for every uppercase ULID', async () => {
     const arbUlid = fc.string({
       unit: fc.constantFrom(...'0123456789ABCDEFGHJKMNPQRSTVWXYZ'.split('')),
       minLength: 26,
       maxLength: 26,
     })
-    fc.assert(
+    await fc.assert(
       fc.property(arbUlid, (id) => {
         expect(edgeTarget(edgeKey(id))).toBe(id)
       }),
@@ -174,8 +174,8 @@ const arbEdge: fc.Arbitrary<CanvasEdge> = fc.record(
 )
 
 describe('connector value codec', () => {
-  it('parseEdge(formatEdge(e)) is e for every valid connector', () => {
-    fc.assert(
+  it('parseEdge(formatEdge(e)) is e for every valid connector', async () => {
+    await fc.assert(
       fc.property(arbEdge, (e) => {
         expect(parseEdge(formatEdge(e))).toEqual(e)
       }),
@@ -187,7 +187,7 @@ describe('connector value codec', () => {
     expect(parseEdge('{}')).toEqual({})
   })
 
-  it('parseEdge never throws, and keeps exactly the members that are valid', () => {
+  it('parseEdge never throws, and keeps exactly the members that are valid', async () => {
     const COLORS = TAG_COLOR_PRESETS.map((p) => p.name as string)
     const valid: Record<string, (v: unknown) => boolean> = {
       line: (v) => v === 'dashed' || v === 'dotted',
@@ -207,7 +207,7 @@ describe('connector value codec', () => {
       },
       { requiredKeys: [] },
     )
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),

@@ -7,13 +7,14 @@ use super::*;
 /// registered space block, which carries no `space_id` of its own — the
 /// space's own doc, where the block travels to peers. A tombstoned
 /// space block still resolves, so its `RestoreBlock` reaches the doc too.
-async fn resolve_doc_space(
+/// Any other tombstoned block resolves with `in_trash` alone.
+pub async fn resolve_doc_space(
     conn: &mut sqlx::SqliteConnection,
     registry: &crate::loro::registry::LoroEngineRegistry,
     block_id: &agaric_core::ulid::BlockId,
-    replay: bool,
+    in_trash: bool,
 ) -> Result<Option<agaric_store::space::SpaceId>, AppError> {
-    if let Some(space) = resolve_op_space(&mut *conn, block_id, replay).await? {
+    if let Some(space) = resolve_op_space(&mut *conn, block_id, in_trash).await? {
         return Ok(Some(doc_with(registry, block_id, None, space)));
     }
     let id = block_id.as_str();
@@ -68,17 +69,17 @@ pub async fn engine_block_content(
     })?
 }
 
-/// [`agaric_store::space::resolve_block_space`], which skips tombstones. On
-/// boot replay SQL already holds the ops after this one, so the tombstone may
-/// come from a later op and the row resolves through its own `space_id`, the
-/// space the op reached when it was first applied.
+/// [`agaric_store::space::resolve_block_space`], which skips tombstones. With
+/// `in_trash` a tombstoned row resolves through its own `space_id`: an undo
+/// also changes a block in the Trash, and on boot replay SQL already holds the
+/// ops after this one, so the tombstone may come from a later op.
 async fn resolve_op_space(
     conn: &mut sqlx::SqliteConnection,
     block_id: &agaric_core::ulid::BlockId,
-    replay: bool,
+    in_trash: bool,
 ) -> Result<Option<agaric_store::space::SpaceId>, AppError> {
     let space = agaric_store::space::resolve_block_space(&mut *conn, block_id).await?;
-    if space.is_some() || !replay {
+    if space.is_some() || !in_trash {
         return Ok(space);
     }
     agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, block_id).await
@@ -369,7 +370,7 @@ pub async fn apply_set_property_via_loro(
     // (legitimate but now avoidable) SpaceUnresolved fallback.
     if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
         projection::project_set_property_to_sql(conn, p).await?;
-        if let Some(new_space) = resolve_op_space(&mut *conn, &p.block_id, replay).await? {
+        if let Some(new_space) = resolve_op_space(&mut *conn, &p.block_id, true).await? {
             // A GENUINE reassignment — the block was already a member of a
             // DIFFERENT registered space — must PRUNE its whole subtree from the
             // OLD space's per-space LoroDoc before hydrating into the new one.
@@ -2533,10 +2534,10 @@ pub async fn apply_add_attachment_via_loro(
     device_id: &str,
     p: &AddAttachmentPayload,
     created_at: i64,
-    replay: bool,
 ) -> Result<(), AppError> {
+    // The undo of a removal puts the file back on a block in the Trash too.
     if let Some(space_id) =
-        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
+        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, true).await?
     {
         let fields = crate::loro::engine::AttachmentFields::from_payload(p, created_at);
         let mut guard = state

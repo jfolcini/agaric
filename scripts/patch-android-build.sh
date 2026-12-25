@@ -6,11 +6,13 @@
 #
 #   - minSdk: 24 -> 30          (Android 11, Sep 2020 — our platform baseline)
 #   - targetSdk: -> 36          (fails closed; why at the sed below)
+#   - buildToolsVersion: -> the android-build-tools pin
 #   - jvmTarget: "1.8" -> "17"  (Java 17 LTS, matches JAVA_HOME in CI)
 #   - compileOptions.sourceCompatibility / targetCompatibility = VERSION_17
 #   - distributionSha256Sum in the Gradle wrapper properties, so the wrapper
 #     refuses a Gradle distribution that differs from the one we vetted, and
 #     retries for its download.
+#   - android.builder.sdkDownload=false, so Gradle installs no SDK package.
 #   - asserts gradle/verification-metadata.xml is present, so Gradle checks
 #     every dependency's sha256 (regenerate: scripts/update-gradle-verification.sh).
 #   - launcher icons: replace Tauri's generic placeholder with the agaric
@@ -126,6 +128,41 @@ rm -f "$WRAPPER.bak"
 } >>"$WRAPPER"
 
 echo "patched $WRAPPER — distributionSha256Sum pinned, download retried"
+
+# ── SDK packages ──────────────────────────────────────────────────────
+# Every module compiles against the platform and build-tools pins.txt pins:
+# Tauri's plugin modules name an older platform, and AGP has a build-tools
+# default of its own. `finalizeDsl` runs after a module set its values.
+pins="$(dirname "$0")/pins.sh"
+platform="$(bash "$pins" version android-platform)"
+build_tools="$(bash "$pins" version android-build-tools)"
+ROOT_BUILD="src-tauri/gen/android/build.gradle.kts"
+MARKER='// The SDK packages pins.txt pins (scripts/patch-android-build.sh); keep last.'
+sed -i.bak "\\|^$MARKER|,\$d" "$ROOT_BUILD"
+rm -f "$ROOT_BUILD.bak"
+cat >>"$ROOT_BUILD" <<KTS
+$MARKER
+subprojects {
+    plugins.withId("com.android.base") {
+        extensions.configure<com.android.build.api.variant.AndroidComponentsExtension<*, *, *>>("androidComponents") {
+            finalizeDsl {
+                val android = it as com.android.build.api.dsl.CommonExtension
+                android.compileSdk = ${platform%%.*}
+                android.buildToolsVersion = "$build_tools"
+            }
+        }
+    }
+}
+KTS
+echo "patched $ROOT_BUILD — compileSdk=${platform%%.*}, buildTools=$build_tools in every module"
+
+# Gradle would download a missing SDK package itself, unchecked. A build that
+# needs one names it and stops instead.
+PROPERTIES="src-tauri/gen/android/gradle.properties"
+if ! grep -qx 'android.builder.sdkDownload=false' "$PROPERTIES"; then
+  printf '\nandroid.builder.sdkDownload=false\n' >>"$PROPERTIES"
+fi
+echo "patched $PROPERTIES — no SDK downloads from Gradle"
 
 # ── Backup opt-out (#6538) ────────────────────────────────────────────
 # The tracked overrides keep the device identity and the vault out of Auto

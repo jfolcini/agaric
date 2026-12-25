@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -26,8 +26,8 @@ const arbTimestamp = fc
 const arbSpeech = fc.stringMatching(/^[A-Za-z][A-Za-z ,.*:!?]{0,40}$/)
 
 describe('parseTranscript', () => {
-  it('reads back every [h:mm:ss] and [mm:ss] at the start of a paragraph', () => {
-    fc.assert(
+  it('reads back every [h:mm:ss] and [mm:ss] at the start of a paragraph', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.record({ stamp: arbTimestamp, speech: arbSpeech }), {
           minLength: 1,
@@ -47,7 +47,7 @@ describe('parseTranscript', () => {
     )
   })
 
-  it('leaves a bracket that is not a timestamp as text', () => {
+  it('leaves a bracket that is not a timestamp as text', async () => {
     const notTimestamps = fc.oneof(
       fc.integer({ min: 60, max: 99 }).map((m) => `${m}:00`),
       fc.integer({ min: 60, max: 99 }).map((s) => `00:${s}`),
@@ -56,7 +56,7 @@ describe('parseTranscript', () => {
       fc.integer({ min: 0, max: 9 }).map((s) => `1:00:${s}`),
       fc.constantFrom('', 'x', '00:00:00:00', 'aa:bb', '00:0a', ' 00:05', '00:05 ', '1:60:00'),
     )
-    fc.assert(
+    await fc.assert(
       fc.property(notTimestamps, arbSpeech, (inner, speech) => {
         expect(parseTranscript(`[${inner}] ${speech}`)).toBeNull()
       }),
@@ -95,8 +95,8 @@ describe('parseTranscript', () => {
 })
 
 describe('currentSegmentIndex', () => {
-  it('is the last start at or before the time, or -1 before the first', () => {
-    fc.assert(
+  it('is the last start at or before the time, or -1 before the first', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.integer({ min: 0, max: 10_000 }), { maxLength: 50 }),
         fc.double({ min: -10, max: 10_100, noNaN: true }),

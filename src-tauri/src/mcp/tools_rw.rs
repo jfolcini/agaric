@@ -448,9 +448,29 @@ pub(crate) fn write_tool_descriptions() -> Vec<ToolDescription> {
 
 /// Whether the tool `name` is one of the write tools.
 pub(crate) fn is_write_tool(name: &str) -> bool {
-    write_tool_descriptions()
-        .iter()
-        .any(|tool| tool.name == name)
+    matches!(
+        name,
+        TOOL_ADD_MEETING
+            | TOOL_ADD_TAG
+            | TOOL_APPEND_BLOCK
+            | TOOL_APPEND_MARKDOWN
+            | TOOL_ATTACH_FILE
+            | TOOL_BATCH
+            | TOOL_CAPTURE
+            | TOOL_CREATE_PAGE
+            | TOOL_CREATE_TAG
+            | TOOL_DELETE_BLOCK
+            | TOOL_DELETE_PROPERTY
+            | TOOL_EDIT_PAGE_MARKDOWN
+            | TOOL_MOVE_BLOCKS
+            | TOOL_MOVE_PAGE_TO_SPACE
+            | TOOL_REMOVE_TAG
+            | TOOL_RESTORE_BLOCK
+            | TOOL_SET_PAGE_ALIASES
+            | TOOL_SET_PROPERTY
+            | TOOL_UNDO
+            | TOOL_UPDATE_BLOCK_CONTENT
+    )
 }
 
 /// Static tool-description list for the read-write MCP surface.

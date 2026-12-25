@@ -238,7 +238,7 @@ if [ "$USE_SCCACHE" -eq 1 ]; then
   elif [ "$HAD_CARGO_CONFIG" -eq 1 ]; then
     PROBLEMS+=("--sccache: .cargo/config.toml was already here; delete it and re-run to wire sccache")
   elif ! command -v sccache >/dev/null 2>&1; then
-    PROBLEMS+=("--sccache: sccache is not on PATH (cargo binstall sccache, or your package manager)")
+    PROBLEMS+=("--sccache: sccache is not on PATH (cargo install --locked sccache, or your package manager)")
   else
     mkdir -p .cargo
     cat >>.cargo/config.toml <<'CONFIG'

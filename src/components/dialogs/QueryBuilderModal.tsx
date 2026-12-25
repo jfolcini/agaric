@@ -249,7 +249,7 @@ export function QueryBuilderModal({
     }
     let expr = ''
     if (queryType === 'tag') {
-      if (!tagExpr.trim()) return ''
+      if (!tagExpr) return ''
       // By name, the older text lists what is tagged `article` for `art` too; the
       // expression of an opened block keeps that reading until a tag is picked.
       expr = tagId ? `#[${tagId}]` : `type:tag expr:${tagExpr}`
@@ -297,8 +297,8 @@ export function QueryBuilderModal({
   const humanReadable = useMemo(() => {
     if (mode !== 'simple') return ''
     if (queryType === 'tag') {
-      if (!tagExpr.trim()) return ''
-      return t('queryBuilder.readable.tag', { expr: tagExpr.trim() })
+      if (!tagExpr) return ''
+      return t('queryBuilder.readable.tag', { expr: tagExpr })
     }
     if (queryType === 'property') {
       const k = propertyKey.trim()

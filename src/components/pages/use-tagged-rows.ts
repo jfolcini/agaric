@@ -1,7 +1,7 @@
 /** The rows a tag is on directly, newest first, a page of them at a time. */
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { unwrap } from '@/lib/app-error'
 import type {
@@ -38,7 +38,10 @@ export type TaggedPart =
   | { kind: 'page' | 'content' }
   | { kind: 'table' | 'rest'; keys: readonly string[] }
 
-type TaggedPage = AdvancedQueryResponse & { properties: Record<string, PropertyRow[]> }
+type TaggedPage = AdvancedQueryResponse & {
+  properties: Record<string, PropertyRow[]>
+  titles: Map<string, string>
+}
 
 function ofType(...values: string[]): FilterExpr {
   return { type: 'Leaf', primitive: { type: 'BlockType', values, exclude: false } }
@@ -55,6 +58,25 @@ function partFilter(part: TaggedPart): FilterExpr[] {
     : [ofType('content'), { type: 'Not', child: { type: 'Or', children: filled } }]
 }
 
+/**
+ * The titles of the pages `rows` are on. Read with the rows: a title that comes
+ * after them widens the table's Page column and moves the cell being pressed.
+ */
+async function rowPageTitles(
+  spaceId: string,
+  rows: readonly QueryResultRow[],
+): Promise<Map<string, string>> {
+  try {
+    return await resolveTitles(
+      spaceId,
+      rows.flatMap((row) => row.page_id ?? []),
+    )
+  } catch (err) {
+    logger.warn('TaggedItemsSection', 'failed to resolve page titles', undefined, err)
+    return new Map()
+  }
+}
+
 /** The rows of `part` that carry `tagId` directly; the table's come with their properties. */
 export function useTaggedRows(tagId: string, part: TaggedPart) {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
@@ -62,7 +84,7 @@ export function useTaggedRows(tagId: string, part: TaggedPart) {
     {
       queryKey: [...TAGGED_ITEMS_KEY, currentSpaceId, tagId, part],
       queryFn: async ({ pageParam }): Promise<TaggedPage> => {
-        if (currentSpaceId == null) return { ...NOTHING, properties: {} }
+        if (currentSpaceId == null) return { ...NOTHING, properties: {}, titles: new Map() }
         try {
           const response = unwrap(
             await commands.runAdvancedQuery({
@@ -79,11 +101,13 @@ export function useTaggedRows(tagId: string, part: TaggedPart) {
               limit: PAGINATION_LIMIT,
             }),
           )
-          const properties =
+          const [properties, titles] = await Promise.all([
             part.kind === 'table' && response.rows.length > 0
-              ? unwrap(await commands.getBatchProperties(response.rows.map((row) => row.id)))
-              : {}
-          return { ...response, properties }
+              ? commands.getBatchProperties(response.rows.map((row) => row.id)).then(unwrap)
+              : {},
+            rowPageTitles(currentSpaceId, response.rows),
+          ])
+          return { ...response, properties, titles }
         } catch (err) {
           logger.error(
             'TaggedItemsSection',
@@ -109,32 +133,13 @@ export function useTaggedRows(tagId: string, part: TaggedPart) {
     () => Object.assign({}, ...(pages ?? []).map((p) => p.properties)),
     [pages],
   )
+  const pageTitles = useMemo(
+    () => new Map((pages ?? []).flatMap((p) => Array.from(p.titles))),
+    [pages],
+  )
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  return { ...query, rows, properties, total: pages?.[0]?.totalCount ?? null, loadMore }
-}
-
-/** The titles of the pages `rows` are on. */
-export function useRowPageTitles(rows: readonly QueryResultRow[]): Map<string, string> {
-  const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const [pageTitles, setPageTitles] = useState<Map<string, string>>(new Map())
-  useEffect(() => {
-    if (currentSpaceId == null) return
-    const pageIds = [...new Set(rows.flatMap((b) => (b.page_id ? [b.page_id] : [])))]
-    if (pageIds.length === 0) return
-    let cancelled = false
-    resolveTitles(currentSpaceId, pageIds)
-      .then((titles) => {
-        if (!cancelled) setPageTitles((prev) => new Map([...prev, ...titles]))
-      })
-      .catch((err: unknown) => {
-        logger.warn('TaggedItemsSection', 'failed to resolve page titles', undefined, err)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [rows, currentSpaceId])
-  return pageTitles
+  return { ...query, rows, properties, pageTitles, total: pages?.[0]?.totalCount ?? null, loadMore }
 }
