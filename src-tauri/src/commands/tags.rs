@@ -732,7 +732,6 @@ pub async fn list_block_tags_in_page_inner(
 /// success — the empty-Vec case exists in the `WithOps` contract for the
 /// frontend's defense-in-depth guard, but this command never produces it.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_tag(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -979,7 +978,6 @@ async fn prefetch_batch_state(
 /// [`add_tags_by_ids_inner`]. Returns the number of blocks newly tagged and the
 /// refs of the ops it appended, so the frontend undoes the batch by those refs.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_tags_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -1002,7 +1000,6 @@ pub async fn add_tags_by_ids(
 
 /// Tauri command: remove a tag from a block. Delegates to [`remove_tag_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn remove_tag(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -1024,7 +1021,6 @@ pub async fn remove_tag(
 
 /// Tauri command: query blocks by boolean tag expression. Delegates to [`query_by_tags_inner`].
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn query_by_tags(
     pool: State<'_, ReadPool>,
@@ -1055,7 +1051,6 @@ pub async fn query_by_tags(
 /// Tauri command: list the active space's tags matching a name prefix.
 /// Delegates to [`list_tags_by_prefix_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_tags_by_prefix(
     pool: State<'_, ReadPool>,
     prefix: String,
@@ -1071,7 +1066,6 @@ pub async fn list_tags_by_prefix(
 /// Tauri command: the tags attached to a page's blocks. Delegates to
 /// [`list_block_tags_in_page_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_block_tags_in_page(
     pool: State<'_, ReadPool>,
     page_id: PageId,
@@ -1083,7 +1077,6 @@ pub async fn list_block_tags_in_page(
 
 /// Tauri command: list tag IDs for a block. Delegates to [`list_tags_for_block_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_tags_for_block(
     pool: State<'_, ReadPool>,
     block_id: BlockId,
@@ -1096,7 +1089,6 @@ pub async fn list_tags_for_block(
 /// Tauri command: list inherited tag IDs for a block (#1423).
 /// Delegates to [`list_inherited_tags_for_block_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_inherited_tags_for_block(
     pool: State<'_, ReadPool>,
     block_id: BlockId,
@@ -1110,7 +1102,6 @@ pub async fn list_inherited_tags_for_block(
 /// `TagCacheRow[]`. No pagination, no clamp.  Delegates to
 /// [`list_all_tags_in_space_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_all_tags_in_space(
     pool: State<'_, ReadPool>,
     scope: SpaceScope,
