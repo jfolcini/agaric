@@ -34,6 +34,7 @@ export type RawToken =
  *   single word for the classifier to parse. If no matching
  *   close exists, the `"` is kept as a literal and the word ends at
  *   the next whitespace (e.g. `say"hello` still tokenises as one word).
+ * - A `[[` after a `:` or `=` mid-word runs to its `]]`, spaces included.
  *
  * - A word whose mid-word `"` found no close is flagged `unclosedQuote`:
  *   its extent depends on the text that follows it, because a later
@@ -88,6 +89,14 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
     while (i < n) {
       const c = input[i]
       if (isWhitespace(c)) break
+      // `prop:author=[[Two Words]]`: the brackets hold their spaces.
+      if (c === '[' && input[i + 1] === '[' && /[:=]/.test(input[i - 1] ?? '')) {
+        const close = input.indexOf(']]', i + 2)
+        if (close !== -1) {
+          i = close + 2
+          continue
+        }
+      }
       if (c === '"' && i > start) {
         const close = findCloseAtBoundary(input, i, parenClose)
         if (close !== -1) {

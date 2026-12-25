@@ -206,6 +206,31 @@ describe('TaskRowMarks', () => {
       expect(screen.getByRole('listitem', { hidden: true })).toHaveFocus()
     })
 
+    it('gives the row the focus its closed editor was about to hand back', async () => {
+      const { rerender } = render(row(DUE))
+      fireEvent.click(screen.getByRole('button'))
+      const clear = await screen.findByRole('button', { name: t('dateChip.clear') })
+      clear.focus()
+      // The editor is gone at once, and Radix gives its chip the focus a task later.
+      fireEvent.keyDown(clear, { key: 'Escape' })
+      expect(document.body).toHaveFocus()
+      rerender(row(null))
+      await waitFor(() => expect(screen.getByRole('listitem')).toHaveFocus())
+    })
+
+    it('leaves the focus its editor hands back to a chip that is still there', async () => {
+      render(row(DUE))
+      const onFocus = vi.fn()
+      screen.getByRole('listitem').addEventListener('focus', onFocus)
+      const chip = screen.getByRole('button')
+      fireEvent.click(chip)
+      const clear = await screen.findByRole('button', { name: t('dateChip.clear') })
+      clear.focus()
+      fireEvent.keyDown(clear, { key: 'Escape' })
+      await waitFor(() => expect(chip).toHaveFocus())
+      expect(onFocus).not.toHaveBeenCalled()
+    })
+
     it('goes without a row to take the focus', () => {
       const { container, rerender } = render(<div>{row(DUE).props.children.props.children}</div>)
       within(container).getByRole('button').focus()

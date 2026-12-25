@@ -256,6 +256,8 @@ export async function fetchTextInlineQuery(
   if (!spaceId) return EMPTY_FETCH_RESULT
   const compiled = await compileQueryText(expression, {
     listTags: async () => unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
+    findPage: async (title) =>
+      unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
   })
   if (!compiled.ok) {
     const message =

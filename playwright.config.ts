@@ -200,6 +200,7 @@ const REAL_BACKEND_SPECS = [
   'query-table-cell-edit.spec.ts',
   'query-table-columns.spec.ts',
   'query-table-list-filter.spec.ts',
+  'query-typed-conditions.spec.ts',
   'references-add-filter-click.spec.ts',
   'references-filters.spec.ts',
   'references-sort.spec.ts',

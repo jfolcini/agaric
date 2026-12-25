@@ -81,23 +81,19 @@ pub fn datetime_predicate<Tz: chrono::TimeZone>(
     predicate: &PropertyPredicate,
     tz: &Tz,
 ) -> Option<PropertyPredicate> {
-    use PropertyPredicate::{Eq, Gt, Gte, Lt, Lte, Ne};
+    use PropertyPredicate::{Between, Eq, Gt, Gte, Lt, Lte, Ne};
+    if let Between { from, to } = predicate {
+        return Some(Between {
+            from: datetime_operand(from, tz)?,
+            to: datetime_operand(to, tz)?,
+        });
+    }
     let (Eq { value } | Ne { value } | Gt { value } | Gte { value } | Lt { value } | Lte { value }) =
         predicate
     else {
         return None;
     };
-    let (PropertyValue::Text { value: operand } | PropertyValue::Date { value: operand }) = value
-    else {
-        return None;
-    };
-    let value = if is_valid_iso_date(operand) {
-        PropertyValue::DatetimeDay(LocalDay::read(operand, tz)?)
-    } else {
-        PropertyValue::Date {
-            value: read_datetime(operand, tz)?.canonical,
-        }
-    };
+    let value = datetime_operand(value, tz)?;
     Some(match predicate {
         Eq { .. } => Eq { value },
         Ne { .. } => Ne { value },
@@ -105,6 +101,20 @@ pub fn datetime_predicate<Tz: chrono::TimeZone>(
         Gte { .. } => Gte { value },
         Lt { .. } => Lt { value },
         _ => Lte { value },
+    })
+}
+
+fn datetime_operand<Tz: chrono::TimeZone>(value: &PropertyValue, tz: &Tz) -> Option<PropertyValue> {
+    let (PropertyValue::Text { value: operand } | PropertyValue::Date { value: operand }) = value
+    else {
+        return None;
+    };
+    Some(if is_valid_iso_date(operand) {
+        PropertyValue::DatetimeDay(LocalDay::read(operand, tz)?)
+    } else {
+        PropertyValue::Date {
+            value: read_datetime(operand, tz)?.canonical,
+        }
     })
 }
 
@@ -224,7 +234,7 @@ mod tests {
     use crate::filters::CompileExpr;
     use crate::filters::primitive::Bind;
     use crate::query::projection::QueryProjection;
-    use PropertyPredicate::{Contains, Eq, Exists, Gt, Gte, Lt, Lte, Ne, StartsWith};
+    use PropertyPredicate::{Between, Contains, Eq, Exists, Gt, Gte, Lt, Lte, Ne, StartsWith};
     use chrono::FixedOffset;
 
     const SPACE: &str = "01SPACE00000000000000000A";
@@ -268,6 +278,21 @@ mod tests {
             assert_eq!(read(Lt { value: value() }), Some(Lt { value: day() }));
             assert_eq!(read(Lte { value: value() }), Some(Lte { value: day() }));
         }
+    }
+
+    /// A range is read at both ends, or, with an end that is no date, at none.
+    #[test]
+    fn both_ends_of_a_range_are_read() {
+        let read = |from, to| datetime_predicate(&Between { from, to }, &new_york());
+        assert_eq!(
+            read(date("2026-11-14"), text("2026-11-14T09:30")),
+            Some(Between {
+                from: day(),
+                to: date("2026-11-14T14:30Z"),
+            })
+        );
+        assert_eq!(read(date("2026-11-14"), text("soon")), None);
+        assert_eq!(read(text("soon"), date("2026-11-14")), None);
     }
 
     /// A full datetime, in any form the reader takes, is compared as stored.
@@ -476,6 +501,18 @@ mod tests {
         assert_eq!(
             matched(&pool, Lte { value: day() }).await,
             "B1 B2 B3 B4 B6 B7 BA BC"
+        );
+        // B6 holds an instant on each side of the day, and none in it.
+        assert_eq!(
+            matched(
+                &pool,
+                Between {
+                    from: day(),
+                    to: day()
+                }
+            )
+            .await,
+            "B2 B3 B4 B7 BA BC"
         );
         assert_eq!(
             matched(
