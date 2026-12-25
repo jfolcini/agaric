@@ -424,7 +424,7 @@ export function SearchPanel(): React.ReactElement {
 
   // Auto-focus search input on mount.
   // useLayoutEffect to focus before paint, matching
-  // CommandPalette + InPageFind (avoids the one-frame unfocused flash).
+  // InPageFind (avoids the one-frame unfocused flash).
   const searchInputRef = useRef<HTMLInputElement>(null)
   useRegisterPrimaryFocus(searchInputRef)
   useLayoutEffect(() => {

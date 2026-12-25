@@ -6,6 +6,8 @@ Three Dependabot PRs could not merge as they were: #7863 (radix-ui 1.9.1), #7869
 
 It also moved one focus. On a phone, *Block actions* opened by a tap now has the focus on the menu itself, where 1.8 put it on the first row: the sheet mounts in one pass, so `BlockContextMenu`'s own focus effect finds the menu before Radix's autofocus runs. That is what the effect is for (a pointer-opened menu holds the focus until a key enters the rows) and what the desktop menu does. `page-mode-touch.spec.ts` asked for a focused row and now asks for the focused menu; without the effect's `focus()` it goes red.
 
+One change would have reached a user. An Android launcher's *Search* shortcut pressed while *Quick capture* is open left the search field without the focus. `PaletteBody` focused its input in a layout effect, which now runs in the commit that closes the other sheet, before that sheet's focus trap is cleaned up; the trap took the focus back and then went away. It focuses in a passive effect now, after every clean-up of the commit. `android-phone.spec.ts` ("the icon's shortcuts open over the page being edited") was red, 5 of 5, before the fix.
+
 **fast-check 5** is not only a rename. `fc.property` is the old `asyncProperty`, so `fc.assert` always returns a promise and an assert without `await` lets its test end before the property has run. All asserts are awaited, the default import is `import * as fc`, and `asyncProperty` is `property`. No test used a removed runner parameter. The type-aware oxlint rule `typescript/no-floating-promises` reports a forgotten `await`, so nothing else guards it.
 
 The lock file holds the versions of the three Dependabot lock files and nothing more. knip's nested `strip-json-comments` is new because knip 6.56.2 pins 5.0.3.
