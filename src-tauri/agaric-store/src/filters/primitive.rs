@@ -1671,15 +1671,12 @@ impl Projection for SearchProjection {
         )
     }
     fn compile_path_glob(&self, pattern: &str, exclude: bool, alias: &str) -> WhereClause {
-        // #1320 Search keeps the LEGACY `LOWER(title) GLOB ?`
-        // dialect verbatim (NOT the Pages `COLLATE NOCASE LIKE` form), so
-        // routing the FTS path-glob filter through `SearchProjection` is a
-        // ZERO-behaviour-change cutover: search users keep their current
-        // `GLOB` + brace + `[class]` semantics. This emits the single-
-        // pattern fragment matching one term of the legacy
-        // `append_page_glob_subselect` OR-chain:
-        //   `b.page_id [NOT ]IN (SELECT page_id FROM pages_cache
-        //                        WHERE LOWER(title) GLOB ?)`
+        // #1320 Search reads `GLOB` + brace + `[class]` patterns, NOT the
+        // Pages `COLLATE NOCASE LIKE` form. This emits the fragment of one
+        // pattern:
+        //   `b.page_id IN (SELECT page_id FROM pages_cache
+        //                  WHERE LOWER(title) GLOB ?)`, or for an exclude
+        //   `(b.page_id IS NULL OR b.page_id NOT IN (…))`
         // The `pattern` is ALREADY brace-expanded, substring-wrapped and
         // ASCII-lowercased by `prepare_globs` (the column-side `LOWER()`
         // folds ASCII only, so both sides agree per #381) — this method
@@ -1690,13 +1687,14 @@ impl Projection for SearchProjection {
         //
         // Pages (`PagesProjection::compile_path_glob`) adds a title range;
         // Search does not.
-        let op = if exclude { "NOT IN" } else { "IN" };
-        WhereClause::new(
-            format!(
-                "{alias}.page_id {op} (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)"
-            ),
-            vec![Bind::Text(pattern.to_string())],
-        )
+        let named = "(SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)";
+        let sql = if exclude {
+            // A block on no page (a tag) has no title to leave it out by.
+            format!("({alias}.page_id IS NULL OR {alias}.page_id NOT IN {named})")
+        } else {
+            format!("{alias}.page_id IN {named}")
+        };
+        WhereClause::new(sql, vec![Bind::Text(pattern.to_string())])
     }
     fn compile_has_property(
         &self,
@@ -3470,7 +3468,7 @@ mod explain_query_plan_tests {
         });
         assert_eq!(
             exc.sql,
-            "b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)",
+            "(b.page_id IS NULL OR b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?))",
         );
         assert_eq!(exc.binds, vec![Bind::Text("*bar*".to_string())]);
 

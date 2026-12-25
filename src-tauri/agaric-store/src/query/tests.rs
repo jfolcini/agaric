@@ -604,10 +604,22 @@ async fn sort_by_last_edited_desc() {
     );
 }
 
+async fn cache_title(pool: &SqlitePool, page: &str, title: &str) {
+    sqlx::query(
+        "INSERT INTO pages_cache (page_id, title, title_sort_key, updated_at) VALUES (?, ?, ?, 0)",
+    )
+    .bind(page)
+    .bind(title)
+    .bind(agaric_core::title_sort::title_sort_key(title))
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
 async fn sort_by_title_ascending_with_keyset_pagination() {
     // Guards the correlated-subquery → LEFT JOIN materialisation for the Title
-    // sort: the sort key (`pages_cache.title`) must drive the
+    // sort: the sort key (`pages_cache.title_sort_key`) must drive the
     // ORDER BY and the keyset WHERE identically across page boundaries.
     let (pool, _d) = test_pool().await;
 
@@ -644,12 +656,7 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query("INSERT INTO pages_cache (page_id, title, updated_at) VALUES (?, ?, 0)")
-            .bind(id)
-            .bind(title)
-            .execute(&pool)
-            .await
-            .unwrap();
+        cache_title(&pool, id, title).await;
     }
 
     let make = |cursor: Option<String>| AdvancedQueryRequest {
@@ -681,7 +688,7 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
             "01PAGE000000000000000000A".to_string(), // Apple
             "01PAGE000000000000000000B".to_string(), // Banana
         ],
-        "Title-ascending page 1 must order by pages_cache.title"
+        "Title-ascending page 1 must order by the title"
     );
     assert!(p1.has_more, "third page (Cherry) remains");
 
@@ -705,6 +712,47 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
         s1.is_disjoint(&s2),
         "Title keyset pagination must not repeat rows across the page boundary"
     );
+}
+
+/// A block sorts by the page it is on, in the order the Pages view lists the
+/// pages; the tags, on no page, come last.
+#[tokio::test]
+async fn sort_by_title_places_each_block_by_its_page() {
+    let (pool, _d) = test_pool().await;
+    seed_with_template_page(&pool).await;
+    cache_title(&pool, PLAIN_PAGE, "apple").await;
+    // B2 is on the page "Zoo", and the rest of the seed on none.
+    let zoo = "01ZOO00000000000000000000";
+    sqlx::query("INSERT INTO blocks (id, block_type, page_id, space_id) VALUES (?, 'page', ?, ?)")
+        .bind(zoo)
+        .bind(zoo)
+        .bind(SPACE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE blocks SET page_id = ? WHERE id = ?")
+        .bind(zoo)
+        .bind(B2)
+        .execute(&pool)
+        .await
+        .unwrap();
+    cache_title(&pool, zoo, "Zoo").await;
+
+    let mut request = req(default_filter());
+    request.sort = vec![SortKey {
+        source: SortSource::Column {
+            name: SortColumn::Title,
+        },
+        desc: false,
+    }];
+    request.limit = Some(1);
+    let mut in_order = Vec::new();
+    for _ in 0..5 {
+        let resp = compile_and_run(&pool, request.clone()).await.unwrap();
+        in_order.push(resp.rows[0].block.id.as_str().to_owned());
+        request.cursor = resp.next_cursor;
+    }
+    assert_eq!(in_order, [PLAIN_PAGE, PLAIN_CHILD, zoo, B2, TAG_RED]);
 }
 
 #[tokio::test]
@@ -2343,7 +2391,7 @@ async fn declare(pool: &SqlitePool, space: &str, key: &str, value_type: &str) {
 }
 
 /// A string its key's type does not take is kept in `value_text`, and
-/// the numeric guard passes "2026-02-30", "1-2" and "7". The fold reads
+/// the numeric guard passes "7". The fold reads
 /// `value_text` only where the key's type keeps its strings there: `hours` is
 /// a number, `when` a date, `flag` a boolean and `link` a ref in this space,
 /// and `repeat-seq` a built-in number, while `note` is text here and `misc`, a
@@ -2357,17 +2405,19 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
     declare(&pool, SPACE, "when", "date").await;
     declare(&pool, SPACE, "flag", "boolean").await;
     declare(&pool, SPACE, "link", "ref").await;
+    declare(&pool, SPACE, "starts", "datetime").await;
     declare(&pool, SPACE, "note", "text").await;
     declare(&pool, OTHER_SPACE, "misc", "number").await;
     let (b1, b2) = ("01B1000000000000000000000", "01B2000000000000000000000");
     set_property_num(&pool, b1, "hours", 3.0).await;
-    set_property(&pool, b2, "hours", "2026-02-30").await;
+    set_property(&pool, b2, "hours", "7").await;
     set_property_date(&pool, b1, "when", "2026-01-05").await;
-    set_property(&pool, b2, "when", "1-2").await;
+    set_property(&pool, b2, "when", "7").await;
     set_property(&pool, b2, "flag", "1").await;
     set_property(&pool, b2, "link", "7").await;
+    set_property(&pool, b2, "starts", "7").await;
     set_property_num(&pool, b1, "repeat-seq", 2.0).await;
-    set_property(&pool, b2, "repeat-seq", "2026-02-30").await;
+    set_property(&pool, b2, "repeat-seq", "7").await;
     set_property(&pool, b1, "note", "4").await;
     set_property(&pool, b1, "misc", "5").await;
 
@@ -2381,6 +2431,7 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
         agg_prop(AggOp::Sum, "misc"),
         agg_prop(AggOp::Sum, "flag"),
         agg_prop(AggOp::Sum, "link"),
+        agg_prop(AggOp::Sum, "starts"),
     ];
     let resp = compile_and_run(&pool, request).await.unwrap();
 
@@ -2412,6 +2463,37 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
         None,
         "a ref folds nothing: {resp:?}"
     );
+    assert_eq!(agg_at(&resp, 8).value, None, "a datetime folds nothing");
+}
+
+/// A date, a range and a version held as text are not numbers.
+#[tokio::test]
+async fn a_text_that_only_starts_with_a_number_is_not_summed() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    for (block, value) in [(B1, "-2.5"), (B2, "2026-01-05"), (B3, "1.2.3"), (B4, "1-2")] {
+        set_property(&pool, block, "misc", value).await;
+    }
+    let mut request = req(default_filter());
+    request.aggregates = vec![agg_prop(AggOp::Sum, "misc"), agg_prop(AggOp::Count, "misc")];
+    let resp = compile_and_run(&pool, request).await.unwrap();
+    assert_eq!(agg_at(&resp, 0).value, Some(-2.5), "{resp:?}");
+    assert_eq!(agg_at(&resp, 1).count, Some(1), "{resp:?}");
+}
+
+/// The builder adds "Sum" before what to sum is picked.
+#[tokio::test]
+async fn a_sum_of_nothing_over_no_rows_is_empty() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let mut request = req(FilterExpr::Or { children: vec![] });
+    request.aggregates = vec![AggregateSpec {
+        op: AggOp::Sum,
+        target: None,
+    }];
+    let resp = compile_and_run(&pool, request).await.unwrap();
+    assert_eq!(resp.total_count, Some(0));
+    assert_eq!(agg_at(&resp, 0).value, None);
 }
 
 #[tokio::test]
@@ -3873,4 +3955,85 @@ async fn a_datetime_keys_operand_is_read_before_the_filter_compiles_6758() {
     assert_eq!(ids(&resp), set(&["01B2000000000000000000000"]));
     let resp = compile_and_run(&pool, on("note", eq)).await.unwrap();
     assert_eq!(ids(&resp), set(&["01B3000000000000000000000"]));
+}
+
+/// A page-name filter reads its pattern as search does, whatever case it was
+/// typed in: the builder and an agent send it as typed.
+#[tokio::test]
+async fn a_page_name_pattern_is_read_as_typed() {
+    let (pool, _d) = test_pool().await;
+    seed_with_template_page(&pool).await;
+    sqlx::query(
+        "INSERT INTO pages_cache (page_id, title, updated_at) VALUES (?, 'Projects/Garden', 0)",
+    )
+    .bind(PLAIN_PAGE)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let on_the_page = set(&[PLAIN_PAGE, PLAIN_CHILD]);
+
+    for (pattern, expected) in [
+        ("Projects/*", &on_the_page),
+        ("Garden", &on_the_page),
+        ("nowhere, Garden", &on_the_page),
+        ("{Work,Projects}/*", &on_the_page),
+        ("*projects/g*", &on_the_page),
+        ("Projects", &on_the_page),
+        ("Projects?", &set(&[])),
+    ] {
+        let named = leaf(FilterPrimitive::PathGlob {
+            pattern: pattern.to_owned(),
+            exclude: false,
+        });
+        let resp = compile_and_run(&pool, req(named.clone())).await.unwrap();
+        assert_eq!(ids(&resp), *expected, "{pattern}");
+
+        let on_a_page_named = leaf(FilterPrimitive::HasParentMatching {
+            matcher: Box::new(named),
+        });
+        let resp = compile_and_run(&pool, req(on_a_page_named)).await.unwrap();
+        let below: BTreeSet<String> = expected
+            .iter()
+            .filter(|id| *id != PLAIN_PAGE)
+            .cloned()
+            .collect();
+        assert_eq!(ids(&resp), below, "under a page named {pattern}");
+    }
+
+    let unbalanced = leaf(FilterPrimitive::PathGlob {
+        pattern: "[a".to_owned(),
+        exclude: false,
+    });
+    let err = compile_and_run(&pool, req(unbalanced)).await.unwrap_err();
+    assert_eq!(
+        err.validation_code(),
+        Some(agaric_core::error::ValidationCode::InvalidGlob)
+    );
+}
+
+/// Leaving out the pages of a name keeps what is on no page at all, as
+/// `not-state` keeps a block with no state.
+#[tokio::test]
+async fn leaving_out_a_page_name_keeps_blocks_on_no_page() {
+    let (pool, _d) = test_pool().await;
+    seed_with_template_page(&pool).await;
+    sqlx::query("INSERT INTO pages_cache (page_id, title, updated_at) VALUES (?, 'Archive', 0)")
+        .bind(PLAIN_PAGE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let everywhere_else = set(&[B1, B2, B3, B4, TAG_RED, TAG_BLUE]);
+
+    for pattern in ["archive", "old, Archive"] {
+        let resp = compile_and_run(
+            &pool,
+            req(leaf(FilterPrimitive::PathGlob {
+                pattern: pattern.to_owned(),
+                exclude: true,
+            })),
+        )
+        .await
+        .unwrap();
+        assert_eq!(ids(&resp), everywhere_else, "{pattern}");
+    }
 }

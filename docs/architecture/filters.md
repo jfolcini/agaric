@@ -52,6 +52,11 @@ other groups are surface specialties.
   inline (`block_tag_refs`), except a query block's inline tags, which name what
   it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
   matches the one tag, carried the same two ways.
+- **`PathGlob`** takes the pattern as typed. Every surface reads it with
+  `prepare_globs`: ASCII case folded, anywhere in the title when it holds no
+  wildcard, `a, b` and `{a,b}` as either. The compilers take the prepared
+  pattern. A pattern with nothing in it filters nothing. A block on no page (a
+  tag) has no title: no pattern finds it, and `exclude` keeps it.
 - **`PropertyPredicate`** — an internally-tagged enum that fuses the operator
   with its operand, so an `Eq`-without-value or `Exists`-with-value state is
   unrepresentable. The vocabulary is `Exists` / `NotExists` /
@@ -62,7 +67,8 @@ other groups are surface specialties.
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no
-  definition holds a day). `Contains` / `StartsWith` over a `Num` are meaningless and
+  definition holds a day; a day asked of a `datetime` key does not find a day
+  the key kept as text, which does not fit it). `Contains` / `StartsWith` over a `Num` are meaningless and
   compile to `1=0`, except on a column-backed key (below).
 - A `HasProperty` key migration 0088 keeps out of `block_properties` reads its
   `blocks` column instead (`todo_state`, `priority`, `due_date`,
@@ -247,6 +253,7 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    unbounded compile.
 2. **Allow-list gate** — every leaf key must be in `QUERY_ALLOWED_KEYS`; an
    unsupported key (e.g. `orphan`) is rejected with `AppError::Validation`.
+   Then `datetime` operands and page-name patterns are read as typed.
 3. **Compile** — `QueryProjection::compile_expr` folds the tree into one
    `WhereClause` (an `unsupported()` result is rejected defensively).
 4. **Assemble** — `FROM blocks b WHERE b.space_id = ? AND b.deleted_at IS NULL
@@ -267,7 +274,8 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
 6. **Sort + keyset** — `SortSource::Column { name: SortColumn }` maps each key
    to a *literal* column (the `SortColumn` enum is closed —
    `Created` / `LastEdited` / `Position` / `Priority` / `Title` — so a sort key
-   can never be a user string spliced into SQL); `SortSource::Relevance` sorts
+   can never be a user string spliced into SQL, and `Title` is the title of the
+   page the block is on); `SortSource::Relevance` sorts
    on `fts.rank` and is **rejected unless** a `fulltext` term is present. Every
    sort terminates in the `b.id` tiebreaker so the keyset is total; the default
    is `b.id DESC` (newest-first), or relevance-first when full-text is present.
