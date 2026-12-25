@@ -11,9 +11,9 @@ use std::ops::Range;
 
 use agaric_core::error::AppError;
 use loro::{
-    ContainerID, ContainerTrait, Counter, Frontiers, ID, IdSpan, JsonMapOp, JsonOpContent,
-    JsonTreeOp, Lamport, LoroDoc, LoroMap, LoroTree, LoroValue, PeerID, TreeID, TreeParentId,
-    VersionVector,
+    ContainerID, ContainerTrait, ContainerType, Counter, Frontiers, ID, IdSpan, JsonMapOp,
+    JsonOpContent, JsonTreeOp, Lamport, LoroDoc, LoroMap, LoroTree, LoroValue, PeerID, TreeID,
+    TreeParentId, VersionVector,
 };
 use serde::{Deserialize, Serialize};
 
@@ -21,7 +21,7 @@ use super::attachments::{FIELD_CREATED_AT, FIELD_FILENAME, read_entry};
 use super::{
     AttachmentFields, BLOCK_ATTACHMENTS_ROOT, BLOCK_PROPERTIES_ROOT, BLOCK_TAGS_ROOT,
     FIELD_BLOCK_ID, FIELD_CONTENT, FIELD_COPY_SAW, FIELD_DELETED_AT, FIELD_LEFT_AT, FIELD_MERGED,
-    FIELD_MOVE_SAW, FIELD_MOVED_AT, FIELD_SEED_WROTE, LoroEngine, MERGE, PAGE_ALIASES_ROOT,
+    FIELD_MOVE_SAW, FIELD_MOVED_AT, FIELD_SEED_WROTE, LoroEngine, NO_EDIT, PAGE_ALIASES_ROOT,
     PropertyValue, read_deleted_at_meta, read_i64, read_string, read_text,
 };
 
@@ -161,7 +161,7 @@ struct Purge {
 }
 
 /// The containers and keys a span of this device's ops wrote, each with the
-/// number of the last op that did, short of what it wrote to merge ([`MERGE`]).
+/// number of the last op that did, short of its [`NO_EDIT`]s.
 #[derive(Default)]
 struct Touched {
     keys: HashMap<ContainerID, BTreeMap<String, Counter>>,
@@ -174,7 +174,7 @@ impl Touched {
     fn by(doc: &LoroDoc, peer: PeerID, ops: Range<Counter>) -> Self {
         let mut touched = Self::default();
         for change in doc.export_json_in_id_span(IdSpan::new(peer, ops.start, ops.end)) {
-            if change.msg.as_deref() == Some(MERGE) {
+            if change.msg.as_deref() == Some(NO_EDIT) {
                 continue;
             }
             for op in change.ops {
@@ -310,7 +310,7 @@ impl LoroEngine {
         parent: &str,
         after: &[String],
     ) -> Result<(), AppError> {
-        self.doc.set_next_commit_message(MERGE);
+        self.doc.set_next_commit_message(NO_EDIT);
         self.place_after(block_id, parent, after)
     }
 
@@ -369,6 +369,7 @@ impl LoroEngine {
     /// of a move made here is no write.
     pub fn writes_unseen_with(
         &self,
+        space_id: &str,
         block_ids: &HashSet<&str>,
         saw: Option<&[u8]>,
         until: Option<Counter>,
@@ -408,7 +409,7 @@ impl LoroEngine {
             }
             let reader = readers
                 .entry((ops.start, ops.end))
-                .or_insert_with(|| OwnWrites::since(self, ops));
+                .or_insert_with(|| OwnWrites::since(self, space_id, ops));
             let writes = reader.on(&block_id, node)?;
             if !writes.is_empty() {
                 unseen.push(Unseen {
@@ -430,6 +431,7 @@ impl LoroEngine {
     /// then.
     pub fn unseen_writes(
         &self,
+        space_id: &str,
         block_ids: &HashSet<&str>,
         had: &VersionVector,
     ) -> Result<Vec<UnseenWrites>, AppError> {
@@ -456,7 +458,10 @@ impl LoroEngine {
         }
         let mut unseen = Vec::new();
         for (cut, purged) in by_cut {
-            let (seen, until) = (self.own_ops_seen_by(cut), self.own_ops_before(cut));
+            // The import itself writes, to merge twins.
+            let until = self.own_ops_before(cut);
+            let until = until.min(had.get(&own).copied().unwrap_or(0));
+            let seen = self.own_ops_seen_by(cut);
             if seen >= until {
                 continue;
             }
@@ -470,7 +475,7 @@ impl LoroEngine {
                 }
                 let reader = readers
                     .entry(from)
-                    .or_insert_with(|| OwnWrites::since(self, from..until));
+                    .or_insert_with(|| OwnWrites::since(self, space_id, from..until));
                 let created = node.peer == own && node.counter >= seen;
                 let mut writes = Vec::new();
                 if created {
@@ -617,7 +622,7 @@ impl LoroEngine {
             }
         }
         for (id, write) in &writes {
-            self.doc.set_next_commit_message(MERGE);
+            self.doc.set_next_commit_message(NO_EDIT);
             self.apply_block_write(id, write)?;
         }
         Ok(!writes.is_empty())
@@ -980,10 +985,14 @@ struct OwnWrites<'a> {
     own: Option<LoroDoc>,
     /// Leave out what another device has written over.
     standing: bool,
+    /// The space whose doc it is.
+    space_id: &'a str,
+    /// What the other devices wrote, for those it had to ask about.
+    others: HashMap<PeerID, Touched>,
 }
 
 impl<'a> OwnWrites<'a> {
-    fn since(engine: &'a LoroEngine, ops: Range<Counter>) -> Self {
+    fn since(engine: &'a LoroEngine, space_id: &'a str, ops: Range<Counter>) -> Self {
         let touched = Touched::by(&engine.doc, engine.doc.peer_id(), ops.clone());
         Self {
             engine,
@@ -991,6 +1000,8 @@ impl<'a> OwnWrites<'a> {
             touched,
             own: None,
             standing: false,
+            space_id,
+            others: HashMap::new(),
         }
     }
 
@@ -1000,7 +1011,7 @@ impl<'a> OwnWrites<'a> {
         Self {
             own: Some(engine.doc.clone()),
             standing: true,
-            ..Self::since(engine, from..engine.own_ops())
+            ..Self::since(engine, "", from..engine.own_ops())
         }
     }
 
@@ -1042,6 +1053,7 @@ impl<'a> OwnWrites<'a> {
         }
         if let Some((map, keys)) = self.touched_map(BLOCK_PROPERTIES_ROOT, block_id, from)? {
             for key in keys {
+                let map = self.as_written((BLOCK_PROPERTIES_ROOT, block_id), &map, &key)?;
                 let value = map.get(&key).and_then(|v| v.into_value().ok());
                 let value = value.map(PropertyValue::from_loro).transpose()?;
                 writes.push(BlockWrite::Property { key, value });
@@ -1052,6 +1064,7 @@ impl<'a> OwnWrites<'a> {
         }
         if let Some((map, keys)) = self.touched_map(PAGE_ALIASES_ROOT, block_id, from)? {
             for key in keys {
+                let map = self.as_written((PAGE_ALIASES_ROOT, block_id), &map, &key)?;
                 let alias = read_string(&map, &key).ok();
                 let on = alias.is_some();
                 let alias = alias.unwrap_or(key);
@@ -1065,7 +1078,7 @@ impl<'a> OwnWrites<'a> {
         Ok(writes)
     }
 
-    /// What `keys` of `block_id`'s tag map hold now.
+    /// What this device wrote to `keys` of `block_id`'s tag map.
     fn tags(
         &mut self,
         block_id: &str,
@@ -1074,6 +1087,7 @@ impl<'a> OwnWrites<'a> {
     ) -> Result<Vec<BlockWrite>, AppError> {
         let (mut off, mut on) = (Vec::new(), Vec::new());
         for key in keys {
+            let map = &self.as_written((BLOCK_TAGS_ROOT, block_id), map, &key)?;
             if let Ok(id) = read_string(map, &key) {
                 on.push(BlockWrite::Tag { id, on: true });
             } else if let Some(id) = self.tag_then(block_id, map, &key)? {
@@ -1115,9 +1129,86 @@ impl<'a> OwnWrites<'a> {
         Ok(writes)
     }
 
+    /// `map`, `block_id`'s under `root`, as this device last wrote `key` of it,
+    /// when a device that had not seen that wrote over it: a move that brought
+    /// the block back seeds the map it had here. Else `map`.
+    fn as_written(
+        &mut self,
+        (root, block_id): (&str, &str),
+        map: &LoroMap,
+        key: &str,
+    ) -> Result<LoroMap, AppError> {
+        let own = self.engine.doc.peer_id();
+        let (Some(op), Some(editor)) = (
+            self.touched.key(&map.id(), key),
+            map.get_last_editor(key).filter(|peer| *peer != own),
+        ) else {
+            return Ok(map.clone());
+        };
+        let op = ID::new(own, op);
+        if self.standing || self.wrote_over(block_id, (map, key, editor), op)? {
+            return Ok(map.clone());
+        }
+        let then = fork_at(&self.engine.doc, &Frontiers::from_id(op))?;
+        Ok(map_in(&then.get_map(root), block_id).unwrap_or_else(|| map.clone()))
+    }
+
+    /// `editor`, the last to write `key` of `map`, had seen `op`; for the seed
+    /// of a move, the copy it was made from had.
+    fn wrote_over(
+        &mut self,
+        block_id: &str,
+        (map, key, editor): (&LoroMap, &str, PeerID),
+        op: ID,
+    ) -> Result<bool, AppError> {
+        let engine = self.engine;
+        let theirs = self
+            .others
+            .entry(editor)
+            .or_insert_with(|| Touched::by(&engine.doc, editor, 0..engine.ops_of(editor)));
+        let Some(last) = theirs.key(&map.id(), key) else {
+            return Ok(false);
+        };
+        for copy in engine.copies_made_from(&std::iter::once(block_id).collect()) {
+            let node = TreeID::new(copy.made.peer, copy.made.counter);
+            let meta = engine.tree().get_meta(node).map_err(|e| {
+                AppError::validation(format!("loro: who wrote over {block_id}: {e}"))
+            })?;
+            let seeded = theirs.key(&meta.id(), FIELD_MOVED_AT);
+            let in_seed = node.peer == editor
+                && node.counter <= last
+                && seeded.is_some_and(|seeded| last <= seeded);
+            if in_seed {
+                let saw = copy.saw.get(self.space_id);
+                let saw = saw.and_then(|saw| VersionVector::decode(saw).ok());
+                return Ok(saw.is_some_and(|saw| saw.includes_id(op)));
+            }
+        }
+        Ok(engine.had_seen(ID::new(editor, last), op))
+    }
+
     /// `block_id`'s map under `root` as of the last op it reads.
     fn map(&mut self, root: &str, block_id: &str) -> Result<Option<LoroMap>, AppError> {
-        Ok(map_in(&self.own_doc()?.get_map(root), block_id))
+        let root = self.own_doc()?.get_map(root);
+        let map = map_in(&root, block_id);
+        if map.is_some() || self.standing {
+            return Ok(map);
+        }
+        // The purge of another node of the block took it.
+        let id = ContainerID::new_mergeable(&root.id(), block_id, ContainerType::Map);
+        // An attachment is a map of its own in it, named after it.
+        let within = |map: &ContainerID| map.name().starts_with(id.name().as_str());
+        let touched = self.touched.keys.iter().filter(|(map, _)| match map {
+            ContainerID::Root { .. } => within(map),
+            ContainerID::Normal { .. } => false,
+        });
+        let Some(last) = touched.flat_map(|(_, keys)| keys.values()).max() else {
+            return Ok(None);
+        };
+        let then = ID::new(self.engine.doc.peer_id(), *last);
+        let then = fork_at(&self.engine.doc, &Frontiers::from_id(then))?;
+        let map = map_in(&then.get_map(root.id()), block_id);
+        Ok(map)
     }
 
     fn own_doc(&mut self) -> Result<&LoroDoc, AppError> {
@@ -1293,7 +1384,7 @@ mod tests {
 
     fn unseen_since(engine: &LoroEngine, ids: &[&str], had: &VersionVector) -> Vec<UnseenWrites> {
         engine
-            .unseen_writes(&ids.iter().copied().collect(), had)
+            .unseen_writes("S", &ids.iter().copied().collect(), had)
             .unwrap()
     }
 
@@ -1448,7 +1539,7 @@ mod tests {
         let own = b.own_writes(&["OLD"]).unwrap().remove("OLD").unwrap();
         assert_eq!(own, [tag("T-BRIEF", false), tag("T-OLD", false)]);
         let unseen = b
-            .writes_unseen_with(&["OLD"].into_iter().collect(), Some(&saw), None)
+            .writes_unseen_with("S", &["OLD"].into_iter().collect(), Some(&saw), None)
             .unwrap();
         let unseen: Vec<_> = unseen.into_iter().map(|block| block.writes).collect();
         assert_eq!(unseen, [own]);

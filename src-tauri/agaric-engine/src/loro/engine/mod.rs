@@ -271,9 +271,10 @@ const FIELD_SEED_WROTE: &str = "seed_wrote";
 /// On a node merged into another one of its block and then deleted. See
 /// [`LoroEngine::merge_twin_nodes`].
 const FIELD_MERGED: &str = "merged";
-/// The commit message of what a device writes to merge two copies of a block:
-/// no write of its user, which would have to follow the block on.
-const MERGE: &str = "merge";
+/// The commit message of what a device writes that is no edit of its user, and
+/// so has not to follow the block on: to merge two copies of a block, or to
+/// purge one.
+const NO_EDIT: &str = "no edit";
 
 /// Top-level LoroMap root holding engine-wide scalar metadata (not per-block).
 const ENGINE_META_ROOT: &str = "engine_meta";

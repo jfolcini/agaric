@@ -160,6 +160,9 @@ impl DirtySpaces {
 /// lock and no I/O, so the wait ends in the time the task needs to be polled.
 const CHECKPOINT_SETTLE: std::time::Duration = std::time::Duration::from_millis(100);
 
+/// A copy of a block, with the doc it is in and how much of that this device has.
+type CopyIn<'a> = (&'a SpaceId, &'a Vec<u8>, &'a BlockCopy);
+
 /// Lazily-instantiated map of `SpaceId -> LoroEngine`.
 ///
 /// Lookup-or-insert is `for_space`; production callers pass the
@@ -815,7 +818,7 @@ impl LoroEngineRegistry {
         let docs = self.probe_engines(|engine| {
             Some((engine.version_vector(), engine.copies_made_from(block_ids)))
         });
-        let mut copies: std::collections::HashMap<&str, Vec<(&SpaceId, &Vec<u8>, &BlockCopy)>> =
+        let mut copies: std::collections::HashMap<&str, Vec<CopyIn<'_>>> =
             std::collections::HashMap::new();
         for (doc, (has, made)) in &docs {
             for copy in made {
@@ -930,7 +933,8 @@ impl LoroEngineRegistry {
             let until = (doc == *space_id).then(|| had.get(&engine.peer_id()).copied());
             let until = until.map(Option::unwrap_or_default);
             let saw = saw.get(doc.as_str()).map(Vec::as_slice);
-            unseen.push((doc, engine.writes_unseen_with(block_ids, saw, until)?));
+            let writes = engine.writes_unseen_with(doc.as_str(), block_ids, saw, until)?;
+            unseen.push((doc, writes));
         }
         Ok(unseen)
     }

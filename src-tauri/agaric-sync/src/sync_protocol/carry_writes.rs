@@ -55,7 +55,7 @@ pub(super) async fn record_unseen_writes(
     let at = (space_id, device_id);
     record_what_the_moves_lacked(tx, registry, at, &left, had).await?;
     let mut unseen = registry.with_engine(space_id, device_id, |engine| {
-        engine.unseen_writes(&left, had)
+        engine.unseen_writes(space_id.as_str(), &left, had)
     })??;
     drop_what_was_written_since(registry, device_id, &mut unseen)?;
     // A purge wins over a move onto the purged page. Whether an unmarked one
@@ -318,10 +318,8 @@ async fn seed_placed_blocks(
                 }
             }
             for space_id in registry.spaces_containing(id) {
-                registry
-                    .for_space_recording(&space_id, device_id, revert)?
-                    .engine_mut()
-                    .place_after(id, parent, after)?;
+                let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
+                put_there(guard.engine_mut(), id, (parent, after))?;
             }
             seeded.insert(id.to_owned());
         }
@@ -330,6 +328,21 @@ async fn seed_placed_blocks(
             return Ok(seeded);
         }
     }
+}
+
+/// Place `id`, which this device just seeded where its user had put it. The seed
+/// can have it there already, so it is noted on it as well.
+fn put_there(
+    engine: &mut LoroEngine,
+    id: &str,
+    (parent, after): (&str, &[String]),
+) -> Result<(), AppError> {
+    engine.place_after(id, parent, after)?;
+    let place = BlockWrite::Place {
+        parent: parent.to_owned(),
+        after: after.to_vec(),
+    };
+    engine.note_writes_in_the_seed(id, &[place])
 }
 
 /// Apply the recorded writes of each of `deferred` a doc holds, and write its
@@ -602,10 +615,9 @@ async fn move_across(
     prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some(at)).await?;
     seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;
     stamp_move(engines, device_id, id, &to, at, saws)?;
-    registry
-        .for_space_recording(&to, device_id, revert)?
-        .engine_mut()
-        .place_after(id, parent, after)?;
+    let mut guard = registry.for_space_recording(&to, device_id, revert)?;
+    put_there(guard.engine_mut(), id, (parent, after))?;
+    drop(guard);
     Ok(Some((old_parent.map(|old| (from, old)), to)))
 }
 

@@ -994,6 +994,7 @@ impl LoroEngine {
     /// Idempotent: if the block is already absent (concurrent purge,
     /// or never created), all deletions are no-ops.
     pub fn apply_purge_block(&mut self, block_id: &str) -> Result<(), AppError> {
+        self.doc.set_next_commit_message(NO_EDIT);
         // Ids whose `block_properties`/`block_tags` entries must be purged.
         // Always includes the seed (even if its tree node is already gone,
         // for idempotent cleanup of lingering map entries) plus every live
