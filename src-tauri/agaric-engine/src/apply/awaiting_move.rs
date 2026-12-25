@@ -1,7 +1,7 @@
-//! What this device wrote on a block that waits in `sync_deferred_purges`,
-//! held by no doc: its page moved to another space, and the new doc has not
-//! landed or has not got the block yet. The sweep that ends a pull applies
-//! the writes to the block there.
+//! What this device wrote on a block in `sync_deferred_purges`: its page moved
+//! to another space, and the new doc has not landed, has not got the block
+//! yet, or is one of two that hold it. The sweep that ends a pull applies the
+//! writes no doc has to the block where it is then.
 
 use std::collections::BTreeSet;
 
@@ -20,7 +20,7 @@ use sqlx::SqliteConnection;
 use std::collections::{HashMap, HashSet};
 
 use crate::loro::engine::{AttachmentFields, BlockWrite, Brought, MoveSaw, PropertyValue, Unseen};
-use crate::loro::registry::LoroEngineRegistry;
+use crate::loro::registry::{LoroEngineRegistry, latest_move};
 
 /// [`RecordedWrite::came_at`] of the place this device's own move gave a block,
 /// which its user did not: for a block no other doc has.
@@ -333,6 +333,45 @@ fn drop_what_a_later_move_saw(
     Ok(())
 }
 
+/// The rows of `swept`, live here, went to the Trash with a block above them in
+/// a copy just imported that has none of them. Where this device's restore of
+/// that block is on record, record them with it.
+pub async fn record_what_a_restore_brings(
+    conn: &mut SqliteConnection,
+    swept: &[&str],
+) -> Result<(), AppError> {
+    if !anything_waits(conn).await? {
+        return Ok(());
+    }
+    for block_id in swept {
+        let above = sqlx::query_scalar!(
+            r#"WITH RECURSIVE above(id, parent_id, deleted_at, depth) AS (
+                   SELECT id, parent_id, deleted_at, 0 FROM blocks WHERE id = ?
+                   UNION ALL
+                   SELECT b.id, b.parent_id, b.deleted_at, a.depth + 1
+                   FROM blocks b JOIN above a ON b.id = a.parent_id
+                   WHERE b.deleted_at = a.deleted_at AND a.depth < 100
+               )
+               SELECT d.writes FROM above a JOIN sync_deferred_purges d ON d.block_id = a.id
+               ORDER BY a.depth"#,
+            block_id,
+        )
+        .fetch_all(&mut *conn)
+        .await?;
+        for entries in above {
+            let mut writes = recorded_writes(&entries)?;
+            writes.sort_by_key(|write| write.came_at);
+            let deletes = |write: &RecordedWrite| matches!(write.write, BlockWrite::Deleted(_));
+            let last = writes.into_iter().rfind(deletes);
+            if let Some(restore) = last.filter(|last| last.write == BlockWrite::Deleted(None)) {
+                record_unseen(conn, block_id, false, vec![restore]).await?;
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A local op on a waiting block, to be recorded once it has applied.
 pub struct WaitingWrite {
     device_id: String,
@@ -340,6 +379,8 @@ pub struct WaitingWrite {
     space_id: String,
     edited: bool,
     write: Write,
+    /// How many ops of this device each doc with the block had before the op.
+    ops_before: Vec<(SpaceId, i32)>,
 }
 
 enum Write {
@@ -398,7 +439,8 @@ pub async fn record_restored(
     if concerned {
         for id in &named {
             // The space of a delete is not read.
-            record_newest(conn, engine, id, "", false, BlockWrite::Deleted(None)).await?;
+            let undeleted = BlockWrite::Deleted(None);
+            record_newest(conn, engine, (id, ""), false, undeleted, None).await?;
         }
     }
     Ok(())
@@ -448,6 +490,34 @@ fn type_of(record: &OpRecord) -> Result<OpType, AppError> {
     record.op_type.parse().map_err(unknown)
 }
 
+/// The user deletes `block_ids` for good. One of them that this device had put
+/// on a page that moved without it is in no doc to be deleted from, and the
+/// other device would wait for it: its purge goes to the doc it was put in.
+pub async fn purge_left_behind(
+    conn: &mut SqliteConnection,
+    (registry, revert): super::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    block_ids: &[String],
+) -> Result<(), AppError> {
+    for block_id in block_ids {
+        let (mut writes, _) = recorded_on(conn, block_id).await?.unwrap_or_default();
+        writes.sort_by_key(|write| write.came_at);
+        let put = |recorded: &&RecordedWrite| matches!(recorded.write, BlockWrite::Place { .. });
+        let Some(put) = writes.iter().rfind(put) else {
+            continue;
+        };
+        if !registry.spaces_containing(block_id).is_empty() {
+            continue;
+        }
+        let space_id = SpaceId::from_trusted(&put.space_id);
+        let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
+        let engine = guard.engine_mut();
+        engine.apply_create_block(block_id, "content", "", None, 1)?;
+        engine.apply_purge_block(block_id)?;
+    }
+    Ok(())
+}
+
 /// What `record` is about to write on a deferred block, or put under one no doc
 /// has beside it. A doc can hold a deferred block: the copy it shows between
 /// two docs of a pull is not always the one this device last wrote on, and an
@@ -495,7 +565,13 @@ pub(super) async fn write_on_a_waiting_block(
     .fetch_optional(&mut *conn)
     .await?
     .flatten();
+    let mut ops_before = Vec::new();
+    for doc in registry.spaces_containing(block_id.as_str()) {
+        let ops = registry.with_engine(&doc, &record.device_id, |engine| engine.own_ops())?;
+        ops_before.push((doc, ops));
+    }
     Ok(Some(WaitingWrite {
+        ops_before,
         device_id: record.device_id.clone(),
         block_id: block_id.into_string(),
         space_id: space_id.unwrap_or_default(),
@@ -680,43 +756,65 @@ impl WaitingWrite {
     ) -> Result<(), AppError> {
         let engine = (registry, self.device_id.as_str());
         let id = self.block_id.as_str();
+        let mut in_doc = None;
+        for (doc, before) in self.ops_before {
+            if registry.with_engine(&doc, engine.1, |engine| engine.own_ops())? > before {
+                in_doc = Some(doc);
+            }
+        }
         let placed = match self.write {
             Write::This(write) => {
-                return record_newest(conn, engine, id, &self.space_id, self.edited, write).await;
+                let to = (id, self.space_id.as_str());
+                return record_newest(conn, engine, to, self.edited, write, in_doc).await;
             }
             Write::Slot(slot) => place_in_rows(conn, id, slot).await?,
             Write::AsRanked => ranked_in_rows(conn, id).await?,
         };
         let Some((parent, order)) = placed else {
-            ensure_row(conn, id).await?;
-            let writes = recorded_on(conn, id).await?.unwrap_or_default();
-            return set_writes(conn, id, self.edited, writes).await;
+            sqlx::query!(
+                "INSERT INTO sync_deferred_purges (block_id, edited) \
+                 SELECT id, ?2 FROM blocks WHERE id = ?1 \
+                 ON CONFLICT (block_id) DO UPDATE SET edited = MAX(edited, excluded.edited)",
+                id,
+                self.edited,
+            )
+            .execute(conn)
+            .await?;
+            return Ok(());
         };
         for sibling in placed_under(conn, &parent).await? {
             let write = place_in(&parent, &order, &sibling);
-            record_newest(conn, engine, &sibling, &self.space_id, false, write).await?;
+            let to = (sibling.as_str(), self.space_id.as_str());
+            record_newest(conn, engine, to, false, write, None).await?;
         }
         let write = place_in(&parent, &order, id);
-        record_newest(conn, engine, id, &self.space_id, self.edited, write).await
+        // A doc without the parent took the op and left the block where it was.
+        let in_doc = in_doc.filter(|doc| registry.spaces_containing(&parent).contains(doc));
+        let to = (id, self.space_id.as_str());
+        record_newest(conn, engine, to, self.edited, write, in_doc).await
     }
 }
 
-/// Record `write` on `block_id`, over the earlier ones of its slot.
+/// Record `write` on `block_id`, over the earlier ones of its slot. `in_doc`
+/// is the doc the op wrote it in; without one it can still stand in a doc from
+/// before, and that of the newest copy answers first.
 async fn record_newest(
     conn: &mut SqliteConnection,
     (registry, device_id): (&LoroEngineRegistry, &str),
-    block_id: &str,
-    space_id: &str,
+    (block_id, space_id): (&str, &str),
     edited: bool,
     write: BlockWrite,
+    mut in_doc: Option<SpaceId>,
 ) -> Result<(), AppError> {
-    let mut in_doc = None;
-    for doc in registry.spaces_containing(block_id) {
+    let mut copies = registry.copies_of(block_id);
+    while in_doc.is_none()
+        && let Some(newest) = latest_move(&copies).cloned()
+    {
         let own =
-            registry.with_engine(&doc, device_id, |engine| engine.own_writes(&[block_id]))??;
-        if own.values().flatten().any(|own| *own == write) {
-            in_doc = Some(doc);
-        }
+            registry.with_engine(&newest, device_id, |engine| engine.own_writes(&[block_id]))??;
+        copies.retain(|(doc, _)| *doc != newest);
+        let stands = own.values().flatten().any(|own| *own == write);
+        in_doc = stands.then_some(newest);
     }
     if in_doc.is_none() {
         ensure_row(conn, block_id).await?;
@@ -731,6 +829,8 @@ async fn record_newest(
         in_doc: in_doc.is_some(),
         write,
     });
+    // What a doc has a purge can have seen, and one that had not says so.
+    let edited = edited && in_doc.is_none();
     set_writes(conn, block_id, edited, (writes, left)).await
 }
 

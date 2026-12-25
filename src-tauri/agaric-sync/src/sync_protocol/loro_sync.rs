@@ -41,6 +41,7 @@
 //! the snapshot catch-up. Snapshot-shaped slots stay safe to import
 //! unconditionally.
 
+use super::carry_writes::keep_what_a_restore_brings;
 use sqlx::SqlitePool;
 
 use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
@@ -1582,6 +1583,17 @@ async fn defer_doubled_blocks(
     let mut swept = Vec::new();
     for (newest, ids) in elsewhere {
         let engine = (registry, device_id, &newest);
+        // What this import wrote on one went to the rows under it too, and
+        // those can be in the newest doc alone.
+        let ids: std::collections::BTreeSet<String> =
+            registry.with_engine(&newest, device_id, |doc| {
+                let under = ids.iter().map(|id| doc.subtree_ids(id.as_str()));
+                under.flatten().collect()
+            })?;
+        let ids = ids
+            .iter()
+            .map(|id| agaric_core::ulid::BlockId::from_trusted(id));
+        let ids = ids.collect();
         let (ids, tombstones) = project_from_doc(tx, engine, ids).await?;
         super::carry_writes::rederive_under(tx, &ids).await?;
         swept.push((newest, tombstones));
@@ -1597,7 +1609,9 @@ async fn project_from_doc(
     mut ids: Vec<agaric_core::ulid::BlockId>,
 ) -> Result<(Vec<agaric_core::ulid::BlockId>, Vec<String>), AppError> {
     let (registry, device_id, space_id) = engine;
-    registry.with_engine(space_id, device_id, |doc| doc.sort_parents_first(&mut ids))?;
+    registry.with_engine(space_id, device_id, |doc| {
+        ids.sort_by_cached_key(|id| doc.depth_of(id.as_str()));
+    })?;
     let (states, _, _) = read_projection_states(registry, device_id, space_id, &ids, &[])?;
     let swept = project_passes_abc(tx, engine, &ids, &states).await?;
     Ok((ids, swept))
@@ -3180,6 +3194,7 @@ async fn import_and_project_saving(
     let mut written =
         super::carry_writes::record_unseen_writes(&mut tx, engine, written_on, &had).await?;
     let swept_elsewhere = defer_doubled_blocks(&mut tx, engine, &changed_blocks, &left).await?;
+    keep_what_a_restore_brings(&mut tx, engine, (&swept_tombstones, &swept_elsewhere)).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
     written.extend(healed);

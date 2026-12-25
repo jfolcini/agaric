@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE above(id, parent_id, deleted_at, depth) AS (\n                   SELECT id, parent_id, deleted_at, 0 FROM blocks WHERE id = ?\n                   UNION ALL\n                   SELECT b.id, b.parent_id, b.deleted_at, a.depth + 1\n                   FROM blocks b JOIN above a ON b.id = a.parent_id\n                   WHERE b.deleted_at = a.deleted_at AND a.depth < 100\n               )\n               SELECT d.writes FROM above a JOIN sync_deferred_purges d ON d.block_id = a.id\n               ORDER BY a.depth",
+  "describe": {
+    "columns": [
+      {
+        "name": "writes",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_deferred_purges",
+            "name": "writes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ae38b7fde2ea2a22de825cd94b0d81065fa0500adc44b9dde356d63fce45ed65"
+}

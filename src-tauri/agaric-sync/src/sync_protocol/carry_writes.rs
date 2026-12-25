@@ -3,10 +3,10 @@
 //!
 //! The import that takes the page out of its old doc records what the move had
 //! not seen in `sync_deferred_purges.writes` ([`record_unseen_writes`]); a
-//! local write on a block that no doc holds until the new one lands is added
-//! to it (`agaric_engine::apply::awaiting_move`). The sweep that ends a pull
-//! applies the record where the block is now ([`settle_what_moved`]), as
-//! writes made there, and each only once: a later move sees them.
+//! local write on a block in that table, or put under one, is added to it
+//! (`agaric_engine::apply::awaiting_move`). The sweep that ends a pull applies
+//! the record where the block is now ([`settle_what_moved`]), as writes made
+//! there, and each only once: a later move sees them.
 //!
 //! The rule for two devices that changed the same thing: what the device that
 //! did not move the page wrote is kept, unless it has written there since. A
@@ -21,7 +21,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{
-    AS_SEEDED, RecordedWrite, record_unseen, record_what_the_moves_lacked, recorded_writes,
+    AS_SEEDED, RecordedWrite, record_unseen, record_what_a_restore_brings,
+    record_what_the_moves_lacked, recorded_writes,
 };
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
@@ -112,6 +113,24 @@ fn drop_what_was_written_since(
             let again = |write: &BlockWrite| since.iter().any(|later| later.same_slot(write));
             block.writes.retain(|write| !again(write));
         }
+    }
+    Ok(())
+}
+
+/// [`record_what_a_restore_brings`] for those of `here`, and of `elsewhere` by
+/// space, that the doc whose copies took them to the Trash does not hold.
+pub(super) async fn keep_what_a_restore_brings(
+    tx: &mut SqliteConnection,
+    (registry, device_id, space_id): (&LoroEngineRegistry, &str, &SpaceId),
+    (here, elsewhere): (&[String], &[(SpaceId, Vec<String>)]),
+) -> Result<(), AppError> {
+    let elsewhere = elsewhere.iter().map(|(doc, swept)| (doc, swept.as_slice()));
+    for (doc, swept) in std::iter::once((space_id, here)).chain(elsewhere) {
+        let missing: Vec<&str> = registry.with_engine(doc, device_id, |engine| {
+            let swept = swept.iter().map(String::as_str);
+            swept.filter(|id| !engine.contains_block(id)).collect()
+        })?;
+        record_what_a_restore_brings(tx, &missing).await?;
     }
     Ok(())
 }
@@ -515,8 +534,10 @@ async fn drop_what_no_longer_is(
 }
 
 /// Write each block's `writes` in the doc named with it, and the rows they
-/// change; a place in another doc takes the block there. Returns the blocks
-/// whose rows it wrote and the parents whose blocks need their positions.
+/// change. A place in another doc takes the block there first, from its rows as
+/// this device shows them: the page it was on can have gone to the Trash since.
+/// Returns the blocks whose rows it wrote and the parents whose blocks need
+/// their positions.
 async fn write_in_place(
     tx: &mut SqliteConnection,
     engines: EngineWrite<'_>,
@@ -527,54 +548,65 @@ async fn write_in_place(
     let (registry, revert) = engines;
     let mut written: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
     let mut groups: BTreeSet<(SpaceId, String)> = BTreeSet::new();
-    let mut across = Vec::new();
-    for (space_id, id, writes) in writes {
-        let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
-        let engine = guard.engine_mut();
-        let rewritten = written.entry(space_id.clone()).or_default();
-        rewritten.push(BlockId::from_trusted(id));
-        groups.extend(engine.read_parent(id)?.map(|p| (space_id.clone(), p)));
-        for write in writes {
-            if let BlockWrite::Place { parent, after } = write {
-                if !engine.contains_block(parent) {
-                    across.push((*id, parent, after));
-                    continue;
-                }
-                groups.insert((space_id.clone(), parent.clone()));
+    // One goes where its parent has gone, which can be the next to go itself.
+    let mut gone: HashSet<&str> = HashSet::new();
+    loop {
+        let mut across = Vec::new();
+        for (_, id, writes) in writes.iter().filter(|(_, id, _)| !gone.contains(id)) {
+            let Some((parent, after)) = placed_by(writes.iter()) else {
+                continue;
+            };
+            for doc in registry.spaces_containing(id) {
+                let deep = registry.with_engine(&doc, device_id, |doc| {
+                    (!doc.contains_block(parent)).then(|| doc.depth_of(id))
+                })?;
+                across.extend(deep.map(|depth| (depth, *id, parent, after)));
             }
-            if matches!(write, BlockWrite::Deleted(None)) {
-                for under in stamped_with(engine, id, seeded)? {
-                    engine.apply_restore_block(&under)?;
-                    rewritten.push(BlockId::from_trusted(&under));
-                }
+        }
+        if across.is_empty() {
+            break;
+        }
+        // A block takes along what is under it in its old doc: those that go
+        // somewhere of their own leave first.
+        across.sort_by_key(|(depth, ..)| std::cmp::Reverse(*depth));
+        for (_, id, parent, after) in across {
+            gone.insert(id);
+            let moved = move_across(tx, engines, device_id, id, (parent, after)).await?;
+            if let Some((from, to)) = moved {
+                groups.extend(from);
+                let group = (to, parent.to_owned());
+                // The parent is seeded from its rows when it goes.
+                rank_rows(tx, registry, device_id, &BTreeSet::from([group.clone()])).await?;
+                groups.insert(group);
             }
-            engine.carry_block_write(id, write)?;
         }
     }
-    let mut changed = reproject_rows(tx, engines, device_id, written).await?;
-    if !across.is_empty() {
-        // One that goes is seeded there from its rows, in their order.
-        rank_rows(tx, registry, device_id, &groups).await?;
-    }
-    for (id, parent, after) in &across {
-        if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
-            groups.extend(from);
-            let arrived = (to, (*parent).clone());
-            // The parent can be the next to go.
-            rank_rows(tx, registry, device_id, &BTreeSet::from([arrived.clone()])).await?;
-            groups.insert(arrived);
-        }
-    }
-    // The new parent can be in the Trash, and one can have gone on with the
-    // block it was put under.
-    let mut moved: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
-    for (id, ..) in across {
+    for (_, id, writes) in writes {
+        // One can have gone on with the block it is under.
         for space_id in registry.spaces_containing(id) {
-            let block = BlockId::from_trusted(id);
-            moved.entry(space_id).or_default().push(block);
+            let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
+            let engine = guard.engine_mut();
+            let rewritten = written.entry(space_id.clone()).or_default();
+            rewritten.push(BlockId::from_trusted(id));
+            groups.extend(engine.read_parent(id)?.map(|p| (space_id.clone(), p)));
+            for write in writes {
+                if let BlockWrite::Place { parent, .. } = write {
+                    if gone.contains(id) || !engine.contains_block(parent) {
+                        continue;
+                    }
+                    groups.insert((space_id.clone(), parent.clone()));
+                }
+                if matches!(write, BlockWrite::Deleted(None)) {
+                    for under in stamped_with(engine, id, seeded)? {
+                        engine.apply_restore_block(&under)?;
+                        rewritten.push(BlockId::from_trusted(&under));
+                    }
+                }
+                engine.carry_block_write(id, write)?;
+            }
         }
     }
-    changed.extend(reproject_rows(tx, engines, device_id, moved).await?);
+    let changed = reproject_rows(tx, engines, device_id, written).await?;
     Ok((changed, groups))
 }
 
