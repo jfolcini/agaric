@@ -10,6 +10,7 @@
  */
 
 import type {
+  OpRef,
   PropertyMergeCounts,
   PropertyTypeChangeCounts,
   PropertyUnfitCounts,
@@ -183,6 +184,46 @@ export function writePropertyRow(
     key,
     from_value: prior ? typedValueOf(prior) : null,
   })
+}
+
+/**
+ * `move_tag_key` (`commands/property_keys.rs`): every tag of `spaceId`, the
+ * Trash's included, lists and gives a default for `newKey` in `oldKey`'s
+ * place, keeping what it has under `newKey`. Appends the ops to `response`'s.
+ */
+function withTagKeyMoved(
+  response: Record<string, unknown>,
+  spaceId: string,
+  oldKey: string,
+  newKey: string,
+): Record<string, unknown> {
+  const refs: OpRef[] = []
+  const write = (tagId: string, key: string, value: Record<string, unknown>): void => {
+    const op = writePropertyRow(tagId, key, value)
+    refs.push({ device_id: op.device_id, seq: op.seq })
+  }
+  for (const id of [...properties.keys()].toSorted(compareUtf8Bytes)) {
+    const tag = blocks.get(id)
+    if (tag?.['block_type'] !== 'tag' || ownerSpaceOf(tag) !== spaceId) continue
+    const text = properties.get(id)?.get('tag_defaults')?.['value_text']
+    const listed = properties.get(id)?.get('tag_properties')?.['value_list']
+    const given = new Map<string, unknown>(
+      typeof text === 'string' ? Object.entries(JSON.parse(text)) : [],
+    )
+    if (given.has(oldKey)) {
+      if (!given.has(newKey)) given.set(newKey, given.get(oldKey))
+      given.delete(oldKey)
+      const sorted = [...given].toSorted(([a], [b]) => compareUtf8Bytes(a, b))
+      write(id, 'tag_defaults', { value_text: JSON.stringify(Object.fromEntries(sorted)) })
+    }
+    if (Array.isArray(listed) && listed.includes(oldKey)) {
+      const value_list = listed.includes(newKey)
+        ? listed.filter((key) => key !== oldKey)
+        : listed.map((key) => (key === oldKey ? newKey : key))
+      write(id, 'tag_properties', { value_list })
+    }
+  }
+  return { ...response, op_refs: [...(response['op_refs'] as OpRef[]), ...refs] }
 }
 
 /** Stamp `key` with today's date. */
@@ -1530,7 +1571,12 @@ export const propertiesHandlers = {
   // which the undo of either op shares.
   rename_property_key: (args) => {
     const a = args as Record<string, unknown>
-    return renamePropertyKey(a['spaceId'] as string, a['oldKey'] as string, a['newKey'] as string)
+    const [spaceId, oldKey, newKey] = [a['spaceId'], a['oldKey'], a['newKey']] as [
+      string,
+      string,
+      string,
+    ]
+    return withTagKeyMoved(renamePropertyKey(spaceId, oldKey, newKey), spaceId, oldKey, newKey)
   },
 
   // `commands/property_options.rs`; the logic is in `property-keys.ts`.
@@ -1555,12 +1601,14 @@ export const propertiesHandlers = {
 
   merge_property_key: (args) => {
     const a = args as Record<string, unknown>
-    return mergePropertyKey(
-      a['spaceId'] as string,
-      a['fromKey'] as string,
-      a['intoKey'] as string,
-      a['acknowledged'] as PropertyMergeCounts,
-    )
+    const [spaceId, fromKey, intoKey] = [a['spaceId'], a['fromKey'], a['intoKey']] as [
+      string,
+      string,
+      string,
+    ]
+    const counts = a['acknowledged'] as PropertyMergeCounts
+    const merged = mergePropertyKey(spaceId, fromKey, intoKey, counts)
+    return withTagKeyMoved(merged, spaceId, fromKey, intoKey)
   },
 
   // `commands/property_types.rs`; the logic is in

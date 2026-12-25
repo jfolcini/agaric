@@ -1,0 +1,11 @@
+# Session 5289 — A tag's list follows its keys
+
+Step 2 of #7857: renaming a property key, or merging it into another, moves it in every tag that lists it or gives it a default.
+
+**In the command, not in the op.** The rename and merge ops do not change what they apply: the command appends an ordinary `set_property` per tag value after them, in its transaction. A peer needs no new code, an old op replays as it did, and the toast's Undo, which takes the command's op refs, brings the tags back too. Reverting only the rename from History leaves the tags on the new key, as each op there is its own.
+
+**A tag in the Trash follows as well**, since the values of trashed blocks do; `set_property_value_in_tx` refuses those, so the ops go through `append_and_apply`.
+
+**A tag with both keys** keeps the place and the default of the target, the rule a block's own values follow in a merge.
+
+**Ran.** The `7857` and `5841` Rust tests, the conformance fixtures on both sides (`property_key_moves_in_tags.json` is new), and `e2e/tag-defaults.spec.ts` on the bridge.

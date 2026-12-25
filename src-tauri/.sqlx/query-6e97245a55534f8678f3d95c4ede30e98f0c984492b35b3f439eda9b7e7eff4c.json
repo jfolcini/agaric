@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT bp.block_id, bp.key, bp.value_text, bp.value_list AS \"value_list: PropertyList\"\n           FROM block_properties bp\n           JOIN blocks t ON t.id = bp.block_id\n           WHERE bp.key IN ('tag_properties', 'tag_defaults')\n             AND t.block_type = 'tag' AND t.space_id = ?1\n           ORDER BY bp.block_id, bp.key",
+  "describe": {
+    "columns": [
+      {
+        "name": "block_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "block_id"
+          }
+        }
+      },
+      {
+        "name": "key",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "name": "value_text",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_text"
+          }
+        }
+      },
+      {
+        "name": "value_list: PropertyList",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_list"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "6e97245a55534f8678f3d95c4ede30e98f0c984492b35b3f439eda9b7e7eff4c"
+}
