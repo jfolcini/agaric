@@ -448,3 +448,44 @@ async fn a_block_one_undo_moved_out_is_moved_out_by_the_next_7586() {
     a.mat.shutdown();
     b.mat.shutdown();
 }
+
+/// The undo of a new page, or tag, takes back its space and then its create.
+/// It stays undone after a sync, on both devices, and the redo brings it back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_page_undone_with_its_space_stays_undone() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    met(&a, &b, &SPACE).await;
+    let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
+    let ops = vec![
+        a.op_on(&page, "set_property").await,
+        a.create_of(&page).await,
+    ];
+
+    let undone = crate::commands::undo_ops_inner(&a.pool, a.id, &a.mat, ops)
+        .await
+        .unwrap();
+    a.mat.flush_background().await.unwrap();
+    b.page("B's page", SPACE_PERSONAL_ULID).await;
+    a.pull(&b, &SPACE).await;
+    assert!(a.trashed(&page).await, "a pull leaves the page undone");
+    sync(&a, &b).await;
+
+    for dev in [&a, &b] {
+        assert!(dev.trashed(&page).await, "{}: the page is undone", dev.id);
+        assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
+    }
+    assert_same_notes(&a, &b, &SPACE).await;
+
+    for undo in undone.into_iter().rev() {
+        a.redo(undo.new_op_ref).await;
+    }
+    sync(&a, &b).await;
+
+    for dev in [&a, &b] {
+        assert!(!dev.trashed(&page).await, "{}: and redone", dev.id);
+        assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
+    }
+    assert_same_notes(&a, &b, &SPACE).await;
+    a.mat.shutdown();
+    b.mat.shutdown();
+}

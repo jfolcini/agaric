@@ -916,8 +916,7 @@ async fn fit_reverse_to_declared_type(
 ///     column-backed `space` key never enters the property map: a
 ///     `SetProperty(space)` reverse takes the forward cross-space path
 ///     (`apply_set_property_via_loro`: old-doc purge + new-doc hydration,
-///     #5238); a `DeleteProperty(space)` reverse stays SQL-only like its
-///     forward op;
+///     #5238); a `DeleteProperty(space)` reverse writes nothing;
 ///   * AddTag / RemoveTag — mirror the tag association.
 ///
 /// Every arm then re-derives `block_tag_inherited` in the same
@@ -1617,16 +1616,22 @@ async fn apply_reverse_set_property(
 
 /// `DeleteProperty` arm of [`apply_reverse_in_tx`].
 ///
-/// Same routing note as [`apply_reverse_set_property`] — reserved keys
-/// NULL their `blocks` column, `space` NULLs `space_id` for the owning-page
-/// group, generic keys DELETE the `block_properties` row. All branches are
-/// idempotent (0-row UPDATE/DELETE no-ops).
+/// Same routing note as [`apply_reverse_set_property`]: reserved keys NULL
+/// their `blocks` column, generic keys DELETE the `block_properties` row. All
+/// branches are idempotent (0-row UPDATE/DELETE no-ops).
+///
+/// `space` stays: the reverse of the first space a page or tag got would leave
+/// it in none, and the undo of its create, which comes next, finds the doc to
+/// delete it from by its space.
 async fn apply_reverse_delete_property(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     p: &agaric_store::op::DeletePropertyPayload,
 ) -> Result<(), AppError> {
+    if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
+        return Ok(());
+    }
     agaric_engine::loro::projection::project_delete_property_to_sql(
         tx,
         p.block_id.as_str(),
@@ -1636,18 +1641,14 @@ async fn apply_reverse_delete_property(
 
     // Clear the key from the per-space engine property map
     // (idempotent — no-ops when the key is absent), matching the forward
-    // `apply_delete_property_via_loro`. The `space` key is EXCLUDED: it is
-    // column-backed and never in the engine property map.
-    if p.key != agaric_store::op::SPACE_PROPERTY_KEY {
-        let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-        drive_reverse_engine(state, device_id, space_id, "delete_property", |engine| {
-            if engine.read_block(p.block_id.as_str())?.is_some() {
-                engine.apply_delete_property(p.block_id.as_str(), &p.key)?;
-            }
-            Ok(())
-        })?;
-    }
-    Ok(())
+    // `apply_delete_property_via_loro`.
+    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
+    drive_reverse_engine(state, device_id, space_id, "delete_property", |engine| {
+        if engine.read_block(p.block_id.as_str())?.is_some() {
+            engine.apply_delete_property(p.block_id.as_str(), &p.key)?;
+        }
+        Ok(())
+    })
 }
 
 /// `AddAttachment` arm of [`apply_reverse_in_tx`]: the undo of a delete.
