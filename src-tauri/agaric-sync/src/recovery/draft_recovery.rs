@@ -2,7 +2,10 @@ use sqlx::SqlitePool;
 use std::collections::HashSet;
 
 use agaric_core::error::AppError;
+use agaric_engine::apply::kernel::apply_op_projected;
+use agaric_engine::block_ops::set_block_content;
 use agaric_engine::draft::DraftWrite;
+use agaric_store::cache::raise_pages_last_edited_ms;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -33,20 +36,7 @@ fn check_block_id_shape(block_id: &str) -> Result<(), AppError> {
 /// path in `commands::edit_block_inner`. This ensures `blocks.content` is
 /// always consistent with the op_log after recovery.
 ///
-/// ## Materializer note
-///
-/// `recover_at_boot` receives the already-created materializer, and the
-/// boot-time op-log replay (step 1.5) has fully drained the foreground
-/// queue before the draft loop runs. The synthetic op is therefore
-/// dispatched as a foreground `ApplyOp` after the recovery tx commits, so
-/// the per-space `LoroEngine` (authoritative per `loro/snapshot.rs`)
-/// observes the recovered content and the apply cursor advances over the
-/// synthetic seq. Without this dispatch the engine misses the recovered
-/// text permanently once a later op's `MAX`-semantics cursor advance leaps
-/// past the synthetic seq — risking old-text resurrection on a later CRDT
-/// merge or `save_all_engines`. Background cache rebuilds (tags, pages,
-/// FTS, block_links) are still handled separately by
-/// `refresh_caches_for_recovered_drafts`.
+/// The derived caches are left to `refresh_caches_for_recovered_drafts`.
 pub(super) async fn recover_single_draft(
     pool: &SqlitePool,
     device_id: &str,
@@ -117,14 +107,11 @@ pub(super) async fn recover_single_draft(
             DraftWrite::Oversized(len) => Err(agaric_engine::draft::oversized_draft(len)),
             DraftWrite::Written { record, to_text } => {
                 // By the id the draft names, which the op holds in uppercase.
-                agaric_engine::block_ops::set_block_content(
-                    &mut tx,
-                    draft.block_id.as_str(),
-                    &to_text,
-                )
-                .await?;
-                agaric_engine::apply::kernel::apply_op_projected(&mut tx, &record, state, true)
-                    .await?;
+                let block_id = draft.block_id.as_str();
+                set_block_content(&mut tx, block_id, &to_text).await?;
+                apply_op_projected(&mut tx, &record, state, false).await?;
+                // As a command's commit does for its ops.
+                raise_pages_last_edited_ms(&mut tx, &[(block_id, record.created_at)]).await?;
                 Ok(true)
             }
         }

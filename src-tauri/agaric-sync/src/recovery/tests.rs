@@ -235,10 +235,11 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
     assert!(drafts.is_empty());
 }
 
-/// The recovered draft's op is applied as it is written: the apply cursor
-/// covers it, so the next boot does not take it for one it still owes.
+/// The recovered draft's op is applied as it is written, and the apply cursor
+/// stays behind it until a save pass, as after a command: a boot that is killed
+/// before it refreshes the derived views leaves that to the next one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovered_draft_is_applied_and_the_cursor_covers_it_620() {
+async fn recovered_draft_is_applied_and_the_cursor_waits_for_a_save_620() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-620";
     let block_id = "block-620";
@@ -261,16 +262,15 @@ async fn recovered_draft_is_applied_and_the_cursor_covers_it_620() {
     .unwrap();
     assert!(synthetic_seq >= 1, "synthetic edit_block op must exist");
 
-    // …and it was applied: the cursor covers it.
     let cursor: i64 = sqlx::query_scalar!(
         r#"SELECT materialized_through_seq as "seq!: i64" FROM materializer_apply_cursor WHERE id = 1"#,
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(
-        cursor, synthetic_seq,
-        "the apply cursor must advance over the synthetic op (#620)"
+    assert!(
+        cursor < synthetic_seq,
+        "the next boot refreshes what is derived from the op"
     );
 
     // SQL content reflects the recovered draft.
@@ -5363,8 +5363,7 @@ async fn recover_at_boot_includes_replay_step() {
     }
 
     // Add a draft for a block that exists in `blocks` (we must insert
-    // it manually because replay applies via the materializer queue,
-    // and the draft path requires the row to exist before flushing).
+    // it manually because the draft path requires the row to exist).
     // The id must be alphanumeric per the draft-recovery shape check.
     let draft_block_id = "BOOTDRAFTBLK";
     insert_test_block(&pool, draft_block_id, "old draft target").await;
@@ -5398,14 +5397,12 @@ async fn recover_at_boot_includes_replay_step() {
             .unwrap();
         assert!(exists.is_some(), "replayed block {bid} must exist");
     }
-    // The recovered draft's synthetic edit op (seq 6) is now also
-    // dispatched as a foreground ApplyOp, so the cursor covers it too —
-    // before the fix it stopped at the last replayed op (5) and the
-    // synthetic op was never engine-applied.
+    // The draft's op (seq 6) stays past the cursor, as a command's does until
+    // a save pass: the next boot refreshes the views of what is past it.
     assert_eq!(
         read_cursor(&pool).await,
-        6,
-        "cursor must advance over the replayed ops AND the synthetic draft op (#620)",
+        5,
+        "cursor must advance over the replayed ops and no further",
     );
 }
 
@@ -6882,6 +6879,15 @@ async fn a_draft_is_written_back_with_its_delta_or_not_at_all() {
     .unwrap();
     first.shutdown();
     drop(first);
+    // dynamic-sql: static SQL, test-only: the page was last edited long ago.
+    sqlx::query(
+        "INSERT OR REPLACE INTO pages_cache (page_id, title, last_edited_ms, updated_at) \
+         VALUES (?, 'a page', 1, 1)",
+    )
+    .bind(PAGE_ID)
+    .execute(&pool)
+    .await
+    .unwrap();
     // dynamic-sql: static SQL, test-only: a peer's block is in a saved row and
     // its op, a copy for the history, is applied by no boot.
     let mut tx = pool.begin().await.unwrap();
@@ -6906,16 +6912,14 @@ async fn a_draft_is_written_back_with_its_delta_or_not_at_all() {
     .await
     .unwrap();
 
-    let (second, report) = boot_6521(&pool, device_id).await;
+    let (second, refused) = boot_6521(&pool, device_id).await;
     second.shutdown();
     drop(second);
-    assert_eq!(report.draft_errors.len(), 1, "{:?}", report.draft_errors);
     // dynamic-sql: static SQL, test-only read-back.
     let edits: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM op_log WHERE op_type = 'edit_block'")
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(edits, 0, "no op without its delta");
     // dynamic-sql: static SQL, test-only.
     sqlx::query("DROP TRIGGER refuse_deltas")
         .execute(&pool)
@@ -6923,7 +6927,6 @@ async fn a_draft_is_written_back_with_its_delta_or_not_at_all() {
         .unwrap();
 
     let (third, report) = boot_6521(&pool, device_id).await;
-    assert_eq!(report.drafts_recovered, [block.as_str().to_owned()]);
     let space = agaric_store::space::SpaceId::from_trusted(SPACE);
     let in_engine = third
         .loro_state()
@@ -6934,7 +6937,35 @@ async fn a_draft_is_written_back_with_its_delta_or_not_at_all() {
         .unwrap()
         .unwrap();
     assert_eq!(in_engine.as_deref(), Some("from the peer, and typed here"));
+    assert_eq!(edits, 0, "no op without its delta");
+    assert_eq!(refused.draft_errors.len(), 1, "{:?}", refused.draft_errors);
+    assert_eq!(report.drafts_recovered, [block.as_str().to_owned()]);
     third.shutdown();
+    drop(third);
+
+    // That boot was killed before it refreshed the search index.
+    let (fourth, _) = boot_6521(&pool, device_id).await;
+    fourth.flush_background().await.unwrap();
+    let indexed: Option<String> =
+        sqlx::query_scalar("SELECT stripped FROM fts_blocks WHERE block_id = ?")
+            .bind(block.as_str())
+            .fetch_optional(&pool)
+            .await
+            .unwrap();
+    assert_eq!(indexed.as_deref(), Some("from the peer, and typed here"));
+    let (last_edited, written): (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT last_edited_ms FROM pages_cache WHERE page_id = ?), \
+                (SELECT MAX(created_at) FROM op_log WHERE op_type = 'edit_block')",
+    )
+    .bind(PAGE_ID)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        last_edited, written,
+        "the page was last edited by the draft"
+    );
+    fourth.shutdown();
 }
 
 /// A draft that fails leaves no op behind, so it does not keep the vault on
