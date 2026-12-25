@@ -8,6 +8,7 @@ import {
   expect,
   focusBlockById,
   ipc,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -19,7 +20,8 @@ import { caret, openInPageMode, openPageByTitle, seedPage } from './page-mode'
  *
  * The peer's edit is written straight to the backend, so the editor has not seen it: it is what a
  * sync lands while the block is being edited. The typing goes at the end of the block and a
- * command's marker at its start, with the peer's word between them.
+ * command's marker at its start, with the peer's word between them. A save from outside the editor
+ * is one computed from a text the app read before.
  *
  * Real backend: the rebase is its own.
  */
@@ -161,5 +163,113 @@ test.describe('a write in page mode keeps a peer’s edit of the block @editor @
     await caret(page, 1, 0)
 
     await expect.poll(() => textOf(page, block)).toMatch(/^Buy oat milk #\[[0-9A-Z]{26}\]$/)
+  })
+})
+
+/**
+ * The next `edit_block` the app sends for `blockId` finds that the peer wrote `text` there first:
+ * it lands after the app read the block and before the app's save.
+ */
+const peerLandsFirst = (page: Page, blockId: string, text: string) =>
+  page.evaluate(
+    ([id, toText]) => {
+      const internals = (
+        window as unknown as {
+          __TAURI_INTERNALS__: {
+            invoke: (
+              cmd: string,
+              args?: Record<string, unknown>,
+              opts?: unknown,
+            ) => Promise<unknown>
+          }
+        }
+      ).__TAURI_INTERNALS__
+      const invoke = internals.invoke.bind(internals)
+      internals.invoke = async (cmd, args, opts) => {
+        if (cmd === 'edit_block' && args?.['blockId'] === id) {
+          internals.invoke = invoke
+          await invoke(cmd, { blockId: id, toText, baseText: null })
+        }
+        return invoke(cmd, args, opts)
+      }
+    },
+    [blockId, text] as const,
+  )
+
+test.describe('a save from outside the editor keeps a peer’s edit of the block @pages @sync', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  /** Leave the page and come back, and expect `text` stored and `shown` shown. */
+  async function expectStored(page: Page, blockId: string, text: string, shown: string) {
+    await expect.poll(() => textOf(page, blockId)).toBe(text)
+    await openPageByTitle(page, 'Quick Notes')
+    await openPageByTitle(page, TITLE)
+    await expect(shownRow(page, blockId).getByTestId('block-static')).toHaveText(shown)
+    expect(await textOf(page, blockId)).toBe(text)
+  }
+
+  test('Link it on a mention', async ({ page }) => {
+    const { ids } = await seedPage(page, TITLE, [[0, 'Ask Mill Lane for flour']])
+    const block = ids[0] as string
+    const { pageId } = await seedPage(page, 'Mill Lane', [[0, 'open on Monday']])
+    await settleBackend(page)
+    await openPageByTitle(page, 'Mill Lane')
+    const mentions = page.getByTestId('unlinked-references')
+    await mentions.locator('.unlinked-references-header').click()
+    const mention = mentions.locator('.unlinked-reference-item').filter({ hasText: 'for flour' })
+    await expect(mention).toBeVisible()
+    await peerLandsFirst(page, block, 'Ask Mill Lane for flour and oats')
+    await mention.locator('.link-it-button').click()
+
+    await expectStored(
+      page,
+      block,
+      `Ask [[${pageId}]] for flour and oats`,
+      'Ask Mill Lane for flour and oats',
+    )
+  })
+
+  test('Undo of a restored version', async ({ page }) => {
+    const { ids } = await seedPage(page, TITLE, [[0, 'Buy milk']])
+    const block = ids[0] as string
+    await ipc(page, 'edit_block', { blockId: block, toText: 'Buy bread', baseText: null })
+    await ipc(page, 'edit_block', { blockId: block, toText: 'Buy eggs', baseText: null })
+    await openPageByTitle(page, TITLE)
+    await focusBlockById(page, block)
+    await page.keyboard.press('Control+Shift+Y')
+    const sheet = page.getByRole('dialog', { name: 'Block history' })
+    await sheet.getByTestId('block-history-row-1').click()
+    await sheet.getByTestId('block-history-restore-1').click()
+    await expect.poll(() => textOf(page, block)).toBe('Buy bread')
+    // The open sheet takes the clicks meant for the toast.
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await peerLandsFirst(page, block, 'Buy bread at the mill')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+
+    await expect.poll(() => textOf(page, block)).toBe('Buy eggs at the mill')
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await expectStored(page, block, 'Buy eggs at the mill', 'Buy eggs at the mill')
+  })
+
+  test('Replace all', async ({ page }) => {
+    const { ids } = await seedPage(page, TITLE, [
+      [0, 'milk'],
+      [0, 'more milk'],
+    ])
+    const [first, second] = ids as [string, string]
+    await openPageByTitle(page, TITLE)
+    await page.keyboard.press('Control+h')
+    await page.getByTestId('in-page-find-input').fill('milk')
+    await expect(page.getByTestId('in-page-find-counter')).toHaveText('1 of 2')
+    await page.getByRole('textbox', { name: 'Replace with' }).fill('oats')
+    await peerLandsFirst(page, second, 'much more milk')
+    await page.getByRole('button', { name: 'Replace all' }).click()
+
+    await expectStored(page, second, 'much more oats', 'much more oats')
+    expect(await textOf(page, first)).toBe('oats')
   })
 })

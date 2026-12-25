@@ -2104,7 +2104,9 @@ describe('EditableBlock', () => {
       expect(fireEvent.dragOver(block, { dataTransfer: pageDrag(PAGE) })).toBe(false)
       expect(fireEvent.drop(block, { dataTransfer: pageDrag(PAGE) })).toBe(false)
 
-      await waitFor(() => expect(mockEdit).toHaveBeenCalledWith('B1', `see [[${PAGE}]]`))
+      await waitFor(() =>
+        expect(mockEdit).toHaveBeenCalledWith('B1', `see [[${PAGE}]]`, { baseText: 'see' }),
+      )
     })
 
     it('adds no space to an empty block', async () => {
@@ -2113,7 +2115,9 @@ describe('EditableBlock', () => {
 
       fireEvent.drop(block, { dataTransfer: pageDrag(PAGE) })
 
-      await waitFor(() => expect(mockEdit).toHaveBeenCalledWith('B1', `[[${PAGE}]]`))
+      await waitFor(() =>
+        expect(mockEdit).toHaveBeenCalledWith('B1', `[[${PAGE}]]`, { baseText: '' }),
+      )
     })
 
     it.each([
@@ -2128,7 +2132,11 @@ describe('EditableBlock', () => {
       expect(fireEvent.dragOver(block, { dataTransfer: pageDrag(PAGE) })).toBe(false)
       fireEvent.drop(block, { dataTransfer: pageDrag(PAGE) })
 
-      await waitFor(() => expect(mockEdit).toHaveBeenCalledWith('B1', `${content} [[${PAGE}]]`))
+      await waitFor(() =>
+        expect(mockEdit).toHaveBeenCalledWith('B1', `${content} [[${PAGE}]]`, {
+          baseText: content,
+        }),
+      )
     })
 
     // The link would land inside the block's syntax: on a closing fence, a

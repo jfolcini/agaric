@@ -58,7 +58,7 @@ const BADGE = { selector: '[data-testid="history-type-badge"]' }
  * longer 1:1 with user actions. Routing by command name keeps tests
  * deterministic regardless of how many auxiliary IPCs the panel adds.
  */
-function setupInvokeRouter(handlers: Record<string, (args: unknown) => unknown>) {
+function setupInvokeRouter(handlers: Record<string, (args: Record<string, unknown>) => unknown>) {
   mockedInvoke.mockImplementation((cmd: unknown, args?: unknown) => {
     const handler = handlers[cmd as string]
     if (!handler) {
@@ -66,7 +66,7 @@ function setupInvokeRouter(handlers: Record<string, (args: unknown) => unknown>)
       return Promise.resolve(null)
     }
     try {
-      const result = handler(args)
+      const result = handler((args ?? {}) as Record<string, unknown>)
       return Promise.resolve(result)
     } catch (err) {
       return Promise.reject(err)
@@ -759,7 +759,7 @@ describe('HistoryPanel', () => {
         expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
           blockId: 'BLOCK001',
           toText: 'CURRENT TEXT',
-          baseText: null,
+          baseText: 'Old content',
         })
       })
 
@@ -820,7 +820,8 @@ describe('HistoryPanel', () => {
   // stale redoStack must not survive it.
   // ===========================================================================
   describe('restore updates the mounted page store and undo anchors', () => {
-    function setupRestoreFixture() {
+    /** `joined` is what another write put after the text a save with a base lands on. */
+    function setupRestoreFixture(joined = '') {
       const page = {
         items: [makeHistoryEntry(1, 'edit_block', { to_text: 'Old content' })],
         next_cursor: null,
@@ -830,10 +831,10 @@ describe('HistoryPanel', () => {
       setupInvokeRouter({
         get_block_history: () => page,
         get_block: () => ({ id: 'BLOCK001', block_type: 'content', content: 'Current text' }),
-        edit_block: () => ({
+        edit_block: (args) => ({
           id: 'BLOCK001',
           block_type: 'content',
-          content: 'Old content',
+          content: `${String(args['toText'])}${args['baseText'] === null ? '' : joined}`,
           // EditBlock resolves WithOps<BlockRow>; the restore threads
           // these refs into the undo store (ref-addressed undo entry).
           op_refs: [{ device_id: 'DEVICE01', seq: 77 }],
@@ -918,6 +919,35 @@ describe('HistoryPanel', () => {
           redoStack: [],
           redoGroupSizes: [],
         })
+      })
+    })
+
+    it('toast Undo keeps what another write added after the restore', async () => {
+      setupRestoreFixture(' from the peer')
+      const store = renderWithPageStore()
+
+      await clickRestore()
+      const undo = await waitFor(() => {
+        const call = vi
+          .mocked(toast.success)
+          .mock.calls.find((c) => c[0] === 'Reverted successfully')
+        const opts = call?.[1] as { action?: { onClick: () => void } } | undefined
+        if (!opts?.action) throw new Error('no Undo offered')
+        return opts.action.onClick
+      })
+      undo()
+
+      await waitFor(() => {
+        expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
+          blockId: 'BLOCK001',
+          toText: 'Current text',
+          baseText: 'Old content',
+        })
+      })
+      await waitFor(() => {
+        expect(store.getState().blocksById.get('BLOCK001')?.content).toBe(
+          'Current text from the peer',
+        )
       })
     })
 
