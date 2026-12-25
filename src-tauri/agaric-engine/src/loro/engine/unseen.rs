@@ -608,7 +608,8 @@ impl LoroEngine {
             BlockWrite::Property {
                 key,
                 value: Some(_),
-            } => self.read_property_typed(block_id, key)?.is_none(),
+            } => map_in(&self.doc.get_map(BLOCK_PROPERTIES_ROOT), block_id)
+                .is_none_or(|map| map.get(key).is_none()),
             BlockWrite::Tag { id, on: true } => !self.read_tags(block_id)?.contains(id),
             BlockWrite::Alias { alias, on: true } => !self
                 .read_page_aliases(block_id)?

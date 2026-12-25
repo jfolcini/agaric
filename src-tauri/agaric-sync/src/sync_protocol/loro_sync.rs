@@ -1592,7 +1592,7 @@ pub(super) async fn keep_latest_moves(
     use agaric_engine::apply::awaiting_move::{
         record_what_a_lone_copy_lacks, record_what_the_newest_copy_lacks, what_put_it_there,
     };
-    use agaric_engine::apply::loro_apply::{prune_subtree_from_space_doc, seed_block_under};
+    use agaric_engine::apply::loro_apply::prune_subtree_from_space_doc;
     use agaric_engine::loro::registry::latest_move;
 
     let (registry, _) = engines;
@@ -1656,12 +1656,29 @@ pub(super) async fn keep_latest_moves(
         }
     }
     let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
-    // A block only a losing copy held: written or moved under it by a
-    // device that had not seen the later move. It goes with the kept copy.
-    for (block, parent, before) in under_losing {
+    changed.extend(seed_what_only_a_copy_had(tx, engines, device_id, under_losing).await?);
+    Ok(changed)
+}
+
+/// Take each of `blocks`, given with the block it was under and the siblings
+/// before it, nearest first, to the kept copy of that one, where only a dropped
+/// copy had it: another device wrote or moved it there without having seen the
+/// later move. Returns the ones it took.
+async fn seed_what_only_a_copy_had(
+    tx: &mut sqlx::SqliteConnection,
+    engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    blocks: Vec<(String, &str, Vec<String>)>,
+) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+    let (registry, _) = engines;
+    let mut changed = Vec::new();
+    for (block, parent, before) in blocks {
         let block = agaric_core::ulid::BlockId::from_trusted(&block);
         if registry.spaces_containing(block.as_str()).is_empty()
-            && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
+            && agaric_engine::apply::loro_apply::seed_block_under(
+                &mut *tx, engines, device_id, &block, parent,
+            )
+            .await?
         {
             for space_id in registry.spaces_containing(parent) {
                 let order = {

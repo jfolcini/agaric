@@ -1128,10 +1128,7 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         cap.fallback = true;
         return;
     };
-    if let (1, loro::event::Diff::Map(delta)) = (cd.path.len(), &cd.diff) {
-        cap.relinked
-            .extend(delta.updated.keys().map(ToString::to_string));
-    }
+    note_relinked(cd, cap);
     match name.to_string().as_str() {
         // Engine metadata (format-version stamp, sibling-order marker) is not a
         // block — ignore.
@@ -1201,6 +1198,14 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         }
         // LEGACY_BLOCKS_ROOT (rejected upstream) or any unknown root.
         _ => cap.fallback = true,
+    }
+}
+
+/// Record the keys of a root whose map the import added, replaced or took away.
+fn note_relinked(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) {
+    if let (1, loro::event::Diff::Map(delta)) = (cd.path.len(), &cd.diff) {
+        let keys = delta.updated.keys();
+        cap.relinked.extend(keys.map(ToString::to_string));
     }
 }
 
