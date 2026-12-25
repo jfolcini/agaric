@@ -58,13 +58,13 @@ pub async fn add_tag_inner(
     let mut tx = CommandTx::begin_immediate(pool, "add_tag").await?;
     // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
-    add_tag_in_tx(
+    Box::pin(add_tag_in_tx(
         &mut tx,
         materializer.loro_state(),
         device_id,
         &block_id,
         &tag_id,
-    )
+    ))
     .await?;
     commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(TagResponse {

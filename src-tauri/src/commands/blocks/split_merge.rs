@@ -162,7 +162,7 @@ pub async fn merge_blocks_inner(
     let moves = if children.is_empty() {
         Vec::new()
     } else {
-        move_blocks_batch_in_tx(
+        Box::pin(move_blocks_batch_in_tx(
             &mut tx,
             state,
             device_id,
@@ -173,7 +173,7 @@ pub async fn merge_blocks_inner(
             Some(request.into_id),
             // A slot past the last child is an append.
             i64::MAX,
-        )
+        ))
         .await?
     };
     let deleted = delete_block_in_tx(&mut tx, state, device_id, block_id).await?;
