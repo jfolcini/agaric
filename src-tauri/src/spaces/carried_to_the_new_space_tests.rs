@@ -1855,3 +1855,48 @@ async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_777
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+// Undo.
+
+/// Both typed in one block, and A undoes and redoes its own after the two
+/// synced: what B typed, on both sides of it, stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_and_redo_of_typing_keep_what_the_other_device_typed_in_the_block() {
+    let (a, b, _, [one]) = plan().await;
+    a.edit(&one, "buy milk").await;
+    settle(&a, &b, &BOTH).await;
+    a.edit(&one, "buy oat milk").await;
+    b.edit(&one, "- buy milk").await;
+    b.edit(&one, "- buy milk today").await;
+    settle(&a, &b, &BOTH).await;
+    let shown = async || {
+        settle(&a, &b, &BOTH).await;
+        let on_b = b.row(&one).await.unwrap().0;
+        assert_eq!(a.row(&one).await.unwrap().0, on_b);
+        on_b
+    };
+    assert_eq!(shown().await, "- buy oat milk today");
+
+    let undo = a.undo_last("edit_block").await;
+    assert_eq!(shown().await, "- buy milk today");
+
+    a.redo(undo).await;
+    assert_eq!(shown().await, "- buy oat milk today");
+}
+
+/// An edit picked from the history, under a later one of this device that
+/// stands: the block goes back to the text from before it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_undone_under_a_later_one_goes_back_to_the_text_before_it() {
+    let (a, _, _, [one]) = plan().await;
+    a.edit(&one, "1 first").await;
+    let seq = sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
+        .bind(a.id)
+        .fetch_one(&a.pool)
+        .await
+        .unwrap();
+    a.edit(&one, "1 first second").await;
+    let device_id = a.id.to_owned();
+    a.undo(agaric_store::op::OpRef { device_id, seq }).await;
+    assert_eq!(a.row(&one).await.unwrap().0, "1");
+}

@@ -831,6 +831,47 @@ async fn with_recorded_prior_in_tx(
     Ok(reverse)
 }
 
+/// Take the text op `reversed` back out of the text the block holds now, when
+/// another device has typed in it since: `p` holds the whole text from before
+/// the op, which is without theirs. A later edit made here that still
+/// stands means an op picked from the history, which goes back to that text.
+async fn keep_what_others_typed(
+    tx: &mut CommandTx,
+    p: &mut agaric_store::op::EditBlockPayload,
+    reversed: &OpRef,
+) -> Result<(), AppError> {
+    let texts = sqlx::query!(
+        r#"SELECT json_extract(o.payload, '$.to_text') AS "wrote!: String",
+                  b.content AS "now!: String"
+             FROM op_log o JOIN blocks b ON b.id = o.block_id
+            WHERE o.device_id = ?1 AND o.seq = ?2
+              AND o.op_type = 'edit_block' AND o.is_replicated = 0
+              AND b.content IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM op_log later
+                   WHERE later.block_id = o.block_id AND later.device_id = o.device_id
+                     AND later.seq > o.seq AND later.op_type = 'edit_block'
+                     AND later.is_undo = 0 AND later.reverses_seq IS NULL
+                     AND NOT EXISTS (
+                         SELECT 1 FROM op_log undo
+                          WHERE undo.reverses_device_id = later.device_id
+                            AND undo.reverses_seq = later.seq
+                            AND NOT EXISTS (
+                                SELECT 1 FROM op_log redo
+                                 WHERE redo.reverses_device_id = undo.device_id
+                                   AND redo.reverses_seq = undo.seq)))"#,
+        reversed.device_id,
+        reversed.seq,
+    )
+    .fetch_optional(&mut ***tx)
+    .await?;
+    if let Some(texts) = texts.filter(|texts| texts.wrote != texts.now) {
+        p.to_text = agaric_engine::edit_rebase::merge_edits(&texts.wrote, &p.to_text, &texts.now)?;
+        p.prior_text = Some(texts.now);
+    }
+    Ok(())
+}
+
 /// Fit a reverse `SetProperty` to the type its key is declared with now:
 /// the built-in's, else the block's space's. A value set before the
 /// key changed type is converted as the type change converted the key's
@@ -2153,6 +2194,10 @@ async fn apply_reverses_in_order(
         {
             p.deleted_at_ref = stamp;
         }
+        // A point-in-time restore brings back the text as it was.
+        if !skip_non_reversible && let OpPayload::EditBlock(p) = &mut reverse_payload {
+            keep_what_others_typed(tx, p, op_ref).await?;
+        }
         let reverse_payload = &reverse_payload;
 
         // Append reverse op to log first, then apply — same order as
@@ -2596,8 +2641,11 @@ pub async fn redo_page_op_inner(
         device_id: undo_device_id,
         seq: undo_seq,
     };
-    let reverse_payload =
+    let mut reverse_payload =
         with_recorded_prior_in_tx(&mut tx, &reverse_payload, (undo_created_at, &undo_ref)).await?;
+    if let OpPayload::EditBlock(p) = &mut reverse_payload {
+        keep_what_others_typed(&mut tx, p, &undo_ref).await?;
+    }
     let op_ts = reverse_op_timestamp(&reverse_payload);
     let op_record = op_log::append_local_redo_op_in_tx(
         &mut tx,
