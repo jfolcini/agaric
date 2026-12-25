@@ -1765,19 +1765,19 @@ async fn project_pass_dropped(
     Ok((healed, tags))
 }
 
-/// `changed_blocks` plus each block it lacks that a definition `retyped` or the
-/// dropped-row pass `healed`: those owe the cache fan-out the caller runs over
-/// the changed set.
+/// `changed_blocks` plus each block it lacks that a definition `retyped` or
+/// whose rows a later pass `rewrote`: those owe the cache fan-out the caller
+/// runs over the changed set.
 fn with_reprojected(
     mut changed_blocks: Vec<agaric_core::ulid::BlockId>,
     retyped: Vec<agaric_core::ulid::BlockId>,
-    healed: Vec<agaric_core::ulid::BlockId>,
+    rewrote: Vec<agaric_core::ulid::BlockId>,
 ) -> Vec<agaric_core::ulid::BlockId> {
     let mut projected: std::collections::HashSet<_> = changed_blocks.iter().cloned().collect();
     changed_blocks.extend(
         retyped
             .into_iter()
-            .chain(healed)
+            .chain(rewrote)
             .filter(|b| projected.insert(b.clone())),
     );
     changed_blocks
@@ -3117,6 +3117,12 @@ async fn import_and_project_saving(
     written.extend(healed);
 
     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved_delta.as_deref()).await?;
+
+    // A block trashed with a block above it: its own state in the doc did not change.
+    let trashed = swept_tombstones
+        .iter()
+        .chain(swept_elsewhere.iter().flat_map(|(_, swept)| swept));
+    written.extend(trashed.map(|id| agaric_core::ulid::BlockId::from_trusted(id)));
 
     let changed_blocks = with_reprojected(changed_blocks, retyped, written);
     commit_projection(tx, pool, space_id, &block_states, &changed_blocks).await?;

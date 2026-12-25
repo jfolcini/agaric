@@ -99,6 +99,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
   A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
   A block the other device already had is kept the same way when you edited its text or gave it a tag or an attachment in that time; a page you renamed is kept as itself, without the blocks you did not touch.
+  When two devices each keep the same block, it has what both wrote.
   Kept blocks sit directly under that page: a block between them that you did not touch is not kept.
   What the other device had received before it deleted the page goes with the page.
   A tag or an attachment you only took off does not keep the block, and what a third device wrote is kept by that device.
