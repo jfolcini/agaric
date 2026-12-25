@@ -744,6 +744,63 @@ mod tests {
         assert_eq!(payload_json(&imported)["sort"], spec["sort"]);
     }
 
+    fn property_leaf(predicate: PropertyPredicate) -> FilterExpr {
+        FilterExpr::Leaf {
+            primitive: FilterPrimitive::HasProperty {
+                key: "k".to_string(),
+                predicate,
+            },
+        }
+    }
+
+    #[test]
+    fn export_says_what_a_property_is_asked() {
+        use PropertyPredicate as P;
+        use PropertyValue as V;
+        let num = |value: f64| V::Num { value };
+        for (predicate, said) in [
+            (P::Exists, "has-property:k"),
+            (P::NotExists, "not-has-property:k"),
+            (
+                P::Eq {
+                    value: V::Bool { value: true },
+                },
+                "k=true",
+            ),
+            (P::Gte { value: num(4.0) }, "k=4"),
+            (
+                P::Between {
+                    from: num(3.0),
+                    to: num(4.5),
+                },
+                "k=3..4.5",
+            ),
+        ] {
+            let stored = stored_v2(property_leaf(predicate));
+            let out = rewrite_inline_queries_for_export(&stored, &HashMap::new(), &HashMap::new());
+            assert!(out.ends_with(&format!(" {said}}}}}")), "{said}: {out}");
+        }
+    }
+
+    #[test]
+    fn a_page_a_property_is_asked_for_is_exported_by_name_and_imported_as_the_new_page() {
+        let asks = |page: &str| {
+            stored_v2(property_leaf(PropertyPredicate::Eq {
+                value: PropertyValue::Ref {
+                    value: page.to_string(),
+                },
+            }))
+        };
+        let titles = HashMap::from([(PAGE_ULID.to_string(), "Ada".to_string())]);
+        let exported =
+            rewrite_inline_queries_for_export(&asks(PAGE_ULID), &HashMap::new(), &titles);
+        assert!(exported.ends_with(" k=Ada}}"), "{exported}");
+        const NEW_PAGE: &str = "01NEWPAGE00000000000000PG1";
+        let pages = HashMap::from([("Ada".to_string(), NEW_PAGE.to_string())]);
+        let imported = rewrite_inline_queries_for_import(&exported, &pages, &HashMap::new());
+        assert_eq!(imported, asks(NEW_PAGE));
+    }
+
     #[test]
     fn a_page_a_heading_filters_by_is_exported_by_name_and_imported_as_the_new_page() {
         let mut spec = payload_json(&stored_v2(tag_leaf(TAG_ULID)));
