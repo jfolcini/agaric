@@ -31,6 +31,7 @@ import { makeBlock } from '@/__tests__/fixtures'
 import { deferred } from '@/__tests__/helpers/invoke'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { t } from '@/lib/i18n'
+import { rebasedOnto } from '@/lib/tauri-mock/edit-rebase'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -71,6 +72,16 @@ const mockNotify = {
   dismiss: vi.fn(),
 }
 vi.mock('@/lib/notify', () => ({ notify: mockNotify }))
+
+/** The block holds `text`, written since the dialog read it, when the edit lands. Returns what it holds after. */
+function anotherWriteFirst(text: string): () => string {
+  let stored = text
+  mockEditBlock.mockImplementation((id: string, toText: string, baseText: string | null) => {
+    stored = rebasedOnto(stored, baseText, toText)
+    return Promise.resolve(ok({ id, content: stored, op_refs: [] }))
+  })
+  return () => stored
+}
 
 // ─── pdfjs-dist core (getDocument + saveDocument) ──────────────────────────
 // pdf.js resolves a `Uint8Array`.
@@ -588,9 +599,7 @@ describe('PdfViewerDialog', () => {
 
     it('repoints the text the backend holds, which page mode saves past the store', async () => {
       const saved = `${LINKED} read twice`
-      mockEditBlock.mockImplementation((id: string, content: string) =>
-        Promise.resolve(ok({ id, content, op_refs: [] })),
-      )
+      anotherWriteFirst(`${saved}, then lent`)
       const { text, onSaved } = renderInPage(LINKED)
       mockGetBlock.mockResolvedValue(
         ok(makeBlock({ id: 'block-1', page_id: 'PAGE_1', content: saved })),
@@ -600,8 +609,8 @@ describe('PdfViewerDialog', () => {
       await waitFor(() => {
         expect(onSaved).toHaveBeenCalledWith('new-att-id')
       })
-      expect(text()).toBe(`${REPOINTED} read twice`)
-      expect(mockEditBlock).toHaveBeenCalledWith('block-1', `${REPOINTED} read twice`, saved)
+      // With what another write added after that read.
+      expect(text()).toBe(`${REPOINTED} read twice, then lent`)
       expect(mockDeleteAttachment).toHaveBeenCalledWith('att-1')
     })
 
@@ -901,13 +910,14 @@ describe('PdfViewerDialog', () => {
       it('records no undo entry while the owner page is not open', async () => {
         holdHighlight('Page two', 1)
         const { onSaved } = renderOnChipPage()
+        const stored = anotherWriteFirst(`${LINKED} read twice`)
         await save()
 
         await waitFor(() => {
           expect(onSaved).toHaveBeenCalledWith('new-att-id')
         })
         expect(mockCreateBlocksBatch).toHaveBeenCalledWith([PAGE_TWO_BLOCK])
-        expect(mockEditBlock).toHaveBeenCalledWith('block-1', REPOINTED, LINKED)
+        expect(stored()).toBe(`${REPOINTED} read twice`)
         expect(useUndoStore.getState().pages.size).toBe(0)
         expect(mockDeleteAttachment).toHaveBeenCalledWith('att-1')
       })

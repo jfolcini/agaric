@@ -6,10 +6,10 @@ Six now send the text they started from: *Link it* on a mention, *Undo* in the n
 
 Five keep overwriting, because the user gave the text whole: renaming a tag, a space, a saved view or a page, and restoring a version.
 
-The choice can no longer be left out. `editBlock` in `src/lib/edit-block.ts` takes `{ base }` or `{ replaceAll: true }`, and a lint rule sends callers of the generated command there. The Rust command keeps its optional argument: the fixtures, the mock and the bridge specs all speak it.
+A direct caller of the command can no longer leave the choice out: `editBlock` in `src/lib/edit-block.ts` takes `{ base }` or `{ replaceAll: true }`, and a lint rule sends callers of the generated command there. The page store's `edit` still takes the base as an option, and none means overwrite: requiring it touches 192 calls in 33 test files, too much right before a release. Its callers were read one by one instead. The Rust command keeps its optional argument: the fixtures, the mock and the bridge specs all speak it.
 
 Each of the six has a test where another write lands between the read and the save, seen red with the base dropped: in the component tests, and the first two and *Replace all* also in `command-keeps-peer-edit.spec.ts` on the real commands.
 
 Left as they are: an agent's `update_block_content`, which has no way to name a base; and the notice's *Undo*, which takes no click while the history sheet is still open.
 
-Ran: typecheck, lint, vitest over components, stores, lib and page mode, and the two related bridge specs.
+Ran: typecheck, lint, vitest over components, stores, lib and page mode, `command-keeps-peer-edit.spec.ts` and `pdf-annotation-1452.spec.ts` on the bridge.
