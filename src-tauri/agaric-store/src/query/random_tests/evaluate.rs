@@ -129,10 +129,12 @@ impl Vault {
             FilterPrimitive::HasParentMatching { matcher } => row
                 .parent
                 .is_some_and(|parent| self.matches(matcher, parent)),
-            FilterPrimitive::Related { by, matcher } => self
-                .related(slot, by)
-                .into_iter()
-                .any(|other| !self.rows[&other].trashed && self.matches(matcher, other)),
+            FilterPrimitive::Related { by, matcher } => {
+                self.related(slot, by).into_iter().any(|other| {
+                    let page = &self.rows[&other];
+                    page.space == row.space && !page.trashed && self.matches(matcher, other)
+                })
+            }
             FilterPrimitive::Orphan
             | FilterPrimitive::Stub
             | FilterPrimitive::HasNoInboundLinks

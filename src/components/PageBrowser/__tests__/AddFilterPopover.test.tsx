@@ -1194,6 +1194,38 @@ describe('AddFilterPopover', () => {
       })
     })
 
+    it.each([
+      ['On a page that…', { type: 'Page' }],
+      ['Links to a page that…', { type: 'LinksTo' }],
+      ['Linked from a page that…', { type: 'LinkedFrom' }],
+      ['Property is a page that…', { type: 'Property', key: 'author' }],
+      ['Has a block below that…', { type: 'Below' }],
+    ])('%s holds its filter for that relation', async (row, by) => {
+      const user = userEvent.setup()
+      const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
+      const matcher = { type: 'And' as const, children: [] }
+      mockProperties({ author: 'ref' })
+      render(
+        <AddFilterPopover
+          onAddFilter={onAddFilter}
+          showAdvancedFacets
+          renderMatcherEditor={({ onApply }) => (
+            <button type="button" onClick={() => onApply(matcher)}>
+              Apply it
+            </button>
+          )}
+        />,
+      )
+      await openPopover(user)
+      await user.click(screen.getByText(row))
+      if (by.type === 'Property') {
+        expect(screen.queryByText('Apply it')).not.toBeInTheDocument()
+        await pickKey(user, 'author')
+      }
+      await user.click(await screen.findByText('Apply it'))
+      expect(onAddFilter).toHaveBeenCalledWith({ type: 'Related', by, matcher })
+    })
+
     it('disables has-parent Apply on an empty matcher', async () => {
       const user = userEvent.setup()
       render(
@@ -1229,6 +1261,11 @@ describe('AddFilterPopover', () => {
 
       await user.click(screen.getByText('Has parent matching'))
       await screen.findByTestId('matcher-editor')
+      expect(await axe(document.body)).toHaveNoViolations()
+      await user.click(screen.getByRole('button', { name: 'Back to all filters' }))
+
+      await user.click(screen.getByText('Property is a page that…'))
+      await screen.findByLabelText('Property key')
       expect(await axe(document.body)).toHaveNoViolations()
     })
   })

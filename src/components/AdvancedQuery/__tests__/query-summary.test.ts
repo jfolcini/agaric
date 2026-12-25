@@ -5,7 +5,7 @@ import {
   isEmptyQuery,
   querySummary,
 } from '@/components/AdvancedQuery/query-summary'
-import type { FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive, Relation } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import type {
   AdvancedQueryControls,
@@ -54,6 +54,17 @@ describe('builderLeafLabel', () => {
     localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
     expect(label({ type: 'LinksTo', target: 'DAY' })).toBe('links to 17/06/2026')
     expect(label({ type: 'LinkedFrom', source: 'DAY' })).toBe('linked from 17/06/2026')
+  })
+
+  it.each([
+    [{ type: 'Page' }, 'on a page that: tag: work'],
+    [{ type: 'LinksTo' }, 'links to a page that: tag: work'],
+    [{ type: 'LinkedFrom' }, 'linked from a page that: tag: work'],
+    [{ type: 'Property', key: 'author' }, 'author is a page that: tag: work'],
+    [{ type: 'Below' }, 'has below: tag: work'],
+  ] as Array<[Relation, string]>)('names the relation %j', (by, words) => {
+    const matcher: FilterExpr = { type: 'Leaf', primitive: { type: 'Tag', tag: 'TAG_A' } }
+    expect(label({ type: 'Related', by, matcher })).toBe(words)
   })
 
   it('shows a tag id that resolves to nothing as itself', () => {

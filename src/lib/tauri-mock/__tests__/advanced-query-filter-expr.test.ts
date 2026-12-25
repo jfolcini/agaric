@@ -317,6 +317,22 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     expect(runIds(onAPage)).not.toContain(id('C'))
   })
 
+  it('a link to a page moved to another space passes no filter on that page', () => {
+    const link = makeBlock(id('L'), 'content', `see [[${id('P')}]]`, null, 0)
+    blocks.set(id('P'), makeBlock(id('P'), 'page', 'Moved', null, 0))
+    blocks.set(id('L'), link)
+    setSpace(id('P'), SPACE_A)
+    setSpace(id('L'), SPACE_A)
+    const linksToAPage = leaf({
+      type: 'Related',
+      by: { type: 'LinksTo' },
+      matcher: { type: 'And', children: [] },
+    })
+    expect(runIds(linksToAPage)).toEqual([id('L')])
+    setSpace(id('P'), SPACE_B)
+    expect(runIds(linksToAPage)).toEqual([])
+  })
+
   it('refuses a leaf the surface does not admit, under a Not and inside a matcher', () => {
     const invalidFilter = expect.objectContaining({ kind: 'validation', code: 'InvalidFilter' })
     expect(() => runIds(not(leaf({ type: 'Regex', pattern: 'x' })))).toThrow(invalidFilter)
