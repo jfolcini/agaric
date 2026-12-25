@@ -93,7 +93,8 @@ function datePredicate(value: DateFilterValue, today: Date): DatePredicate | nul
 
 /**
  * A `path:` / `not-path:` token as the prepared patterns search binds
- * (`prepare_globs`): the engine binds a `PathGlob` pattern as it stands.
+ * (`prepare_globs`). The query engine prepares a `PathGlob` pattern itself,
+ * which changes nothing in one that is prepared.
  */
 export function pathPatterns(token: FilterToken): string[] {
   return token.kind === 'pathInclude' || token.kind === 'pathExclude'

@@ -166,7 +166,7 @@ Validation errors come in two flavours:
 
 ### AST → SQL projection
 
-Page-name globs resolve against `pages_cache.title` (a much smaller scan target than `blocks WHERE block_type='page'`) with SQLite's native `GLOB`. The dynamic SQL emits one `b.page_id IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)` clause per pattern, OR-joined for include and AND-joined `NOT IN` for exclude. `LOWER(title)` folds ASCII case; the pattern is brace-expanded, substring-wrapped and lowercased in Rust before binding. The search clause scans `pages_cache` (no index serves `GLOB`), which is fine at that table's size.
+Page-name globs resolve against `pages_cache.title` (a much smaller scan target than `blocks WHERE block_type='page'`) with SQLite's native `GLOB`. The dynamic SQL emits one `b.page_id IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)` clause per pattern, OR-joined for include; for exclude, `(b.page_id IS NULL OR b.page_id NOT IN (…))`, AND-joined. `LOWER(title)` folds ASCII case; the pattern is brace-expanded, substring-wrapped and lowercased in Rust before binding. The search clause scans `pages_cache` (no index serves `GLOB`), which is fine at that table's size.
 
 Brace expansion is hand-rolled (no `glob` crate dependency) and capped at `EXPANSION_CAP` patterns per token. Comma-separated values are split at top level (commas inside `{...}` belong to brace alternatives, not the separator).
 

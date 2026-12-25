@@ -163,7 +163,7 @@ impl std::fmt::Debug for Row {
 }
 
 impl Row {
-    fn content(&self) -> String {
+    pub(super) fn content(&self) -> String {
         let mut out = self.text.clone();
         for tag in &self.inline_tags {
             out.push_str(&format!(" #[{}]", id(*tag)));
@@ -181,8 +181,9 @@ impl Row {
 
 impl Vault {
     /// Write the vault's rows, let the caches derive from them as they do in
-    /// the app, then trash what is trashed: a tag or a link target deleted
-    /// after it was used leaves its uses behind.
+    /// the app, then trash what is trashed: a link target or an attached tag
+    /// deleted after it was used leaves its uses behind, a tag written in a
+    /// text does not.
     pub(super) async fn write(&self, pool: &SqlitePool) {
         let mut tx = pool.begin().await.unwrap();
         for space in SPACES {
@@ -231,9 +232,8 @@ impl Vault {
                 .await
                 .unwrap();
         }
-        cache::rebuild_tags_cache(pool).await.unwrap();
+        cache::rebuild_block_tag_refs_cache(pool).await.unwrap();
         cache::rebuild_pages_cache(pool).await.unwrap();
-        crate::fts::rebuild_fts_index(pool).await.unwrap();
     }
 }
 
