@@ -274,6 +274,7 @@ export const editor: Record<string, string> = {
   'suggestion.noResults.blockRef':
     'Keine Ergebnisse — Blockverweise können nur auf vorhandene Blöcke zeigen',
   'suggestion.noResults.emoji': 'Kein passendes Emoji',
+  'suggestion.hint.headings': 'Gib # nach einem Seitennamen ein, um seine Überschriften zu sehen',
   'suggestion.hint.minChars': 'Gib mindestens 2 Zeichen ein, um zu suchen',
   'suggestion.results.count_one': '{{count}} Ergebnis verfügbar',
   'suggestion.results.count_other': '{{count}} Ergebnisse verfügbar',

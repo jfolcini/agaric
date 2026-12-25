@@ -98,7 +98,7 @@ import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolba
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
-import { findAnchorBlock } from '@/editor/anchor-block'
+import { pageAnchors } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
@@ -628,8 +628,7 @@ function PageModeDocument({
           ? t('block.emptyPlaceholder')
           : t('pageMode.placeholder'),
       pageId,
-      findAnchor: (anchorPage: string | undefined, anchor: string) =>
-        findAnchorBlock(anchorPage ?? pageId, anchor),
+      ...pageAnchors(() => pageId),
       tasks: {
         blockOf: (id: string) => pageStore.getState().blocksById.get(id),
         propertiesOf: (id: string) => properties.of(id),

@@ -44,6 +44,28 @@ beforeEach(() => {
   _resetHardwareKeyboardLatchForTests()
 })
 
+describe('the `[[` picker’s hint about headings', () => {
+  const hint = 'Type # after a page’s name for its headings'
+  const list = (triggerChar: string, query: string) => (
+    <SuggestionList items={sampleItems} command={vi.fn()} triggerChar={triggerChar} query={query} />
+  )
+
+  it('shows once a name is typed, and goes when the `#` is', async () => {
+    const { container, rerender } = render(list('[[', 'Al'))
+    expect(screen.getByText(hint)).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+    rerender(list('[[', 'Al#'))
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    rerender(list('[[', ''))
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+  })
+
+  it('does not show in another picker', () => {
+    render(list('((', 'Al'))
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+  })
+})
+
 describe('SuggestionList', () => {
   it('renders items as buttons with role="option"', () => {
     const command = vi.fn()

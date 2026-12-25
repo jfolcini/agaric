@@ -113,7 +113,11 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   `[[Page|label]]` shows `label` instead of the title and still follows renames; `Ctrl+K` on a selected chip edits the label.
 - **Follow a link from the keyboard or into another tab**: `Alt+Enter` with the cursor on or beside a page link or block reference follows it (rebind it in Settings → Keyboard).
   On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a background tab, and `Shift+click` opens its page in the [side pane](views.md#side-pane).
-- **Insert a block reference**: type `((` to open the block picker and pick the block.
+- **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.
+  `[[#` lists the headings of the page you are on.
+  It works the same in blocks, in page mode, in a canvas card and in *Edit as Markdown*.
+- **Insert a block reference**: type `((` to open the block picker and pick the block, or paste one copied with *Copy block reference*, on its own, inside a sentence, or after a `((` or `[[` you already typed.
+  A whole `((id))` typed by hand becomes the reference too.
 - **Typed anchors**: `[[Page#Heading]]` or `[[Page#^id]]` (typed, or picked after typing `[[Page#Heading`) makes a block reference to the first block of that page whose first line is that heading (case and spacing aside), or to the block of that id.
   `[[#Heading]]` names a block of the current page.
   When no block matches, the link goes to the page, and `[[#Heading]]` stays text.
