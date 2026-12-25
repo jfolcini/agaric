@@ -27,6 +27,7 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 
 - A drag onto a page yet to arrive, where the end of the pull moves another block first (`a_drag_back_onto_a_page_yet_to_arrive…`), and one the moving device heard of before it moved the page away and back (`a_drag_the_moving_device_heard_of…`). What is written on a waiting block is now recorded as later than any move.
 - What the other device had carried, once this one moves the page back. A value another device writes while a purge empties the map stays hidden in the doc, and the next copy's map showed it on one device only (`what_was_carried_outlives_a_move_back…`). A seed clears it.
+- A tag on a block of a page that had left, dragged to a second page that then left too: the second purge had seen the tag, but the first is the one that took the block (`a_tag_the_moving_device_had…`).
 - A block dragged under a new one that waits ended in two docs, and then on its old page (`a_block_dragged_under_a_new_one_that_waits…`).
 
 **What came back after it was removed:**
@@ -46,6 +47,8 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 **The random test** has a third arrangement, `OfBoth`: both devices move pages and the tag, and write beside each other, so all of it has to be there in the end. It knows files, aliases, places, repeating tasks and a property one of the three spaces does not define.
 
 **Reds.** `cargo nextest run -p agaric -E 'test(/carried_to_the_new/)'`: `a_value_left_behind_by_the_older_of_two_moves…` before its fix: `left: ["1","2"], right: ["1 kind=as synced","2"]`; `a_page_moved_where_the_other_device_had_it_for_a_while…`: `left: ["1 kind=from B"], right: ["1 kind=later"]`; `a_property_carried_and_then_taken_off…`: `left: ["1 kind=from B"], right: ["1"]`. The other histories were red in the random test, not as named cases.
+
+The cases of the last round, each by undoing its fix with the rest in place: `what_was_carried_outlives_a_move_back…` `left: ["1 kind=from B"], right: ["1 kind=from B stage=from A"]`; `a_file_removed_before_the_page_came_back…` `left: ["gone.png"], right: []`; `a_block_dragged_under_a_new_one_that_waits…` `left: ["1", "new"], right: ["1", "new", "  dragged"]`; `a_drag_back_onto_a_page_yet_to_arrive…` `left: ["2"], right: ["1", "2"]`; `a_tag_the_moving_device_had…` `left: ["under", "  1"], right: ["under", "  1 #tag"]`.
 
 **Mutants** of the changed lines, 44 in one build behind a switch. What survived was deleted, or got a test (the one that matters: a file the doc was never given outlives the sweep), but for these: two filters in `put_back_what_a_purge_hid` that only save a fork; putting back a tag or an alias that is there; in `put_elsewhere`, counting what the import itself wrote; the time `docs_left_by` gives when several blocks left at different times; recording a file or alias write for a block with one copy, and reading a doc twice in `record_what_a_drop_lost`, which both record what is there already.
 

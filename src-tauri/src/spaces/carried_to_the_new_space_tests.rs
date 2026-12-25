@@ -1846,6 +1846,30 @@ async fn a_block_dragged_under_a_new_one_that_waits_is_in_one_doc_7775() {
     assert_same_notes(&a, &b, &BOTH).await;
 }
 
+/// B tagged a block, A pulled that, and then moved both pages in two steps
+/// while B dragged the block from the one to the other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_the_moving_device_had_follows_a_drag_to_the_next_page_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let under = a.block(&other, "under").await;
+    let tag = a.tag_block("tag", WORK).await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.add_tag(&one, &tag).await;
+    a.pull(&b, &BOTH).await;
+    a.move_page(&other, PERSONAL).await;
+    b.drag(&one, &under, 0).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        assert_eq!(device.outline(&other).await, ["under", "  1 #tag"], "{id}");
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
 /// A put a block of the page elsewhere and then moved the page, as B had with
 /// the block still on it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

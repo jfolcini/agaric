@@ -623,7 +623,8 @@ impl LoroEngine {
 
     /// Those of `block_ids` a move took along with their page as the moving
     /// device had it, while this device had put them elsewhere: that purge
-    /// left their node alone.
+    /// left their node alone. A later one that took it knew what that move had
+    /// not carried.
     fn taken_off_before(
         &self,
         block_ids: &HashSet<&str>,
@@ -634,7 +635,6 @@ impl LoroEngine {
         let mut nodes: Vec<(String, TreeID)> = Vec::new();
         for node in tree.nodes() {
             if had.includes_id(ID::new(node.peer, node.counter))
-                && !self.left_for_another_space(node)
                 && let Some(block_id) = self.block_id_of(node)
                 && block_ids.contains(block_id.as_str())
             {
@@ -651,7 +651,7 @@ impl LoroEngine {
             let theirs = fork_at(&self.doc, &Frontiers::from_id(op))?;
             let theirs = theirs.get_tree(super::BLOCKS_TREE_ROOT);
             for (block_id, node) in &nodes {
-                if top_in(&theirs, *node) == top {
+                if top_in(&theirs, *node) == top && self.top_of(*node) != top {
                     let node = *node;
                     let purge = Purge {
                         lamport,
