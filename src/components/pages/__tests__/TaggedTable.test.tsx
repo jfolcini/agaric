@@ -233,6 +233,20 @@ describe('a tag with fields', () => {
     await waitFor(() => expect(titles()).toEqual(['Amber', 'Dune', 'Zed', 'Beloved']))
   })
 
+  it('no longer sorts by a property the tag has not, whose heading is gone', async () => {
+    await createBook('Dune', '1h')
+    const by = (key: string) => ({ source: { type: 'Property', key }, desc: true })
+    const table = JSON.stringify({ sort: [by('rating'), by('effort')] })
+    await dispatch('set_property', {
+      blockId: book,
+      key: 'tag_table',
+      value: { value_text: table },
+    })
+    show()
+    await screen.findByRole('button', { name: 'Sort by Effort' })
+    await waitFor(() => expect(askedSort()).toEqual([by('effort')]))
+  })
+
   it('keeps what a heading filters by on the tag, with its chip in sight', async () => {
     const user = userEvent.setup()
     await createBook('Dune', '1h')
