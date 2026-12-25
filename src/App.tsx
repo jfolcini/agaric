@@ -99,6 +99,7 @@ import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
 import { isOverlayOpen } from '@/stores/back-handlers'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
@@ -692,7 +693,9 @@ function App() {
   // ── Scroll position restoration ──────────────────────────────────
   // Pass the viewport ELEMENT (state) so the hook attaches as
   // soon as the boot-gated viewport mounts, not on the first navigation.
-  useScrollRestore(mainContentEl, viewKey)
+  // The Agenda is a journal mode with a list of its own, so a place of its own in it.
+  const inAgenda = useJournalStore((s) => s.mode === 'agenda') && currentView === 'journal'
+  useScrollRestore(mainContentEl, inAgenda ? 'agenda' : viewKey)
 
   // ── View change fade ─────────────────────────────────────────────
   // Started by hand: one page after another changes no element here, and a `key`
