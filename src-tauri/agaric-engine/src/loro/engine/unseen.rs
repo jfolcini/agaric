@@ -1453,14 +1453,7 @@ impl<'a> OwnWrites<'a> {
         if !seeded {
             return Ok(Vec::new());
         }
-        let mut writes = self.on(block_id, node)?;
-        // A drag from another doc is a move too, of the block alone.
-        let placed = |write: &BlockWrite| matches!(write, BlockWrite::Place { .. });
-        if !writes.iter().any(placed) && !self.engine.came_with_the_one_above(node) {
-            let tree = self.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
-            writes.extend(self.place(&tree, node, self.ops.start));
-        }
-        Ok(writes)
+        self.on(block_id, node)
     }
 
     fn on(&mut self, block_id: &str, node: TreeID) -> Result<Vec<BlockWrite>, AppError> {
@@ -1481,7 +1474,10 @@ impl<'a> OwnWrites<'a> {
         }
         // Another device's move of the node, its delete included, hides ours.
         let tree = self.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
-        writes.extend(self.place(&tree, node, from));
+        // A drag from another doc is a move too, of the block alone.
+        let dragged_here = seeded.is_some() && !self.engine.came_with_the_one_above(node);
+        let put = if dragged_here { self.ops.start } else { from };
+        writes.extend(self.place(&tree, node, put));
         let since = |op: Option<Counter>| op.is_some_and(|op| op >= from);
         let text = meta
             .get(FIELD_CONTENT)
