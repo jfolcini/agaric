@@ -1925,3 +1925,82 @@ async fn a_tag_taken_off_after_a_cut_off_pull_stays_off_7775() {
     settle(&a, &b, &BOTH).await;
     assert_shown(&a, &b, &page, &["1"]).await;
 }
+
+// Between two docs: B has the doc the page moved to and not yet the one it
+// left, so a block B added is filed in the new space and is in the old doc.
+
+/// B added a block under `1`, which A's move takes along, and one on the page.
+/// Returns them after B pulled the new doc alone; `trashed`, in the Trash.
+async fn added_and_between_docs(
+    trashed: bool,
+) -> (Device, Device, BlockId, [BlockId; 1], [BlockId; 2]) {
+    let (a, b, page, [one]) = plan().await;
+    let under = b.block(&one, "under").await;
+    let beside = b.block(&page, "beside").await;
+    if trashed {
+        b.trash(&beside).await;
+        b.trash(&under).await;
+    }
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    (a, b, page, [one], [under, beside])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn blocks_deleted_together_between_two_docs_stay_deleted_7775() {
+    let (a, b, page, _, added) = added_and_between_docs(false).await;
+    crate::commands::delete_blocks_by_ids_inner(&b.pool, b.id, &b.mat, added.to_vec())
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    ends_as(&a, &b, &page, &["1"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_restored_between_two_docs_stays_restored_7775() {
+    let (a, b, page, _, [under, beside]) = added_and_between_docs(true).await;
+    for (block, text) in [(under, "under"), (beside, "beside")] {
+        let at = b.trash_times().await[text];
+        b.restore(&block, at).await;
+    }
+    ends_as(&a, &b, &page, &["1", "  under", "beside"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn blocks_restored_together_between_two_docs_stay_restored_7775() {
+    let (a, b, page, _, added) = added_and_between_docs(true).await;
+    crate::commands::restore_blocks_by_ids_inner(&b.pool, b.id, &b.mat, added.to_vec())
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    ends_as(&a, &b, &page, &["1", "  under", "beside"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_deleted_for_good_between_two_docs_stays_gone_7775() {
+    let (a, b, page, _, [under, beside]) = added_and_between_docs(true).await;
+    crate::commands::purge_block_inner(&b.pool, b.id, &b.mat, under.clone())
+        .await
+        .unwrap();
+    crate::commands::purge_blocks_by_ids_inner(&b.pool, b.id, &b.mat, vec![beside.clone()])
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    ends_as(&a, &b, &page, &["1"]).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&under).await, None, "{}", device.id);
+        assert_eq!(device.row(&beside).await, None, "{}", device.id);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_undone_between_two_docs_stays_undone_7775() {
+    let (a, b, page, _) = plan::<1>().await;
+    let one = b.block(&page, "one").await;
+    let two = b.block(&page, "two").await;
+    b.drag(&two, &one, 0).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.undo_last("move_block").await;
+    ends_as(&a, &b, &page, &["1", "one", "two"]).await;
+}
