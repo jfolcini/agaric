@@ -679,7 +679,7 @@ test.describe('A journal template in use @editor @journal', () => {
     await switchToSpace(page, 'Work')
     await navigateToView(page, 'Journal')
     await page.getByTestId('journal-template-preview').click()
-    await expect(page.locator('[data-testid="block-editor"]')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
     await page.keyboard.type('Sowed the beans')
     await navigateToView(page, 'Pages')
     await navigateToView(page, 'Journal')

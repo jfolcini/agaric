@@ -1,4 +1,12 @@
+import type { Page } from '@playwright/test'
+
 import { expect, navigateToView, test, waitForBoot } from './helpers'
+
+/** The editor takes the focus a frame after it shows, and a key sent before that goes nowhere. */
+async function typeOnceFocused(page: Page, text: string): Promise<void> {
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  await page.keyboard.type(text)
+}
 
 /**
  * "Add block" on a day whose last block is already empty focuses that block
@@ -32,7 +40,7 @@ test('Add block focuses the empty seed block of a fresh day @editor @journal', a
   await expect(rows).toHaveCount(1)
 
   // What the backend kept: the typed text on the seed, and no empty block left over.
-  await page.keyboard.type('typed into the seed')
+  await typeOnceFocused(page, 'typed into the seed')
   await page.keyboard.press('Escape')
   await navigateToView(page, 'Pages')
   await navigateToView(page, 'Journal')
@@ -53,8 +61,7 @@ test('a click on the empty part below a day starts a line, or takes its empty la
   await page.getByRole('button', { name: 'Add your first block' }).click()
   const rows = page.locator('[data-testid="sortable-block"]')
   const editor = page.locator('[data-testid="block-editor"]')
-  await expect(editor).toBeVisible()
-  await page.keyboard.type('first')
+  await typeOnceFocused(page, 'first')
   await page.keyboard.press('Escape')
   await expect(editor).toHaveCount(0)
 
@@ -71,12 +78,12 @@ test('a click on the empty part below a day starts a line, or takes its empty la
   // The line it is on already is the one to write in.
   await clickBelow()
   await expect(rows).toHaveCount(2)
-  await page.keyboard.type('second')
+  await typeOnceFocused(page, 'second')
   await expect(editor).toHaveText('second')
   // Out of a line with text, to a new one.
   await clickBelow()
   await expect(rows).toHaveCount(3)
-  await page.keyboard.type('third')
+  await typeOnceFocused(page, 'third')
   await page.keyboard.press('Escape')
 
   await navigateToView(page, 'Pages')
@@ -88,17 +95,15 @@ test('a click on the empty part below a day starts a line, or takes its empty la
   ])
 })
 
-test('a click below a line just written starts the next while the backend has not answered for it @editor @journal', async ({
-  page,
-}) => {
+/** Two lines written one after the other below the first, before the backend answers for either. */
+async function writesOnWhileCreatesAreOut(page: Page, press: 'click' | 'tap'): Promise<void> {
   await waitForBoot(page)
   await navigateToView(page, 'Journal')
   await page.getByRole('button', { name: 'Next day' }).click()
   await page.getByRole('button', { name: 'Add your first block' }).click()
   const rows = page.locator('[data-testid="sortable-block"]')
   const editor = page.locator('[data-testid="block-editor"]')
-  await expect(editor).toBeVisible()
-  await page.keyboard.type('first')
+  await typeOnceFocused(page, 'first')
   await page.keyboard.press('Escape')
   await expect(editor).toHaveCount(0)
 
@@ -119,16 +124,16 @@ test('a click below a line just written starts the next while the backend has no
   })
 
   const main = page.locator('#main-content')
-  const box = (await main.boundingBox()) as { width: number; height: number }
-  const clickBelow = () => main.click({ position: { x: box.width / 2, y: box.height - 40 } })
-  await clickBelow()
+  const box = (await main.boundingBox()) as { height: number }
+  // In the margin, above the toolbar a touch screen has at the bottom.
+  const pressBelow = () => main[press]({ position: { x: 60, y: box.height - 120 } })
+  await pressBelow()
   await expect(rows).toHaveCount(2)
-  await expect(editor).toBeVisible()
-  await page.keyboard.type('second')
-  await clickBelow()
+  await typeOnceFocused(page, 'second')
+  await pressBelow()
   await expect(rows).toHaveCount(3)
   await expect(editor).toHaveText('')
-  await page.keyboard.type('third')
+  await typeOnceFocused(page, 'third')
   await page.evaluate(() =>
     (window as unknown as { __answerCreates: () => void }).__answerCreates(),
   )
@@ -141,4 +146,19 @@ test('a click below a line just written starts the next while the backend has no
     'second',
     'third',
   ])
+}
+
+test('a click below a line just written starts the next while the backend has not answered for it @editor @journal', async ({
+  page,
+}) => {
+  await writesOnWhileCreatesAreOut(page, 'click')
+})
+
+test.describe('on touch @editor @journal @mobile', () => {
+  test.use({ hasTouch: true })
+
+  // The tap leaves the line's editor open, so its text is not in the store yet.
+  test('a tap below a line just written starts the next too', async ({ page }) => {
+    await writesOnWhileCreatesAreOut(page, 'tap')
+  })
 })

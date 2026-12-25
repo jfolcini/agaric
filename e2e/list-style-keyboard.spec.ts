@@ -122,7 +122,7 @@ test.describe('listStyle keyboard grain (#4552 slice 3) @editor', () => {
       .poll(() => getInvokeCalls(page, 'delete_property'))
       .toMatchObject([{ key: 'listStyle' }])
     await expect(rows(page)).toHaveCount(SEED_ROWS + 2)
-    await expect(editorIn(rows(page).nth(2))).toBeVisible()
+    await expect(editorIn(rows(page).nth(2)).getByRole('textbox')).toBeFocused()
     await page.keyboard.type('not a step')
 
     await reopenPage(page, 'Getting Started')

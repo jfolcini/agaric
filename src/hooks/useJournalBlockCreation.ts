@@ -28,6 +28,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { getActiveRoving } from '@/editor/active-editor'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, commands } from '@/lib/bindings'
 import { createBlock } from '@/lib/ipc-helpers'
@@ -96,11 +97,14 @@ const NO_CREATED_PAGES = new Map<string, string>()
 
 /**
  * The block being added takes text before its create answers. With text in it, another press asks
- * for the next one.
+ * for the next one. A tap leaves its editor open, which then holds text the store does not.
  */
 function lastBlockHasText(pageId: string | null): boolean {
   const last = pageId === null ? undefined : getPageStore(pageId)?.getState().blocks.at(-1)
-  return Boolean(last?.content?.trim())
+  if (last === undefined) return false
+  const roving = getActiveRoving()
+  const text = roving?.activeBlockId === last.id ? roving.getMarkdown() : last.content
+  return Boolean(text?.trim())
 }
 
 export function useJournalBlockCreation({
