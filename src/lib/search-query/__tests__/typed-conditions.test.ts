@@ -33,9 +33,23 @@ describe('prop: comparisons', () => {
   it.each([
     ['prop:rating>=4', { type: 'Gte', value: { type: 'Num', value: 4 } }],
     ['prop:rating<=4.5', { type: 'Lte', value: { type: 'Num', value: 4.5 } }],
+    ['prop:rating>=1.5e+10', { type: 'Gte', value: { type: 'Num', value: 1.5e10 } }],
+    [
+      'prop:rating=3..3',
+      { type: 'Between', from: { type: 'Num', value: 3 }, to: { type: 'Num', value: 3 } },
+    ],
+    [
+      'prop:rating=2026-01-01..2026-01-01',
+      {
+        type: 'Between',
+        from: { type: 'Date', value: '2026-01-01' },
+        to: { type: 'Date', value: '2026-01-01' },
+      },
+    ],
     ['prop:rating>4', { type: 'Gt', value: { type: 'Num', value: 4 } }],
     ['prop:rating<2026-01-01', { type: 'Lt', value: { type: 'Date', value: '2026-01-01' } }],
     ['prop:rating~=12', { type: 'Contains', value: { type: 'Text', value: '12' } }],
+    ['prop:rating^=12', { type: 'StartsWith', value: { type: 'Text', value: '12' } }],
     ['prop:rating^="a b"', { type: 'StartsWith', value: { type: 'Text', value: 'a b' } }],
     ['prop:rating="2026"', { type: 'Eq', value: { type: 'Text', value: '2026' } }],
     [
@@ -87,7 +101,10 @@ describe('prop: comparisons', () => {
     ['prop:rating>', t('searchQuery.orderedValueExpected', { op: '>', value: '' })],
     ['prop:rating>="4"', t('searchQuery.orderedValueExpected', { op: '>=', value: '"4"' })],
     ['prop:rating~=', t('searchQuery.valueRequired', { prefix: 'prop:rating~=' })],
+    ['prop:rating~=""', t('searchQuery.valueRequired', { prefix: 'prop:rating~=' })],
     ['prop:rating=5..1', t('searchQuery.rangeInvalid', { value: '5..1' })],
+    ['prop:rating>=1e999', t('searchQuery.orderedValueExpected', { op: '>=', value: '1e999' })],
+    ['prop:rating=..5', t('searchQuery.rangeInvalid', { value: '..5' })],
     ['prop:rating=5..', t('searchQuery.rangeInvalid', { value: '5..' })],
     ['prop:rating=1..2026-01-01', t('searchQuery.rangeInvalid', { value: '1..2026-01-01' })],
     [
@@ -147,6 +164,7 @@ describe('created:', () => {
     ['created:<2026-01-31', { after: null, before: '2026-01-31' }],
     ['created:<=2026-12-31', { after: null, before: '2027-01-01' }],
     ['created:2026-01-01..2026-01-31', { after: '2026-01-01', before: '2026-02-01' }],
+    ['created:2026-01-01..9999-12-31', { after: '2026-01-01', before: '9999-12-31' }],
   ])('%s', (text, bounds) => {
     expect(compiled(text)).toEqual(and({ type: 'Leaf', primitive: { type: 'Created', ...bounds } }))
     expect(serialize(parse(text))).toBe(text)
@@ -184,12 +202,19 @@ describe('block-type:, links-to: and linked-from:', () => {
     expect(serialize(parse(text))).toBe(text)
   })
 
+  it.each(['links-to:', 'linked-from:'])('%s a page no title names matches nothing', (prefix) => {
+    expect(compiled(`${prefix}[[Nobody]]`)).toEqual(and({ type: 'Or', children: [] }))
+  })
+
   it('refuses an unknown type and a page without brackets', () => {
     expect(errorOf('block-type:heading')).toBe(
       t('searchQuery.unknownBlockType', { value: 'heading' }),
     )
     expect(errorOf('block-type:')).toBe(t('searchQuery.valueRequired', { prefix: 'block-type:' }))
     expect(errorOf('links-to:Ursula')).toBe(t('searchQuery.pageExpected', { prefix: 'links-to:' }))
+    expect(errorOf('links-to:[[Ursula')).toBe(
+      t('searchQuery.pageExpected', { prefix: 'links-to:' }),
+    )
     expect(errorOf('linked-from:')).toBe(t('searchQuery.pageExpected', { prefix: 'linked-from:' }))
   })
 })
@@ -230,6 +255,15 @@ describe('NOT before a filter or a group', () => {
     expect(parse('state:TODO cats NOT (dogs)').freeText).toBe('cats NOT (dogs)')
     expect(parse('NOT').freeText).toBe('NOT')
     expect(parse('cats NOT )').freeText).toBe('cats NOT )')
+    expect(parse('cats NOT (dogs').freeText).toBe('cats NOT (dogs')
+  })
+
+  it('an unclosed group of filters is flagged, not read without its NOT', () => {
+    expect(parse('NOT (state:TODO tag:#a').filters[0]).toMatchObject({
+      kind: 'invalid',
+      source: '(',
+      error: t('searchQuery.unbalancedParen'),
+    })
   })
 
   it('removing the filter takes its NOT with it', () => {
@@ -288,6 +322,10 @@ describe('today and this-page', () => {
       expect(serialize(read)).toBe(text)
     },
   )
+
+  it('a range with today at one end and a word at the other is text', () => {
+    expect(errorOf('prop:rating=high..today')).toBeNull()
+  })
 
   it('a page titled this-page is named in brackets', () => {
     expect(errorOf('links-to:[[this-page]]')).toBeNull()

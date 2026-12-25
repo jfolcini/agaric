@@ -6,6 +6,7 @@
 import type { LastEditedSpec } from '@/lib/bindings'
 import { localDate } from '@/lib/datetime-value'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
+import { readRange } from '@/lib/search-query/property-value'
 
 /** The named windows: `key` is their label's, `word` their `edited:` value. */
 export const LAST_EDITED_BUCKETS = [
@@ -41,6 +42,11 @@ export function parseEditedValue(value: string): LastEditedSpec | null {
   if (bucket) return bucket.spec
   const days = DAYS.exec(value)
   if (days) return { type: 'Rolling', days: Number(days[1]) }
+  const dates = readRange(value)
+  if (dates !== null && dates !== 'invalid' && dates.from.type === 'Date') {
+    const [from, to] = [dates.from.value, String(dates.to.value)]
+    return range(localDate(from, 0, 0).getTime(), localDate(to, 24, 0).getTime())
+  }
   const [, op = '', day = ''] = DATE.exec(value) ?? []
   if (!isIsoDate(day)) return null
   const start = localDate(day, 0, 0).getTime()

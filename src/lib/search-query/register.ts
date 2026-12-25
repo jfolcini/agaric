@@ -459,7 +459,7 @@ function parsePropToken(
 /** Why the bare `raw` cannot follow `prefix`, or `null` when it can. */
 function propValueError(prefix: string, op: PropOp | undefined, raw: string): string | null {
   if (op === '~=' || op === '^=') {
-    return raw === '' ? t('searchQuery.valueRequired', { prefix }) : null
+    return stripSurroundingQuotes(raw) === '' ? t('searchQuery.valueRequired', { prefix }) : null
   }
   if (op !== undefined) {
     return readOrdered(raw) === null && raw !== 'today'

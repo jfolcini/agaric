@@ -10,6 +10,8 @@ Step 1 of #7858. The search box and query blocks read, through the one parser: c
 
 **Links at 100K blocks.** The new `query::scale_tests` measurement showed *Linked from* a page, which the builder already had, reading that page again for every candidate block: minutes for one query. Both link filters now read the links once, as an `IN` list; `linked-from:` takes milliseconds.
 
+**What reads differently.** A quoted number or date is text now: `prop:rating="4"` finds the text `4`, where it found the number, since a text that looks like a number needs a form of its own. Without the quotes it is the number, as before. `prop:v=1..` is an unfinished range, so an error, where it was the text `1..`; in quotes it still is that text.
+
 **Pills.** A query block's page chip showed as its id (`prop:author=[[01MA…]]`); it now shows the page's title, as a tag chip shows its tag.
 
 **Chips.** Under a `NOT`, the search box showed `state:TODO` for a query that leaves TODO out. The chip now reads `NOT state:TODO`.

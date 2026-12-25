@@ -51,7 +51,11 @@ export function readToday(raw: string): ((today: string) => string) | null {
 }
 
 /** The ISO day `days` after `day`. */
+const LAST_DAY = '9999-12-31'
+
+/** The ISO day `days` after `day`, and no later than the last one the engine reads. */
 export function shiftDay(day: string, days: number): string {
+  if (day === LAST_DAY && days > 0) return LAST_DAY
   const date = new Date(`${day}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
