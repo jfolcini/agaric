@@ -174,6 +174,12 @@ function Heading(props: OneHeadingProps): React.ReactElement {
   const { col, sort, onSort, onColumns, onFilter, index } = props
   const isTouch = useIsTouch()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [filtering, setFiltering] = useState(false)
+  // It opens on its rows. Not reset as it closes: it can be asked again before it has.
+  const setMenu = (open: boolean) => {
+    if (open) setFiltering(false)
+    setMenuOpen(open)
+  }
   const id = useId()
   const cell = useRef<HTMLTableCellElement>(null)
   const data = { columnKey: columnKey(col), title: col.label, index }
@@ -212,7 +218,9 @@ function Heading(props: OneHeadingProps): React.ReactElement {
         cell.current?.nextElementSibling?.querySelector('button') ??
         null
       }
-      close={() => setMenuOpen(false)}
+      filtering={filtering}
+      onFiltering={() => setFiltering(true)}
+      close={() => setMenu(false)}
     />
   )
   return (
@@ -241,7 +249,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
         if (!e.currentTarget.contains(e.target as Node)) return
         e.preventDefault()
         // On touch it is the hold that lifts the column.
-        if (!isTouch) setMenuOpen(true)
+        if (!isTouch) setMenu(true)
       }}
     >
       {isOver && from !== index && (
@@ -257,7 +265,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
       {!hasMenu ? (
         <span className="block px-3 py-1.5">{name}</span>
       ) : isTouch ? (
-        <Popover open={menuOpen} onOpenChange={setMenuOpen} sheetTitle={col.label}>
+        <Popover open={menuOpen} onOpenChange={setMenu} sheetTitle={col.label}>
           <PopoverTrigger asChild>
             <button type="button" className={headingClass}>
               {name}
@@ -293,7 +301,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
           ) : (
             <span className="flex-1 px-3 py-1.5">{name}</span>
           )}
-          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <Popover open={menuOpen} onOpenChange={setMenu}>
             <PopoverTrigger asChild>
               <button
                 type="button"
@@ -321,14 +329,18 @@ function HeadingMenu({
   onColumns,
   onFilter,
   neighbour,
+  filtering,
+  onFiltering,
   close,
 }: OneHeadingProps & {
   /** The control of the heading before this one, or else of the one after it. */
   neighbour: () => HTMLElement | null
+  /** The form of the filter stands in place of the rows. */
+  filtering: boolean
+  onFiltering: () => void
   close: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  const [filtering, setFiltering] = useState(false)
   const place = sortPlace(sort, col.key)
   // A hidden column takes its heading along, so the focus goes to the one beside it.
   const focusNext = useRef<HTMLElement | null>(null)
@@ -372,7 +384,7 @@ function HeadingMenu({
         </>
       )}
       {onFilter && (
-        <PopoverMenuItem onClick={() => setFiltering(true)}>
+        <PopoverMenuItem onClick={onFiltering}>
           <Filter aria-hidden="true" />
           {t('queryResult.heading.filter')}
         </PopoverMenuItem>
@@ -413,7 +425,6 @@ function HeadingMenu({
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onCloseAutoFocus={(e) => {
-        setFiltering(false)
         if (!focusNext.current) return
         e.preventDefault()
         focusNext.current.focus()

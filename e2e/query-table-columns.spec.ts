@@ -184,7 +184,7 @@ test('a heading filters every match, not the first page of them, and the block k
   await seedPage(page, 'Even runs', [[0, '{{query type:property key:splits table:true}}']])
   await openPageByTitle(page, 'Even runs')
   const result = page.getByTestId('query-result')
-  const rows = result.locator('tbody tr')
+  const rows = result.locator('[data-query-result]')
   await expect(rows).toHaveCount(50)
   // The oldest run is past the first page.
   await expect(rows.filter({ hasText: /^Run 1\D/ })).toHaveCount(0)
