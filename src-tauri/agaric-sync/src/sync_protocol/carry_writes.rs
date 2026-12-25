@@ -21,12 +21,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{
-    LAST, RecordedWrite, record_what_a_drop_lost, record_writes,
+    AS_SEEDED, RecordedWrite, WHILE_WAITING, has_writes_on_record, record_what_a_drop_lost,
+    record_writes,
 };
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
-use agaric_engine::loro::engine::{BlockWrite, LoroEngine};
+use agaric_engine::loro::engine::{BlockWrite, LoroEngine, MergedCopies};
 use agaric_engine::loro::projection::reproject_page_aliases_from_engine;
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
@@ -41,26 +42,37 @@ use super::loro_sync::{
 /// `space_id`'s doc, that the device which took them had not seen. A block it
 /// had put on the page gets its rows as the purged node has them: another
 /// device's writes on it can come with the same import, and only this device
-/// takes the block to the new doc. Returns the blocks whose rows it wrote.
+/// takes the block to the new doc. The same for the copies the import
+/// `merged` into another device's. Returns the blocks whose rows it wrote.
 pub(super) async fn record_unseen_writes(
     tx: &mut SqliteConnection,
     engine: (&LoroEngineRegistry, &str, &SpaceId),
-    left: impl Iterator<Item = &BlockId>,
-    had: &loro::VersionVector,
+    (left, had): (impl Iterator<Item = &BlockId>, &loro::VersionVector),
+    merged: &MergedCopies,
 ) -> Result<Vec<BlockId>, AppError> {
     let (registry, device_id, space_id) = engine;
+    for copy in &merged.copies {
+        record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;
+    }
+    for (id, place) in &merged.unplaced {
+        let place = recorded(space_id, WHILE_WAITING, std::slice::from_ref(place));
+        record_writes(tx, id, false, &place).await?;
+    }
     let left: HashSet<&str> = left.map(BlockId::as_str).collect();
     if left.is_empty() {
         return Ok(Vec::new());
     }
     let (dropped, unseen) = registry.with_engine(space_id, device_id, |engine| {
-        let mut dropped = engine.dropped_copies(&left, had);
-        dropped.append(&mut engine.merged_copies(&left, had));
-        (dropped, engine.unseen_writes(&left, had))
+        (
+            engine.dropped_copies(&left, had),
+            engine.unseen_writes(&left, had),
+        )
     })?;
     for copy in &dropped {
         record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;
     }
+    // Boxed for `clippy::large_futures`: few imports take a page.
+    let mut rewritten = Box::pin(project_what_was_taken(tx, engine, (&left, had))).await?;
     let unseen = unseen?;
     // A purge wins over a move onto the purged page. Whether an unmarked one
     // is that, the sweep can tell (`fates_of`).
@@ -71,11 +83,15 @@ pub(super) async fn record_unseen_writes(
         .map(|block| block.block_id.as_str())
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
-    let rewritten = project_purged_subtrees(tx, engine, &placed).await?;
+    rewritten.extend(project_purged_subtrees(tx, engine, &placed).await?);
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
-        let writes = recorded(space_id, block.left_at.unwrap_or(0), &block.writes);
+        let mut writes = recorded(space_id, block.left_at.unwrap_or(0), &block.writes);
+        let place = |write: &&mut RecordedWrite| matches!(write.write, BlockWrite::Place { .. });
+        if let Some(place) = writes.iter_mut().find(place).filter(|_| block.as_seeded) {
+            place.left_at = AS_SEEDED;
+        }
         record_writes(tx, &block.block_id, edited, &writes).await?;
     }
     Ok(rewritten)
@@ -98,6 +114,37 @@ fn placed_by<'a>(
         BlockWrite::Place { parent, after } => Some((parent.as_str(), after.as_slice())),
         _ => None,
     })
+}
+
+/// Write the rows of the blocks an import took from `space_id`'s doc, now in
+/// none, as they were when another device moved them. This device can move
+/// them on before the doc they went to lands, and takes them as its rows have
+/// them.
+async fn project_what_was_taken(
+    tx: &mut SqliteConnection,
+    engine: (&LoroEngineRegistry, &str, &SpaceId),
+    (left, had): (&HashSet<&str>, &loro::VersionVector),
+) -> Result<Vec<BlockId>, AppError> {
+    let (registry, device_id, space_id) = engine;
+    let taken = registry.with_engine(space_id, device_id, |engine| {
+        engine.before_the_purges(left, had)
+    })??;
+    let mut written = Vec::new();
+    for (mut before, taken) in taken {
+        let mut ids = Vec::new();
+        for id in taken {
+            if registry.spaces_containing(&id).is_empty() && !has_writes_on_record(tx, &id).await? {
+                ids.push(BlockId::from_trusted(&id));
+            }
+        }
+        let (states, _, _) = read_projection_states_from(&mut before, &ids, &HashSet::new())?;
+        project_passes_abc(tx, engine, &ids, &states).await?;
+        let ids_only: Vec<&str> = ids.iter().map(BlockId::as_str).collect();
+        defer_to_the_sweep(tx, &ids_only).await?;
+        rederive_under(tx, &ids).await?;
+        written.extend(ids);
+    }
+    Ok(written)
 }
 
 /// Write the rows of the blocks under each of `placed`, in no doc, from the
@@ -329,13 +376,13 @@ async fn apply_writes(
     let (deleted, left) = write_in_place(tx, engines, device_id, &last, seeded).await?;
     changed.extend(deleted);
     groups.extend(left);
-    changed.extend(rank_groups(tx, registry, device_id, &groups).await?);
+    changed.extend(rank_rows(tx, registry, device_id, &groups).await?);
     Ok(changed)
 }
 
-/// Write the positions of the blocks under each parent of `groups`. Returns
-/// those blocks.
-async fn rank_groups(
+/// Write the positions of the blocks under each parent of `groups` as its doc
+/// has them. Returns those blocks.
+async fn rank_rows(
     tx: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
     device_id: &str,
@@ -432,13 +479,16 @@ async fn write_in_place(
     }
     let mut changed = reproject_rows(tx, engines, device_id, written).await?;
     if !across.is_empty() {
-        // One that goes takes the blocks under it along as the rows rank them.
-        rank_groups(tx, registry, device_id, &groups).await?;
+        // One that goes is seeded there from its rows, in their order.
+        rank_rows(tx, registry, device_id, &groups).await?;
     }
     for (id, parent, after) in &across {
         if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
             groups.extend(from);
-            groups.insert((to, (*parent).clone()));
+            let arrived = (to, (*parent).clone());
+            // The parent can be the next to go.
+            rank_rows(tx, registry, device_id, &BTreeSet::from([arrived.clone()])).await?;
+            groups.insert(arrived);
         }
     }
     // The new parent can be in the Trash, and one can have gone on with the
@@ -551,8 +601,9 @@ async fn writes_to_apply(
         // made of it. A place may have been one this doc did not have yet.
         let is_place = matches!(write, BlockWrite::Place { .. });
         let made_here = from.as_str() == space_id.as_str() && !is_place;
-        let superseded =
-            (*left_at != LAST || made_here) && since.iter().any(|later| later.same_slot(write));
+        let superseded = *left_at == AS_SEEDED
+            || (*left_at != WHILE_WAITING || made_here)
+                && since.iter().any(|later| later.same_slot(write));
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?
@@ -610,7 +661,7 @@ async fn move_across(
         return Ok(None);
     };
     let at = move_time_after(registry, id, agaric_store::db::now_ms())?;
-    let docs = registry.docs_that_had(id);
+    let docs = registry.versions();
     let old_parent = registry.with_engine(&from, device_id, |engine| engine.read_parent(id))??;
     prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some((at, None))).await?;
     seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;

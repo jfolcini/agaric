@@ -453,7 +453,8 @@ impl LoroEngine {
         // when we are falling back. A content / property / tag edit touches no
         // tree node, so `self.index` is already current and nothing was purged —
         // take the truly-O(changed) fast path and skip all of it.
-        if !cap.has_tree_diff && !cap.fallback && !migrated {
+        let relinked = cap.relinked.iter().any(|id| self.is_seeded_here(id));
+        if !cap.has_tree_diff && !cap.fallback && !migrated && !relinked {
             // No tree diff ⇒ `affected_parents` is empty ⇒ `rank_only` is too.
             let (changed, rank_only) = self.resolve_changed_blocks(&cap);
             let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
@@ -463,6 +464,7 @@ impl LoroEngine {
                 purged: Vec::new(),
                 replaced: Vec::new(),
                 had,
+                merged: super::MergedCopies::default(),
                 tag_scope,
                 def_keys: sorted(cap.def_keys),
                 pending,
@@ -479,72 +481,69 @@ impl LoroEngine {
             replaced,
             kept,
             merged,
-        } = self.reindex_purged_and_kept(&had)?;
+            copies,
+        } = self.reindex_purged_and_kept(&had, &cap.relinked)?;
 
-        if cap.fallback || migrated || merged || !kept.is_empty() {
-            // Brute-force: reproject the whole live tree + globally rebuild the
-            // inherited-tag cache. No
-            // rank-only hint here — the fallback exists precisely because we
-            // could not resolve WHAT changed, so every block gets the full
-            // projection. The definitions root is a map of plain values, so
-            // its keys are classified even here.
-            return Ok(ImportDelta {
-                changed: self.enumerate_live_preorder(),
-                rank_only: Vec::new(),
-                purged,
-                replaced,
-                had,
-                tag_scope: TagScope::Global,
-                def_keys: sorted(cap.def_keys),
-                pending,
-                kept,
-                failed,
-            });
-        }
-
-        // Recognised structural change (create / move / delete): resolve the
-        // precise changed set (incl. the siblings whose rank actually shifted)
-        // + scoped tag inheritance.
-        let (changed, rank_only) = self.resolve_changed_blocks(&cap);
-        let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
+        let (changed, rank_only, tag_scope) =
+            if cap.fallback || migrated || merged || !kept.is_empty() {
+                // Brute-force: reproject the whole live tree + globally rebuild
+                // the inherited-tag cache. No rank-only hint here — the
+                // fallback exists precisely because we could not resolve WHAT
+                // changed, so every block gets the full projection.
+                (self.enumerate_live_preorder(), Vec::new(), TagScope::Global)
+            } else {
+                // Recognised structural change (create / move / delete):
+                // resolve the precise changed set (incl. the siblings whose
+                // rank actually shifted) + scoped tag inheritance.
+                let (changed, rank_only) = self.resolve_changed_blocks(&cap);
+                let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
+                (changed, rank_only, tag_scope)
+            };
         Ok(ImportDelta {
             changed,
             rank_only,
             purged,
             replaced,
             had,
+            merged: copies,
             tag_scope,
+            // A map of plain values: its keys are classified even in the
+            // fallback.
             def_keys: sorted(cap.def_keys),
             pending,
-            kept: Vec::new(),
+            kept,
             failed,
         })
     }
 
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), those whose page left without them or brought
-    /// them back on another node, the Trash pages of the local blocks kept from
-    /// that purge, and whether it merged any twin.
-    fn reindex_purged_and_kept(&mut self, had: &VersionVector) -> Result<Reindexed, AppError> {
+    /// gone after the rebuild), those a page brought back on another node, the
+    /// Trash pages of the local blocks kept from that purge, whether it merged
+    /// any twin or wrote on one that was, and the copies those were.
+    fn reindex_purged_and_kept(
+        &mut self,
+        had: &loro::VersionVector,
+        relinked: &std::collections::HashSet<String>,
+    ) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();
-        let merged = !twins.is_empty();
+        let mut merged = !twins.is_empty();
         if merged {
             self.merge_twin_nodes(&twins);
+            self.rebuild_index();
+        }
+        if self.follow_kept_copies(&before, had)? {
+            merged = true;
             self.rebuild_index();
         }
         let kept = self.keep_unseen_local_blocks(&before)?;
         if !kept.is_empty() {
             self.rebuild_index();
         }
-        let mut elsewhere = std::collections::BTreeSet::new();
-        // Each of these reads every node: most imports have none of it.
-        if !had.is_empty() && self.a_block_came_or_went(had) {
-            self.put_back_what_a_purge_hid(had)?;
-            elsewhere.append(&mut self.put_elsewhere(had));
-            elsewhere.append(&mut self.moved_here_too(had));
-        }
+        let (copies, carried) = self.carry_to_kept_nodes(&before, had)?;
+        merged |= carried;
+        merged |= self.restore_unlinked_maps(relinked, had)?;
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))
@@ -555,7 +554,6 @@ impl LoroEngine {
             .filter(|(id, node)| {
                 self.index.get(*id).is_some_and(|now| now != *node)
                     && self.left_for_another_space(**node)
-                    || elsewhere.contains(*id)
             })
             .map(|(id, _)| agaric_core::ulid::BlockId::from_trusted(id))
             .collect();
@@ -564,6 +562,7 @@ impl LoroEngine {
             replaced,
             kept,
             merged,
+            copies,
         })
     }
 
@@ -959,6 +958,7 @@ struct Reindexed {
     replaced: Vec<agaric_core::ulid::BlockId>,
     kept: Vec<super::KeptLocalText>,
     merged: bool,
+    copies: super::MergedCopies,
 }
 
 /// What to feed the shared import driver: one blob, or a batch that
@@ -1003,12 +1003,14 @@ pub struct ImportDelta {
     pub rank_only: Vec<agaric_core::ulid::BlockId>,
     /// Blocks hard-purged by this import (caller's Pass D).
     pub purged: Vec<agaric_core::ulid::BlockId>,
-    /// Blocks still here whose page this import took to another space: it came
-    /// back with another node of each, or this device had put them on another
-    /// page.
+    /// Blocks whose page this import took to another space and back: the node
+    /// they had is purged, and they are live on another.
     pub replaced: Vec<agaric_core::ulid::BlockId>,
     /// What the doc held before this import.
     pub had: VersionVector,
+    /// The copies of blocks this import merged into the ones another device's
+    /// move had put here, or the other way round.
+    pub merged: super::MergedCopies,
     /// How to refresh the derived inherited-tag cache.
     pub tag_scope: TagScope,
     /// Keys whose definition this import created, changed or deleted in the
@@ -1042,6 +1044,7 @@ impl ImportDelta {
             purged: Vec::new(),
             replaced: Vec::new(),
             had: VersionVector::default(),
+            merged: super::MergedCopies::default(),
             tag_scope: TagScope::Subtrees(Vec::new()),
             def_keys: Vec::new(),
             pending,
@@ -1077,6 +1080,8 @@ struct DiffCapture {
     block_id_keys: std::collections::HashSet<String>,
     /// Subset of `block_id_keys` whose `block_tags` changed (drives tag scope).
     tag_changed: std::collections::HashSet<String>,
+    /// Those of them whose map itself was added, replaced or taken away.
+    relinked: std::collections::HashSet<String>,
     /// Keys the `property_definitions` root's diff touched.
     def_keys: std::collections::HashSet<String>,
     /// Created, moved and restored nodes (drive tag-inheritance subtree
@@ -1127,6 +1132,7 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         cap.fallback = true;
         return;
     };
+    note_relinked(cd, cap);
     match name.to_string().as_str() {
         // Engine metadata (format-version stamp, sibling-order marker) is not a
         // block — ignore.
@@ -1196,6 +1202,14 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         }
         // LEGACY_BLOCKS_ROOT (rejected upstream) or any unknown root.
         _ => cap.fallback = true,
+    }
+}
+
+/// Record the keys of a root whose map the import added, replaced or took away.
+fn note_relinked(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) {
+    if let (1, loro::event::Diff::Map(delta)) = (cd.path.len(), &cd.diff) {
+        let keys = delta.updated.keys();
+        cap.relinked.extend(keys.map(ToString::to_string));
     }
 }
 

@@ -1590,19 +1590,19 @@ pub(super) async fn keep_latest_moves(
     deferred: &[&str],
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     use agaric_engine::apply::awaiting_move::{
-        record_what_the_newest_copy_lacks, what_put_it_there,
+        record_what_a_lone_copy_lacks, record_what_the_newest_copy_lacks, what_put_it_there,
     };
-    use agaric_engine::apply::loro_apply::{prune_subtree_from_space_doc, seed_block_under};
+    use agaric_engine::apply::loro_apply::prune_subtree_from_space_doc;
     use agaric_engine::loro::registry::latest_move;
 
     let (registry, _) = engines;
+    record_what_a_lone_copy_lacks(&mut *tx, registry, device_id, deferred).await?;
     let mut kept: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
     let mut losing: Vec<(&str, SpaceId)> = Vec::new();
-    // What the drop of an older copy says of the move that made the kept one.
-    // Read before a page that loses too takes the kept copy of a block along.
-    let mut left_at = std::collections::HashMap::new();
+    let mut moved_at = std::collections::HashMap::new();
     let mut winners = std::collections::HashMap::new();
+    let mut saw = std::collections::HashMap::new();
     for id in deferred {
         let copies = registry.copies_of(id);
         if copies.len() < 2 {
@@ -1613,8 +1613,10 @@ pub(super) async fn keep_latest_moves(
         };
         for (space_id, at) in copies {
             if space_id == winner {
-                let saw = what_put_it_there(registry, device_id, id, &winner)?;
-                left_at.insert(*id, at.map(|at| (at, saw.map(|(_, saw)| saw))));
+                moved_at.insert(*id, at);
+                // Before any copy goes: the page's own can be one that does.
+                let put_there = what_put_it_there(registry, device_id, id, &space_id)?;
+                saw.insert(*id, put_there.map(|(_, saw)| saw));
                 winners.insert(*id, winner.clone());
             } else {
                 losing.push((id, space_id));
@@ -1628,36 +1630,69 @@ pub(super) async fn keep_latest_moves(
         losing.iter().map(|(id, stale)| (*id, stale)).collect();
     for (id, stale) in &losing {
         let winner = &winners[id];
-        // The block above it answers for the ones under it.
+        // The block above it answers for the ones under it that went with it.
         let parent = registry.with_engine(stale, device_id, |engine| engine.read_parent(id))??;
-        if !parent.is_some_and(|parent| stale_copies.contains(&(parent.as_str(), stale))) {
+        let answered = parent.as_deref().is_some_and(|parent| {
+            stale_copies.contains(&(parent, stale)) && winners.get(parent) == Some(winner)
+        });
+        if !answered {
             let copy = (*id, stale, winner);
             record_what_the_newest_copy_lacks(&mut *tx, registry, device_id, copy).await?;
         }
     }
-    let mut under_losing: Vec<(String, &str)> = Vec::new();
+    let mut under_losing: Vec<(String, &str, Vec<String>)> = Vec::new();
     for (id, space_id) in &losing {
         let children = registry.with_engine(space_id, device_id, |engine| {
             engine.children_ordered_block_ids(Some(id))
         })??;
-        under_losing.extend(children.into_iter().map(|child| (child, *id)));
+        for (at, child) in children.iter().enumerate() {
+            let before = children[..at].iter().rev().cloned().collect();
+            under_losing.push((child.clone(), *id, before));
+        }
     }
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
-            let left_at = left_at[id].clone();
+            let left_at = moved_at[id].map(|at| (at, saw[id].clone()));
             prune_subtree_from_space_doc(&mut *tx, engines, device_id, id, space_id, left_at)
                 .await?;
         }
     }
     let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
-    // A block only a losing copy held: written or moved under it by a
-    // device that had not seen the later move. It goes with the kept copy.
-    for (block, parent) in under_losing {
+    changed.extend(seed_what_only_a_copy_had(tx, engines, device_id, under_losing).await?);
+    Ok(changed)
+}
+
+/// Take each of `blocks`, given with the block it was under and the siblings
+/// before it, nearest first, to the kept copy of that one, where only a dropped
+/// copy had it: another device wrote or moved it there without having seen the
+/// later move. Returns the ones it took.
+async fn seed_what_only_a_copy_had(
+    tx: &mut sqlx::SqliteConnection,
+    engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    blocks: Vec<(String, &str, Vec<String>)>,
+) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+    let (registry, _) = engines;
+    let mut changed = Vec::new();
+    for (block, parent, before) in blocks {
         let block = agaric_core::ulid::BlockId::from_trusted(&block);
         if registry.spaces_containing(block.as_str()).is_empty()
-            && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
+            && agaric_engine::apply::loro_apply::seed_block_under(
+                &mut *tx, engines, device_id, &block, parent,
+            )
+            .await?
         {
+            for space_id in registry.spaces_containing(parent) {
+                let order = {
+                    let mut guard =
+                        registry.for_space_recording(&space_id, device_id, engines.1)?;
+                    let engine = guard.engine_mut();
+                    engine.place_after(block.as_str(), parent, &before)?;
+                    engine.children_ordered_block_ids(Some(parent))?
+                };
+                agaric_engine::loro::projection::reproject_dense_positions(tx, &order).await?;
+            }
             changed.push(block);
         }
     }
@@ -1674,7 +1709,9 @@ pub(super) async fn reproject_rows(
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     let (registry, _) = engines;
     let mut changed = Vec::new();
-    for (space_id, ids) in by_space {
+    for (space_id, mut ids) in by_space {
+        // One can have gone with the page above it: its rows stay.
+        ids.retain(|id| registry.spaces_containing(id.as_str()).contains(&space_id));
         let (states, _, _) = read_projection_states(registry, device_id, &space_id, &ids, &[])?;
         let swept =
             project_passes_abc(&mut *tx, (registry, device_id, &space_id), &ids, &states).await?;
@@ -3037,6 +3074,7 @@ async fn import_and_project_saving(
         purged: purged_blocks,
         replaced,
         had,
+        merged,
         tag_scope,
         def_keys,
         // Changes loro parked in `pending_changes` for missing deps. They
@@ -3114,7 +3152,8 @@ async fn import_and_project_saving(
 
     let written_on = left.iter().chain(tombstone_purged);
     let mut written =
-        super::carry_writes::record_unseen_writes(&mut tx, engine, written_on, &had).await?;
+        super::carry_writes::record_unseen_writes(&mut tx, engine, (written_on, &had), &merged)
+            .await?;
     let swept_elsewhere = defer_doubled_blocks(&mut tx, engine, &changed_blocks, &left).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;

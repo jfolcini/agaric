@@ -14,7 +14,7 @@
 //! nothing B did is lost. A pull cut off after the new space's doc shows A's
 //! copy until the next one, so what B then writes is checked by itself.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use proptest::prelude::*;
 use tokio::runtime::Runtime;
@@ -54,6 +54,19 @@ enum Op {
         block: usize,
         under: usize,
         slot: i64,
+    },
+    /// The block and the ones after it that the device files in its space, as
+    /// one selection; to the end, as *Move to page…* does, for no slot.
+    DragSeveral {
+        block: usize,
+        count: usize,
+        under: usize,
+        slot: Option<i64>,
+    },
+    /// A page into a page or a block of its space, or out of all of them.
+    Nest {
+        page: usize,
+        under: Option<usize>,
     },
     Set {
         block: usize,
@@ -126,6 +139,18 @@ fn a_write() -> impl Strategy<Value = Op> {
         1 => (0..PAGES).prop_map(|page| Op::Alias { page }),
         2 => block().prop_map(|block| Op::Trash { block }),
         1 => Just(Op::Restore),
+        4 => a_drag(),
+    ]
+}
+
+fn a_drag() -> impl Strategy<Value = Op> {
+    let block = || 0..8_usize;
+    prop_oneof![
+        3 => (block(), 1..4_usize, block(), prop::option::of(0..3_i64)).prop_map(
+            |(block, count, under, slot)| Op::DragSeveral { block, count, under, slot }
+        ),
+        2 => (0..PAGES, prop::option::weighted(0.8, block()))
+            .prop_map(|(page, under)| Op::Nest { page, under }),
     ]
 }
 
@@ -223,6 +248,36 @@ struct Notes {
     left_behind: bool,
     /// By alias, its page and whether it has it.
     aliases: BTreeMap<String, (BlockId, bool)>,
+    did: Did,
+}
+
+/// Which device did what, as far as the end of the run answers for it.
+#[derive(Default)]
+struct Did {
+    /// The devices that wrote each of [`Notes::written`].
+    writers: HashMap<(BlockId, &'static str), HashSet<&'static str>>,
+    /// The parent each block was put under last, and the devices that put it
+    /// somewhere. `None` once a drag left one where it was: that can win too.
+    placed: HashMap<BlockId, Option<(BlockId, HashSet<&'static str>)>>,
+    trashed: HashSet<BlockId>,
+    /// What went to the Trash with a block it was in. It need not be in it at
+    /// the end.
+    trashed_inside: HashSet<BlockId>,
+    restored: bool,
+    undone: bool,
+}
+
+impl Did {
+    fn place(&mut self, dev: &Device, block: &BlockId, under: &BlockId, moved: bool) {
+        let placed = self.placed.entry(block.clone());
+        let placed = placed.or_insert_with(|| Some((under.clone(), HashSet::new())));
+        if !moved {
+            *placed = None;
+        } else if let Some((last, devices)) = placed {
+            *last = under.clone();
+            devices.insert(dev.id);
+        }
+    }
 }
 
 /// The blocks a device has, live or in its Trash, and the space of each.
@@ -254,19 +309,6 @@ impl Notes {
         shown
     }
 
-    /// Between two docs a block can be dragged under one that was dragged
-    /// under it, which the screen does not show there yet: the later drag wins.
-    fn forget_a_place_under(&mut self, block: &BlockId, under: &BlockId) {
-        let mut at = under.clone();
-        while let Some(Some(parent)) = self.written.get(&(at.clone(), "parent")).cloned() {
-            if parent == block.as_str() {
-                self.written.remove(&(at, "parent"));
-                return;
-            }
-            at = BlockId::from_trusted(&parent);
-        }
-    }
-
     async fn run(&mut self, dev: &Device, spaces: &[&str], op: &Op) {
         self.ops += 1;
         let text = format!("{} op {}", dev.id, self.ops);
@@ -274,37 +316,68 @@ impl Notes {
         let picked = |n: usize| live.get(n % live.len().max(1));
         let mut targets = Vec::new();
         for page in &self.pages {
-            let space = dev.row(page).await.and_then(|(_, space)| space);
-            targets.push((page.clone(), space));
+            // One inside another page can be in the Trash with it.
+            if let Some(space) = dev.live_in(page).await {
+                targets.push((page.clone(), Some(space)));
+            } else {
+                self.did.trashed_inside.insert(page.clone());
+            }
         }
+        let pages = targets.clone();
         targets.extend(live.iter().cloned());
+        let mut before = std::mem::take(&mut self.written);
         match *op {
             Op::Move { page, to } => {
                 let moved = self.pages.get(page).unwrap_or(&self.tag).clone();
-                dev.move_page_losing_what_it_must(&moved, spaces[to]).await;
-                self.left_behind |= to == 1;
+                // The app offers the other spaces.
+                let there = dev.row(&moved).await.and_then(|(_, space)| space);
+                if there.as_deref() != Some(spaces[to]) {
+                    dev.move_page_losing_what_it_must(&moved, spaces[to]).await;
+                    self.left_behind |= to == 1;
+                }
             }
+            _ if targets.is_empty() => {}
             Op::Add { under } => {
                 let (under, _) = &targets[under % targets.len()];
-                let added = dev.block(under, &text).await;
-                self.written
-                    .insert((added.clone(), "parent"), Some(under.to_string()));
-                self.blocks.push(added);
+                let block = dev.block(under, &text).await;
+                self.did.place(dev, &block, under, true);
+                self.blocks.push(block);
             }
             Op::Restore => {
+                self.did.restored = true;
                 if let Some((block, at)) = trashed.last() {
                     dev.restore(block, *at).await;
                 }
             }
             Op::Drag { block, under, slot } => {
-                let Some((block, from)) = picked(block) else {
-                    return;
-                };
                 let (under, to) = &targets[under % targets.len()];
-                if from == to && dev.try_drag(block, under, slot).await {
-                    self.forget_a_place_under(block, under);
-                    self.written
-                        .insert((block.clone(), "parent"), Some(under.to_string()));
+                if let Some((block, from)) = picked(block)
+                    && from == to
+                    && let Some(moved) = dev.try_drag(block, under, slot).await
+                {
+                    self.did.place(dev, block, under, moved);
+                }
+            }
+            Op::DragSeveral {
+                block,
+                count,
+                under,
+                slot,
+            } => {
+                let (under, to) = &targets[under % targets.len()];
+                let from = block % live.len().max(1);
+                let filed_there = live.iter().skip(from).filter(|(_, space)| space == to);
+                let several = filed_there.take(count).map(|(block, _)| block.clone());
+                for (block, moved) in dev.try_drag_several(several.collect(), under, slot).await {
+                    self.did.place(dev, &block, under, moved);
+                }
+            }
+            Op::Nest { page, under } => {
+                let under = under.map(|under| &targets[under % targets.len()]);
+                if let Some((page, from)) = pages.get(page)
+                    && under.is_none_or(|(_, to)| from == to)
+                {
+                    dev.try_nest(page, under.map(|(under, _)| under)).await;
                 }
             }
             Op::Edit { block } => {
@@ -370,11 +443,80 @@ impl Notes {
                 }
             }
             Op::Alias { page } => self.change_an_alias(dev, page).await,
-            Op::Undo => dev.try_undo(self.before[dev.id]).await,
+            Op::Undo => {
+                self.did.undone = true;
+                dev.try_undo(self.before[dev.id]).await;
+            }
             Op::Trash { block } => {
                 if let Some((block, _)) = picked(block) {
                     dev.trash(block).await;
+                    self.did.trashed.insert(block.clone());
+                    let gone = self.shown(dev).await.trashed.into_iter();
+                    self.did.trashed_inside.extend(gone.map(|(block, _)| block));
                 }
+            }
+        }
+        for slot in self.written.keys() {
+            let writers = self.did.writers.entry(slot.clone()).or_default();
+            writers.insert(dev.id);
+        }
+        before.extend(std::mem::take(&mut self.written));
+        self.written = before;
+    }
+
+    /// Of two drags that make a ring, one is given up. `dev` has just pulled.
+    async fn give_up_rings(&mut self, dev: &Device) {
+        for (block, placed) in &mut self.did.placed {
+            if let Some((under, _)) = placed
+                && dev
+                    .is_under_one_of(under, std::slice::from_ref(block))
+                    .await
+            {
+                *placed = None;
+            }
+        }
+    }
+
+    /// What one device alone did stands, whatever the other one did: its text
+    /// and values, the parent it put a block under, and what it deleted. An
+    /// undo is not followed.
+    async fn assert_what_one_device_did(&mut self, dev: &Device) {
+        if self.did.undone {
+            return;
+        }
+        let writers = &self.did.writers;
+        self.written.retain(|slot, _| writers[slot].len() == 1);
+        self.assert_written(dev).await;
+        for (block, placed) in &self.did.placed {
+            let Some((under, devices)) = placed else {
+                continue;
+            };
+            let parent: Option<String> =
+                sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+                    .bind(block.as_str())
+                    .fetch_one(&dev.pool)
+                    .await
+                    .unwrap();
+            if devices.len() == 1 {
+                let under = Some(under.to_string());
+                assert_eq!(parent, under, "{}: the parent of {block}", dev.id);
+            }
+        }
+        let trashed: Vec<BlockId> = self.did.trashed.iter().cloned().collect();
+        let in_trash = self.shown(dev).await.trashed;
+        let in_trash: HashSet<BlockId> = in_trash.into_iter().map(|(block, _)| block).collect();
+        let inside = self.did.trashed_inside.iter().cloned();
+        let deleted: Vec<BlockId> = trashed.iter().cloned().chain(inside).collect();
+        for block in &in_trash {
+            assert!(
+                deleted.contains(block) || dev.is_under_one_of(block, &deleted).await,
+                "{}: {block} is in the Trash and no one deleted it",
+                dev.id
+            );
+        }
+        if !self.did.restored {
+            for block in &trashed {
+                assert!(in_trash.contains(block), "{}: {block} is back", dev.id);
             }
         }
     }
@@ -383,7 +525,7 @@ impl Notes {
     async fn find_next_occurrence(&mut self, dev: &Device, done: &BlockId) {
         let beside: Vec<(String, Option<String>)> = sqlx::query_as(
             "SELECT n.id, n.parent_id FROM blocks n JOIN blocks d ON n.parent_id = d.parent_id \
-             WHERE d.id = ?",
+             WHERE d.id = ? AND n.block_type != 'page'",
         )
         .bind(done.as_str())
         .fetch_all(&dev.pool)
@@ -394,7 +536,10 @@ impl Notes {
             if !self.blocks.contains(&next) {
                 let todo = Some("TODO".to_owned());
                 self.written.insert((next.clone(), "todo_state"), todo);
-                self.written.insert((next.clone(), "parent"), parent);
+                if let Some(parent) = parent {
+                    let under = BlockId::from_trusted(&parent);
+                    self.did.place(dev, &next, &under, true);
+                }
                 self.blocks.push(next);
             }
         }
@@ -484,7 +629,6 @@ impl Notes {
                 "SELECT CASE ?2 \
                      WHEN 'text' THEN b.content \
                      WHEN 'todo_state' THEN b.todo_state \
-                     WHEN 'parent' THEN b.parent_id \
                      WHEN 'tag' THEN (SELECT tag_id FROM block_tags WHERE block_id = b.id) \
                      ELSE (SELECT value_text FROM block_properties \
                            WHERE block_id = b.id AND key = ?2) END \
@@ -534,8 +678,10 @@ impl Device {
         self.set(block, "repeat", "daily").await;
     }
 
-    /// [`Device::drag`], unless `under` is `block` or below it. Whether it did.
-    async fn try_drag(&self, block: &BlockId, under: &BlockId, slot: i64) -> bool {
+    /// [`Device::drag`], unless `under` is `block` or below it. Returns whether
+    /// that put it anywhere else.
+    async fn try_drag(&self, block: &BlockId, under: &BlockId, slot: i64) -> Option<bool> {
+        let before = self.place_of(block).await;
         let moved = crate::commands::move_block_inner(
             &self.pool,
             self.id,
@@ -545,13 +691,109 @@ impl Device {
             slot,
         )
         .await;
-        let did = moved.is_ok();
-        match moved {
-            Ok(_) | Err(AppError::Validation { .. } | AppError::InvalidOperation(_)) => {}
+        let moved = match moved {
+            Ok(_) => true,
+            Err(AppError::Validation { .. } | AppError::InvalidOperation(_)) => false,
             Err(e) => panic!("drag {block} under {under}: {e}"),
+        };
+        self.mat.flush_background().await.unwrap();
+        if !moved {
+            return None;
+        }
+        Some(self.place_of(block).await != before)
+    }
+
+    async fn place_of(&self, block: &BlockId) -> (Option<String>, i64) {
+        sqlx::query_as("SELECT parent_id, position FROM blocks WHERE id = ?")
+            .bind(block.as_str())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    /// The space of `page`, unless it is in the Trash.
+    async fn live_in(&self, page: &BlockId) -> Option<String> {
+        sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ? AND deleted_at IS NULL")
+            .bind(page.as_str())
+            .fetch_optional(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    /// Drag `blocks` under `under` at once, unless one of them is `under` or
+    /// above it. One under another goes with it, as in a selection. Returns
+    /// the blocks it dragged, and whether each is anywhere else now.
+    async fn try_drag_several(
+        &self,
+        blocks: Vec<BlockId>,
+        under: &BlockId,
+        slot: Option<i64>,
+    ) -> Vec<(BlockId, bool)> {
+        let mut roots = Vec::new();
+        for block in &blocks {
+            if !self.is_under_one_of(block, &blocks).await {
+                roots.push(block.clone());
+            }
+        }
+        let mut before = Vec::new();
+        for block in &roots {
+            before.push(self.place_of(block).await);
+        }
+        let slot = slot.unwrap_or(i64::MAX);
+        let under = Some(under.clone());
+        let moved = crate::commands::move_blocks_batch_inner(
+            &self.pool,
+            self.id,
+            &self.mat,
+            roots.clone(),
+            under,
+            slot,
+        );
+        match moved.await {
+            Ok(_) => {}
+            Err(AppError::Validation { .. } | AppError::InvalidOperation(_)) => roots.clear(),
+            Err(e) => panic!("drag {blocks:?}: {e}"),
         }
         self.mat.flush_background().await.unwrap();
-        did
+        let mut dragged = Vec::new();
+        for (block, before) in roots.into_iter().zip(before) {
+            let moved = self.place_of(&block).await != before;
+            dragged.push((block, moved));
+        }
+        dragged
+    }
+
+    async fn is_under_one_of(&self, block: &BlockId, others: &[BlockId]) -> bool {
+        sqlx::query_scalar(
+            "WITH RECURSIVE above(id, depth) AS ( \
+                 SELECT parent_id, 0 FROM blocks WHERE id = ?1 \
+                 UNION ALL SELECT b.parent_id, a.depth + 1 FROM above a JOIN blocks b ON b.id = a.id \
+                 WHERE a.depth < 100) \
+             SELECT EXISTS(SELECT 1 FROM above WHERE id IN (SELECT value FROM json_each(?2)))",
+        )
+        .bind(block.as_str())
+        .bind(serde_json::to_string(others).unwrap())
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
+    }
+
+    /// Put `page` last under `under`, unless that is below it, or at the root.
+    pub(super) async fn try_nest(&self, page: &BlockId, under: Option<&BlockId>) {
+        let (page, under) = (page.clone(), under.cloned());
+        let nested = crate::commands::move_block_inner(
+            &self.pool,
+            self.id,
+            &self.mat,
+            page,
+            under,
+            i64::MAX,
+        );
+        match nested.await {
+            Ok(_) | Err(AppError::Validation { .. } | AppError::InvalidOperation(_)) => {}
+            Err(e) => panic!("nest a page: {e}"),
+        }
+        self.mat.flush_background().await.unwrap();
     }
 
     /// Undo the last op after `before`, unless another device's write is in its way.
@@ -615,7 +857,7 @@ impl Device {
         .unwrap()
     }
 
-    async fn has_tag(&self, block: &BlockId, tag: &BlockId) -> bool {
+    pub(super) async fn has_tag(&self, block: &BlockId, tag: &BlockId) -> bool {
         sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM block_tags WHERE block_id = ? AND tag_id = ?)",
         )
@@ -644,6 +886,7 @@ async fn run_case(rounds: &[Round], kept: Kept) {
         files: Vec::new(),
         left_behind: false,
         aliases: BTreeMap::new(),
+        did: Did::default(),
     };
     for n in 0..PAGES {
         let page = a.page(&format!("Page {n}"), SPACE_PERSONAL_ULID).await;
@@ -677,6 +920,7 @@ async fn run_case(rounds: &[Round], kept: Kept) {
             for doc in docs {
                 b.import(&a, spaces[*doc]).await;
             }
+            notes.give_up_rings(&b).await;
             for op in then {
                 notes.run(&b, &spaces, op).await;
             }
@@ -686,12 +930,14 @@ async fn run_case(rounds: &[Round], kept: Kept) {
             let order: Vec<&str> = order.iter().map(|n| spaces[*n]).collect();
             if *a_first {
                 a.pull(&b, &order).await;
+                notes.give_up_rings(&a).await;
             }
             if !both {
                 continue;
             }
             let before = notes.read(&b).await;
             b.pull(&a, &order).await;
+            notes.give_up_rings(&b).await;
             if b_only_writes {
                 notes.assert_written(&b).await;
                 if !between_docs {
@@ -700,10 +946,12 @@ async fn run_case(rounds: &[Round], kept: Kept) {
             }
             between_docs = false;
             a.pull(&b, &order).await;
+            notes.give_up_rings(&a).await;
         }
     }
     let before = notes.read(&b).await;
     settle(&a, &b, &spaces).await;
+    notes.give_up_rings(&a).await;
     if b_only_writes {
         notes.assert_written(&b).await;
         if !between_docs {
@@ -751,6 +999,7 @@ async fn run_case(rounds: &[Round], kept: Kept) {
     for page in &notes.pages {
         assert_eq!(b.aliases(page).await, a.aliases(page).await, "{page}");
     }
+    notes.assert_what_one_device_did(&a).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }

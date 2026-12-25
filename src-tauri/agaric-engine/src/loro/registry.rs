@@ -802,22 +802,30 @@ impl LoroEngineRegistry {
         found.into_iter().map(|(_, at)| at).max()
     }
 
-    /// The docs `block_id` is or was in, with how much of each this device has.
-    /// The caller must hold no engine guard.
-    pub fn docs_that_had(&self, block_id: &str) -> Vec<(SpaceId, Vec<u8>)> {
-        let asked = [block_id].into_iter().collect();
-        self.probe_engines(|engine| {
-            (!engine.node_traces(&asked).is_empty()).then(|| engine.version_vector())
-        })
+    /// How much of each doc this device has: a block can have been in one its
+    /// page never was in. The caller must hold no engine guard.
+    pub fn versions(&self) -> Vec<(SpaceId, Vec<u8>)> {
+        self.probe_engines(|engine| Some(engine.version_vector()))
     }
 
-    /// The docs a move took any of `block_ids` out of, each with the last time
-    /// one did. The caller must hold no engine guard.
-    pub fn docs_left_by(&self, block_ids: &std::collections::HashSet<&str>) -> Vec<(SpaceId, i64)> {
-        self.probe_engines(|engine| {
-            let traces = engine.node_traces(block_ids).into_iter();
-            traces.filter_map(|trace| trace.purged?.1).max()
-        })
+    /// The last node this device's own moves gave each of `block_ids`, in
+    /// whichever doc, where the block has left that for another space. The caller
+    /// must hold no engine guard.
+    pub fn last_seeds_taken(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> Vec<(SpaceId, crate::loro::engine::LastSeed)> {
+        let mut last = std::collections::BTreeMap::new();
+        for (space_id, seeds) in self.probe_engines(|e| Some(e.last_seeds_taken(block_ids))) {
+            for seed in seeds {
+                let known: Option<&(SpaceId, crate::loro::engine::LastSeed)> =
+                    last.get(&seed.block_id);
+                if known.is_none_or(|(_, known)| known.at < seed.at) {
+                    last.insert(seed.block_id.clone(), (space_id.clone(), seed));
+                }
+            }
+        }
+        last.into_values().collect()
     }
 
     /// The last time a move took `block_id` out of a doc or put it in one.
@@ -864,7 +872,10 @@ impl LoroEngineRegistry {
             .filter_map(|(space, trace)| {
                 let (top, at) = trace.purged.as_ref()?;
                 let id = trace.block_id.as_str();
-                let went_on = at.is_some_and(|at| landed_at.contains(&(id, at)));
+                // One a later move made was dragged onto a page that had left.
+                let went_on = at.is_some_and(|at| {
+                    landed_at.contains(&(id, at)) && trace.moved_at.is_none_or(|made| made <= at)
+                });
                 (!went_on).then_some(((space, trace.node), id, top.as_str(), *at))
             })
             .collect();

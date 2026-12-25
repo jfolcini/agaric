@@ -202,6 +202,52 @@ mod tests {
         ids
     }
 
+    /// Both devices seeded `block` under a page a space move brought here.
+    fn seeded_twice() -> (LoroEngine, LoroEngine) {
+        let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
+        let mut b = LoroEngine::with_peer_id("DEV-B").unwrap();
+        for engine in [&mut a, &mut b] {
+            engine
+                .apply_create_block("P", "page", "Trip notes", None, 0)
+                .unwrap();
+            engine
+                .apply_create_block("TWIN", "content", "as both had it", Some("P"), 0)
+                .unwrap();
+            engine.stamp_moved_at("P", 10).unwrap();
+        }
+        (a, b)
+    }
+
+    fn text(engine: &LoroEngine, id: &str) -> String {
+        engine.read_block_content(id).unwrap().unwrap()
+    }
+
+    /// Whichever device's node is kept, the text written after the move is
+    /// on it, on both. The device that wrote nothing carries nothing: the
+    /// text its node was seeded with is no edit.
+    #[test]
+    fn text_written_on_a_twin_after_the_move_is_on_the_kept_node_7586() {
+        for writer_is_a in [true, false] {
+            let (mut a, mut b) = seeded_twice();
+            let writer = if writer_is_a { &mut a } else { &mut b };
+            writer
+                .apply_edit_via_diff_splice("TWIN", "written after the move")
+                .unwrap();
+
+            pull(&a, &mut b);
+            pull(&b, &mut a);
+            pull(&a, &mut b);
+
+            for engine in [&a, &b] {
+                assert_eq!(
+                    text(engine, "TWIN"),
+                    "written after the move",
+                    "written on A: {writer_is_a}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_block_written_here_that_the_purge_never_saw_is_kept_in_the_trash_6561() {
         let (mut a, mut b) = pair();

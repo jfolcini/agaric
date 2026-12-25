@@ -482,20 +482,18 @@ async fn move_into_space_doc(
         )
         .fetch_one(&mut *conn)
         .await?;
-    let taken_off = taken_off_page(conn, &state.registry, block).await?;
     let mut moved = None;
     if waits || copies.iter().any(|(old, _)| old != new_space) {
         // Later than the move it follows whatever this device's clock
         // reads, so the newest copy is the one that wins.
         let now = replayed_at.unwrap_or_else(agaric_store::db::now_ms);
         let at = move_time_after(&state.registry, block, now)?;
-        moved = Some((at, state.registry.docs_that_had(block)));
+        moved = Some((at, state.registry.versions()));
     }
-    let newest = crate::loro::registry::latest_move(&copies);
-    if let (Some(newest), Some((at, _))) = (newest, &moved) {
+    if let Some((at, _)) = &moved {
         // Boxed for `clippy::large_futures`: nearly no move has one to drop.
-        let newest = (block, newest);
-        Box::pin(drop_stale_copies(conn, engines, device_id, newest, *at)).await?;
+        let page = (block, copies.as_slice());
+        Box::pin(drop_stale_copies(conn, engines, device_id, page, *at)).await?;
     }
     for (old_space, _) in &copies {
         if old_space != new_space {
@@ -529,9 +527,7 @@ async fn move_into_space_doc(
         device_id,
         &p.block_id,
         new_space,
-        SeedRank::Stamp {
-            leave_out: &taken_off,
-        },
+        SeedRank::Stamp,
         replayed_at,
     )
     .await?;
@@ -565,28 +561,6 @@ async fn forget_writes(
     Ok(())
 }
 
-/// The blocks no doc holds that the rows have on `page`, which one does:
-/// another device took them off it, and where to is yet to come. None when no
-/// doc holds `page` either.
-async fn taken_off_page(
-    conn: &mut sqlx::SqliteConnection,
-    registry: &crate::loro::registry::LoroEngineRegistry,
-    page: &str,
-) -> Result<Vec<String>, AppError> {
-    if registry.spaces_containing(page).is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut waiting = sqlx::query_scalar!(
-        "SELECT p.block_id FROM sync_deferred_purges p \
-         JOIN blocks b ON b.id = p.block_id WHERE b.page_id = ?",
-        page,
-    )
-    .fetch_all(conn)
-    .await?;
-    waiting.retain(|id| registry.spaces_containing(id).is_empty());
-    Ok(waiting)
-}
-
 /// `page` and those of its blocks that no doc holds.
 async fn unheld_of_page(
     conn: &mut sqlx::SqliteConnection,
@@ -603,34 +577,43 @@ async fn unheld_of_page(
     Ok(group.into_iter().filter(unheld).collect())
 }
 
-/// `page` is about to leave `space_id`, the doc it was last moved to, at `at`.
-/// Of it and each block under it there that other docs have too, keep the copy
-/// moved last. The user moves the page between the two halves of a pull that
-/// was cut off; what this device wrote on the other copies is recorded for the
-/// end of the next one.
+/// Leave one copy of `page` and of each block under it, in whichever of
+/// `copies` it is there: the one moved last. The user moves the page between
+/// the two halves of a pull that was cut off; what this device wrote on the
+/// other copies is recorded for the end of the next one.
 async fn drop_stale_copies(
     conn: &mut sqlx::SqliteConnection,
     engines: EngineWrite<'_>,
     device_id: &str,
-    (page, space_id): (&str, &agaric_store::space::SpaceId),
+    (page, copies): (&str, &[(agaric_store::space::SpaceId, Option<i64>)]),
     at: i64,
 ) -> Result<(), AppError> {
     let (registry, _) = engines;
-    let blocks = registry.with_engine(space_id, device_id, |engine| engine.subtree_ids(page))?;
+    let newest_page = crate::loro::registry::latest_move(copies);
+    let mut going = Vec::new();
+    let mut blocks = Vec::new();
+    for (space_id, _) in copies {
+        let under = registry.with_engine(space_id, device_id, |engine| engine.subtree_ids(page))?;
+        if Some(space_id) == newest_page {
+            going.clone_from(&under);
+        }
+        blocks.extend(under);
+    }
     let blocks: Vec<&str> = blocks.iter().map(String::as_str).collect();
+    let doubled = registry.held_by_several(&blocks);
     // Parents first, and each takes along what is under it.
-    let doubled: std::collections::HashSet<&str> =
-        registry.held_by_several(&blocks).into_iter().collect();
-    for block in blocks.into_iter().filter(|block| doubled.contains(block)) {
+    for block in doubled {
         let copies = registry.copies_of(block);
         let Some(newest) = crate::loro::registry::latest_move(&copies) else {
             continue;
         };
+        let goes_along = Some(newest) == newest_page && going.iter().any(|id| id == block);
         // One dragged off the page elsewhere does not leave with it.
-        let left_at = if newest == space_id {
+        let moved_at = copies.iter().find(|(space_id, _)| space_id == newest);
+        let left_at = if goes_along {
             Some(at)
         } else {
-            registry.with_engine(newest, device_id, |engine| engine.moved_at(block))?
+            moved_at.and_then(|(_, at)| *at)
         };
         for (stale, _) in copies.iter().filter(|(space_id, _)| space_id != newest) {
             let copy = (block, stale, newest);
@@ -660,7 +643,7 @@ async fn drop_stale_copies(
 }
 
 /// Record on `block_id`, just seeded into `space_id`'s doc, the move that
-/// brought it there: when, and what this device had of each of `docs`.
+/// brought it there: when, and what this device had of each doc.
 pub fn stamp_move(
     (registry, revert): EngineWrite<'_>,
     device_id: &str,
@@ -731,7 +714,7 @@ pub async fn seed_block_under(
         device_id,
         block_id,
         &to,
-        SeedRank::Stamp { leave_out: &[] },
+        SeedRank::Stamp,
         None,
     )
     .await?;
@@ -1000,7 +983,7 @@ pub async fn hydrate_space_block_into_own_engine(
         device_id,
         &block_id,
         space_id,
-        SeedRank::Stamp { leave_out: &[] },
+        SeedRank::Stamp,
         None,
     )
     .await
@@ -1038,6 +1021,33 @@ struct SeedNode {
     aliases: Vec<String>,
     /// `(attachment_id, fields)` of the block's `attachments` rows.
     attachments: Vec<(String, crate::loro::engine::AttachmentFields)>,
+}
+
+/// The nodes to seed for `rows` in `space_id`'s doc, parents first. A row whose
+/// block another doc holds is left out with those under it: it was dragged
+/// under one that waits for its doc, and the drag, on record, takes it across.
+async fn read_nodes_to_seed(
+    conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    space_id: &agaric_store::space::SpaceId,
+    rows: Vec<SubtreeRow>,
+) -> Result<Vec<SeedNode>, AppError> {
+    let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
+    let mut elsewhere: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for row in rows {
+        let docs = registry.spaces_containing(&row.id);
+        if docs.iter().any(|doc| doc != space_id)
+            || row
+                .parent_id
+                .as_ref()
+                .is_some_and(|parent| elsewhere.contains(parent))
+        {
+            elsewhere.insert(row.id);
+            continue;
+        }
+        nodes.push(read_seed_node(conn, row).await?);
+    }
+    Ok(nodes)
 }
 
 /// [`hydrate_page_subtree_into_engine`]'s per-row read: the node's
@@ -1188,9 +1198,8 @@ pub enum SeedRank<'a> {
     /// space assignment. Not by SQL there: a page's seed renumbers its group
     /// without the nested pages it stops at, so a nested page seeded
     /// later would tie the sibling renumbered into its rank. A top-level
-    /// block is not ranked at all: it goes after the last root. The blocks in
-    /// `leave_out` are not seeded, nor is what is under them.
-    Stamp { leave_out: &'a [String] },
+    /// block is not ranked at all: it goes after the last root.
+    Stamp,
     /// By their SQL `position`: a repair seeds among siblings whose
     /// stamps a later move left stale. It seeds the blocks in `only`, and
     /// each only under a parent the engine holds.
@@ -1367,30 +1376,6 @@ fn seed_attachments(
     Ok(())
 }
 
-/// `rows`, parents first, without the blocks only another space's doc holds and
-/// what is under them: one put under a waiting block is there in the rows
-/// alone, and the sweep that ends the pull takes it out of its doc.
-fn without_blocks_held_elsewhere(
-    engines: EngineWrite<'_>,
-    space_id: &agaric_store::space::SpaceId,
-    rows: Vec<SubtreeRow>,
-) -> Vec<SubtreeRow> {
-    let mut elsewhere = std::collections::HashSet::new();
-    let mut here = Vec::with_capacity(rows.len());
-    for row in rows {
-        let above = row.parent_id.as_ref();
-        let holders = engines.0.spaces_containing(&row.id);
-        if above.is_some_and(|id| elsewhere.contains(id))
-            || (!holders.is_empty() && !holders.contains(space_id))
-        {
-            elsewhere.insert(row.id);
-        } else {
-            here.push(row);
-        }
-    }
-    here
-}
-
 /// Hydrate a page's whole block subtree into its (now-resolved) space
 /// engine at space-assignment time.
 ///
@@ -1462,11 +1447,6 @@ pub async fn hydrate_page_subtree_into_engine(
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
-    let leave_out = match rank {
-        SeedRank::Stamp { leave_out } => leave_out,
-        SeedRank::Sql { .. } => &[],
-    };
-    let leave_out = serde_json::to_string(leave_out)?;
     // 1. Read the whole owning-page group, trashed rows included,
     //    parent-before-child (depth-ordered recursive descent from the page).
     //    `tombstone` is a trashed row's `deleted_at`, NULL for a row tombstoned
@@ -1487,7 +1467,6 @@ pub async fn hydrate_page_subtree_into_engine(
              SELECT b.id, d.depth + 1 FROM blocks b \
              INNER JOIN descendants d ON b.parent_id = d.id \
              WHERE d.depth < 100 AND b.block_type != 'page' \
-               AND b.id NOT IN (SELECT value FROM json_each(?3)) \
          ) \
          SELECT b.id, b.block_type, b.content, b.parent_id, b.position, \
                 b.todo_state, b.priority, b.due_date, b.scheduled_date, \
@@ -1499,19 +1478,16 @@ pub async fn hydrate_page_subtree_into_engine(
     )
     .bind(page_id.as_str())
     .bind(admit_deleted_since)
-    .bind(leave_out)
     .fetch_all(&mut *conn)
     .await?;
 
     // 2. Read each node's properties + tags now (async), while we still hold no
     //    engine guard — the per-space guard is `!Send` and cannot cross an
     //    `.await`, so all SQL reads must complete before the sync seed scope.
-    let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
-    for row in without_blocks_held_elsewhere(engines, space_id, rows) {
-        nodes.push(read_seed_node(conn, row).await?);
-    }
+    // Boxed for `clippy::large_futures`.
+    let nodes = Box::pin(read_nodes_to_seed(conn, engines.0, space_id, rows)).await?;
     let (sql_ranks, only) = match rank {
-        SeedRank::Stamp { .. } => (None, None),
+        SeedRank::Stamp => (None, None),
         SeedRank::Sql { only } => (Some(sql_sibling_ranks(conn, &nodes).await?), Some(only)),
     };
 
@@ -1534,7 +1510,7 @@ pub async fn hydrate_page_subtree_into_engine(
     //    at space assignment moved only the ranks from its first block on. A
     //    replayed one finds SQL ahead of the engine, and a repair seeds among
     //    siblings SQL may rank apart from the engine, so both write the group.
-    let seeded_in_step = matches!(rank, SeedRank::Stamp { .. }) && admit_deleted_since.is_none();
+    let seeded_in_step = matches!(rank, SeedRank::Stamp) && admit_deleted_since.is_none();
     for group in &touched {
         if seeded_in_step
             && projection::reproject_dense_tail(
