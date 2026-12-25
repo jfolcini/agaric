@@ -2014,10 +2014,8 @@ async fn select_trash_cascade_roots_in_tx(
 /// # Cascade-root derivation (C9, #345 — fixed)
 ///
 /// Cascade roots are derived from the `delete_block` op-log entries
-/// (`op.created_at = blocks.deleted_at`) when one exists, falling back to
-/// the structural `deleted_at`-equality heuristic only for op-less
-/// tombstones (recovery / legacy / the low-level `cascade_soft_delete`
-/// primitive, which does not append to `op_log`). This closes the prior
+/// (`op.created_at = blocks.deleted_at`) when one exists, and from the tree
+/// beside them (`select_trash_cascade_roots_in_tx`). This closes the prior
 /// same-millisecond collision window where two distinct cascade-delete
 /// events whose roots shared a timestamp were conflated into a single root,
 /// emitting one fewer `RestoreBlock` op than performed and leaving a peer's
@@ -2156,8 +2154,8 @@ pub async fn restore_all_deleted_inner(
 ///
 /// Same as `restore_all_deleted_inner`: cascade roots are derived from the
 /// `delete_block` op-log entries (`op.created_at = blocks.deleted_at`) when
-/// one exists, falling back to the structural heuristic only for op-less
-/// tombstones. This closes the prior same-millisecond collision window where
+/// one exists, and from the tree beside them.
+/// This closes the prior same-millisecond collision window where
 /// two delete events sharing a timestamp emitted a single `PurgeBlock` op
 /// instead of two, leaving a peer with one subtree intact after replay.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]

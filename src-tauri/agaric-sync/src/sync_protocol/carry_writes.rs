@@ -3,8 +3,7 @@
 //!
 //! The import that takes the page out of its old doc records what the move had
 //! not seen in `sync_deferred_purges.writes` ([`record_unseen_writes`]); a
-//! local write on a block that no doc holds until the new one lands is added
-//! to it (`agaric_engine::apply::awaiting_move`). The sweep that ends a pull
+//! local write on a block in that table, or put under one, is added to it (`agaric_engine::apply::awaiting_move`). The sweep that ends a pull
 //! applies the record where the block is now ([`settle_what_moved`]), as
 //! writes made there, and each only once: a later move sees them.
 //!

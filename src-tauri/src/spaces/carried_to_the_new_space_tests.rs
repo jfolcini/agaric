@@ -2107,28 +2107,12 @@ async fn a_delete_undone_on_a_copy_without_it_is_undone_7775() {
         } else {
             b.import(&a, PERSONAL).await;
         }
-        let show = async |t: &str, d: &Device| {
-            let w: Vec<(String, String)> =
-                sqlx::query_as("SELECT block_id, writes FROM sync_deferred_purges")
-                    .fetch_all(&d.pool)
-                    .await
-                    .unwrap();
-            eprintln!(
-                "ZZ {t} {} {:?} holders {:?} waits {w:#?}",
-                d.id,
-                d.outline(&page).await,
-                d.holders(&page)
-            );
-        };
-        show("cut", &b).await;
         b.undo_last("delete_block").await;
-        show("undone", &b).await;
         if old_doc_is_in {
             a.move_page(&page, PERSONAL).await;
         }
 
         settle(&a, &b, &BOTH).await;
-        show("end", &b).await;
         assert_shown(&a, &b, &page, &["1", "  under", "2"]).await;
     }
 }
@@ -2315,4 +2299,105 @@ async fn a_block_only_the_kept_copy_has_keeps_its_trash_time_7775() {
 
     settle(&a, &b, &all).await;
     assert_same_notes(&a, &b, &all).await;
+}
+
+// Between two docs of a pull B writes on the new copy, and A, which has that
+// write already, does something else to the same thing. B's is not written
+// over it when its pull completes.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_the_purge_had_seen_is_not_kept_in_the_trash_7775() {
+    for whole_page in [true, false] {
+        let (a, b, page, [one, _]) = plan().await;
+        met(&a, &b, &BOTH).await;
+        a.move_page(&page, PERSONAL).await;
+        b.import(&a, PERSONAL).await;
+        b.edit(&one, "1 by B").await;
+        a.pull(&b, &BOTH).await;
+        a.delete_for_good(if whole_page { &page } else { &one })
+            .await;
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            let trash = device.trash_times().await;
+            assert!(trash.is_empty(), "{} {whole_page}: {trash:?}", device.id);
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_renamed_on_the_new_copy_can_be_deleted_or_renamed_7775() {
+    for deleted in [true, false] {
+        let (a, b, page, [one, _]) = plan().await;
+        let dir = tempfile::TempDir::new().unwrap();
+        let file = a.attach(dir.path(), &one, "old.png").await;
+        met(&a, &b, &BOTH).await;
+        a.move_page(&page, PERSONAL).await;
+        b.import(&a, PERSONAL).await;
+        b.rename_file(file.clone(), "from B.png").await;
+        a.pull(&b, &BOTH).await;
+        let left: &[&str] = if deleted {
+            a.detach(file).await;
+            &[]
+        } else {
+            a.rename_file(file, "from A.png").await;
+            &["from A.png"]
+        };
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            assert_eq!(device.attachments(&one).await, left, "{}", device.id);
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_alias_removed_on_the_new_copy_can_be_added_again_7775() {
+    let (a, b, page, _) = plan::<2>().await;
+    a.set_aliases(&page, &["Old Name"]).await;
+    met(&a, &b, &BOTH).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.set_aliases(&page, &[]).await;
+    a.pull(&b, &BOTH).await;
+    a.set_aliases(&page, &["Old Name"]).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.aliases(&page).await, ["Old Name"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B had written the same on the old copy, which still is in its doc. The
+/// write that A's second move had not seen is the one on the new copy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_value_set_again_on_the_new_copy_goes_on_with_the_page_7775() {
+    // Which copy a map of the docs gives first is chance.
+    for _ in 0..4 {
+        let (a, b, page, [one, _]) = plan().await;
+        let third = a.space("Third").await;
+        let all = [PERSONAL, WORK, third.as_str()];
+        met(&a, &b, &all).await;
+        b.task(&one, "DONE").await;
+        met(&a, &b, &all).await;
+        a.move_page(&page, PERSONAL).await;
+        a.task(&one, "TODO").await;
+        b.import(&a, PERSONAL).await;
+        b.task(&one, "DONE").await;
+        a.move_page(&page, third.as_str()).await;
+
+        settle(&a, &b, &all).await;
+        for device in [&a, &b] {
+            assert_eq!(
+                device.outline(&page).await,
+                ["1 DONE", "2"],
+                "{}",
+                device.id
+            );
+        }
+        assert_same_notes(&a, &b, &all).await;
+    }
 }

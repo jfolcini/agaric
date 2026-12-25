@@ -1,7 +1,7 @@
-//! What this device wrote on a block that waits in `sync_deferred_purges`,
-//! held by no doc: its page moved to another space, and the new doc has not
-//! landed or has not got the block yet. The sweep that ends a pull applies
-//! the writes to the block there.
+//! What this device wrote on a block in `sync_deferred_purges`: its page moved
+//! to another space, and the new doc has not landed, has not got the block
+//! yet, or is one of two that hold it. The sweep that ends a pull applies the
+//! writes no doc has to the block where it is then.
 
 use std::collections::BTreeSet;
 
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
 use crate::loro::engine::{AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue};
-use crate::loro::registry::LoroEngineRegistry;
+use crate::loro::registry::{LoroEngineRegistry, latest_move};
 
 /// One entry of `sync_deferred_purges.writes`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -202,6 +202,8 @@ pub struct WaitingWrite {
     space_id: String,
     edited: bool,
     write: Write,
+    /// How many ops of this device each doc with the block had before the op.
+    ops_before: Vec<(SpaceId, i32)>,
 }
 
 enum Write {
@@ -260,7 +262,8 @@ pub async fn record_restored(
     if concerned {
         for id in &named {
             // The space of a delete is not read.
-            record_newest(conn, engine, id, "", false, BlockWrite::Deleted(None)).await?;
+            let undeleted = BlockWrite::Deleted(None);
+            record_newest(conn, engine, (id, ""), false, undeleted, None).await?;
         }
     }
     Ok(())
@@ -385,7 +388,13 @@ pub(super) async fn write_on_a_waiting_block(
     .fetch_optional(&mut *conn)
     .await?
     .flatten();
+    let mut ops_before = Vec::new();
+    for doc in registry.spaces_containing(block_id.as_str()) {
+        let ops = registry.with_engine(&doc, &record.device_id, |engine| engine.own_ops())?;
+        ops_before.push((doc, ops));
+    }
     Ok(Some(WaitingWrite {
+        ops_before,
         device_id: record.device_id.clone(),
         block_id: block_id.into_string(),
         space_id: space_id.unwrap_or_default(),
@@ -570,43 +579,62 @@ impl WaitingWrite {
     ) -> Result<(), AppError> {
         let engine = (registry, self.device_id.as_str());
         let id = self.block_id.as_str();
+        let mut in_doc = None;
+        for (doc, before) in self.ops_before {
+            if registry.with_engine(&doc, engine.1, |engine| engine.own_ops())? > before {
+                in_doc = Some(doc);
+            }
+        }
         let placed = match self.write {
             Write::This(write) => {
-                return record_newest(conn, engine, id, &self.space_id, self.edited, write).await;
+                let to = (id, self.space_id.as_str());
+                return record_newest(conn, engine, to, self.edited, write, in_doc).await;
             }
             Write::Slot(slot) => place_in_rows(conn, id, slot).await?,
             Write::AsRanked => ranked_in_rows(conn, id).await?,
         };
         let Some((parent, order)) = placed else {
-            ensure_row(conn, id).await?;
-            let writes = recorded_on(conn, id).await?.unwrap_or_default();
-            return set_writes(conn, id, self.edited, &writes).await;
+            sqlx::query!(
+                "INSERT INTO sync_deferred_purges (block_id, edited) \
+                 SELECT id, ?2 FROM blocks WHERE id = ?1 \
+                 ON CONFLICT (block_id) DO UPDATE SET edited = MAX(edited, excluded.edited)",
+                id,
+                self.edited,
+            )
+            .execute(conn)
+            .await?;
+            return Ok(());
         };
         for sibling in placed_under(conn, &parent).await? {
             let write = place_in(&parent, &order, &sibling);
-            record_newest(conn, engine, &sibling, &self.space_id, false, write).await?;
+            let to = (sibling.as_str(), self.space_id.as_str());
+            record_newest(conn, engine, to, false, write, None).await?;
         }
         let write = place_in(&parent, &order, id);
-        record_newest(conn, engine, id, &self.space_id, self.edited, write).await
+        let to = (id, self.space_id.as_str());
+        record_newest(conn, engine, to, self.edited, write, None).await
     }
 }
 
-/// Record `write` on `block_id`, over the earlier ones of its slot.
+/// Record `write` on `block_id`, over the earlier ones of its slot. `in_doc`
+/// is the doc the op wrote it in; without one it can still stand in a doc from
+/// before, and that of the newest copy answers first.
 async fn record_newest(
     conn: &mut SqliteConnection,
     (registry, device_id): (&LoroEngineRegistry, &str),
-    block_id: &str,
-    space_id: &str,
+    (block_id, space_id): (&str, &str),
     edited: bool,
     write: BlockWrite,
+    mut in_doc: Option<SpaceId>,
 ) -> Result<(), AppError> {
-    let mut in_doc = None;
-    for doc in registry.spaces_containing(block_id) {
+    let mut copies = registry.copies_of(block_id);
+    while in_doc.is_none()
+        && let Some(newest) = latest_move(&copies).cloned()
+    {
         let own =
-            registry.with_engine(&doc, device_id, |engine| engine.own_writes(&[block_id]))??;
-        if own.values().flatten().any(|own| *own == write) {
-            in_doc = Some(doc);
-        }
+            registry.with_engine(&newest, device_id, |engine| engine.own_writes(&[block_id]))??;
+        copies.retain(|(doc, _)| *doc != newest);
+        in_doc = Some(newest).filter(|_| own.values().flatten().any(|own| *own == write));
     }
     if in_doc.is_none() {
         ensure_row(conn, block_id).await?;
@@ -622,7 +650,8 @@ async fn record_newest(
         in_doc: in_doc.is_some(),
         write,
     });
-    set_writes(conn, block_id, edited, &writes).await
+    // What a doc has a purge can have seen, and one that had not says so.
+    set_writes(conn, block_id, edited && in_doc.is_none(), &writes).await
 }
 
 /// The waiting blocks this device put under `parent`. Their places are

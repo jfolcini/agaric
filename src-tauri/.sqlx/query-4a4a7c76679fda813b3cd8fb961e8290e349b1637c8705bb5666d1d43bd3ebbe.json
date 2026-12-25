@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO sync_deferred_purges (block_id, edited) SELECT id, ?2 FROM blocks WHERE id = ?1 ON CONFLICT (block_id) DO UPDATE SET edited = MAX(edited, excluded.edited)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "4a4a7c76679fda813b3cd8fb961e8290e349b1637c8705bb5666d1d43bd3ebbe"
+}

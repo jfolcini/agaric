@@ -585,7 +585,7 @@ impl LoroEngine {
     }
 
     /// How many ops this device has written in this doc.
-    fn own_ops(&self) -> Counter {
+    pub fn own_ops(&self) -> Counter {
         let own = self.doc.peer_id();
         self.doc.oplog_vv().get(&own).copied().unwrap_or(0)
     }

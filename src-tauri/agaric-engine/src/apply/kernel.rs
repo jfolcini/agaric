@@ -672,9 +672,14 @@ pub async fn apply_op_tx_with_mode(
     }
     // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
-    if !replay {
-        Box::pin(record_on_deferred(conn, state, record, waiting, &effects)).await?;
-    }
+    Box::pin(record_on_deferred(
+        conn,
+        state,
+        (record, replay),
+        waiting,
+        &effects,
+    ))
+    .await?;
     // Maintain `pages_cache.{inbound_link_count,child_block_count}` after every
     // per-op projection, inside the same transaction, so the count UPDATEs commit
     // atomically with the block mutations. A no-op for op types that cannot
@@ -855,14 +860,14 @@ async fn apply_restore_block_op(
 async fn record_on_deferred(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
-    record: &OpRecord,
+    (record, replay): (&OpRecord, bool),
     waiting: Option<super::awaiting_move::WaitingWrite>,
     effects: &ApplyEffects,
 ) -> Result<(), AppError> {
     if let Some(waiting) = waiting {
         waiting.record(conn, &state.registry).await?;
     }
-    if record.op_type != OpType::RestoreBlock.as_str() {
+    if replay || record.op_type != OpType::RestoreBlock.as_str() {
         return Ok(());
     }
     let restore: RestoreBlockPayload = serde_json::from_str(&record.payload)?;
