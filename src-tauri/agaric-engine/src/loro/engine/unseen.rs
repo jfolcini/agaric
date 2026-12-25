@@ -136,6 +136,16 @@ pub struct DroppedCopy {
     pub until: Option<Counter>,
 }
 
+/// What a device wrote on one node of a block.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NodeWrites {
+    pub block_id: String,
+    /// When a move put the block there. It goes from node to node and from doc
+    /// to doc in this order.
+    pub arrived_at: Option<i64>,
+    pub writes: Vec<BlockWrite>,
+}
+
 /// What a device had of one doc.
 #[derive(Default)]
 pub struct Shown<'a> {
@@ -293,16 +303,14 @@ impl LoroEngine {
     }
 
     /// What this device wrote on each of `block_ids` that the device `shown`
-    /// tells of had not seen, on each node it has or had here, the live one
-    /// last. The seed
-    /// of a move made here is no write. One that reached the other device after
+    /// tells of had not seen, on each node it has or had here. The seed of a move made here is no write. One that reached the other device after
     /// it had purged the node was never shown there: it is in this device's
     /// next seed of the block, and as unseen as that is.
     pub fn writes_unseen_with(
         &self,
         block_ids: &HashSet<&str>,
         shown: &Shown<'_>,
-    ) -> Result<Vec<(String, Vec<BlockWrite>)>, AppError> {
+    ) -> Result<Vec<NodeWrites>, AppError> {
         let saw = decode_saw(shown.saw)?;
         let seen = saw.get(&self.doc.peer_id()).copied().unwrap_or(0);
         let then = (saw <= self.doc.oplog_vv()).then(|| self.doc.vv_to_frontiers(&saw));
@@ -314,7 +322,15 @@ impl LoroEngine {
         let mut unseen = Vec::new();
         for block_id in block_ids {
             let purged = purges.get(*block_id).into_iter().flatten();
-            let mut writes = Vec::new();
+            let mut add = |node, writes: Vec<BlockWrite>| {
+                if !writes.is_empty() {
+                    unseen.push(NodeWrites {
+                        block_id: (*block_id).to_owned(),
+                        arrived_at: self.moved_here_at(node),
+                        writes,
+                    });
+                }
+            };
             let seeds = shown.seeds.and_then(|seeds| seeds.get(*block_id));
             let seeds = seeds.map_or(&[][..], Vec::as_slice);
             for Purge { op, node, top, .. } in purged.copied() {
@@ -346,16 +362,13 @@ impl LoroEngine {
                     }
                     _ => &mut reader,
                 };
-                writes.extend(reader.on(block_id, node)?);
+                add(node, reader.on(block_id, node)?);
             }
             if let Some(node) = self.node_for(block_id).filter(|_| !shown.gone_only) {
-                writes.extend(reader.on(block_id, node)?);
-            }
-            if !writes.is_empty() {
-                unseen.push(((*block_id).to_owned(), writes));
+                add(node, reader.on(block_id, node)?);
             }
         }
-        unseen.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
+        unseen.sort_by(|a, b| (&a.block_id, a.arrived_at).cmp(&(&b.block_id, b.arrived_at)));
         Ok(unseen)
     }
 
@@ -1545,7 +1558,10 @@ mod tests {
             )
             .unwrap();
         let gone = vec![tag("T-OLD", false)];
-        assert_eq!(unseen, [("OLD".to_owned(), gone)]);
+        assert_eq!(
+            unseen.into_iter().map(|on| on.writes).collect::<Vec<_>>(),
+            [gone]
+        );
     }
 
     /// A's change of what B had written came to B since, so B's no longer

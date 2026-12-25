@@ -1590,12 +1590,13 @@ pub(super) async fn keep_latest_moves(
     deferred: &[&str],
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     use agaric_engine::apply::awaiting_move::{
-        record_what_the_newest_copy_lacks, what_put_it_there,
+        record_what_a_lone_copy_lacks, record_what_the_newest_copy_lacks, what_put_it_there,
     };
     use agaric_engine::apply::loro_apply::{prune_subtree_from_space_doc, seed_block_under};
     use agaric_engine::loro::registry::latest_move;
 
     let (registry, _) = engines;
+    record_what_a_lone_copy_lacks(&mut *tx, registry, device_id, deferred).await?;
     let mut kept: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
     let mut losing: Vec<(&str, SpaceId)> = Vec::new();

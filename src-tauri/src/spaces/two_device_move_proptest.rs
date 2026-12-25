@@ -448,6 +448,7 @@ impl Notes {
 impl Device {
     /// [`Device::drag`], unless `under` is `block` or below it.
     async fn try_drag(&self, block: &BlockId, under: &BlockId, slot: i64) -> bool {
+        let before = self.place_of(block).await;
         let moved = crate::commands::move_block_inner(
             &self.pool,
             self.id,
@@ -463,7 +464,15 @@ impl Device {
             Err(e) => panic!("drag {block} under {under}: {e}"),
         };
         self.mat.flush_background().await.unwrap();
-        moved
+        moved && self.place_of(block).await != before
+    }
+
+    async fn place_of(&self, block: &BlockId) -> (Option<String>, i64) {
+        sqlx::query_as("SELECT parent_id, position FROM blocks WHERE id = ?")
+            .bind(block.as_str())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
     }
 
     /// The space of `page`, unless it is in the Trash.
@@ -477,7 +486,7 @@ impl Device {
 
     /// Drag `blocks` under `under` at once, unless one of them is `under` or
     /// above it. One under another goes with it, as in a selection. Returns
-    /// the blocks it put there.
+    /// the blocks it moved.
     async fn try_drag_several(
         &self,
         blocks: Vec<BlockId>,
@@ -489,6 +498,10 @@ impl Device {
             if !self.is_under_one_of(block, &blocks).await {
                 roots.push(block.clone());
             }
+        }
+        let mut before = Vec::new();
+        for block in &roots {
+            before.push(self.place_of(block).await);
         }
         let slot = slot.unwrap_or(i64::MAX);
         let under = Some(under.clone());
@@ -506,7 +519,13 @@ impl Device {
             Err(e) => panic!("drag {blocks:?}: {e}"),
         }
         self.mat.flush_background().await.unwrap();
-        roots
+        let mut moved = Vec::new();
+        for (block, before) in roots.into_iter().zip(before) {
+            if self.place_of(&block).await != before {
+                moved.push(block);
+            }
+        }
+        moved
     }
 
     async fn is_under_one_of(&self, block: &BlockId, others: &[BlockId]) -> bool {

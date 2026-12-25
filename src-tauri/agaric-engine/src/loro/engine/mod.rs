@@ -642,7 +642,9 @@ mod keep;
 pub use keep::KeptLocalText;
 
 mod unseen;
-pub use unseen::{BlockWrite, DroppedCopy, MoveSaw, NodeTrace, OwnSeeds, Shown, UnseenWrites};
+pub use unseen::{
+    BlockWrite, DroppedCopy, MoveSaw, NodeTrace, NodeWrites, OwnSeeds, Shown, UnseenWrites,
+};
 
 /// The seeded spaces' blocks, imported from one fixed change on every device.
 mod seeded;

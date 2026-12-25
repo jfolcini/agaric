@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
 use crate::loro::engine::{
-    AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue, Shown,
+    AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, NodeWrites, PropertyValue, Shown,
 };
 use crate::loro::registry::LoroEngineRegistry;
 
@@ -89,6 +89,54 @@ pub async fn record_what_the_newest_copy_lacks(
     record_what_a_drop_lost(conn, registry, device_id, (stale, &copy)).await
 }
 
+/// Another device's move put each of `ids` in the one doc that has it. Where
+/// that move had not seen this device put the block in a doc before, and a purge
+/// took it from there, record what this device wrote that the copy lacks: its
+/// rows held that until the copy came.
+pub async fn record_what_a_lone_copy_lacks(
+    conn: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    ids: &[&str],
+) -> Result<(), AppError> {
+    let mut by_move: BTreeMap<(String, i64), (MoveSaw, Vec<&str>)> = BTreeMap::new();
+    for id in ids {
+        let spaces = registry.spaces_containing(id);
+        let [space_id] = spaces.as_slice() else {
+            continue;
+        };
+        if registry.with_engine(space_id, device_id, |engine| engine.created_here(id))? {
+            continue;
+        }
+        if let Some((at, saw)) = what_put_it_there(registry, device_id, id, space_id)? {
+            let key = (space_id.as_str().to_owned(), at);
+            by_move.entry(key).or_insert((saw, Vec::new())).1.push(id);
+        }
+    }
+    for ((_, at), (saw, ids)) in by_move {
+        let seeds = registry.own_seeds(&ids.iter().copied().collect(), &saw)?;
+        for (id, seeds) in seeds {
+            let last = seeds.into_iter().filter(|(seeded, _)| *seeded < at).max();
+            let left = registry.docs_left_by(&id).into_iter();
+            let (Some((_, false)), Some((space_id, left_at))) =
+                (last, left.max_by_key(|(_, left_at)| *left_at))
+            else {
+                continue;
+            };
+            let copy = DroppedCopy {
+                blocks: vec![id.clone()],
+                top: id,
+                left_at,
+                saw: saw.clone(),
+                moved_here: true,
+                until: None,
+            };
+            record_what_a_drop_lost(conn, registry, device_id, (&space_id, &copy)).await?;
+        }
+    }
+    Ok(())
+}
+
 /// When the move that put `block_id` in `space_id`'s doc happened, and what it
 /// had seen. `None` for a copy no such move made.
 pub fn what_put_it_there(
@@ -117,10 +165,9 @@ pub async fn record_what_a_drop_lost(
         // Its seed holds what this device wrote before it moved the block.
         let earlier = registry.docs_left_by(&copy.top).into_iter();
         docs.extend(earlier.filter(|(earlier, _)| earlier != in_space));
-        docs.sort_by_key(|(_, left_at)| *left_at);
     }
     let seeds = registry.own_seeds(&ids, &copy.saw)?;
-    let mut lost: BTreeMap<String, Vec<RecordedWrite>> = BTreeMap::new();
+    let mut by_arrival = Vec::new();
     for (space_id, left_at) in docs {
         let shown = Shown {
             saw: copy.saw.get(space_id.as_str()).map(Vec::as_slice),
@@ -133,22 +180,28 @@ pub async fn record_what_a_drop_lost(
             let all = engine.writes_unseen_with(&ids, &Shown::default())?;
             Ok::<_, AppError>((all, engine.writes_unseen_with(&ids, &shown)?))
         })??;
-        // What was carried here is a write in this doc, and it may have been
-        // seen in this one alone.
-        for (id, writes) in all {
-            if let Some(earlier) = lost.get_mut(&id) {
-                earlier.retain(|earlier| !writes.iter().any(|w| w.same_slot(&earlier.write)));
-            }
-        }
-        for (id, writes) in unseen {
-            let recorded = writes.into_iter().map(|write| RecordedWrite {
+        let tagged = |unseen| move |on: NodeWrites| (on.arrived_at, unseen, on);
+        let found = all.into_iter().map(tagged(false));
+        let found = found.chain(unseen.into_iter().map(tagged(true)));
+        by_arrival
+            .extend(found.map(|(at, unseen, on)| (at, unseen, space_id.clone(), left_at, on)));
+    }
+    by_arrival.sort_by_key(|(at, unseen, ..)| (*at, *unseen));
+    let mut lost: BTreeMap<String, Vec<RecordedWrite>> = BTreeMap::new();
+    for (_, unseen, space_id, left_at, on) in by_arrival {
+        // A later write on the block, in whichever doc, stands for the earlier
+        // ones, and it may have been seen where they were not.
+        let known = lost.entry(on.block_id).or_default();
+        known.retain(|known| !on.writes.iter().any(|w| w.same_slot(&known.write)));
+        if unseen {
+            known.extend(on.writes.into_iter().map(|write| RecordedWrite {
                 space_id: space_id.as_str().to_owned(),
                 left_at,
                 write,
-            });
-            lost.entry(id).or_default().extend(recorded);
+            }));
         }
     }
+    lost.retain(|_, writes| !writes.is_empty());
     for (id, writes) in &lost {
         record_writes(conn, id, false, writes).await?;
     }
