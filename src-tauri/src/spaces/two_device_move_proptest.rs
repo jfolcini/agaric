@@ -243,6 +243,8 @@ impl Notes {
             // One inside another page can be in the Trash with it.
             if let Some(space) = dev.live_in(page).await {
                 targets.push((page.clone(), Some(space)));
+            } else {
+                self.did.trashed_inside.insert(page.clone());
             }
         }
         let pages = targets.clone();
@@ -352,11 +354,6 @@ impl Notes {
                 if let Some((block, _)) = picked(block) {
                     dev.trash(block).await;
                     self.did.trashed.insert(block.clone());
-                    for (page, _) in &pages {
-                        if dev.live_in(page).await.is_none() {
-                            self.did.trashed_inside.insert(page.clone());
-                        }
-                    }
                 }
             }
         }

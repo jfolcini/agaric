@@ -6,6 +6,7 @@
 //! ([`LoroEngine::mark_left_at`]). The node stays readable, and the purge's
 //! own version vector tells which of this device's ops it had not seen.
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 
@@ -302,6 +303,7 @@ impl LoroEngine {
         let until = shown.until.unwrap_or(self.own_ops());
         let mut reader = OwnWrites::since(self, seen..until, then);
         let mut by_purge: BTreeMap<ID, OwnWrites<'_>> = BTreeMap::new();
+        let mut deletes: BTreeMap<ID, Vec<(TreeID, ID)>> = BTreeMap::new();
         let mut unseen = Vec::new();
         for block_id in block_ids {
             let purged = purges.get(*block_id).into_iter().flatten();
@@ -315,14 +317,27 @@ impl LoroEngine {
                 if left_at.is_some() && next.contains(&true) {
                     continue;
                 }
-                let at_purge = self.own_ops_seen_by(op);
-                let in_a_seed = left_at.is_some() && !next.is_empty();
-                let reader = if op.peer == self.doc.peer_id() || !in_a_seed || seen <= at_purge {
-                    &mut reader
+                // Where both purged it, the doc shows the one of the two.
+                let theirs = if left_at.is_none() || next.is_empty() {
+                    None
+                } else if op.peer == self.doc.peer_id() {
+                    if let Entry::Vacant(entry) = deletes.entry(op) {
+                        entry.insert(self.deletes_beside(op, &saw)?);
+                    }
+                    let deletes = &deletes[&op];
+                    let mut chain = std::iter::successors(Some(node), |node| self.above(*node));
+                    chain.find_map(|node| Some(deletes.iter().find(|(gone, _)| *gone == node)?.1))
                 } else {
-                    by_purge.entry(op).or_insert_with(|| {
-                        OwnWrites::since(self, at_purge..until, Some(Frontiers::from_id(op)))
-                    })
+                    Some(op)
+                };
+                let at_purge = theirs.map(|op| (op, self.own_ops_seen_by(op)));
+                let reader = match at_purge {
+                    Some((op, at_purge)) if at_purge < seen => {
+                        by_purge.entry(op).or_insert_with(|| {
+                            OwnWrites::since(self, at_purge..until, Some(Frontiers::from_id(op)))
+                        })
+                    }
+                    _ => &mut reader,
                 };
                 writes.extend(reader.on(block_id, node)?);
             }
@@ -335,6 +350,28 @@ impl LoroEngine {
         }
         unseen.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
         Ok(unseen)
+    }
+
+    /// The deletes of another device's that `op` had not seen, as far as `until`.
+    fn deletes_beside(&self, op: ID, until: &VersionVector) -> Result<Vec<(TreeID, ID)>, AppError> {
+        let Some(had) = self.doc.frontiers_to_vv(&Frontiers::from_id(op)) else {
+            return Ok(Vec::new());
+        };
+        let json = self
+            .doc
+            .export_json_updates_without_peer_compression(&had, until)
+            .map_err(|e| AppError::validation(format!("loro: ops beside {op}: {e}")))?;
+        let mut deletes = Vec::new();
+        for change in json.changes {
+            let peer = change.id.peer;
+            for op in change.ops {
+                if let JsonOpContent::Tree(JsonTreeOp::Delete { target }) = op.content {
+                    deletes.push((target, ID::new(peer, op.counter)));
+                }
+            }
+        }
+        deletes.retain(|(_, delete)| delete.peer != op.peer);
+        Ok(deletes)
     }
 
     /// What this device wrote on each of `block_ids` that the purge of the
@@ -567,7 +604,7 @@ impl LoroEngine {
         let mut at_purge: BTreeMap<ID, LoroDoc> = BTreeMap::new();
         let purges = self.purges(block_ids);
         for purge in purges.values().filter_map(|purges| purges.last()) {
-            if let std::collections::btree_map::Entry::Vacant(entry) = at_purge.entry(purge.op) {
+            if let Entry::Vacant(entry) = at_purge.entry(purge.op) {
                 entry.insert(fork_at(&self.doc, &Frontiers::from_id(purge.op))?);
             }
             let theirs = at_purge[&purge.op].get_tree(super::BLOCKS_TREE_ROOT);
@@ -719,18 +756,21 @@ impl LoroEngine {
     /// The node at the top of `node`'s chain: the deleted one, for a purged
     /// node.
     fn top_of(&self, node: TreeID) -> TreeID {
-        let tree = self.tree();
-        let mut top = node;
-        while let Some(TreeParentId::Node(parent)) = tree.parent(top) {
-            top = parent;
-        }
-        top
+        let nodes = std::iter::successors(Some(node), |node| self.above(*node));
+        nodes.last().unwrap_or(node)
     }
 
     /// How many ops this device has written in this doc.
     fn own_ops(&self) -> Counter {
         let own = self.doc.peer_id();
         self.doc.oplog_vv().get(&own).copied().unwrap_or(0)
+    }
+
+    fn above(&self, node: TreeID) -> Option<TreeID> {
+        match self.tree().parent(node) {
+            Some(TreeParentId::Node(parent)) => Some(parent),
+            _ => None,
+        }
     }
 
     /// The move by another device that put `node` under `top`, where this
@@ -743,11 +783,7 @@ impl LoroEngine {
         }
         let had = self.doc.frontiers_to_vv(&Frontiers::from_id(purge))?;
         let tree = self.tree();
-        let above = |node: &TreeID| match tree.parent(*node) {
-            Some(TreeParentId::Node(parent)) => Some(parent),
-            _ => None,
-        };
-        std::iter::successors(Some(node), above)
+        std::iter::successors(Some(node), |node| self.above(*node))
             .take_while(|node| *node != top)
             .filter_map(|node| tree.get_last_move_id(&node))
             .filter(|op| op.peer != own && !had.includes_id(*op))
