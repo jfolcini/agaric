@@ -180,9 +180,12 @@ export function createSuggestionRenderer(
   // One open picker: the latest props anchor it, its side is fixed at the
   // first placement, and the last fetched items stay on screen while the
   // plugin fetches the next ones (it sends `items: []` with `loading`).
-  let latest: AnchorProps | null = null
+  let latest: SuggestionProps | null = null
   let side: SuggestionSide | null = null
   let shownItems: PickerItem[] = []
+  // Enter or Tab pressed while they load, and the query it was pressed on: it picks from that
+  // query's results, not from the earlier ones still listed.
+  let heldPick: { key: string; query: string } | null = null
   let stopAutoUpdate: (() => void) | null = null
 
   /** Re-place beside the trigger's lines on the side chosen at open; idempotent while they stay put. */
@@ -193,6 +196,22 @@ export function createSuggestionRenderer(
     const padding = detectTouch() ? COARSE_PADDING : DESKTOP_PADDING
     side ??= chooseSuggestionSide(anchor, usableViewport().height, PREFERRED_HEIGHT, GAP, padding)
     placePopup(popup, anchor, side)
+  }
+
+  /** The results of `props.query` are in: take the first for a pick that waited, or let its key go on. */
+  function settleHeldPick(props: SuggestionProps) {
+    const held = heldPick
+    heldPick = null
+    if (held?.query !== props.query) return
+    const [first] = props.items
+    if (first) {
+      props.command(first)
+      return
+    }
+    const { key } = held
+    props.editor.view.dom.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    )
   }
 
   /** Show the popup once it has results; plays the entry animation once. */
@@ -286,6 +305,7 @@ export function createSuggestionRenderer(
     latest = null
     side = null
     shownItems = []
+    heldPick = null
     if (!dispatchExit) editorRef = null
 
     rendererToDestroy?.destroy()
@@ -396,6 +416,7 @@ export function createSuggestionRenderer(
       shownItems = props.items
       renderer.updateProps(props)
       reveal()
+      settleHeldPick(props)
     },
 
     onKeyDown({ event }: SuggestionKeyDownProps) {
@@ -417,7 +438,12 @@ export function createSuggestionRenderer(
       }
       // Tab: autocomplete with the currently highlighted item (same as Enter)
       const autocompleteKey = getShortcutKeys('suggestionAutocomplete').toLowerCase()
-      if (event.key.toLowerCase() === autocompleteKey) {
+      const autocompletes = event.key.toLowerCase() === autocompleteKey
+      if (latest?.loading && (autocompletes || event.key === 'Enter')) {
+        heldPick = { key: event.key, query: latest.query }
+        return true
+      }
+      if (autocompletes) {
         const syntheticEnter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
         return renderer?.ref?.onKeyDown?.({ event: syntheticEnter }) ?? false
       }

@@ -137,6 +137,21 @@ test.describe('Suggestion popups stay still while typing @editor', () => {
     expectStill(await typeAndSample(page, '[[', 'Getti', 'Getting Started'), 'top')
   })
 
+  test('[[ Enter before a slow backend answers takes the page typed for, not one still listed', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' [[', { delay: 30 })
+    await expect(activeSuggestionList(page).getByRole('option').first()).toBeVisible()
+    await slowIpc(page, 300)
+    await page.keyboard.type('Quick')
+    await page.keyboard.press('Enter')
+    await expect(
+      page.locator('[data-testid="block-editor"] [data-testid="block-link-chip"]'),
+    ).toHaveText('Quick Notes')
+  })
+
   test('/ slash menu keeps its node and position', async ({ page }) => {
     await focusBlock(page)
     expectStill(await typeAndSample(page, '/', 'headin', 'Heading 1'), 'top')
