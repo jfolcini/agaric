@@ -2735,6 +2735,19 @@ describe('SearchPanel', () => {
       })
     })
 
+    it('Clear all drops the filters an OR joins and keeps the words', async () => {
+      const user = userEvent.setup()
+      stubInvoke()
+      render(<SearchPanel />)
+      const input = screen.getByLabelText(t('search.searchLabel'))
+      typeAndSubmit(input, '(state:TODO OR state:DOING) cats')
+
+      await user.click(await screen.findByRole('button', { name: t('filter.clearAll') }))
+
+      expect(input).toHaveValue('cats')
+      expect(screen.queryByRole('button', { name: t('filter.clearAll') })).not.toBeInTheDocument()
+    })
+
     it('removing the only chip of a filter-only query clears the results and announces it', async () => {
       const user = userEvent.setup()
       stubPathScopedSearch()

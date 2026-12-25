@@ -159,7 +159,7 @@ test.describe('Editor lifecycle @editor @mobile @journal @pages', () => {
     const lastId = await statics.last().getAttribute('data-block-id')
     await statics.first().click()
     const editor = page.getByRole('textbox', { name: 'Block editor' })
-    await expect(editor).toBeVisible()
+    await expect(editor).toBeFocused()
     await page.keyboard.press('Control+a')
     await page.keyboard.type('edited before moving')
     await expect(editor).toHaveText('edited before moving')
