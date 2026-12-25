@@ -1673,15 +1673,14 @@ async fn seed_what_only_a_copy_had(
     device_id: &str,
     blocks: Vec<(String, &str, Vec<String>)>,
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+    use agaric_engine::apply::loro_apply::seed_block_under;
+
     let (registry, _) = engines;
     let mut changed = Vec::new();
     for (block, parent, before) in blocks {
         let block = agaric_core::ulid::BlockId::from_trusted(&block);
         if registry.spaces_containing(block.as_str()).is_empty()
-            && agaric_engine::apply::loro_apply::seed_block_under(
-                &mut *tx, engines, device_id, &block, parent,
-            )
-            .await?
+            && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
         {
             for space_id in registry.spaces_containing(parent) {
                 let order = {

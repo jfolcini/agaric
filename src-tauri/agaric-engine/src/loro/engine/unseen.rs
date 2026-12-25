@@ -396,11 +396,7 @@ impl LoroEngine {
     /// of `node` in `tree`: what the purge had, as an import brings the rows of
     /// the blocks it takes up to that ([`Self::before_the_purges`]).
     fn shown_before_the_purge(&self, tree: &LoroTree, node: TreeID) -> VersionVector {
-        let above = |node: &TreeID| match tree.parent(*node) {
-            Some(TreeParentId::Node(parent)) => Some(parent),
-            _ => None,
-        };
-        std::iter::successors(Some(node), above)
+        path_in(tree, node)
             .last()
             .and_then(|top| tree.get_last_move_id(&top))
             .and_then(|purge| self.doc.frontiers_to_vv(&Frontiers::from_id(purge)))
@@ -1196,11 +1192,7 @@ impl LoroEngine {
 
     /// `node` and the nodes above it.
     fn path_of(&self, node: TreeID) -> impl Iterator<Item = TreeID> + use<> {
-        let tree = self.tree();
-        std::iter::successors(Some(node), move |node| match tree.parent(*node) {
-            Some(TreeParentId::Node(parent)) => Some(parent),
-            _ => None,
-        })
+        path_in(&self.tree(), node)
     }
 
     /// The node at the top of `node`'s chain: the deleted one, for a purged
@@ -1243,10 +1235,7 @@ impl LoroEngine {
     }
 
     fn above(&self, node: TreeID) -> Option<TreeID> {
-        match self.tree().parent(node) {
-            Some(TreeParentId::Node(parent)) => Some(parent),
-            _ => None,
-        }
+        path_in(&self.tree(), node).nth(1)
     }
 
     /// The move by another device that put `node` under `top`, where this
@@ -1390,12 +1379,8 @@ impl LoroEngine {
         // Dragged under a block that another device dragged under the node this
         // one had before: that drag stands, and the block stays where it was.
         let block_id = self.block_id_of(node);
-        let above = |node: &TreeID| match tree.parent(*node) {
-            Some(TreeParentId::Node(parent)) => Some(parent),
-            _ => None,
-        };
-        let mut nodes = std::iter::successors(above(&node), above);
-        let node = nodes
+        let node = path_in(tree, node)
+            .skip(1)
             .find(|above| self.block_id_of(*above) == block_id)
             .unwrap_or(node);
         let Some(TreeParentId::Node(under)) = tree.parent(node) else {
@@ -1578,11 +1563,7 @@ impl<'a> OwnWrites<'a> {
                 continue;
             };
             let tree = before.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
-            let above = |node: &TreeID| match tree.parent(*node) {
-                Some(TreeParentId::Node(parent)) => Some(parent),
-                _ => None,
-            };
-            if std::iter::successors(Some(node), above).any(|node| node == top) {
+            if path_in(&tree, node).any(|node| node == top) {
                 return Ok(self.before_leaving.get_mut(&op));
             }
         }
@@ -1755,6 +1736,15 @@ impl<'a> OwnWrites<'a> {
         let tags = map_in(&doc.get_map(BLOCK_TAGS_ROOT), block_id);
         Ok(tags.and_then(|tags| read_string(&tags, key).ok()))
     }
+}
+
+/// `node` and the nodes above it in `tree`.
+fn path_in(tree: &LoroTree, node: TreeID) -> impl Iterator<Item = TreeID> + use<> {
+    let tree = tree.clone();
+    std::iter::successors(Some(node), move |node| match tree.parent(*node) {
+        Some(TreeParentId::Node(parent)) => Some(parent),
+        _ => None,
+    })
 }
 
 /// The last delete in `merged` of each device.
