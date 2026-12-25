@@ -16,8 +16,6 @@ import { EditorSlot } from '@/components/properties/PropertyRowEditor'
 import { usePropertyRowEditor } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import { Button } from '@/components/ui/button'
 import type { PropertyDefinition } from '@/lib/bindings'
-import { notify } from '@/lib/notify'
-import { buildPropertyParams } from '@/lib/property-save-utils'
 
 export interface TagFieldDefaultProps {
   tagId: string
@@ -42,12 +40,7 @@ function DefaultEditor({ tagId, propKey, def, value }: TagFieldDefaultProps): Re
       if (value !== null) void write(propKey, null)
       return
     }
-    const built = buildPropertyParams(tagId, propKey, raw, valueType)
-    if (!built.ok) {
-      notify.error(t(`property.${built.error}`))
-      return
-    }
-    void write(propKey, built.params.valueDate ?? raw)
+    void write(propKey, raw)
   }
   const prop = rowOf(propKey, value ?? '', valueType)
   const bag = usePropertyRowEditor({ blockId: tagId, prop, def, onSave: save })

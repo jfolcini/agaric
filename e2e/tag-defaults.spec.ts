@@ -92,7 +92,7 @@ test.beforeEach(async ({ page }) => {
   await createBook(page)
 })
 
-test('a default set on the tag is written on the block #book is typed in, and one undo takes both back @pages @editor', async ({
+test('a default set on the tag is written on the block #book is typed in, and is there after leaving the page @pages @editor', async ({
   page,
 }) => {
   await ipc(page, 'edit_block', { blockId: GS1, toText: 'Dune' })

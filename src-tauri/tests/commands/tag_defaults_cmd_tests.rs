@@ -3,6 +3,8 @@
 //!
 //! Every fixture is built through the production commands and settled.
 
+use std::collections::BTreeMap;
+
 use super::prelude::*;
 use agaric_store::op::{
     OpRef, PropertyDefState, PropertyList, PropertyListItem, PropertyValueFields,
@@ -365,6 +367,99 @@ async fn a_bulk_tag_gives_the_default_where_the_key_is_missing_7857() {
     assert_eq!(f.stage(&tagged).await, None, "it had the tag already");
     f.undo(refs).await;
     assert_eq!(f.stage(&bare).await, None);
+}
+
+/// A tag in the Trash gives nothing, neither through a tag nested under it
+/// nor through its own `#[ULID]` still in a text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_in_the_trash_gives_no_default_7857() {
+    let f = fixture().await;
+    delete_block_inner(&f.pool, DEV, &f.mat, f.book.clone())
+        .await
+        .unwrap();
+    settle(&f.mat).await;
+    let nested = f.block("nested").await;
+    f.attach(&nested, &f.novel).await;
+    assert_eq!(f.stage(&nested).await, None);
+    let written = f.block("written").await;
+    f.edit(&written, &format!("written #[{}]", f.book)).await;
+    assert_eq!(f.stage(&written).await, None);
+}
+
+/// `book` gives to `book/novel` in its own space only.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_nested_tag_of_another_space_gets_no_default_7857() {
+    let mut f = fixture().await;
+    f.space = create_space_inner(&f.pool, DEV, &f.mat, "T".into(), None)
+        .await
+        .unwrap()
+        .into_string();
+    let theirs = f.tag("book/novel").await;
+    let page = f.page("Theirs").await;
+    f.attach(&page, &theirs).await;
+    assert_eq!(f.stage(&page).await, None);
+}
+
+/// A page whose tag `book` becomes `book/novel` in *Edit as Markdown* was
+/// under `book` already, so it is not given what the user left out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_narrowed_to_a_nested_one_gives_no_parents_default_7857() {
+    let f = fixture().await;
+    let page = f.page("Dune").await;
+    f.set(&f.book, "tag_defaults", text("{}")).await.unwrap();
+    f.attach(&page, &f.book).await;
+    f.set(&f.book, "tag_defaults", text(r#"{"stage":"draft"}"#))
+        .await
+        .unwrap();
+    let buffer = get_page_buffer_inner(&f.pool, page.as_str()).await.unwrap();
+    assert!(buffer.text.contains("book"), "{}", buffer.text);
+    let refs = f
+        .refs(apply_page_source_inner(
+            &f.pool,
+            DEV,
+            &f.mat,
+            page.as_str(),
+            buffer.text.replace("book", "book/novel"),
+            buffer.source,
+            SourceSaveFlags {
+                merge: false,
+                line_ids: buffer.line_ids,
+            },
+        ))
+        .await;
+    assert_eq!(refs.len(), 2, "one tag off, one on");
+    assert_eq!(f.stage(&page).await, None);
+}
+
+/// Fifty tags and a hundred defaults each are more than one undo takes back:
+/// refused whole, the tag with them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_write_one_undo_cannot_take_back_is_refused_7857() {
+    let f = fixture().await;
+    let many: Vec<String> = (0..100).map(|n| format!("k{n}")).collect();
+    let listed: Vec<&str> = many.iter().map(String::as_str).collect();
+    let defaults: BTreeMap<&str, &str> = listed.iter().map(|key| (*key, "v")).collect();
+    f.gives(&f.book, &listed, &serde_json::to_string(&defaults).unwrap())
+        .await;
+    let mut ids = Vec::new();
+    for n in 0..50 {
+        ids.push(append_child(&f.pool, &f.mat, &f.page, &n.to_string()).await);
+    }
+    let one = ids[0].clone();
+
+    let refused = add_tags_by_ids_inner(&f.pool, DEV, &f.mat, ids, f.book.clone()).await;
+    assert!(
+        matches!(&refused, Err(AppError::Validation { message, .. }) if message.contains("5050 changes")),
+        "{refused:?}"
+    );
+    settle(&f.mat).await;
+    assert_eq!(f.value(&one, "k0").await, None);
+    let tagged: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM block_tags WHERE tag_id = ?")
+        .bind(f.book.as_str())
+        .fetch_one(&f.pool)
+        .await
+        .unwrap();
+    assert_eq!(tagged, 0, "the tag is refused with its defaults");
 }
 
 /// A default is written under its key's type, `today` as the device's day; one

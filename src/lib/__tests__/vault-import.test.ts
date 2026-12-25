@@ -1270,6 +1270,11 @@ describe('restoring a space file', () => {
       'not a tag',
     ],
     [
+      'defaults that are no string',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', defaults: { k: 'v' } }] },
+      'not a tag',
+    ],
+    [
       'tags that are no list',
       { propertyDefinitions: [], titles: {}, tags: {} },
       'not a space file',
