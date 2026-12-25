@@ -29,6 +29,7 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 - What the other device had carried, once this one moves the page back. A value another device writes while a purge empties the map stays hidden in the doc, and the next copy's map showed it on one device only (`what_was_carried_outlives_a_move_back…`). A seed clears it.
 - A tag on a block of a page that had left, dragged to a second page that then left too: the second purge had seen the tag, but the first is the one that took the block (`a_tag_the_moving_device_had…`).
 - The later of two texts, one written before and one after the device's own move, where both had moved the page: both carry one time, and the earlier doc was recorded second (`text_written_before_and_after…`, `left: ["before"], right: ["after"]`).
+- The same over one more hop: this device moved the page away and back, and the other one's later move left its time on the node this device had left first, so the oldest text looked newest (`the_later_text_of_a_page_moved_away_and_back…`, `left: ["first", "2"], right: ["then", "2"]`).
 - A block dragged under a new one that waits ended in two docs, and then on its old page (`a_block_dragged_under_a_new_one_that_waits…`).
 
 **What came back after it was removed:**
@@ -53,4 +54,15 @@ The cases of the last round, each by undoing its fix with the rest in place: `wh
 
 **Mutants** of the changed lines, 44 in one build behind a switch. What survived was deleted, or got a test (the one that matters: a file the doc was never given outlives the sweep), but for these: two filters in `put_back_what_a_purge_hid` that only save a fork; putting back a tag or an alias that is there; in `put_elsewhere`, counting what the import itself wrote; the time `docs_left_by` gives when several blocks left at different times; recording a file or alias write for a block with one copy, and reading a doc twice in `record_what_a_drop_lost`, which both record what is there already.
 
-**Left:** B moves a page between the docs of a sync that was cut off. Its move had seen A's old doc but not what A's move brought, so what A set there is lost. That belongs to syncs that break off; the random test keeps cut-offs out of `OfBoth` until then.
+Of the lines written after those 44, 34 more, one build and a switch. 18 were killed, two of them by a case added for it (`a_waiting_page_takes_its_blocks_along…`, and `what_a_third_device_removed…` now has B move the page there earlier); one was a check that could not matter and is gone. What survives:
+
+- Filters that save work and change no outcome: what is news in `drops` and in `put_back_what_a_purge_hid`, whose purge it was there, a delete or an empty `had` in `a_block_came_or_went`'s gate, a doc read twice in `record_what_a_drop_lost`, an empty map in `reveal_hidden_map`.
+- Its early return: a doc of an older build can hold a plain map there, which loro refuses to turn into a shared one.
+- In `stays` and its reader: a merged twin, another device's purge, a stay without nodes, and a node of an earlier stay. The random test reaches them, no named case does.
+- In `without_blocks_held_elsewhere`: a block both docs hold, and one in no doc under a block another doc holds.
+- In `unseen_writes`: the time of a block purged for good last.
+
+**Left:**
+
+- Both devices move a page to one space, B sets a value, A pulls it and changes it before B pulls: B puts its own back. `claude/moved-pages-drags` traces both copies to the node they were made from and keeps A's (`a_change_of_what_was_written_after_both_moved…` there).
+- B moves a page between the docs of a sync that was cut off. Its move had seen A's old doc but not what A's move brought, so what A set there is lost. That belongs to syncs that break off; the random test keeps cut-offs out of `OfBoth` until then.

@@ -267,7 +267,7 @@ impl LoroEngine {
         for block_id in block_ids {
             let nodes = self.nodes_of(block_id, &purges);
             for stay in whole.stays(&nodes)? {
-                let left_at = stay.ended.and_then(|top| self.left_at(top));
+                let left_at = stay.left_at;
                 let reader = readers
                     .entry((stay.ops.start, stay.ops.end))
                     .or_insert_with(|| OwnWrites::since(self, stay.ops, then.clone()));
@@ -882,7 +882,7 @@ impl LoroEngine {
     }
 
     fn left_at(&self, node: TreeID) -> Option<i64> {
-        self.node_i64(node, FIELD_LEFT_AT)
+        left_at(&self.tree(), node)
     }
 
     fn left_saw(&self, node: TreeID) -> Option<MoveSaw> {
@@ -1034,8 +1034,9 @@ impl LoroEngine {
 struct Stay {
     /// This device's ops from when it had the block to the end.
     ops: Range<Counter>,
-    /// The top node of the purge of this device that ended it.
-    ended: Option<TreeID>,
+    /// When, if a move of this device ended it. Another device's later move of
+    /// the same page has its own time on the node by now.
+    left_at: Option<i64>,
     nodes: Vec<TreeID>,
 }
 
@@ -1116,11 +1117,11 @@ impl<'a> OwnWrites<'a> {
         let mut purges: BTreeMap<Counter, (TreeID, Vec<TreeID>)> = BTreeMap::new();
         let mut here = Vec::new();
         for node in nodes {
-            let known = tree.is_node_deleted(node).is_ok() && !engine.was_merged(*node);
+            let merged = engine.was_merged(*node);
             let top = top_in(&tree, *node);
             let purge = tree.get_last_move_id(&top).filter(|op| {
                 let gone = tree.parent(top) == Some(TreeParentId::Deleted);
-                known && gone && op.peer == own && self.ops.contains(&op.counter)
+                !merged && gone && op.peer == own && self.ops.contains(&op.counter)
             });
             match purge {
                 Some(op) => {
@@ -1134,15 +1135,15 @@ impl<'a> OwnWrites<'a> {
         let mut stays = Vec::new();
         let ended = purges
             .into_iter()
-            .map(|(purge, (top, nodes))| (purge, Some(top), nodes));
-        for (end, ended, nodes) in ended.chain([(self.ops.end, None, here)]) {
+            .map(|(purge, (top, nodes))| (purge, left_at(&tree, top), nodes));
+        for (end, left_at, nodes) in ended.chain([(self.ops.end, None, here)]) {
             if start > self.ops.start {
                 let had = |node: &TreeID| engine.own_ops_before(ID::new(node.peer, node.counter));
                 start = nodes.iter().map(had).min().unwrap_or(end).max(start);
             }
             stays.push(Stay {
                 ops: start..end,
-                ended,
+                left_at,
                 nodes,
             });
             start = end;
@@ -1361,6 +1362,10 @@ impl<'a> OwnWrites<'a> {
         let tags = map_in(&doc.get_map(BLOCK_TAGS_ROOT), block_id);
         Ok(tags.and_then(|tags| read_string(&tags, key).ok()))
     }
+}
+
+fn left_at(tree: &LoroTree, node: TreeID) -> Option<i64> {
+    read_i64(&tree.get_meta(node).ok()?, FIELD_LEFT_AT).ok()
 }
 
 fn top_in(tree: &LoroTree, node: TreeID) -> TreeID {

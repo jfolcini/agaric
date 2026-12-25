@@ -1751,11 +1751,15 @@ async fn a_drag_back_onto_a_page_yet_to_arrive_is_kept_7775() {
 }
 
 /// C has the page where A moved it, and what C removes there stays removed on
-/// B, which has written in that space and hears of both at once.
+/// B, which has written in that space and hears of both at once. That B once
+/// took the page from there, which A knew, hid nothing of it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_a_third_device_removed_from_a_moved_page_stays_removed_7775() {
     let (a, b, page, [one]) = plan().await;
     let c = Device::new("device-C").await;
+    b.move_page(&page, PERSONAL).await;
+    b.move_page(&page, WORK).await;
+    a.pull(&b, &BOTH).await;
     a.set(&one, "kind", "as synced").await;
     met(&a, &b, &BOTH).await;
     met(&a, &c, &BOTH).await;
@@ -1882,6 +1886,43 @@ async fn text_written_before_and_after_the_later_of_two_moves_is_kept_7775() {
     a.edit(&one, "after").await;
 
     ends_as(&a, &b, &page, &["after"]).await;
+}
+
+/// B has only the doc a page left when it moves the page on: the blocks that
+/// wait with it are in its new space at once, not when the rest arrives.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_page_takes_its_blocks_along_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, WORK).await;
+    b.move_page(&page, third.as_str()).await;
+    assert_eq!(b.holders(&one), [third.as_str()]);
+
+    settle(&a, &b, &spaces).await;
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B edited a block of a page, moved the page, edited the block again and
+/// moved the page back. A moved the page too, last, and had written more: the
+/// time its move leaves on the page is not the one of B's first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_later_text_of_a_page_moved_away_and_back_is_kept_7775() {
+    let (a, b, page, [one, two]) = plan().await;
+    for text in ["2", "2 more", "2"] {
+        a.edit(&two, text).await;
+    }
+
+    b.edit(&one, "first").await;
+    b.move_page(&page, PERSONAL).await;
+    b.edit(&one, "then").await;
+    b.move_page(&page, WORK).await;
+    a.move_page(&page, PERSONAL).await;
+
+    ends_as(&a, &b, &page, &["then", "2"]).await;
 }
 
 /// A put a block of the page elsewhere and then moved the page, as B had with
