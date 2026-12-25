@@ -120,8 +120,7 @@ pub struct DroppedCopy {
     /// This device's own move had put it here.
     pub moved_here: bool,
     /// Merged into the newer one, in this doc: this device's ops from this
-    /// one on, its move's seed, need no carrying
-    /// ([`LoroEngine::carry_to_kept_nodes`] did).
+    /// one on, its move's seed, are on the kept nodes already.
     pub until: Option<Counter>,
 }
 
@@ -497,7 +496,7 @@ impl LoroEngine {
             let other = if node == *old {
                 self.node_for(&block_id)
             } else {
-                Some(node).filter(|_| !known)
+                (!known).then_some(node)
             };
             if let (Some(other), Some(merge)) = (other, tree.get_last_move_id(&node)) {
                 let found = Merged {

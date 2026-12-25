@@ -483,33 +483,21 @@ impl LoroEngine {
             copies,
         } = self.reindex_purged_and_kept(&had)?;
 
-        if cap.fallback || migrated || merged || !kept.is_empty() {
-            // Brute-force: reproject the whole live tree + globally rebuild the
-            // inherited-tag cache. No
-            // rank-only hint here — the fallback exists precisely because we
-            // could not resolve WHAT changed, so every block gets the full
-            // projection. The definitions root is a map of plain values, so
-            // its keys are classified even here.
-            return Ok(ImportDelta {
-                changed: self.enumerate_live_preorder(),
-                rank_only: Vec::new(),
-                purged,
-                replaced,
-                had,
-                merged: copies,
-                tag_scope: TagScope::Global,
-                def_keys: sorted(cap.def_keys),
-                pending,
-                kept,
-                failed,
-            });
-        }
-
-        // Recognised structural change (create / move / delete): resolve the
-        // precise changed set (incl. the siblings whose rank actually shifted)
-        // + scoped tag inheritance.
-        let (changed, rank_only) = self.resolve_changed_blocks(&cap);
-        let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
+        let (changed, rank_only, tag_scope) =
+            if cap.fallback || migrated || merged || !kept.is_empty() {
+                // Brute-force: reproject the whole live tree + globally rebuild
+                // the inherited-tag cache. No rank-only hint here — the
+                // fallback exists precisely because we could not resolve WHAT
+                // changed, so every block gets the full projection.
+                (self.enumerate_live_preorder(), Vec::new(), TagScope::Global)
+            } else {
+                // Recognised structural change (create / move / delete):
+                // resolve the precise changed set (incl. the siblings whose
+                // rank actually shifted) + scoped tag inheritance.
+                let (changed, rank_only) = self.resolve_changed_blocks(&cap);
+                let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
+                (changed, rank_only, tag_scope)
+            };
         Ok(ImportDelta {
             changed,
             rank_only,
@@ -518,9 +506,11 @@ impl LoroEngine {
             had,
             merged: copies,
             tag_scope,
+            // A map of plain values: its keys are classified even in the
+            // fallback.
             def_keys: sorted(cap.def_keys),
             pending,
-            kept: Vec::new(),
+            kept,
             failed,
         })
     }
