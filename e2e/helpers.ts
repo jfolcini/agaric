@@ -1126,6 +1126,7 @@ export async function openPage(page: Page, title: string) {
   await page.locator('#main-content').getByText(title, { exact: true }).click()
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
   await afterFrame(page)
+  await expect(page.locator('.block-tree-loading')).toHaveCount(0)
 }
 
 /**

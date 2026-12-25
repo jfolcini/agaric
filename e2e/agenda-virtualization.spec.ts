@@ -99,6 +99,8 @@ test.describe('Agenda list virtualization (#548) @journal', () => {
             ?.textContent,
       )
     await expect(rows.first()).not.toHaveAttribute('data-row-index', '0')
+    // A row names its page once that is read.
+    await expect(rows.filter({ hasText: 'Untitled' })).toHaveCount(0)
     const text = await inMiddle()
 
     await navigateToView(page, 'Pages')
