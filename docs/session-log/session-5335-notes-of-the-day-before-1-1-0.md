@@ -15,3 +15,7 @@ The non-blocking notes on what merged between #7862 and #7913, and the mutants t
 **A draft written back at boot** wrote its text twice. The first write only mattered to tests whose block ids were in lowercase, which no real id is. A test now fails without `pending.revert()`.
 
 **Tests send ops with the origin they have.** Two helpers stored every op of another device as the user's; they go through `collect_ops_for_peer` and `insert_replicated_op` now.
+
+**The random query test** found that its model still sorted an untitled page as empty text. The model takes it as no value now, as the query does.
+
+**Mutants.** The search syntax and the query text of #7892 have tests for the mutants that survived in them. What is left there cannot fail a test: `filterToQueryText` keeps a text only when it reads back as the same filter, so a mutant that writes other words is dropped by that check, and the case labels of `searchTree` and `astToFilterProjection` that do nothing fall through to the same answer.

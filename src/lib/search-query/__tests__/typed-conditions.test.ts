@@ -370,6 +370,20 @@ describe('searchTree', () => {
     )
   })
 
+  it('leaves out of an OR the side whose page is not known', () => {
+    const tree = searchTree(parse('links-to:nowhere OR state:TODO'))
+    if (tree === null) throw new Error('no tree')
+    expect(compileFilterTree(tree, () => null)).toEqual({
+      type: 'Or',
+      children: [
+        {
+          type: 'Leaf',
+          primitive: { type: 'State', values: ['TODO'], is_null: false, exclude: false },
+        },
+      ],
+    })
+  })
+
   it('takes every filter of the query once one needs it', () => {
     expect(searchTree(parse('state:TODO prop:rating>=4 cats'))?.expr).toEqual({
       kind: 'and',
