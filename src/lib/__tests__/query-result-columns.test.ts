@@ -128,6 +128,14 @@ describe('the columns a query names (#6544)', () => {
     )
     expect(writeQueryColumns(written, null)).toBe(text)
   })
+  it('reads both as the editor stores them, with their Markdown escaped', () => {
+    const stored = 'tag:#work table:true columns:\\_rank,effort\\_ sort:\\_rank:desc'
+    expect(readQueryColumns(stored)).toEqual(['_rank', 'effort_'])
+    expect(readQuerySort(stored)).toEqual([
+      { source: { type: 'Property', key: '_rank' }, desc: true },
+    ])
+  })
+
   it('keeps the columns and the sort apart, and takes both off for what it matches', () => {
     const sort: SortKey[] = [{ source: { type: 'Property', key: 'owner' }, desc: true }]
     for (const query of [v2, 'state:TODO table:true']) {

@@ -6,6 +6,8 @@
  * BLOCK_MTG_2 context=@remote, project=beta.
  */
 
+import type { Page } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
@@ -60,10 +62,8 @@ test('picked query table columns keep their order after navigating away and back
   )
 })
 
-test('a heading sorts every match, not the first page of them, and the block keeps it @search @editor', async ({
-  page,
-}) => {
-  await waitForBoot(page)
+/** Sixty runs, each with its number as its distance: more than the first page of them. */
+async function seedRuns(page: Page): Promise<string[]> {
   const { ids } = await seedPage(
     page,
     'Runs',
@@ -82,6 +82,14 @@ test('a heading sorts every match, not the first page of them, and the block kee
       },
     })
   }
+  return ids
+}
+
+test('a heading sorts every match, not the first page of them, and the block keeps it @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedRuns(page)
   await seedPage(page, 'Longest runs', [[0, '{{query type:property key:distance table:true}}']])
   await openPageByTitle(page, 'Longest runs')
   const table = page.locator('[data-testid="query-result"] table')
@@ -102,6 +110,50 @@ test('a heading sorts every match, not the first page of them, and the block kee
 
   await reopenPage(page, 'Longest runs')
   await expect(first).toContainText('Run 60')
+})
+
+test('a row its edited cell sorts off the page stays until the next cell is done @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const ids = await seedRuns(page)
+  await ipc(page, 'set_property', {
+    blockId: ids[29],
+    key: 'shoe',
+    value: {
+      value_text: 'old',
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+  await seedPage(page, 'Runs by distance', [
+    [0, '{{query type:property key:distance table:true sort:distance}}'],
+  ])
+  await openPageByTitle(page, 'Runs by distance')
+  const rows = page.locator('[data-testid="query-result"] tbody tr')
+  const row = rows.filter({ hasText: 'Run 30' })
+  await row.getByRole('button', { name: 'Edit Distance: 30' }).click()
+  await row.getByRole('textbox', { name: 'Distance value' }).fill('99')
+  await row.getByRole('button', { name: 'Edit Shoe: old' }).click()
+  const shoe = row.getByRole('textbox', { name: 'Shoe value' })
+  await shoe.fill('ne')
+  await expect(row).toContainText('99')
+  await shoe.pressSequentially('w')
+  await shoe.press('Enter')
+  // Now it is past the fifty that are loaded.
+  await expect(row).toHaveCount(0)
+  // The one that takes its place comes with its values.
+  await expect(rows.last().getByRole('button', { name: 'Edit Distance: 51' })).toBeVisible()
+  await expect
+    .poll(async () => {
+      const held = await ipc<{ key: string; value_text: string | null }[]>(page, 'get_properties', {
+        blockId: ids[29],
+      })
+      return held.find(({ key }) => key === 'shoe')?.value_text
+    })
+    .toBe('new')
 })
 
 test('a heading filters every match, not the first page of them, and the block keeps it @search @editor', async ({

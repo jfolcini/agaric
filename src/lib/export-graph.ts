@@ -400,8 +400,9 @@ async function exportSpacePagesIntoZip(
 /** A tag's table without the filters that name a page: its id is another in the vault that imports it. */
 function withoutPageFilters(table: string): string {
   try {
-    const held = JSON.parse(table) as Record<string, unknown>
-    const filters = readColumnFilters(held['filters'])
+    const held: unknown = JSON.parse(table)
+    if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+    const filters = readColumnFilters(held.filters)
     if (!filters.some(namesPage)) return table
     return JSON.stringify({ ...held, filters: filters.filter((filter) => !namesPage(filter)) })
   } catch {

@@ -32,7 +32,7 @@ export function useRowProperties(
     }
     let cancelled = false
     void commands
-      .getBatchProperties(results.map((b) => b.id))
+      .getBatchProperties([...new Set(results.map((b) => b.id))])
       .then(unwrap)
       .then((batch) => {
         if (cancelled) return

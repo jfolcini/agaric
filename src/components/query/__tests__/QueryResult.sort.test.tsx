@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
 import { useState } from 'react'
@@ -15,7 +15,7 @@ import { axe } from 'vitest-axe'
 import { makeBlock } from '@/__tests__/fixtures'
 import { answerInvokeFromMock, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { QueryResult } from '@/components/query/QueryResult'
-import type { SortKey } from '@/lib/bindings'
+import type { PropertyRow, SortKey } from '@/lib/bindings'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -147,4 +147,38 @@ it('does not sort an older query the engine cannot run', async () => {
   const heading = await screen.findByRole('columnheader', { name: /^Content/ })
   expect(heading).not.toHaveAttribute('aria-sort')
   expect(screen.queryByRole('button', { name: /^Sort by/ })).not.toBeInTheDocument()
+})
+
+it('keeps a row, and what is typed in it, that the cell edited before took out of the results', async () => {
+  const user = userEvent.setup()
+  const add = async (title: string, author: string) => {
+    const id = (await dispatch('create_page_in_space', {
+      parentId: null,
+      content: title,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })) as string
+    for (const [key, value_text] of [
+      ['kind', 'book'],
+      ['author', author],
+    ] as const) {
+      await dispatch('set_property', { blockId: id, key, value: { value_text } })
+    }
+    return id
+  }
+  const dune = await add('Dune', 'Frank')
+  await add('Emma', 'Jane')
+  render(<Block initial="prop:kind=book table:true" />)
+  const duneRow = (await screen.findByText('Dune')).closest('tr') as HTMLElement
+  await user.click(await within(duneRow).findByRole('button', { name: 'Edit Kind: book' }))
+  await user.clear(screen.getByRole('textbox'))
+  await user.type(screen.getByRole('textbox'), 'film')
+  await user.click(within(duneRow).getByRole('button', { name: 'Edit Author: Frank' }))
+  await user.type(screen.getByRole('textbox'), ' H')
+  // The write of the first cell is read back while the second is open.
+  await waitFor(() => expect(within(duneRow).getByText('film')).toBeInTheDocument())
+  await user.type(screen.getByRole('textbox'), 'erbert{Enter}')
+  await waitFor(() => expect(screen.queryByText('Dune')).not.toBeInTheDocument())
+  const stored = (await dispatch('get_properties', { blockId: dune })) as PropertyRow[]
+  expect(stored.find(({ key }) => key === 'author')?.value_text).toBe('Frank Herbert')
+  expect(screen.getByRole('button', { name: 'Edit Author: Jane' })).toBeInTheDocument()
 })

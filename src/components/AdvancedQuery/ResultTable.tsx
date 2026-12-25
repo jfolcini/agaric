@@ -6,12 +6,12 @@
 
 import { SearchX } from 'lucide-react'
 import type React from 'react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { QueryColumnPicker } from '@/components/query/QueryColumnPicker'
 import { QueryResultTable, type QueryResultTableProps } from '@/components/query/QueryResultTable'
+import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { useQueryTableColumns } from '@/components/query/use-query-table-columns'
 import { useRowProperties } from '@/components/query/use-row-properties'
 import { listCardVariants } from '@/components/ui/list-item'
@@ -42,13 +42,9 @@ export function ResultTable({
   ...table
 }: ResultTableProps): React.ReactElement {
   const { t } = useTranslation()
-  // A cell's write can take its row out of the results, so the rows stand
-  // still until its editor is gone, as on a tag's page.
-  const [editing, setEditing] = useState(false)
-  const [held, setHeld] = useState(results)
-  if (!editing && held !== results) setHeld(results)
-  const rows = editing ? held : results
-  const { propertyRows, customProps } = useRowProperties(rows, true, updatedAt)
+  const [rows, setEditing] = useHeldWhileEditing(results)
+  // The found ones too: they show as soon as a cell's editor lets go of the held.
+  const { propertyRows, customProps } = useRowProperties([...rows, ...results], true, updatedAt)
   const { columns, picker } = useQueryTableColumns({
     chosen,
     filters,

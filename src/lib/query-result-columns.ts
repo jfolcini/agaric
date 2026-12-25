@@ -68,7 +68,7 @@ const TEXT_COLUMNS_PARAM = /(?:^|\s)columns:(\S*)/
 export function readQueryColumns(expression: string): string[] | null {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) return structured.columns ?? null
-  const match = TEXT_COLUMNS_PARAM.exec(expression)
+  const match = TEXT_COLUMNS_PARAM.exec(unescapeQueryText(expression))
   return match ? (match[1] ?? '').split(',').filter((key) => key !== '') : null
 }
 
@@ -90,7 +90,7 @@ const TEXT_SORT_PARAM = /(?:^|\s)sort:(\S*)/
 export function readQuerySort(expression: string): SortKey[] {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) return structured.sort ?? []
-  return parseSortWord(TEXT_SORT_PARAM.exec(expression)?.[1] ?? '')
+  return parseSortWord(TEXT_SORT_PARAM.exec(unescapeQueryText(expression))?.[1] ?? '')
 }
 
 export function writeQuerySort(expression: string, sort: SortKey[]): string {

@@ -12,6 +12,7 @@ import {
 } from '@/components/query/QueryColumnPicker'
 import { QueryResultList } from '@/components/query/QueryResultList'
 import { QueryResultTable, type QueryResultTableProps } from '@/components/query/QueryResultTable'
+import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { useQueryTableColumns } from '@/components/query/use-query-table-columns'
 import { useRowProperties } from '@/components/query/use-row-properties'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -245,7 +246,7 @@ export function QueryResult({
   const [builderOpen, setBuilderOpen] = useState(false)
 
   const {
-    results,
+    results: found,
     loading,
     error,
     hasMore,
@@ -264,8 +265,11 @@ export function QueryResult({
     ? structured.table
     : parseQueryExpression(expression).params['table'] === 'true'
 
+  const [results, setEditing] = useHeldWhileEditing(found)
+
+  // The found ones too: they show as soon as a cell's editor lets go of the held.
   const { propertyRows, customProps } = useRowProperties(
-    results,
+    [...results, ...found],
     tableMode,
     resultsUpdatedAt,
     blockId,
@@ -445,6 +449,7 @@ export function QueryResult({
               resolveBlockTitle={resolveBlockTitle}
               customProps={customProps}
               propertyRows={propertyRows}
+              onEditing={setEditing}
             />
           )}
           {!loading && !error && (
