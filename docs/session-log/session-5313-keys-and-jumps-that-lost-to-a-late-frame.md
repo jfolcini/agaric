@@ -16,6 +16,8 @@ The same happened when the block was the page's first: it was on screen already,
 
 **Erased text came back.** A pause of 0.7 s sends the text. Taken back before the answer, it read as unchanged when the block was left, so nothing was sent, and the text on its way won. Leaving a block now compares with that text too. Merging the block, *Turn into* and leaving after a save that failed brought it back the same way. With the first save held or refused, all 11 ways lose the correction before and none of 55 runs after.
 
+**A property being added vanished.** Rows are read again after each save, which dropped a row added meanwhile that had no value yet, in the page's Properties and the block's. Such rows now stay. The settings-to-page spec fails 2 of 7 runs with late answers before and none of 20 after.
+
 **An emoji went nowhere.** *Insert emoji…* on a block not being edited opens the picker and the editor together; when the picker came first, the editor never had the focus that makes it the active one, and the pick was dropped with only a log line. The picker now writes to the editor it was opened for. The spec failed 15 of 25 runs on `main` at normal speed, 13 of them this way.
 
 **What opened late took the focus from what the user had opened.** Today's editor took the New page window's keys, and an empty page's first block closed a menu opened meanwhile.

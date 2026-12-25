@@ -18,6 +18,7 @@ import {
   handleDeleteProperty,
   handleSaveProperty,
   REPEAT_RULE_BOUNDS,
+  withUnfilledRows,
 } from '@/lib/property-save-utils'
 import { invalidRepeatRuleMessage } from '@/lib/repeat-utils'
 
@@ -62,7 +63,14 @@ export function usePropertySave({
     async (key: string, value: string, type: string) => {
       if (!blockId) return
       try {
-        const ok = await handleSaveProperty(blockId, key, value, type, setProperties, onWritten)
+        const ok = await handleSaveProperty(
+          blockId,
+          key,
+          value,
+          type,
+          setProperties && ((stored) => setProperties((shown) => withUnfilledRows(stored, shown))),
+          onWritten,
+        )
         if (!ok) {
           notify.error(t(invalidNumber ?? 'property.invalidNumber'))
           return

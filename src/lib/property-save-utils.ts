@@ -440,6 +440,18 @@ export function buildPropertyParams(
 }
 
 /**
+ * The rows to show once `stored` is read: it, and the rows of `shown` still waiting for a first
+ * value. The backend holds none without one, so it cannot answer for those.
+ */
+export function withUnfilledRows(stored: PropertyRow[], shown: PropertyRow[]): PropertyRow[] {
+  const unfilled = shown.filter(
+    ({ key, ...values }) =>
+      Object.values(values).every((value) => value === null) && !stored.some((p) => p.key === key),
+  )
+  return [...stored, ...unfilled]
+}
+
+/**
  * Save a property value: validates type, calls setProperty, then
  * refreshes the property list via `onRefresh` when the caller has one.
  *
