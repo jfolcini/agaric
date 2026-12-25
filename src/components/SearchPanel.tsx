@@ -601,7 +601,7 @@ export function SearchPanel(): React.ReactElement {
   function handleClearAllFilters() {
     // Keeps the LIVE free text (not the debounced/last-committed AST) so
     // just-typed-but-not-yet-debounced words aren't dropped.
-    patchQuery((a) => ({ ...a, filters: [] }))
+    patchQuery((a) => ({ filters: [], freeText: a.freeText }))
   }
   function handleAddTag(name: string) {
     const token: FilterToken = { kind: 'tag', value: name, span: [0, 0] }

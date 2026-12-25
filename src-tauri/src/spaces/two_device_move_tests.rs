@@ -142,6 +142,8 @@ impl Device {
             .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
             .await
             .unwrap();
+        // A write that follows finds the page of each block it brought.
+        self.mat.flush_inbound_rebuilds().await.unwrap();
     }
 
     /// What ends a completed pull session.

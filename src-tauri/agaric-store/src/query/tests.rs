@@ -1441,6 +1441,41 @@ async fn group_by_state_counts_with_none_bucket() {
 }
 
 #[tokio::test]
+async fn a_task_field_named_as_a_property_groups_and_folds_by_its_column() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    for (field, low, high) in [
+        ("todo_state", "DOING", "TODO"),
+        ("priority", "1", "3"),
+        ("due_date", "2026-01-01", "2026-02-01"),
+        ("scheduled_date", "2026-01-01", "2026-02-01"),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE blocks SET {field} = CASE \
+             WHEN id LIKE '01B1%' THEN ? WHEN id LIKE '01B2%' OR id LIKE '01B3%' THEN ? END"
+        )))
+        .bind(low)
+        .bind(high)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let property = GroupKey::Property {
+            key: field.to_string(),
+        };
+        let mut request = group_req(default_filter(), property);
+        request.aggregates = vec![agg_prop(AggOp::Sum, "priority")];
+        let resp = compile_and_run(&pool, request).await.unwrap();
+        let counts = group_counts(&resp);
+        assert_eq!(counts.get(low), Some(&1), "{field}: {counts:?}");
+        assert_eq!(counts.get(high), Some(&2), "{field}: {counts:?}");
+        if field == "priority" {
+            let sum = find_group(&resp, high).aggregates[0].value;
+            assert_eq!(sum, Some(6.0));
+        }
+    }
+}
+
+#[tokio::test]
 async fn group_by_tag_counts_each_tag_with_multiplicity() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
