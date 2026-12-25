@@ -56,3 +56,100 @@ async fn undo_and_redo_of_an_edit_keep_what_another_device_wrote_in_the_line() {
     settle(&a, &b, &SPACE).await;
     assert_same_notes(&a, &b, &SPACE).await;
 }
+
+/// On one device an undo or redo gives the text it always gave, in whatever
+/// order the edits of a line are taken back: the one its op recorded.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn on_one_device_an_undo_puts_back_the_text_its_edit_found() {
+    let (first, second) = ("one two", "one two three");
+    let a = Device::new("device-A").await;
+    let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
+    let edited = async || {
+        let line = a.block(&page, "one").await;
+        let ab = a.write(&line, first).await;
+        let bc = a.write(&line, second).await;
+        (line, ab, bc)
+    };
+
+    // The first of two edits, while the second one shows; then its redo.
+    let (line, ab, bc) = edited().await;
+    let undone = a.undo(ab).await;
+    assert_eq!(a.text(&line).await, "one");
+    a.redo(undone).await;
+    assert_eq!(a.text(&line).await, first);
+    a.undo(bc).await;
+    assert_eq!(a.text(&line).await, first);
+
+    // The same after an undo and redo of the second.
+    let (line, ab, bc) = edited().await;
+    let undone = a.undo(bc).await;
+    a.redo(undone).await;
+    assert_eq!(a.text(&line).await, second);
+    a.undo(ab).await;
+    assert_eq!(a.text(&line).await, "one");
+
+    // Both in one step.
+    let (line, ab, bc) = edited().await;
+    crate::commands::undo_ops_inner(&a.pool, a.id, &a.mat, vec![bc, ab])
+        .await
+        .unwrap();
+    assert_eq!(a.text(&line).await, "one");
+
+    // A redo after a later edit.
+    let line = a.block(&page, "one").await;
+    let ab = a.write(&line, first).await;
+    let undone = a.undo(ab).await;
+    a.write(&line, "zero one").await;
+    a.redo(undone).await;
+    assert_eq!(a.text(&line).await, first);
+
+    // Two later edits taken back in the order they were made.
+    let (line, ab, bc) = edited().await;
+    let cd = a.write(&line, "one two three four").await;
+    a.undo(bc).await;
+    a.undo(cd).await;
+    assert_eq!(a.text(&line).await, second);
+    a.undo(ab).await;
+    assert_eq!(a.text(&line).await, "one");
+}
+
+/// Random edits, undos and redos of one line on one device: none is replayed,
+/// so each gives the text its op recorded.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn on_one_device_no_undo_or_redo_is_replayed() {
+    let a = Device::new("device-A").await;
+    let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
+    for seed in 0..12_u64 {
+        let line = a.block(&page, "a line").await;
+        let (mut edits, mut undos) = (Vec::new(), Vec::new());
+        let mut roll = seed;
+        for step in 0..25 {
+            roll = roll
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let pick = usize::try_from(roll >> 40).unwrap();
+            match pick % 5 {
+                0 | 1 if !edits.is_empty() => {
+                    let edit = edits.swap_remove(pick / 5 % edits.len());
+                    undos.push(a.undo(edit).await);
+                }
+                2 if !undos.is_empty() => {
+                    let undo = undos.swap_remove(pick / 5 % undos.len());
+                    edits.push(a.redo(undo).await);
+                }
+                _ => {
+                    let mut text = a.text(&line).await;
+                    text.insert_str(pick / 5 % (text.len() + 1), &format!("{step} "));
+                    edits.push(a.write(&line, &text).await);
+                }
+            }
+        }
+    }
+    let replayed: Vec<String> = sqlx::query_scalar(
+        "SELECT payload FROM op_log WHERE json_extract(payload, '$.prior_text') IS NOT NULL",
+    )
+    .fetch_all(&a.pool)
+    .await
+    .unwrap();
+    assert!(replayed.is_empty(), "{replayed:#?}");
+}

@@ -37,4 +37,33 @@ describe('undo of an edit another device has added to', () => {
     })
     expect(text()).toBe('bread, milk and eggs')
   })
+
+  it.each([
+    ['the first edit while the second shows', ['undo 0'], 'milk'],
+    ['the same, redone', ['undo 0', 'redo 0'], 'milk, bread'],
+    ['the first after an undo and redo of the second', ['undo 1', 'redo 1', 'undo 0'], 'milk'],
+    ['both, the last one first', ['undo 1', 'undo 0'], 'milk'],
+    [
+      'the second after the first, undone and redone',
+      ['undo 0', 'redo 0', 'undo 1'],
+      'milk, bread',
+    ],
+  ])('puts back the text the edit found on one device: %s', (_, steps, shows) => {
+    const edits = ['milk, bread', 'milk, bread and jam'].map((toText) => {
+      dispatch('edit_block', { blockId: LINE, toText })
+      return { device_id: opLog.at(-1)?.device_id, seq: opLog.at(-1)?.seq }
+    })
+    const undos: typeof edits = []
+    for (const step of steps) {
+      const n = Number(step.at(-1))
+      if (step.startsWith('undo')) {
+        dispatch('undo_op', { opRef: edits[n] })
+        undos[n] = { device_id: opLog.at(-1)?.device_id, seq: opLog.at(-1)?.seq }
+      } else {
+        dispatch('redo_page_op', { undoDeviceId: undos[n]?.device_id, undoSeq: undos[n]?.seq })
+        edits[n] = { device_id: opLog.at(-1)?.device_id, seq: opLog.at(-1)?.seq }
+      }
+    }
+    expect(text()).toBe(shows)
+  })
 })
