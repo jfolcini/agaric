@@ -130,9 +130,24 @@ async fn project_what_was_taken(
     })??;
     let mut written = Vec::new();
     for (mut before, taken) in taken {
+        let had: Vec<&str> = taken.iter().map(|(id, _)| id.as_str()).collect();
+        let had = serde_json::to_string(&had)?;
+        let rows: HashSet<String> = sqlx::query_scalar!(
+            "SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))",
+            had,
+        )
+        .fetch_all(&mut *tx)
+        .await?
+        .into_iter()
+        .collect();
+        // One this device had and has no row of was deleted here for good.
+        let deleted = |id: &String, known: bool| known && !rows.contains(id);
         let mut ids = Vec::new();
-        for id in taken {
-            if registry.spaces_containing(&id).is_empty() && !has_writes_on_record(tx, &id).await? {
+        for (id, known) in taken {
+            if !deleted(&id, known)
+                && registry.spaces_containing(&id).is_empty()
+                && !has_writes_on_record(tx, &id).await?
+            {
                 ids.push(BlockId::from_trusted(&id));
             }
         }

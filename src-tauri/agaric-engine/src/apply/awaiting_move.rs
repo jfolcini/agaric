@@ -21,7 +21,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
 use crate::loro::engine::{
-    AttachmentFields, BlockWrite, DroppedCopy, LoroEngine, MoveSaw, NodeThen, PropertyValue,
+    AttachmentFields, BlockWrite, DroppedCopy, LastSeed, LoroEngine, MoveSaw, NodeThen,
+    PropertyValue,
 };
 use crate::loro::registry::LoroEngineRegistry;
 
@@ -108,41 +109,57 @@ pub async fn record_what_a_lone_copy_lacks(
     device_id: &str,
     ids: &[&str],
 ) -> Result<(), AppError> {
-    let mut by_move: BTreeMap<(String, i64), (MoveSaw, Vec<&str>)> = BTreeMap::new();
-    for id in ids {
-        let spaces = registry.spaces_containing(id);
+    let mut by_move: BTreeMap<(SpaceId, i64), Vec<(SpaceId, LastSeed)>> = BTreeMap::new();
+    for (left, seed) in registry.last_seeds_taken(&ids.iter().copied().collect()) {
+        let spaces = registry.spaces_containing(&seed.block_id);
         let [space_id] = spaces.as_slice() else {
             continue;
         };
-        if registry.with_engine(space_id, device_id, |engine| engine.created_here(id))? {
-            continue;
-        }
-        if let Some((at, saw)) = what_put_it_there(registry, device_id, id, space_id)? {
-            let key = (space_id.as_str().to_owned(), at);
-            by_move.entry(key).or_insert((saw, Vec::new())).1.push(id);
+        let moved_at = registry.with_engine(space_id, device_id, |engine| {
+            let theirs = !engine.created_here(&seed.block_id);
+            engine.moved_at(&seed.block_id).filter(|_| theirs)
+        })?;
+        if let Some(at) = moved_at {
+            let seeds = by_move.entry((space_id.clone(), at)).or_default();
+            seeds.push((left, seed));
         }
     }
-    for ((_, at), (saw, ids)) in by_move {
-        let mut copies: BTreeMap<(SpaceId, i64), Vec<(String, TreeID)>> = BTreeMap::new();
-        for (space_id, seed) in registry.last_seeds_taken(&ids.iter().copied().collect()) {
-            let seen = saw.get(space_id.as_str()).map_or(&[][..], Vec::as_slice);
-            let seen = registry.with_engine(&space_id, device_id, |engine| {
-                engine.nodes_as_of(&[seed.block_id.as_str()].into(), seen)
-            })??;
-            if seed.at < at && seen.values().all(|then| then.node != seed.node) {
-                let copy = copies.entry((space_id, seed.left_at)).or_default();
-                copy.push((seed.block_id, seed.node));
-            }
+    for ((space_id, at), seeds) in by_move {
+        let read = |engine: &mut LoroEngine| engine.what_the_move_saw(at);
+        let Some(saw) = registry.with_engine(&space_id, device_id, read)? else {
+            continue;
+        };
+        let mut left: BTreeMap<SpaceId, Vec<LastSeed>> = BTreeMap::new();
+        for (space_id, seed) in seeds {
+            left.entry(space_id).or_default().push(seed);
         }
-        for ((space_id, left_at), nodes) in copies {
-            let copy = DroppedCopy {
-                nodes,
+        for (space_id, seeds) in left {
+            let ids = seeds.iter().map(|seed| seed.block_id.as_str()).collect();
+            let seen = saw.get(space_id.as_str()).map_or(&[][..], Vec::as_slice);
+            let read = |engine: &mut LoroEngine| engine.nodes_as_of(&ids, seen);
+            let seen = registry.with_engine(&space_id, device_id, read)??;
+            let mut copies: BTreeMap<i64, Vec<(String, TreeID)>> = BTreeMap::new();
+            for LastSeed {
+                block_id,
+                node,
                 left_at,
-                saw: saw.clone(),
-                until: None,
-                carried: false,
-            };
-            record_what_a_drop_lost(conn, registry, device_id, (&space_id, &copy)).await?;
+                ..
+            } in seeds
+            {
+                if seen.get(&block_id).is_none_or(|then| then.node != node) {
+                    copies.entry(left_at).or_default().push((block_id, node));
+                }
+            }
+            for (left_at, nodes) in copies {
+                let copy = DroppedCopy {
+                    nodes,
+                    left_at,
+                    saw: saw.clone(),
+                    until: None,
+                    carried: false,
+                };
+                record_what_a_drop_lost(conn, registry, device_id, (&space_id, &copy)).await?;
+            }
         }
     }
     Ok(())

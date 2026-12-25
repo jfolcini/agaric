@@ -103,6 +103,24 @@ impl LoroEngine {
         Ok(())
     }
 
+    /// Clear when the entry was added, for [`Self::apply_add_attachment`] to
+    /// write it anew.
+    pub(super) fn forget_attachment_time(
+        &mut self,
+        block_id: &str,
+        attachment_id: &str,
+    ) -> Result<(), AppError> {
+        let entry = self.attachment_entry(block_id, attachment_id)?;
+        if let Some(entry) = entry.filter(|entry| entry.get(FIELD_CREATED_AT).is_some()) {
+            entry.delete(FIELD_CREATED_AT).map_err(|e| {
+                AppError::validation(format!(
+                    "loro: re-add attachment {attachment_id} on block {block_id}: {e}"
+                ))
+            })?;
+        }
+        Ok(())
+    }
+
     /// Mirrors `DeleteAttachment`: stamps the entry deleted. An entry the doc
     /// lacks gets the stamp alone, so the delete still wins when an add of it
     /// arrives from a peer.

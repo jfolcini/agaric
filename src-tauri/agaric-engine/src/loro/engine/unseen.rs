@@ -412,13 +412,14 @@ impl LoroEngine {
 
     /// For each page of `block_ids` that another device took to another space,
     /// which this one learns now, having `had` this much: the doc as it was
-    /// with all that device wrote before, and the blocks it took. A page
-    /// nothing was written on in between is left out.
+    /// with all that device wrote before, and the blocks it took, each with
+    /// whether this one had it. A page nothing was written on in between is left
+    /// out.
     pub fn before_the_purges(
         &self,
         block_ids: &HashSet<&str>,
         had: &VersionVector,
-    ) -> Result<Vec<(LoroEngine, Vec<String>)>, AppError> {
+    ) -> Result<Vec<(LoroEngine, Vec<(String, bool)>)>, AppError> {
         let mut tops = BTreeSet::new();
         for purge in self.purges(block_ids).into_values().flatten() {
             let new = purge.op.peer != self.doc.peer_id() && !had.includes_id(purge.op);
@@ -438,7 +439,9 @@ impl LoroEngine {
             };
             engine.rebuild_index();
             // This device can have moved the page too: its own purge is in there.
-            let taken = engine.answer_for_all_under(top);
+            let taken = engine.answer_for_all_under(top).into_iter();
+            let known = |node: TreeID| had.includes_id(ID::new(node.peer, node.counter));
+            let taken = taken.map(|(id, node)| (id, known(node))).collect();
             found.push((engine, taken));
         }
         Ok(found)
@@ -446,14 +449,14 @@ impl LoroEngine {
 
     /// Let `top` and each node under it, purged or not, answer for its block, and
     /// name those, parents first.
-    fn answer_for_all_under(&mut self, top: TreeID) -> Vec<String> {
+    fn answer_for_all_under(&mut self, top: TreeID) -> Vec<(String, TreeID)> {
         let tree = self.tree();
         let mut found = Vec::new();
         let mut pending = std::collections::VecDeque::from([top]);
         while let Some(node) = pending.pop_front() {
             if let Some(block_id) = self.block_id_of(node) {
                 self.index.entry(block_id.clone()).or_insert(node);
-                found.push(block_id);
+                found.push((block_id, node));
             }
             pending.extend(tree.children(TreeParentId::Node(node)).unwrap_or_default());
         }
@@ -1148,23 +1151,37 @@ impl LoroEngine {
         block_id: &str,
         write: &BlockWrite,
     ) -> Result<(), AppError> {
+        // What it puts in a map it takes off first: an equal value is no write to
+        // loro, and the next move has to find that this device wrote it.
         match write {
             BlockWrite::Text(text) => self.apply_edit_via_diff_splice(block_id, text),
             BlockWrite::Property { key, value } => match value {
-                Some(value) => self.apply_set_property_typed(block_id, key, value),
+                Some(value) => {
+                    self.apply_delete_property(block_id, key)?;
+                    self.apply_set_property_typed(block_id, key, value)
+                }
                 None => self.apply_delete_property(block_id, key),
             },
-            BlockWrite::Tag { id, on: true } => self.apply_add_tag(block_id, id),
+            BlockWrite::Tag { id, on: true } => {
+                self.apply_remove_tag(block_id, id)?;
+                self.apply_add_tag(block_id, id)
+            }
             BlockWrite::Tag { id, on: false } => self.apply_remove_tag(block_id, id),
             BlockWrite::File {
                 id,
                 fields,
                 deleted_at,
             } => match deleted_at {
-                None => self.apply_add_attachment(block_id, id, fields),
+                None => {
+                    self.forget_attachment_time(block_id, id)?;
+                    self.apply_add_attachment(block_id, id, fields)
+                }
                 Some(at) => self.apply_delete_attachment(block_id, id, *at),
             },
-            BlockWrite::Alias { alias, on: true } => self.apply_add_page_alias(block_id, alias),
+            BlockWrite::Alias { alias, on: true } => {
+                self.apply_remove_page_alias(block_id, alias)?;
+                self.apply_add_page_alias(block_id, alias)
+            }
             BlockWrite::Alias { alias, on: false } => self.apply_remove_page_alias(block_id, alias),
             BlockWrite::Deleted(Some(at)) => self.apply_delete_block(block_id, &at.to_string()),
             BlockWrite::Deleted(None) => self.apply_restore_block(block_id),
@@ -2331,7 +2348,7 @@ mod tests {
         assert_eq!(found.len(), 1);
         let (before, taken) = found.remove(0);
         assert_eq!(ids(&["P", "OLD", "OTHER", "APART"]), {
-            taken.iter().map(String::as_str).collect()
+            taken.iter().map(|(id, _)| id.as_str()).collect()
         });
         assert_eq!(before.read_tags("OLD").unwrap(), ["T"]);
         assert_eq!(before.read_block("OTHER").unwrap().unwrap().content, "by B");
