@@ -24,6 +24,8 @@ mod android_jni;
 #[cfg(target_os = "linux")]
 pub mod appimage_integration;
 #[cfg(target_os = "linux")]
+mod skip_library_teardown;
+#[cfg(target_os = "linux")]
 mod snap_single_instance;
 // The ONE seam that resolves the app-data directory ("the vault"),
 // honouring `AGARIC_DATA_DIR` and refusing to fall back to the real vault under
@@ -3630,6 +3632,8 @@ pub fn run() {
                     );
                     tracing::info!(saved, "loro: compaction check on exit");
                 }
+                #[cfg(target_os = "linux")]
+                skip_library_teardown::skip_library_teardown();
             }
         });
 }
