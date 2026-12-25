@@ -4256,6 +4256,38 @@ async fn a_property_range_holds_for_one_value() {
     );
 }
 
+/// A group shows its first ten groups and says how many it has.
+#[tokio::test]
+async fn a_group_shows_ten_of_its_groups() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    for i in 0..12 {
+        let id = format!("01G{i:023}");
+        insert_block(&pool, &id, Some(SPACE), "content", Some("WAIT"), None, None).await;
+        set_property(&pool, &id, "kind", &format!("k{i:02}")).await;
+    }
+    let mut request = req(leaf(FilterPrimitive::State {
+        values: vec!["WAIT".into()],
+        is_null: false,
+        exclude: false,
+    }));
+    request.group_by = Some(super::GroupSpec {
+        key: super::GroupKey::State,
+        inner: Some(super::GroupKey::Property { key: "kind".into() }),
+        sort: None,
+    });
+    let found = compile_and_run(&pool, request).await.unwrap();
+    assert_eq!(found.groups.len(), 1);
+    assert_eq!(found.groups[0].group_count, Some(12));
+    let shown: Vec<&str> = found.groups[0]
+        .groups
+        .iter()
+        .map(|g| g.key.as_str())
+        .collect();
+    let first_ten: Vec<String> = (0..10).map(|i| format!("k{i:02}")).collect();
+    assert_eq!(shown, first_ten);
+}
+
 /// A group cursor from before groups had a sort has no place in the new order.
 #[tokio::test]
 async fn a_group_cursor_of_the_older_shape_is_refused() {
