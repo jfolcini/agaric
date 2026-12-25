@@ -6,9 +6,6 @@
 //! Given the text the editor started from, the editor's change is replayed on
 //! the current text instead.
 
-use agaric_core::error::AppError;
-use loro::{ExportMode, LoroDoc, UpdateOptions};
-
 /// The one splice that turns `old` into `new`: the bytes of `old` between its
 /// longest common prefix and suffix with `new`, and what replaces them.
 fn splice<'a>(old: &str, new: &'a str) -> (usize, usize, &'a str) {
@@ -62,44 +59,10 @@ pub fn rebase_edit(base: &str, to_text: &str, current: &str) -> Option<String> {
     Some([current.get(..start)?, typed, current.get(end..)?].concat())
 }
 
-/// `ours` and `theirs`, both edited from `base`, merged as two devices' edits
-/// of one block are.
-///
-/// # Errors
-///
-/// Loro refused an edit.
-pub fn merge_edits(base: &str, ours: &str, theirs: &str) -> Result<String, AppError> {
-    let failed = |e: String| AppError::validation(format!("loro: merge edits: {e}"));
-    let edited = |doc: &LoroDoc, peer: u64, text: &str| {
-        doc.set_peer_id(peer).map_err(|e| failed(e.to_string()))?;
-        let update = doc.get_text("text").update(text, UpdateOptions::default());
-        update.map_err(|e| failed(e.to_string()))?;
-        doc.commit();
-        Ok::<_, AppError>(())
-    };
-    let merged = LoroDoc::new();
-    edited(&merged, 1, base)?;
-    let other = merged.fork();
-    edited(&merged, 2, ours)?;
-    edited(&other, 3, theirs)?;
-    let updates = other.export(ExportMode::all_updates());
-    let updates = updates.map_err(|e| failed(e.to_string()))?;
-    merged.import(&updates).map_err(|e| failed(e.to_string()))?;
-    Ok(merged.get_text("text").to_string())
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{merge_edits, rebase_edit};
+    use super::rebase_edit;
     use proptest::prelude::*;
-
-    #[test]
-    fn a_change_is_taken_back_between_two_the_other_device_made() {
-        assert_eq!(
-            merge_edits("buy oat milk", "buy milk", "1. buy oat milk today").unwrap(),
-            "1. buy milk today"
-        );
-    }
 
     #[test]
     fn an_edit_after_the_peers_keeps_both() {

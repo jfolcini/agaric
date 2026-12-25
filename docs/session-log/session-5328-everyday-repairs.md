@@ -2,7 +2,9 @@
 
 Three repairs from the random test of everyday use (session 5318) and its review.
 
-**Undo took back another device's text.** "A types X in block0; B types Y in block0; A syncs from B; A undoes its last step": Y was gone on both devices. The undo of an edit wrote back the whole text from before it, which was without Y. `keep_what_others_typed` (`commands/history.rs`) now merges the undo with what the block holds, as a sync merges two devices' edits, for a redo too. An edit picked from the history under a later one made here, and a point-in-time restore, still bring back the text as it was.
+**Undo took back another device's text.** "A types X in block0; B types Y in block0; A syncs from B; A undoes its last step": Y was gone on both devices. The undo of an edit wrote back the whole text from before it, which was without Y. `keep_what_others_typed` (`commands/history.rs`) now takes the edit back out of the text the block holds, with the `rebase_edit` an editor's save goes through, for a redo too. Where the two changes touch, the undo still brings back the whole text from before, as `e2e-tauri/sync-two-device.e2e.ts` pins. So it does for an edit picked from the history, while a later edit made here or the undo of an earlier one stands, and in a point-in-time restore.
+
+A first version merged every such text as Loro does. Its review and CI found it doubled text the other device had put back, and mangled a block whose edits were undone out of order.
 
 The test passed this history: it counted every character an undo removed as erased on purpose. It now counts only what the undone step typed.
 

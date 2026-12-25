@@ -832,9 +832,10 @@ async fn with_recorded_prior_in_tx(
 }
 
 /// Take the text op `reversed` back out of the text the block holds now, when
-/// another device has typed in it since: `p` holds the whole text from before
-/// the op, which is without theirs. A later edit made here that still
-/// stands means an op picked from the history, which goes back to that text.
+/// another device has typed elsewhere in it since: `p` holds the whole text
+/// from before the op, which is without theirs. Where they wrote over the op's
+/// own text that whole text stands, and so it does for an op picked from the
+/// history: a later edit made here, or the undo of an earlier one, stands.
 async fn keep_what_others_typed(
     tx: &mut CommandTx,
     p: &mut agaric_store::op::EditBlockPayload,
@@ -851,7 +852,8 @@ async fn keep_what_others_typed(
                   SELECT 1 FROM op_log later
                    WHERE later.block_id = o.block_id AND later.device_id = o.device_id
                      AND later.seq > o.seq AND later.op_type = 'edit_block'
-                     AND later.is_undo = 0 AND later.reverses_seq IS NULL
+                     AND (later.reverses_seq IS NULL
+                          OR (later.is_undo = 1 AND later.reverses_seq < o.seq))
                      AND NOT EXISTS (
                          SELECT 1 FROM op_log undo
                           WHERE undo.reverses_device_id = later.device_id
@@ -865,8 +867,11 @@ async fn keep_what_others_typed(
     )
     .fetch_optional(&mut ***tx)
     .await?;
-    if let Some(texts) = texts.filter(|texts| texts.wrote != texts.now) {
-        p.to_text = agaric_engine::edit_rebase::merge_edits(&texts.wrote, &p.to_text, &texts.now)?;
+    if let Some(texts) = texts.filter(|texts| texts.wrote != texts.now)
+        && let Some(text) =
+            agaric_engine::edit_rebase::rebase_edit(&texts.wrote, &p.to_text, &texts.now)
+    {
+        p.to_text = text;
         p.prior_text = Some(texts.now);
     }
     Ok(())

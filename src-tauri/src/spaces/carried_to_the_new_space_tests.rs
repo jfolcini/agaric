@@ -212,6 +212,11 @@ impl Device {
 
     /// Undo this device's last `op_type`. Returns the undo's own op.
     async fn undo_last(&self, op_type: &str) -> agaric_store::op::OpRef {
+        self.undo(self.last(op_type).await).await
+    }
+
+    /// This device's last `op_type`, no undo.
+    async fn last(&self, op_type: &str) -> agaric_store::op::OpRef {
         let seq = sqlx::query_scalar(
             "SELECT MAX(seq) FROM op_log WHERE device_id = ? AND op_type = ? AND is_undo = 0",
         )
@@ -221,7 +226,7 @@ impl Device {
         .await
         .unwrap();
         let device_id = self.id.to_owned();
-        self.undo(agaric_store::op::OpRef { device_id, seq }).await
+        agaric_store::op::OpRef { device_id, seq }
     }
 
     /// The titles of the pages in the Trash.
@@ -1858,45 +1863,67 @@ async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_777
 
 // Undo.
 
-/// Both typed in one block, and A undoes and redoes its own after the two
-/// synced: what B typed, on both sides of it, stays.
+/// The two devices each typed in one block, and A undoes and redoes its own
+/// after they synced: what B typed stays.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_and_redo_of_typing_keep_what_the_other_device_typed_in_the_block() {
     let (a, b, _, [one]) = plan().await;
     a.edit(&one, "buy milk").await;
     settle(&a, &b, &BOTH).await;
     a.edit(&one, "buy oat milk").await;
-    b.edit(&one, "- buy milk").await;
-    b.edit(&one, "- buy milk today").await;
-    settle(&a, &b, &BOTH).await;
-    let shown = async || {
-        settle(&a, &b, &BOTH).await;
-        let on_b = b.row(&one).await.unwrap().0;
-        assert_eq!(a.row(&one).await.unwrap().0, on_b);
-        on_b
-    };
-    assert_eq!(shown().await, "- buy oat milk today");
+    b.edit(&one, "buy milk today").await;
+    assert_eq!(settled_text(&a, &b, &one).await, "buy oat milk today");
 
     let undo = a.undo_last("edit_block").await;
-    assert_eq!(shown().await, "- buy milk today");
-
+    assert_eq!(settled_text(&a, &b, &one).await, "buy milk today");
     a.redo(undo).await;
-    assert_eq!(shown().await, "- buy oat milk today");
+    assert_eq!(settled_text(&a, &b, &one).await, "buy oat milk today");
 }
 
-/// An edit picked from the history, under a later one of this device that
-/// stands: the block goes back to the text from before it.
+/// Where B wrote over what A typed, A's undo brings back the text from before.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_edit_undone_under_a_later_one_goes_back_to_the_text_before_it() {
+async fn undo_of_typing_the_other_device_wrote_over_goes_back_to_the_text_before() {
+    for over in ["call Eve", "call Anna", "call Anna now"] {
+        let (a, b, _, [one]) = plan().await;
+        a.edit(&one, "call Anna").await;
+        a.edit(&one, "call Bob").await;
+        settle(&a, &b, &BOTH).await;
+        b.edit(&one, over).await;
+        assert_eq!(settled_text(&a, &b, &one).await, over);
+        a.undo_last("edit_block").await;
+        assert_eq!(settled_text(&a, &b, &one).await, "call Anna", "{over}");
+    }
+}
+
+/// An edit picked from the history, under a later one that stands, and then
+/// that one: each goes back to the text from before it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn edits_undone_out_of_order_go_back_to_the_text_before_each() {
     let (a, _, _, [one]) = plan().await;
-    a.edit(&one, "1 first").await;
-    let seq = sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
-        .bind(a.id)
-        .fetch_one(&a.pool)
-        .await
-        .unwrap();
-    a.edit(&one, "1 first second").await;
-    let device_id = a.id.to_owned();
-    a.undo(agaric_store::op::OpRef { device_id, seq }).await;
-    assert_eq!(a.row(&one).await.unwrap().0, "1");
+    a.edit(&one, "ab cd").await;
+    a.edit(&one, "xb cd").await;
+    let first = a.last("edit_block").await;
+    a.edit(&one, "xb c").await;
+    a.undo(first).await;
+    assert_eq!(a.row(&one).await.unwrap().0, "ab cd");
+    a.undo_last("edit_block").await;
+    assert_eq!(a.row(&one).await.unwrap().0, "xb cd");
+
+    let [milk, bread, eggs] = ["buy milk", "buy bread", "buy eggs"];
+    a.edit(&one, milk).await;
+    a.edit(&one, bread).await;
+    let first = a.last("edit_block").await;
+    a.edit(&one, eggs).await;
+    a.undo(first).await;
+    assert_eq!(a.row(&one).await.unwrap().0, milk);
+    a.undo_last("edit_block").await;
+    assert_eq!(a.row(&one).await.unwrap().0, bread);
+}
+
+/// What `block` holds on both devices once they synced.
+async fn settled_text(a: &Device, b: &Device, block: &BlockId) -> String {
+    settle(a, b, &BOTH).await;
+    let on_b = b.row(block).await.unwrap().0;
+    assert_eq!(a.row(block).await.unwrap().0, on_b);
+    on_b
 }

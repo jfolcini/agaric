@@ -199,7 +199,7 @@ Reverse-op table (canonical):
 | Source op | Reverse op |
 | --- | --- |
 | `create_block` | `delete_block` (soft delete). First, each block under it that this device did not place there (its newest local `create_block` or `move_block` names another parent, or it has none) moves to the block's own slot under its parent, as a `move_block` op, with what lies under it (`move_out_what_other_devices_placed`), so the cascade takes only what this device made. The moves are housekeeping ops: the positional undo passes over them, and they do not count as this device's placement; an undo of the redo of a create does the same. A block with no parent, a top-level page, moves nothing out |
-| `edit_block` | `edit_block` with the text the edit overwrote (`prior_text` when recorded, else the text its `prev_edit` names), merged with what another device typed in the block since (`keep_what_others_typed` in `commands/history.rs`); for a page or tag, refused while another live page or tag of its space holds that name |
+| `edit_block` | `edit_block` with the text the edit overwrote (`prior_text` when recorded, else the text its `prev_edit` names), merged with what another device typed elsewhere in the block since (`keep_what_others_typed` in `commands/history.rs`); for a page or tag, refused while another live page or tag of its space holds that name |
 | `delete_block` | `restore_block`; refused while another live page or tag of the space holds the name of a page or tag it would revive |
 | `restore_block` | `delete_block` |
 | `purge_block` | **non-reversible** |
