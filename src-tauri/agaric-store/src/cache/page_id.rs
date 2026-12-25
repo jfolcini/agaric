@@ -180,6 +180,8 @@ async fn apply_page_id_diff(tx: &mut SqliteConnection, diff: &PageIdDiff) -> Res
         written += q.execute(&mut *tx).await?.rows_affected();
     }
 
+    let moved: Vec<&str> = diff.to_set.iter().map(|(id, _)| id.as_str()).collect();
+    super::pages::raise_last_edited_where_blocks_went(tx, &moved).await?;
     Ok(written)
 }
 

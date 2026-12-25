@@ -125,22 +125,6 @@ impl Device {
         self.mat.flush_background().await.unwrap();
     }
 
-    /// Store `from`'s op log as audit rows, as a session does beside the doc.
-    async fn receive_op_log(&self, from: &Device) {
-        let ops = agaric_store::op_log::get_ops_since(
-            &agaric_store::db::ReadPool(from.pool.clone()),
-            from.id,
-            0,
-        )
-        .await
-        .unwrap();
-        for op in &ops {
-            agaric_engine::dag::ingest_replicated_record(&self.pool, op, "user")
-                .await
-                .unwrap();
-        }
-    }
-
     pub(super) async fn trashed(&self, block: &BlockId) -> bool {
         sqlx::query_scalar("SELECT deleted_at IS NOT NULL FROM blocks WHERE id = ?")
             .bind(block.as_str())
@@ -168,11 +152,9 @@ impl Device {
     }
 }
 
-/// A few sync sessions between the two: the docs, and each other's op log.
+/// A few sync sessions between the two.
 async fn sync(a: &Device, b: &Device) {
     settle(a, b, &SPACE).await;
-    a.receive_op_log(b).await;
-    b.receive_op_log(a).await;
 }
 
 fn ids(blocks: &[&BlockId]) -> Vec<String> {

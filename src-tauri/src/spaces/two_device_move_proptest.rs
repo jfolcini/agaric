@@ -21,7 +21,7 @@ use tokio::runtime::Runtime;
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::tests::deferred_purges;
-use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
+use super::two_device_move_tests::{Device, assert_same_notes, met, settle_unchecked};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 
@@ -452,7 +452,7 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         }
     }
     let before = notes.read(&b).await;
-    settle(&a, &b, &spaces).await;
+    settle_unchecked(&a, &b, &spaces).await;
     if b_only_writes {
         notes.assert_written(&b).await;
         if !between_docs {

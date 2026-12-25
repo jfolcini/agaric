@@ -88,7 +88,7 @@ impl LoroEngine {
         err.map_or(Ok(Some(aliases)), Err)
     }
 
-    /// Every alias claim in the doc, as `(page_id, alias as written)`.
+    /// Every alias claim of a page in the doc, as `(page_id, alias as written)`.
     /// A page whose slot cannot be read is logged and skipped: the hand-off
     /// that reads this runs inside the user's commit.
     pub fn page_alias_claims(&self) -> Vec<(String, String)> {
@@ -97,6 +97,9 @@ impl LoroEngine {
             .get_map(PAGE_ALIASES_ROOT)
             .for_each(|page_id, _| pages.push(page_id.to_owned()));
         let mut claims = Vec::new();
+        // An alias written while another device took the page out of this doc
+        // outlives it here.
+        pages.retain(|page_id| self.contains_block(page_id));
         for page_id in pages {
             match self.read_page_aliases(&page_id) {
                 Ok(aliases) => claims.extend(
@@ -216,11 +219,13 @@ mod tests {
         const OTHER: &str = "01HZ0000000000000000000P02";
         const PURGED: &str = "01HZ0000000000000000000P03";
         let mut e = peer("dev-a");
+        for page in [OTHER, PURGED] {
+            e.apply_create_block(page, "page", "Page", None, 1)
+                .expect("create page");
+        }
         e.apply_add_page_alias(PAGE, "Plans").expect("add");
         e.apply_add_page_alias(PAGE, "roadmap").expect("add");
         e.apply_add_page_alias(OTHER, "PLANS").expect("add");
-        e.apply_create_block(PURGED, "page", "Gone", None, 1)
-            .expect("create page");
         e.apply_add_page_alias(PURGED, "gone").expect("add");
         e.apply_purge_block(PURGED).expect("purge");
         let mut claims = e.page_alias_claims();
@@ -234,6 +239,20 @@ mod tests {
             ],
             "every page's claims as written, and none of the purged page's"
         );
+    }
+
+    #[test]
+    fn an_alias_added_while_a_peer_took_the_page_out_claims_nothing() {
+        let mut a = peer("dev-a");
+        let mut b = LoroEngine::with_peer_id("dev-b").expect("peer");
+        b.import(&a.export_snapshot().expect("export"))
+            .expect("import");
+        a.apply_purge_block(PAGE).expect("purge");
+        b.apply_add_page_alias(PAGE, "plans").expect("add");
+        b.import(&a.export_snapshot().expect("export"))
+            .expect("import");
+
+        assert_eq!(b.page_alias_claims(), vec![]);
     }
 
     #[test]

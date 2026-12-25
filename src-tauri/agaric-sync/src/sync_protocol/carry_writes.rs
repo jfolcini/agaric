@@ -450,6 +450,8 @@ pub(super) async fn rederive_under(
         agaric_store::block_descendants::rederive_page_and_space_ids(tx, top).await?;
         agaric_store::tag_inheritance::recompute_subtree_inheritance(tx, top).await?;
     }
+    let changed: Vec<&str> = changed.iter().map(BlockId::as_str).collect();
+    agaric_store::cache::raise_last_edited_where_blocks_went(tx, &changed).await?;
     Ok(())
 }
 

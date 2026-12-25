@@ -614,6 +614,23 @@ pub async fn inherit_parent_tags(
     Ok(())
 }
 
+/// Remove every tag `block_ids` inherit: another device's delete put them in
+/// the Trash, where nothing inherits a tag.
+pub async fn remove_inherited_by(
+    conn: &mut SqliteConnection,
+    block_ids: &[String],
+) -> Result<(), AppError> {
+    let ids = serde_json::to_string(block_ids)?;
+    sqlx::query!(
+        "DELETE FROM block_tag_inherited \
+         WHERE block_id IN (SELECT value FROM json_each(?))",
+        ids,
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 /// Remove all inherited tag entries for a subtree being soft-deleted.
 ///
 /// Also removes entries where other blocks inherited tags FROM blocks in this

@@ -265,6 +265,30 @@ pub async fn raise_pages_last_edited_ms(
     Ok(())
 }
 
+/// Raise `last_edited_ms` for the pages `block_ids` are on now to the newest op
+/// on their blocks. An op raises the page its block is on when it lands
+/// ([`raise_pages_last_edited_ms`]); this is for blocks that change page after.
+pub async fn raise_last_edited_where_blocks_went(
+    conn: &mut sqlx::SqliteConnection,
+    block_ids: &[&str],
+) -> Result<(), AppError> {
+    let ids = serde_json::to_string(block_ids)?;
+    sqlx::query!(
+        "UPDATE pages_cache SET last_edited_ms = newest.ms \
+           FROM (SELECT d.page_id AS page_id, MAX(o.created_at) AS ms \
+                   FROM blocks AS d JOIN op_log AS o ON o.block_id = d.id \
+                  WHERE d.page_id IN (SELECT page_id FROM blocks \
+                                       WHERE id IN (SELECT value FROM json_each(?))) \
+                  GROUP BY d.page_id) AS newest \
+          WHERE pages_cache.page_id = newest.page_id \
+            AND newest.ms > pages_cache.last_edited_ms",
+        ids,
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 /// Copy each page's `blocks.space_id` onto its `pages_cache` row, in the
 /// caller's transaction, so a page a `space` write re-homes lists in its new
 /// space at commit. Ids without a cache row touch nothing; the

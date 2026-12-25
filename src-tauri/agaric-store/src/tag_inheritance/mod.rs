@@ -67,7 +67,7 @@ use agaric_core::error::AppError;
 // via these re-exports.
 pub use incremental::{
     inherit_parent_tags, propagate_tag_to_descendants, recompute_subtree_inheritance,
-    remove_inherited_tag, remove_subtree_inherited,
+    remove_inherited_by, remove_inherited_tag, remove_subtree_inherited,
 };
 #[cfg(test)]
 pub(crate) use rebuild::REBUILD_RULE_SQL;

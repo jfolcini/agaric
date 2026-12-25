@@ -6495,12 +6495,16 @@ mod tests {
             (SPACE_1, BLOCK_B, "NOTES"),
             (SPACE_1, BLOCK_A, "kept"),
         ] {
-            registry
+            let mut guard = registry
                 .for_space(&SpaceId::from_trusted(space), "dev-a")
-                .expect("for_space")
-                .engine_mut()
-                .apply_add_page_alias(page, alias)
-                .expect("claim");
+                .expect("for_space");
+            let engine = guard.engine_mut();
+            if !engine.contains_block(page) {
+                engine
+                    .apply_create_block(page, "page", "Page", None, 1)
+                    .expect("page");
+            }
+            engine.apply_add_page_alias(page, alias).expect("claim");
         }
         let mut conn = pool.acquire().await.unwrap();
         project_add_page_alias_to_sql(&mut conn, BLOCK_B, "Kept")

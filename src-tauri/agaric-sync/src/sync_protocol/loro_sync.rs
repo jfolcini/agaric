@@ -1443,6 +1443,7 @@ async fn project_pass_c(
         swept_tombstones.extend(reprojected.stamped.into_iter().map(|(id, _)| id));
         restored.extend(reprojected.restored);
     }
+    agaric_store::tag_inheritance::remove_inherited_by(tx, &swept_tombstones).await?;
     if restored.is_empty() {
         return Ok(swept_tombstones);
     }
@@ -1663,7 +1664,7 @@ pub(super) async fn keep_latest_moves(
 }
 
 /// Write again, from each space's engine, the rows of the blocks listed
-/// under it. Returns those blocks.
+/// under it. Returns those blocks, and those that went to the Trash with one.
 pub(super) async fn reproject_rows(
     tx: &mut sqlx::SqliteConnection,
     engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
@@ -1678,6 +1679,11 @@ pub(super) async fn reproject_rows(
             project_passes_abc(&mut *tx, (registry, device_id, &space_id), &ids, &states).await?;
         tombstone_in_engine(tx, engines, device_id, &space_id, &swept).await?;
         changed.extend(ids);
+        changed.extend(
+            swept
+                .iter()
+                .map(|id| agaric_core::ulid::BlockId::from_trusted(id)),
+        );
     }
     Ok(changed)
 }
@@ -1763,6 +1769,17 @@ async fn project_pass_dropped(
     let mut tags = TagRefresh::new(tag_scope, tagged);
     tags.seed(tx).await?;
     Ok((healed, tags))
+}
+
+/// The blocks an import put in the Trash with one above them, in its own space
+/// and in others. The search index has to drop them.
+fn taken_to_the_trash<'a>(
+    here: &'a [String],
+    elsewhere: &'a [(SpaceId, Vec<String>)],
+) -> impl Iterator<Item = agaric_core::ulid::BlockId> + 'a {
+    here.iter()
+        .chain(elsewhere.iter().flat_map(|(_, swept)| swept))
+        .map(|id| agaric_core::ulid::BlockId::from_trusted(id))
 }
 
 /// `changed_blocks` plus each block it lacks that a definition `retyped` or the
@@ -3115,6 +3132,7 @@ async fn import_and_project_saving(
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
     written.extend(healed);
+    written.extend(taken_to_the_trash(&swept_tombstones, &swept_elsewhere));
 
     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved_delta.as_deref()).await?;
 
