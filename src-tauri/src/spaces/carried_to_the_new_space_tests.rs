@@ -2243,3 +2243,32 @@ async fn a_block_dragged_onto_a_waiting_page_outlives_the_page_it_was_on_7775() 
         assert_same_notes(&a, &b, &BOTH).await;
     }
 }
+
+/// Between two docs of a pull B drags a block onto a page A moved, then puts
+/// the page it was on in the Trash. The block stays with the page B put it on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_waiting_page_is_not_trashed_with_its_old_one_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    a.block(&other, "there").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&other, PERSONAL).await;
+    b.import(&a, WORK).await;
+    b.edit(&one, "1 edited").await;
+    b.drag(&one, &other, 0).await;
+    b.trash(&page).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            device.outline(&other).await,
+            ["1 edited", "there"],
+            "{}",
+            device.id
+        );
+        let trash = device.trash_times().await;
+        assert!(trash.contains_key("2"), "{}: {trash:?}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}

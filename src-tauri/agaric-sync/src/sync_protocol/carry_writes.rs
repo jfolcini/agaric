@@ -375,8 +375,10 @@ async fn apply_writes(
 }
 
 /// Write each block's `writes` in the doc named with it, and the rows they
-/// change; a place in another doc takes the block there. Returns the blocks
-/// whose rows it wrote and the parents whose blocks need their positions.
+/// change. A place in another doc takes the block there first, from its rows as
+/// this device shows them: the page it was on can have gone to the Trash since.
+/// Returns the blocks whose rows it wrote and the parents whose blocks need
+/// their positions.
 async fn write_in_place(
     tx: &mut SqliteConnection,
     engines: EngineWrite<'_>,
@@ -387,47 +389,44 @@ async fn write_in_place(
     let (registry, revert) = engines;
     let mut written: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
     let mut groups: BTreeSet<(SpaceId, String)> = BTreeSet::new();
-    let mut across = Vec::new();
     for (space_id, id, writes) in writes {
-        let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
-        let engine = guard.engine_mut();
-        let rewritten = written.entry(space_id.clone()).or_default();
-        rewritten.push(BlockId::from_trusted(id));
-        groups.extend(engine.read_parent(id)?.map(|p| (space_id.clone(), p)));
         for write in writes {
-            if let BlockWrite::Place { parent, after } = write {
-                if !engine.contains_block(parent) {
-                    across.push((*id, parent, after));
-                    continue;
-                }
-                groups.insert((space_id.clone(), parent.clone()));
+            if let BlockWrite::Place { parent, after } = write
+                && !registry.with_engine(space_id, device_id, |doc| doc.contains_block(parent))?
+                && let Some((from, to)) =
+                    move_across(tx, engines, device_id, id, (parent, after)).await?
+            {
+                groups.extend(from);
+                groups.insert((to, parent.clone()));
             }
-            if matches!(write, BlockWrite::Deleted(None)) {
-                for under in stamped_with(engine, id, seeded)? {
-                    engine.apply_restore_block(&under)?;
-                    rewritten.push(BlockId::from_trusted(&under));
-                }
-            }
-            engine.apply_block_write(id, write)?;
         }
     }
-    let mut changed = reproject_rows(tx, engines, device_id, written).await?;
-    for (id, parent, after) in &across {
-        if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
-            groups.extend(from);
-            groups.insert((to, (*parent).clone()));
-        }
-    }
-    // The new parent can be in the Trash, and one can have gone on with the
-    // block it was put under.
-    let mut moved: BTreeMap<SpaceId, Vec<BlockId>> = BTreeMap::new();
-    for (id, ..) in across {
+    for (_, id, writes) in writes {
+        // One can have gone on with the block it is under.
         for space_id in registry.spaces_containing(id) {
-            let block = BlockId::from_trusted(id);
-            moved.entry(space_id).or_default().push(block);
+            let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
+            let engine = guard.engine_mut();
+            let rewritten = written.entry(space_id.clone()).or_default();
+            rewritten.push(BlockId::from_trusted(id));
+            groups.extend(engine.read_parent(id)?.map(|p| (space_id.clone(), p)));
+            for write in writes {
+                if let BlockWrite::Place { parent, .. } = write {
+                    if !engine.contains_block(parent) {
+                        continue;
+                    }
+                    groups.insert((space_id.clone(), parent.clone()));
+                }
+                if matches!(write, BlockWrite::Deleted(None)) {
+                    for under in stamped_with(engine, id, seeded)? {
+                        engine.apply_restore_block(&under)?;
+                        rewritten.push(BlockId::from_trusted(&under));
+                    }
+                }
+                engine.apply_block_write(id, write)?;
+            }
         }
     }
-    changed.extend(reproject_rows(tx, engines, device_id, moved).await?);
+    let changed = reproject_rows(tx, engines, device_id, written).await?;
     Ok((changed, groups))
 }
 
