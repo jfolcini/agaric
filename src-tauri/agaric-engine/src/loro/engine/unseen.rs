@@ -494,7 +494,11 @@ impl LoroEngine {
         let mut merged = self.merged_since(before, had);
         let until = had.get(&self.doc.peer_id()).copied().unwrap_or(0);
         let copies = self.merged_copies(&merged, until);
-        merged.retain(|merged| merged.old.peer == self.doc.peer_id());
+        // One whose page has left since has no node to write on: the purge tells
+        // what it missed.
+        merged.retain(|merged| {
+            merged.old.peer == self.doc.peer_id() && self.node_for(&merged.block_id).is_some()
+        });
         let Some(first) = merged.iter().map(|merged| merged.old.counter).min() else {
             return Ok((copies, false));
         };

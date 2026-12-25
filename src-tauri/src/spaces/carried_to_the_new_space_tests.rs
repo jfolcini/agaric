@@ -2349,3 +2349,28 @@ async fn a_drag_undone_between_two_docs_stays_undone_7775() {
     b.undo_last("move_block").await;
     ends_as(&a, &b, &page, &["1", "one", "two"]).await;
 }
+
+/// Both devices moved the page to one space, and A, once it had B's copy too,
+/// moved it on. B had deleted a block of it and written on another.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_done_on_a_page_both_moved_follows_it_when_it_moves_on_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let page = a.page("Plan", PERSONAL).await;
+    let one = a.block(&page, "1").await;
+    let two = a.block(&page, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    b.move_page(&page, WORK).await;
+    a.pull(&b, &spaces).await;
+    a.move_page(&page, PERSONAL).await;
+    b.trash(&one).await;
+    b.edit(&two, "2, edited").await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["2, edited"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}

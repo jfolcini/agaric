@@ -185,8 +185,8 @@ struct Did {
     /// The devices that wrote each of [`Notes::written`].
     writers: HashMap<(BlockId, &'static str), HashSet<&'static str>>,
     /// The parent each block was put under last, and the devices that put it
-    /// somewhere.
-    placed: HashMap<BlockId, (BlockId, HashSet<&'static str>)>,
+    /// somewhere. `None` once a drag left one where it was: that can win too.
+    placed: HashMap<BlockId, Option<(BlockId, HashSet<&'static str>)>>,
     trashed: HashSet<BlockId>,
     /// What went to the Trash with a block it was in. It need not be in it at
     /// the end.
@@ -196,11 +196,15 @@ struct Did {
 }
 
 impl Did {
-    fn place(&mut self, dev: &Device, block: &BlockId, under: &BlockId) {
+    fn place(&mut self, dev: &Device, block: &BlockId, under: &BlockId, moved: bool) {
         let placed = self.placed.entry(block.clone());
-        let placed = placed.or_insert_with(|| (under.clone(), HashSet::new()));
-        placed.0 = under.clone();
-        placed.1.insert(dev.id);
+        let placed = placed.or_insert_with(|| Some((under.clone(), HashSet::new())));
+        if !moved {
+            *placed = None;
+        } else if let Some((last, devices)) = placed {
+            *last = under.clone();
+            devices.insert(dev.id);
+        }
     }
 }
 
@@ -265,7 +269,7 @@ impl Notes {
             Op::Add { under } => {
                 let (under, _) = &targets[under % targets.len()];
                 let block = dev.block(under, &text).await;
-                self.did.place(dev, &block, under);
+                self.did.place(dev, &block, under, true);
                 self.blocks.push(block);
             }
             Op::Restore => {
@@ -279,8 +283,10 @@ impl Notes {
                     return;
                 };
                 let (under, to) = &targets[under % targets.len()];
-                if from == to && dev.try_drag(block, under, slot).await {
-                    self.did.place(dev, block, under);
+                if from == to
+                    && let Some(moved) = dev.try_drag(block, under, slot).await
+                {
+                    self.did.place(dev, block, under, moved);
                 }
             }
             Op::DragSeveral {
@@ -293,8 +299,8 @@ impl Notes {
                 let from = block % live.len().max(1);
                 let filed_there = live.iter().skip(from).filter(|(_, space)| space == to);
                 let several = filed_there.take(count).map(|(block, _)| block.clone());
-                for block in dev.try_drag_several(several.collect(), under, slot).await {
-                    self.did.place(dev, &block, under);
+                for (block, moved) in dev.try_drag_several(several.collect(), under, slot).await {
+                    self.did.place(dev, &block, under, moved);
                 }
             }
             Op::Nest { page, under } => {
@@ -377,7 +383,10 @@ impl Notes {
         let writers = &self.did.writers;
         self.written.retain(|slot, _| writers[slot].len() == 1);
         self.assert_written(dev).await;
-        for (block, (under, devices)) in &self.did.placed {
+        for (block, placed) in &self.did.placed {
+            let Some((under, devices)) = placed else {
+                continue;
+            };
             let parent: Option<String> =
                 sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
                     .bind(block.as_str())
@@ -446,8 +455,9 @@ impl Notes {
 }
 
 impl Device {
-    /// [`Device::drag`], unless `under` is `block` or below it.
-    async fn try_drag(&self, block: &BlockId, under: &BlockId, slot: i64) -> bool {
+    /// [`Device::drag`], unless `under` is `block` or below it. Returns whether
+    /// that put it anywhere else.
+    async fn try_drag(&self, block: &BlockId, under: &BlockId, slot: i64) -> Option<bool> {
         let before = self.place_of(block).await;
         let moved = crate::commands::move_block_inner(
             &self.pool,
@@ -464,7 +474,10 @@ impl Device {
             Err(e) => panic!("drag {block} under {under}: {e}"),
         };
         self.mat.flush_background().await.unwrap();
-        moved && self.place_of(block).await != before
+        if !moved {
+            return None;
+        }
+        Some(self.place_of(block).await != before)
     }
 
     async fn place_of(&self, block: &BlockId) -> (Option<String>, i64) {
@@ -486,13 +499,13 @@ impl Device {
 
     /// Drag `blocks` under `under` at once, unless one of them is `under` or
     /// above it. One under another goes with it, as in a selection. Returns
-    /// the blocks it moved.
+    /// the blocks it dragged, and whether each is anywhere else now.
     async fn try_drag_several(
         &self,
         blocks: Vec<BlockId>,
         under: &BlockId,
         slot: Option<i64>,
-    ) -> Vec<BlockId> {
+    ) -> Vec<(BlockId, bool)> {
         let mut roots = Vec::new();
         for block in &blocks {
             if !self.is_under_one_of(block, &blocks).await {
@@ -519,13 +532,12 @@ impl Device {
             Err(e) => panic!("drag {blocks:?}: {e}"),
         }
         self.mat.flush_background().await.unwrap();
-        let mut moved = Vec::new();
+        let mut dragged = Vec::new();
         for (block, before) in roots.into_iter().zip(before) {
-            if self.place_of(&block).await != before {
-                moved.push(block);
-            }
+            let moved = self.place_of(&block).await != before;
+            dragged.push((block, moved));
         }
-        moved
+        dragged
     }
 
     async fn is_under_one_of(&self, block: &BlockId, others: &[BlockId]) -> bool {
@@ -658,24 +670,18 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     }
 
     let mut between_docs = false;
-    // A block B drags off a page A has moved away and back since A pulled what
-    // B set on it, and B did not pull, loses that: the one known loss.
-    let mut a_is_ahead = false;
-    let known_loss = |a_is_ahead: bool, op: &Op| {
-        b_only_writes && a_is_ahead && matches!(op, Op::Drag { .. } | Op::DragSeveral { .. })
-    };
     for round in rounds {
         for op in &round.on_a {
             notes.run(&a, &spaces, op).await;
         }
-        for op in round.on_b.iter().filter(|op| !known_loss(a_is_ahead, op)) {
+        for op in &round.on_b {
             notes.run(&b, &spaces, op).await;
         }
         if let Some((docs, then)) = &round.cut_off {
             for doc in docs {
                 b.import(&a, spaces[*doc]).await;
             }
-            for op in then.iter().filter(|op| !known_loss(a_is_ahead, op)) {
+            for op in then {
                 notes.run(&b, &spaces, op).await;
             }
             between_docs = true;
@@ -685,7 +691,6 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
             if *a_first {
                 a.pull(&b, &order).await;
             }
-            a_is_ahead = !both && (*a_first || a_is_ahead);
             if !both {
                 continue;
             }
