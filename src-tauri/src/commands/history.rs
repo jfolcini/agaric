@@ -1818,8 +1818,8 @@ async fn revert_ops_in_tx(
     let plan = plan_reverse_apply_order(&reverses, moves_recorded_priors);
 
     // Phase 2: Apply all reverses inside the caller's IMMEDIATE transaction.
-    // Collected in APPLICATION order tagged with the original op's `created_at`,
-    // then re-sorted newest-first to preserve the returned-order contract.
+    // Collected in APPLICATION order tagged with the op's place in `reverses`,
+    // then put back in that newest-first order, the returned-order contract.
     let (mut results_tagged, applied_skipped, cohort_fanout) = apply_reverses_in_order(
         tx,
         state,
@@ -1831,13 +1831,7 @@ async fn revert_ops_in_tx(
     )
     .await?;
 
-    // Re-sort results newest-first (created_at DESC, seq DESC, device_id DESC) —
-    // the returned-order contract, independent of the application order above.
-    results_tagged.sort_by(|a, b| {
-        b.0.cmp(&a.0)
-            .then_with(|| b.1.reversed_op.seq.cmp(&a.1.reversed_op.seq))
-            .then_with(|| b.1.reversed_op.device_id.cmp(&a.1.reversed_op.device_id))
-    });
+    results_tagged.sort_by_key(|(idx, _)| *idx);
     let results: Vec<UndoResult> = results_tagged.into_iter().map(|(_, r)| r).collect();
 
     Ok((results, computed_skipped + applied_skipped, cohort_fanout))
@@ -1936,16 +1930,21 @@ async fn compute_reverses_newest_first(
         ));
     }
 
-    // Sort newest-first (by created_at DESC, seq DESC, device_id DESC). This is
+    // Sort newest-first: by seq, since the device's clock may have been set back
+    // between two of its ops; the stamps order the ops of two devices. This is
     // the RESULTS order the caller returns (the FE redo stack + activity feed
     // depend on it) AND the default APPLICATION order (LIFO — the correct inverse
     // when a later op in the group depends on an earlier op's effect on the SAME
     // entity, e.g. a block moved twice).
-    reverses.sort_by(|a, b| {
-        b.2.cmp(&a.2) // created_at DESC
-            .then_with(|| b.0.seq.cmp(&a.0.seq)) // seq DESC
-            .then_with(|| b.0.device_id.cmp(&a.0.device_id)) // device_id DESC
-    });
+    let one_device = ops.windows(2).all(|w| w[0].device_id == w[1].device_id);
+    let key = |r: &PendingReverse| {
+        (
+            if one_device { 0 } else { r.2 },
+            r.0.seq,
+            r.0.device_id.clone(),
+        )
+    };
+    reverses.sort_by_key(|r| std::cmp::Reverse(key(r)));
     Ok((reverses, non_reversible_skipped, moves_recorded_priors))
 }
 
@@ -2103,7 +2102,7 @@ fn plan_reverse_apply_order(
 
 /// Phase 2 of [`revert_ops_in_tx`]: preflight, append and apply each reverse
 /// in the plan's order inside the caller's IMMEDIATE transaction. Returns the
-/// results tagged with the reversed op's `created_at` (in APPLICATION order),
+/// results tagged with their index in `reverses` (in APPLICATION order),
 /// the number of reverses skipped at preflight (always 0 unless
 /// `skip_non_reversible`), and the batch's merged [`ReverseCohortFanout`].
 async fn apply_reverses_in_order(
@@ -2114,9 +2113,9 @@ async fn apply_reverses_in_order(
     plan: &ReverseApplyPlan<'_>,
     skip_non_reversible: bool,
     app_data_dir: Option<&std::path::Path>,
-) -> Result<(Vec<(i64, UndoResult)>, u64, ReverseCohortFanout), AppError> {
+) -> Result<(Vec<(usize, UndoResult)>, u64, ReverseCohortFanout), AppError> {
     let mut non_reversible_skipped: u64 = 0;
-    let mut results_tagged: Vec<(i64, UndoResult)> = Vec::with_capacity(reverses.len());
+    let mut results_tagged: Vec<(usize, UndoResult)> = Vec::with_capacity(reverses.len());
     // Merged across the batch — see [`ReverseCohortFanout`].
     let mut cohort_fanout = ReverseCohortFanout::default();
     // The stamp each block this batch trashed carries now. Reversing a restore
@@ -2220,7 +2219,7 @@ async fn apply_reverses_in_order(
         }
 
         let undone = undo_result(op_ref, reversed_op_type, reverse_payload, &op_record);
-        results_tagged.push((*created_at, undone));
+        results_tagged.push((idx, undone));
 
         tx.enqueue_background(op_record);
     }
@@ -2405,6 +2404,10 @@ pub async fn restore_page_to_op_inner(
 /// transaction), not the bare pool, so the membership read and the revert are
 /// atomic.
 ///
+/// "After" is the log's order for the ops of the target's own device: its clock
+/// may have been set back or forward in between. Another device's target has
+/// only its stamp to be compared by.
+///
 /// Left out: the restore of a delete later than the target. The block was live
 /// at the target, so reversing that restore would trash it.
 ///
@@ -2431,8 +2434,12 @@ async fn select_ops_after_target(
             // an otherwise-legitimate point-in-time restore.
             "SELECT device_id, seq, op_type FROM op_log \
              WHERE is_replicated = 0 \
-             AND NOT (op_type = 'restore_block' AND json_extract(payload, '$.deleted_at_ref') > ?1) \
-             AND (created_at > ?1 OR (created_at = ?1 AND (seq > ?2 OR (seq = ?2 AND device_id > ?3)))) \
+             AND NOT (op_type = 'restore_block' AND COALESCE( \
+                 (SELECT d.seq > ?2 FROM op_log d WHERE d.device_id = ?3 AND d.op_type = 'delete_block' \
+                  AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref')), \
+                 json_extract(payload, '$.deleted_at_ref') > ?1)) \
+             AND CASE WHEN device_id = ?3 THEN seq > ?2 \
+                 ELSE (created_at, seq, device_id) > (?1, ?2, ?3) END \
              ORDER BY created_at DESC, seq DESC, device_id DESC",
             target_ts,
             target_seq,
@@ -2477,8 +2484,12 @@ async fn select_ops_after_target(
                )) \
              ) \
              AND o.is_replicated = 0 \
-             AND NOT (o.op_type = 'restore_block' AND json_extract(o.payload, '$.deleted_at_ref') > ?2) \
-             AND (o.created_at > ?2 OR (o.created_at = ?2 AND (o.seq > ?3 OR (o.seq = ?3 AND o.device_id > ?4)))) \
+             AND NOT (o.op_type = 'restore_block' AND COALESCE( \
+                 (SELECT d.seq > ?3 FROM op_log d WHERE d.device_id = ?4 AND d.op_type = 'delete_block' \
+                  AND d.created_at = json_extract(o.payload, '$.deleted_at_ref')), \
+                 json_extract(o.payload, '$.deleted_at_ref') > ?2)) \
+             AND CASE WHEN o.device_id = ?4 THEN o.seq > ?3 \
+                 ELSE (o.created_at, o.seq, o.device_id) > (?2, ?3, ?4) END \
              ORDER BY o.created_at DESC, o.seq DESC, o.device_id DESC",
             subtree_json,
             target_ts,

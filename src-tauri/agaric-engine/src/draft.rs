@@ -297,6 +297,7 @@ pub async fn write_draft_in_tx(
          WHERE block_id = ?1 \
          AND op_type IN ('edit_block', 'create_block') \
          AND device_id = ?2 \
+         AND is_replicated = 0 \
          AND seq > ?3",
         bid_upper,
         anchor_device,
