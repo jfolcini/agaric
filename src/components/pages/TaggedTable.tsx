@@ -22,6 +22,7 @@ import { shownKeys, useTagTable, withColumns } from '@/components/pages/use-tag-
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
 import { QueryColumnPicker } from '@/components/query/QueryColumnPicker'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
+import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
@@ -93,7 +94,12 @@ export function TaggedTable({
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
   const [table, setTable] = useTagTable(tagId)
-  const { sort } = table
+  // A property taken off the tag has no heading left to say it sorts.
+  const sort = useMemo(
+    () =>
+      table.sort.filter(({ source }) => source.type !== 'Property' || keys.includes(source.key)),
+    [table.sort, keys],
+  )
   const query = useTaggedRows(tagId, { kind: 'table', keys, sort })
   // The ones made since the last sort, which stand last.
   const [madeIds, setMadeIds] = useState<string[]>([])
@@ -108,19 +114,13 @@ export function TaggedTable({
     }
   }, [made, madeIds, query.rows, query.properties])
 
-  // A row can leave the table, or move in it, by the write of the cell being
-  // edited, so the rows stand still until its editor is gone. The focus goes
-  // with a row that leaves; the next Tab goes on from its place.
-  const [editing, setEditing] = useState(false)
-  const [held, setHeld] = useState(rows)
-  if (!editing && held !== rows) setHeld(rows)
-
+  const [shown, setEditing] = useHeldWhileEditing(rows)
   const customProps = useMemo(() => buildCustomPropsMap(properties), [properties])
   const columns = useMemo(
     () => shownKeys(keys, table).map((key) => namedColumn(key, t)),
     [keys, table, t],
   )
-  const setColumns = (shown: string[] | null) => setTable(withColumns(table, keys, shown))
+  const setColumns = (chosen: string[] | null) => setTable(withColumns(table, keys, chosen))
   const untitled = t('common.untitled')
   const { pageTitles } = query
   const { handleBlockClick } = useBlockNavigation({
@@ -150,7 +150,7 @@ export function TaggedTable({
       {error && <div className="mx-3 mb-2">{error}</div>}
       <QueryResultTable
         roomy
-        results={editing ? held : rows}
+        results={shown}
         columns={[{ key: 'content', label: t('taggedItems.title') }, ...columns]}
         pageTitles={pageTitles}
         sort={sort}
