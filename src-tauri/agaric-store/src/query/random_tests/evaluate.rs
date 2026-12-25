@@ -65,16 +65,17 @@ impl Vault {
     fn matches_leaf(&self, leaf: &FilterPrimitive, slot: usize) -> bool {
         let row = &self.rows[&slot];
         match leaf {
-            FilterPrimitive::Tag { tag } => {
-                self.tag_and_nested(tag).iter().any(|t| carries(row, *t))
-            }
+            FilterPrimitive::Tag { tag } => self
+                .tag_and_nested(tag)
+                .iter()
+                .any(|t| self.carries(row, *t)),
             FilterPrimitive::TagOrRef { tag } => self
                 .slot_of(tag)
-                .is_some_and(|tag| row.tags.contains(&tag) || row.inline_tags.contains(&tag)),
+                .is_some_and(|tag| row.tags.contains(&tag) || self.names(row, tag)),
             FilterPrimitive::TagUnder { tag } => self
                 .tag_and_nested(tag)
                 .iter()
-                .any(|t| carries(row, *t) || self.inherits(slot, *t)),
+                .any(|t| self.carries(row, *t) || self.inherits(slot, *t)),
             FilterPrimitive::ChildOf { parent } => row.parent.map(id).as_ref() == Some(parent),
             FilterPrimitive::PathGlob { pattern, exclude } => {
                 let title = self
@@ -134,6 +135,17 @@ impl Vault {
                 panic!("an advanced query refuses {leaf:?}, so it has no answer")
             }
         }
+    }
+
+    /// Attached, or written in the text of anything but a query block: a query
+    /// names a tag to look for it.
+    fn carries(&self, row: &Row, tag: usize) -> bool {
+        row.tags.contains(&tag) || (!row.is_query && self.names(row, tag))
+    }
+
+    /// Written in the text, and not in the Trash.
+    fn names(&self, row: &Row, tag: usize) -> bool {
+        row.inline_tags.contains(&tag) && self.rows.get(&tag).is_some_and(|tag| !tag.trashed)
     }
 
     fn slot_of(&self, wanted: &str) -> Option<usize> {
@@ -408,12 +420,6 @@ pub(super) fn asks_for_templates(filter: &FilterExpr, wanted: bool) -> bool {
         }
         FilterExpr::Not { child } => asks_for_templates(child, !wanted),
     }
-}
-
-/// Attached, or written in the text of anything but a query block: a query
-/// names a tag to look for it.
-fn carries(row: &Row, tag: usize) -> bool {
-    row.tags.contains(&tag) || (!row.is_query && row.inline_tags.contains(&tag))
 }
 
 pub(super) fn block_type(slot: usize) -> &'static str {
