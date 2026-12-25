@@ -27,3 +27,9 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 - A key rename beside a move loses nothing: the value stays under the old key, as it does without a move.
 
 **The random test** has a third arrangement, `OfBoth`: both devices move pages and the tag, and write beside each other, so all of it has to be there in the end. It knows files, aliases, places, repeating tasks and a property one of the three spaces does not define.
+
+**Reds.** `cargo nextest run -p agaric -E 'test(/carried_to_the_new/)'`: `a_value_left_behind_by_the_older_of_two_moves…` before its fix: `left: ["1","2"], right: ["1 kind=as synced","2"]`; `a_page_moved_where_the_other_device_had_it_for_a_while…`: `left: ["1 kind=from B"], right: ["1 kind=later"]`; `a_property_carried_and_then_taken_off…`: `left: ["1 kind=from B"], right: ["1"]`. The other histories were red in the random test, not as named cases.
+
+**Mutants** of the changed lines, 44 in one build behind a switch. What survived was deleted, or got a test (the one that matters: a file the doc was never given outlives the sweep), but for these: two filters in `put_back_what_a_purge_hid` that only save a fork; putting back a tag or an alias that is there; in `put_elsewhere`, counting what the import itself wrote; the time `docs_left_by` gives when several blocks left at different times; recording a file or alias write for a block with one copy, and reading a doc twice in `record_what_a_drop_lost`, which both record what is there already.
+
+**Left:** B moves a page between the docs of a sync that was cut off. Its move had seen A's old doc but not what A's move brought, so what A set there is lost. That belongs to syncs that break off; the random test keeps cut-offs out of `OfBoth` until then.

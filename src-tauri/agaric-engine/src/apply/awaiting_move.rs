@@ -110,7 +110,6 @@ pub async fn record_what_a_drop_lost(
         // Its seed holds what this device wrote before it moved the block.
         let earlier = registry.docs_left_by(&ids).into_iter();
         docs.extend(earlier.filter(|(earlier, _)| earlier != space_id));
-        docs.sort_by_key(|(_, left_at)| *left_at);
     }
     for (space_id, left_at) in docs {
         let saw = copy.saw.get(space_id.as_str()).map(Vec::as_slice);

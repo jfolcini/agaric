@@ -1543,6 +1543,32 @@ async fn a_property_of_a_block_dragged_off_a_page_moved_away_and_back_is_kept_77
     assert_same_notes(&a, &b, &BOTH).await;
 }
 
+/// The doc says nothing of a file it was never given, as before the boot
+/// backfill has reached it. No move brought the block here, so the file stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_the_doc_was_never_given_outlives_the_sweep_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    met(&a, &b, &BOTH).await;
+
+    b.set(&one, "kind", "from B").await;
+    a.move_page(&page, PERSONAL).await;
+    a.move_page(&page, WORK).await;
+    b.drag(&one, &other, 0).await;
+    sqlx::query(
+        "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, fs_path, created_at) \
+         VALUES ('ATT7775', ?, 'image/png', 'old.png', 4, 'attachments/ATT7775', 1000)",
+    )
+    .bind(one.as_str())
+    .execute(&b.pool)
+    .await
+    .unwrap();
+    b.pull(&a, &BOTH).await;
+
+    assert_eq!(b.outline(&other).await, ["1 kind=from B"]);
+    assert_eq!(b.attachments(&one).await, ["old.png"]);
+}
+
 /// B took the page away and back, so the doc A took it from holds it again.
 /// A's own, older move had emptied what A set there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
