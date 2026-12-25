@@ -821,6 +821,33 @@ impl World {
         self.wrong(&format!("{what} shows something else"), told.join("; "));
     }
 
+    /// Taking back the step that turned `step.0` into `step.1` turned `now.0`
+    /// into `now.1`: no text went but what the step wrote, unless the step
+    /// took text away itself.
+    fn only_its_own(&mut self, what: &str, step: (&Rows, &Rows), now: (&Rows, &Rows)) {
+        let of = |rows: &Rows, id: &String| -> BTreeSet<String> {
+            rows.get(id)
+                .into_iter()
+                .flat_map(|r| units(&r.text))
+                .collect()
+        };
+        for id in now.0.keys().filter(|id| now.1.contains_key(*id)) {
+            let (was, wrote) = (of(step.0, id), of(step.1, id));
+            if !was.is_subset(&wrote) {
+                continue;
+            }
+            let kept = of(now.1, id);
+            let gone: Vec<String> = of(now.0, id)
+                .into_iter()
+                .filter(|t| !kept.contains(t) && !(wrote.contains(t) && !was.contains(t)))
+                .collect();
+            if !gone.is_empty() {
+                let told = format!("{} of {}", self.named(&gone.join(" ")), self.name(id));
+                self.wrong(&format!("{what} took more than its step wrote"), told);
+            }
+        }
+    }
+
     async fn undo(&mut self, d: usize, before: Rows) -> bool {
         let Some(done) = self.did[d].pop() else {
             return false;
@@ -859,6 +886,7 @@ impl World {
         if before == done.after {
             self.same("undo", &done.before, &after);
         }
+        self.only_its_own("undo", (&done.before, &done.after), (&before, &after));
         self.saw(d, &before, &after, false);
         self.restated(d, &after).await;
         self.undone[d].push(Undone {
@@ -898,6 +926,7 @@ impl World {
         if level {
             self.same("redo", &undone.before, &after);
         }
+        self.only_its_own("redo", (&undone.before, &undone.after), (&before, &after));
         self.saw(d, &before, &after, false);
         self.restated(d, &after).await;
         let last = self.last_op(d).await;
