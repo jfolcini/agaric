@@ -83,16 +83,23 @@ function filterText(
   return groupBody(root, partsOf(root), false)
 }
 
+function sortName(source: SortKey['source'], t: TFunction): string {
+  if (source.type === 'Relevance') return t('advancedQuery.sort.relevance')
+  if (source.type === 'Property') return propertyText(source.key, t)
+  return t(`advancedQuery.sort.column.${source.name}`)
+}
+
 function sortText(key: SortKey, t: TFunction): string {
-  const name =
-    key.source.type === 'Relevance'
-      ? t('advancedQuery.sort.relevance')
-      : t(`advancedQuery.sort.column.${key.source.name}`)
-  return `${name} ${key.desc ? '↓' : '↑'}`
+  return `${sortName(key.source, t)} ${key.desc ? '↓' : '↑'}`
+}
+
+/** A picked property's key, or the word for one before it is picked. */
+function propertyText(key: string, t: TFunction): string {
+  return key === '' ? t('advancedQuery.group.property') : key
 }
 
 function groupText(key: GroupKey, t: TFunction): string {
-  if (key.type === 'Property') return key.key === '' ? t('advancedQuery.group.property') : key.key
+  if (key.type === 'Property') return propertyText(key.key, t)
   if (key.type === 'DateBucket') {
     return `${t(`advancedQuery.group.dateSource.${key.source}`)} (${t(`advancedQuery.group.dateUnit.${key.unit}`)})`
   }
