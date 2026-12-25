@@ -18,6 +18,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expectToastCloseInside, runSlashCommand } from './domain'
 import {
+  afterFrame,
   activeMenu,
   activePopover,
   activeSheet,
@@ -94,6 +95,7 @@ async function expectSquareNoHandle(page: Page): Promise<void> {
 async function expectPressedFill(page: Page, row: Locator, accent: string): Promise<void> {
   const fill = () => row.evaluate((el) => getComputedStyle(el).backgroundColor)
   expect(await fill()).not.toBe(accent)
+  await afterFrame(page)
   const { x, y } = await centerOf(row, 'row')
   await page.mouse.move(x, y)
   await page.mouse.down()

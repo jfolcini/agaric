@@ -342,9 +342,7 @@ test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
     await attachFile(page, BLOCK_GS_1, 'photo-a.png', 'image/png', PNG_512)
     await attachFile(page, BLOCK_GS_1, 'photo-b.png', 'image/png', PNG_512)
     await openPage(page, 'Getting Started')
-    await expect(page.getByTestId('image-resize-wrapper').first()).toBeVisible({
-      timeout: 10_000,
-    })
+    await expect(page.getByTestId('image-resize-wrapper')).toHaveCount(2, { timeout: 10_000 })
     await page.getByRole('button', { name: 'Open image photo-a.png in full screen' }).tap()
     await expect(page.getByTestId('lightbox-counter')).toHaveText('1 of 2')
     await page
