@@ -71,8 +71,8 @@ const GLOBS: [&str; 15] = [
     "alpha,",
 ];
 const WORDS: [&str; 5] = ["apple", "Banana bread", "cherry", "apple cherry", ""];
-const TEXTS: [&str; 9] = [
-    "open", "Shut", "Ann", "ann", "Bob", "50%", "a_b", "3", "École",
+const TEXTS: [&str; 11] = [
+    "open", "Open", "Shut", "Ann", "ann", "Bob", "50%", "a_b", "3", "École", "école",
 ];
 const NUMBERS: [f64; 6] = [-1.0, 0.0, 0.1, 3.0, 3.5, 10.0];
 /// Stored moments; `MOMENT_OPERANDS` holds one of them from another zone.
@@ -365,13 +365,26 @@ fn last_edited() -> impl Strategy<Value = LastEditedSpec> {
     ]
 }
 
-/// The operands a stored value is asked about with: itself, a part of it, and
-/// what its item would be.
+/// `text` with the case of its ASCII letters swapped.
+fn other_case(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_lowercase() {
+                c.to_ascii_uppercase()
+            } else {
+                c.to_ascii_lowercase()
+            }
+        })
+        .collect()
+}
+
+/// The operands a stored value is asked about with: itself, in the other
+/// case, a part of it, and what its item would be.
 fn operands(value: Value) -> Vec<PropertyValue> {
     let texts = |value: String| {
         let head = value.chars().take(2).collect::<String>().to_uppercase();
         let tail = value.chars().skip(1).collect::<String>();
-        [value, head, tail]
+        [other_case(&value), value, head, tail]
             .into_iter()
             .map(|value| PropertyValue::Text { value })
     };
@@ -393,6 +406,9 @@ fn operands(value: Value) -> Vec<PropertyValue> {
                 Item::Text(value) => vec![
                     PropertyValue::Text {
                         value: value.clone(),
+                    },
+                    PropertyValue::Text {
+                        value: other_case(&value),
                     },
                     PropertyValue::Ref {
                         value: value.clone(),

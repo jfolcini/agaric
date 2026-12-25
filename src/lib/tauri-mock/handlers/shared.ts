@@ -1503,8 +1503,42 @@ export function onLocalDay(
 }
 
 /** `=`: the same value, or a datetime within an operand's local day. */
-export function sameProperty(held: string | number, wanted: string | number): boolean {
+function sameProperty(held: string | number, wanted: string | number): boolean {
   return onLocalDay('eq', held, wanted) ?? held === wanted
+}
+
+/**
+ * `text_is` (`agaric-store/src/filters/primitive.rs`): the same text, whatever
+ * the case of its ASCII letters; an option of a select in `spaceId` is told
+ * apart by case.
+ */
+export function sameText(
+  spaceId: string | null,
+  key: string,
+  held: string | number,
+  wanted: string | number,
+): boolean {
+  if (typeof held !== 'string' || typeof wanted !== 'string') return false
+  const defs = spaceId === null ? undefined : propertyDefs.get(spaceId)
+  return defs?.get(key)?.['value_type'] === 'select'
+    ? held === wanted
+    : foldAsciiUppercase(held) === foldAsciiUppercase(wanted)
+}
+
+/**
+ * The `=` of a leaf on `key` of block `b`: {@link sameText} for a text, unless
+ * the key lives in a column of the block, which holds a state, a priority or a
+ * day.
+ */
+export function sameValueOf(
+  b: Record<string, unknown> | undefined,
+  key: string,
+  value: Record<string, unknown> | undefined,
+): (held: string | number, wanted: string | number) => boolean {
+  if (b === undefined || value?.['type'] !== 'Text' || columnBackedValue(b, key) !== undefined) {
+    return sameProperty
+  }
+  return (held, wanted) => sameText(ownerSpaceOf(b), key, held, wanted)
 }
 
 /** Ordered comparison for `Lt`/`Gt`/`Lte`/`Gte` — numeric for a `value_num`
@@ -1560,15 +1594,16 @@ function heldValues(
   return [...(stored == null ? [] : [stored]), ...listCandidates(prop, vc.col === 'value_num')]
 }
 
-/** `Eq` (EXISTS col = ?): the value column is present AND equals the comparand, or a list
- * item does. */
+/** `Eq` (EXISTS col = ?): the value column is present AND equals the comparand by `same`
+ * ({@link sameValueOf}), or a list item does. */
 export function propertyEqMatches(
   prop: StoredProp,
   value: Record<string, unknown> | undefined,
+  same: (held: string | number, wanted: string | number) => boolean,
 ): boolean {
   const vc = propertyValueColumn(value)
   if (!prop || !vc) return false
-  return heldValues(prop, vc).some((held) => sameProperty(held, vc.wanted))
+  return heldValues(prop, vc).some((held) => same(held, vc.wanted))
 }
 
 /**
@@ -1579,9 +1614,10 @@ export function propertyEqMatches(
 function propertyEqOrDayAsText(
   prop: StoredProp,
   value: Record<string, unknown> | undefined,
+  same: (held: string | number, wanted: string | number) => boolean,
 ): boolean {
   if (value?.['type'] === 'Date' && prop?.['value_text'] === value['value']) return true
-  return propertyEqMatches(prop, value)
+  return propertyEqMatches(prop, value, same)
 }
 
 /** `Lt`/`Gt`/`Lte`/`Gte`: ordered compare, value column guarded `IS NOT NULL`, or of a
@@ -1694,12 +1730,12 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
       return prop == null
     }
     case 'Eq': {
-      return propertyEqOrDayAsText(prop, value)
+      return propertyEqOrDayAsText(prop, value, sameValueOf(block, key, value))
     }
     case 'Ne': {
       // NOT EXISTS — true when the key is absent OR present-but-different, a
       // list holding no equal item included.
-      return !propertyEqOrDayAsText(prop, value)
+      return !propertyEqOrDayAsText(prop, value, sameValueOf(block, key, value))
     }
     case 'Lt':
     case 'Gt':

@@ -9,7 +9,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { propertyCompareMatches, propertyEqMatches } from '@/lib/tauri-mock/handlers/shared'
+import {
+  propertyCompareMatches,
+  propertyEqMatches,
+  sameValueOf,
+} from '@/lib/tauri-mock/handlers/shared'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 
 const SPACE = SEED_IDS.SPACE_PERSONAL
@@ -200,12 +204,15 @@ describe('a day-only operand on a datetime value is the local day', () => {
   const held = { value_date: '2026-11-13T23:30Z' }
   const day = (value: string) => ({ type: 'Date', value })
 
+  const equals = (value: ReturnType<typeof day>) =>
+    propertyEqMatches(held, value, sameValueOf(undefined, 'when', value))
+
   it('matches the day it falls on locally, and orders against its bounds', () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
     // A worker thread ignores `process.env.TZ` (the Stryker runner's `threads` pool).
     if (new Date(Date.UTC(2026, 10, 13, 23, 30)).getDate() !== 14) return
-    expect(propertyEqMatches(held, day('2026-11-14'))).toBe(true)
-    expect(propertyEqMatches(held, day('2026-11-13'))).toBe(false)
+    expect(equals(day('2026-11-14'))).toBe(true)
+    expect(equals(day('2026-11-13'))).toBe(false)
     expect(propertyCompareMatches(held, 'Gte', day('2026-11-14'))).toBe(true)
     expect(propertyCompareMatches(held, 'Gt', day('2026-11-14'))).toBe(false)
     expect(propertyCompareMatches(held, 'Gt', day('2026-11-13'))).toBe(true)
@@ -215,7 +222,7 @@ describe('a day-only operand on a datetime value is the local day', () => {
   })
 
   it('compares a datetime operand as the instant it is', () => {
-    expect(propertyEqMatches(held, day('2026-11-13T23:30Z'))).toBe(true)
+    expect(equals(day('2026-11-13T23:30Z'))).toBe(true)
     expect(propertyCompareMatches(held, 'Lt', day('2026-11-13T23:31Z'))).toBe(true)
   })
 })
