@@ -70,6 +70,12 @@ export function pageTitleOf(token: FilterToken): string | null {
   return name === null || CHIP_ID.test(name) ? null : name
 }
 
+/** The id of the chip a token names a page by, or `null`. */
+export function chipPageId(token: FilterToken): string | null {
+  const name = pageNameOf(token)
+  return name !== null && CHIP_ID.test(name) ? name : null
+}
+
 /** The page a token names, as its title or a chip's id. */
 export function pageNameOf(token: FilterToken): string | null {
   if (token.kind === 'linksTo' || token.kind === 'linkedFrom') return token.value
