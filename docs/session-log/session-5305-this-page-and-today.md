@@ -1,4 +1,4 @@
-# Session 5294 — this-page and today in a query
+# Session 5305 — this-page and today in a query
 
 Step 6 of #7858. `this-page` stands where a filter takes a `[[page]]`, and `today` where a property's filter takes a date, so one template's query block works on every page it is put on. `due:today` and the like were there already.
 
