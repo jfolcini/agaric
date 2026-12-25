@@ -270,7 +270,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       // The change's own writes. Until its save answers, the text given back still
       // equals the text last saved, so a flush saves nothing, and `/code` clears the
       // style once more after its save.
-      const writes = rootParentId === null ? [] : undoHolds(rootParentId)
+      const writes = undoHolds(rootParentId)
       void holdUndoWhile(rootParentId, async () => {
         try {
           await Promise.all(writes)
