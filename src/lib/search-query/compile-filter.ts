@@ -12,6 +12,7 @@ import type {
   FilterPrimitive,
   PropertyPredicate,
   PropertyValue,
+  Relation,
 } from '@/lib/bindings'
 import { prepareGlobs } from '@/lib/search-query/glob-validate'
 import { pageRef, readOrdered, readRange } from '@/lib/search-query/property-value'
@@ -21,7 +22,6 @@ import type {
   FilterNode,
   FilterToken,
   PropOp,
-  RelationWord,
   SearchQueryAST,
 } from '@/lib/search-query/types'
 
@@ -36,10 +36,26 @@ export type Matchers = ReadonlyMap<FilterToken, FilterExpr>
 const NO_MATCHERS: Matchers = new Map()
 
 /** The leaf of `by` over `matcher`. */
-export function relatedLeaf(by: RelationWord, matcher: FilterExpr): FilterPrimitive {
-  return by === 'parent'
-    ? { type: 'HasParentMatching', matcher }
-    : { type: 'Related', by: { type: 'Page' }, matcher }
+function relatedLeaf(by: string, matcher: FilterExpr): FilterPrimitive {
+  if (by === 'parent') return { type: 'HasParentMatching', matcher }
+  return { type: 'Related', by: relationOf(by), matcher }
+}
+
+function relationOf(by: string): Relation {
+  switch (by) {
+    case 'on-page': {
+      return { type: 'Page' }
+    }
+    case 'links-to': {
+      return { type: 'LinksTo' }
+    }
+    case 'linked-from': {
+      return { type: 'LinkedFrom' }
+    }
+    default: {
+      return { type: 'Property', key: by.slice('prop:'.length) }
+    }
+  }
 }
 
 /** A block chip's id (`[[ULID]]`), which names a page as its title does. */

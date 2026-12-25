@@ -292,9 +292,22 @@ function relatedSummary(
   leafSummary: (leaf: FilterPrimitive) => string,
 ): string {
   const matcher = matcherSummary(filter.matcher, t, leafSummary)
-  return filter.type === 'Related'
-    ? t('pageBrowser.filter.summaryOnPage', { matcher })
-    : t('pageBrowser.filter.summaryHasParentMatching', { matcher })
+  if (filter.type === 'HasParentMatching')
+    return t('pageBrowser.filter.summaryHasParentMatching', { matcher })
+  switch (filter.by.type) {
+    case 'Page': {
+      return t('pageBrowser.filter.summaryOnPage', { matcher })
+    }
+    case 'LinksTo': {
+      return t('pageBrowser.filter.summaryLinksToMatching', { matcher })
+    }
+    case 'LinkedFrom': {
+      return t('pageBrowser.filter.summaryLinkedFromMatching', { matcher })
+    }
+    case 'Property': {
+      return t('pageBrowser.filter.summaryPropertyMatching', { key: filter.by.key, matcher })
+    }
+  }
 }
 
 export function pageFilterSummary(

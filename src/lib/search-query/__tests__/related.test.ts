@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { FilterExpr } from '@/lib/bindings'
+import type { FilterExpr, Relation } from '@/lib/bindings'
 import { compileQueryText, compileQueryTextWithTags, filterToQueryText } from '@/lib/query-text'
 import { parse, parseQuery, serialize } from '@/lib/search-query'
 
@@ -20,6 +20,7 @@ const state = (value: string) =>
   leaf({ type: 'State', values: [value], is_null: false, exclude: false })
 const client = leaf({ type: 'Tag', tag: TAG })
 const onPage = (matcher: FilterExpr) => leaf({ type: 'Related', by: { type: 'Page' }, matcher })
+const related = (by: Relation, matcher: FilterExpr) => leaf({ type: 'Related', by, matcher })
 const parent = (matcher: FilterExpr) => leaf({ type: 'HasParentMatching', matcher })
 
 const filterOf = (text: string): FilterExpr => {
@@ -36,6 +37,18 @@ describe('a filter on another block, typed', () => {
   it.each<[string, FilterExpr]>([
     ['on-page:(tag:#client)', and(onPage(and(client)))],
     ['parent:(state:TODO)', and(parent(and(state('TODO'))))],
+    ['links-to:(tag:#client)', and(related({ type: 'LinksTo' }, and(client)))],
+    ['linked-from:(tag:#client)', and(related({ type: 'LinkedFrom' }, and(client)))],
+    ['prop:author:(tag:#client)', and(related({ type: 'Property', key: 'author' }, and(client)))],
+    [
+      'prop:author:(links-to:(tag:#client))',
+      and(
+        related(
+          { type: 'Property', key: 'author' },
+          and(related({ type: 'LinksTo' }, and(client))),
+        ),
+      ),
+    ],
     ['state:TODO on-page:(tag:#client)', and(state('TODO'), onPage(and(client)))],
     ['on-page:(tag:#client OR state:DONE)', and(onPage(or(client, state('DONE'))))],
     [
@@ -77,6 +90,9 @@ describe('a filter on another block, typed', () => {
     ['on-page:()', 'on-page:()', 1],
     ['on-page:(cats)', 'on-page:(cats)', 1],
     ['on-page:', 'on-page:', 1],
+    ['links-to:(state:TODO', 'links-to:(state:TODO', 1],
+    ['prop:author:()', 'prop:author:()', 1],
+    ['state:TODO prop:author:(stat:x)', 'stat:x', 25],
     ['on-page:work', 'on-page:work', 1],
     ['on-page:(state:TODO', 'on-page:(state:TODO', 1],
     ['on-page:(state:TODO)x', 'on-page:(state:TODO)x', 1],
@@ -124,6 +140,9 @@ describe('a filter on another block, typed', () => {
 describe('the builder saves it as text', () => {
   it.each([
     [and(onPage(client)), `on-page:(#[${TAG}])`],
+    [and(related({ type: 'LinksTo' }, client)), `links-to:(#[${TAG}])`],
+    [and(related({ type: 'LinkedFrom' }, client)), `linked-from:(#[${TAG}])`],
+    [and(related({ type: 'Property', key: 'author' }, client)), `prop:author:(#[${TAG}])`],
     [and(parent(and(state('TODO'), client))), `parent:(state:TODO #[${TAG}])`],
     [
       and(state('TODO'), { type: 'Not', child: onPage(or(client, state('DONE'))) }),
@@ -131,6 +150,11 @@ describe('the builder saves it as text', () => {
     ],
   ] as Array<[FilterExpr, string]>)('%j', (filter, text) => {
     expect(filterToQueryText(filter)).toBe(text)
+  })
+
+  it('but not for a property whose name the text cannot hold', () => {
+    const by: Relation = { type: 'Property', key: 'my author' }
+    expect(filterToQueryText(and(related(by, client)))).toBeNull()
   })
 
   it('but not over a filter with no text of its own', () => {

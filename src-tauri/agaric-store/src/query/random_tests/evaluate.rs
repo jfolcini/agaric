@@ -146,8 +146,37 @@ impl Vault {
 
     /// The rows `by` leads to from `slot`.
     fn related(&self, slot: usize, by: &Relation) -> Vec<usize> {
+        let row = &self.rows[&slot];
+        let pages = |slots: &[usize]| -> Vec<usize> {
+            slots
+                .iter()
+                .copied()
+                .filter(|s| kind(*s) == Kind::Page)
+                .collect()
+        };
         match by {
             Relation::Page => self.page_of(slot).into_iter().collect(),
+            Relation::LinksTo if row.is_query => Vec::new(),
+            Relation::LinksTo => pages(&row.links),
+            Relation::LinkedFrom => self
+                .rows
+                .iter()
+                .filter(|(_, r)| !r.trashed && !r.is_query && r.links.contains(&slot))
+                .filter_map(|(other, _)| self.page_of(*other))
+                .collect(),
+            Relation::Property { key } => match row.props.get(key) {
+                Some(Value::Ref(held)) => pages(&[*held]),
+                Some(Value::List(items)) => pages(
+                    &items
+                        .iter()
+                        .filter_map(|item| match item {
+                            Item::Text(text) => self.slot_of(text),
+                            Item::Num(_) => None,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                _ => Vec::new(),
+            },
         }
     }
 

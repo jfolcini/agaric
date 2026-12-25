@@ -491,7 +491,16 @@ fn primitive() -> impl Strategy<Value = FilterPrimitive> {
 }
 
 fn relation() -> impl Strategy<Value = Relation> {
-    Just(Relation::Page)
+    prop_oneof![
+        Just(Relation::Page),
+        Just(Relation::LinksTo),
+        Just(Relation::LinkedFrom),
+        prop::sample::select(vec!["author", "people", "note", "names", "nobody"]).prop_map(|key| {
+            Relation::Property {
+                key: key.to_owned(),
+            }
+        }),
+    ]
 }
 
 /// A tree of up to four levels over every primitive.

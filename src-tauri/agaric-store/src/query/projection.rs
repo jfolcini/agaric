@@ -234,14 +234,34 @@ fn compile_related_at(
     if inner.is_unsupported() {
         return WhereClause::unsupported();
     }
-    let matching = format!("{row}.deleted_at IS NULL AND ({})", inner.sql);
+    let pages = format!(
+        "(SELECT {row}.id FROM blocks {row} \
+         WHERE {row}.block_type = 'page' AND {row}.deleted_at IS NULL AND ({}))",
+        inner.sql
+    );
+    let mut binds = inner.binds;
     let sql = match by {
-        Relation::Page => format!(
-            "{outer}.page_id IN (SELECT {row}.id FROM blocks {row} \
-             WHERE {row}.block_type = 'page' AND {matching})"
+        Relation::Page => format!("{outer}.page_id IN {pages}"),
+        Relation::LinksTo => format!(
+            "{outer}.id IN (SELECT l.source_id FROM block_links l WHERE l.target_id IN {pages}) \
+             AND {outer}.content NOT GLOB '{{{{query *}}}}'"
         ),
+        Relation::LinkedFrom => format!(
+            "{outer}.id IN (SELECT l.target_id FROM blocks src \
+               JOIN block_links l ON l.source_id = src.id \
+             WHERE src.page_id IN {pages} AND src.deleted_at IS NULL \
+               AND src.content NOT GLOB '{{{{query *}}}}')"
+        ),
+        Relation::Property { key } => {
+            binds.insert(0, Bind::Text(key.clone()));
+            format!(
+                "{outer}.id IN (SELECT bp.block_id FROM block_properties bp \
+                   LEFT JOIN json_each(bp.value_list) li \
+                 WHERE bp.key = ? AND COALESCE(bp.value_ref, li.value) IN {pages})"
+            )
+        }
     };
-    WhereClause::new(sql, inner.binds)
+    WhereClause::new(sql, binds)
 }
 
 /// Compile a [`FilterExpr`] so every leaf references `alias.` directly.

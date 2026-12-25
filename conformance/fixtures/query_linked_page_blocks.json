@@ -1,0 +1,407 @@
+{
+  "name": "query_linked_page_blocks",
+  "description": "Filters on a page the block is tied to by a link or a property, as the text of a query block compiles them (`query-text-conformance.test.ts` pins text to request). S1 has the `city`; S5 is a query block naming it, which is no link to it; the trashed page S8 has the city too and finds no block.",
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Acme",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Umbrella",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "wrote",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "ask",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "query",
+        "id": "S5",
+        "parent_id": "S2",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "invoice",
+        "id": "S6",
+        "parent_id": "S2",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "meeting",
+        "id": "S7",
+        "parent_id": "S2",
+        "position": 4
+      },
+      {
+        "block_type": "page",
+        "content": "Gone",
+        "id": "S8",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "old",
+        "id": "S9",
+        "parent_id": "S2",
+        "position": 5
+      }
+    ],
+    "properties": [],
+    "tags": []
+  },
+  "ops": [
+    {
+      "via": "command",
+      "command": "create_property_def",
+      "name": "declare_city",
+      "args": {
+        "key": "city",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      }
+    },
+    {
+      "via": "command",
+      "command": "create_property_def",
+      "name": "declare_client",
+      "args": {
+        "key": "client",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      }
+    },
+    {
+      "via": "command",
+      "command": "create_property_def",
+      "name": "declare_people",
+      "args": {
+        "key": "people",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      }
+    },
+    {
+      "command": "set_property",
+      "args": {
+        "blockId": "S1",
+        "key": "city",
+        "value": {
+          "value_text": "Porto"
+        }
+      }
+    },
+    {
+      "command": "set_property",
+      "args": {
+        "blockId": "S8",
+        "key": "city",
+        "value": {
+          "value_text": "Porto"
+        }
+      }
+    },
+    {
+      "command": "set_property",
+      "args": {
+        "blockId": "S6",
+        "key": "client",
+        "value": {
+          "value_ref": "000000000000000000000000S1"
+        }
+      }
+    },
+    {
+      "command": "set_property",
+      "args": {
+        "blockId": "S7",
+        "key": "people",
+        "value": {
+          "value_list": ["000000000000000000000000S2", "000000000000000000000000S1"]
+        }
+      }
+    },
+    {
+      "command": "edit_block",
+      "args": {
+        "blockId": "S3",
+        "toText": "wrote to [[000000000000000000000000S1]]"
+      }
+    },
+    {
+      "command": "edit_block",
+      "args": {
+        "blockId": "S4",
+        "toText": "ask [[000000000000000000000000S2]]"
+      }
+    },
+    {
+      "command": "edit_block",
+      "args": {
+        "blockId": "S5",
+        "toText": "{{query links-to:[[000000000000000000000000S1]]}}"
+      }
+    },
+    {
+      "command": "edit_block",
+      "args": {
+        "blockId": "S9",
+        "toText": "the old [[000000000000000000000000S8]]"
+      }
+    },
+    {
+      "command": "delete_block",
+      "args": {
+        "blockId": "S8"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "name": "links_to",
+      "comment": "`links-to:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "LinksTo"
+                  },
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "HasProperty",
+                          "key": "city",
+                          "predicate": {
+                            "type": "Eq",
+                            "value": {
+                              "type": "Text",
+                              "value": "Porto"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "links_to_not",
+      "comment": "`NOT links-to:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "Not",
+            "child": {
+              "type": "Leaf",
+              "primitive": {
+                "type": "Related",
+                "by": {
+                  "type": "LinksTo"
+                },
+                "matcher": {
+                  "type": "And",
+                  "children": [
+                    {
+                      "type": "Leaf",
+                      "primitive": {
+                        "type": "HasProperty",
+                        "key": "city",
+                        "predicate": {
+                          "type": "Eq",
+                          "value": {
+                            "type": "Text",
+                            "value": "Porto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "linked_from",
+      "comment": "`linked-from:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "LinkedFrom"
+                  },
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "HasProperty",
+                          "key": "city",
+                          "predicate": {
+                            "type": "Eq",
+                            "value": {
+                              "type": "Text",
+                              "value": "Porto"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "property",
+      "comment": "`prop:client:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "Property",
+                    "key": "client"
+                  },
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "HasProperty",
+                          "key": "city",
+                          "predicate": {
+                            "type": "Eq",
+                            "value": {
+                              "type": "Text",
+                              "value": "Porto"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    },
+    {
+      "name": "property_list",
+      "comment": "`prop:people:(prop:city=Porto)` in a query block.",
+      "command": "run_advanced_query",
+      "args": {
+        "request": {
+          "filter": {
+            "type": "And",
+            "children": [
+              {
+                "type": "Leaf",
+                "primitive": {
+                  "type": "Related",
+                  "by": {
+                    "type": "Property",
+                    "key": "people"
+                  },
+                  "matcher": {
+                    "type": "And",
+                    "children": [
+                      {
+                        "type": "Leaf",
+                        "primitive": {
+                          "type": "HasProperty",
+                          "key": "city",
+                          "predicate": {
+                            "type": "Eq",
+                            "value": {
+                              "type": "Text",
+                              "value": "Porto"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      }
+    }
+  ]
+}

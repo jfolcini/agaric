@@ -698,6 +698,15 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetOnPage': 'Auf einer Seite, die …',
   'pageBrowser.filter.facetOnPageDesc':
     'Blöcke auf einer Seite, die einen Filter erfüllt: alle Aufgaben auf Seiten mit dem Tag client.',
+  'pageBrowser.filter.facetLinksToMatching': 'Verlinkt auf eine Seite, die …',
+  'pageBrowser.filter.facetLinksToMatchingDesc':
+    'Blöcke mit einem Link auf eine Seite, die einen Filter erfüllt.',
+  'pageBrowser.filter.facetLinkedFromMatching': 'Verlinkt von einer Seite, die …',
+  'pageBrowser.filter.facetLinkedFromMatchingDesc':
+    'Blöcke, auf die eine Seite verlinkt, die einen Filter erfüllt.',
+  'pageBrowser.filter.facetPropertyMatching': 'Eigenschaft ist eine Seite, die …',
+  'pageBrowser.filter.facetPropertyMatchingDesc':
+    'Blöcke, deren Eigenschaft eine Seite enthält, die einen Filter erfüllt: alle Bücher, deren Autor aus Frankreich kommt.',
   'pageBrowser.filter.facetHasParentMatching': 'Übergeordneter Block passt',
   'pageBrowser.filter.facetHasParentMatchingDesc':
     'Blöcke, deren übergeordneter Block einen verschachtelten Filter erfüllt.',
@@ -707,6 +716,9 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.matcherEmpty': 'Füge mindestens eine Bedingung hinzu.',
   'pageBrowser.filter.summaryLinksTo': 'verlinkt auf {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'verlinkt von {{source}}',
+  'pageBrowser.filter.summaryLinksToMatching': 'verlinkt auf eine Seite mit: {{matcher}}',
+  'pageBrowser.filter.summaryLinkedFromMatching': 'verlinkt von einer Seite mit: {{matcher}}',
+  'pageBrowser.filter.summaryPropertyMatching': '{{key}} ist eine Seite mit: {{matcher}}',
   'pageBrowser.filter.summaryHasParentMatching': 'übergeordneter Block: {{matcher}}',
   'pageBrowser.filter.summaryOnPage': 'auf einer Seite mit: {{matcher}}',
   'pageBrowser.filter.stateValuesLabel': 'Status',

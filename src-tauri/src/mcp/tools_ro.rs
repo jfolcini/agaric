@@ -1335,8 +1335,11 @@ fn tool_desc_query() -> ToolDescription {
                                     LinksTo {target}, LinkedFrom {source} (a page: links held \
                                     by any block on it), ChildOf {parent}, \
                                     HasParentMatching {matcher: <where>}, \
-                                    Related {by: {type: Page}, matcher: <where>} (the page \
-                                    the block is on), PathGlob {pattern, \
+                                    Related {by, matcher: <where>} (a page the block is tied \
+                                    to passes; by: {type: Page} the page it is on, {type: \
+                                    LinksTo} one it links to, {type: LinkedFrom} one that \
+                                    links to it, {type: Property, key} one its property \
+                                    holds), PathGlob {pattern, \
                                     exclude} (blocks on a page whose title matches the glob in \
                                     any case; one with no wildcard matches anywhere in it). \
                                     Property predicate: Exists, \

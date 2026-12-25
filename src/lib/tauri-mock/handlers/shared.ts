@@ -1235,10 +1235,29 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
 
 /** The rows `by` leads to from `r`. */
 function relatedRows(r: PageMetaRow, by: Relation): Array<Record<string, unknown>> {
+  const pages = [...blocks.values()].filter((b) => b['block_type'] === 'page')
   switch (by.type) {
     case 'Page': {
       const page = blocks.get(r.pageId ?? '')
       return page ? [page] : []
+    }
+    case 'LinksTo': {
+      const row = blocks.get(r.id)
+      if (!row || isQueryBlock(row['content'])) return []
+      return pages.filter((page) => linksTo(row, page['id'] as string))
+    }
+    case 'LinkedFrom': {
+      const from = new Set(
+        [...blocks.values()]
+          .filter((b) => b['deleted_at'] == null && !isQueryBlock(b['content']) && linksTo(b, r.id))
+          .map((b) => b['page_id']),
+      )
+      return pages.filter((page) => from.has(page['id']))
+    }
+    case 'Property': {
+      const held = properties.get(r.id)?.get(by.key)
+      const ids = new Set<unknown>([held?.['value_ref'], ...listCandidates(held ?? null, false)])
+      return pages.filter((page) => ids.has(page['id']))
     }
   }
 }
