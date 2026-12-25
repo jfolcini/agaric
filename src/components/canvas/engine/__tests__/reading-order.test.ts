@@ -3,7 +3,7 @@
  * order the cards come in; and the card Tab or Shift+Tab selects from what is selected.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { type PlacedCard, readingOrder, tabStop } from '@/components/canvas/engine/reading-order'
@@ -39,14 +39,14 @@ describe('readingOrder', () => {
     expect(readingOrder([at('P', 100, 10), at('Q', 50, 0)])).toEqual(['Q', 'P'])
   })
 
-  it('is a permutation of the cards, the same however they are shuffled', () => {
+  it('is a permutation of the cards, the same however they are shuffled', async () => {
     const card = fc.record({
       x: fc.integer({ min: -2000, max: 2000 }),
       y: fc.integer({ min: -2000, max: 2000 }),
       w: fc.integer({ min: 40, max: 600 }),
       h: fc.integer({ min: 40, max: 600 }),
     })
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(card, { maxLength: 30 }).chain((rects) => {
           const cards = rects.map((r, i) => ({ ...r, id: `card-${i}` }))

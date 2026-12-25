@@ -8,7 +8,7 @@
 import type { Editor } from '@tiptap/core'
 import { Fragment, type Node as PMNode, type Schema } from '@tiptap/pm/model'
 import { type EditorState, TextSelection, type Transaction } from '@tiptap/pm/state'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { docShowsListMarker } from '@/editor/extensions/list-marker-decoration'
@@ -307,8 +307,8 @@ function laidOut(lists: PageLists, doc: PMNode) {
 }
 
 describe('layout', () => {
-  it('holds what a full walk of the document holds, change after random change', () => {
-    fc.assert(
+  it('holds what a full walk of the document holds, change after random change', async () => {
+    await fc.assert(
       fc.property(
         fc.array(row, { minLength: 1, maxLength: 8 }),
         fc.array(fc.array(change, { minLength: 1, maxLength: 3 }), { maxLength: 12 }),
@@ -360,9 +360,9 @@ function leftByFullWalk(before: PMNode, doc: PMNode, styled: ReadonlySet<string>
 }
 
 describe('a list block leaving its list', () => {
-  it('is found as a full walk of the document finds it, change after random change', () => {
+  it('is found as a full walk of the document finds it, change after random change', async () => {
     let left = 0
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(row, { minLength: 1, maxLength: 8 }),
         fc.array(fc.array(change, { minLength: 1, maxLength: 3 }), { maxLength: 12 }),

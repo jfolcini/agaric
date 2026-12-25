@@ -6,7 +6,7 @@
  * isDateFormattedPage (date-utils.ts).
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { formatCompactDate, formatDate, isDateFormattedPage } from '@/lib/date-utils'
@@ -43,8 +43,8 @@ const arbSafeDate: fc.Arbitrary<Date> = fc
 // -- Properties: parseDate safety ---------------------------------------------
 
 describe('property: parseDate safety', () => {
-  it('parseDate never throws for arbitrary string input', () => {
-    fc.assert(
+  it('parseDate never throws for arbitrary string input', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 0, maxLength: 200 }), (s) => {
         // Should not throw — returns string | null
         const result = parseDate(s)
@@ -54,8 +54,8 @@ describe('property: parseDate safety', () => {
     )
   })
 
-  it('parseDate never throws for unicode and special characters', () => {
-    fc.assert(
+  it('parseDate never throws for unicode and special characters', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme-composite', minLength: 0, maxLength: 100 }), (s) => {
         const result = parseDate(s)
         expect(result === null || typeof result === 'string').toBe(true)
@@ -64,7 +64,7 @@ describe('property: parseDate safety', () => {
     )
   })
 
-  it('parseDate result is always null or a valid YYYY-MM-DD string', () => {
+  it('parseDate result is always null or a valid YYYY-MM-DD string', async () => {
     // This property was conditionally vacuous — every assertion lives
     // behind `if (result !== null)`, so an always-null regression would pass
     // green. Track via a closure that the non-null branch actually fired and
@@ -84,7 +84,7 @@ describe('property: parseDate safety', () => {
     }
 
     let nonNullCount = 0
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.oneof(fc.constantFrom(...PARSEABLE_SEEDS), fc.string({ minLength: 0, maxLength: 200 })),
         (s) => {
@@ -112,8 +112,8 @@ describe('property: parseDate safety', () => {
 // -- Properties: round-trip stability -----------------------------------------
 
 describe('property: date round-trip stability', () => {
-  it('parseDate(formatDate(d)) preserves year/month/day for valid dates', () => {
-    fc.assert(
+  it('parseDate(formatDate(d)) preserves year/month/day for valid dates', async () => {
+    await fc.assert(
       fc.property(arbSafeDate, (d) => {
         const formatted = formatDate(d)
         const parsed = parseDate(formatted)
@@ -129,8 +129,8 @@ describe('property: date round-trip stability', () => {
     )
   })
 
-  it('parseDate is idempotent: parseDate(parseDate(s) ?? "") stabilizes', () => {
-    fc.assert(
+  it('parseDate is idempotent: parseDate(parseDate(s) ?? "") stabilizes', async () => {
+    await fc.assert(
       fc.property(arbDateString, (s) => {
         const first = parseDate(s)
         if (first !== null) {
@@ -146,8 +146,8 @@ describe('property: date round-trip stability', () => {
 // -- Properties: formatDate ---------------------------------------------------
 
 describe('property: formatDate', () => {
-  it('always produces a string matching YYYY-MM-DD pattern', () => {
-    fc.assert(
+  it('always produces a string matching YYYY-MM-DD pattern', async () => {
+    await fc.assert(
       fc.property(arbSafeDate, (d) => {
         const result = formatDate(d)
         expect(result).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -156,8 +156,8 @@ describe('property: formatDate', () => {
     )
   })
 
-  it('formatDate output length is always 10 characters', () => {
-    fc.assert(
+  it('formatDate output length is always 10 characters', async () => {
+    await fc.assert(
       fc.property(arbSafeDate, (d) => {
         expect(formatDate(d)).toHaveLength(10)
       }),
@@ -169,8 +169,8 @@ describe('property: formatDate', () => {
 // -- Properties: formatCompactDate --------------------------------------------
 
 describe('property: formatCompactDate safety', () => {
-  it('never throws for arbitrary string input', () => {
-    fc.assert(
+  it('never throws for arbitrary string input', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 0, maxLength: 200 }), (s) => {
         const result = formatCompactDate(s)
         expect(typeof result).toBe('string')
@@ -179,8 +179,8 @@ describe('property: formatCompactDate safety', () => {
     )
   })
 
-  it('returns the original string when format is not YYYY-MM-DD', () => {
-    fc.assert(
+  it('returns the original string when format is not YYYY-MM-DD', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 0, maxLength: 50 }).filter((s) => !/^\d+-\d+-\d+$/.test(s)),
         (s) => {
@@ -191,8 +191,8 @@ describe('property: formatCompactDate safety', () => {
     )
   })
 
-  it('returns a non-empty string for valid YYYY-MM-DD inputs', () => {
-    fc.assert(
+  it('returns a non-empty string for valid YYYY-MM-DD inputs', async () => {
+    await fc.assert(
       fc.property(arbDateString, (s) => {
         const result = formatCompactDate(s)
         expect(result.length).toBeGreaterThan(0)
@@ -205,8 +205,8 @@ describe('property: formatCompactDate safety', () => {
 // -- Properties: isDateFormattedPage ------------------------------------------
 
 describe('property: isDateFormattedPage', () => {
-  it('returns true for all valid YYYY-MM-DD strings', () => {
-    fc.assert(
+  it('returns true for all valid YYYY-MM-DD strings', async () => {
+    await fc.assert(
       fc.property(arbDateString, (s) => {
         expect(isDateFormattedPage(s)).toBe(true)
       }),
@@ -214,8 +214,8 @@ describe('property: isDateFormattedPage', () => {
     )
   })
 
-  it('returns false for strings that do not match YYYY-MM-DD pattern', () => {
-    fc.assert(
+  it('returns false for strings that do not match YYYY-MM-DD pattern', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 0, maxLength: 50 }).filter((s) => !/^\d{4}-\d{2}-\d{2}$/.test(s)),
         (s) => {
@@ -226,8 +226,8 @@ describe('property: isDateFormattedPage', () => {
     )
   })
 
-  it('never throws for arbitrary input', () => {
-    fc.assert(
+  it('never throws for arbitrary input', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 0, maxLength: 200 }), (s) => {
         const result = isDateFormattedPage(s)
         expect(typeof result).toBe('boolean')

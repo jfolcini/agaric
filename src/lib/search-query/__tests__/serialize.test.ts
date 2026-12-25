@@ -4,7 +4,7 @@
  * first word equal to the whole glued text.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { parse } from '@/lib/search-query/classify'
@@ -111,8 +111,8 @@ describe('serialize round-trip', () => {
     return true
   }
 
-  it('idempotency: parse(serialize(parse(s))) === parse(s)', () => {
-    fc.assert(
+  it('idempotency: parse(serialize(parse(s))) === parse(s)', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.constantFrom(
@@ -176,8 +176,8 @@ describe('serialize round-trip', () => {
     .array(orPiece, { minLength: 1, maxLength: 9 })
     .map((pieces) => [...pieces, 'OR'].join(' '))
 
-  it('idempotency over the OR grammar', () => {
-    fc.assert(fc.property(orQuery, roundTrips), { numRuns: 2000 })
+  it('idempotency over the OR grammar', async () => {
+    await fc.assert(fc.property(orQuery, roundTrips), { numRuns: 2000 })
   })
 
   it.each([

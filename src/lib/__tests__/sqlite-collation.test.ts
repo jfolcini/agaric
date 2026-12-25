@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { compareUtf8Bytes } from '../sqlite-collation'
@@ -20,9 +20,9 @@ function memcmpUtf8(a: string, b: string): number {
 const UNITS = ['a', 'Z', 'é', '', '�', '\uD800', '\uDC00', '\u{1F600}', '\u{10FFFF}']
 
 describe('compareUtf8Bytes', () => {
-  it('agrees in sign with a memcmp of the UTF-8 encodings', () => {
+  it('agrees in sign with a memcmp of the UTF-8 encodings', async () => {
     const text = fc.array(fc.constantFrom(...UNITS), { maxLength: 4 }).map((u) => u.join(''))
-    fc.assert(
+    await fc.assert(
       fc.property(text, text, (a, b) => {
         expect(Math.sign(compareUtf8Bytes(a, b))).toBe(Math.sign(memcmpUtf8(a, b)))
       }),

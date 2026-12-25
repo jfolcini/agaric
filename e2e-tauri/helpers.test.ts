@@ -1,7 +1,7 @@
 // VITEST tests for the pure parts of `helpers.ts`; `wdio.conf.ts` runs only
 // `*.e2e.ts`. See `visibility-probe.test.ts` for why they live here.
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { dataDirFromEnviron, distinctKeyChunks } from './helpers'
@@ -19,8 +19,8 @@ describe('distinctKeyChunks', () => {
     expect(distinctKeyChunks('')).toEqual([])
   })
 
-  it('types every character once, with no character twice in one call', () => {
-    fc.assert(
+  it('types every character once, with no character twice in one call', async () => {
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         const chunks = distinctKeyChunks(text)
         expect(chunks.join('')).toBe(text)

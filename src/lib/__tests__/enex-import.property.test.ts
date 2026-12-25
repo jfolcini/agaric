@@ -9,7 +9,7 @@
  * count, titles, and tags.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import { parseEnex } from '@/lib/enex-import'
@@ -29,8 +29,8 @@ function buildEnex(notes: { title: string; tags: string[] }[]): string {
 }
 
 describe('parseEnex (property)', () => {
-  it('on arbitrary input returns an array or throws a clean Error — never hangs or returns a non-array', () => {
-    fc.assert(
+  it('on arbitrary input returns an array or throws a clean Error — never hangs or returns a non-array', async () => {
+    await fc.assert(
       fc.property(fc.string(), (xml) => {
         try {
           const result = parseEnex(xml, 'Notes.enex')
@@ -44,7 +44,7 @@ describe('parseEnex (property)', () => {
     )
   })
 
-  it('round-trips note count, titles, and tags for well-formed ENEX', () => {
+  it('round-trips note count, titles, and tags for well-formed ENEX', async () => {
     // Space-free, non-empty tokens so `parseEnex`'s `.trim()` on titles/tags is
     // the identity and no title folds to the Untitled placeholder.
     const arbTitle = fc.stringMatching(/^[a-zA-Z0-9]{1,20}$/)
@@ -54,7 +54,7 @@ describe('parseEnex (property)', () => {
       tags: fc.array(arbTag, { maxLength: 4 }),
     })
 
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(arbNote, { maxLength: 6 }), (notes) => {
         const parsed = parseEnex(buildEnex(notes), 'Notes.enex')
         expect(parsed).toHaveLength(notes.length)

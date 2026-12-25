@@ -1,0 +1,11 @@
+# Session 5276 — radix-ui 1.9, fast-check 5 and eight small npm updates in one PR
+
+Three Dependabot PRs could not merge as they were: #7863 (radix-ui 1.9.1), #7869 (fast-check 5.0.1) and #7868 (eight small updates, conflicting with its siblings). This session put the same versions on one branch with the test changes they need.
+
+**radix-ui 1.9** broke 14 tests of `GraphView.test.tsx`. The app was fine. Before 1.9, `Portal`, `Presence`, `useId` and a closed `Tooltip` set state in a layout effect right after mount, and that render flushed the graph's passive effect, so the worker existed as soon as `graph-view` was in the document. 1.9 drops those renders. The tests now wait for what the effect does: the worker, the main-thread simulation, or the first fit.
+
+**fast-check 5** is not only a rename. `fc.property` is the old `asyncProperty`, so `fc.assert` always returns a promise and an assert without `await` lets its test end before the property has run. All asserts are awaited, the default import is `import * as fc`, and `asyncProperty` is `property`. No test used a removed runner parameter. The type-aware oxlint rule `typescript/no-floating-promises` reports a forgotten `await`, so nothing else guards it.
+
+The lock file holds the versions of the three Dependabot lock files and nothing more. knip's nested `strip-json-comments` is new because knip 6.56.2 pins 5.0.3.
+
+Falsified with `just falsify`: a `clampLimit` that returns its input turns the `safe-limit` fuzz property red with a counterexample; a graph that never starts its worker turns 13 of the 14 changed tests red, and the 14th covers the main-thread fallback the mutation forces; an assert without `await` fails oxlint.

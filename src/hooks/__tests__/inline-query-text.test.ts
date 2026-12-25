@@ -7,7 +7,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -350,7 +350,7 @@ describe('a block not in the search syntax sends the requests it sent before', (
       .map((words) => words.join(' '))
       .filter(isLegacyQueryText)
     await fc.assert(
-      fc.asyncProperty(text, async (s) => {
+      fc.property(text, async (s) => {
         expect(await requests(resolveInlineQuery, s)).toEqual(
           await requests(resolveInlineQueryBefore6628, s),
         )
