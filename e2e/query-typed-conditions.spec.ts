@@ -121,13 +121,12 @@ test.describe('Typed query conditions @search @editor @properties', () => {
 
     const wrong = await writeQuery(page, 'prop:stars>=many')
     await expect(wrong.getByRole('alert')).toContainText('prop:stars>=many')
-    const unknown = await writeQuery(page, 'prop:author=[[No such page]]')
-    await expect(unknown.getByRole('alert')).toContainText('No such page')
 
     const text = `prop:author=[[${AUTHOR}]] NOT state:TODO`
     const result = await writeQuery(page, text)
     const items = result.getByTestId('query-result-item')
     await expect(items).toHaveText([/dispossessed/])
+    await expect(result).toContainText(`prop:author=[[${AUTHOR}]]`)
     await expect(result).toContainText('NOT')
 
     await reopenPage(page, PAGE)

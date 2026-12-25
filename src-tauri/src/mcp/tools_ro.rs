@@ -1341,7 +1341,8 @@ fn tool_desc_query() -> ToolDescription {
                                     any case; one with no wildcard matches anywhere in it). \
                                     Property predicate: Exists, \
                                     NotExists, or Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
-                                    {value: {type: Text|Num|Date|Ref, value}}. Date predicate: \
+                                    {value: {type: Text|Num|Date|Ref, value}}, or Between \
+                                    {from, to} (both such values, both included). Date predicate: \
                                     IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, \
                                     Between {from, to}. LastEdited spec: Rolling {days}, \
                                     OlderThan {days}, Range {start, end}. Ids are ULIDs, \
