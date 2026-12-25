@@ -1333,12 +1333,11 @@ fn tool_desc_query() -> ToolDescription {
                                     {values, exclude}, DueDate {predicate}, Scheduled \
                                     {predicate}, Created {after?, before?}, LastEdited {spec}, \
                                     LinksTo {target}, LinkedFrom {source} (a page: links held \
-                                    by any block on it), ChildOf {parent}, \
-                                    HasParentMatching {matcher: <where>}, PathGlob {pattern, \
-                                    exclude} (blocks on a page whose title matches the glob in \
-                                    any case; one with no wildcard matches anywhere in it). \
-                                    Property predicate: Exists, NotExists, or \
-                                    Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
+                                    by any block on it), ChildOf {parent}, HasParentMatching \
+                                    {matcher: <where>}, PathGlob {pattern, exclude} (blocks on a \
+                                    page whose title matches the glob in any case; one with no \
+                                    wildcard matches anywhere in it). Property predicate: Exists, \
+                                    NotExists, or Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
                                     {value: {type: Text|Num|Date|Ref, value}}. Date predicate: \
                                     IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, \
                                     Between {from, to}. LastEdited spec: Rolling {days}, OlderThan \
