@@ -132,6 +132,12 @@ describe('a filter on another block, typed', () => {
     expect(filters[0]?.span).toEqual([2, 22])
   })
 
+  it('a `)` in the title of a page closes nothing', () => {
+    expect(problemsOf('on-page:(links-to:[[Smile :) twice]] state:TODO)')).toEqual([
+      expect.objectContaining({ token: 'links-to:[[Smile :) twice]]' }),
+    ])
+  })
+
   it('the search box refuses it and says where it works', () => {
     const { filters } = parse('cats on-page:(tag:#client)')
     expect(filters).toEqual([
