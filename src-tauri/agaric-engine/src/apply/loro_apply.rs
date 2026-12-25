@@ -2667,7 +2667,7 @@ async fn resolve_attachment_doc(
 /// Engine apply removes the key from the block's properties map
 /// (idempotent — engine no-ops on missing key). SQL projection runs
 /// the per-key match (reserved key → UPDATE column to NULL;
-/// non-reserved key → DELETE block_properties row). No
+/// `space` → nothing; other key → DELETE block_properties row). No
 /// tag-inheritance fanout — properties don't propagate. An
 /// unresolvable space falls back to the SQL-only path.
 pub async fn apply_delete_property_via_loro(

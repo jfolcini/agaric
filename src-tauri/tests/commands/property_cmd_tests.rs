@@ -417,21 +417,16 @@ async fn delete_property_removes_property() {
     );
 }
 
-/// #533 regression: deleting a `space` property via the COMMAND path must
-/// clear the denormalized `blocks.space_id` (parity with the replay path
-/// `project_delete_property_to_sql`). Without it the block keeps appearing
-/// in space-filtered reads and diverges from synced peers.
+/// A page or tag moves between spaces and is never without one, so the command
+/// refuses to delete `space` and logs nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn delete_property_space_clears_space_id_533() {
+async fn delete_property_rejects_the_space_key() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-
     ensure_test_space(&pool).await;
     let page = create_block_inner(&pool, DEV, &mat, "page".into(), "p".into(), None, None)
         .await
         .unwrap();
-    mat.flush_background().await.unwrap();
-
     set_property_inner(
         &pool,
         DEV,
@@ -447,33 +442,24 @@ async fn delete_property_space_clears_space_id_533() {
     )
     .await
     .unwrap();
-    mat.flush_background().await.unwrap();
 
-    let before: Option<String> = sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
-        .bind(page.id.as_str())
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(
-        before.as_deref(),
-        Some(TEST_SPACE_ID),
-        "set_property('space') must stamp space_id"
+    let refused =
+        delete_property_inner(&pool, DEV, &mat, page.id.as_str().into(), "space".into()).await;
+
+    assert!(
+        matches!(&refused, Err(AppError::Validation { message, .. }) if message.contains("'space'")),
+        "got {refused:?}"
     );
-
-    delete_property_inner(&pool, DEV, &mat, page.id.as_str().into(), "space".into())
-        .await
-        .unwrap();
-    mat.flush_background().await.unwrap();
-
-    let after: Option<String> = sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
-        .bind(page.id.as_str())
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(
-        after, None,
-        "command-path delete of 'space' must clear space_id"
-    );
+    let (space, deletes): (Option<String>, i64) = sqlx::query_as(
+        "SELECT space_id, (SELECT COUNT(*) FROM op_log WHERE op_type = 'delete_property') \
+         FROM blocks WHERE id = ?",
+    )
+    .bind(page.id.as_str())
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(space.as_deref(), Some(TEST_SPACE_ID));
+    assert_eq!(deletes, 0, "nothing is logged");
 }
 
 /// The public `delete_property` command must reject system-managed

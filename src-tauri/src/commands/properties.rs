@@ -1341,11 +1341,17 @@ pub async fn set_scheduled_date_inner(
 
 /// The keys only state transitions and recurrence write: a task's
 /// `created_at` / `completed_at` stamps and each occurrence's `repeat-seq` /
-/// `repeat-origin`. The recurrence rule itself (`repeat`, `repeat-until`,
+/// `repeat-origin`; and `space`, which a page or tag only moves between. The
+/// recurrence rule itself (`repeat`, `repeat-until`,
 /// `repeat-count`) is the user's to remove, as `/repeat remove` does. Mirrored
 /// by the tauri mock's `delete_property`.
-const SYSTEM_MANAGED_PROPERTY_KEYS: [&str; 4] =
-    ["created_at", "completed_at", "repeat-seq", "repeat-origin"];
+const SYSTEM_MANAGED_PROPERTY_KEYS: [&str; 5] = [
+    "created_at",
+    "completed_at",
+    "repeat-seq",
+    "repeat-origin",
+    agaric_store::op::SPACE_PROPERTY_KEY,
+];
 
 /// Delete a property from a block.
 ///
