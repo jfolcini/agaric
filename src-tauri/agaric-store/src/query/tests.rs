@@ -4244,3 +4244,29 @@ async fn a_group_cursor_of_the_older_shape_is_refused() {
         "got: {refused:?}"
     );
 }
+
+/// A block left live on a trashed page is on no page that passes a filter.
+#[tokio::test]
+async fn a_trashed_page_passes_no_filter() {
+    use crate::filters::Relation;
+    let (pool, _d) = test_pool().await;
+    seed_with_template_page(&pool).await;
+    let request = || {
+        req(leaf(FilterPrimitive::Related {
+            by: Relation::Page,
+            matcher: Box::new(leaf(FilterPrimitive::BlockType {
+                values: vec!["page".into()],
+                exclude: false,
+            })),
+        }))
+    };
+    let found = ids(&compile_and_run(&pool, request()).await.unwrap());
+    assert_eq!(found, set(&[PLAIN_PAGE, PLAIN_CHILD]));
+    sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+        .bind(PLAIN_PAGE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let found = ids(&compile_and_run(&pool, request()).await.unwrap());
+    assert_eq!(found, set(&[]));
+}

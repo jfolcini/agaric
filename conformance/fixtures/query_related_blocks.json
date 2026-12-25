@@ -1,5 +1,5 @@
 {
-  "description": "Filters that hold a query for another block, as the text of a query block compiles them (`query-text-conformance.test.ts` pins text to request). S1 is a page with a `city`, S2 one without; a page is on itself. The trashed page S7 holds the city too and lends it to no block.",
+  "description": "Filters that hold a query for another block, as the text of a query block compiles them (`query-text-conformance.test.ts` pins text to request). S1 is a page with a `city`, S2 one without; a page is on itself. The trashed page S7 holds the city too and is no result.",
   "expected": {
     "block_tags": [],
     "blocks": [
