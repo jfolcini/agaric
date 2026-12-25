@@ -573,6 +573,11 @@ export const commands = {
 	 */
 	setPropertyOnTaggedBlocks: (write: TaggedBlocksWrite, acknowledged: TaggedWriteCounts, options?: InvokeOptions) => typedError<WithOps<TaggedWriteCounts>, AppError>(__TAURI_INVOKE("set_property_on_tagged_blocks", { write, acknowledged }, options)),
 	/**
+	 * Tauri command: the tags whose pages a page-reference key takes. Delegates
+	 * to [`list_reference_classes_inner`].
+	 */
+	listReferenceClasses: (spaceId: BlockId, key: string, options?: InvokeOptions) => typedError<ReferenceClass[], AppError>(__TAURI_INVOKE("list_reference_classes", { spaceId, key }, options)),
+	/**
 	 * Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
 	 * appended for the undo stack.
 	 */
@@ -4419,6 +4424,16 @@ export type RecoveryStatus = {
 	 *  pressed Restore is told once why the notes are the old ones.
 	 */
 	restore_given_up: RestoreGivenUp | null,
+};
+
+/**
+ *  A tag whose pages a page-reference key takes: `page_ids` are the live pages
+ *  with it or a tag nested under it.
+ */
+export type ReferenceClass = {
+	tag_id: string,
+	name: string,
+	page_ids: string[],
 };
 
 /**

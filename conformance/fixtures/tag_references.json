@@ -1,0 +1,511 @@
+{
+  "description": "#7857 — a tag's `tag_referenced_by`: the page-reference keys that take its pages, which `list_reference_classes` answers per key: each live tag of the space that lists it, by name, with the pages carrying it or a tag nested under it. A block, a template page and a page of a tag whose name only starts the same are no page of it. Seed: S5 is `person`, S6 `person/writer`, S7 `personal`, S8 `Group`. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [
+      {
+        "block_id": "B1",
+        "tag_id": "B5"
+      },
+      {
+        "block_id": "B2",
+        "tag_id": "B6"
+      },
+      {
+        "block_id": "B3",
+        "tag_id": "B7"
+      },
+      {
+        "block_id": "B4",
+        "tag_id": "B5"
+      },
+      {
+        "block_id": "B9",
+        "tag_id": "B5"
+      }
+    ],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Frank",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Ursula",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B2",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Diary",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B3",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Form",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "person",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "person/writer",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 6,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "personal",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B7",
+        "parent_id": null,
+        "position": 7,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "Group",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B8",
+        "parent_id": null,
+        "position": 8,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "note",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 10,
+      "ops": [
+        {
+          "key": "tag_referenced_by",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_referenced_by",
+          "op_type": "set_property"
+        },
+        {
+          "key": "template",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "tag_referenced_by",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B4",
+        "key": "template",
+        "value": "true",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "tag_referenced_by",
+        "value": ["author"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B7",
+        "key": "tag_referenced_by",
+        "value": ["author"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B8",
+        "key": "tag_referenced_by",
+        "value": ["author", "host"],
+        "value_type": "List"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"tag_referenced_by\"]"],
+      "name": "person_is_an_author",
+      "returns": ["B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B8#changed_keys=[\"tag_referenced_by\"]"],
+      "name": "group_is_one_too",
+      "returns": ["B8"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"template\"]"],
+      "name": "template_flag",
+      "returns": ["B4"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "tag_the_pages",
+      "returns": ["add_tags_by_ids#tagged=3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "a_nested_tag",
+      "returns": ["B2#tag_id=B6"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "a_name_that_starts_the_same",
+      "returns": ["B3#tag_id=B7"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B7#changed_keys=[\"tag_referenced_by\"]"],
+      "name": "personal_is_one_as_well",
+      "returns": ["B7"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "personal_to_the_trash",
+      "returns": ["B7#deleted_at=DELETED#descendants_affected=1"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_builtin_key_takes_no_tag",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_text_is_no_list",
+      "returns": []
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "author_takes_two_tags",
+      "rows": [
+        "B8#name=Group#page_ids=[]",
+        "B5#name=person#page_ids=[\"000000000000000000000000S1\",\"000000000000000000000000S2\"]"
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "host_takes_one",
+      "rows": ["B8#name=Group#page_ids=[]"],
+      "total_count": null
+    }
+  ],
+  "name": "tag_references",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_referenced_by",
+        "value": {
+          "value_list": ["author"]
+        }
+      },
+      "command": "set_property",
+      "comment": "`author` takes the pages of `person`.",
+      "name": "person_is_an_author",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "key": "tag_referenced_by",
+        "value": {
+          "value_list": ["author", "host"]
+        }
+      },
+      "command": "set_property",
+      "comment": "And of `Group`, whose name comes first.",
+      "name": "group_is_one_too",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "template",
+        "value": {
+          "value_text": "true"
+        }
+      },
+      "command": "set_property",
+      "comment": "S4 is a template page.",
+      "name": "template_flag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S1", "S4", "S9"],
+        "tagId": "S5"
+      },
+      "command": "add_tags_by_ids",
+      "comment": "The page S1, the template S4 and the block S9.",
+      "name": "tag_the_pages",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "tagId": "S6"
+      },
+      "command": "add_tag",
+      "comment": "The page S2 is a `person/writer`.",
+      "name": "a_nested_tag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "tagId": "S7"
+      },
+      "command": "add_tag",
+      "comment": "`personal` is not nested under `person`.",
+      "name": "a_name_that_starts_the_same",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "key": "tag_referenced_by",
+        "value": {
+          "value_list": ["author"]
+        }
+      },
+      "command": "set_property",
+      "comment": "`personal` takes `author` too,",
+      "name": "personal_is_one_as_well",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S7"
+      },
+      "command": "delete_block",
+      "comment": "and from the Trash takes nothing.",
+      "name": "personal_to_the_trash",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_referenced_by",
+        "value": {
+          "value_list": ["due_date"]
+        }
+      },
+      "command": "set_property",
+      "comment": "Only keys a user can set.",
+      "expect_error": "validation",
+      "name": "a_builtin_key_takes_no_tag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_referenced_by",
+        "value": {
+          "value_text": "author"
+        }
+      },
+      "command": "set_property",
+      "comment": "A list alone.",
+      "expect_error": "validation",
+      "name": "a_text_is_no_list",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "key": "author",
+        "spaceId": "$SPACE"
+      },
+      "command": "list_reference_classes",
+      "comment": "`Group` without a page, then `person` with S1 and S2.",
+      "name": "author_takes_two_tags"
+    },
+    {
+      "args": {
+        "key": "host",
+        "spaceId": "$SPACE"
+      },
+      "command": "list_reference_classes",
+      "comment": "`Group` alone.",
+      "name": "host_takes_one"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Frank",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Ursula",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Diary",
+        "id": "S3",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "page",
+        "content": "Form",
+        "id": "S4",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "tag",
+        "content": "person",
+        "id": "S5",
+        "parent_id": null,
+        "position": 5
+      },
+      {
+        "block_type": "tag",
+        "content": "person/writer",
+        "id": "S6",
+        "parent_id": null,
+        "position": 6
+      },
+      {
+        "block_type": "tag",
+        "content": "personal",
+        "id": "S7",
+        "parent_id": null,
+        "position": 7
+      },
+      {
+        "block_type": "tag",
+        "content": "Group",
+        "id": "S8",
+        "parent_id": null,
+        "position": 8
+      },
+      {
+        "block_type": "content",
+        "content": "note",
+        "id": "S9",
+        "parent_id": "S1",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "property_defs": [],
+    "tags": []
+  }
+}

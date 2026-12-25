@@ -370,9 +370,8 @@ describe('TagPropertiesSection', () => {
       await waitFor(() => expect(defaults()).toEqual({ copies: '3', begun: 'today' }))
     })
 
-    it('offers no default for a key that holds pages or a list, and drops one no longer listed', async () => {
+    it('offers no default for a key that holds a list, and drops one no longer listed', async () => {
       await list([
-        { key: 'writer', type: 'ref' },
         { key: 'genres', type: 'text', multiple: true },
         { key: 'note', type: 'text' },
       ])
@@ -389,7 +388,7 @@ describe('TagPropertiesSection', () => {
       })
       const user = userEvent.setup()
       render(<TagPropertiesSection tagId={WORK} />)
-      await waitFor(() => expect(screen.getAllByText(t('tagProperties.noDefault'))).toHaveLength(2))
+      expect(await screen.findAllByText(t('tagProperties.noDefault'))).toHaveLength(1)
       await user.type(within(await editor('note')).getByRole('textbox'), 'n')
       await user.tab()
       await waitFor(() => expect(defaults()).toEqual({ note: 'n' }))
@@ -412,6 +411,73 @@ describe('TagPropertiesSection', () => {
         ),
       )
       expect(defaults()).toBeNull()
+    })
+  })
+
+  describe('the pages a key takes', () => {
+    const PERSONAL = SEED_IDS.TAG_PERSONAL
+    const taking = (tag: string): unknown =>
+      properties.get(tag)?.get('tag_referenced_by')?.['value_list'] ?? null
+    const picker = (): Promise<HTMLElement> =>
+      screen.findByRole('combobox', { name: t('tagProperties.pagesLabel', { key: 'writer' }) })
+
+    beforeEach(async () => {
+      await dispatch('create_property_def', {
+        spaceId: useSpaceStore.getState().currentSpaceId,
+        key: 'writer',
+        valueType: 'ref',
+        options: null,
+        multiple: null,
+      })
+      await dispatch('set_property', {
+        blockId: WORK,
+        key: 'tag_properties',
+        value: { value_list: ['writer'] },
+      })
+    })
+
+    it('are those of the tag picked, any again, and what Undo brings back', async () => {
+      const user = userEvent.setup()
+      await dispatch('set_property', {
+        blockId: PERSONAL,
+        key: 'tag_referenced_by',
+        value: { value_list: ['host'] },
+      })
+      const { container } = render(<TagPropertiesSection tagId={WORK} />)
+      expect(await picker()).toHaveTextContent(t('tagProperties.anyPage'))
+      await user.selectOptions(await picker(), '#personal')
+      await waitFor(() => expect(taking(PERSONAL)).toEqual(['host', 'writer']))
+      await waitFor(async () => expect(await picker()).toHaveTextContent('#personal'))
+      expect(await axe(container)).toHaveNoViolations()
+
+      await user.selectOptions(await picker(), '#work')
+      await waitFor(() => expect(taking(PERSONAL)).toEqual(['host']))
+      expect(taking(WORK)).toEqual(['writer'])
+      const [message, options] = vi.mocked(toast.success).mock.lastCall ?? []
+      expect(message).toBe(t('tagProperties.pagesOfTag', { key: 'writer', tag: 'work' }))
+      const undo = options?.action as unknown as { onClick: () => void }
+      act(() => undo.onClick())
+      await waitFor(() => expect(taking(PERSONAL)).toEqual(['host', 'writer']))
+      expect(taking(WORK)).toBeNull()
+
+      await waitFor(async () => expect(await picker()).toHaveTextContent('#personal'))
+      await user.selectOptions(await picker(), t('tagProperties.anyPage'))
+      await waitFor(() => expect(taking(PERSONAL)).toEqual(['host']))
+    })
+
+    it('stay as they were, and say so, when the change is not saved', async () => {
+      const user = userEvent.setup()
+      render(<TagPropertiesSection tagId={WORK} />)
+      const control = await picker()
+      refuseInvoke(mockedInvoke, ['set_property'])
+      await user.selectOptions(control, '#personal')
+      await waitFor(() =>
+        expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+          expect.stringContaining(t('tagProperties.saveFailed')),
+        ),
+      )
+      expect(taking(PERSONAL)).toBeNull()
+      expect(control).toHaveTextContent(t('tagProperties.anyPage'))
     })
   })
 

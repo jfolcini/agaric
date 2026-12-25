@@ -396,8 +396,9 @@ async function exportSpacePagesIntoZip(
 }
 
 /**
- * Each tag of `spaceId` with a colour, offered keys or defaults: a note names a
- * tag only by `#name`, so these would not come back from the notes.
+ * Each tag of `spaceId` with a colour, offered keys, defaults or keys that take
+ * its pages: a note names a tag only by `#name`, so these would not come back
+ * from the notes.
  */
 async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
   const tags = unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId)))
@@ -409,13 +410,17 @@ async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
   return tags.flatMap(({ tag_id, name }) => {
     const rows = props[tag_id]
     const color = rows?.find((row) => row.key === 'color')?.value_text
-    const properties = rows
-      ?.find((row) => row.key === 'tag_properties')
-      ?.value_list?.filter((key): key is string => typeof key === 'string')
+    const keys = (list: string): string[] =>
+      rows
+        ?.find((row) => row.key === list)
+        ?.value_list?.filter((key): key is string => typeof key === 'string') ?? []
+    const properties = keys('tag_properties')
+    const referencedBy = keys('tag_referenced_by')
     const defaults = rows?.find((row) => row.key === 'tag_defaults')?.value_text
     const tag: SpaceTag = { name }
     if (typeof color === 'string' && color.length > 0) tag.color = color
-    if (properties !== undefined && properties.length > 0) tag.properties = properties
+    if (properties.length > 0) tag.properties = properties
+    if (referencedBy.length > 0) tag.referencedBy = referencedBy
     if (typeof defaults === 'string') tag.defaults = defaults
     return Object.keys(tag).length === 1 ? [] : [tag]
   })
