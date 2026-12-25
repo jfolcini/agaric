@@ -182,3 +182,24 @@ test('a page lists what holds it under a property, and follows it there and back
   await openPage(page, 'Aardvark notes')
   await expect(books).toHaveCount(0)
 })
+
+test('a day lists what holds it under a property @pages @journal', async ({ page }) => {
+  const now = new Date()
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-')
+  const held = await ipc<{ id: string } | null>(page, 'get_journal_page_by_date', {
+    date: today,
+    scope: { kind: 'active', space_id: SPACE },
+  })
+  const day = held?.id ?? (await createPage(page, today))
+  await ipc(page, 'set_property', { blockId: dune, key: 'author', value: { value_ref: day } })
+
+  await navigateToView(page, 'Journal')
+  const books = page.getByRole('region', { name: '#book · Author', exact: true })
+  await expect(books.getByRole('listitem')).toHaveText(['Dune'])
+  await books.getByRole('listitem').click()
+  await expect(pageTitle(page)).toHaveText('Dune')
+  await navigateToView(page, 'Journal')
+  await expect(books.getByRole('listitem')).toHaveText(['Dune'])
+})

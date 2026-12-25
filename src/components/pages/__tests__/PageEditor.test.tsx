@@ -509,7 +509,8 @@ describe('PageEditor', () => {
     const group = heading.closest('.page-references') as HTMLElement
     expect(group).not.toBeNull()
     expect(group.querySelector('[data-slot="separator"]')).toBeInTheDocument()
-    // In order: Incoming links, Incoming mentions, Outgoing links.
+    // In order: what holds the page under a property, Incoming links, Incoming
+    // mentions, Outgoing links.
     const sections = [
       'referencing-sections',
       'linked-references',
@@ -520,6 +521,9 @@ describe('PageEditor', () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
     expect(sections[1]?.compareDocumentPosition(sections[2] as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(sections[2]?.compareDocumentPosition(sections[3] as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
     expect(screen.getByTestId('outgoing-links')).toHaveAttribute('data-page-id', 'PAGE_123')
