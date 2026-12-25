@@ -453,6 +453,29 @@ describe('results while the next ones load', () => {
     renderer.onExit()
   })
 
+  it.each([
+    { loading: false, key: 'Enter', handed: 'Enter' },
+    { loading: false, key: 'Tab', handed: 'Enter' },
+    { loading: false, key: 'ArrowDown', handed: 'ArrowDown' },
+    { loading: true, key: 'ArrowDown', handed: 'ArrowDown' },
+  ])('hands the list $handed for $key (loading: $loading)', ({ loading, key, handed }) => {
+    const renderer = createSuggestionRenderer()
+    renderer.onStart(props({}))
+    renderer.onUpdate(props({ items: [A], loading: false }))
+    if (loading) renderer.onUpdate(props({ query: 'b' }))
+    const taken = vi.fn(({ event }: { event: KeyboardEvent }) => event.key === handed)
+    const list = mockReactRenderer.mock.instances.at(-1) as any
+    list.ref = { onKeyDown: taken }
+    expect(renderer.onKeyDown({ event: new KeyboardEvent('keydown', { key }) } as any)).toBe(true)
+    expect(taken).toHaveBeenCalledTimes(1)
+    renderer.onExit()
+  })
+
+  it('leaves Enter to the editor before a picker opens', () => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter' })
+    expect(createSuggestionRenderer().onKeyDown({ event } as any)).toBe(false)
+  })
+
   describe('a pick pressed before they are in', () => {
     const B = { id: 'B', label: 'Beta' }
     const command = vi.fn()
@@ -462,7 +485,10 @@ describe('results while the next ones load', () => {
       command.mockClear()
       const dom = document.createElement('div')
       const keys: string[] = []
-      dom.addEventListener('keydown', (e) => keys.push(e.key))
+      dom.addEventListener('keydown', (e) => {
+        keys.push(e.key)
+        expect([e.bubbles, e.cancelable]).toEqual([true, true])
+      })
       const editor = { view: { dom } }
       const at = (overrides: Record<string, unknown>) => props({ editor, command, ...overrides })
       const renderer = createSuggestionRenderer()
@@ -509,7 +535,7 @@ describe('results while the next ones load', () => {
       const { renderer, at } = pressed('Enter')
       renderer.onUpdate(at({ query: 'be' }))
       const event = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true })
-      renderer.onKeyDown({ event } as any)
+      expect(renderer.onKeyDown({ event } as any)).toBe(false)
       renderer.onUpdate(at({ query: 'be', items: [B], loading: false }))
       expect(command).not.toHaveBeenCalled()
       renderer.onExit()

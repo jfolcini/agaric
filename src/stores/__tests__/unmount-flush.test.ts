@@ -533,6 +533,11 @@ describe('textToSave', () => {
   ] as const)('saves $what', ({ args: [changed, shown, inFlight], saves }) => {
     expect(textToSave(changed, 'base', 'B1', store(shown, inFlight))).toBe(saves)
   })
+
+  it('saves nothing of a block the store holds no longer', () => {
+    expect(textToSave(null, 'base', 'GONE', store('sent', true))).toBeNull()
+  })
+
   it('saves the text put back over one whose save failed', () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({ save_draft: () => null, delete_draft: () => null }),

@@ -23,15 +23,17 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock, makeHistoryEntry } from '@/__tests__/fixtures'
 import { HistoryPanel } from '@/components/history/HistoryPanel'
 import { t } from '@/lib/i18n'
+import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { registerPropertyChangeTarget } from '@/lib/property-change-dispatch'
 import { queryClient } from '@/lib/query-client'
 import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/hooks/useRichContentCallbacks', () => ({
@@ -941,7 +943,13 @@ describe('HistoryPanel', () => {
 
     it('toast Undo keeps what another write added after the restore', async () => {
       setupRestoreFixture(' from the peer')
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+      onTestFinished(() => {
+        useSpaceStore.setState({ currentSpaceId: null })
+      })
       const store = renderWithPageStore()
+      const names = vi.fn()
+      onTestFinished(subscribeToNameChanges(names))
 
       await clickRestore()
       const undo = await waitFor(() => {
@@ -966,6 +974,8 @@ describe('HistoryPanel', () => {
           'Current text from the peer',
         )
       })
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Restore undone'))
+      expect(names, 'the block is no page to rename').not.toHaveBeenCalled()
     })
 
     it.each([
