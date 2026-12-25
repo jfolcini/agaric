@@ -1482,14 +1482,12 @@ async fn project_pass_c(
 /// the links on untouched blocks that point at the page, which that import
 /// does not recreate (refs and tags it does, from the doc that holds them).
 /// Ids an engine already holds are not recorded: their doc owns their
-/// rows. Those `replaced`, back in this doc on another node, are: the sweep
-/// drops the files and aliases removed while they were away.
+/// rows.
 async fn project_pass_d(
     tx: &mut sqlx::SqliteConnection,
     registry: &LoroEngineRegistry,
     purged_blocks: &[agaric_core::ulid::BlockId],
     tombstone_purged: &[agaric_core::ulid::BlockId],
-    replaced: &[agaric_core::ulid::BlockId],
 ) -> Result<(), AppError> {
     let mut unheld: Vec<&str> = purged_blocks
         .iter()
@@ -1499,7 +1497,6 @@ async fn project_pass_d(
     unheld.sort_unstable();
     unheld.dedup();
     unheld.retain(|id| registry.spaces_containing(id).is_empty());
-    unheld.extend(replaced.iter().map(agaric_core::ulid::BlockId::as_str));
     defer_to_the_sweep(tx, &unheld).await
 }
 
@@ -1507,7 +1504,7 @@ async fn project_pass_d(
 /// pull.
 pub(super) async fn defer_to_the_sweep(
     tx: &mut sqlx::SqliteConnection,
-    block_ids: &[&str],
+    block_ids: &[impl serde::Serialize],
 ) -> Result<(), AppError> {
     if block_ids.is_empty() {
         return Ok(());
@@ -3111,14 +3108,9 @@ async fn import_and_project_saving(
 
     restamp_kept_pages(&mut tx, &kept).await?;
 
-    project_pass_d(
-        &mut tx,
-        registry,
-        &purged_blocks,
-        tombstone_purged,
-        &replaced,
-    )
-    .await?;
+    project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
+    // Back in this doc, short of what was removed while they were away.
+    defer_to_the_sweep(&mut tx, &replaced).await?;
 
     let written_on = left.iter().chain(tombstone_purged);
     let mut written =
