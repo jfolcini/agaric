@@ -2130,3 +2130,31 @@ async fn a_purged_page_leaves_the_roots_ranked_as_the_doc_has_them_7775() {
     a.delete_for_good(&gone).await;
     assert_eq!(rank().await, before - 1);
 }
+
+/// B dragged a block under one of the page A moved, and deleted that one for
+/// good: it took the dragged block with it, on A too, whose copy of the other
+/// went on with the page.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_under_one_deleted_for_good_goes_with_it_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let dragged = a.block(&other, "dragged").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.drag(&dragged, &one, 0).await;
+    b.trash(&one).await;
+    b.delete_for_good(&one).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&dragged).await, None, "{}", device.id);
+        assert_eq!(
+            deferred_purges(&device.pool).await,
+            [""; 0],
+            "{}",
+            device.id
+        );
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}

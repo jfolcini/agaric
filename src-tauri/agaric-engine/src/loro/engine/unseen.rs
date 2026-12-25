@@ -126,6 +126,8 @@ pub struct NodeTrace {
     /// space, if it did. `None` for a live node and for one merged into its
     /// twin, which goes on for it.
     pub purged: Option<(String, Option<i64>)>,
+    /// That purge had seen it there.
+    pub seen_there: bool,
 }
 
 /// The delete that took a node from the doc.
@@ -418,7 +420,12 @@ impl LoroEngine {
                 let id = self.block_id_of(top).unwrap_or_default();
                 (id, self.left_at(top))
             });
+            let seen_there = top.is_some_and(|top| {
+                let purge = tree.get_last_move_id(&top);
+                purge.is_some_and(|purge| self.put_there_unseen(node, top, purge).is_none())
+            });
             traces.push(NodeTrace {
+                seen_there,
                 block_id,
                 moved_at: self.node_i64(node, FIELD_MOVED_AT),
                 purged,
@@ -528,9 +535,14 @@ impl LoroEngine {
     /// from the page this device had it on.
     fn brought_under(&self, node: TreeID, top: TreeID, purge: ID) -> Option<ID> {
         let own = self.doc.peer_id();
-        if purge.peer != own {
-            return None;
-        }
+        (purge.peer == own)
+            .then(|| self.put_there_unseen(node, top, purge))
+            .flatten()
+    }
+
+    /// The last move that put `node` under `top` and that `purge` of `top` had
+    /// not seen.
+    fn put_there_unseen(&self, node: TreeID, top: TreeID, purge: ID) -> Option<ID> {
         let had = self.doc.frontiers_to_vv(&Frontiers::from_id(purge))?;
         let tree = self.tree();
         let above = |node: &TreeID| match tree.parent(*node) {
