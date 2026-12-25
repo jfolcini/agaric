@@ -548,8 +548,7 @@ async fn apply_attachment_op(
     match op_type {
         OpType::AddAttachment => {
             let p: AddAttachmentPayload = serde_json::from_str(&record.payload)?;
-            apply_add_attachment_via_loro(conn, state, device_id, &p, record.created_at, replay)
-                .await
+            apply_add_attachment_via_loro(conn, state, device_id, &p, record.created_at).await
         }
         OpType::DeleteAttachment => {
             let p: DeleteAttachmentPayload = serde_json::from_str(&record.payload)?;
@@ -566,6 +565,24 @@ async fn apply_attachment_op(
     }
 }
 
+/// `AddTag` and `RemoveTag`.
+async fn apply_tag_op(
+    conn: &mut sqlx::SqliteConnection,
+    state: &crate::loro::shared::LoroState,
+    record: &OpRecord,
+    op_type: OpType,
+    replay: bool,
+) -> Result<(), AppError> {
+    let device_id = &record.device_id;
+    if op_type == OpType::AddTag {
+        let p: AddTagPayload = serde_json::from_str(&record.payload)?;
+        apply_add_tag_via_loro(conn, state, device_id, &p, replay).await
+    } else {
+        let p: RemoveTagPayload = serde_json::from_str(&record.payload)?;
+        apply_remove_tag_via_loro(conn, state, device_id, &p, replay).await
+    }
+}
+
 /// [`apply_op_tx`] with an EXPLICIT [`ApplyMode`]. Boot replay passes
 /// [`ApplyMode::ReplaySuppressed`] so each replayed create/move records its
 /// touched sibling group into the replay-owned [`ReplayDirtyParents`] sink
@@ -577,7 +594,9 @@ async fn apply_attachment_op(
 pub async fn apply_op_tx_with_mode(
     conn: &mut sqlx::SqliteConnection,
     record: &OpRecord,
-    chunk: Option<&mut ChunkAccumulator>,
+    // Reborrowed (`as_deref_mut`) so it can go to BOTH the CreateBlock
+    // reprojection-deferral AND the terminal count-maintenance hook.
+    mut chunk: Option<&mut ChunkAccumulator>,
     state: &crate::loro::shared::LoroState,
     mode: ApplyMode,
 ) -> Result<ApplyEffects, AppError> {
@@ -591,11 +610,14 @@ pub async fn apply_op_tx_with_mode(
     // Each arm assigns exactly the variant matching its op type; op types
     // that can't affect the cache counts leave this at `None`.
     let mut pre_state = PreOpState::None;
-    // Re-borrow the optional chunk accumulator so it can go to BOTH the
-    // CreateBlock reprojection-deferral below AND the terminal count-maintenance
-    // hook. `Option<&mut _>` is not `Copy`; `as_deref_mut` reborrows without
-    // moving.
-    let mut chunk = chunk;
+    // A replayed op first ran before anything here waited.
+    let waiting = if replay {
+        None
+    } else {
+        // Boxed for `clippy::large_futures`, as the record below is.
+        let write = super::awaiting_move::write_on_a_waiting_block;
+        Box::pin(write(conn, &state.registry, record, &op_type)).await?
+    };
     match op_type {
         OpType::CreateBlock => {
             pre_state =
@@ -623,13 +645,8 @@ pub async fn apply_op_tx_with_mode(
         OpType::MoveBlock => {
             pre_state = apply_move_block_op(conn, state, record, &mode, &mut effects).await?;
         }
-        OpType::AddTag => {
-            let p: AddTagPayload = serde_json::from_str(&record.payload)?;
-            apply_add_tag_via_loro(conn, state, &record.device_id, &p, replay).await?;
-        }
-        OpType::RemoveTag => {
-            let p: RemoveTagPayload = serde_json::from_str(&record.payload)?;
-            apply_remove_tag_via_loro(conn, state, &record.device_id, &p, replay).await?;
+        OpType::AddTag | OpType::RemoveTag => {
+            apply_tag_op(conn, state, record, op_type, replay).await?;
         }
         OpType::SetProperty => {
             let p: SetPropertyPayload = serde_json::from_str(&record.payload)?;
@@ -652,6 +669,9 @@ pub async fn apply_op_tx_with_mode(
         | OpType::RenamePropertyOption => {
             apply_property_def_op(conn, state, record, op_type).await?;
         }
+    }
+    if let Some(waiting) = waiting {
+        Box::pin(waiting.record(conn)).await?;
     }
     // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
@@ -760,8 +780,9 @@ async fn apply_delete_block_op(
     // `deleted_at IS NOT NULL`, so a fresh `resolve_block_space`
     // call would return `None` — see `ApplyEffects` doc).
     effects.deleted_cohort = collect_delete_cohort(conn, &p).await?;
-    effects.delete_space_id =
-        agaric_store::space::resolve_block_space(&mut *conn, &p.block_id).await?;
+    effects.delete_space_id = agaric_store::space::resolve_block_space(&mut *conn, &p.block_id)
+        .await?
+        .map(|space| doc_with(&state.registry, &p.block_id, None, space));
     apply_delete_block_via_loro(conn, state, &record.device_id, &p, record.created_at).await?;
 
     Ok(PreOpState::Deferred)
@@ -826,6 +847,10 @@ async fn apply_restore_block_op(
         &effects.restored_ancestors,
     )
     .await?;
+    if !replay {
+        let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
+        super::awaiting_move::record_restored(conn, &state.registry, &restored).await?;
+    }
 
     Ok(PreOpState::Deferred)
 }

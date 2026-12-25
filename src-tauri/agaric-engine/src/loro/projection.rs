@@ -2458,9 +2458,8 @@ pub struct DeletedAtReprojection {
 ///
 /// * `Some(ts)` — the block is deleted on the remote. Cascade-soft-
 ///   delete the block + every still-active descendant at `ts` (via
-///   [`project_delete_block_to_sql`]). Idempotent: rows already deleted
-///   (at any timestamp) are skipped by the active-CTE `deleted_at IS
-///   NULL` filter.
+///   [`project_delete_block_to_sql`]). A block SQL has as deleted at
+///   another time takes `ts`; its descendants bring their own.
 /// * `None` — the block is alive on the remote. Three sub-cases, decided
 ///   by the block's SQL soft-delete state and its (depth-unbounded)
 ///   nearest tombstoned ancestor:
@@ -2538,6 +2537,16 @@ pub async fn reproject_block_deleted_at_from_engine(
             },
         };
         let cohort = project_delete_block_to_sql(conn, block_id.as_str(), ts).await?;
+        // Deleted already, maybe by an ancestor of the same import: a block
+        // deleted before its parent keeps its own time.
+        let id = block_id.as_str();
+        sqlx::query!(
+            "UPDATE blocks SET deleted_at = ?1 WHERE id = ?2 AND deleted_at != ?1",
+            ts,
+            id,
+        )
+        .execute(&mut *conn)
+        .await?;
         return Ok(stamped_at(cohort, ts));
     }
     // The remote says this block is alive. Read SQL's current
