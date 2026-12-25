@@ -1191,6 +1191,21 @@ describe('this-page', () => {
     })
   })
 
+  it.each([
+    ['links-to:this-page', true],
+    ['linked-from:this-page', true],
+    ['prop:client=this-page', true],
+    ['prop:finished=today', true],
+    ['prop:finished>=today', true],
+    ['prop:finished="today"', false],
+    ['links-to:[[01HZPAGE0000000000000000AA]]', false],
+  ])('%s opens as text: %s', async (text, textOnly) => {
+    await expect(compileQueryText(text, names, 'PAGE_1')).resolves.toMatchObject({
+      ok: true,
+      textOnly,
+    })
+  })
+
   it('is a problem at its word where there is no page', async () => {
     await expect(compileQueryText('state:TODO links-to:this-page', names)).resolves.toEqual({
       ok: false,
