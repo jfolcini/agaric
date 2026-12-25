@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::awaiting_move::{RecordedWrite, record_what_a_drop_lost, record_writes};
+use agaric_engine::apply::awaiting_move::{RecordedWrite, record_unseen, record_what_a_drop_lost};
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
@@ -79,7 +79,9 @@ pub(super) async fn record_unseen_writes(
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
         let writes = recorded(space_id, block.left_at.unwrap_or(0), &block.writes);
-        record_writes(tx, &block.block_id, edited, &writes).await?;
+        let live = registry.spaces_containing(&block.block_id);
+        let took = |space: &str| !live.iter().any(|live| live.as_str() == space);
+        record_unseen(tx, &block.block_id, edited, writes, took).await?;
     }
     Ok(rewritten)
 }
@@ -88,6 +90,8 @@ fn recorded(space_id: &SpaceId, left_at: i64, writes: &[BlockWrite]) -> Vec<Reco
     let one = |write: &BlockWrite| RecordedWrite {
         space_id: space_id.as_str().to_owned(),
         left_at,
+        newest: false,
+        in_doc: false,
         write: write.clone(),
     };
     writes.iter().map(one).collect()
@@ -155,7 +159,9 @@ impl Deferred {
     /// Where this device put the block, if it did.
     fn place(&self) -> Option<(&str, &[String])> {
         self.writes.iter().rev().find_map(|w| match &w.write {
-            BlockWrite::Place { parent, after } => Some((parent.as_str(), after.as_slice())),
+            BlockWrite::Place { parent, after } if !w.in_doc => {
+                Some((parent.as_str(), after.as_slice()))
+            }
             _ => None,
         })
     }
@@ -171,7 +177,7 @@ async fn deferred_blocks(tx: &mut SqliteConnection) -> Result<Vec<Deferred>, App
     let mut deferred = Vec::with_capacity(rows.len());
     for row in rows {
         let mut writes: Vec<RecordedWrite> = serde_json::from_str(&row.writes)?;
-        writes.sort_by_key(|write| write.left_at);
+        writes.sort_by_key(|write| (write.newest, write.left_at));
         deferred.push(Deferred {
             id: row.block_id,
             edited: row.edited,
@@ -309,7 +315,7 @@ async fn apply_writes(
         } else {
             &own_writes[id]
         };
-        let writes = writes_to_apply(tx, registry, device_id, (block, space_id), since).await?;
+        let writes = writes_to_apply(tx, (block, space_id), since).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
@@ -476,8 +482,6 @@ fn in_order<'a>(
 /// `space_id`'s doc, where this device has written `since` the block came.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
-    device_id: &str,
     (block, space_id): (&Deferred, &SpaceId),
     since: &[BlockWrite],
 ) -> Result<Vec<BlockWrite>, AppError> {
@@ -489,28 +493,17 @@ async fn writes_to_apply(
     if last.is_empty() {
         return Ok(Vec::new());
     }
-    let id = block.id.as_str();
-    let parent = registry.with_engine(space_id, device_id, |engine| engine.read_parent(id))??;
-    let parent_in_rows = sqlx::query_scalar!("SELECT parent_id FROM blocks WHERE id = ?", id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .flatten();
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
+        newest,
+        in_doc,
         write,
         ..
     } in last
     {
-        let superseded = since.iter().any(|later| later.same_slot(write));
+        let superseded = *in_doc || !newest && since.iter().any(|later| later.same_slot(write));
         let applies = match write {
-            // Dragged under a waiting block, which no doc heard of: only the
-            // row has it there.
-            BlockWrite::Place { parent: under, .. }
-                if parent_in_rows.as_ref() == Some(under) && parent.as_ref() != Some(under) =>
-            {
-                true
-            }
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?
             }

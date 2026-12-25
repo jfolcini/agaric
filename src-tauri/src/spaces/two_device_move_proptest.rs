@@ -167,9 +167,41 @@ struct Notes {
     ops: usize,
     /// The last op of each device before the first round.
     before: HashMap<&'static str, i64>,
-    /// What was last written of each block's text, properties, task state and
-    /// tag: `(block, column or key)` to value.
+    /// What was last written of each block's text, properties, task state, tag
+    /// and place: `(block, column or key)` to value.
     written: Values,
+    replaced: Replaced,
+}
+
+/// The texts and property values a device has written over, each its own. None
+/// may be what the devices end with: whoever wrote over it had seen it.
+#[derive(Default)]
+struct Replaced {
+    values: HashSet<(BlockId, &'static str, String)>,
+    /// What each device wrote last.
+    last: HashMap<(&'static str, BlockId, &'static str), String>,
+    /// Deleted for good on a device: another one's copy can come back with its
+    /// page.
+    purged: HashSet<BlockId>,
+}
+
+impl Replaced {
+    fn note(&mut self, dev: &'static str, shown: &Values, written: &Values) {
+        for ((block, slot), value) in written {
+            if *slot != "text" && !KEYS.contains(slot) {
+                continue;
+            }
+            let last = self.last.remove(&(dev, block.clone(), *slot));
+            let shown = shown.get(&(block.clone(), *slot)).cloned().flatten();
+            for old in last.into_iter().chain(shown) {
+                self.values.insert((block.clone(), *slot, old));
+            }
+            if let Some(value) = value {
+                self.values.remove(&(block.clone(), *slot, value.clone()));
+                self.last.insert((dev, block.clone(), *slot), value.clone());
+            }
+        }
+    }
 }
 
 type Values = HashMap<(BlockId, &'static str), Option<String>>;
@@ -204,6 +236,60 @@ impl Notes {
     }
 
     async fn run(&mut self, dev: &Device, spaces: &[&str], op: &Op) {
+        let head = dev.last_op().await;
+        let shown = self.texts_and_values(dev).await;
+        let were_in = self.where_each_is(dev).await;
+        self.run_op(dev, spaces, op).await;
+        let written = self.writes_after(dev, head).await;
+        self.replaced.note(dev.id, &shown, &written);
+        for (slot, now) in self.where_each_is(dev).await {
+            if dev.under_trashed(&slot.0).await {
+                // It goes where that goes.
+                self.written.remove(&slot);
+            } else if now.as_deref() == Some("the page") && were_in.get(&slot) != Some(&now) {
+                // It came out of the Trash with what the op names.
+                self.written.insert(slot, now);
+            }
+        }
+        self.written.extend(written);
+        for block in &self.blocks {
+            if dev.row(block).await.is_none() {
+                self.replaced.purged.insert(block.clone());
+            }
+        }
+    }
+
+    async fn where_each_is(&self, dev: &Device) -> Values {
+        let blocks = self.pages.iter().chain(&self.blocks);
+        let slots: Vec<_> = blocks.map(|block| (block.clone(), "in")).collect();
+        dev.values(slots.iter()).await
+    }
+
+    async fn texts_and_values(&self, dev: &Device) -> Values {
+        let slots: Vec<(BlockId, &str)> = self
+            .blocks
+            .iter()
+            .flat_map(|block| {
+                let slots = ["text"].into_iter().chain(KEYS);
+                slots.map(|slot| (block.clone(), slot))
+            })
+            .collect();
+        dev.values(slots.iter()).await
+    }
+
+    /// No text or property value on `dev` is one a device had written over.
+    async fn assert_nothing_replaced_is_back(&self, dev: &Device) {
+        for ((block, slot), value) in self.texts_and_values(dev).await {
+            if let Some(value) = value
+                && !self.replaced.purged.contains(&block)
+            {
+                let back = self.replaced.values.contains(&(block, slot, value.clone()));
+                assert!(!back, "{}: {slot} {value:?} was written over", dev.id);
+            }
+        }
+    }
+
+    async fn run_op(&mut self, dev: &Device, spaces: &[&str], op: &Op) {
         self.ops += 1;
         let text = format!("{} op {}", dev.id, self.ops);
         let Shown { live, trashed } = self.shown(dev).await;
@@ -218,7 +304,9 @@ impl Notes {
         targets.extend(live.iter().cloned());
         if let Op::InTrash(step) = op {
             let shown: Vec<BlockId> = live.into_iter().map(|(block, _)| block).collect();
-            return self.run_in_trash(dev, step, &shown).await;
+            return step
+                .run(dev, self.before[dev.id], &self.pages, &shown)
+                .await;
         }
         if targets.is_empty() {
             return;
@@ -251,13 +339,11 @@ impl Notes {
             Op::Edit { block } => {
                 if let Some((block, _)) = picked(block) {
                     dev.edit(block, &text).await;
-                    self.written.insert((block.clone(), "text"), Some(text));
                 }
             }
             Op::Set { block, key } => {
                 if let Some((block, _)) = picked(block) {
                     dev.set(block, KEYS[key], &text).await;
-                    self.written.insert((block.clone(), KEYS[key]), Some(text));
                 }
             }
             Op::Unset { block, key } => {
@@ -265,33 +351,25 @@ impl Notes {
                     && dev.has_key(block, KEYS[key]).await
                 {
                     dev.unset(block, KEYS[key]).await;
-                    self.written.insert((block.clone(), KEYS[key]), None);
                 }
             }
             Op::Task { block, done } => {
                 if let Some((block, _)) = picked(block) {
                     let state = if done { "DONE" } else { "TODO" };
                     dev.task(block, state).await;
-                    let state = Some(state.to_owned());
-                    self.written.insert((block.clone(), "todo_state"), state);
                 }
             }
             Op::Tag { block } => {
                 if let Some((block, space)) = picked(block) {
                     if dev.has_tag(block, &self.tag).await {
                         dev.untag(block, &self.tag).await;
-                        self.written.insert((block.clone(), "tag"), None);
                     } else if space.as_deref() == Some(SPACE_PERSONAL_ULID) {
                         dev.add_tag(block, &self.tag).await;
-                        let tag = Some(self.tag.to_string());
-                        self.written.insert((block.clone(), "tag"), tag);
                     }
                 }
             }
             Op::Undo => {
-                let head = dev.last_op().await;
                 dev.try_undo(self.before[dev.id]).await;
-                self.note_writes_after(dev, head).await;
             }
             Op::Trash { block } => {
                 if let Some((block, _)) = picked(block) {
@@ -302,42 +380,43 @@ impl Notes {
         }
     }
 
-    async fn run_in_trash(&mut self, dev: &Device, step: &TrashStep, shown: &[BlockId]) {
-        let head = dev.last_op().await;
-        step.run(dev, self.before[dev.id], &self.pages, shown).await;
-        self.note_writes_after(dev, head).await;
-    }
-
-    /// Count what `dev`'s ops after `head` wrote, an undo's or a restore's, as
-    /// written there.
-    async fn note_writes_after(&mut self, dev: &Device, head: i64) {
+    /// What `dev`'s ops after `head` wrote.
+    async fn writes_after(&self, dev: &Device, head: i64) -> Values {
         let slots: Vec<(String, String)> = sqlx::query_as(
             "SELECT block_id, CASE op_type WHEN 'edit_block' THEN 'text' \
                  WHEN 'add_tag' THEN 'tag' WHEN 'remove_tag' THEN 'tag' \
+                 WHEN 'create_block' THEN 'in' WHEN 'delete_block' THEN 'in' \
+                 WHEN 'restore_block' THEN 'in' WHEN 'move_block' THEN 'under' \
                  ELSE json_extract(payload, '$.key') END AS slot \
-             FROM op_log WHERE seq > ? AND slot IS NOT NULL",
+             FROM op_log WHERE device_id = ? AND seq > ? AND slot IS NOT NULL",
         )
+        .bind(dev.id)
         .bind(head)
         .fetch_all(&dev.pool)
         .await
         .unwrap();
         let mut noted = HashSet::new();
         for (block, slot) in slots {
-            let what = ["text", "todo_state", "tag"].into_iter().chain(KEYS);
+            let what = ["text", "todo_state", "tag", "in", "under"]
+                .into_iter()
+                .chain(KEYS);
             if let Some(what) = what.into_iter().find(|what| *what == slot) {
                 noted.insert((BlockId::from_trusted(&block), what));
             }
         }
-        self.written.extend(dev.values(noted.iter()).await);
+        dev.values(noted.iter()).await
     }
 
+    /// A block left on the page is in the Trash all the same where what it is
+    /// under is.
     async fn assert_written(&self, dev: &Device) {
-        assert_eq!(
-            dev.values(self.written.keys()).await,
-            self.written,
-            "{}",
-            dev.id
-        );
+        let mut shown = dev.values(self.written.keys()).await;
+        for (slot, value) in &self.written {
+            if value.as_deref() == Some("the page") && dev.under_trashed(&slot.0).await {
+                shown.insert(slot.clone(), value.clone());
+            }
+        }
+        assert_eq!(shown, self.written, "{}", dev.id);
     }
 
     /// What `dev` shows of each page, and which blocks are in its Trash.
@@ -383,6 +462,8 @@ impl Device {
                 "SELECT CASE ?2 \
                      WHEN 'text' THEN b.content \
                      WHEN 'todo_state' THEN b.todo_state \
+                     WHEN 'in' THEN iif(b.deleted_at IS NULL, 'the page', 'the Trash') \
+                     WHEN 'under' THEN b.parent_id \
                      WHEN 'tag' THEN (SELECT tag_id FROM block_tags WHERE block_id = b.id) \
                      ELSE (SELECT value_text FROM block_properties \
                            WHERE block_id = b.id AND key = ?2) END \
@@ -413,6 +494,17 @@ impl Device {
             .await
             .unwrap()
             .flatten()
+    }
+
+    async fn under_trashed(&self, block: &BlockId) -> bool {
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM blocks b JOIN blocks p ON p.id = b.parent_id \
+             WHERE b.id = ? AND p.deleted_at IS NOT NULL)",
+        )
+        .bind(block.as_str())
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
     }
 
     async fn trashed_or_purged(&self, block: &BlockId) -> bool {
@@ -454,6 +546,7 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         ops: 0,
         before: HashMap::new(),
         written: HashMap::new(),
+        replaced: Replaced::default(),
     };
     for n in 0..PAGES {
         let page = a.page(&format!("Page {n}"), SPACE_PERSONAL_ULID).await;
@@ -561,6 +654,7 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         );
     }
     assert_same_notes(&a, &b, &spaces).await;
+    notes.assert_nothing_replaced_is_back(&a).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }

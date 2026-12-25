@@ -16,7 +16,6 @@ use agaric_store::space::SpaceId;
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
-use super::loro_apply::move_time_after;
 use crate::loro::engine::{AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue};
 use crate::loro::registry::LoroEngineRegistry;
 
@@ -28,12 +27,74 @@ pub struct RecordedWrite {
     /// When the block's page left that doc: a write in a doc the page reached
     /// by a later move is the later one.
     pub left_at: i64,
+    /// Made while the block was in the table: later than any write an import
+    /// adds, and than this device's own in the doc that has the block.
+    #[serde(default)]
+    pub newest: bool,
+    /// The doc of `space_id` has it, for another device to see and write over:
+    /// nothing to apply, unless a move that had not seen it takes the block.
+    #[serde(default)]
+    pub in_doc: bool,
     pub write: BlockWrite,
 }
 
-/// Add `writes` to the row of `block_id`, which it gets if it has none.
-/// `edited` marks it to be kept in the Trash should its page turn out purged.
-pub async fn record_writes(
+/// Add `writes`, which a move of `block_id` had not seen, to its row, which it
+/// gets if it has none. `edited` marks it to be kept in the Trash should its
+/// page turn out purged. The move took the copy a write of one of them is on,
+/// or `took` tells: a write the row has as in that doc is not there any more.
+pub async fn record_unseen(
+    conn: &mut SqliteConnection,
+    block_id: &str,
+    edited: bool,
+    mut writes: Vec<RecordedWrite>,
+    took: impl Fn(&str) -> bool,
+) -> Result<(), AppError> {
+    ensure_row(conn, block_id).await?;
+    let Some(mut recorded) = recorded_on(conn, block_id).await? else {
+        return Ok(());
+    };
+    for newest in recorded.iter_mut().filter(|write| write.in_doc) {
+        let last = writes.iter().rposition(|write| {
+            write.space_id == newest.space_id && write.write.same_slot(&newest.write)
+        });
+        if let Some(last) = last
+            && (writes[last].write == newest.write || took(&newest.space_id))
+        {
+            newest.write = writes.remove(last).write;
+            newest.in_doc = false;
+        }
+    }
+    recorded.extend(writes);
+    set_writes(conn, block_id, edited, &recorded).await
+}
+
+async fn ensure_row(conn: &mut SqliteConnection, block_id: &str) -> Result<(), AppError> {
+    sqlx::query!(
+        "INSERT OR IGNORE INTO sync_deferred_purges (block_id) SELECT id FROM blocks WHERE id = ?",
+        block_id,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// The writes in the row of `block_id`, `None` without one.
+async fn recorded_on(
+    conn: &mut SqliteConnection,
+    block_id: &str,
+) -> Result<Option<Vec<RecordedWrite>>, AppError> {
+    let writes = sqlx::query_scalar!(
+        "SELECT writes FROM sync_deferred_purges WHERE block_id = ?",
+        block_id,
+    )
+    .fetch_optional(conn)
+    .await?;
+    Ok(writes
+        .map(|writes| serde_json::from_str(&writes))
+        .transpose()?)
+}
+
+async fn set_writes(
     conn: &mut SqliteConnection,
     block_id: &str,
     edited: bool,
@@ -41,16 +102,10 @@ pub async fn record_writes(
 ) -> Result<(), AppError> {
     let writes = serde_json::to_string(writes)?;
     sqlx::query!(
-        "INSERT INTO sync_deferred_purges (block_id, edited, writes) \
-         SELECT id, ?2, ?3 FROM blocks WHERE id = ?1 \
-         ON CONFLICT (block_id) DO UPDATE SET \
-             edited = MAX(edited, excluded.edited), \
-             writes = (SELECT json_group_array(json(value)) FROM ( \
-                 SELECT value FROM json_each(sync_deferred_purges.writes) \
-                 UNION ALL SELECT value FROM json_each(excluded.writes)))",
-        block_id,
+        "UPDATE sync_deferred_purges SET edited = MAX(edited, ?), writes = ? WHERE block_id = ?",
         edited,
         writes,
+        block_id,
     )
     .execute(conn)
     .await?;
@@ -125,10 +180,12 @@ pub async fn record_what_a_drop_lost(
                 .map(|write| RecordedWrite {
                     space_id: space_id.as_str().to_owned(),
                     left_at,
+                    newest: false,
+                    in_doc: false,
                     write,
                 })
                 .collect();
-            record_writes(conn, &id, false, &recorded).await?;
+            record_unseen(conn, &id, false, recorded, |_| true).await?;
         }
     }
     Ok(())
@@ -136,6 +193,7 @@ pub async fn record_what_a_drop_lost(
 
 /// A local op on a waiting block, to be recorded once it has applied.
 pub struct WaitingWrite {
+    device_id: String,
     block_id: String,
     space_id: String,
     edited: bool,
@@ -167,12 +225,12 @@ pub async fn undo_on_a_waiting_block(
     Ok(waiting)
 }
 
-/// Record the restore that has just brought `restored` back, if one of them
-/// is deferred. All are named: what else went to the Trash
+/// Record the restore that has just brought `restored` back, there and in the
+/// docs, if one of them is deferred. All are named: what else went to the Trash
 /// with one of them stays there.
 pub async fn record_restored(
     conn: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
+    engine: (&LoroEngineRegistry, &str),
     restored: &[String],
 ) -> Result<(), AppError> {
     if !anything_waits(conn).await? {
@@ -185,7 +243,7 @@ pub async fn record_restored(
     if concerned {
         for id in restored {
             // The space of a delete is not read.
-            record_as_last(conn, registry, id, "", false, BlockWrite::Deleted(None)).await?;
+            record_newest(conn, engine, id, "", false, BlockWrite::Deleted(None)).await?;
         }
     }
     Ok(())
@@ -257,6 +315,7 @@ pub(super) async fn write_on_a_waiting_block(
     .await?
     .flatten();
     Ok(Some(WaitingWrite {
+        device_id: record.device_id.clone(),
         block_id: block_id.into_string(),
         space_id: space_id.unwrap_or_default(),
         edited,
@@ -432,12 +491,13 @@ async fn written_on_a_file(
 }
 
 impl WaitingWrite {
-    /// Record it, after the op has applied.
+    /// Record it, after the op has applied, to the docs too.
     pub async fn record(
         self,
         conn: &mut SqliteConnection,
         registry: &LoroEngineRegistry,
     ) -> Result<(), AppError> {
+        let engine = (registry, self.device_id.as_str());
         let id = self.block_id.as_str();
         let write = match self.write {
             Write::This(write) => write,
@@ -447,43 +507,53 @@ impl WaitingWrite {
                     _ => ranked_in_rows(conn, id).await?,
                 };
                 let Some((parent, order)) = placed else {
-                    return record_writes(conn, id, self.edited, &[]).await;
+                    ensure_row(conn, id).await?;
+                    let writes = recorded_on(conn, id).await?.unwrap_or_default();
+                    return set_writes(conn, id, self.edited, &writes).await;
                 };
                 for sibling in placed_under(conn, &parent).await? {
                     let write = place_in(&parent, &order, &sibling);
-                    record_as_last(conn, registry, &sibling, &self.space_id, false, write).await?;
+                    record_newest(conn, engine, &sibling, &self.space_id, false, write).await?;
                 }
                 place_in(&parent, &order, id)
             }
         };
-        record_as_last(conn, registry, id, &self.space_id, self.edited, write).await
+        record_newest(conn, engine, id, &self.space_id, self.edited, write).await
     }
 }
 
-/// Record `write` on `block_id` after every write its row holds already, and
-/// after those on a copy whose move away this device has still to receive.
-async fn record_as_last(
+/// Record `write` on `block_id`, over the earlier ones of its slot.
+async fn record_newest(
     conn: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
+    (registry, device_id): (&LoroEngineRegistry, &str),
     block_id: &str,
     space_id: &str,
     edited: bool,
     write: BlockWrite,
 ) -> Result<(), AppError> {
-    let left_at = sqlx::query_scalar!(
-        r#"SELECT COALESCE(MAX(json_extract(w.value, '$.left_at')), 0) AS "at!: i64"
-           FROM sync_deferred_purges d, json_each(d.writes) w WHERE d.block_id = ?"#,
-        block_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-    let left_at = left_at.max(move_time_after(registry, block_id, 0)?);
-    let write = RecordedWrite {
-        space_id: space_id.to_owned(),
-        left_at,
-        write,
+    let mut in_doc = None;
+    for doc in registry.spaces_containing(block_id) {
+        let own =
+            registry.with_engine(&doc, device_id, |engine| engine.own_writes(&[block_id]))??;
+        if own.values().flatten().any(|own| *own == write) {
+            in_doc = Some(doc);
+        }
+    }
+    if in_doc.is_none() {
+        ensure_row(conn, block_id).await?;
+    }
+    let Some(mut writes) = recorded_on(conn, block_id).await? else {
+        return Ok(());
     };
-    record_writes(conn, block_id, edited, &[write]).await
+    writes.retain(|earlier| !earlier.write.same_slot(&write));
+    writes.push(RecordedWrite {
+        space_id: in_doc.as_ref().map_or(space_id, SpaceId::as_str).to_owned(),
+        left_at: 0,
+        newest: true,
+        in_doc: in_doc.is_some(),
+        write,
+    });
+    set_writes(conn, block_id, edited, &writes).await
 }
 
 /// The waiting blocks this device put under `parent`. Their places are

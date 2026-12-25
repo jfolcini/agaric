@@ -670,11 +670,17 @@ pub async fn apply_op_tx_with_mode(
             apply_property_def_op(conn, state, record, op_type).await?;
         }
     }
+    // The engine half of the op's cascade, in the op's transaction.
+    crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
     if let Some(waiting) = waiting {
         Box::pin(waiting.record(conn, &state.registry)).await?;
     }
-    // The engine half of the op's cascade, in the op's transaction.
-    crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
+    if !replay {
+        let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
+        let engine = (&state.registry, record.device_id.as_str());
+        let record_restored = super::awaiting_move::record_restored;
+        Box::pin(record_restored(conn, engine, &restored)).await?;
+    }
     // Maintain `pages_cache.{inbound_link_count,child_block_count}` after every
     // per-op projection, inside the same transaction, so the count UPDATEs commit
     // atomically with the block mutations. A no-op for op types that cannot
@@ -847,10 +853,6 @@ async fn apply_restore_block_op(
         &effects.restored_ancestors,
     )
     .await?;
-    if !replay {
-        let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
-        super::awaiting_move::record_restored(conn, &state.registry, &restored).await?;
-    }
 
     Ok(PreOpState::Deferred)
 }

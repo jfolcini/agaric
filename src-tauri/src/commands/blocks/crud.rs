@@ -1495,13 +1495,13 @@ pub async fn delete_blocks_by_ids_inner(
     // above stands as the durable outcome.
     let state = materializer.loro_state();
     for (op_record, cohort, delete_space_id) in &delete_fanout {
-        record_one_of_several(&mut tx, &state.registry, op_record).await?;
         crate::materializer::dispatch_delete_descendants(
             op_record,
             cohort,
             delete_space_id.as_ref(),
             state,
         );
+        record_one_of_several(&mut tx, &state.registry, op_record).await?;
     }
 
     tx.commit_and_dispatch(materializer).await?;
@@ -2418,8 +2418,9 @@ async fn restore_in_engine(
 ) -> Result<(), AppError> {
     for (op_record, cohort, ancestors) in restore_fanout {
         let restored = [&cohort[..], ancestors].concat();
-        record_restored(tx, &state.registry, &restored).await?;
         crate::materializer::dispatch_restored(tx, op_record, cohort, ancestors, None, state).await;
+        let engine = (&state.registry, op_record.device_id.as_str());
+        record_restored(tx, engine, &restored).await?;
         crate::materializer::seed_restored_cohort_repairs_tx(tx, cohort, ancestors).await?;
     }
     Ok(())

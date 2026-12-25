@@ -1749,3 +1749,42 @@ async fn an_undo_of_what_the_other_copy_never_had_is_kept_7775() {
 
     ends_as(&a, &b, &page, &["1", "2", "3", "4"]).await;
 }
+
+/// B wrote on the page between the two docs of a pull; A pulled that and wrote
+/// over it. B's next pull keeps what A wrote.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_write_made_over_one_between_two_docs_is_kept_7775() {
+    let (a, b, page, [one, two]) = plan().await;
+    b.edit(&one, "edited on B").await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    for block in [&one, &two] {
+        b.edit(block, "edited again on B").await;
+    }
+    a.pull(&b, &BOTH).await;
+    assert_eq!(
+        a.outline(&page).await,
+        ["edited again on B", "edited again on B"]
+    );
+    for block in [&one, &two] {
+        a.edit(block, "then on A").await;
+    }
+
+    ends_as(&a, &b, &page, &["then on A", "then on A"]).await;
+}
+
+/// B dragged a block off the page A moves away, and undoes that once it has the
+/// old space's doc: the block goes back under the page, and with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undone_drag_off_a_page_no_doc_has_yet_stays_undone_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let other = b.page("Other", WORK).await;
+    b.drag(&one, &other, 0).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, WORK).await;
+
+    b.undo_last("move_block").await;
+    assert_eq!(b.outline(&page).await, ["1"]);
+
+    ends_as(&a, &b, &page, &["1"]).await;
+}
