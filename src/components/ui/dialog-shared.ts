@@ -44,10 +44,12 @@ export function keepOpenOnToast(event: Event): void {
 // does when it opens at startup. Radix's focus trap alone misses an `autoFocus`
 // field, focused before the trap listens, and selects a field it does get back,
 // so the next key would replace what was typed. Radix marks what is behind a
-// modal `aria-hidden`. For a modal's `onBlur`.
+// modal `aria-hidden`; the modal itself is so too while one it opened slides
+// away, and its own fields may take the focus from that one. For a modal's `onBlur`.
 export function keepFocusFromBehind(event: FocusEvent<HTMLElement>): void {
   if (
     event.currentTarget.dataset['state'] === 'open' &&
+    !event.currentTarget.contains(event.relatedTarget) &&
     event.relatedTarget?.closest('[aria-hidden="true"]')
   ) {
     event.target.focus()

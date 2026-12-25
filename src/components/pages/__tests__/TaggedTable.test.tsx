@@ -11,9 +11,9 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { answerInvokeFromMock, refuseInvoke } from '@/__tests__/helpers/invoke'
+import { answerInvokeFromMock, mockInvokeCommands, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
-import type { BlockRow } from '@/lib/bindings'
+import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
@@ -119,11 +119,17 @@ describe('a tag with fields', () => {
     const held = new Promise<void>((resolve) => {
       release = resolve
     })
-    const answer = mockedInvoke.getMockImplementation()
-    mockedInvoke.mockImplementation(async (cmd, args, options) => {
-      if (cmd === 'batch_resolve') await held
-      return await answer?.(cmd, args, options)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          batch_resolve: async (args) => {
+            await held
+            return (await dispatch('batch_resolve', args)) as ResolvedBlock[]
+          },
+        },
+        { fallback: async (cmd, args) => await dispatch(cmd, args) },
+      ),
+    )
     show()
     await waitFor(() =>
       expect(mockedInvoke).toHaveBeenCalledWith('batch_resolve', expect.anything()),
