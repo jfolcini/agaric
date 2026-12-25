@@ -300,6 +300,23 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     )
   })
 
+  it('a block left live on a trashed page is on no page that passes a filter', () => {
+    const page = makeBlock(id('P'), 'page', 'Gone', null, 0)
+    const child = makeBlock(id('C'), 'content', 'still here', id('P'), 0)
+    blocks.set(id('P'), page)
+    blocks.set(id('C'), child)
+    setSpace(id('P'), SPACE_A)
+    setSpace(id('C'), SPACE_A)
+    const onAPage = leaf({
+      type: 'Related',
+      by: { type: 'Page' },
+      matcher: leaf({ type: 'BlockType', values: ['page'] }),
+    })
+    expect(runIds(onAPage)).toContain(id('C'))
+    page['deleted_at'] = '2026-01-01T00:00:00Z'
+    expect(runIds(onAPage)).not.toContain(id('C'))
+  })
+
   it('refuses a leaf the surface does not admit, under a Not and inside a matcher', () => {
     const invalidFilter = expect.objectContaining({ kind: 'validation', code: 'InvalidFilter' })
     expect(() => runIds(not(leaf({ type: 'Regex', pattern: 'x' })))).toThrow(invalidFilter)
