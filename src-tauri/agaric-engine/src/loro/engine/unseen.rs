@@ -250,7 +250,7 @@ impl LoroEngine {
         for block_id in block_ids {
             let nodes = self.nodes_of(block_id, &purges);
             for (stay, ended) in whole.stays(&nodes)? {
-                let left_at = ended.and_then(|(_, top)| self.left_at(top));
+                let left_at = ended.and_then(|top| self.left_at(top));
                 let reader = readers
                     .entry((stay.start, stay.end))
                     .or_insert_with(|| OwnWrites::since(self, stay, then.clone()));
@@ -335,12 +335,15 @@ impl LoroEngine {
                     writes.extend(self.own_place_in(&self.tree(), purge.node, seen));
                 } else {
                     let nodes = self.nodes_of(&block_id, &all);
-                    let stay = whole.stay_of(purge.node, &nodes)?;
-                    let reader = readers
-                        .entry((stay.start, stay.end))
-                        .or_insert_with(|| OwnWrites::since(self, stay, then.clone()));
-                    let seeded = reader.last_seed(&nodes);
-                    writes.extend(reader.on(&block_id, purge.node, seeded)?);
+                    // What an earlier stay lacked goes with the copy that this
+                    // device's move made.
+                    if let Some((stay, _)) = whole.stays(&nodes)?.pop() {
+                        let reader = readers
+                            .entry((stay.start, stay.end))
+                            .or_insert_with(|| OwnWrites::since(self, stay, then.clone()));
+                        let seeded = reader.last_seed(&nodes);
+                        writes.extend(reader.on(&block_id, purge.node, seeded)?);
+                    }
                 }
                 if created || !writes.is_empty() {
                     unseen.push(UnseenWrites {
@@ -385,6 +388,8 @@ impl LoroEngine {
             let Some(maker_saw) = seen_by(made_last) else {
                 continue;
             };
+            // The two filters on what is news only save the fork: most imports
+            // of a moved page bring nothing that was hidden.
             let mut concerned: BTreeSet<&str> = BTreeSet::new();
             for other in latest.keys().copied() {
                 if other == maker || (other != own && maker != own) {
@@ -468,10 +473,9 @@ impl LoroEngine {
     /// Each block, its new node and the time of the move that brought it, for
     /// [`Self::moved_here_too`].
     fn brought_by_a_move(&self, had: &VersionVector) -> Vec<(String, TreeID, i64)> {
-        let own = self.doc.peer_id();
         let made = |node: &TreeID| ID::new(node.peer, node.counter);
         let brought = |node: TreeID| {
-            if node.peer == own || had.includes_id(made(&node)) {
+            if had.includes_id(made(&node)) {
                 return None;
             }
             let at = self.node_i64(node, FIELD_MOVED_AT)?;
@@ -551,9 +555,6 @@ impl LoroEngine {
                 let JsonOpContent::Tree(JsonTreeOp::Move { target, .. }) = op.content else {
                     continue;
                 };
-                if self.left_for_another_space(target) {
-                    continue;
-                }
                 let block_id = self.block_id_of(target);
                 blocks.extend(block_id.into_iter().flat_map(|id| self.subtree_ids(&id)));
             }
@@ -568,7 +569,7 @@ impl LoroEngine {
         let left = |node: TreeID| {
             let op = tree.get_last_move_id(&node)?;
             let gone = tree.parent(node) == Some(TreeParentId::Deleted);
-            let news = gone && op.peer != self.doc.peer_id() && !had.includes_id(op);
+            let news = gone && !had.includes_id(op);
             (news && self.left_at(node).is_some()).then_some((node, op))
         };
         tree.nodes().into_iter().filter_map(left).collect()
@@ -932,9 +933,8 @@ impl LoroEngine {
     }
 }
 
-/// A span of this device's ops, and the node and top node of the purge that
-/// ended it.
-type Stay = (Range<Counter>, Option<(TreeID, TreeID)>);
+/// A span of this device's ops, and the top node of the purge that ended it.
+type Stay = (Range<Counter>, Option<TreeID>);
 
 /// Reads this device's writes from the op number it was made with on.
 struct OwnWrites<'a> {
@@ -996,9 +996,9 @@ impl<'a> OwnWrites<'a> {
     }
 
     /// The ops it reads, cut after each purge of this device that took one of
-    /// `nodes`, one block's, from the doc: with the node and the top node of
-    /// that purge, `None` for the ops since the last. Read as of the last op:
-    /// another device's purge can hide one since.
+    /// `nodes`, one block's, from the doc: with the top node of that purge,
+    /// `None` for the ops since the last. Read as of the last op: another
+    /// device's purge can hide one since.
     fn stays(&mut self, nodes: &[TreeID]) -> Result<Vec<Stay>, AppError> {
         let tree = self.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
         let own = self.engine.doc.peer_id();
@@ -1013,7 +1013,7 @@ impl<'a> OwnWrites<'a> {
                 && op.peer == own
                 && self.ops.contains(&op.counter)
             {
-                purges.insert(op.counter, (*node, top));
+                purges.insert(op.counter, top);
             }
         }
         let mut start = self.ops.start;
@@ -1024,14 +1024,6 @@ impl<'a> OwnWrites<'a> {
         }
         stays.push((start..self.ops.end, None));
         Ok(stays)
-    }
-
-    /// The one of [`Self::stays`] in which the block was here as `node`.
-    fn stay_of(&mut self, node: TreeID, nodes: &[TreeID]) -> Result<Range<Counter>, AppError> {
-        let mut stays = self.stays(nodes)?;
-        let ended = |(_, ended): &Stay| ended.is_some_and(|(gone, _)| gone == node);
-        let at = stays.iter().position(ended).unwrap_or(stays.len() - 1);
-        Ok(stays.swap_remove(at).0)
     }
 
     /// The op that ended the last seed this device made of any of `nodes`.
@@ -1662,7 +1654,7 @@ mod tests {
     #[test]
     fn what_each_device_wrote_on_a_page_both_moved_here_is_named_7775() {
         let mut pair = ["DEV-A", "DEV-B"].map(|id| LoroEngine::with_peer_id(id).unwrap());
-        for engine in &mut pair {
+        for (at, engine) in (10..).zip(&mut pair) {
             for (id, kind, parent) in [("P", "page", None), ("OLD", "content", Some("P"))] {
                 engine
                     .apply_create_block(id, kind, "as synced", parent, 0)
@@ -1672,7 +1664,7 @@ mod tests {
             engine
                 .apply_set_property_typed("OLD", "kind", &seed)
                 .unwrap();
-            engine.stamp_moved_at("P", 10).unwrap();
+            engine.stamp_moved_at("P", at).unwrap();
         }
         let [mut a, mut b] = pair;
         a.apply_edit_via_diff_splice("OLD", "edited on A").unwrap();
@@ -1693,7 +1685,7 @@ mod tests {
                 panic!("one copy: {copies:?}");
             };
             assert!(copy.moved_here);
-            assert_eq!((copy.left_at, copy.blocks.len()), (10, 2));
+            assert_eq!((copy.left_at, copy.blocks.len()), (11, 2));
             let mut named = engine.writes_unseen_with(&ids, None).unwrap();
             // Once for each of the two nodes that share the block's maps.
             named.iter_mut().for_each(|block| block.writes.dedup());
@@ -1709,9 +1701,11 @@ mod tests {
         assert_eq!(a.merged_copies(&ALL.into_iter().collect(), &now), []);
     }
 
-    /// A took `P` away while B took it away and back: A's purge empties the
-    /// maps B's new copy shares. Whichever hears of the other first puts back
-    /// what is gone, once, and what A takes off then stays off.
+    /// A had `P` here for a while, and B moved it here without knowing: A's
+    /// purge empties the maps B's copy shares, but for what B, `ahead`, writes
+    /// with a later clock; it deletes the file either way. Whichever hears of the other
+    /// first puts back what is gone, and only that; a third device leaves it to
+    /// them. What A takes off once it has B's copy stays off.
     #[test]
     fn a_purge_that_had_not_seen_a_copy_leaves_it_whole_7775() {
         let on = |engine: &LoroEngine| {
@@ -1726,53 +1720,79 @@ mod tests {
                 engine.read_page_aliases("P").unwrap().unwrap_or_default(),
             )
         };
-        let whole = || {
-            let one = |text: &str| vec![text.to_owned()];
-            (one("kind"), one("T"), one("f.png"), one("Alias"))
-        };
-        for a_first in [true, false] {
-            let (mut a, mut b) = pair();
-            let fill = |engine: &mut LoroEngine| {
-                let value = PropertyValue::Str("value".to_owned());
-                engine
-                    .apply_set_property_typed("OLD", "kind", &value)
-                    .unwrap();
-                engine.apply_add_tag("OLD", "T").unwrap();
-                engine
-                    .apply_add_attachment("OLD", "F", &file("f.png"))
-                    .unwrap();
-                engine.apply_add_page_alias("P", "Alias").unwrap();
-            };
-            fill(&mut a);
-            pull(&a, &mut b);
-            for n in 0..9 {
-                // A's clock is ahead: its purge outranks what B writes.
-                a.apply_edit_via_diff_splice("APART", &n.to_string())
-                    .unwrap();
-            }
-            leave(&mut a, 5);
-            leave(&mut b, 6);
+        let one = |text: &str| vec![text.to_owned()];
+        let whole = (one("kind"), one("T"), one("f.png"), one("Alias"));
+        let had = |engine: &LoroEngine| VersionVector::decode(&engine.version_vector()).unwrap();
+        let seed = |engine: &mut LoroEngine, at: i64| {
             for (id, kind, parent) in [("P", "page", None), ("OLD", "content", Some("P"))] {
-                b.apply_create_block(id, kind, "again", parent, 0).unwrap();
+                engine
+                    .apply_create_block(id, kind, "text", parent, 0)
+                    .unwrap();
             }
-            fill(&mut b);
-            b.stamp_moved_at("P", 7).unwrap();
+            let value = PropertyValue::Str("value".to_owned());
+            engine
+                .apply_set_property_typed("OLD", "kind", &value)
+                .unwrap();
+            engine.apply_add_tag("OLD", "T").unwrap();
+            for id in ["F", "GONE"] {
+                let name = if id == "F" { "f.png" } else { "gone.png" };
+                engine.apply_add_attachment("OLD", id, &file(name)).unwrap();
+            }
+            engine.apply_delete_attachment("OLD", "GONE", 3).unwrap();
+            engine.apply_add_page_alias("P", "Alias").unwrap();
+            engine.stamp_moved_at("P", at).unwrap();
+        };
+        for (a_first, hidden) in [(true, true), (false, true), (true, false)] {
+            let case = format!("A first: {a_first}, hidden: {hidden}");
+            let [mut a, mut b, mut c] =
+                ["DEV-A", "DEV-B", "DEV-C"].map(|id| LoroEngine::with_peer_id(id).unwrap());
+            // The device that has written more here wins a slot.
+            let ahead = if hidden { &mut a } else { &mut b };
+            for n in 0..40 {
+                let id = format!("N{n}");
+                ahead
+                    .apply_create_block(&id, "content", "n", None, 0)
+                    .unwrap();
+            }
+            seed(&mut a, 5);
+            leave(&mut a, 6);
+            seed(&mut b, 7);
+            pull(&b, &mut c);
+            pull(&a, &mut c);
+            assert_ne!(on(&c), whole, "{case}: C leaves it");
 
             if a_first {
+                let before = had(&a);
                 pull(&b, &mut a);
-                assert_eq!(on(&a), whole(), "A, which purged it");
+                assert_eq!(on(&a), whole, "{case}: A, which purged it");
+                let copies = a.merged_copies(&ALL.into_iter().collect(), &before);
+                assert_eq!(copies, [], "{case}: A has no copy of its own");
+                let roots = [
+                    (BLOCK_PROPERTIES_ROOT, "OLD"),
+                    (BLOCK_TAGS_ROOT, "OLD"),
+                    (PAGE_ALIASES_ROOT, "P"),
+                ];
+                for (root, id) in roots {
+                    let map = map_in(&a.doc.get_map(root), id).unwrap();
+                    let by = map.keys().next().and_then(|key| map.get_last_editor(&key));
+                    let maker = if hidden { &a } else { &b };
+                    assert_eq!(by, Some(maker.doc.peer_id()), "{case}: {root}");
+                }
             }
             pull(&a, &mut b);
-            assert_eq!(on(&b), whole(), "B, A first: {a_first}");
+            assert_eq!(on(&b), whole, "{case}: B");
             pull(&b, &mut a);
-            assert_eq!(on(&a), whole(), "A, A first: {a_first}");
+            assert_eq!(on(&a), whole, "{case}: A");
 
             a.apply_delete_property("OLD", "kind").unwrap();
             a.apply_remove_tag("OLD", "T").unwrap();
             a.apply_delete_attachment("OLD", "F", 9).unwrap();
             a.apply_remove_page_alias("P", "Alias").unwrap();
+            // The index is read again only when the tree changed.
+            a.apply_create_block("NEW", "content", "new", None, 0)
+                .unwrap();
             pull(&a, &mut b);
-            assert_eq!(on(&b), Default::default(), "A first: {a_first}");
+            assert_eq!(on(&b), Default::default(), "{case}: taken off");
         }
     }
 
@@ -1783,7 +1803,9 @@ mod tests {
         let (mut a, mut b) = pair();
         let value = PropertyValue::Str("by B".to_owned());
         b.apply_set_property_typed("OLD", "kind", &value).unwrap();
-        b.apply_set_property_typed("APART", "kind", &value).unwrap();
+        for id in ["APART", "OTHER"] {
+            b.apply_set_property_typed(id, "kind", &value).unwrap();
+        }
         b.apply_move_block_to("OLD", Some("Q"), 0).unwrap();
         leave(&mut a, 5);
         let had = VersionVector::decode(&b.version_vector()).unwrap();
@@ -1793,11 +1815,14 @@ mod tests {
         let writes = vec![place("Q", &[]), property("kind", Some("by B"))];
         assert_eq!(
             unseen_since(&b, &ALL, &had),
-            [wrote("OLD", Some(5), writes)]
+            [
+                wrote("OLD", Some(5), writes),
+                wrote("OTHER", Some(5), vec![property("kind", Some("by B"))]),
+            ]
         );
         let now = VersionVector::decode(&b.version_vector()).unwrap();
         assert!(b.put_elsewhere(&now).is_empty());
-        assert_eq!(unseen_since(&b, &ALL, &now), []);
+        assert_eq!(unseen_since(&b, &["OLD"], &now), []);
     }
 
     /// The purge a device's own move makes empties the block's maps.
