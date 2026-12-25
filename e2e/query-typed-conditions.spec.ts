@@ -90,7 +90,7 @@ async function writeQuery(page: Page, text: string): Promise<Locator> {
   return page.getByTestId('sortable-block').first().getByTestId('query-result')
 }
 
-test.describe('Typed query conditions @search @editor @properties', () => {
+test.describe('Typed query conditions @search @editor', () => {
   test('the search box finds what each condition says', async ({ page }) => {
     await openSearchView(page)
     const ids = await seed(page)
