@@ -1,10 +1,6 @@
 {
   "db_name": "SQLite",
-<<<<<<<< HEAD:src-tauri/.sqlx/query-1b749046d628ea75b66119ec5abc010aeb845871f405e84aad67036d856ae32b.json
   "query": "SELECT d.block_id, d.writes FROM sync_deferred_purges d JOIN blocks b ON b.id = d.block_id WHERE b.id = ?1 OR b.page_id = ?1",
-========
-  "query": "SELECT block_id, edited AS \"edited: bool\", writes\n           FROM sync_deferred_purges ORDER BY block_id",
->>>>>>>> origin/main:src-tauri/.sqlx/query-bd136f2724a538b200ea0abd549215aa6a2d2a1442ad00957a2f2647ae9dfe18.json
   "describe": {
     "columns": [
       {
@@ -28,17 +24,6 @@
             "name": "writes"
           }
         }
-      },
-      {
-        "name": "writes",
-        "ordinal": 2,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "sync_deferred_purges",
-            "name": "writes"
-          }
-        }
       }
     ],
     "parameters": {
@@ -46,13 +31,8 @@
     },
     "nullable": [
       false,
-      false,
       false
     ]
   },
-<<<<<<<< HEAD:src-tauri/.sqlx/query-1b749046d628ea75b66119ec5abc010aeb845871f405e84aad67036d856ae32b.json
   "hash": "1b749046d628ea75b66119ec5abc010aeb845871f405e84aad67036d856ae32b"
-========
-  "hash": "bd136f2724a538b200ea0abd549215aa6a2d2a1442ad00957a2f2647ae9dfe18"
->>>>>>>> origin/main:src-tauri/.sqlx/query-bd136f2724a538b200ea0abd549215aa6a2d2a1442ad00957a2f2647ae9dfe18.json
 }
