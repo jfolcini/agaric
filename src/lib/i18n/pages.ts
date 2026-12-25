@@ -1240,8 +1240,8 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.matcherEmpty': 'Add at least one condition.',
 
   // Relational chip summaries.
-  // Translators: Filter chip text, lowercase: {{target}} / {{source}} = a page title; "(…)" stands
-  // for a nested filter, keep it.
+  // Translators: Filter chip text, lowercase: {{target}} / {{source}} = a page title; {{matcher}}
+  // = the filter it holds, written out.
   'pageBrowser.filter.summaryLinksTo': 'links to {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'linked from {{source}}',
   'pageBrowser.filter.summaryHasParentMatching': 'parent: {{matcher}}',
