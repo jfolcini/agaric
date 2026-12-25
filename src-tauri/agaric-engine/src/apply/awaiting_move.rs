@@ -659,6 +659,32 @@ async fn place_in_rows(
     Ok(Some((parent, order)))
 }
 
+/// Put `id` under `parent`, right behind the first of `after` there, in the rows
+/// alone.
+pub async fn place_rows(
+    tx: &mut SqliteConnection,
+    id: &str,
+    (parent, after): (&str, &[String]),
+) -> Result<(), AppError> {
+    sqlx::query!("UPDATE blocks SET parent_id = ? WHERE id = ?", parent, id)
+        .execute(&mut *tx)
+        .await?;
+    let mut order = sqlx::query_scalar!(
+        r#"SELECT id AS "id!" FROM blocks WHERE parent_id = ? AND id != ?
+           ORDER BY position IS NULL, position, id"#,
+        parent,
+        id,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let slot = after
+        .iter()
+        .find_map(|before| order.iter().position(|sibling| sibling == before))
+        .map_or(0, |before| before + 1);
+    order.insert(slot, id.to_owned());
+    crate::loro::projection::reproject_dense_positions(tx, &order).await
+}
+
 /// `block_id`'s parent and the ids under it in order; `None` at the root.
 async fn ranked_in_rows(
     conn: &mut SqliteConnection,

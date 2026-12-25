@@ -32,8 +32,8 @@ use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
 
 use super::loro_sync::{
-    defer_to_the_sweep, keep_latest_moves, project_passes_abc, read_projection_states_from,
-    reproject_rows,
+    defer_to_the_sweep, keep_latest_moves, project_pass_a, project_pass_b, project_pass_c,
+    read_projection_states_from, reproject_rows,
 };
 
 /// Record what this device wrote on each of `left`, blocks that left
@@ -153,7 +153,20 @@ async fn project_purged_subtrees(
             read_projection_states_from(engine, &ids, &HashSet::new())
         })
     })??;
-    project_passes_abc(tx, engine, &ids, &states).await?;
+    // The purge took a block's properties and tags along where the other
+    // device had it on the page: its rows still have them.
+    let taken = registry.with_engine(space_id, device_id, |engine| {
+        let taken = |id: &BlockId| !engine.has_properties_or_tags(id.as_str());
+        ids.iter().map(taken).collect::<Vec<bool>>()
+    })?;
+    let shown: Vec<_> = states
+        .iter()
+        .zip(taken)
+        .map(|((block, rest), taken)| (block.clone(), rest.clone().filter(|_| !taken)))
+        .collect();
+    project_pass_a(tx, space_id, &ids, &shown).await?;
+    project_pass_b(tx, registry, &ids, &shown).await?;
+    project_pass_c(tx, engine, &ids, &states).await?;
     let ids_only: Vec<&str> = ids.iter().map(BlockId::as_str).collect();
     defer_to_the_sweep(tx, &ids_only).await?;
     for id in &ids {
@@ -242,6 +255,7 @@ pub(super) async fn settle_what_moved(
         .partition(|block| registry.spaces_containing(&block.id).is_empty());
     let mut waiting = waiting_blocks(tx, registry, &deferred, &fates).await?;
     let to_come = keep_places_to_come(tx, &held, &waiting).await?;
+    changed.extend(to_come.iter().map(|id| BlockId::from_trusted(id)));
     waiting.extend(to_come);
     let mut settled = Settled {
         changed,
@@ -266,7 +280,8 @@ pub(super) async fn settle_what_moved(
 }
 
 /// Keep on record, alone, where this device put each of `held` that it put under
-/// a block that is `waiting`. Returns those.
+/// a block that is `waiting`, and show it there: its doc has it where it was, and
+/// what else was written on it wrote its rows from that. Returns those.
 async fn keep_places_to_come(
     tx: &mut SqliteConnection,
     held: &[Deferred],
@@ -280,6 +295,9 @@ async fn keep_places_to_come(
         }) else {
             continue;
         };
+        if let BlockWrite::Place { parent, after } = &place.write {
+            agaric_engine::apply::awaiting_move::place_rows(tx, &block.id, (parent, after)).await?;
+        }
         let place = serde_json::to_string(&[place])?;
         sqlx::query!(
             "UPDATE sync_deferred_purges SET writes = ? WHERE block_id = ?",
@@ -290,6 +308,8 @@ async fn keep_places_to_come(
         .await?;
         kept.push(block.id.clone());
     }
+    let blocks: Vec<BlockId> = kept.iter().map(|id| BlockId::from_trusted(id)).collect();
+    rederive_under(tx, &blocks).await?;
     Ok(kept)
 }
 

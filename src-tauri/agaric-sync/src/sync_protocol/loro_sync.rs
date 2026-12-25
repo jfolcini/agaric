@@ -1297,7 +1297,7 @@ async fn project_pass_defs(
 /// import lives in `space_id`'s doc, so its values are typed by that space's
 /// definitions. Skipped when the import changed no live block
 /// (purge-only imports reach this tx solely for Pass D + the inbox DELETE).
-async fn project_pass_a(
+pub(super) async fn project_pass_a(
     tx: &mut sqlx::SqliteConnection,
     space_id: &SpaceId,
     changed_blocks: &[agaric_core::ulid::BlockId],
@@ -1353,7 +1353,7 @@ async fn project_pass_a(
 /// tag edit would have put it in the set through the tags root instead.
 /// Re-projecting a page's aliases can drop the row of an alias another page
 /// also claims, so the pass ends with `project_unheld_page_alias_claims`.
-async fn project_pass_b(
+pub(super) async fn project_pass_b(
     tx: &mut sqlx::SqliteConnection,
     registry: &LoroEngineRegistry,
     changed_blocks: &[agaric_core::ulid::BlockId],
@@ -1413,7 +1413,7 @@ async fn begin_projection_tx(pool: &SqlitePool) -> Result<agaric_store::db::Writ
 /// ancestor's cohort, converging the concurrent delete-vs-move-in
 /// merge to the same SQL on every peer). Every id the pass stamps is
 /// collected for the post-commit engine fan-out below.
-async fn project_pass_c(
+pub(super) async fn project_pass_c(
     tx: &mut sqlx::SqliteConnection,
     engine: (&LoroEngineRegistry, &str, &SpaceId),
     changed_blocks: &[agaric_core::ulid::BlockId],

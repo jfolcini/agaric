@@ -4,6 +4,7 @@
 //! `doc_handle` clone, and the legacy-v1 (flat-map) rejection.
 
 use super::*;
+use std::collections::BTreeSet;
 
 use loro::Counter;
 
@@ -455,7 +456,7 @@ impl LoroEngine {
         // take the truly-O(changed) fast path and skip all of it.
         if !cap.has_tree_diff && !cap.fallback && !migrated {
             // On blocks the diff names already.
-            self.bring_back_taken_maps(&cap.unmarked, &had)?;
+            self.bring_back_taken_maps(BTreeSet::new(), (&cap.unmarked, &cap.unset), &had)?;
             // No tree diff ⇒ `affected_parents` is empty ⇒ `rank_only` is too.
             let (changed, rank_only) = self.resolve_changed_blocks(&cap);
             let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
@@ -481,8 +482,7 @@ impl LoroEngine {
             replaced,
             kept,
             merged,
-        } = self.reindex_purged_and_kept(&had)?;
-        let merged = self.bring_back_taken_maps(&cap.unmarked, &had)? || merged;
+        } = self.reindex_purged_and_kept(&cap, &had)?;
 
         if cap.fallback || migrated || merged || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
@@ -527,11 +527,11 @@ impl LoroEngine {
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
     /// gone after the rebuild), those a space move put on a new node, even one
-    /// that is gone again, the
-    /// Trash pages of the local blocks kept from that purge, and whether it
-    /// merged any twin.
+    /// that is gone again, the Trash pages of the local blocks kept from that
+    /// purge, and whether it merged any twin or put back what a purge took.
     fn reindex_purged_and_kept(
         &mut self,
+        cap: &DiffCapture,
         had: &loro::VersionVector,
     ) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
@@ -557,11 +557,14 @@ impl LoroEngine {
         };
         let gone_on = before.iter().filter(gone_on).map(|(id, _)| id.clone());
         let mut replaced = self.arrived_by_moves(had);
+        let arrived = replaced.clone();
         replaced.extend(gone_on);
         let replaced = replaced
             .iter()
             .map(|id| agaric_core::ulid::BlockId::from_trusted(id))
             .collect();
+        let taken = (&cap.unmarked, &cap.unset);
+        let merged = self.bring_back_taken_maps(arrived, taken, had)? || merged;
         Ok(Reindexed {
             purged,
             replaced,
@@ -1080,6 +1083,8 @@ struct DiffCapture {
     /// Subset of `block_id_keys` that lost its map under one of those roots: a
     /// purge took it.
     unmarked: std::collections::HashSet<String>,
+    /// Subset of `block_id_keys` that lost a key of such a map.
+    unset: std::collections::HashSet<String>,
     /// Subset of `block_id_keys` whose `block_tags` changed (drives tag scope).
     tag_changed: std::collections::HashSet<String>,
     /// Keys the `property_definitions` root's diff touched.
@@ -1207,9 +1212,19 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
 }
 
 fn note_unmarked(cd: &loro::event::ContainerDiff, root: &loro::ContainerID, cap: &mut DiffCapture) {
-    if let (true, loro::event::Diff::Map(map)) = (cd.target == root, &cd.diff) {
+    let loro::event::Diff::Map(map) = &cd.diff else {
+        return;
+    };
+    if cd.target == root {
         let gone = map.updated.iter().filter(|(_, value)| value.is_none());
         cap.unmarked.extend(gone.map(|(key, _)| key.to_string()));
+    } else if let Some((_, loro::Index::Key(id))) = cd.path.get(1)
+        && map
+            .updated
+            .iter()
+            .any(|(key, value)| value.is_none() || key == FIELD_DELETED_AT)
+    {
+        cap.unset.insert(id.to_string());
     }
 }
 

@@ -586,24 +586,31 @@ impl LoroEngine {
     /// A block's properties, tags, aliases and files hang on its id, so the
     /// purge of one node of it takes those a later move seeded on another along
     /// when neither device had seen the other. Put them back where the two
-    /// meet: the import, before which the doc `had` this much, brought the seed,
-    /// or the purge, which `took` a map of the block. So does the device whose
+    /// meet: the import, before which the doc `had` this much, brought the seed
+    /// (`asked`),
+    /// or the purge, which `took` a map of the block, or keys of one (`thinned`):
+    /// the two can have written in turn. So does the device whose
     /// user dragged the block off the page the purge took: it alone, as another
     /// would write over what is set there next. Returns whether it did.
     pub(super) fn bring_back_taken_maps(
         &mut self,
-        took: &HashSet<String>,
+        mut asked: BTreeSet<String>,
+        (took, thinned): (&HashSet<String>, &HashSet<String>),
         had: &VersionVector,
     ) -> Result<bool, AppError> {
-        let arrived = self.arrived_by_moves(had);
+        asked.extend(thinned.iter().cloned());
+        if asked.is_empty() && took.is_empty() {
+            return Ok(false);
+        }
+        // No purge of a node it had, none took anything.
+        let before = self.purges(&asked.iter().map(String::as_str).collect());
+        asked.retain(|id| before.contains_key(id));
+        asked.extend(took.iter().cloned());
         let mut writes = Vec::new();
         // By the peer whose seed came, `None` for what was here.
         let mut views: BTreeMap<Option<PeerID>, LoroDoc> = BTreeMap::new();
         let mut touched: HashMap<PeerID, (Touched, Touched)> = HashMap::new();
-        for id in arrived
-            .iter()
-            .chain(took.difference(&arrived.iter().cloned().collect()))
-        {
+        for id in &asked {
             let Some(node) = self.node_for(id) else {
                 continue;
             };
@@ -619,9 +626,6 @@ impl LoroEngine {
                 PAGE_ALIASES_ROOT,
                 BLOCK_ATTACHMENTS_ROOT,
             ] {
-                if self.doc.get_map(root).get(id).is_some() {
-                    continue;
-                }
                 if let std::collections::btree_map::Entry::Vacant(view) = views.entry(from) {
                     let then = from.map_or_else(
                         || self.doc.vv_to_frontiers(had),
@@ -632,30 +636,9 @@ impl LoroEngine {
                 let Some(then) = map_in(&views[&from].get_map(root), id) else {
                     continue;
                 };
-                let now = self.doc.get_map(then.id());
-                for (key, write) in all_in(root, &then)? {
-                    // An attachment is a map of its own, deleted by a mark in it.
-                    let slot = match map_in(&now, &key) {
-                        Some(entry) => (entry, FIELD_DELETED_AT),
-                        None => (now.clone(), key.as_str()),
-                    };
-                    let by = slot.0.get_last_editor(slot.1);
-                    let taken_back = by.is_some_and(|peer| {
-                        let (any, edits) = self.touched_by(peer, &mut touched);
-                        let key = |touched: &Touched| {
-                            let op = touched.key(&slot.0.id(), slot.1);
-                            op.map(|op| ID::new(peer, op))
-                        };
-                        if dragged {
-                            key(edits).is_some_and(|op| !had.includes_id(op))
-                        } else {
-                            key(any).is_some_and(|op| self.had_seen(op, made))
-                        }
-                    });
-                    if !taken_back {
-                        writes.push((id.clone(), write));
-                    }
-                }
+                let seen = (!dragged).then_some(made);
+                let taken = self.taken_from((root, id), &then, (seen, had), &mut touched)?;
+                writes.extend(taken.into_iter().map(|write| (id.clone(), write)));
             }
         }
         for (id, write) in &writes {
@@ -663,6 +646,53 @@ impl LoroEngine {
             self.apply_block_write(id, write)?;
         }
         Ok(!writes.is_empty())
+    }
+
+    /// What `then`, `id`'s map under `root` as it was, held that it does not show
+    /// now, short of what a device took off that had seen the node `made`; for
+    /// none, short of what a user took off since the doc `had` this much.
+    fn taken_from(
+        &self,
+        (root, id): (&str, &str),
+        then: &LoroMap,
+        (made, had): (Option<ID>, &VersionVector),
+        touched: &mut HashMap<PeerID, (Touched, Touched)>,
+    ) -> Result<Vec<BlockWrite>, AppError> {
+        let shown = map_in(&self.doc.get_map(root), id);
+        let shown = shown.map(|map| all_in(root, &map)).transpose()?;
+        let now = self.doc.get_map(then.id());
+        let hidden = all_in(root, &now)?;
+        let mut taken = Vec::new();
+        for (key, write) in all_in(root, then)? {
+            let has =
+                |(other, held): &(String, BlockWrite)| *other == key && held.adds() == write.adds();
+            if shown.iter().flatten().any(has) {
+                continue;
+            }
+            // An attachment is a map of its own, deleted by a mark in it.
+            let (map, slot) = match map_in(&now, &key) {
+                Some(entry) => (entry, FIELD_DELETED_AT),
+                None => (now.clone(), key.as_str()),
+            };
+            let by = map.get_last_editor(slot);
+            let unset = !hidden.iter().any(has);
+            let taken_off = unset
+                && by.is_some_and(|peer| {
+                    let (any, edits) = self.touched_by(peer, touched);
+                    let last = |touched: &Touched| {
+                        let op = touched.key(&map.id(), slot);
+                        op.map(|op| ID::new(peer, op))
+                    };
+                    match made {
+                        Some(made) => last(any).is_some_and(|op| self.had_seen(op, made)),
+                        None => last(edits).is_some_and(|op| !had.includes_id(op)),
+                    }
+                });
+            if !taken_off {
+                taken.push(write);
+            }
+        }
+        Ok(taken)
     }
 
     /// All that `peer` wrote, and that short of its [`NO_EDIT`]s.
@@ -720,6 +750,13 @@ impl LoroEngine {
         let out = read(self);
         self.index = index;
         out
+    }
+
+    /// The doc still has a map of `block_id`'s properties or tags.
+    pub fn has_properties_or_tags(&self, block_id: &str) -> bool {
+        [BLOCK_PROPERTIES_ROOT, BLOCK_TAGS_ROOT]
+            .iter()
+            .any(|root| self.doc.get_map(*root).get(block_id).is_some())
     }
 
     /// `block_id` and the blocks under it.

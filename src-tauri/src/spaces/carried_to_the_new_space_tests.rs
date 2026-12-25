@@ -2570,3 +2570,71 @@ async fn a_block_dragged_off_a_page_that_left_keeps_its_tag_until_the_new_doc_la
     assert_eq!(c.outline(two).await[0], "2 kind=met #Tag");
     three.end_as(&["1"], &["2", "3", "4"]).await;
 }
+
+/// Nobody writes: the purge of one copy hides or empties what the seed of another holds.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_purge_and_a_seed_made_at_once_leave_the_blocks_whole_7775() {
+    let (three, _) = Three::new().await;
+    let [a, b, c] = &three.devices;
+    let Three { one, two, .. } = &three;
+    let third = three.third.as_str();
+
+    a.move_page(two, WORK).await;
+    a.move_page(one, WORK).await;
+    b.move_page(one, WORK).await;
+    a.move_page(one, third).await;
+    c.pull(a, &[WORK, PERSONAL, third]).await;
+    c.move_page(one, WORK).await;
+    a.move_page(two, third).await;
+    three.end_as(&["1", "2"], &["3", "4"]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_and_its_block_outlive_moves_away_and_back_beside_another_move_7775() {
+    let (three, [_, _, b2, _]) = Three::new().await;
+    let [a, b, c] = &three.devices;
+    let Three { one, .. } = &three;
+    let third = three.third.as_str();
+    let all = three.spaces();
+
+    a.move_page(one, third).await;
+    b.edit(&b2, "edited").await;
+    c.pull(b, &all).await;
+    a.move_page(one, PERSONAL).await;
+    c.move_page(one, third).await;
+    three.end_as(&["1", "2"], &["edited", "4"]).await;
+}
+
+/// B put the block under the page while it waits, and wrote on it. A pull that
+/// does not bring the page leaves both as they are.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_waiting_page_stays_there_when_it_is_written_on_7775() {
+    let (three, [b0, _, _, _]) = Three::new().await;
+    let [a, b, c] = &three.devices;
+    let Three { two, tag, .. } = &three;
+
+    a.move_page(two, WORK).await;
+    b.import(a, PERSONAL).await;
+    b.drag(&b0, two, 0).await;
+    b.untag(&b0, tag).await;
+    b.pull(c, &three.spaces()).await;
+    assert_eq!(b.outline(two).await[0], "1 kind=met");
+    three.end_as(&["2"], &["1 kind=met", "3", "4"]).await;
+}
+
+/// Both pages left, and B dragged a block of one onto the other: it waits with
+/// what it had.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_between_two_pages_that_left_keeps_its_tag_while_it_waits_7775() {
+    let (three, [b0, _, b2, _]) = Three::new().await;
+    let [a, b, c] = &three.devices;
+    let Three { one, two, .. } = &three;
+
+    a.move_page(one, WORK).await;
+    a.move_page(two, WORK).await;
+    c.import(a, PERSONAL).await;
+    b.drag(&b2, &b0, 0).await;
+    b.pull(c, &three.spaces()).await;
+    assert_eq!(b.outline(one).await[1], "  3 kind=met #Tag");
+    three.end_as(&["1", "  3", "2"], &["4"]).await;
+}
