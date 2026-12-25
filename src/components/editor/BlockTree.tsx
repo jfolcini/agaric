@@ -652,7 +652,7 @@ export function BlockTree({
     }
   }, [rovingEditor.editor])
 
-  useFocusOnMount(rovingEditor)
+  useFocusOnMount(rovingEditor, focusedBlockId)
 
   const viewport = useViewportObserver()
 

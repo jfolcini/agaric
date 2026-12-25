@@ -1,17 +1,13 @@
 import { renderHook } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { useFocusOnMount } from '@/editor/use-focus-on-mount'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
-import { useBlockStore } from '@/stores/blocks'
-
-afterEach(() => useBlockStore.getState().setFocused(null))
 
 function focusCalls(activeBlockId: string | null, hasFocus: boolean): number {
   const focus = vi.fn()
   const roving = { activeBlockId, editor: { view: { hasFocus: () => hasFocus, focus } } }
-  useBlockStore.getState().setFocused('A')
-  renderHook(() => useFocusOnMount(roving as unknown as RovingEditorHandle))
+  renderHook(() => useFocusOnMount(roving as unknown as RovingEditorHandle, 'A'))
   return focus.mock.calls.length
 }
 

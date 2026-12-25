@@ -170,7 +170,6 @@ export function useCardEditor(
       if (getActiveEditor() === editor) setActiveEditor(null)
     }
   }, [editor])
-  useFocusOnMount(rovingEditor)
 
   useEffect(() => {
     if (editor === null) return
@@ -192,6 +191,7 @@ export function useCardEditor(
 
   const focused = useBlockStore((s) => s.focusedBlockId)
   const editingId = focused !== null && store.cards.has(focused) ? focused : null
+  useFocusOnMount(rovingEditor, editingId)
 
   const keys = useMemo<BlockKeyboardCallbacks>(
     () => ({
