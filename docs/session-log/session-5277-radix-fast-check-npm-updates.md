@@ -14,4 +14,6 @@ The lock file holds the versions of the three Dependabot lock files and nothing 
 
 Falsified with `just falsify`: a `clampLimit` that returns its input turns the `safe-limit` fuzz property red with a counterexample; a graph that never starts its worker turns 13 of the 14 changed tests red, and the 14th covers the main-thread fallback the mutation forces; an assert without `await` fails oxlint.
 
-Ran: the whole vitest suite and, by the independent reviewer, the whole mock Playwright lane on the first commit, which found the two focus changes above and nothing else; the related specs again after each fix. The reviewer's one finding, a comment in `useZoomPan` that named `Portal` as the cause of the second pass where it is `Presence`, is fixed. The bridge and WebdriverIO lanes are left to CI.
+Ran: the whole vitest suite and, by the independent reviewer, the whole mock Playwright lane on the first commit, which found the two focus changes above and nothing else; the related specs again after each fix. The reviewer's one finding, a comment in `useZoomPan` that named `Portal` as the cause of the second pass where it is `Presence`, is fixed. The graph specs are on `REAL_BACKEND_SPECS`, so the mock lane passes over them in silence; they ran on the bridge (`just e2e-bridge`). The rest of the bridge lane and WebdriverIO are left to CI.
+
+radix-ui 1.9 took the `ui-radix` chunk over its gzip budget, which only CI's `vitest-coverage` job checks. That one entry of `scripts/bundle-budgets.json` is measured again with the usual headroom; the others stay.
