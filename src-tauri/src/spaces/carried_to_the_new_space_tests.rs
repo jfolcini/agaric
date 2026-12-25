@@ -1862,9 +1862,9 @@ async fn a_change_of_what_was_carried_is_kept_at_the_next_move_7775() {
     assert_same_notes(&a, &b, &spaces).await;
 }
 
-/// B edited a block, and a pull that broke off brought the page's next space
-/// before A's purge; B then dragged the block to another page and back while A
-/// moved that page.
+/// B's block had come to the page's new space with B, and A had taken it back
+/// from there when B edited it. A pull that broke off brought A's copy first,
+/// and B dragged the block to another page and back while A moved that one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn text_of_a_block_dragged_off_and_back_across_a_cut_off_pull_is_kept_7775() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
@@ -1873,13 +1873,14 @@ async fn text_of_a_block_dragged_off_and_back_across_a_cut_off_pull_is_kept_7775
         a.page("Plan", PERSONAL).await,
         a.page("Other", PERSONAL).await,
     ];
-    let one = a.block(&page, "1").await;
+    met(&a, &b, &spaces).await;
     a.move_page(&page, WORK).await;
+    let one = b.block(&page, "1").await;
     met(&a, &b, &spaces).await;
 
     a.move_page(&page, PERSONAL).await;
     b.edit(&one, "1, edited on B").await;
-    b.pull(&a, &[PERSONAL]).await;
+    b.import(&a, PERSONAL).await;
     b.drag(&one, &other, 0).await;
     met(&a, &b, &spaces).await;
     a.move_page(&other, WORK).await;

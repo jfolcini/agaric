@@ -104,9 +104,12 @@ pub struct UnseenWrites {
     pub writes: Vec<BlockWrite>,
 }
 
-/// What a device that moved a block had of each doc the block was in: the
-/// version vector by space id.
+/// What a device that moved a block had of each doc: the version vector by
+/// space id.
 pub type MoveSaw = HashMap<String, Vec<u8>>;
+
+/// When this device put each block in a doc, and whether another had seen that.
+pub type OwnSeeds = HashMap<String, Vec<(i64, bool)>>;
 
 /// A copy a device took from this doc because another doc has a newer one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,6 +125,18 @@ pub struct DroppedCopy {
     /// Merged into the newer one, in this doc: this device's ops from this
     /// one on, its move's seed, are on the kept nodes already.
     pub until: Option<Counter>,
+}
+
+/// What a device had of one doc.
+#[derive(Default)]
+pub struct Shown<'a> {
+    /// The version vector; nothing for `None`.
+    pub saw: Option<&'a [u8]>,
+    pub seeds: Option<&'a OwnSeeds>,
+    /// This device's ops from this one on do not count.
+    pub until: Option<Counter>,
+    /// Nor do those on a live node.
+    pub gone_only: bool,
 }
 
 /// One node a block has or had in a doc.
@@ -196,7 +211,7 @@ impl LoroEngine {
     }
 
     /// Record on `block_id`, which a space move just put here, what the moving
-    /// device had of each doc the block was in, as `(space, version vector)`:
+    /// device had of each doc, as `(space, version vector)`:
     /// a device that finds the block in two docs tells from it what the move
     /// had not seen, whether or not the purge there has reached it.
     pub fn note_what_the_move_saw(&mut self, block_id: &str, saw: MoveSaw) -> Result<(), AppError> {
@@ -247,43 +262,69 @@ impl LoroEngine {
         dropped.into_values().collect()
     }
 
-    /// What this device wrote on each of `block_ids` that a device which had
-    /// `saw` of this doc, nothing for `None`, had not seen, on each node it has
-    /// or had here, the live one last, short of its op number `until`. The seed
-    /// of a move made here is no write. One that reached the other device after
-    /// it had purged the node was never shown there, so it is unseen for all
-    /// that device had.
-    pub fn writes_unseen_with(
+    /// The nodes with which this device put each of `block_ids` here, by the
+    /// time of the move, and whether a device which had `saw` of this doc had
+    /// seen the node.
+    pub fn seeds_seen_with(
         &self,
         block_ids: &HashSet<&str>,
         saw: Option<&[u8]>,
-        until: Option<Counter>,
+    ) -> Result<Vec<(String, i64, bool)>, AppError> {
+        let saw = decode_saw(saw)?;
+        let own = self.doc.peer_id();
+        let nodes = self.tree().nodes().into_iter();
+        let seeds = nodes.filter(|node| node.peer == own).filter_map(|node| {
+            let block_id = self.block_id_of(node)?;
+            let at = self.moved_here_at(node)?;
+            let asked = block_ids.contains(block_id.as_str());
+            asked.then(|| (block_id, at, saw.includes_id(ID::new(own, node.counter))))
+        });
+        Ok(seeds.collect())
+    }
+
+    /// What this device wrote on each of `block_ids` that the device `shown`
+    /// tells of had not seen, on each node it has or had here, the live one
+    /// last. The seed
+    /// of a move made here is no write. One that reached the other device after
+    /// it had purged the node was never shown there: it is in this device's
+    /// next seed of the block, and as unseen as that is.
+    pub fn writes_unseen_with(
+        &self,
+        block_ids: &HashSet<&str>,
+        shown: &Shown<'_>,
     ) -> Result<Vec<(String, Vec<BlockWrite>)>, AppError> {
-        let saw = saw.map(VersionVector::decode).transpose();
-        let saw = saw.map_err(|e| AppError::validation(format!("loro: move_saw: {e}")))?;
-        let saw = saw.unwrap_or_default();
+        let saw = decode_saw(shown.saw)?;
         let seen = saw.get(&self.doc.peer_id()).copied().unwrap_or(0);
         let then = (saw <= self.doc.oplog_vv()).then(|| self.doc.vv_to_frontiers(&saw));
         let purges = self.purges(block_ids);
-        let until = until.unwrap_or(self.own_ops());
+        let until = shown.until.unwrap_or(self.own_ops());
         let mut reader = OwnWrites::since(self, seen..until, then);
         let mut by_purge: BTreeMap<ID, OwnWrites<'_>> = BTreeMap::new();
         let mut unseen = Vec::new();
         for block_id in block_ids {
             let purged = purges.get(*block_id).into_iter().flatten();
             let mut writes = Vec::new();
-            for Purge { op, node, .. } in purged.copied() {
-                let shown = self.own_ops_seen_by(op);
-                let reader = if op.peer == self.doc.peer_id() || seen <= shown {
+            let seeds = shown.seeds.and_then(|seeds| seeds.get(*block_id));
+            let seeds = seeds.map_or(&[][..], Vec::as_slice);
+            for Purge { op, node, top, .. } in purged.copied() {
+                let left_at = self.left_at(top);
+                let next = seeds.iter().filter(|(at, _)| Some(*at) >= left_at);
+                let next: Vec<bool> = next.map(|(_, seen)| *seen).collect();
+                if left_at.is_some() && next.contains(&true) {
+                    continue;
+                }
+                let at_purge = self.own_ops_seen_by(op);
+                let in_a_seed = left_at.is_some() && !next.is_empty();
+                let reader = if op.peer == self.doc.peer_id() || !in_a_seed || seen <= at_purge {
                     &mut reader
                 } else {
                     by_purge.entry(op).or_insert_with(|| {
-                        OwnWrites::since(self, shown..until, Some(Frontiers::from_id(op)))
+                        OwnWrites::since(self, at_purge..until, Some(Frontiers::from_id(op)))
                     })
                 };
                 writes.extend(reader.on(block_id, node)?);
             }
-            if let Some(node) = self.node_for(block_id) {
+            if let Some(node) = self.node_for(block_id).filter(|_| !shown.gone_only) {
                 writes.extend(reader.on(block_id, node)?);
             }
             if !writes.is_empty() {
@@ -1091,6 +1132,12 @@ fn last_by_peer(merged: &[Merged]) -> BTreeMap<PeerID, ID> {
     last
 }
 
+fn decode_saw(saw: Option<&[u8]>) -> Result<VersionVector, AppError> {
+    let saw = saw.map(VersionVector::decode).transpose();
+    let saw = saw.map_err(|e| AppError::validation(format!("loro: move_saw: {e}")))?;
+    Ok(saw.unwrap_or_default())
+}
+
 fn saw_to_loro(saw: MoveSaw) -> LoroValue {
     let saw = saw.into_iter().map(|(id, vv)| (id, LoroValue::from(vv)));
     LoroValue::from(saw.collect::<HashMap<String, LoroValue>>())
@@ -1315,7 +1362,13 @@ mod tests {
         let own = b.own_writes(&["OLD"]).unwrap().remove("OLD").unwrap();
         assert_eq!(own, [tag("T-BRIEF", false), tag("T-OLD", false)]);
         let unseen = b
-            .writes_unseen_with(&["OLD"].into_iter().collect(), Some(&saw), None)
+            .writes_unseen_with(
+                &["OLD"].into_iter().collect(),
+                &Shown {
+                    saw: Some(&saw),
+                    ..Shown::default()
+                },
+            )
             .unwrap();
         let gone = vec![tag("T-OLD", false)];
         assert_eq!(unseen, [("OLD".to_owned(), gone)]);

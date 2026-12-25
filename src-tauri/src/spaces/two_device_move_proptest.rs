@@ -249,7 +249,16 @@ impl Notes {
         targets.extend(live.iter().cloned());
         let before = self.written.clone();
         match *op {
-            Op::Move { page, to } => dev.move_page(&self.pages[page], spaces[to]).await,
+            Op::Move { page, to } => {
+                // The app offers the other spaces.
+                let there = dev
+                    .row(&self.pages[page])
+                    .await
+                    .and_then(|(_, space)| space);
+                if there.as_deref() != Some(spaces[to]) {
+                    dev.move_page(&self.pages[page], spaces[to]).await;
+                }
+            }
             _ if targets.is_empty() => {}
             Op::Add { under } => {
                 let (under, _) = &targets[under % targets.len()];

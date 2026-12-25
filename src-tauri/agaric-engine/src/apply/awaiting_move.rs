@@ -18,7 +18,9 @@ use agaric_store::space::SpaceId;
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 
-use crate::loro::engine::{AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue};
+use crate::loro::engine::{
+    AttachmentFields, BlockWrite, DroppedCopy, MoveSaw, PropertyValue, Shown,
+};
 use crate::loro::registry::LoroEngineRegistry;
 
 /// One entry of `sync_deferred_purges.writes`.
@@ -116,13 +118,19 @@ pub async fn record_what_a_drop_lost(
         docs.extend(earlier.filter(|(earlier, _)| earlier != in_space));
         docs.sort_by_key(|(_, left_at)| *left_at);
     }
+    let seeds = registry.own_seeds(&ids, &copy.saw)?;
     let mut lost: BTreeMap<String, Vec<RecordedWrite>> = BTreeMap::new();
     for (space_id, left_at) in docs {
-        let saw = copy.saw.get(space_id.as_str()).map(Vec::as_slice);
-        let until = copy.until.filter(|_| space_id == *in_space);
+        let shown = Shown {
+            saw: copy.saw.get(space_id.as_str()).map(Vec::as_slice),
+            seeds: Some(&seeds),
+            until: copy.until.filter(|_| space_id == *in_space),
+            // The newer copy is the live one of another doc.
+            gone_only: space_id != *in_space,
+        };
         let (all, unseen) = registry.with_engine(&space_id, device_id, |engine| {
-            let all = engine.writes_unseen_with(&ids, None, None)?;
-            Ok::<_, AppError>((all, engine.writes_unseen_with(&ids, saw, until)?))
+            let all = engine.writes_unseen_with(&ids, &Shown::default())?;
+            Ok::<_, AppError>((all, engine.writes_unseen_with(&ids, &shown)?))
         })??;
         // What was carried here is a write in this doc, and it may have been
         // seen in this one alone.

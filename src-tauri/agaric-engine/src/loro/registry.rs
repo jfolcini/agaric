@@ -802,25 +802,44 @@ impl LoroEngineRegistry {
         found.into_iter().map(|(_, at)| at).max()
     }
 
-    /// The docs `block_id` is or was in, with how much of each this device has.
-    /// The caller must hold no engine guard.
-    pub fn docs_that_had(&self, block_id: &str) -> Vec<(SpaceId, Vec<u8>)> {
-        let asked = [block_id].into_iter().collect();
-        self.probe_engines(|engine| {
-            (!engine.node_traces(&asked).is_empty()).then(|| engine.version_vector())
-        })
+    /// How much of each doc this device has: a block can have been in one its
+    /// page never was in. The caller must hold no engine guard.
+    pub fn versions(&self) -> Vec<(SpaceId, Vec<u8>)> {
+        self.probe_engines(|engine| Some(engine.version_vector()))
     }
 
-    /// The docs a move took `block_id` out of that do not hold it now, each
-    /// with the last time one did. The caller must hold no engine guard.
+    /// The docs a move took `block_id` out of, each with the last time one
+    /// did. The caller must hold no engine guard.
     pub fn docs_left_by(&self, block_id: &str) -> Vec<(SpaceId, i64)> {
         let asked = [block_id].into_iter().collect();
         self.probe_engines(|engine| {
             let traces = engine.node_traces(&asked);
             let left = |trace: &crate::loro::engine::NodeTrace| trace.purged.as_ref()?.1;
-            let at = traces.iter().filter_map(left).max();
-            at.filter(|_| !engine.contains_block(block_id))
+            traces.iter().filter_map(left).max()
         })
+    }
+
+    /// The seeds of each of `block_ids` this device made in any doc, and
+    /// whether a device which had `saw` of them had seen each. The caller must
+    /// hold no engine guard.
+    pub fn own_seeds(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+        saw: &crate::loro::engine::MoveSaw,
+    ) -> Result<crate::loro::engine::OwnSeeds, AppError> {
+        let mut seeds = crate::loro::engine::OwnSeeds::new();
+        let spaces: Vec<SpaceId> = self.inner.lock().keys().cloned().collect();
+        for space_id in spaces {
+            let Some(shared) = self.inner.lock().get(&space_id).map(Arc::clone) else {
+                continue;
+            };
+            let saw = saw.get(space_id.as_str()).map(Vec::as_slice);
+            let here = shared.lock().seeds_seen_with(block_ids, saw)?;
+            for (block_id, at, seen) in here {
+                seeds.entry(block_id).or_default().push((at, seen));
+            }
+        }
+        Ok(seeds)
     }
 
     /// The last time a move took `block_id` out of a doc or put it in one.

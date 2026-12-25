@@ -24,7 +24,7 @@ use agaric_engine::apply::awaiting_move::{RecordedWrite, record_what_a_drop_lost
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
-use agaric_engine::loro::engine::{BlockWrite, LoroEngine};
+use agaric_engine::loro::engine::{BlockWrite, DroppedCopy, LoroEngine};
 use agaric_engine::loro::registry::{Fate, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
 use sqlx::SqliteConnection;
@@ -38,14 +38,18 @@ use super::loro_sync::{
 /// `space_id`'s doc, that the device which took them had not seen. A block it
 /// had put on the page gets its rows as the purged node has them: another
 /// device's writes on it can come with the same import, and only this device
-/// takes the block to the new doc. Returns the blocks whose rows it wrote.
+/// takes the block to the new doc. The same for the copies the import
+/// `merged` into another device's. Returns the blocks whose rows it wrote.
 pub(super) async fn record_unseen_writes(
     tx: &mut SqliteConnection,
     engine: (&LoroEngineRegistry, &str, &SpaceId),
-    left: impl Iterator<Item = &BlockId>,
-    had: &loro::VersionVector,
+    (left, had): (impl Iterator<Item = &BlockId>, &loro::VersionVector),
+    merged: &[DroppedCopy],
 ) -> Result<Vec<BlockId>, AppError> {
     let (registry, device_id, space_id) = engine;
+    for copy in merged {
+        record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;
+    }
     let left: HashSet<&str> = left.map(BlockId::as_str).collect();
     if left.is_empty() {
         return Ok(Vec::new());
@@ -567,7 +571,7 @@ async fn move_across(
         return Ok(None);
     };
     let at = move_time_after(registry, id, agaric_store::db::now_ms())?;
-    let docs = registry.docs_that_had(id);
+    let docs = registry.versions();
     let old_parent = registry.with_engine(&from, device_id, |engine| engine.read_parent(id))??;
     prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some((at, None))).await?;
     seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;

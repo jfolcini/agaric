@@ -488,7 +488,7 @@ async fn move_into_space_doc(
         // reads, so the newest copy is the one that wins.
         let now = replayed_at.unwrap_or_else(agaric_store::db::now_ms);
         let at = move_time_after(&state.registry, block, now)?;
-        moved = Some((at, state.registry.docs_that_had(block)));
+        moved = Some((at, state.registry.versions()));
     }
     let newest = crate::loro::registry::latest_move(&copies);
     if let (Some(newest), Some((at, _))) = (newest, &moved) {
@@ -616,7 +616,7 @@ async fn drop_stale_copies(
 }
 
 /// Record on `block_id`, just seeded into `space_id`'s doc, the move that
-/// brought it there: when, and what this device had of each of `docs`.
+/// brought it there: when, and what this device had of each doc.
 pub fn stamp_move(
     (registry, revert): EngineWrite<'_>,
     device_id: &str,
