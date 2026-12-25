@@ -137,6 +137,15 @@ describe('a filter on another block, typed', () => {
     expect(filters[0]?.span).toEqual([2, 22])
   })
 
+  it.each([
+    ['not-prop:author:(prop:country=Spain)', 'author:(prop:country'],
+    ['prop:author(prop:country=Spain)', 'author(prop:country'],
+  ])('%s is no property of that odd name', (text, key) => {
+    expect(problemsOf(text)).toEqual([
+      expect.objectContaining({ token: text, message: expect.stringContaining(key) }),
+    ])
+  })
+
   it('a `)` in the title of a page closes nothing', () => {
     expect(problemsOf('on-page:(links-to:[[Smile :) twice]] state:TODO)')).toEqual([
       expect.objectContaining({ token: 'links-to:[[Smile :) twice]]' }),

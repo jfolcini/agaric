@@ -164,6 +164,8 @@ const BACKEND_ONLY_WRITE = new Set<string>([
   'undo_todo_state_batch',
 ])
 
+const RELATED_FIXTURES = new Set(['query_related_blocks', 'query_linked_page_blocks'])
+
 describe('tauri-mock ⇄ backend conformance (#763)', () => {
   beforeEach(() => {
     clearMock()
@@ -214,6 +216,20 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
         expect(actual).toEqual(fixture.expected_queries?.filter((r) => names.has(r.name)))
       },
     )
+  }
+
+  // `run_advanced_query` is backend-only for its order, columns and pages. What
+  // its filters on another block match is compared here, as a set.
+  for (const { fixture } of fixtures) {
+    if (!RELATED_FIXTURES.has(fixture.name)) continue
+    it(`fixture '${fixture.name}' — mock matches the blocks the backend matches`, async () => {
+      replayFixtureInSpace(fixture)
+      const labels = canonicalLabelMap(canonicalOrder(fixture))
+      const matched = (results: readonly { name: string; rows: readonly string[] }[]) =>
+        results.map(({ name, rows }) => ({ name, rows: rows.toSorted() }))
+      const actual = await runQuerySteps(fixture.queries ?? [], labels)
+      expect(matched(actual)).toEqual(matched(fixture.expected_queries ?? []))
+    })
   }
 
   // The MUTATING-command leg: the return value or refusal of every

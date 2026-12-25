@@ -105,7 +105,7 @@ A dedicated builder for queries too complex for the search box.
 - **Nested boolean tree**: arbitrary AND / OR / NOT groups over filter leaves, composed visually.
   Template pages and their blocks are left out, and so are the journal template's tasks; the *Templates* view lists template pages.
   *Linked from* a page matches what any block on that page links to, its title included; *Links to* a page matches the blocks that link to the page itself.
-  *On a page that…* and *Has parent matching* hold a filter of their own: open tasks on the pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)).
+  *On a page that…*, *Links to a page that…*, *Linked from a page that…*, *Property is a page that…* and *Has parent matching* hold a filter of their own: open tasks on the pages tagged `#client`, books whose author is from Spain ([Filters on another block](../SEARCH.md#filters-on-another-block)).
 - **Controls bar**: full-text term, sort, group-by (tag, page, state, block type, priority, a property picked from the space's list, or a date bucket — due / scheduled / created / last edited, by day, week, or month), summaries (count, sum, average, minimum, maximum).
 - **Results pane**: flat with a global summary bar, or grouped with per-group headers, counts, and summary chips.
   A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its [checkbox](editor.md#markdown-surface), which ticks it there.

@@ -222,7 +222,9 @@ fn compile_parent_matching(matcher: &FilterExpr, outer: &str, level: usize) -> W
 
 /// `related` at nesting `level`, which names the tested row as in
 /// [`compile_parent_matching`]. The subquery does not read the outer row, so
-/// SQLite runs it once for the whole query and not once per block.
+/// SQLite runs it once for the whole query and not once per block. A link or a
+/// property can lead to a page moved to another space, which passes nothing;
+/// the space is compared beside the id for that reason.
 fn compile_related_at(
     by: &Relation,
     matcher: &FilterExpr,
@@ -235,29 +237,32 @@ fn compile_related_at(
         return WhereClause::unsupported();
     }
     let matching = format!("{row}.deleted_at IS NULL AND ({})", inner.sql);
-    let pages = format!(
-        "(SELECT {row}.id FROM blocks {row} \
-         WHERE {row}.block_type = 'page' AND {matching})"
-    );
+    let page = format!("{row}.block_type = 'page' AND {matching}");
+    let here = format!("({outer}.id, {outer}.space_id)");
     let mut binds = inner.binds;
     let sql = match by {
-        Relation::Page => format!("{outer}.page_id IN {pages}"),
+        Relation::Page => {
+            format!("{outer}.page_id IN (SELECT {row}.id FROM blocks {row} WHERE {page})")
+        }
         Relation::LinksTo => format!(
-            "{outer}.id IN (SELECT l.source_id FROM block_links l WHERE l.target_id IN {pages}) \
+            "{here} IN (SELECT l.source_id, {row}.space_id FROM blocks {row} \
+               JOIN block_links l ON l.target_id = {row}.id WHERE {page}) \
              AND {outer}.content NOT GLOB '{{{{query *}}}}'"
         ),
         Relation::LinkedFrom => format!(
-            "{outer}.id IN (SELECT l.target_id FROM blocks src \
+            "{here} IN (SELECT l.target_id, {row}.space_id FROM blocks {row} \
+               JOIN blocks src ON src.page_id = {row}.id \
                JOIN block_links l ON l.source_id = src.id \
-             WHERE src.page_id IN {pages} AND src.deleted_at IS NULL \
+             WHERE {page} AND src.deleted_at IS NULL \
                AND src.content NOT GLOB '{{{{query *}}}}')"
         ),
         Relation::Property { key } => {
             binds.insert(0, Bind::Text(key.clone()));
             format!(
-                "{outer}.id IN (SELECT bp.block_id FROM block_properties bp \
+                "{here} IN (SELECT bp.block_id, {row}.space_id FROM block_properties bp \
                    LEFT JOIN json_each(bp.value_list) li \
-                 WHERE bp.key = ? AND COALESCE(bp.value_ref, li.value) IN {pages})"
+                   JOIN blocks {row} ON {row}.id = COALESCE(bp.value_ref, li.value) \
+                 WHERE bp.key = ? AND {page})"
             )
         }
         // Up from every match, so the matcher runs once and not once per
