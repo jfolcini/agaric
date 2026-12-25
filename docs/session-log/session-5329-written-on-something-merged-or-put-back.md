@@ -1,4 +1,4 @@
-# Session 5319 — written on a day or a tag merged away meanwhile
+# Session 5329 — written on something merged away, and a file put back
 
 From the random everyday test before 1.1.0 (`claude/everyday-wider`), its journal and tag steps.
 
@@ -11,3 +11,5 @@ A restore indexes its blocks again after its commit, so the repair's driver does
 Tests, in `merged_day_tests.rs`: `a_note_written_on_a_day_merged_away_meanwhile_is_on_the_day_that_is_left`, red without the change on the page the note is on, and `a_day_merged_away_and_deleted_by_hand_stays_deleted`, red without the clause that looks for a user's delete.
 
 Two tags of one name have the same gap. The device that made the later tag merges it into the first and deletes it; a device that has not heard puts the later one on a block, or names it in a line, and the block ends with a tag in the Trash. The tag merge now also takes a tag it had deleted, and no user had, while a live block holds or names it. Such a tag stays deleted: only its blocks move. Test, in `name_collisions/tests.rs`: `a_later_tag_used_after_its_merge_gives_way_to_the_keeper`, red without the change, and red in its second case without the clause that looks for a user's delete.
+
+A file deleted and put back by an undo gets a new time from the engine, but the other device kept the row it had with the old one, so the two could list a block's files in different orders for good. `reproject_attachments_from_engine` now takes the time with the name. `attachments_reproject_from_the_engine_and_keep_this_devices_path` expected the old time to stay on a row that is there; it now expects the engine's, and has a row of which only the time differs.
