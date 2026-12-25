@@ -1721,6 +1721,20 @@ async fn a_drag_undone_between_two_docs_stays_undone_7775() {
     ends_as(&a, &b, &page, &["1", "one", "two"]).await;
 }
 
+/// Move `page` as a build before the marks did: the move finds no copy to
+/// mark in the old doc.
+async fn move_unmarked(device: &Device, page: &BlockId) {
+    let work = agaric_store::space::SpaceId::from_trusted(WORK);
+    let registry = &device.mat.loro_state().registry;
+    registry
+        .with_engine(&work, device.id, |engine| {
+            engine.apply_purge_block(page.as_str())
+        })
+        .unwrap()
+        .unwrap();
+    device.move_page(page, PERSONAL).await;
+}
+
 /// A move made before the update that marks the page it takes out of a doc,
 /// first synced after it: the page another doc holds has moved all the same.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1733,19 +1747,29 @@ async fn a_block_dragged_onto_a_page_an_older_build_moved_goes_along_7775() {
 
         b.edit(&one, "edited on B").await;
         b.drag(&dragged, &page, 1).await;
-        // The move finds no copy to mark in the old doc.
-        let work = agaric_store::space::SpaceId::from_trusted(WORK);
-        a.mat
-            .loro_state()
-            .registry
-            .with_engine(&work, a.id, |engine| {
-                engine.apply_purge_block(page.as_str())
-            })
-            .unwrap()
-            .unwrap();
-        a.move_page(&page, PERSONAL).await;
+        move_unmarked(&a, &page).await;
         b.import(&a, first).await;
 
         ends_as(&a, &b, &page, &["edited on B", "dragged"]).await;
+    }
+}
+
+/// The import puts an added block in the Trash before the sweep can tell that
+/// the page moved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_added_to_a_page_an_older_build_moved_is_in_the_trash_7775() {
+    for first in BOTH {
+        let (a, b, page, [_]) = plan().await;
+        b.block(&page, "added on B").await;
+        move_unmarked(&a, &page).await;
+        b.import(&a, first).await;
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+            let trash: Vec<String> = device.trash_times().await.into_keys().collect();
+            assert_eq!(trash, ["Plan", "added on B"], "{}", device.id);
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
     }
 }
