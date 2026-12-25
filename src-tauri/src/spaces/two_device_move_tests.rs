@@ -38,6 +38,10 @@ impl Device {
         }
     }
 
+    pub(super) fn dir(&self) -> &std::path::Path {
+        self._dir.path()
+    }
+
     fn registry(&self) -> &agaric_engine::loro::registry::LoroEngineRegistry {
         &self.mat.loro_state().registry
     }

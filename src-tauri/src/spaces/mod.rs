@@ -33,6 +33,8 @@ mod carried_to_the_new_space_tests;
 #[cfg(test)]
 mod everyday_probe;
 #[cfg(test)]
+mod everyday_wider;
+#[cfg(test)]
 mod kept_at_a_purge_tests;
 #[cfg(test)]
 mod move_sync_proptest;
