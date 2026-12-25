@@ -15,6 +15,7 @@ import type { AppError } from '@/lib/bindings'
 import { nameKey } from '@/lib/name-tokens'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { deleteCohort, nextCohortMarker, restoreCohort } from '@/lib/tauri-mock/cohort'
+import { rebaseEdit } from '@/lib/tauri-mock/edit-rebase'
 import {
   indexLinks,
   linkedTargets,
@@ -106,6 +107,18 @@ export interface RevertState {
   pageAliases?: Map<string, string[]>
 }
 
+/**
+ * The text an `edit_block` leaves when it is taken back from a block that
+ * holds `now`, as `keep_what_came_since` (`commands/history.rs`) computes it:
+ * another device's edit since stays, unless the two changed the same text.
+ */
+export function textTakenBack(payload: Record<string, unknown>, now: unknown): string | null {
+  const from = (payload['from_text'] as string | null) ?? null
+  const wrote = payload['to_text']
+  if (from === null || typeof wrote !== 'string' || typeof now !== 'string') return from
+  return now === wrote ? from : (rebaseEdit(wrote, from, now) ?? from)
+}
+
 // ---------------------------------------------------------------------------
 // Block-row reverts (mutate fields on the block row directly)
 // ---------------------------------------------------------------------------
@@ -118,7 +131,7 @@ function revertBlockRowField(
 ): boolean {
   switch (opType) {
     case 'edit_block': {
-      const fromText = (payload['from_text'] as string | null) ?? null
+      const fromText = textTakenBack(payload, b['content'])
       rejectTakenName(blocks, b, fromText)
       const linked = linkedTargets(b)
       b['content'] = fromText
