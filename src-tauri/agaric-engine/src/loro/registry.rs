@@ -1472,6 +1472,37 @@ mod tests {
         assert_eq!(fate("ALONG"), Some(Fate::Purged));
     }
 
+    /// A build before the mark took the page out of its doc without one. What
+    /// it saw there went with the page, and what it did not stayed behind.
+    #[test]
+    fn an_unmarked_purge_of_a_page_held_elsewhere_purged_only_what_it_saw() {
+        let r = LoroEngineRegistry::new();
+        let a = SpaceId::from_trusted(SPACE_A);
+        land(&r, SPACE_A, &["P", "SEEN"], 1);
+        let mut other = LoroEngine::with_peer_id("device-B").unwrap();
+        r.with_engine(&a, "device-A", |engine| {
+            other
+                .import_with_changed_blocks(&engine.export_snapshot().unwrap())
+                .unwrap();
+            other
+                .apply_create_block("UNSEEN", "content", "u", Some("P"), 0)
+                .unwrap();
+            engine.apply_purge_block("P").unwrap();
+            engine
+                .import_with_changed_blocks(&other.export_snapshot().unwrap())
+                .unwrap();
+        })
+        .unwrap();
+        land(&r, SPACE_B, &["P"], 5);
+
+        let fates = r.fates_of(&["SEEN", "UNSEEN"].into_iter().collect());
+        assert_eq!(fates.get("SEEN"), Some(&Fate::Purged));
+        assert_eq!(
+            fates.get("UNSEEN"),
+            Some(&Fate::LeftBehind { page_held: true })
+        );
+    }
+
     /// The doc a page left has the only trace of a move whose new doc has not
     /// landed: a move made here with the clock behind goes after it.
     #[test]

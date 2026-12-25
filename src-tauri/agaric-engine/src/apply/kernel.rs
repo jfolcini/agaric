@@ -1310,4 +1310,131 @@ mod tests {
         let marked = guard.engine_mut().read_deleted_at(CHILD).unwrap();
         assert_eq!(marked.as_deref(), Some("9"));
     }
+
+    /// The user moves a page between the two halves of a pull that was cut off,
+    /// while the doc another device took it from still has it. Of the two
+    /// copies the older goes first: what this device wrote on it is recorded,
+    /// and the block only it has comes along. A page dragged out from under it
+    /// since stays where it is, and gets what is under its older copy.
+    #[tokio::test]
+    async fn a_page_two_docs_hold_moves_on_with_what_only_the_older_copy_has() {
+        use agaric_store::space::SpaceId;
+        const OLD: &str = "01HZ0000000000000000SPCXX1";
+        const NEWER: &str = "01HZ0000000000000000SPCXX2";
+        const TO: &str = "01HZ0000000000000000SPCXX3";
+        const PAGE: &str = "01HZ0000000000000000STPAGE";
+        const ADDED: &str = "01HZ0000000000000000STADD1";
+        const OUT: &str = "01HZ0000000000000000STXXT1";
+        const UNDER_OUT: &str = "01HZ0000000000000000STXXT2";
+        let space = SpaceId::from_trusted;
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for id in [OLD, NEWER, TO] {
+            agaric_store::test_support::insert_block(&pool, id, "page", id, None, None).await;
+            sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        for (id, kind, page, space) in [
+            (PAGE, "page", PAGE, NEWER),
+            (ADDED, "content", PAGE, NEWER),
+            (OUT, "page", OUT, OLD),
+            (UNDER_OUT, "content", OUT, OLD),
+        ] {
+            let parent = (id != page).then_some(page);
+            agaric_store::test_support::insert_block(&pool, id, kind, "Plan", parent, None).await;
+            sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")
+                .bind(page)
+                .bind(space)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+
+        // Another device made the page in OLD and moved it to NEWER at 20,
+        // before it had what this one wrote.
+        let other = crate::loro::registry::LoroEngineRegistry::new();
+        let state = crate::loro::shared::LoroState::new();
+        for from in [OLD, NEWER] {
+            let made = other
+                .with_engine(&space(from), "other", |engine| {
+                    engine
+                        .apply_create_block(PAGE, "page", "Plan", None, 0)
+                        .unwrap();
+                    engine.export_snapshot().unwrap()
+                })
+                .unwrap();
+            state
+                .registry
+                .with_engine(&space(from), "dev", |engine| {
+                    engine.import_with_changed_blocks(&made).unwrap();
+                })
+                .unwrap();
+        }
+        let saw = other.loro_vv(&space(OLD)).unwrap();
+        state
+            .registry
+            .with_engine(&space(NEWER), "dev", |engine| {
+                for (id, parent) in [(OUT, PAGE), (UNDER_OUT, OUT)] {
+                    engine
+                        .apply_create_block(id, "content", "Plan", Some(parent), 0)
+                        .unwrap();
+                }
+                engine.stamp_moved_at(PAGE, 20).unwrap();
+                engine
+                    .note_what_the_move_saw(PAGE, [(OLD.to_owned(), saw)].into())
+                    .unwrap();
+            })
+            .unwrap();
+        state
+            .registry
+            .with_engine(&space(OLD), "dev", |engine| {
+                engine
+                    .apply_edit_via_diff_splice(PAGE, "Plan of mine")
+                    .unwrap();
+                engine
+                    .apply_create_block(ADDED, "content", "Plan", Some(PAGE), 0)
+                    .unwrap();
+                engine
+                    .apply_create_block(OUT, "page", "Plan", None, 0)
+                    .unwrap();
+                engine.stamp_moved_at(OUT, 30).unwrap();
+            })
+            .unwrap();
+        let to = agaric_store::op::OpPayload::SetProperty(SetPropertyPayload::with_value(
+            agaric_core::ulid::BlockId::from_trusted(PAGE),
+            "space".into(),
+            agaric_store::op::PropertyValueFields {
+                value_ref: Some(TO.into()),
+                ..Default::default()
+            },
+        ));
+        let record = agaric_store::op_log::append_local_op_at(&pool, "dev", to, 90)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+
+        apply_op_tx_with_mode(&mut conn, &record, None, &state, ApplyMode::ReplayRouted)
+            .await
+            .unwrap();
+
+        for (id, held) in [(PAGE, TO), (ADDED, TO), (OUT, OLD), (UNDER_OUT, OLD)] {
+            assert_eq!(state.registry.spaces_containing(id), [space(held)], "{id}");
+        }
+        let mut left = state.registry.docs_left_by(PAGE);
+        left.sort_unstable();
+        assert_eq!(left, [(space(OLD), 90), (space(NEWER), 90)]);
+        assert_eq!(state.registry.docs_left_by(OUT), [(space(NEWER), 30)]);
+        let recorded: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT block_id, value ->> 'space_id', value ->> '$.write.text' \
+             FROM sync_deferred_purges, json_each(writes)",
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+        let mine = (PAGE.into(), OLD.into(), "Plan of mine".into());
+        assert_eq!(recorded, [mine]);
+    }
 }

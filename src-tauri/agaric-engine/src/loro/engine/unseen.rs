@@ -1063,7 +1063,8 @@ mod tests {
         assert_eq!(a.what_the_move_saw(6), None);
     }
 
-    /// `Q` leaves too, but not for a newer copy.
+    /// `Q` leaves too, but not for a newer copy. What B wrote on the one that
+    /// was dropped is asked for by that name alone.
     #[test]
     fn a_copy_dropped_for_a_newer_one_is_named_with_what_went_with_it() {
         let (mut a, mut b) = pair();
@@ -1072,7 +1073,9 @@ mod tests {
         a.apply_purge_block("P").unwrap();
         a.mark_left_at("Q", 8, None).unwrap();
         a.apply_purge_block("Q").unwrap();
+        b.apply_edit_via_diff_splice("OLD", "edited on B").unwrap();
         pull(&a, &mut b);
+        assert_eq!(unseen(&b, &ALL), []);
 
         let ids = HashSet::from(ALL);
         for (engine, moved_here) in [(&a, true), (&b, false)] {
@@ -1268,6 +1271,18 @@ mod tests {
         }
     }
 
+    /// Alone, a device's ops follow each other: the time of each is its number.
+    #[test]
+    fn the_time_of_an_op_is_that_of_its_change_and_its_place_in_it() {
+        let (a, _) = pair();
+        let own = a.doc.peer_id();
+        for counter in 0..a.own_ops() {
+            let at = a.lamport_of(ID::new(own, counter));
+            assert_eq!(at, Lamport::try_from(counter).ok());
+        }
+        assert_eq!(a.lamport_of(ID::new(own, a.own_ops())), None);
+    }
+
     #[test]
     fn a_block_is_placed_behind_the_first_named_sibling_that_is_there() {
         let (mut a, _) = pair();
@@ -1315,6 +1330,9 @@ mod tests {
         };
         let (mut a, mut b) = pair();
         assert!(!for_good(&a, "OLD"), "it is still there");
+        // Neither says that P leaves.
+        a.mark_left_at("Q", 5, None).unwrap();
+        a.apply_delete_block("P", "3").unwrap();
         a.apply_purge_block("P").unwrap();
         b.apply_move_block_to("APART", Some("OLD"), 0).unwrap();
         pull(&a, &mut b);
