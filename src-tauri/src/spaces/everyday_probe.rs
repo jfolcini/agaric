@@ -1044,6 +1044,8 @@ impl World {
         }
         let dev = &self.devs[d];
         let before_op = self.done_to[d];
+        // A sync may have brought the device's own old ops back since.
+        let on_disk_op = self.last_op(d).await;
         let mut made = None;
         let ok;
         if let Some((after, boot)) = kill {
@@ -1055,7 +1057,7 @@ impl World {
             dev.left.store(0, Ordering::SeqCst);
             let on_disk = self.rows(d).await;
             let stored = self.has_draft(d).await;
-            let committed = self.last_op(d).await > before_op;
+            let committed = self.last_op(d).await > on_disk_op;
             if let Note::Draft(b, tok) = &note {
                 if stored {
                     self.toks.entry(b.clone()).or_default().insert(*tok);
