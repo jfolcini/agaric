@@ -1035,12 +1035,12 @@ async fn delete_property_core(
 
         // 4. #1257 route the clear/delete through the SAME engine-apply +
         // projection the boot-replay / sync `ApplyOp` path uses, IN this CommandTx,
-        // INSTEAD of the inline reserved-column / `space` fan-out / `block_properties`
-        // DELETE branches. `apply_delete_property_via_loro` resolves the block's
+        // INSTEAD of the inline reserved-column / `block_properties` DELETE
+        // branches. `apply_delete_property_via_loro` resolves the block's
         // space, removes the key from the per-space Loro engine (sync guard, dropped
         // before any `.await`), then `project_delete_property_to_sql` runs the
-        // IDENTICAL per-key SQL (reserved → column NULL; `space` → the `space_id`
-        // page-group clear; non-reserved → `DELETE FROM block_properties`). We do NOT
+        // IDENTICAL per-key SQL (reserved → column NULL; non-reserved →
+        // `DELETE FROM block_properties`). We do NOT
         // call `apply_op_tx` / `advance_apply_cursor`: the snapshot pass, not the
         // command, moves the apply cursor past LOCAL ops (see
         // `apply_op_projected`). If the block's space can't be resolved (#2250:

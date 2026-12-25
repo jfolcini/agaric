@@ -201,7 +201,7 @@ async fn a_checkbox_sorts_unchecked_first_and_one_never_set_last() {
 
 #[tokio::test]
 async fn a_page_reference_sorts_by_the_pages_title() {
-    let (pool, _dir) = space_of(4).await;
+    let (pool, _dir) = space_of(5).await;
     declare(&pool, "author", "ref", None).await;
     declare(&pool, "authors", "ref", None).await;
     // The ids run against the titles.
@@ -209,6 +209,8 @@ async fn a_page_reference_sorts_by_the_pages_title() {
         ("01PAGEC", "Atwood"),
         ("01PAGEB", "borges"),
         ("01PAGEA", "Çelik"),
+        // No title is no value.
+        ("01PAGED", ""),
     ] {
         exec(
             &pool,
@@ -218,12 +220,17 @@ async fn a_page_reference_sorts_by_the_pages_title() {
         )
         .await;
     }
-    for (n, id) in [(0, "01PAGEA"), (1, "01PAGEC"), (3, "01PAGEB")] {
+    for (n, id) in [
+        (0, "01PAGEA"),
+        (1, "01PAGEC"),
+        (3, "01PAGEB"),
+        (4, "01PAGED"),
+    ] {
         set(&pool, n, "author", "value_ref", &format!("'{id}'")).await;
         set(&pool, n, "authors", "value_list", &format!("'[\"{id}\"]'")).await;
     }
     for key in ["author", "authors"] {
-        assert_order(&pool, property(key), &[1, 3, 0, 2], &[0, 3, 1, 2]).await;
+        assert_order(&pool, property(key), &[1, 3, 0, 4, 2], &[0, 3, 1, 4, 2]).await;
     }
 }
 
