@@ -886,7 +886,10 @@ impl LoroEngineRegistry {
             .filter_map(|trace| {
                 let (top, at) = trace.purged.as_ref()?;
                 let id = trace.block_id.as_str();
-                let went_on = at.is_some_and(|at| landed_at.contains(&(id, at)));
+                // One a later move made was dragged onto a page that had left.
+                let went_on = at.is_some_and(|at| {
+                    landed_at.contains(&(id, at)) && trace.moved_at.is_none_or(|made| made <= at)
+                });
                 (!went_on).then_some((id, at.map(|at| (at, top.as_str()))))
             })
             .collect();

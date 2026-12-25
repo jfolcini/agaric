@@ -11,8 +11,9 @@ use std::ops::Range;
 
 use agaric_core::error::AppError;
 use loro::{
-    ContainerID, ContainerTrait, Counter, Frontiers, ID, IdSpan, JsonMapOp, JsonOpContent, Lamport,
-    LoroDoc, LoroMap, LoroTree, LoroValue, PeerID, TreeID, TreeParentId, VersionVector,
+    ContainerID, ContainerTrait, Counter, Frontiers, ID, IdSpan, JsonMapOp, JsonOpContent,
+    JsonTreeOp, Lamport, LoroDoc, LoroMap, LoroTree, LoroValue, PeerID, TreeID, TreeParentId,
+    VersionVector,
 };
 use serde::{Deserialize, Serialize};
 
@@ -178,6 +179,7 @@ struct Merged {
 struct Touched {
     keys: HashMap<ContainerID, BTreeMap<String, Counter>>,
     texts: HashMap<ContainerID, Counter>,
+    places: HashMap<TreeID, Counter>,
 }
 
 impl Touched {
@@ -379,7 +381,7 @@ impl LoroEngine {
                 let mut writes = Vec::new();
                 if created {
                     // Its rows have the rest.
-                    writes.extend(self.own_place_in(&self.tree(), purge.node, seen));
+                    writes.extend(reader.place(&self.tree(), purge.node, seen));
                 } else {
                     writes.extend(reader.on(&block_id, purge.node)?);
                 }
@@ -748,7 +750,7 @@ impl LoroEngine {
         std::iter::successors(Some(node), above)
             .take_while(|node| *node != top)
             .filter_map(|node| tree.get_last_move_id(&node))
-            .filter(|op| !had.includes_id(*op))
+            .filter(|op| op.peer != own && !had.includes_id(*op))
             .max_by_key(|op| self.lamport_of(*op))
     }
 
@@ -834,12 +836,22 @@ impl LoroEngine {
         meta.is_ok_and(|meta| meta.get(FIELD_MERGED).is_some())
     }
 
-    /// Where this device put `node`, when its op number `since` or a later one
-    /// is the last that placed it.
-    fn own_place_in(&self, tree: &LoroTree, node: TreeID, since: Counter) -> Option<BlockWrite> {
+    /// Where `node` is, when this device's op is the last that placed it.
+    fn own_place_in(&self, tree: &LoroTree, node: TreeID) -> Option<BlockWrite> {
         let placed_here = tree
             .get_last_move_id(&node)
-            .is_some_and(|op| op.peer == self.doc.peer_id() && op.counter >= since);
+            .is_some_and(|op| op.peer == self.doc.peer_id());
+        // Dragged under a block that another device dragged under the node this
+        // one had before: that drag stands, and the block stays where it was.
+        let block_id = self.block_id_of(node);
+        let above = |node: &TreeID| match tree.parent(*node) {
+            Some(TreeParentId::Node(parent)) => Some(parent),
+            _ => None,
+        };
+        let mut nodes = std::iter::successors(above(&node), above);
+        let node = nodes
+            .find(|above| self.block_id_of(*above) == block_id)
+            .unwrap_or(node);
         let (true, Some(TreeParentId::Node(under))) = (placed_here, tree.parent(node)) else {
             return None;
         };
@@ -878,7 +890,23 @@ impl<'a> OwnWrites<'a> {
         let mut touched = Touched::default();
         let span = IdSpan::new(own, ops.start, ops.end);
         for change in engine.doc.export_json_in_id_span(span) {
+            // A merge of twins hangs one's blocks under the other and then
+            // marks the one: those moves are nobody's.
+            let mut places = Vec::new();
             for op in change.ops {
+                match &op.content {
+                    JsonOpContent::Tree(
+                        JsonTreeOp::Create { target, .. } | JsonTreeOp::Move { target, .. },
+                    ) => {
+                        places.push((*target, op.counter));
+                        continue;
+                    }
+                    JsonOpContent::Map(JsonMapOp::Insert { key, .. }) if key == FIELD_MERGED => {
+                        places.clear();
+                    }
+                    _ => {}
+                }
+                touched.places.extend(places.drain(..));
                 match op.content {
                     JsonOpContent::Map(
                         JsonMapOp::Insert { key, .. } | JsonMapOp::Delete { key },
@@ -892,6 +920,7 @@ impl<'a> OwnWrites<'a> {
                     _ => {}
                 }
             }
+            touched.places.extend(places);
         }
         Self {
             engine,
@@ -954,7 +983,7 @@ impl<'a> OwnWrites<'a> {
         }
         // Another device's move of the node, its delete included, hides ours.
         let tree = self.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
-        writes.extend(self.engine.own_place_in(&tree, node, from));
+        writes.extend(self.place(&tree, node, from));
         let since = |op: Option<Counter>| op.is_some_and(|op| op >= from);
         let text = meta
             .get(FIELD_CONTENT)
@@ -988,6 +1017,13 @@ impl<'a> OwnWrites<'a> {
         }
         writes.extend(self.files(block_id, from)?);
         Ok(writes)
+    }
+
+    /// Where this device put `node`, by its op number `since` or a later one.
+    fn place(&self, tree: &LoroTree, node: TreeID, since: Counter) -> Option<BlockWrite> {
+        let placed = self.touched.places.get(&node);
+        placed.filter(|op| **op >= since)?;
+        self.engine.own_place_in(tree, node)
     }
 
     /// What `keys` of `block_id`'s tag map hold now.

@@ -386,7 +386,11 @@ impl Notes {
                     .await
                     .unwrap();
             // Of two drags that make a ring, one is given up.
-            if devices.len() == 1 && !dev.is_under_one_of(under, &[block.clone()]).await {
+            if devices.len() == 1
+                && !dev
+                    .is_under_one_of(under, std::slice::from_ref(block))
+                    .await
+            {
                 let under = Some(under.to_string());
                 assert_eq!(parent, under, "{}: the parent of {block}", dev.id);
             }
