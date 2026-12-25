@@ -249,11 +249,11 @@ impl LoroEngine {
         let mut unseen = Vec::new();
         for block_id in block_ids {
             let nodes = self.nodes_of(block_id, &purges);
-            for (stay, ended) in whole.stays(&nodes)? {
-                let left_at = ended.and_then(|top| self.left_at(top));
+            for stay in whole.stays(&nodes)? {
+                let left_at = stay.ended.and_then(|top| self.left_at(top));
                 let reader = readers
-                    .entry((stay.start, stay.end))
-                    .or_insert_with(|| OwnWrites::since(self, stay, then.clone()));
+                    .entry((stay.ops.start, stay.ops.end))
+                    .or_insert_with(|| OwnWrites::since(self, stay.ops, then.clone()));
                 let seeded = reader.last_seed(&nodes);
                 let mut writes = Vec::new();
                 for node in &nodes {
@@ -337,10 +337,11 @@ impl LoroEngine {
                     let nodes = self.nodes_of(&block_id, &all);
                     // What an earlier stay lacked goes with the copy that this
                     // device's move made.
-                    if let Some((stay, _)) = whole.stays(&nodes)?.pop() {
+                    let stay = whole.stays(&nodes)?.pop();
+                    if let Some(stay) = stay.filter(|stay| stay.nodes.contains(&purge.node)) {
                         let reader = readers
-                            .entry((stay.start, stay.end))
-                            .or_insert_with(|| OwnWrites::since(self, stay, then.clone()));
+                            .entry((stay.ops.start, stay.ops.end))
+                            .or_insert_with(|| OwnWrites::since(self, stay.ops, then.clone()));
                         let seeded = reader.last_seed(&nodes);
                         writes.extend(reader.on(&block_id, purge.node, seeded)?);
                     }
@@ -830,7 +831,7 @@ impl LoroEngine {
         std::iter::successors(Some(node), above)
             .take_while(|node| *node != top)
             .filter_map(|node| tree.get_last_move_id(&node))
-            .filter(|op| !had.includes_id(*op))
+            .filter(|op| op.peer != own && !had.includes_id(*op))
             .max_by_key(|op| self.lamport_of(*op))
     }
 
@@ -933,8 +934,14 @@ impl LoroEngine {
     }
 }
 
-/// A span of this device's ops, and the top node of the purge that ended it.
-type Stay = (Range<Counter>, Option<TreeID>);
+/// A time a block was in the doc.
+struct Stay {
+    /// This device's ops from when it had the block to the end.
+    ops: Range<Counter>,
+    /// The top node of the purge of this device that ended it.
+    ended: Option<TreeID>,
+    nodes: Vec<TreeID>,
+}
 
 /// Reads this device's writes from the op number it was made with on.
 struct OwnWrites<'a> {
@@ -995,34 +1002,48 @@ impl<'a> OwnWrites<'a> {
         }
     }
 
-    /// The ops it reads, cut after each purge of this device that took one of
-    /// `nodes`, one block's, from the doc: with the top node of that purge,
-    /// `None` for the ops since the last. Read as of the last op: another
-    /// device's purge can hide one since.
+    /// The times one block, which had `nodes`, was here within the ops it
+    /// reads: a purge of this device ends one, and the next begins when this
+    /// device has the block again, after what that purge took from the block's
+    /// maps. Read as of the last op: another device's purge can hide one since.
     fn stays(&mut self, nodes: &[TreeID]) -> Result<Vec<Stay>, AppError> {
         let tree = self.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
-        let own = self.engine.doc.peer_id();
-        let mut purges = BTreeMap::new();
+        let engine = self.engine;
+        let own = engine.doc.peer_id();
+        let mut purges: BTreeMap<Counter, (TreeID, Vec<TreeID>)> = BTreeMap::new();
+        let mut here = Vec::new();
         for node in nodes {
-            if tree.is_node_deleted(node).is_err() || self.engine.was_merged(*node) {
-                continue;
-            }
+            let known = tree.is_node_deleted(node).is_ok() && !engine.was_merged(*node);
             let top = top_in(&tree, *node);
-            if tree.parent(top) == Some(TreeParentId::Deleted)
-                && let Some(op) = tree.get_last_move_id(&top)
-                && op.peer == own
-                && self.ops.contains(&op.counter)
-            {
-                purges.insert(op.counter, top);
+            let purge = tree.get_last_move_id(&top).filter(|op| {
+                let gone = tree.parent(top) == Some(TreeParentId::Deleted);
+                known && gone && op.peer == own && self.ops.contains(&op.counter)
+            });
+            match purge {
+                Some(op) => {
+                    let (_, ended) = purges.entry(op.counter).or_insert((top, Vec::new()));
+                    ended.push(*node);
+                }
+                None => here.push(*node),
             }
         }
         let mut start = self.ops.start;
         let mut stays = Vec::new();
-        for (purge, ended) in purges {
-            stays.push((start..purge, Some(ended)));
-            start = purge;
+        let ended = purges
+            .into_iter()
+            .map(|(purge, (top, nodes))| (purge, Some(top), nodes));
+        for (end, ended, nodes) in ended.chain([(self.ops.end, None, here)]) {
+            if start > self.ops.start {
+                let had = |node: &TreeID| engine.own_ops_before(ID::new(node.peer, node.counter));
+                start = nodes.iter().map(had).min().unwrap_or(end).max(start);
+            }
+            stays.push(Stay {
+                ops: start..end,
+                ended,
+                nodes,
+            });
+            start = end;
         }
-        stays.push((start..self.ops.end, None));
         Ok(stays)
     }
 
@@ -1056,7 +1077,17 @@ impl<'a> OwnWrites<'a> {
         }
         // Another device's move of the node, its delete included, hides ours.
         let tree = self.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
-        writes.extend(self.engine.own_place_in(&tree, node, from));
+        // Seeded with its page it is where the page had it; alone, where this
+        // device had dragged it.
+        let alone = match tree.parent(node) {
+            Some(TreeParentId::Node(under)) => {
+                self.engine.node_i64(under, FIELD_MOVED_AT)
+                    != self.engine.node_i64(node, FIELD_MOVED_AT)
+            }
+            _ => false,
+        };
+        let placed = if alone { self.ops.start } else { from };
+        writes.extend(self.engine.own_place_in(&tree, node, placed));
         let since = |op: Option<Counter>| op.is_some_and(|op| op >= from);
         let text = meta
             .get(FIELD_CONTENT)

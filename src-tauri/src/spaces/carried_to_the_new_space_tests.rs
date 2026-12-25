@@ -1543,6 +1543,76 @@ async fn a_property_of_a_block_dragged_off_a_page_moved_away_and_back_is_kept_77
     assert_same_notes(&a, &b, &BOTH).await;
 }
 
+/// B's own moves emptied the block's maps in the two docs they took it out of,
+/// which is no removal by the user.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_set_before_the_page_passed_through_a_space_is_kept_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.set(&one, "kind", "from B").await;
+    a.set(&one, "stage", "from A").await;
+    b.move_page(&page, PERSONAL).await;
+    b.move_page(&page, WORK).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        assert_eq!(device.holders(&page), [WORK], "{id}");
+        let shown = device.outline(&page).await;
+        assert_eq!(shown, ["1 kind=from B stage=from A"], "{id}");
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// A's drag took the block back to the space B's move had taken it out of,
+/// and B, which has not heard of that yet, moves the page back as well.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_carried_to_another_space_outlives_the_next_move_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    met(&a, &b, &BOTH).await;
+
+    a.drag(&one, &other, 0).await;
+    b.move_page(&page, PERSONAL).await;
+    met(&a, &b, &BOTH).await;
+    b.move_page(&page, WORK).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        assert_eq!(device.outline(&page).await, ["2"], "{id}");
+        assert_eq!(device.outline(&other).await, ["1"], "{id}");
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// The block A dragged onto the page B had moved went to that space with it,
+/// and took the one B put under it in the old space.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_added_under_one_that_was_carried_away_is_kept_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let dragged = a.block(&other, "dragged").await;
+    met(&a, &b, &BOTH).await;
+
+    b.move_page(&page, PERSONAL).await;
+    a.drag(&dragged, &one, 0).await;
+    a.pull(&b, &BOTH).await;
+    b.block(&dragged, "added on B").await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        let shown = device.outline(&page).await;
+        assert_eq!(shown, ["1", "  dragged", "    added on B"], "{id}");
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
 /// The doc says nothing of a file it was never given, as before the boot
 /// backfill has reached it. No move brought the block here, so the file stays.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
