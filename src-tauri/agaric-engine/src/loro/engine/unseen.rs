@@ -587,7 +587,9 @@ impl LoroEngine {
     /// purge of one node of it takes those a later move seeded on another along
     /// when neither device had seen the other. Put them back where the two
     /// meet: the import, before which the doc `had` this much, brought the seed,
-    /// or the purge, which `took` a map of the block. Returns whether it did.
+    /// or the purge, which `took` a map of the block. So does the device whose
+    /// user dragged the block off the page the purge took: it alone, as another
+    /// would write over what is set there next. Returns whether it did.
     pub(super) fn bring_back_taken_maps(
         &mut self,
         took: &HashSet<String>,
@@ -597,7 +599,7 @@ impl LoroEngine {
         let mut writes = Vec::new();
         // By the peer whose seed came, `None` for what was here.
         let mut views: BTreeMap<Option<PeerID>, LoroDoc> = BTreeMap::new();
-        let mut touched: HashMap<PeerID, Touched> = HashMap::new();
+        let mut touched: HashMap<PeerID, (Touched, Touched)> = HashMap::new();
         for id in arrived
             .iter()
             .chain(took.difference(&arrived.iter().cloned().collect()))
@@ -605,7 +607,8 @@ impl LoroEngine {
             let Some(node) = self.node_for(id) else {
                 continue;
             };
-            if self.node_i64(node, FIELD_MOVED_AT).is_none() {
+            let dragged = took.contains(id) && self.placed_by_own_user(node, &mut touched);
+            if !dragged && self.node_i64(node, FIELD_MOVED_AT).is_none() {
                 continue;
             }
             let made = ID::new(node.peer, node.counter);
@@ -638,11 +641,16 @@ impl LoroEngine {
                     };
                     let by = slot.0.get_last_editor(slot.1);
                     let taken_back = by.is_some_and(|peer| {
-                        let touched = touched
-                            .entry(peer)
-                            .or_insert_with(|| Touched::by(&self.doc, peer, 0..self.ops_of(peer)));
-                        let op = touched.key(&slot.0.id(), slot.1);
-                        op.is_some_and(|op| self.had_seen(ID::new(peer, op), made))
+                        let (any, edits) = self.touched_by(peer, &mut touched);
+                        let key = |touched: &Touched| {
+                            let op = touched.key(&slot.0.id(), slot.1);
+                            op.map(|op| ID::new(peer, op))
+                        };
+                        if dragged {
+                            key(edits).is_some_and(|op| !had.includes_id(op))
+                        } else {
+                            key(any).is_some_and(|op| self.had_seen(op, made))
+                        }
                     });
                     if !taken_back {
                         writes.push((id.clone(), write));
@@ -655,6 +663,41 @@ impl LoroEngine {
             self.apply_block_write(id, write)?;
         }
         Ok(!writes.is_empty())
+    }
+
+    /// All that `peer` wrote, and that short of its [`NO_EDIT`]s.
+    fn touched_by<'t>(
+        &self,
+        peer: PeerID,
+        touched: &'t mut HashMap<PeerID, (Touched, Touched)>,
+    ) -> &'t (Touched, Touched) {
+        touched.entry(peer).or_insert_with(|| {
+            let ops = IdSpan::new(peer, 0, self.ops_of(peer));
+            let mut changes = self.doc.export_json_in_id_span(ops);
+            let edits = Touched::in_changes(changes.clone(), &[]);
+            changes.iter_mut().for_each(|change| change.msg = None);
+            (Touched::in_changes(changes, &[]), edits)
+        })
+    }
+
+    /// This device's user put `node`, or one above it, where it is.
+    fn placed_by_own_user(
+        &self,
+        node: TreeID,
+        touched: &mut HashMap<PeerID, (Touched, Touched)>,
+    ) -> bool {
+        let own = self.doc.peer_id();
+        let tree = self.tree();
+        let (_, edits) = self.touched_by(own, touched);
+        chain_in(&tree, node).any(|node| {
+            let placed = edits.placed.get(&node).and_then(|ops| ops.last());
+            let last = tree.get_last_move_id(&node);
+            let made = ID::new(node.peer, node.counter);
+            placed.is_some_and(|op| {
+                let op = ID::new(own, *op);
+                last == Some(op) && op != made
+            })
+        })
     }
 
     /// The device that wrote `op` had `other` by then.

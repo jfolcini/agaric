@@ -44,6 +44,11 @@ impl Device {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("test.db");
         std::fs::copy(self._dir.path().join("test.db"), &path).unwrap();
+        // What the last connection to close left there.
+        let wal = self._dir.path().join("test.db-wal");
+        if wal.exists() {
+            std::fs::copy(wal, dir.path().join("test.db-wal")).unwrap();
+        }
         let pool = crate::db::init_pool(&path).await.unwrap();
         let mat = Self::boot(&pool, self.id).await;
         Self {
