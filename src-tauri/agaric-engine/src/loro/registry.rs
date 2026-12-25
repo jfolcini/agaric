@@ -81,9 +81,10 @@ use loro::{ExportMode, LoroDoc, TreeID};
 use parking_lot::lock_api::ArcMutexGuard;
 use parking_lot::{Mutex, RawMutex};
 
-use crate::loro::doc_key::DocKey;
+use crate::loro::doc_key::{DocKey, doc_of};
 use crate::loro::engine::{LoroEngine, PropertyValue};
 use agaric_core::error::AppError;
+use agaric_store::space::SpaceId;
 
 /// A per-space engine slot: the map stores `Arc<Mutex<LoroEngine>>` so
 /// the (long) engine critical section is taken WITHOUT the map lock —
@@ -152,6 +153,15 @@ impl DirtySpaces {
         if past_an_import {
             self.rewound_past_an_import.store(true, Ordering::Release);
         }
+    }
+}
+
+/// [`LoroEngineRegistry::hold_exports`]' guard.
+pub struct ExportHold(Arc<DirtySpaces>);
+
+impl Drop for ExportHold {
+    fn drop(&mut self) {
+        self.0.checkpoint_dropped();
     }
 }
 
@@ -448,6 +458,14 @@ impl LoroEngineRegistry {
         self.dirty.open_checkpoints.load(Ordering::Acquire) > 0
     }
 
+    /// Keep every engine from being exported until the guard drops: for a write
+    /// made outside a rollback-armed transaction that no saved row holds yet.
+    /// Taken under the engine lock the write is made under.
+    pub fn hold_exports(&self) -> ExportHold {
+        self.dirty.checkpoint_opened();
+        ExportHold(Arc::clone(&self.dirty))
+    }
+
     /// Whether no engine was rewound since `rewinds` was read, once every
     /// transaction that wrote an engine has either committed or rewound it.
     /// `false` when one has not within [`CHECKPOINT_SETTLE`].
@@ -675,19 +693,20 @@ impl LoroEngineRegistry {
         Some(shared.lock().version_vector())
     }
 
-    /// `key`'s holders in `doc_key`'s engine
-    /// ([`LoroEngine::read_property_holders`]), none for a space with no
+    /// `key`'s holders in `space`
+    /// ([`LoroEngine::read_property_holders`]), none for a doc with no
     /// engine, read as [`Self::loro_vv`] reads: without creating an engine or
     /// marking the space dirty. The caller must hold no engine guard.
     pub fn property_holders(
         &self,
-        doc_key: &DocKey,
+        space: &str,
         key: &str,
     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
-        let shared = { self.inner.lock().get(doc_key).map(Arc::clone) };
+        let doc_key = doc_of(&SpaceId::from_trusted(space));
+        let shared = { self.inner.lock().get(&doc_key).map(Arc::clone) };
         shared.map_or_else(
             || Ok(Vec::new()),
-            |shared| shared.lock().read_property_holders(key),
+            |shared| shared.lock().read_property_holders(space, key),
         )
     }
 
@@ -1435,53 +1454,6 @@ mod tests {
         .unwrap();
     }
 
-    #[test]
-    fn a_block_no_engine_holds_is_purged_on_its_way_or_left_behind_7775() {
-        let r = LoroEngineRegistry::new();
-        let fate = |id: &str| r.fates_of(&[id].into_iter().collect()).remove(id);
-        land(&r, SPACE_A, &["P", "OLD", "ALONE", "ALONG"], 1);
-        assert_eq!(fate("NOWHERE"), None);
-
-        r.with_engine(&DocKey::from_stored(SPACE_A), "device-A", |engine| {
-            engine.apply_purge_block("ALONE").unwrap();
-            engine.mark_left_at("P", 5, None).unwrap();
-            engine.apply_purge_block("P").unwrap();
-        })
-        .unwrap();
-        assert_eq!(fate("ALONE"), Some(Fate::Purged));
-        assert_eq!(fate("OLD"), Some(Fate::OnItsWay));
-        assert_eq!(fate("P"), Some(Fate::OnItsWay));
-
-        // The new doc lands without the block.
-        land(&r, SPACE_B, &["P", "ALONG"], 5);
-        let left_behind = |page_held| Some(Fate::LeftBehind { page_held });
-        assert_eq!(fate("OLD"), left_behind(true));
-
-        r.with_engine(&DocKey::from_stored(SPACE_B), "device-A", |engine| {
-            engine.apply_purge_block("P").unwrap();
-        })
-        .unwrap();
-        assert_eq!(fate("OLD"), left_behind(false));
-
-        // It came along, and went with the page.
-        assert_eq!(fate("ALONG"), Some(Fate::Purged));
-    }
-
-    /// The doc a page left has the only trace of a move whose new doc has not
-    /// landed: a move made here with the clock behind goes after it.
-    #[test]
-    fn a_move_of_a_page_on_its_way_is_later_than_the_one_that_took_it_7775() {
-        let r = LoroEngineRegistry::new();
-        land(&r, SPACE_A, &["P"], 1);
-        r.with_engine(&DocKey::from_stored(SPACE_A), "device-A", |engine| {
-            engine.mark_left_at("P", 50, None).unwrap();
-            engine.apply_purge_block("P").unwrap();
-        })
-        .unwrap();
-        let at = |now| crate::apply::loro_apply::move_time_after(&r, "P", now).unwrap();
-        assert_eq!((at(9), at(90)), (51, 90));
-    }
-
     /// The doc and the block of an attachment whose SQL row is gone, which is
     /// all a replayed delete or rename of it has to find them by.
     #[test]
@@ -1601,30 +1573,34 @@ mod tests {
     #[test]
     fn property_holders_reads_a_registered_engine_and_creates_none_6236() {
         let r = LoroEngineRegistry::new();
-        let a = DocKey::from_stored(SPACE_A);
+        assert_eq!(
+            r.property_holders(SPACE_A, "link").expect("read"),
+            Vec::new(),
+            "no engine holds nothing"
+        );
+        assert!(r.is_empty(), "the read creates no engine");
         {
-            let mut g = r.for_doc(&a, "device-1").expect("space A");
+            let mut g = r.for_doc(&DocKey::vault(), "device-1").expect("engine");
             let engine = g.engine_mut();
             engine
                 .apply_create_block("HOLDER", "content", "h", None, 0)
                 .expect("create");
+            engine.place_in_space("HOLDER", SPACE_A, 1).expect("place");
             engine
                 .apply_set_property("HOLDER", "link", Some(SPACE_B))
                 .expect("set link");
         }
 
         assert_eq!(
-            r.property_holders(&a, "link").expect("read A"),
+            r.property_holders(SPACE_A, "link").expect("read A"),
             vec![("HOLDER".to_owned(), PropertyValue::Str(SPACE_B.to_owned()))],
-            "A's engine holds the link"
+            "a block of A holds the link"
         );
         assert_eq!(
-            r.property_holders(&DocKey::from_stored(SPACE_B), "link")
-                .expect("read B"),
+            r.property_holders(SPACE_B, "link").expect("read B"),
             Vec::new(),
-            "a space with no engine holds nothing"
+            "none of B does"
         );
-        assert_eq!(r.len(), 1, "the read creates no engine");
     }
 
     /// Every registered engine's tag edges, and none from a registry

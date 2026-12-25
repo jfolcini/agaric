@@ -105,19 +105,13 @@ impl LoroEngine {
     /// rollback-safe engine apply: apply in place, then on SQL-tx abort rewind the
     /// one op so the engine never gets ahead of committed SQL).
     ///
-    /// ## Mechanism & cost
-    ///
-    /// `LoroDoc::fork_at(frontier)` yields a doc containing only the history
-    /// *before* `frontier`; we adopt it as the canonical doc. This is `O(n)`, but
-    /// aborts (crash / constraint violation / COMMIT failure) are exceptional, so
-    /// the linear cost is off the hot path — the common commit path pays only the
-    /// `O(1)` [`Self::checkpoint_frontiers`] capture. (The benchmark
-    /// `benches/engine_checkpoint_bench.rs` is why this design pushes the fork
-    /// onto the abort path instead of forking per op.)
+    /// The cost is `O(n)` ([`Self::doc_as_of`]), but aborts (crash / constraint
+    /// violation / COMMIT failure) are exceptional; the common commit path pays
+    /// only the `O(1)` [`Self::checkpoint_frontiers`] capture.
     ///
     /// ## Peer identity
     ///
-    /// `fork_at`, like `fork`, assigns a fresh random PeerID; we re-pin it to the
+    /// The new doc has a fresh random PeerID; we re-pin it to the
     /// engine's own peer so ops applied AFTER the rewind continue this device's
     /// identity at the right counter (the same `device_id → peer_id` contract
     /// [`Self::fork_staging`] preserves). Rewinding to a checkpoint taken at
@@ -126,10 +120,7 @@ impl LoroEngine {
     /// exactly as if it never happened.
     pub fn revert_to_frontier(&mut self, frontier: &Frontiers) -> Result<(), AppError> {
         let own_peer = self.doc.peer_id();
-        let rewound = self
-            .doc
-            .fork_at(frontier)
-            .map_err(|e| AppError::validation(format!("loro: revert_to_frontier: fork_at: {e}")))?;
+        let rewound = self.doc_as_of(frontier)?;
         rewound.set_peer_id(own_peer).map_err(|e| {
             AppError::validation(format!("loro: revert_to_frontier: re-pin peer id: {e}"))
         })?;
@@ -138,6 +129,22 @@ impl LoroEngine {
         // live tree and drop now-stale pending-parent intent.
         self.rebuild_index();
         Ok(())
+    }
+
+    /// A copy of the doc with the history up to `frontier` alone. Loro's
+    /// `fork_at` makes the same doc several times slower
+    /// (`benches/engine_checkpoint_bench.rs`).
+    fn doc_as_of(&self, frontier: &Frontiers) -> Result<LoroDoc, AppError> {
+        let read = |e: &dyn std::fmt::Display| {
+            AppError::validation(format!("loro: read the doc as of {frontier:?}: {e}"))
+        };
+        let history = self
+            .doc
+            .export(ExportMode::snapshot_at(frontier))
+            .map_err(|e| read(&e))?;
+        let doc = LoroDoc::new();
+        doc.import(&history).map_err(|e| read(&e))?;
+        Ok(doc)
     }
 }
 

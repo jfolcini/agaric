@@ -6622,7 +6622,6 @@ async fn end_to_end_compact_then_snapshot_catchup() {
         Some(crate::sync_daemon::snapshot_transfer::EngineReloadCtx {
             registry: &init_state.registry,
             device_id: "FEAT6_INIT",
-            inbound: None,
             paired_peer: false,
         }),
     )
@@ -6816,7 +6815,6 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
         Some(crate::sync_daemon::snapshot_transfer::EngineReloadCtx {
             registry: &init_state.registry,
             device_id: INIT_DEV,
-            inbound: None,
             paired_peer: false,
         }),
     )
@@ -15287,7 +15285,7 @@ async fn property_def_declared_on_a_retypes_bs_values_on_an_ordinary_sync_5841()
     const SPACE: &str = "01HZ5841SPACEXXXXXXXXXXXXX";
     const PAGE: &str = "01HZ5841PAGEXXXXXXXXXXXXXX";
     const BLOCK: &str = "01HZ5841BLKXXXXXXXXXXXXXXX";
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let devices = make_n_devices_2141(&["DEV5841AA", "DEV5841BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
     // Both devices know the space, so the blocks its doc brings land in it.
@@ -15319,6 +15317,13 @@ async fn property_def_declared_on_a_retypes_bs_values_on_an_ordinary_sync_5841()
         )
         .await;
     }
+    a.state
+        .registry
+        .with_engine(&space, &a.id, |engine| {
+            engine.place_in_space(PAGE, SPACE, 1)
+        })
+        .unwrap()
+        .unwrap();
     on_a(
         OpPayload::SetProperty(SetPropertyPayload {
             block_id: BlockId::from_trusted(BLOCK),

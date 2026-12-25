@@ -1042,16 +1042,10 @@ mod tests {
             .unwrap()
     }
 
-    /// The live nodes carrying `block`'s id in its space's doc, read the way a
+    /// The live nodes carrying `block`'s id in the doc, read the way a
     /// peer or the next boot imports it.
     fn nodes_in_export(mat: &Materializer, space: &str, block: &str) -> usize {
-        let (_, bytes) = mat
-            .loro_state()
-            .registry
-            .snapshot_all_engines()
-            .into_iter()
-            .find(|(s, _)| s.as_str() == space)
-            .unwrap();
+        let bytes = engine_of(mat, space).engine_mut().export_snapshot();
         let mut engine = agaric_engine::loro::engine::LoroEngine::new();
         engine.import(&bytes.unwrap()).unwrap();
         engine

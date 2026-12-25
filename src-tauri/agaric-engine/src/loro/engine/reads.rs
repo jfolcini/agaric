@@ -34,6 +34,7 @@ impl LoroEngine {
             content,
             parent_id,
             position,
+            space: self.space_of_node(node),
         }))
     }
     /// Membership-only companion to [`Self::read_block`].
@@ -169,6 +170,7 @@ impl LoroEngine {
                 content,
                 parent_id,
                 position,
+                space: self.space_of_node(node),
             }));
         }
         Ok(out)

@@ -3634,8 +3634,7 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
         .expect("project purge to A SQL");
     }
 
-    // ── Sync #2 (A → B): the purge, as an incremental Update against B's vv,
-    // in a session that then ends with its sweep.
+    // ── Sync #2 (A → B): the purge, as an incremental Update against B's vv.
     sync_a_to_target(
         &pool_a,
         &registry_a,
@@ -3646,16 +3645,6 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
         "device-B",
     )
     .await;
-    let swept = loro_sync::sweep_deferred_purges(&pool_b, &registry_b)
-        .await
-        .expect("sweep");
-    let mut expected_swept = vec![page, c1, c2];
-    expected_swept.sort_unstable();
-    assert_eq!(
-        swept.iter().map(BlockId::as_str).collect::<Vec<_>>(),
-        expected_swept,
-        "the session's sweep purges exactly the subtree no engine holds"
-    );
 
     // ── ASSERT: B's engine no longer holds the purged subtree; tagblk lives.
     {

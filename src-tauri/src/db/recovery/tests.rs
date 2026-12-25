@@ -1,6 +1,7 @@
 use super::*;
 use crate::db::init_pool;
-use agaric_engine::loro::doc_key::doc_of;
+use agaric_engine::loro::doc_key::DocKey;
+use agaric_engine::loro::engine::LoroEngine;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -9,6 +10,23 @@ async fn test_pool() -> (SqlitePool, TempDir) {
     let db_path = dir.path().join("test.db");
     let pool = init_pool(&db_path).await.unwrap();
     (pool, dir)
+}
+
+/// `space`'s own block and `pages`, written into `engine` as roots, each page
+/// in `space`.
+fn add_space(engine: &mut LoroEngine, space: &str, pages: &[(&str, &str, &str)]) {
+    engine
+        .apply_create_block(space, "page", "S", None, 0)
+        .unwrap();
+    engine
+        .apply_set_property(space, "is_space", Some("true"))
+        .unwrap();
+    for (id, block_type, content) in pages {
+        engine
+            .apply_create_block(id, block_type, content, None, 0)
+            .unwrap();
+        engine.place_in_space(id, space, 1).unwrap();
+    }
 }
 
 /// [`persisted_engine_snapshot_count`] counts only `loro_doc_state`
@@ -78,7 +96,7 @@ async fn recover_reprojects_remote_content_from_engine_2504() {
     // page so its `page_id` is derivable (a parentless block would resolve
     // to NULL and could not exercise the derived-cache rebuild).
     let snapshot = {
-        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
+        let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
         engine
             .apply_create_block(REMOTE_PAGE, "page", "Remote Page", None, 0)
             .unwrap();
@@ -96,14 +114,7 @@ async fn recover_reprojects_remote_content_from_engine_2504() {
         engine.apply_add_tag(REMOTE_B, TAG_X).unwrap();
         engine.export_snapshot().unwrap()
     };
-    sqlx::query(
-        "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count) \
-             VALUES ('space-1', ?, 0, 3)",
-    )
-    .bind(snapshot)
-    .execute(&pool)
-    .await
-    .unwrap();
+    insert_snapshot(&pool, snapshot).await;
 
     // The engine-first reprojection restores remote content.
     let fired = reproject_blocks_from_engine(&pool).await.unwrap();
@@ -190,7 +201,7 @@ async fn recovery_projects_page_aliases_equal_to_the_engine_5387() {
     const PAGE: &str = "01HZ0000000000000000000P01";
     const LEGACY: &str = "01HZ0000000000000000000P02";
     let (pool, _dir) = test_pool().await;
-    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
     engine
         .apply_create_block(PAGE, "page", "Planning", None, 0)
         .unwrap();
@@ -201,14 +212,7 @@ async fn recovery_projects_page_aliases_equal_to_the_engine_5387() {
         engine.apply_add_page_alias(PAGE, alias).unwrap();
     }
     engine.apply_remove_page_alias(PAGE, "gone").unwrap();
-    sqlx::query(
-        "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count) \
-             VALUES ('space-1', ?, 0, 5)",
-    )
-    .bind(engine.export_snapshot().unwrap())
-    .execute(&pool)
-    .await
-    .unwrap();
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, position, page_id) \
              VALUES (?1, 'page', 'Planning', 1, ?1), (?2, 'page', 'Old', 2, ?2)",
@@ -254,10 +258,8 @@ async fn recovery_restores_definitions_from_the_engine_and_types_values_by_them_
     const SPACE: &str = "01HZ00000000000000000000S1";
     const BLOCK: &str = "01HZ0000000000000000000B01";
     let (pool, _dir) = test_pool().await;
-    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-    engine
-        .apply_create_block(BLOCK, "content", "x", None, 0)
-        .unwrap();
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
+    add_space(&mut engine, SPACE, &[(BLOCK, "content", "x")]);
     engine
         .apply_set_property(BLOCK, "due2", Some("2026-11-03"))
         .unwrap();
@@ -267,16 +269,10 @@ async fn recovery_restores_definitions_from_the_engine_and_types_values_by_them_
         multiple: false,
         description: None,
     };
-    engine.apply_set_property_def("due2", Some(&date)).unwrap();
-    sqlx::query(
-        "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count) \
-             VALUES (?, ?, 0, 3)",
-    )
-    .bind(SPACE)
-    .bind(engine.export_snapshot().unwrap())
-    .execute(&pool)
-    .await
-    .unwrap();
+    engine
+        .apply_set_property_def(SPACE, "due2", Some(&date))
+        .unwrap();
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
     sqlx::query(
         "INSERT INTO property_definitions (space_id, key, value_type, created_at) \
              VALUES (?, 'legacy', 'text', '2026-01-01T00:00:00.000Z')",
@@ -327,10 +323,8 @@ async fn recovery_keeps_a_value_its_type_does_not_take_as_text_6206() {
     const SPACE: &str = "01HZ00000000000000000000S1";
     const BLOCK: &str = "01HZ0000000000000000000B01";
     let (pool, _dir) = test_pool().await;
-    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-    engine
-        .apply_create_block(BLOCK, "content", "x", None, 0)
-        .unwrap();
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
+    add_space(&mut engine, SPACE, &[(BLOCK, "content", "x")]);
     engine
         .apply_set_property(BLOCK, "due2", Some("soon"))
         .unwrap();
@@ -340,8 +334,10 @@ async fn recovery_keeps_a_value_its_type_does_not_take_as_text_6206() {
         multiple: false,
         description: None,
     };
-    engine.apply_set_property_def("due2", Some(&date)).unwrap();
-    insert_snapshot(&pool, SPACE, engine.export_snapshot().unwrap()).await;
+    engine
+        .apply_set_property_def(SPACE, "due2", Some(&date))
+        .unwrap();
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
 
     assert!(reproject_blocks_from_engine(&pool).await.unwrap());
 
@@ -359,50 +355,36 @@ async fn recovery_keeps_a_value_its_type_does_not_take_as_text_6206() {
     );
 }
 
-/// Disaster recovery keeps a ref into a space it projects later.
-/// It projects the spaces in id order, so the holder's, first, finds no row
-/// for the target, and the FK guard drops the ref.
+/// Disaster recovery keeps a ref to a block it projects later, here in another
+/// space: the holder, first, finds no row for the target, and the FK guard
+/// drops the ref.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovery_keeps_a_ref_into_a_space_it_projects_later_6236() {
+async fn recovery_keeps_a_ref_to_a_block_it_projects_later_6236() {
     const HOLDER_SPACE: &str = "01HZ00000000000000000000S1";
     const TARGET_SPACE: &str = "01HZ00000000000000000000S2";
     const HOLDER: &str = "01HZ0000000000000000000H01";
     const TARGET: &str = "01HZ0000000000000000000T01";
     let (pool, _dir) = test_pool().await;
-    for space in [HOLDER_SPACE, TARGET_SPACE] {
-        for sql in [
-            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'S', ?1)",
-            "INSERT INTO spaces (id) VALUES (?1)",
-        ] {
-            sqlx::query(sql).bind(space).execute(&pool).await.unwrap();
-        }
-    }
-    let mut holder_doc = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
     let ref_def = agaric_store::op::PropertyDefState {
         value_type: "ref".into(),
         options: None,
         multiple: false,
         description: None,
     };
-    holder_doc
-        .apply_set_property_def("link", Some(&ref_def))
+    engine
+        .apply_set_property_def(HOLDER_SPACE, "link", Some(&ref_def))
         .unwrap();
-    holder_doc
-        .apply_create_block(HOLDER, "page", "Holder", None, 0)
-        .unwrap();
-    holder_doc
+    add_space(&mut engine, HOLDER_SPACE, &[(HOLDER, "page", "Holder")]);
+    engine
         .apply_set_property(HOLDER, "link", Some(TARGET))
         .unwrap();
-    insert_snapshot(&pool, HOLDER_SPACE, holder_doc.export_snapshot().unwrap()).await;
-    let mut target_doc = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-    target_doc
-        .apply_create_block(TARGET, "page", "Target", None, 0)
-        .unwrap();
-    insert_snapshot(&pool, TARGET_SPACE, target_doc.export_snapshot().unwrap()).await;
+    add_space(&mut engine, TARGET_SPACE, &[(TARGET, "page", "Target")]);
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
 
     assert!(
         reproject_blocks_from_engine(&pool).await.unwrap(),
-        "both snapshots reproject"
+        "reprojection fired"
     );
 
     let link: Option<(Option<String>, Option<String>)> = sqlx::query_as(
@@ -429,10 +411,8 @@ async fn recovery_restores_a_list_and_its_definition_from_the_engine_6741() {
     const SPACE: &str = "01HZ00000000000000000000S1";
     const BLOCK: &str = "01HZ0000000000000000000B01";
     let (pool, _dir) = test_pool().await;
-    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-    engine
-        .apply_create_block(BLOCK, "content", "x", None, 0)
-        .unwrap();
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
+    add_space(&mut engine, SPACE, &[(BLOCK, "content", "x")]);
     let authors = PropertyList(vec![
         PropertyListItem::Text("Smith, John".into()),
         PropertyListItem::Text("Doe".into()),
@@ -448,9 +428,11 @@ async fn recovery_restores_a_list_and_its_definition_from_the_engine_6741() {
             multiple: true,
             description: None,
         };
-        engine.apply_set_property_def(key, Some(&def)).unwrap();
+        engine
+            .apply_set_property_def(SPACE, key, Some(&def))
+            .unwrap();
     }
-    insert_snapshot(&pool, SPACE, engine.export_snapshot().unwrap()).await;
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
 
     assert!(
         reproject_blocks_from_engine(&pool).await.unwrap(),
@@ -490,11 +472,11 @@ async fn recovery_restores_a_list_and_its_definition_from_the_engine_6741() {
     );
 }
 
-/// Disaster recovery keeps the item of a ref list whose target is
-/// in a space it projects later, as it keeps a single ref, and
-/// leaves out the one whose target no doc holds.
+/// Disaster recovery keeps the item of a ref list whose target it
+/// projects later, as it keeps a single ref, and leaves out the one whose
+/// target the doc does not hold.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovery_keeps_a_ref_list_item_into_a_space_it_projects_later_6741() {
+async fn recovery_keeps_a_ref_list_item_whose_target_it_projects_later_6741() {
     use agaric_engine::loro::engine::PropertyValue;
     use agaric_store::op::{PropertyList, PropertyListItem};
     const HOLDER_SPACE: &str = "01HZ00000000000000000000S1";
@@ -504,47 +486,35 @@ async fn recovery_keeps_a_ref_list_item_into_a_space_it_projects_later_6741() {
     const TARGET: &str = "01HZ0000000000000000000T01";
     const GONE: &str = "01HZ0000000000000000000G01";
     let (pool, _dir) = test_pool().await;
-    for space in [HOLDER_SPACE, TARGET_SPACE] {
-        for sql in [
-            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'S', ?1)",
-            "INSERT INTO spaces (id) VALUES (?1)",
-        ] {
-            sqlx::query(sql).bind(space).execute(&pool).await.unwrap();
-        }
-    }
-    let mut holder_doc = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
     let ref_list_def = agaric_store::op::PropertyDefState {
         value_type: "ref".into(),
         options: None,
         multiple: true,
         description: None,
     };
-    holder_doc
-        .apply_set_property_def("links", Some(&ref_list_def))
+    engine
+        .apply_set_property_def(HOLDER_SPACE, "links", Some(&ref_list_def))
         .unwrap();
-    for (id, title) in [(HOLDER, "Holder"), (NEAR, "Near")] {
-        holder_doc
-            .apply_create_block(id, "page", title, None, 0)
-            .unwrap();
-    }
+    add_space(
+        &mut engine,
+        HOLDER_SPACE,
+        &[(HOLDER, "page", "Holder"), (NEAR, "page", "Near")],
+    );
     let links = PropertyList(
         [TARGET, GONE, NEAR]
             .map(|id| PropertyListItem::Text(id.to_owned()))
             .to_vec(),
     );
-    holder_doc
+    engine
         .apply_set_property_typed(HOLDER, "links", &PropertyValue::List(links))
         .unwrap();
-    insert_snapshot(&pool, HOLDER_SPACE, holder_doc.export_snapshot().unwrap()).await;
-    let mut target_doc = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-    target_doc
-        .apply_create_block(TARGET, "page", "Target", None, 0)
-        .unwrap();
-    insert_snapshot(&pool, TARGET_SPACE, target_doc.export_snapshot().unwrap()).await;
+    add_space(&mut engine, TARGET_SPACE, &[(TARGET, "page", "Target")]);
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
 
     assert!(
         reproject_blocks_from_engine(&pool).await.unwrap(),
-        "both snapshots reproject"
+        "reprojection fired"
     );
 
     let held: Option<String> = sqlx::query_scalar(
@@ -557,48 +527,33 @@ async fn recovery_keeps_a_ref_list_item_into_a_space_it_projects_later_6741() {
     assert_eq!(
         held,
         Some(format!(r#"["{TARGET}","{NEAR}"]"#)),
-        "the item in the later space is kept, in order; the dangling one is not"
+        "the item projected later is kept, in order; the dangling one is not"
     );
 }
 
-/// Disaster recovery keeps a tag into a space it projects later,
-/// and the holder's child inherits it. It projects the spaces in id order,
-/// so the holder's, first, finds no row for the tag, and the FK guard drops
-/// the edge.
+/// Disaster recovery keeps a tag it projects later, here in another space, and
+/// the holder's child inherits it: the holder, first, finds no row for the tag,
+/// and the FK guard drops the edge.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recovery_keeps_a_tag_into_a_space_it_projects_later_6236() {
+async fn recovery_keeps_a_tag_it_projects_later_6236() {
     const HOLDER_SPACE: &str = "01HZ00000000000000000000S1";
     const TAG_SPACE: &str = "01HZ00000000000000000000S2";
     const HOLDER: &str = "01HZ0000000000000000000H01";
     const CHILD: &str = "01HZ0000000000000000000C01";
     const TAG: &str = "01HZ0000000000000000000T01";
     let (pool, _dir) = test_pool().await;
-    for space in [HOLDER_SPACE, TAG_SPACE] {
-        for sql in [
-            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'S', ?1)",
-            "INSERT INTO spaces (id) VALUES (?1)",
-        ] {
-            sqlx::query(sql).bind(space).execute(&pool).await.unwrap();
-        }
-    }
-    let mut holder_doc = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-    holder_doc
-        .apply_create_block(HOLDER, "page", "Holder", None, 0)
-        .unwrap();
-    holder_doc
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
+    add_space(&mut engine, HOLDER_SPACE, &[(HOLDER, "page", "Holder")]);
+    engine
         .apply_create_block(CHILD, "content", "detail", Some(HOLDER), 0)
         .unwrap();
-    holder_doc.apply_add_tag(HOLDER, TAG).unwrap();
-    insert_snapshot(&pool, HOLDER_SPACE, holder_doc.export_snapshot().unwrap()).await;
-    let mut tag_doc = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-    tag_doc
-        .apply_create_block(TAG, "tag", "urgent", None, 0)
-        .unwrap();
-    insert_snapshot(&pool, TAG_SPACE, tag_doc.export_snapshot().unwrap()).await;
+    engine.apply_add_tag(HOLDER, TAG).unwrap();
+    add_space(&mut engine, TAG_SPACE, &[(TAG, "tag", "urgent")]);
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
 
     assert!(
         reproject_blocks_from_engine(&pool).await.unwrap(),
-        "both snapshots reproject"
+        "reprojection fired"
     );
 
     let tags: Vec<String> = sqlx::query_scalar("SELECT tag_id FROM block_tags WHERE block_id = ?")
@@ -628,7 +583,7 @@ async fn recovery_keeps_a_tag_into_a_space_it_projects_later_6236() {
 /// merge truth: a peer's attachment, and one a peer renamed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recovery_restores_attachment_rows_from_the_engine_5608() {
-    use agaric_engine::loro::engine::{AttachmentFields, LoroEngine};
+    use agaric_engine::loro::engine::AttachmentFields;
     const BLOCK: &str = "01HZ0000000000000000000B01";
     const PEERS: &str = "01HZ0000000000000000000A01";
     const MINE: &str = "01HZ0000000000000000000A02";
@@ -654,7 +609,7 @@ async fn recovery_restores_attachment_rows_from_the_engine_5608() {
     engine
         .apply_rename_attachment(BLOCK, MINE, "renamed-by-peer.png")
         .unwrap();
-    insert_snapshot(&pool, "space-1", engine.export_snapshot().unwrap()).await;
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
     assert!(
         reproject_blocks_from_engine(&pool).await.unwrap(),
         "reprojection fired"
@@ -681,7 +636,7 @@ async fn recovery_restores_attachment_rows_from_the_engine_5608() {
 async fn reproject_blocks_from_engine_no_snapshots_is_noop_2504() {
     let (pool, _dir) = test_pool().await;
     // An empty snapshot column holds nothing to reproject either.
-    insert_snapshot(&pool, "SPACE-EMPTY", Vec::new()).await;
+    insert_snapshot(&pool, Vec::new()).await;
     let fired = reproject_blocks_from_engine(&pool).await.unwrap();
     assert!(
         !fired,
@@ -708,16 +663,16 @@ async fn an_engine_reprojection_of_pending_rows_sends_the_boot_through_the_repla
         "nothing was rebuilt from a snapshot, so boot may still build from saved rows"
     );
 
-    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("dev-6521").unwrap();
+    let mut engine = LoroEngine::with_peer_id("dev-6521").unwrap();
     engine
         .apply_create_block("PAGE6521", "page", "a page", None, 0)
         .unwrap();
-    insert_snapshot(&pool, "SPACE6521", engine.export_snapshot().unwrap()).await;
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
     // A write no row holds, then one whose row depends on it.
     engine
         .apply_create_block("UNSAVED6521", "page", "in no row", None, 1)
         .unwrap();
-    insert_delta_of(&pool, "SPACE6521", &mut engine, |engine| {
+    insert_delta_of(&pool, &mut engine, |engine| {
         engine
             .apply_create_block("PENDING6521", "page", "in a row", None, 2)
             .unwrap();
@@ -736,12 +691,12 @@ async fn an_engine_reprojection_of_pending_rows_sends_the_boot_through_the_repla
 
 // Uppercase ids so `BlockId::from_trusted`'s `to_ascii_uppercase()` round-trips
 // them unchanged (same convention as the tests above).
-async fn insert_snapshot(pool: &SqlitePool, space_id: &str, bytes: Vec<u8>) {
+async fn insert_snapshot(pool: &SqlitePool, bytes: Vec<u8>) {
     sqlx::query(
         "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count) \
              VALUES (?, ?, 0, 1)",
     )
-    .bind(space_id)
+    .bind(DocKey::vault().as_str())
     .bind(bytes)
     .execute(pool)
     .await
@@ -757,13 +712,13 @@ async fn marker_count(pool: &SqlitePool) -> i64 {
 }
 
 /// A single un-projectable block must NOT `?`-abort the shared boot
-/// transaction and roll back the spaces/blocks that projected cleanly.
+/// transaction and roll back the blocks that projected cleanly.
 ///
-/// Space-1 holds a valid page + a valid content child PLUS one block whose
+/// The doc holds a valid page + a valid content child PLUS one block whose
 /// `block_type` the local schema's `block_type_valid` CHECK rejects — a
 /// faithful "un-projectable remote block" (an unrecognised type authored by a
-/// peer). Space-2 is fully valid. After reprojection the good page/child AND
-/// the whole other space must be committed, the bad block skipped, and the
+/// peer). After reprojection the good page and child
+/// must be committed, the bad block skipped, and the
 /// retry marker armed (so a next boot re-attempts) — the pre-fix behaviour
 /// rolled the entire boot back and then silently never retried.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -771,12 +726,11 @@ async fn engine_reproject_tolerates_bad_block_commits_good_content_and_arms_retr
     const PAGE: &str = "PAGE-2920";
     const GOOD_CHILD: &str = "GOODCHILD-2920";
     const BAD_BLOCK: &str = "BADBLOCK-2920";
-    const OTHER_SPACE_BLK: &str = "OTHERBLK-2920";
 
     let (pool, _dir) = test_pool().await;
 
-    let snap1 = {
-        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
+    let snap = {
+        let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
         engine
             .apply_create_block(PAGE, "page", "Good Page", None, 0)
             .unwrap();
@@ -790,20 +744,12 @@ async fn engine_reproject_tolerates_bad_block_commits_good_content_and_arms_retr
             .unwrap();
         engine.export_snapshot().unwrap()
     };
-    let snap2 = {
-        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-        engine
-            .apply_create_block(OTHER_SPACE_BLK, "content", "other space content", None, 0)
-            .unwrap();
-        engine.export_snapshot().unwrap()
-    };
-    insert_snapshot(&pool, "space-1", snap1).await;
-    insert_snapshot(&pool, "space-2", snap2).await;
+    insert_snapshot(&pool, snap).await;
 
     let fired = reproject_blocks_from_engine(&pool).await.unwrap();
-    assert!(fired, "reprojection fires when valid snapshots are present");
+    assert!(fired, "reprojection fires when a snapshot is present");
 
-    // Good content in space-1 committed despite the sibling bad block.
+    // Good content committed despite the sibling bad block.
     let page: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id = ?")
         .bind(PAGE)
         .fetch_one(&pool)
@@ -828,15 +774,6 @@ async fn engine_reproject_tolerates_bad_block_commits_good_content_and_arms_retr
         .unwrap();
     assert_eq!(bad, 0, "the un-projectable block is skipped, not committed");
 
-    // A fully-valid OTHER space still commits (one bad block in space-1 must
-    // not roll back the whole shared transaction).
-    let other: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id = ?")
-        .bind(OTHER_SPACE_BLK)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(other, 1, "a fully-valid OTHER space must still commit");
-
     // Partial failure ⇒ retry marker armed so a subsequent boot re-attempts.
     assert_eq!(
         marker_count(&pool).await,
@@ -850,8 +787,8 @@ async fn engine_reproject_tolerates_bad_block_commits_good_content_and_arms_retr
 }
 
 /// Each space's string values are typed by that space's own
-/// definitions. `due` is declared `date` in space-1 only, so the same
-/// stored string lands in `value_date` there and `value_text` in space-2.
+/// definitions. `due` is declared `date` in the first only, so the same
+/// stored string lands in `value_date` there and `value_text` in the second.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn engine_reproject_types_values_by_their_spaces_definitions_5841() {
     const DATED: &str = "DATEDBLK-5841";
@@ -864,16 +801,14 @@ async fn engine_reproject_types_values_by_their_spaces_definitions_5841() {
     .execute(&pool)
     .await
     .unwrap();
+    let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
     for (space, block) in [("SPACE-1", DATED), ("SPACE-2", UNDECLARED)] {
-        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-        engine
-            .apply_create_block(block, "content", "task", None, 0)
-            .unwrap();
+        add_space(&mut engine, space, &[(block, "content", "task")]);
         engine
             .apply_set_property(block, "due", Some("2026-01-01"))
             .unwrap();
-        insert_snapshot(&pool, space, engine.export_snapshot().unwrap()).await;
     }
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
 
     assert!(reproject_blocks_from_engine(&pool).await.unwrap());
 
@@ -907,13 +842,13 @@ async fn engine_reproject_clean_clears_retry_marker_2920() {
     assert!(engine_reproject_pending(&pool).await.unwrap());
 
     let snap = {
-        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
+        let mut engine = LoroEngine::with_peer_id("device-A").unwrap();
         engine
             .apply_create_block(BLK, "content", "all good", None, 0)
             .unwrap();
         engine.export_snapshot().unwrap()
     };
-    insert_snapshot(&pool, "space-1", snap).await;
+    insert_snapshot(&pool, snap).await;
 
     let fired = reproject_blocks_from_engine(&pool).await.unwrap();
     assert!(fired);
@@ -932,61 +867,20 @@ async fn engine_reproject_clean_clears_retry_marker_2920() {
     assert!(!engine_reproject_pending(&pool).await.unwrap());
 }
 
-/// The existing corrupt-PER-SPACE tolerance still holds AND now arms
-/// the retry marker. Space-1 is valid, space-2's snapshot bytes are
-/// undecodable — the valid space still commits and the skipped space arms the
-/// retry.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn engine_reproject_tolerates_corrupt_space_and_arms_retry_2920() {
-    const GOOD: &str = "GOODSPACE-2920";
-    let (pool, _dir) = test_pool().await;
-
-    let snap = {
-        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
-        engine
-            .apply_create_block(GOOD, "content", "survives", None, 0)
-            .unwrap();
-        engine.export_snapshot().unwrap()
-    };
-    insert_snapshot(&pool, "space-1", snap).await;
-    // Undecodable snapshot bytes for space-2.
-    insert_snapshot(&pool, "space-2", vec![0xDE, 0xAD, 0xBE, 0xEF]).await;
-
-    let fired = reproject_blocks_from_engine(&pool).await.unwrap();
-    assert!(
-        fired,
-        "the valid space still reprojects despite the corrupt sibling snapshot"
-    );
-    let good: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id = ?")
-        .bind(GOOD)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(
-        good, 1,
-        "the valid space's content commits despite a corrupt-per-space snapshot"
-    );
-    assert_eq!(
-        marker_count(&pool).await,
-        1,
-        "a skipped corrupt space must ARM the retry marker"
-    );
-}
-
-/// When EVERY snapshot fails to decode the reprojection returns
+/// When the snapshot fails to decode the reprojection returns
 /// `Ok(false)` but STILL arms the retry marker
 /// — the pre-fix silent-permanent-loss trap re-attempted nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn engine_reproject_all_snapshots_corrupt_returns_false_and_arms_retry_2920() {
+async fn engine_reproject_of_a_corrupt_snapshot_returns_false_and_arms_retry_2920() {
     let (pool, _dir) = test_pool().await;
-    insert_snapshot(&pool, "space-1", vec![0x00, 0x01, 0x02]).await;
+    insert_snapshot(&pool, vec![0x00, 0x01, 0x02]).await;
 
     let fired = reproject_blocks_from_engine(&pool).await.unwrap();
-    assert!(!fired, "all snapshots undecodable ⇒ Ok(false)");
+    assert!(!fired, "snapshot undecodable ⇒ Ok(false)");
     assert_eq!(
         marker_count(&pool).await,
         1,
-        "an all-decode-failure must still arm the retry marker (no silent permanent loss)"
+        "a decode failure must still arm the retry marker (no silent permanent loss)"
     );
 }
 
@@ -1050,7 +944,7 @@ async fn recovered_blocks_schema_matches_migrated_head_3269() {
              recovery re-issues (a mismatch means a migration changed the set)"
     );
 
-    insert_snapshot(&pool, "SPACE3269", vec![0x01]).await;
+    insert_snapshot(&pool, vec![0x01]).await;
     // External damage: the table simply disappears on an at-head vault.
     sqlx::query("DROP TABLE blocks")
         .execute(&pool)
@@ -1108,7 +1002,7 @@ async fn recovered_blocks_gets_head_shape_below_head_3269() {
         .await
         .unwrap();
     assert_eq!(stamped, 100, "fixture precondition: a mid-range era vault");
-    insert_snapshot(&pool, "SPACE3269", vec![0x01]).await;
+    insert_snapshot(&pool, vec![0x01]).await;
 
     sqlx::query("DROP TABLE blocks")
         .execute(&pool)
@@ -1331,7 +1225,7 @@ async fn a_lost_blocks_table_nothing_can_rebuild_is_refused_7457() {
         "no snapshot: {no_snapshot}"
     );
 
-    insert_snapshot(&pool, "SPACE7457", vec![0x01]).await;
+    insert_snapshot(&pool, vec![0x01]).await;
     // A vault older than `loro_doc_delta` (migration 0132) has no rows to count.
     sqlx::query("DROP TABLE loro_doc_delta")
         .execute(&pool)
@@ -1349,22 +1243,24 @@ async fn a_lost_blocks_table_nothing_can_rebuild_is_refused_7457() {
 /// Save `write`'s engine update as one of `space`'s `loro_doc_delta` rows.
 async fn insert_delta_of(
     pool: &SqlitePool,
-    space: &str,
-    engine: &mut agaric_engine::loro::engine::LoroEngine,
-    write: impl FnOnce(&mut agaric_engine::loro::engine::LoroEngine),
+    engine: &mut LoroEngine,
+    write: impl FnOnce(&mut LoroEngine),
 ) {
     let ((), delta) = engine.capturing_delta(write).unwrap();
     agaric_engine::loro::delta::insert_delta(
         &mut pool.acquire().await.unwrap(),
-        &doc_of(&agaric_store::space::SpaceId::from_trusted(space)),
+        &DocKey::vault(),
         &delta.expect("the write added to the engine"),
     )
     .await
     .unwrap();
 }
 
+/// Every block but the two seeded spaces.
 async fn block_ids(pool: &SqlitePool) -> Vec<String> {
-    sqlx::query_scalar("SELECT id FROM blocks ORDER BY id")
+    sqlx::query_scalar("SELECT id FROM blocks WHERE id NOT IN (?, ?) ORDER BY id")
+        .bind(crate::spaces::bootstrap::SPACE_PERSONAL_ULID)
+        .bind(crate::spaces::bootstrap::SPACE_WORK_ULID)
         .fetch_all(pool)
         .await
         .unwrap()
@@ -1377,8 +1273,6 @@ async fn block_ids(pool: &SqlitePool) -> Vec<String> {
 /// the same engines.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lost_blocks_table_comes_back_with_what_its_delta_rows_hold() {
-    use agaric_engine::loro::engine::LoroEngine;
-
     let dir = TempDir::new().unwrap();
     let db_path = dir.path().join("vault.db");
     let pool = init_pool(&db_path).await.unwrap();
@@ -1386,10 +1280,10 @@ async fn a_lost_blocks_table_comes_back_with_what_its_delta_rows_hold() {
     mine.apply_create_block("PAGESNAP", "page", "in the snapshot", None, 0)
         .unwrap();
     let snapshot = mine.export_snapshot().unwrap();
-    insert_snapshot(&pool, "SPACESNAP", snapshot.clone()).await;
+    insert_snapshot(&pool, snapshot.clone()).await;
     let mut peer = LoroEngine::with_peer_id("dev-peer").unwrap();
     peer.import(&snapshot).unwrap();
-    insert_delta_of(&pool, "SPACESNAP", &mut peer, |peer| {
+    insert_delta_of(&pool, &mut peer, |peer| {
         peer.apply_create_block("PAGEPEER", "page", "a peer's page", None, 1)
             .unwrap();
     })
@@ -1417,9 +1311,7 @@ async fn a_lost_blocks_table_comes_back_with_what_its_delta_rows_hold() {
         .unwrap();
     assert_eq!(
         registry.docs_containing("PAGEPEER"),
-        [doc_of(&agaric_store::space::SpaceId::from_trusted(
-            "SPACESNAP"
-        ))],
+        [DocKey::vault()],
         "the boot after the recovery still has the peer's page"
     );
 }
@@ -1432,8 +1324,8 @@ async fn a_lost_blocks_table_comes_back_from_delta_rows_alone() {
     let dir = TempDir::new().unwrap();
     let db_path = dir.path().join("vault.db");
     let pool = init_pool(&db_path).await.unwrap();
-    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("dev-mine").unwrap();
-    insert_delta_of(&pool, "SPACEROWS", &mut engine, |engine| {
+    let mut engine = LoroEngine::with_peer_id("dev-mine").unwrap();
+    insert_delta_of(&pool, &mut engine, |engine| {
         engine
             .apply_create_block("PAGEROWS", "page", "in a row", None, 0)
             .unwrap();
@@ -1495,13 +1387,13 @@ async fn a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text() 
     // As boot recovery leaves a vault whose every op is applied.
     set_boots_from_saved_rows(&pool, true).await.unwrap();
 
-    let personal = agaric_store::space::SpaceId::from_trusted(crate::spaces::SPACE_PERSONAL_ULID);
+    let vault = DocKey::vault();
     let (snapshot, before_the_peer) = registry
-        .with_engine(&doc_of(&personal), DEV, |engine| {
+        .with_engine(&vault, DEV, |engine| {
             (engine.export_snapshot().unwrap(), engine.version_vector())
         })
         .unwrap();
-    let mut peer = agaric_engine::loro::engine::LoroEngine::with_peer_id("dev-peer").unwrap();
+    let mut peer = LoroEngine::with_peer_id("dev-peer").unwrap();
     peer.import(&snapshot).unwrap();
     peer.apply_create_block(
         FROM_PEER,
@@ -1515,13 +1407,13 @@ async fn a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text() 
     // The import's write-ahead row, then the import, and a kill before its
     // projection commits.
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, 0)")
-        .bind(personal.as_str())
+        .bind(vault.as_str())
         .bind(&blob)
         .execute(&pool)
         .await
         .unwrap();
     registry
-        .with_engine(&doc_of(&personal), DEV, |engine| engine.import(&blob))
+        .with_engine(&vault, DEV, |engine| engine.import(&blob))
         .unwrap()
         .unwrap();
     let local = crate::commands::create_block_inner(
@@ -1586,20 +1478,18 @@ async fn a_lost_blocks_table_with_rows_written_on_an_inbox_blob_loses_no_text() 
 async fn a_seeded_doc_saved_without_its_block_comes_back_with_it_7457() {
     const PAGE: &str = "01HZ0000000000000000007457";
     let (pool, _dir) = test_pool().await;
-    let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("dev-7457").unwrap();
+    let mut engine = LoroEngine::with_peer_id("dev-7457").unwrap();
     engine
         .apply_create_block(PAGE, "page", "a page", None, 0)
+        .unwrap();
+    engine
+        .place_in_space(PAGE, crate::spaces::SPACE_PERSONAL_ULID, 1)
         .unwrap();
     sqlx::query("DELETE FROM loro_doc_state")
         .execute(&pool)
         .await
         .unwrap();
-    insert_snapshot(
-        &pool,
-        crate::spaces::SPACE_PERSONAL_ULID,
-        engine.export_snapshot().unwrap(),
-    )
-    .await;
+    insert_snapshot(&pool, engine.export_snapshot().unwrap()).await;
     sqlx::query("DROP TABLE blocks")
         .execute(&pool)
         .await

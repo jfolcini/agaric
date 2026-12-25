@@ -173,12 +173,13 @@ impl LoroEngine {
         Ok(Some(entries))
     }
 
-    /// The block whose map holds `attachment_id`, if any.
+    /// The block of the doc whose map holds `attachment_id`, if any.
     pub fn attachment_block(&self, attachment_id: &str) -> Option<String> {
         let root = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
         let mut found = None;
         root.for_each(|block_id, voc| {
             if found.is_none()
+                && self.contains_block(block_id)
                 && let Some(block) = voc.into_container().ok().and_then(|c| c.into_map().ok())
                 && block.get(attachment_id).is_some()
             {
@@ -510,52 +511,11 @@ mod tests {
     }
 
     #[test]
-    fn purge_drops_the_blocks_attachment_map() {
+    fn no_probe_finds_a_purged_blocks_attachment() {
         let mut e = peer("dev-a");
         e.apply_add_attachment(BLOCK, ATT, &fields("a.png"))
             .expect("add");
         e.apply_purge_block(BLOCK).expect("purge");
-        assert_eq!(e.read_attachments(BLOCK).unwrap(), None, "map gone");
-        assert_eq!(e.attachment_block(ATT), None, "and no probe finds it");
-    }
-
-    /// The hazard the tombstone exists for: a block's map that a purge hid
-    /// comes back whole the next time it is ensured, entries and all. Only a
-    /// tombstone written into the entry survives that; a removed key would
-    /// have come back live. So the purge stamps the entries it hides (#7586):
-    /// a block that leaves this doc and returns gets back none of them.
-    #[test]
-    fn a_hidden_map_resurfaces_with_every_entry_tombstoned() {
-        let mut e = peer("dev-a");
-        e.apply_add_attachment(BLOCK, ATT, &fields("a.png"))
-            .expect("add");
-        e.apply_add_attachment(BLOCK, ATT_2, &fields("b.png"))
-            .expect("add second");
-        e.apply_delete_attachment(BLOCK, ATT_2, 2_000)
-            .expect("delete second");
-        e.apply_purge_block(BLOCK).expect("purge hides the map");
-        e.apply_create_block(BLOCK, "content", "img", None, 0)
-            .expect("the block comes back");
-        let new_id = "01HZ0000000000000000000A03";
-        e.apply_add_attachment(BLOCK, new_id, &fields("c.png"))
-            .expect("an add ensures the map again");
-        let purged_at = entries(&e)[0].deleted_at;
-        assert!(
-            purged_at.is_some_and(|at| at > 2_000),
-            "the purge stamped the entry it hid: {purged_at:?}"
-        );
-        let states: Vec<(String, Option<i64>)> = entries(&e)
-            .into_iter()
-            .map(|a| (a.attachment_id, a.deleted_at))
-            .collect();
-        assert_eq!(
-            states,
-            vec![
-                (ATT.to_owned(), purged_at),
-                (ATT_2.to_owned(), Some(2_000)),
-                (new_id.to_owned(), None),
-            ],
-            "the old entries resurface deleted, the earlier tombstone as it was"
-        );
+        assert_eq!(e.attachment_block(ATT), None);
     }
 }

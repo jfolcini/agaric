@@ -46,7 +46,7 @@ use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
 use crate::transport::driver::unless_cancelled;
 use crate::transport::session::{RECV_TIMEOUT, recv_sync_message_within, send_sync_message};
 use agaric_core::error::AppError;
-use agaric_engine::loro::registry::{InboundSync, LoroEngineRegistry};
+use agaric_engine::loro::registry::LoroEngineRegistry;
 use agaric_store::peer_refs;
 
 // ---------------------------------------------------------------------------
@@ -200,11 +200,6 @@ pub struct EngineReloadCtx<'a> {
     pub registry: &'a agaric_engine::loro::registry::LoroEngineRegistry,
     /// This device's stable id, threaded into the rehydrate path.
     pub device_id: &'a str,
-    /// The claim the session's main loop took on the registry's
-    /// in-flight inbound syncs when it imported before the reset, which a
-    /// merging catch-up's sweep ends (an empty one drops it). `None` when it
-    /// imported nothing, and the catch-up claims for itself.
-    pub inbound: Option<InboundSync>,
     /// The session's peer was paired when it started
     /// ([`SyncOrchestrator::with_paired_peer`](crate::sync_protocol::SyncOrchestrator::with_paired_peer)),
     /// so the catch-up's bookkeeping updates its row and never creates one.
@@ -345,10 +340,6 @@ pub async fn try_receive_snapshot_catchup(
                 peer_id = %remote_device_id,
                 "snapshot catch-up: peer had nothing to catch us up with"
             );
-            // No sweep. Nothing was merged, so the docs from the one that
-            // fell back onwards never landed, and a block the main loop deferred
-            // may be a page moved into one of them. The session's claim leaves
-            // with `engine_reload`; the next completed pull sweeps.
             // An empty catch-up is still a completed pull from this
             // peer, so `synced_at` has to advance. `clear_peer_backoff` clears the
             // backoff while `peers_due_for_resync` reads `synced_at` alone, so
@@ -422,6 +413,7 @@ async fn merge_one_snapshot(
     match merged {
         ApplyOutcome::Imported {
             changed_blocks,
+            purged_blocks,
             changed_page_ids: touched,
             kept,
             ..
@@ -438,7 +430,7 @@ async fn merge_one_snapshot(
             // queue-closed error must not unwind the catch-up (mirrors the
             // orchestrator's LoroSync arm).
             if let Err(e) = materializer
-                .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
+                .enqueue_inbound_sync_rebuilds(&changed_blocks, &purged_blocks)
                 .await
             {
                 tracing::warn!(
@@ -482,41 +474,6 @@ const PEER_HISTORY_FORK: &str =
 /// history forked, which no retry heals.
 pub(super) fn is_peer_history_fork(error: &AppError) -> bool {
     matches!(error, AppError::InvalidOperation(message) if message.starts_with(PEER_HISTORY_FORK))
-}
-
-/// The catch-up carried every space's snapshot, so it ends the pull the
-/// way `complete_pull_session` does: the blocks its imports, or the main
-/// loop's before the reset, took out of a doc that no engine holds now are
-/// purged, unless another pull is still importing.
-async fn sweep_after_catchup(
-    pool: &SqlitePool,
-    engine: &EngineReloadCtx<'_>,
-    materializer: &dyn ApplyHost,
-    event_sink: &Arc<dyn SyncEventSink>,
-    remote_device_id: &str,
-    inbound: InboundSync,
-) -> Result<(), AppError> {
-    let swept = loro_sync::sweep_deferred_purges_if_last(
-        pool,
-        engine.registry,
-        engine.device_id,
-        Some(inbound),
-    )
-    .await?;
-    if let Some(report) = loro_sync::local_text_kept_report(&swept.kept) {
-        event_sink.on_sync_event(report);
-    }
-    if let Err(e) = materializer
-        .enqueue_inbound_sync_rebuilds(&swept.changed, &swept.purged)
-        .await
-    {
-        tracing::warn!(
-            peer_id = %remote_device_id,
-            error = %e,
-            "loro-snapshot catch-up: failed to enqueue the cache rebuilds for the swept purges"
-        );
-    }
-    Ok(())
 }
 
 /// Await the peer's next message of the catch-up, or the user's cancel.
@@ -661,19 +618,13 @@ async fn merge_snapshot_catchup(
     (first_msg, first_is_last): (LoroSyncMessage, bool),
     merged: &mut MergedSoFar,
 ) -> Result<(), AppError> {
-    let mut engine = engine_reload.ok_or_else(|| {
+    let engine = engine_reload.ok_or_else(|| {
         AppError::InvalidOperation(
             "loro-snapshot catch-up requires a live engine registry to merge into; \
              none was provided"
                 .into(),
         )
     })?;
-    // Claimed before the first merge, and carried through the sweep, so a pull
-    // that ends meanwhile leaves what this catch-up defers.
-    let inbound = engine
-        .inbound
-        .take()
-        .unwrap_or_else(|| engine.registry.begin_inbound_sync());
 
     event_sink.on_sync_event(SyncEvent::Progress {
         state: "loro_snapshot_merging".into(),
@@ -703,15 +654,6 @@ async fn merge_snapshot_catchup(
         }
         (loro_msg, is_last) = next_snapshot_frame(recv, cancel).await?;
     }
-    sweep_after_catchup(
-        pool,
-        &engine,
-        materializer,
-        event_sink,
-        remote_device_id,
-        inbound,
-    )
-    .await?;
 
     // The caller already resolved the identity (session id, else the
     // daemon's authenticated peer identity, logged there). Empty at this point

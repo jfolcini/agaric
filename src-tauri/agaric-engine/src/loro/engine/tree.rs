@@ -71,16 +71,21 @@ impl LoroEngine {
     /// Returns the tree index (among the other children) at which inserting the
     /// node makes it the `live_slot`-th live child; appends past the end when
     /// `live_slot` exceeds the live-child count.
+    ///
+    /// The slot of a block among the top-level ones counts those of its own
+    /// `space`, the ones the user sees beside it.
     pub(super) fn live_tree_slot(
         &self,
         parent: TreeParentId,
         live_slot: usize,
         exclude: Option<TreeID>,
+        space: Option<&str>,
     ) -> usize {
         let tree = self.tree();
         let Some(children) = tree.children(parent) else {
             return 0;
         };
+        let space = space.filter(|_| parent == TreeParentId::Root);
         // A slot at or past every child is the end, whichever of them are
         // live, so an append to a parent with no soft-deleted child reads none.
         if exclude.is_none() && live_slot >= children.len() {
@@ -102,7 +107,8 @@ impl LoroEngine {
                 .ok()
                 .and_then(|m| read_deleted_at_meta(&m, "child").ok())
                 .is_none_or(|d| d.is_none());
-            if is_live {
+            let beside = || space.is_none_or(|s| self.space_of_node(child).as_deref() == Some(s));
+            if is_live && beside() {
                 live_seen += 1;
             }
             tree_idx += 1;

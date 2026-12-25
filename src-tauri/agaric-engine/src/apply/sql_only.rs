@@ -67,6 +67,7 @@ pub async fn apply_create_block_sql_only(
         content: p.content.clone(),
         parent_id: parent_id_str.clone(),
         position,
+        space: None,
     };
     crate::loro::projection::project_create_block_to_sql(conn, &snapshot).await?;
     // Tag inheritance stays OUTSIDE the projection and is called after it,
@@ -105,6 +106,7 @@ pub async fn apply_edit_block_sql_only(
         content: p.to_text.clone(),
         parent_id: None,
         position: 0,
+        space: None,
     };
     crate::loro::projection::project_edit_block_to_sql(conn, &snapshot).await?;
     Ok(())
@@ -260,6 +262,7 @@ pub async fn apply_move_block_sql_only(
         content: String::new(),
         parent_id: new_parent_str.clone(),
         position,
+        space: None,
     };
     crate::loro::projection::project_move_block_to_sql(conn, &snapshot).await?;
     // An INHERITED tombstone is positional, so the reparent above

@@ -737,7 +737,7 @@ async fn a_session_that_imports_only_a_property_definition_saves_it_6525(boot: B
         .for_doc(&doc_of(&space), DEV_B)
         .unwrap()
         .engine_mut()
-        .read_property_def("effort_6525")
+        .read_property_def(space.as_str(), "effort_6525")
         .unwrap();
     assert!(
         def.is_some(),
@@ -1966,7 +1966,7 @@ async fn a_compaction_between_an_import_and_its_projection_is_healed_by_the_inbo
         .find(|(s, _)| *s == doc_of(&space))
         .unwrap();
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, 0)")
-        .bind(space.as_str())
+        .bind(doc_of(&space).as_str())
         .bind(export.unwrap())
         .execute(&b.pool)
         .await

@@ -267,8 +267,8 @@ fn merge_value_writes(
             .for_doc(&doc_of(&SpaceId::from_trusted(space_id)), device_id)?;
         let engine = guard.engine_mut();
         (
-            engine.read_property_holders(from_key)?,
-            engine.read_property_holders(into_key)?,
+            engine.read_property_holders(space_id, from_key)?,
+            engine.read_property_holders(space_id, into_key)?,
         )
     };
     let mut into_hidden: HashMap<String, PropertyValueFields> = into

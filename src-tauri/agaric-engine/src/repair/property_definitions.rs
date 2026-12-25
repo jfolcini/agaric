@@ -55,7 +55,7 @@ async fn select_unbackfilled(
             let mut guard = state
                 .registry
                 .for_doc(&doc_of(&SpaceId::from_trusted(&row.space_id)), device_id)?;
-            let keys = guard.engine_mut().read_property_defs()?;
+            let keys = guard.engine_mut().read_property_defs(&row.space_id)?;
             held = Some((
                 row.space_id.clone(),
                 keys.into_iter().map(|(k, _)| k).collect(),
@@ -144,7 +144,7 @@ mod tests {
             .registry
             .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEV)
             .unwrap();
-        let defs = guard.engine_mut().read_property_defs().unwrap();
+        let defs = guard.engine_mut().read_property_defs(space).unwrap();
         defs.into_iter().map(|(key, _)| key).collect()
     }
 

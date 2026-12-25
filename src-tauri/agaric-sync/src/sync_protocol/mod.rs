@@ -11,8 +11,6 @@ pub mod loro_sync_types;
 
 // `prepare_outgoing` + `apply_remote` helpers that build / consume
 // the wire types.
-mod carry_writes;
-mod deferred_keep;
 pub mod loro_sync;
 
 // Durable quarantine for permanently-stuck write-ahead inbox slots.
@@ -42,10 +40,6 @@ pub use session_state_machine::SyncOrchestrator;
 pub(crate) use session_state_machine::still_paired;
 pub use types::*;
 
-#[cfg(test)]
-mod deferred_keep_tests;
-#[cfg(test)]
-mod latest_move_tests;
 #[cfg(test)]
 mod loro_sync_tests;
 #[cfg(test)]

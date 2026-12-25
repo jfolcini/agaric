@@ -55,10 +55,7 @@ use agaric_engine::materializer::Materializer;
 /// refresh the derived read caches or the FTS index. This boot replay runs
 /// the SAME import+project, so it owes the same fan-out: the per-row changed
 /// sets are accumulated (deduped) across the whole walk and
-/// `enqueue_inbound_sync_rebuilds` is fired ONCE at the end. The blocks a
-/// replay takes out of a doc, the crashed slot's tombstone among them, wait in
-/// `sync_deferred_purges` for the next completed pull's sweep. A
-/// fan-out enqueue failure is non-fatal (logged), matching the live path's
+/// `enqueue_inbound_sync_rebuilds` is fired ONCE at the end. A fan-out enqueue failure is non-fatal (logged), matching the live path's
 /// convention: the projections have already committed, and each seeded the
 /// rebuilds it owes in its own transaction (`seed_inbound_sync_rebuilds_tx`),
 /// which the retry sweeper runs.
@@ -84,16 +81,6 @@ use agaric_engine::materializer::Materializer;
 /// chunk before any of its batches run, which is the same guarantee:
 /// nothing in the chunk is re-fetched, whatever each batch's outcome.
 ///
-/// # Purged-space tolerance
-///
-/// A row whose `space_id` no longer exists in the `spaces` registry (the
-/// space block was purged after the crash but before this replay) does NOT
-/// wedge boot: `import_and_project` stamps `blocks.space_id` via a
-/// `(SELECT id FROM spaces WHERE id = ?)` subquery in the loro projection, so
-/// the FK can never fire — the blocks import with a NULL `space_id` and the
-/// inbox row is cleared. We emit one `tracing::warn!` per purged-space row so
-/// the condition is visible in logs rather than silent.
-///
 /// Returns the number of slots successfully replayed (and thereby cleared).
 pub async fn replay_sync_inbox(
     pool: &SqlitePool,
@@ -115,11 +102,11 @@ pub async fn replay_sync_inbox(
     // raw blobs are resident at once. Re-read by `id > last_seen`
     // each iteration — stateless across chunks, exactly like the op-log walk.
     loop {
-        let groups = next_chunk_grouped_by_space(pool, &mut last_seen).await?;
-        if groups.is_empty() {
+        let slots = next_chunk(pool, &mut last_seen).await?;
+        if slots.is_empty() {
             break;
         }
-        replay_space_batches(pool, registry, device_id, groups, &mut tally).await;
+        replay_batch(pool, registry, device_id, slots, &mut tally).await;
     }
 
     // Fire the inbound cache/FTS fan-out ONCE for everything the walk
@@ -129,8 +116,9 @@ pub async fn replay_sync_inbox(
     // so an enqueue failure (queue closed at shutdown) must not fail boot —
     // log and continue, mirroring the live orchestrator's convention.
     let changed: Vec<agaric_core::ulid::BlockId> = tally.changed_all.into_iter().collect();
+    let purged: Vec<agaric_core::ulid::BlockId> = tally.purged_all.into_iter().collect();
     if let Err(e) = materializer
-        .enqueue_inbound_sync_rebuilds(&changed, &[])
+        .enqueue_inbound_sync_rebuilds(&changed, &purged)
         .await
     {
         tracing::warn!(
@@ -145,7 +133,7 @@ pub async fn replay_sync_inbox(
     Ok(tally.replayed)
 }
 
-/// What one boot's sync-inbox walk accumulated across every space batch.
+/// What one boot's sync-inbox walk accumulated across every batch.
 #[derive(Default)]
 struct InboxReplayTally {
     /// Slots whose projection committed (and which are therefore cleared).
@@ -154,138 +142,98 @@ struct InboxReplayTally {
     /// fan-out fires exactly once after the walk (a set: the same block can
     /// recur across slots; the fan-out is per-id).
     changed_all: HashSet<agaric_core::ulid::BlockId>,
+    /// The block ids the replayed slots purged, for the same fan-out.
+    purged_all: HashSet<agaric_core::ulid::BlockId>,
 }
 
-/// The next bounded chunk of inbox rows, grouped so each space's slots replay
-/// as one batch. Empty means the walk is done.
+/// The next bounded chunk of inbox rows, which replay as ONE batch (one
+/// `import_batch`, one union projection, one tx), in id order: the batch gate
+/// walks the blobs in that order against a cumulative version base, so a single
+/// peer's linear dep chain still passes. Empty means the walk is done.
 ///
 /// `last_seen` advances over the WHOLE chunk before any of it is replayed —
 /// the monotonic-walk guarantee [`replay_sync_inbox`] documents.
-async fn next_chunk_grouped_by_space(
+async fn next_chunk(
     pool: &SqlitePool,
     last_seen: &mut i64,
-) -> Result<Vec<(String, Vec<crate::sync_protocol::loro_sync::InboxSlot>)>, AppError> {
+) -> Result<Vec<crate::sync_protocol::loro_sync::InboxSlot>, AppError> {
     use crate::recovery::replay::REPLAY_CHUNK_SIZE;
 
+    let vault = agaric_engine::loro::doc_key::DocKey::vault();
+    let vault = vault.as_str();
     let rows = sqlx::query!(
-        "SELECT id, space_id, bytes, purged_ids FROM loro_sync_inbox \
-         WHERE id > ? ORDER BY id ASC LIMIT ?",
+        "SELECT id, bytes, purged_ids FROM loro_sync_inbox \
+         WHERE id > ? AND space_id = ? ORDER BY id ASC LIMIT ?",
         *last_seen,
+        vault,
         REPLAY_CHUNK_SIZE,
     )
     .fetch_all(pool)
     .await?;
-
-    // Rows of the SAME space are replayed as ONE batch (one
-    // `import_batch`, one union projection, one tx). Group in first-seen
-    // space order, preserving id order inside each group — the batch gate
-    // walks a group's blobs in that order against a cumulative version
-    // base, so a single peer's linear dep chain still passes.
-    let mut groups: Vec<(String, Vec<crate::sync_protocol::loro_sync::InboxSlot>)> = Vec::new();
-
-    for row in rows {
-        // Advance the cursor past this row BEFORE attempting it so a
-        // poison slot (left in place on error) can never be re-fetched
-        // into the next chunk — see fn docs.
-        *last_seen = (*last_seen).max(row.id);
-
-        // Surface a purged/unregistered target space. This does
-        // NOT block the replay — `import_and_project` tolerates it (the
-        // blocks land with a NULL `space_id`); we only log so the
-        // condition is observable rather than silent.
-        let space_exists: Option<i64> = sqlx::query_scalar!(
-            r#"SELECT 1 as "exists!: i64" FROM spaces WHERE id = ?"#,
-            row.space_id,
-        )
-        .fetch_optional(pool)
-        .await?;
-        if space_exists.is_none() {
-            tracing::warn!(
-                inbox_id = row.id,
-                space_id = %row.space_id,
-                "#1574: sync-inbox slot targets a purged/unregistered space — \
-                 replaying anyway; projected blocks will land space-less (NULL \
-                 space_id) until the space block re-syncs"
-            );
-        }
-
-        let tombstone_purged = crate::sync_protocol::loro_sync::decode_purged_tombstone(
-            row.id,
-            &row.space_id,
-            row.purged_ids.as_deref(),
-        );
-
-        let slot = crate::sync_protocol::loro_sync::InboxSlot {
+    *last_seen = rows.last().map_or(*last_seen, |row| row.id);
+    Ok(rows
+        .into_iter()
+        .map(|row| crate::sync_protocol::loro_sync::InboxSlot {
             id: row.id,
             bytes: row.bytes,
-            tombstone_purged,
-        };
-        match groups.iter_mut().find(|(s, _)| *s == row.space_id) {
-            Some((_, slots)) => slots.push(slot),
-            None => groups.push((row.space_id, vec![slot])),
-        }
-    }
-
-    Ok(groups)
+            tombstone_purged: crate::sync_protocol::loro_sync::decode_purged_tombstone(
+                row.id,
+                row.purged_ids.as_deref(),
+            ),
+        })
+        .collect())
 }
 
-/// Replay each space's slots as one batch, folding every outcome into `tally`.
+/// Replay one chunk's slots as one batch, folding the outcome into `tally`.
 ///
 /// A batch is all-or-nothing at the SQL layer (projection + slot deletes share
 /// a tx), and falls back to a per-slot walk internally if the batched engine
-/// import fails — so a single poison blob still cannot strand its space's
-/// other slots, and a slot is still cleared iff its projection landed.
-async fn replay_space_batches(
+/// import fails — so a single poison blob still cannot strand the other slots,
+/// and a slot is still cleared iff its projection landed.
+async fn replay_batch(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    groups: Vec<(String, Vec<crate::sync_protocol::loro_sync::InboxSlot>)>,
+    slots: Vec<crate::sync_protocol::loro_sync::InboxSlot>,
     tally: &mut InboxReplayTally,
 ) {
-    for (space_id, slots) in groups {
-        let slot_count = slots.len();
-        match crate::sync_protocol::loro_sync::replay_inbox_batch(
-            pool, registry, device_id, &space_id, slots,
-        )
+    let slot_count = slots.len();
+    match crate::sync_protocol::loro_sync::replay_inbox_batch(pool, registry, device_id, slots)
         .await
-        {
-            Ok(outcome) => {
-                tally.replayed += outcome.replayed;
-                tally.changed_all.extend(outcome.changed);
-                tracing::info!(
-                    space_id = %space_id,
-                    replayed = outcome.replayed,
-                    quarantined = outcome.quarantined,
-                    errors = outcome.errors.len(),
-                    "#535: replayed leftover Loro-sync inbox slots at boot"
-                );
-                for err in &outcome.errors {
-                    tracing::error!(
-                        space_id = %space_id,
-                        error = %err,
-                        "sync-inbox replay failed for a slot — leaving it for a later boot"
-                    );
-                }
-            }
-            Err(e) => {
-                // Infra-level failure (e.g. the pool went away) — the
-                // batch cleared nothing, so every one of its slots stays
-                // for a later boot. Log + continue with the next space,
-                // exactly as the per-row walk did on a row error.
+    {
+        Ok(outcome) => {
+            tally.replayed += outcome.replayed;
+            tally.changed_all.extend(outcome.changed);
+            tally.purged_all.extend(outcome.purged);
+            tracing::info!(
+                replayed = outcome.replayed,
+                quarantined = outcome.quarantined,
+                errors = outcome.errors.len(),
+                "#535: replayed leftover Loro-sync inbox slots at boot"
+            );
+            for err in &outcome.errors {
                 tracing::error!(
-                    space_id = %space_id,
-                    slots = slot_count,
-                    error = %e,
-                    "sync-inbox batch replay failed — leaving the batch's slots \
-                     for a later boot"
+                    error = %err,
+                    "sync-inbox replay failed for a slot — leaving it for a later boot"
                 );
             }
+        }
+        Err(e) => {
+            // Infra-level failure (e.g. the pool went away) — the batch
+            // cleared nothing, so every one of its slots stays for a later
+            // boot. Log + continue with the next chunk.
+            tracing::error!(
+                slots = slot_count,
+                error = %e,
+                "sync-inbox batch replay failed — leaving the batch's slots \
+                 for a later boot"
+            );
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Tests: chunked streaming replay + purged-space tolerance
+// Tests: chunked streaming replay
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -296,7 +244,8 @@ mod tests {
     use agaric_store::test_support::init_pool;
     use tempfile::TempDir;
 
-    const SPACE_A: &str = "01HZ00000000000000000000SP";
+    /// The key of the vault's document.
+    const DOC: &str = "VAULT";
 
     async fn test_pool() -> (SqlitePool, TempDir) {
         let dir = TempDir::new().expect("tempdir");
@@ -421,7 +370,7 @@ mod tests {
     async fn replay_streams_all_rows_across_multiple_chunks_1574() {
         use crate::recovery::replay::REPLAY_CHUNK_SIZE;
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
 
         // 205 — spans 2 chunks.
         let row_count = usize::try_from(REPLAY_CHUNK_SIZE).expect("chunk size fits usize") + 5;
@@ -517,7 +466,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_tx_failure_after_successful_import_clears_nothing_3164_review() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
 
         let (_parent_id, block_ids, blobs) = chained_update_blobs(3);
         for bytes in &blobs {
@@ -587,7 +536,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_import_whose_projection_failed_has_its_delta_once_its_slots_clear_6521() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
         let (_parent_id, _block_ids, blobs) = chained_update_blobs(3);
         for bytes in &blobs {
             seed_inbox(&pool, space.as_str(), bytes, None).await;
@@ -681,7 +630,7 @@ mod tests {
 
         seed_inbox(
             pool,
-            SPACE_A,
+            DOC,
             &snapshot_with_block(&block_id_for(1), "device-A"),
             None,
         )
@@ -718,7 +667,7 @@ mod tests {
 
         let (pool, _dir) = test_pool().await;
         let block = block_id_for(1);
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
         let mut peer = LoroEngine::with_peer_id("device-A").expect("engine");
@@ -726,25 +675,13 @@ mod tests {
             .expect("create");
         peer.apply_delete_block(&block, "1700000000000")
             .expect("the peer trashes the block");
-        seed_inbox(
-            &pool,
-            SPACE_A,
-            &peer.export_snapshot().expect("export"),
-            None,
-        )
-        .await;
+        seed_inbox(&pool, DOC, &peer.export_snapshot().expect("export"), None).await;
         replay_sync_inbox(&pool, &registry, "device-B", &mat)
             .await
             .expect("replay");
         peer.apply_restore_block(&block)
             .expect("the peer restores the block");
-        seed_inbox(
-            &pool,
-            SPACE_A,
-            &peer.export_snapshot().expect("export"),
-            None,
-        )
-        .await;
+        seed_inbox(&pool, DOC, &peer.export_snapshot().expect("export"), None).await;
         sqlx::query(
             "CREATE TRIGGER adversarial_block_update_abort BEFORE UPDATE ON blocks \
              BEGIN SELECT RAISE(ABORT, 'adversarial: projection tx must fail'); END",
@@ -820,7 +757,7 @@ mod tests {
             "INSERT INTO loro_sync_inbox (space_id, bytes, created_at, unresolved_boots) \
              VALUES (?, ?, 0, ?)",
         )
-        .bind(SPACE_A)
+        .bind(DOC)
         .bind(vec![0xDE_u8, 0xAD, 0xBE, 0xEF])
         .bind(unresolved_boots)
         .execute(pool)
@@ -936,7 +873,7 @@ mod tests {
         };
 
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
         let registry = LoroEngineRegistry::new();
         let peer = registry
             .with_engine(&space, "device-B", |engine| {
@@ -946,8 +883,8 @@ mod tests {
                 engine.peer_id()
             })
             .expect("engine");
-        seed_inbox(&pool, SPACE_A, b"not a loro blob", None).await;
-        seed_inbox(&pool, SPACE_A, b"declares more than the engine has", None).await;
+        seed_inbox(&pool, DOC, b"not a loro blob", None).await;
+        seed_inbox(&pool, DOC, b"declares more than the engine has", None).await;
         for _start in 0..QUARANTINE_AFTER_BOOTS {
             note_unresolved_slot(&pool, 1, &[], "unreadable")
                 .await
@@ -978,7 +915,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_clears_every_slot_of_a_space_3164() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
 
         let (parent_id, block_ids, blobs) = chained_update_blobs(4);
         for bytes in &blobs {
@@ -1031,7 +968,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_partial_failure_preserves_535_invariant_3164() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
 
         let (_parent_id, block_ids, blobs) = chained_update_blobs(3);
         // Poison blob: not a Loro blob at all, so neither the batch import nor
@@ -1091,7 +1028,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_that_fails_after_importing_part_projects_what_it_clears() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
 
         let (_parent_id, mut block_ids, mut blobs) = chained_update_blobs(4);
         let mut poison = blobs.pop().expect("four blobs");
@@ -1139,7 +1076,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_that_fails_after_importing_a_purge_purges_and_keeps() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
         let (page, old, new) = (block_id_for(1), block_id_for(2), block_id_for(3));
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
@@ -1199,9 +1136,6 @@ mod tests {
             .expect("survivors");
         assert_eq!(survivors, [poison], "only the poison slot is left");
 
-        crate::sync_protocol::loro_sync::sweep_deferred_purges(&pool, &registry)
-            .await
-            .expect("sweep");
         let purged_rows: Vec<String> =
             sqlx::query_scalar("SELECT id FROM blocks WHERE id IN (?, ?) ORDER BY id")
                 .bind(&page)
@@ -1251,9 +1185,9 @@ mod tests {
     /// projection failed has its delta saved on its own, so the retry
     /// finds one more `loro_doc_delta` row.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn retry_after_a_failed_projection_sweeps_what_the_batch_purged() {
+    async fn retry_after_a_failed_projection_purges_what_the_batch_purged() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
         let (page, block) = (block_id_for(1), block_id_for(2));
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
@@ -1291,7 +1225,7 @@ mod tests {
         .await
         .expect("record the delta count");
         sqlx::query(
-            "CREATE TRIGGER first_purge_projection_aborts BEFORE INSERT ON sync_deferred_purges \
+            "CREATE TRIGGER first_purge_projection_aborts BEFORE DELETE ON blocks \
              WHEN (SELECT COUNT(*) FROM loro_doc_delta) = (SELECT n FROM deltas_before_the_purge) \
              BEGIN SELECT RAISE(ABORT, 'the batch projection fails'); END",
         )
@@ -1313,9 +1247,6 @@ mod tests {
             "precondition: the batch projection failed and left its delta"
         );
 
-        crate::sync_protocol::loro_sync::sweep_deferred_purges(&pool, &registry)
-            .await
-            .expect("sweep");
         let purged_rows: Vec<String> =
             sqlx::query_scalar("SELECT id FROM blocks WHERE id IN (?, ?) ORDER BY id")
                 .bind(&page)
@@ -1330,115 +1261,36 @@ mod tests {
         );
     }
 
-    /// Rows of DIFFERENT spaces in the same chunk are batched
-    /// separately; a batch must never import one space's blob into another's
-    /// engine, and every space's slots must clear.
+    /// A slot filed under one space, as the builds before the vault's document
+    /// filed it, is another document's update: replay leaves it alone.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn replay_batches_each_space_separately_3164() {
+    async fn replay_leaves_a_slot_of_an_older_builds_document_7901() {
         let (pool, _dir) = test_pool().await;
-        let space_a = DocKey::from_stored(SPACE_A);
-        let space_b = DocKey::from_stored("01HZ000000000000000000SPB0");
-
-        let (_parent, a_ids, a_blobs) = chained_update_blobs(2);
-        let b_id = block_id_for(500);
-        let b_blob = snapshot_with_block(&b_id, "device-space-B");
-
-        // Interleave so the chunk is not accidentally already grouped.
-        seed_inbox(&pool, space_a.as_str(), &a_blobs[0], None).await;
-        seed_inbox(&pool, space_b.as_str(), &b_blob, None).await;
-        seed_inbox(&pool, space_a.as_str(), &a_blobs[1], None).await;
+        let (old, new) = (block_id_for(7), block_id_for(8));
+        let old_blob = snapshot_with_block(&old, "device-A");
+        let new_blob = snapshot_with_block(&new, "device-B");
+        seed_inbox(&pool, "01HZ00000000000000000000SP", &old_blob, None).await;
+        seed_inbox(&pool, DOC, &new_blob, None).await;
 
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
-        let replayed = replay_sync_inbox(&pool, &registry, "device-B", &mat)
+        let replayed = replay_sync_inbox(&pool, &registry, "device-C", &mat)
             .await
             .expect("replay");
-        assert_eq!(replayed, 3, "both spaces' slots must replay");
+        assert_eq!(replayed, 1, "the vault's slot replays");
 
-        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM loro_sync_inbox")
-            .fetch_one(&pool)
+        let left: Vec<Vec<u8>> = sqlx::query_scalar("SELECT bytes FROM loro_sync_inbox")
+            .fetch_all(&pool)
             .await
-            .expect("count inbox");
-        assert_eq!(remaining, 0, "every space's slots must be cleared");
-
-        for bid in a_ids.iter().chain(std::iter::once(&b_id)) {
-            let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id = ?")
-                .bind(bid)
-                .fetch_one(&pool)
-                .await
-                .expect("count block");
-            assert_eq!(n, 1, "block {bid} must be projected");
-        }
-
-        // Space B's engine must hold ONLY space B's block — proof the grouping
-        // routed each batch to its own per-space engine.
-        let mut guard = registry
-            .for_doc(&space_b, "device-B")
-            .expect("engine for space B");
-        assert!(
-            guard
-                .engine_mut()
-                .read_block(&b_id)
-                .expect("read b")
-                .is_some(),
-            "space B's engine must hold its own block"
-        );
-        assert!(
-            guard
-                .engine_mut()
-                .read_block(&a_ids[0])
-                .expect("read a")
-                .is_none(),
-            "space B's engine must NOT have imported space A's blob"
-        );
-    }
-
-    /// An inbox row whose `space_id` is NOT in the `spaces` registry
-    /// (the space was purged after the crash) must NOT wedge boot. The row
-    /// is replayed (block imported), the slot cleared, and the projected
-    /// block lands space-less (NULL `space_id`) per the FK-safe projection.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn replay_tolerates_purged_space_row_1574() {
-        let (pool, _dir) = test_pool().await;
-        // A space id that is deliberately ABSENT from the `spaces` table.
-        let purged = DocKey::from_stored("01HZ0000000000000000PURGED");
-        let bid = block_id_for(7);
-        let bytes = snapshot_with_block(&bid, "device-purged");
-        seed_inbox(&pool, purged.as_str(), &bytes, None).await;
-
-        // Sanity: the target space really is unregistered.
-        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM spaces WHERE id = ?")
-            .bind(purged.as_str())
-            .fetch_optional(&pool)
+            .expect("slots left");
+        assert_eq!(left, [old_blob]);
+        let rows: Vec<String> = sqlx::query_scalar("SELECT id FROM blocks WHERE id IN (?, ?)")
+            .bind(&old)
+            .bind(&new)
+            .fetch_all(&pool)
             .await
-            .expect("query spaces");
-        assert!(exists.is_none(), "precondition: space must be purged");
-
-        let registry = LoroEngineRegistry::new();
-        let mat = Materializer::new(pool.clone());
-        let replayed = replay_sync_inbox(&pool, &registry, "device-B", &mat)
-            .await
-            .expect("replay must NOT wedge boot on a purged space");
-        assert_eq!(replayed, 1, "the purged-space slot must still be replayed");
-
-        // Slot cleared (drop, not wedge).
-        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM loro_sync_inbox")
-            .fetch_one(&pool)
-            .await
-            .expect("count inbox");
-        assert_eq!(remaining, 0, "the purged-space slot must be cleared");
-
-        // The block is projected, but with a NULL space_id (FK-safe subquery).
-        let space_id: Option<String> =
-            sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
-                .bind(&bid)
-                .fetch_one(&pool)
-                .await
-                .expect("block must be projected");
-        assert!(
-            space_id.is_none(),
-            "a purged-space block must land space-less (NULL space_id), not error"
-        );
+            .expect("rows");
+        assert_eq!(rows, [new]);
     }
 
     /// A non-purge slot (NULL `purged_ids`) replays exactly as before —
@@ -1447,7 +1299,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_null_purged_ids_slot_behaves_as_before_2292() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
         let bid = block_id_for(3);
         let bytes = snapshot_with_block(&bid, "device-null");
 
@@ -1488,7 +1340,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_fires_inbound_fts_fanout_for_changed_blocks_2541() {
         let (pool, _dir) = test_pool().await;
-        let space = DocKey::from_stored(SPACE_A);
+        let space = DocKey::vault();
         let bid = block_id_for(9);
 
         // The block already exists in SQL with OLD content, and is already

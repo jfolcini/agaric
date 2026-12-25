@@ -3,8 +3,8 @@
 //! reads the SQL
 //! `property_definitions` projection is rebuilt from.
 //!
-//! Under [`PROPERTY_DEFINITIONS_ROOT`] each key the space declares holds one
-//! plain map value `{value_type, options}`, with `multiple: true` when it
+//! Under [`PROPERTY_DEFINITIONS_ROOT`] each key a space declares holds, in a
+//! slot named by both ([`slot`]), one plain map value `{value_type, options}`, with `multiple: true` when it
 //! holds a list and `description` when the user wrote one, never a
 //! container: two devices
 //! that declare one key concurrently write the same slot, and Loro's per-key
@@ -95,15 +95,26 @@ fn renamed_options(options: Option<&str>, old: &str, new: &str) -> Option<String
     serde_json::to_string(&list).ok()
 }
 
+/// The slot of `space`'s definition of `key`. A space id holds no `/`.
+fn slot(space: &str, key: &str) -> String {
+    format!("{space}/{key}")
+}
+
+/// The space and key a slot is for.
+pub fn def_slot_parts(slot: &str) -> Option<(&str, &str)> {
+    slot.split_once('/')
+}
+
 impl LoroEngine {
     /// Mirrors `SetPropertyDef`: files `def` under `key`, or drops the key on
     /// `None`. Writing what the root already holds records no op.
     pub fn apply_set_property_def(
         &mut self,
+        space: &str,
         key: &str,
         def: Option<&PropertyDefState>,
     ) -> Result<(), AppError> {
-        if self.put_property_def(key, def)? {
+        if self.put_property_def(space, key, def)? {
             self.doc.commit();
         }
         Ok(())
@@ -113,18 +124,20 @@ impl LoroEngine {
     /// root already held `def`.
     fn put_property_def(
         &mut self,
+        space: &str,
         key: &str,
         def: Option<&PropertyDefState>,
     ) -> Result<bool, AppError> {
         let root = self.doc.get_map(PROPERTY_DEFINITIONS_ROOT);
-        let held = root.get(key).and_then(|voc| voc.into_value().ok());
+        let slot = slot(space, key);
+        let held = root.get(&slot).and_then(|voc| voc.into_value().ok());
         let wanted = def.map(def_to_loro);
         if held == wanted {
             return Ok(false);
         }
         match wanted {
-            Some(value) => root.insert(key, value),
-            None => root.delete(key),
+            Some(value) => root.insert(&slot, value),
+            None => root.delete(&slot),
         }
         .map_err(|e| AppError::validation(format!("loro: set_property_def {key}: {e}")))?;
         Ok(true)
@@ -138,10 +151,11 @@ impl LoroEngine {
     /// write under `old_key` where it is. Nothing to move records no op.
     pub fn apply_rename_property_key(
         &mut self,
+        space: &str,
         old_key: &str,
         new_key: &str,
     ) -> Result<(), AppError> {
-        self.rename_property_key(old_key, new_key, None)
+        self.rename_property_key(space, old_key, new_key, None)
     }
 
     /// [`Self::apply_rename_property_key`] beside SQL: a block holds `new_key`
@@ -150,20 +164,22 @@ impl LoroEngine {
     /// projection moves that block's row.
     pub fn apply_rename_property_key_shown(
         &mut self,
+        space: &str,
         old_key: &str,
         new_key: &str,
         shown: &std::collections::HashSet<String>,
     ) -> Result<(), AppError> {
-        self.rename_property_key(old_key, new_key, Some(shown))
+        self.rename_property_key(space, old_key, new_key, Some(shown))
     }
 
     fn rename_property_key(
         &mut self,
+        space: &str,
         old_key: &str,
         new_key: &str,
         shown: Option<&std::collections::HashSet<String>>,
     ) -> Result<(), AppError> {
-        let movable = self.blocks_movable(old_key, new_key, shown)?;
+        let movable = self.blocks_movable(space, old_key, new_key, shown)?;
         let rename_err =
             |e: loro::LoroError| AppError::validation(format!("loro: rename {old_key}: {e}"));
         for (block_props, value) in &movable {
@@ -173,15 +189,16 @@ impl LoroEngine {
             block_props.delete(old_key).map_err(rename_err)?;
         }
         let defs = self.doc.get_map(PROPERTY_DEFINITIONS_ROOT);
-        let def_moves = defs.get(new_key).is_none();
-        if let (Some(def), true) = (defs.get(old_key), def_moves) {
+        let (old_slot, new_slot) = (slot(space, old_key), slot(space, new_key));
+        let def_moves = defs.get(&new_slot).is_none();
+        if let (Some(def), true) = (defs.get(&old_slot), def_moves) {
             let def = def.into_value().map_err(|_| {
                 AppError::validation(format!(
                     "loro: property definition {old_key} is a container"
                 ))
             })?;
-            defs.insert(new_key, def).map_err(rename_err)?;
-            defs.delete(old_key).map_err(rename_err)?;
+            defs.insert(&new_slot, def).map_err(rename_err)?;
+            defs.delete(&old_slot).map_err(rename_err)?;
         }
         self.doc.commit();
         Ok(())
@@ -191,6 +208,7 @@ impl LoroEngine {
     /// in, with the value, collected before any is changed.
     fn blocks_movable(
         &self,
+        space: &str,
         old_key: &str,
         new_key: &str,
         shown: Option<&std::collections::HashSet<String>>,
@@ -213,6 +231,9 @@ impl LoroEngine {
                 let Some(held) = block_props.get(old_key) else {
                     return;
                 };
+                if !self.is_in_space(block_id, space) {
+                    return;
+                }
                 let taken = shown.is_none_or(|shown| shown.contains(block_id))
                     && block_props
                         .get(new_key)
@@ -237,13 +258,14 @@ impl LoroEngine {
     /// to change records no op. Returns the definition the root holds after.
     pub fn apply_rename_property_option(
         &mut self,
+        space: &str,
         key: &str,
         old: &str,
         new: &str,
     ) -> Result<Option<PropertyDefState>, AppError> {
         let rename_err =
             |e: loro::LoroError| AppError::validation(format!("loro: rename option {key}: {e}"));
-        for (block_props, held) in self.blocks_holding_str(key, old)? {
+        for (block_props, held) in self.blocks_holding_str(space, key, old)? {
             let renamed = match held {
                 PropertyValue::List(mut list) => {
                     for item in &mut list.0 {
@@ -259,12 +281,12 @@ impl LoroEngine {
                 .insert(key, renamed.to_loro())
                 .map_err(rename_err)?;
         }
-        let mut def = self.read_property_def(key)?;
+        let mut def = self.read_property_def(space, key)?;
         if let Some(def) = def.as_mut()
             && let Some(options) = renamed_options(def.options.as_deref(), old, new)
         {
             def.options = Some(options);
-            self.put_property_def(key, Some(def))?;
+            self.put_property_def(space, key, Some(def))?;
         }
         self.doc.commit();
         Ok(def)
@@ -274,6 +296,7 @@ impl LoroEngine {
     /// an item of a list, with what they hold, collected before any is changed.
     fn blocks_holding_str(
         &self,
+        space: &str,
         key: &str,
         value: &str,
     ) -> Result<Vec<(LoroMap, PropertyValue)>, AppError> {
@@ -301,7 +324,9 @@ impl LoroEngine {
                     Some(PropertyValue::List(list)) => list.texts().any(|s| s == value),
                     _ => false,
                 };
-                if let (Some(held), true) = (held, holds) {
+                if let (Some(held), true) = (held, holds)
+                    && self.is_in_space(block_id, space)
+                {
                     holding.push((block_props, held));
                 }
             });
@@ -316,7 +341,7 @@ impl LoroEngine {
         p: &RewritePropertiesPayload,
     ) -> Result<(), AppError> {
         for write in &p.defs {
-            self.put_property_def(&write.key, write.def.as_ref())?;
+            self.put_property_def(p.space_id.as_str(), &write.key, write.def.as_ref())?;
         }
         for write in &p.values {
             let block_id = write.block_id.as_str();
@@ -334,9 +359,17 @@ impl LoroEngine {
         Ok(())
     }
 
-    /// The definition of `key` the root holds.
-    pub fn read_property_def(&self, key: &str) -> Result<Option<PropertyDefState>, AppError> {
-        let Some(voc) = self.doc.get_map(PROPERTY_DEFINITIONS_ROOT).get(key) else {
+    /// `space`'s definition of `key`.
+    pub fn read_property_def(
+        &self,
+        space: &str,
+        key: &str,
+    ) -> Result<Option<PropertyDefState>, AppError> {
+        let Some(voc) = self
+            .doc
+            .get_map(PROPERTY_DEFINITIONS_ROOT)
+            .get(&slot(space, key))
+        else {
             return Ok(None);
         };
         let value = voc.into_value().map_err(|_| {
@@ -345,13 +378,19 @@ impl LoroEngine {
         def_from_loro(key, &value).map(Some)
     }
 
-    /// Every definition the root holds, in key order.
-    pub fn read_property_defs(&self) -> Result<Vec<(String, PropertyDefState)>, AppError> {
+    /// Every definition `space` holds, in key order.
+    pub fn read_property_defs(
+        &self,
+        space: &str,
+    ) -> Result<Vec<(String, PropertyDefState)>, AppError> {
         let mut defs = Vec::new();
         let mut err = None;
         self.doc
             .get_map(PROPERTY_DEFINITIONS_ROOT)
-            .for_each(|key, voc| {
+            .for_each(|slot, voc| {
+                let Some((_, key)) = def_slot_parts(slot).filter(|(of, _)| *of == space) else {
+                    return;
+                };
                 if err.is_some() {
                     return;
                 }
@@ -371,10 +410,37 @@ impl LoroEngine {
         err.map_or(Ok(defs), Err)
     }
 
-    /// Every block of the doc holding a value under `key`, with the value: the
+    /// The slot of every definition the root holds, whichever space it is of.
+    pub fn property_def_slots(&self) -> Vec<String> {
+        let mut slots = Vec::new();
+        self.doc
+            .get_map(PROPERTY_DEFINITIONS_ROOT)
+            .for_each(|slot, _| slots.push(slot.to_owned()));
+        slots
+    }
+
+    /// Drop every definition of `space`, which is purged. Does not commit.
+    pub(super) fn drop_property_defs_of(&self, space: &str) -> Result<(), AppError> {
+        let root = self.doc.get_map(PROPERTY_DEFINITIONS_ROOT);
+        for slot in self.property_def_slots() {
+            if def_slot_parts(&slot).is_some_and(|(of, _)| of == space) {
+                root.delete(&slot).map_err(|e| {
+                    AppError::validation(format!("loro: drop definition {slot}: {e}"))
+                })?;
+            }
+        }
+        Ok(())
+    }
+
+    fn is_in_space(&self, block_id: &str, space: &str) -> bool {
+        self.space_of(block_id).as_deref() == Some(space)
+    }
+
+    /// Every block of `space` holding a value under `key`, with the value: the
     /// rows a change of the key's type re-types.
     pub fn read_property_holders(
         &self,
+        space: &str,
         key: &str,
     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
         let mut holders = Vec::new();
@@ -395,6 +461,9 @@ impl LoroEngine {
                 let Some(held) = block_props.get(key) else {
                     return;
                 };
+                if !self.is_in_space(block_id, space) {
+                    return;
+                }
                 let value = held
                     .into_value()
                     .map_err(|_| {
@@ -416,6 +485,15 @@ impl LoroEngine {
 mod tests {
     use super::*;
 
+    const SPACE: &str = "SPACE";
+
+    /// A block of [`SPACE`].
+    fn create(e: &mut LoroEngine, id: &str) {
+        e.apply_create_block(id, "content", id, None, 0)
+            .expect("create block");
+        e.place_in_space(id, SPACE, 1).expect("place");
+    }
+
     fn def(value_type: &str, options: Option<&str>) -> PropertyDefState {
         PropertyDefState {
             value_type: value_type.to_owned(),
@@ -435,24 +513,25 @@ mod tests {
     #[test]
     fn create_edit_and_delete_read_back() {
         let mut e = LoroEngine::with_peer_id("dev-a").expect("peer");
-        e.apply_set_property_def("stage", Some(&def("select", Some(r#"["a"]"#))))
+        e.apply_set_property_def(SPACE, "stage", Some(&def("select", Some(r#"["a"]"#))))
             .expect("create");
-        e.apply_set_property_def("due2", Some(&def("date", None)))
+        e.apply_set_property_def(SPACE, "due2", Some(&def("date", None)))
             .expect("create");
         assert_eq!(
-            e.read_property_def("stage").unwrap(),
+            e.read_property_def(SPACE, "stage").unwrap(),
             Some(def("select", Some(r#"["a"]"#))),
             "a created definition reads back whole"
         );
-        e.apply_set_property_def("stage", Some(&def("select", Some(r#"["a","b"]"#))))
+        e.apply_set_property_def(SPACE, "stage", Some(&def("select", Some(r#"["a","b"]"#))))
             .expect("edit");
-        e.apply_set_property_def("due2", None).expect("delete");
+        e.apply_set_property_def(SPACE, "due2", None)
+            .expect("delete");
         assert_eq!(
-            e.read_property_defs().unwrap(),
+            e.read_property_defs(SPACE).unwrap(),
             vec![("stage".to_owned(), def("select", Some(r#"["a","b"]"#)))],
             "the edit replaced the options and the delete dropped the key"
         );
-        assert_eq!(e.read_property_def("due2").unwrap(), None, "deleted");
+        assert_eq!(e.read_property_def(SPACE, "due2").unwrap(), None, "deleted");
     }
 
     #[test]
@@ -463,18 +542,21 @@ mod tests {
             description: Some("Hours of focused work".to_owned()),
             ..def("number", None)
         };
-        a.apply_set_property_def("effort", Some(&described))
+        a.apply_set_property_def(SPACE, "effort", Some(&described))
             .expect("declare");
         assert_eq!(
-            a.read_property_def("effort").unwrap(),
+            a.read_property_def(SPACE, "effort").unwrap(),
             Some(described.clone())
         );
         merge_both_ways(&mut a, &mut b);
-        assert_eq!(b.read_property_def("effort").unwrap(), Some(described));
-        a.apply_set_property_def("effort", Some(&def("number", None)))
+        assert_eq!(
+            b.read_property_def(SPACE, "effort").unwrap(),
+            Some(described)
+        );
+        a.apply_set_property_def(SPACE, "effort", Some(&def("number", None)))
             .expect("clear");
         assert_eq!(
-            a.read_property_def("effort").unwrap(),
+            a.read_property_def(SPACE, "effort").unwrap(),
             Some(def("number", None)),
             "a definition written without one holds none"
         );
@@ -484,15 +566,15 @@ mod tests {
     fn concurrent_edits_of_one_key_converge_to_one_definition() {
         let mut a = LoroEngine::with_peer_id("dev-a").expect("peer a");
         let mut b = LoroEngine::with_peer_id("dev-b").expect("peer b");
-        a.apply_set_property_def("stage", Some(&def("select", Some(r#"["a"]"#))))
+        a.apply_set_property_def(SPACE, "stage", Some(&def("select", Some(r#"["a"]"#))))
             .expect("a declares");
-        b.apply_set_property_def("stage", Some(&def("select", Some(r#"["b"]"#))))
+        b.apply_set_property_def(SPACE, "stage", Some(&def("select", Some(r#"["b"]"#))))
             .expect("b declares");
-        b.apply_set_property_def("url", Some(&def("text", None)))
+        b.apply_set_property_def(SPACE, "url", Some(&def("text", None)))
             .expect("b declares another key");
         merge_both_ways(&mut a, &mut b);
-        let on_a = a.read_property_defs().unwrap();
-        assert_eq!(on_a, b.read_property_defs().unwrap(), "peers converge");
+        let on_a = a.read_property_defs(SPACE).unwrap();
+        assert_eq!(on_a, b.read_property_defs(SPACE).unwrap(), "peers converge");
         assert_eq!(on_a.len(), 2, "one definition per key");
         assert!(
             [
@@ -508,12 +590,12 @@ mod tests {
     #[test]
     fn writing_the_held_definition_records_no_op() {
         let mut e = LoroEngine::with_peer_id("dev-a").expect("peer");
-        e.apply_set_property_def("stage", Some(&def("text", None)))
+        e.apply_set_property_def(SPACE, "stage", Some(&def("text", None)))
             .expect("create");
         let before = e.doc.oplog_frontiers();
-        e.apply_set_property_def("stage", Some(&def("text", None)))
+        e.apply_set_property_def(SPACE, "stage", Some(&def("text", None)))
             .expect("re-apply");
-        e.apply_set_property_def("absent", None)
+        e.apply_set_property_def(SPACE, "absent", None)
             .expect("delete of an absent key");
         assert_eq!(
             e.doc.oplog_frontiers(),
@@ -541,9 +623,12 @@ mod tests {
             multiple: true,
             ..def("text", None)
         };
-        e.apply_set_property_def("authors", Some(&authors))
+        e.apply_set_property_def(SPACE, "authors", Some(&authors))
             .expect("declare");
-        assert_eq!(e.read_property_def("authors").unwrap(), Some(authors));
+        assert_eq!(
+            e.read_property_def(SPACE, "authors").unwrap(),
+            Some(authors)
+        );
 
         let LoroValue::Map(single) = def_to_loro(&def("text", None)) else {
             panic!("a definition is stored as a map");
@@ -558,8 +643,7 @@ mod tests {
     #[test]
     fn a_list_reads_back_as_written_6741() {
         let mut e = LoroEngine::with_peer_id("dev-a").expect("peer");
-        e.apply_create_block("B1", "content", "", None, 0)
-            .expect("create block");
+        create(&mut e, "B1");
         let written = PropertyValue::List(PropertyList(vec![
             PropertyListItem::Text("Smith, John".into()),
             PropertyListItem::Num(2.5),
@@ -585,8 +669,7 @@ mod tests {
     fn concurrent_list_writes_keep_the_later_write_whole_6741() {
         let mut a = LoroEngine::with_peer_id("dev-a").expect("peer a");
         let mut b = LoroEngine::with_peer_id("dev-b").expect("peer b");
-        a.apply_create_block("B1", "content", "", None, 0)
-            .expect("create block");
+        create(&mut a, "B1");
         a.apply_set_property_typed("B1", "authors", &list(&["x"]))
             .expect("base");
         merge_both_ways(&mut a, &mut b);
@@ -616,20 +699,19 @@ mod tests {
             multiple: true,
             ..def("select", Some(r#"["draft","review"]"#))
         };
-        e.apply_set_property_def("stage", Some(&stages))
+        e.apply_set_property_def(SPACE, "stage", Some(&stages))
             .expect("declare");
         for (id, items) in [
             ("B1", &["review", "draft"][..]),
             ("B2", &["draft"][..]),
             ("B3", &["review"][..]),
         ] {
-            e.apply_create_block(id, "content", id, None, 0)
-                .expect("create block");
+            create(&mut e, id);
             e.apply_set_property_typed(id, "stage", &list(items))
                 .expect("set");
         }
 
-        e.apply_rename_property_option("stage", "review", "in_review")
+        e.apply_rename_property_option(SPACE, "stage", "review", "in_review")
             .expect("rename");
 
         assert_eq!(
@@ -646,11 +728,10 @@ mod tests {
     /// (`p1`, `p2`, `p3`), declared text.
     fn holding_project(peer: &str) -> LoroEngine {
         let mut e = LoroEngine::with_peer_id(peer).expect("peer");
-        e.apply_set_property_def("project", Some(&def("text", None)))
+        e.apply_set_property_def(SPACE, "project", Some(&def("text", None)))
             .expect("declare");
         for (id, value) in [("B1", "p1"), ("B2", "p2"), ("B3", "p3")] {
-            e.apply_create_block(id, "content", id, None, 0)
-                .expect("create block");
+            create(&mut e, id);
             e.apply_set_property(id, "project", Some(value))
                 .expect("set");
         }
@@ -659,7 +740,7 @@ mod tests {
 
     /// Every block's `key` value, by block id.
     fn values_of(e: &LoroEngine, key: &str) -> Vec<(String, PropertyValue)> {
-        let mut holders = e.read_property_holders(key).unwrap();
+        let mut holders = e.read_property_holders(SPACE, key).unwrap();
         holders.sort_by(|a, b| a.0.cmp(&b.0));
         holders
     }
@@ -671,7 +752,7 @@ mod tests {
     #[test]
     fn rename_moves_every_value_and_the_definition() {
         let mut e = holding_project("dev-a");
-        e.apply_rename_property_key("project", "area")
+        e.apply_rename_property_key(SPACE, "project", "area")
             .expect("rename");
         assert_eq!(
             values_of(&e, "area"),
@@ -680,10 +761,10 @@ mod tests {
         );
         assert!(values_of(&e, "project").is_empty(), "none stayed behind");
         assert_eq!(
-            e.read_property_def("area").unwrap(),
+            e.read_property_def(SPACE, "area").unwrap(),
             Some(def("text", None))
         );
-        assert_eq!(e.read_property_def("project").unwrap(), None);
+        assert_eq!(e.read_property_def(SPACE, "project").unwrap(), None);
     }
 
     /// Boot replay can meet the rename again after a later write under the
@@ -691,11 +772,11 @@ mod tests {
     #[test]
     fn a_replayed_rename_leaves_a_later_old_key_write_where_it_is() {
         let mut e = holding_project("dev-a");
-        e.apply_rename_property_key("project", "area")
+        e.apply_rename_property_key(SPACE, "project", "area")
             .expect("rename");
         e.apply_set_property("B1", "project", Some("later"))
             .expect("a later write");
-        e.apply_rename_property_key("project", "area")
+        e.apply_rename_property_key(SPACE, "project", "area")
             .expect("replay");
         assert_eq!(
             values_of(&e, "area"),
@@ -720,7 +801,7 @@ mod tests {
         e.apply_set_property("B2", "area", Some("kept"))
             .expect("a value SQL shows");
         let shown = std::collections::HashSet::from(["B2".to_owned()]);
-        e.apply_rename_property_key_shown("project", "area", &shown)
+        e.apply_rename_property_key_shown(SPACE, "project", "area", &shown)
             .expect("rename");
         assert_eq!(
             values_of(&e, "area"),
@@ -737,10 +818,10 @@ mod tests {
     #[test]
     fn a_second_rename_apply_records_no_op() {
         let mut e = holding_project("dev-a");
-        e.apply_rename_property_key("project", "area")
+        e.apply_rename_property_key(SPACE, "project", "area")
             .expect("rename");
         let before = e.doc.oplog_frontiers();
-        e.apply_rename_property_key("project", "area")
+        e.apply_rename_property_key(SPACE, "project", "area")
             .expect("re-apply");
         assert_eq!(e.doc.oplog_frontiers(), before, "nothing left to move");
     }
@@ -753,7 +834,7 @@ mod tests {
         let mut a = holding_project("dev-a");
         let mut b = LoroEngine::with_peer_id("dev-b").expect("peer b");
         b.import(&a.export_snapshot().unwrap()).expect("b joins");
-        a.apply_rename_property_key("project", "area")
+        a.apply_rename_property_key(SPACE, "project", "area")
             .expect("a renames");
         b.apply_set_property("B1", "project", Some("from-b"))
             .expect("b writes the old key");
@@ -784,9 +865,9 @@ mod tests {
         let mut a = holding_project("dev-a");
         let mut b = LoroEngine::with_peer_id("dev-b").expect("peer b");
         b.import(&a.export_snapshot().unwrap()).expect("b joins");
-        a.apply_rename_property_key("project", "area")
+        a.apply_rename_property_key(SPACE, "project", "area")
             .expect("a renames");
-        b.apply_rename_property_key("project", "domain")
+        b.apply_rename_property_key(SPACE, "project", "domain")
             .expect("b renames");
         merge_both_ways(&mut a, &mut b);
         let all = vec![text("B1", "p1"), text("B2", "p2"), text("B3", "p3")];
@@ -794,11 +875,11 @@ mod tests {
         assert_eq!(values_of(&a, "domain"), all, "and B's key too");
         assert!(values_of(&a, "project").is_empty());
         assert_eq!(
-            a.read_property_defs().unwrap(),
-            b.read_property_defs().unwrap()
+            a.read_property_defs(SPACE).unwrap(),
+            b.read_property_defs(SPACE).unwrap()
         );
         assert_eq!(
-            a.read_property_defs()
+            a.read_property_defs(SPACE)
                 .unwrap()
                 .into_iter()
                 .map(|(key, _)| key)
@@ -833,7 +914,7 @@ mod tests {
         a.apply_rewrite_properties(&merge).expect("merge");
         assert_eq!(values_of(&a, "area"), all, "nothing lost");
         assert!(values_of(&a, "domain").is_empty());
-        assert_eq!(a.read_property_def("domain").unwrap(), None);
+        assert_eq!(a.read_property_def(SPACE, "domain").unwrap(), None);
     }
 
     /// A rewrite's writes land in one commit, and a write to a block the doc
@@ -865,25 +946,21 @@ mod tests {
         e.apply_rewrite_properties(&rewrite).expect("rewrite");
         assert_eq!(values_of(&e, "area"), vec![text("B1", "p1")]);
         assert_eq!(values_of(&e, "project"), vec![text("B2", "p2")]);
-        assert!(
-            e.doc.get_map(BLOCK_PROPERTIES_ROOT).get("B3").is_none(),
-            "the purged block gets no property map"
-        );
+        assert_eq!(e.read_property_typed("B3", "area").unwrap(), None);
     }
 
     #[test]
     fn holders_are_the_blocks_holding_the_key() {
         let mut e = LoroEngine::with_peer_id("dev-a").expect("peer");
         for id in ["B1", "B2", "B3"] {
-            e.apply_create_block(id, "content", id, None, 0)
-                .expect("create block");
+            create(&mut e, id);
         }
         e.apply_set_property("B1", "due2", Some("2026-11-03"))
             .expect("set");
         e.apply_set_property("B3", "due2", Some("2026-11-04"))
             .expect("set");
         e.apply_set_property("B2", "other", Some("x")).expect("set");
-        let mut holders = e.read_property_holders("due2").unwrap();
+        let mut holders = e.read_property_holders(SPACE, "due2").unwrap();
         holders.sort_by(|a, b| a.0.cmp(&b.0));
         assert_eq!(
             holders,
@@ -900,13 +977,13 @@ mod tests {
     fn holding_stage() -> LoroEngine {
         let mut e = LoroEngine::with_peer_id("dev-a").expect("peer");
         e.apply_set_property_def(
+            SPACE,
             "stage",
             Some(&def("select", Some(r#"["draft","review","done"]"#))),
         )
         .expect("declare");
         for (id, value) in [("B1", "review"), ("B2", "draft"), ("B3", "review")] {
-            e.apply_create_block(id, "content", id, None, 0)
-                .expect("create block");
+            create(&mut e, id);
             e.apply_set_property(id, "stage", Some(value)).expect("set");
         }
         e
@@ -915,14 +992,13 @@ mod tests {
     #[test]
     fn an_option_rename_changes_only_the_keys_string_values_and_the_options_in_place() {
         let mut e = holding_stage();
-        e.apply_create_block("B4", "content", "B4", None, 0)
-            .expect("create block");
+        create(&mut e, "B4");
         e.put_property("B4", "stage", &PropertyValue::Num(7.0))
             .expect("a number under the key");
         e.apply_set_property("B2", "other", Some("review"))
             .expect("the old name under another key");
         let after = e
-            .apply_rename_property_option("stage", "review", "in_review")
+            .apply_rename_property_option(SPACE, "stage", "review", "in_review")
             .expect("rename");
         assert_eq!(
             values_of(&e, "stage"),
@@ -946,7 +1022,7 @@ mod tests {
             "the definition after is returned"
         );
         assert_eq!(
-            e.read_property_def("stage").unwrap(),
+            e.read_property_def(SPACE, "stage").unwrap(),
             Some(renamed),
             "the option is replaced in place, the order kept"
         );
@@ -955,10 +1031,10 @@ mod tests {
     #[test]
     fn a_second_option_rename_apply_records_no_op() {
         let mut e = holding_stage();
-        e.apply_rename_property_option("stage", "review", "in_review")
+        e.apply_rename_property_option(SPACE, "stage", "review", "in_review")
             .expect("rename");
         let before = e.doc.oplog_frontiers();
-        e.apply_rename_property_option("stage", "review", "in_review")
+        e.apply_rename_property_option(SPACE, "stage", "review", "in_review")
             .expect("re-apply");
         assert_eq!(e.doc.oplog_frontiers(), before, "nothing left to rename");
     }
@@ -969,10 +1045,10 @@ mod tests {
     fn an_option_rename_leaves_options_without_old_or_with_new_alone() {
         for options in [r#"["draft","done"]"#, r#"["review","in_review"]"#] {
             let mut e = holding_stage();
-            e.apply_set_property_def("stage", Some(&def("select", Some(options))))
+            e.apply_set_property_def(SPACE, "stage", Some(&def("select", Some(options))))
                 .expect("redeclare");
             let after = e
-                .apply_rename_property_option("stage", "review", "in_review")
+                .apply_rename_property_option(SPACE, "stage", "review", "in_review")
                 .expect("rename");
             assert_eq!(
                 after,
@@ -985,5 +1061,35 @@ mod tests {
                 "the values are renamed all the same"
             );
         }
+    }
+    /// Two spaces declaring one key each keep their own definition, and a
+    /// rename or a delete in one leaves the other's definition and values.
+    #[test]
+    fn a_definition_and_its_values_belong_to_one_space_7901() {
+        let mut e = holding_project("dev-a");
+        e.apply_create_block("B9", "content", "B9", None, 0)
+            .expect("create block");
+        e.place_in_space("B9", "OTHER", 1).expect("place");
+        e.apply_set_property("B9", "project", Some("p9"))
+            .expect("set");
+        e.apply_set_property_def("OTHER", "project", Some(&def("select", Some("[]"))))
+            .expect("declare");
+
+        e.apply_rename_property_key(SPACE, "project", "area")
+            .expect("rename");
+        e.apply_set_property_def(SPACE, "area", None)
+            .expect("delete");
+
+        assert_eq!(e.read_property_defs(SPACE).unwrap(), vec![]);
+        assert_eq!(
+            e.read_property_defs("OTHER").unwrap(),
+            vec![("project".to_owned(), def("select", Some("[]")))]
+        );
+        assert_eq!(
+            e.read_property_holders("OTHER", "project").unwrap(),
+            vec![text("B9", "p9")]
+        );
+        assert_eq!(e.read_property_holders("OTHER", "area").unwrap(), vec![]);
+        assert_eq!(values_of(&e, "area").len(), 3);
     }
 }

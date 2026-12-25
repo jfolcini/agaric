@@ -39,9 +39,9 @@ pub async fn apply_set_property_def_via_loro(
             &state.revert,
         )?;
         let engine = guard.engine_mut();
-        engine.apply_set_property_def(&p.key, p.def.as_ref())?;
+        engine.apply_set_property_def(space_id, &p.key, p.def.as_ref())?;
         if retyped {
-            engine.read_property_holders(&p.key)?
+            engine.read_property_holders(space_id, &p.key)?
         } else {
             Vec::new()
         }
@@ -71,7 +71,7 @@ pub async fn apply_rename_property_key_via_loro(
         )?;
         guard
             .engine_mut()
-            .apply_rename_property_key_shown(&p.old_key, &p.new_key, &shown)?;
+            .apply_rename_property_key_shown(space_id, &p.old_key, &p.new_key, &shown)?;
     }
     crate::loro::projection::project_rename_property_key_to_sql(
         conn, space_id, &p.old_key, &p.new_key,
@@ -97,9 +97,12 @@ pub async fn apply_rename_property_option_via_loro(
             device_id,
             &state.revert,
         )?;
-        guard
-            .engine_mut()
-            .apply_rename_property_option(&p.key, &p.old_option, &p.new_option)?
+        guard.engine_mut().apply_rename_property_option(
+            space_id,
+            &p.key,
+            &p.old_option,
+            &p.new_option,
+        )?
     };
     project_property_def_to_sql(conn, space_id, &p.key, def.as_ref()).await?;
     project_rename_property_option_to_sql(conn, space_id, &p.key, &p.old_option, &p.new_option)
@@ -144,7 +147,7 @@ pub async fn apply_rewrite_properties_via_loro(
         engine.apply_rewrite_properties(p)?;
         retyped
             .iter()
-            .map(|w| engine.read_property_holders(&w.key))
+            .map(|w| engine.read_property_holders(space_id, &w.key))
             .collect::<Result<Vec<_>, _>>()?
     };
     for write in &p.defs {
@@ -207,11 +210,12 @@ mod tests {
             engine
                 .apply_create_block(BLOCK, "page", "X", None, 0)
                 .unwrap();
+            engine.place_in_space(BLOCK, SPACE, 1).unwrap();
             engine
                 .apply_set_property(BLOCK, "due2", Some("2026-01-05"))
                 .unwrap();
             engine
-                .apply_set_property_def("due2", Some(&def("text")))
+                .apply_set_property_def(SPACE, "due2", Some(&def("text")))
                 .unwrap();
         }
         let change = RewritePropertiesPayload {
@@ -291,6 +295,7 @@ mod tests {
             engine
                 .apply_create_block(block, "page", "X", None, 0)
                 .unwrap();
+            engine.place_in_space(block, SPACE, 1).unwrap();
             engine
                 .apply_set_property(block, "project", Some(project))
                 .unwrap();
@@ -321,7 +326,11 @@ mod tests {
             .unwrap();
         let mut held = Vec::new();
         for key in ["area", "project"] {
-            for (block, value) in guard.engine_mut().read_property_holders(key).unwrap() {
+            for (block, value) in guard
+                .engine_mut()
+                .read_property_holders(SPACE, key)
+                .unwrap()
+            {
                 held.push((block, key.to_owned(), value.as_legacy_string().unwrap()));
             }
         }
@@ -389,6 +398,7 @@ mod tests {
             let options = r#"["draft","review"]"#;
             engine
                 .apply_set_property_def(
+                    SPACE,
                     "stage",
                     Some(&PropertyDefState {
                         value_type: "select".into(),
@@ -445,7 +455,7 @@ mod tests {
             .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
             .unwrap()
             .engine_mut()
-            .read_property_def("stage")
+            .read_property_def(SPACE, "stage")
             .unwrap()
             .and_then(|def| def.options);
         assert_eq!(engine_options.as_deref(), Some(r#"["draft","in_review"]"#));

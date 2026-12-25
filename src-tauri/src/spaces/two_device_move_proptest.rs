@@ -2,17 +2,13 @@
 //! end with the same notes however their moves interleave with their pulls.
 //!
 //! Each round runs a script on A and one on B, neither having seen the
-//! other's. B may then import some of A's docs in a pull that is cut off, and
-//! the devices may pull from each other, the spaces' docs in a random order.
-//! After a last few pulls both ways, each page and its blocks are in one
-//! space's doc, once, on both devices; its row is filed in that space; rows
-//! and docs are equal across the devices; and the integrity check finds no
-//! block held twice.
+//! other's, and the devices may then pull from each other. After a last few
+//! pulls both ways, each page and its blocks are in the space the doc places
+//! them in, and rows and docs are equal across the devices.
 //!
 //! Where A only moves the pages and B only writes on them, B's pages also read
-//! as B left them after every complete pull, whatever space they are in:
-//! nothing B did is lost. A pull cut off after the new space's doc shows A's
-//! copy until the next one, so what B then writes is checked by itself.
+//! as B left them after every pull, whatever space they are in: nothing B did
+//! is lost.
 
 use std::collections::HashMap;
 
@@ -20,7 +16,6 @@ use proptest::prelude::*;
 use tokio::runtime::Runtime;
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
-use super::tests::deferred_purges;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
@@ -82,12 +77,9 @@ enum Op {
 struct Round {
     on_a: Vec<Op>,
     on_b: Vec<Op>,
-    /// The docs B imports in a pull that is cut off, and what it writes then.
-    cut_off: Option<(Vec<usize>, Vec<Op>)>,
-    /// Whether A pulls first, whether both then do, and the order the pulls
-    /// import the spaces' docs in; `None` when the devices do not meet this
-    /// round.
-    pull: Option<(bool, bool, Vec<usize>)>,
+    /// Whether A pulls first, and whether both then do; `None` when the devices
+    /// do not meet this round.
+    pull: Option<(bool, bool)>,
 }
 
 fn a_move() -> impl Strategy<Value = Op> {
@@ -119,25 +111,12 @@ where
     A: Strategy<Value = Op>,
     B: Strategy<Value = Op>,
 {
-    let docs = || Just((0..SPACES).collect::<Vec<_>>()).prop_shuffle();
-    let cut_off = (docs(), 1..SPACES, prop::collection::vec(on_b(), 0..=2)).prop_map(
-        |(mut docs, imported, then)| {
-            docs.truncate(imported);
-            (docs, then)
-        },
-    );
     (
         prop::collection::vec(on_a(), 0..=2),
         prop::collection::vec(on_b(), 0..=3),
-        prop::option::weighted(0.3, cut_off),
-        prop::option::weighted(0.6, (any::<bool>(), prop::bool::weighted(0.8), docs())),
+        prop::option::weighted(0.6, (any::<bool>(), prop::bool::weighted(0.8))),
     )
-        .prop_map(|(on_a, on_b, cut_off, pull)| Round {
-            on_a,
-            on_b,
-            cut_off,
-            pull,
-        })
+        .prop_map(|(on_a, on_b, pull)| Round { on_a, on_b, pull })
 }
 
 struct Notes {
@@ -398,7 +377,7 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         }
         notes.pages.push(page);
     }
-    met(&a, &b, &spaces).await;
+    met(&a, &b).await;
     for device in [&a, &b] {
         let last = sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
             .bind(device.id)
@@ -408,89 +387,49 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         notes.before.insert(device.id, last);
     }
 
-    let mut between_docs = false;
-    // A block B drags off a page A has moved away and back since A pulled what
-    // B set on it, and B did not pull, loses that: the one known loss.
-    let mut a_is_ahead = false;
-    let known_loss =
-        |a_is_ahead: bool, op: &Op| b_only_writes && a_is_ahead && matches!(op, Op::Drag { .. });
     for round in rounds {
         for op in &round.on_a {
             notes.run(&a, &spaces, op).await;
         }
-        for op in round.on_b.iter().filter(|op| !known_loss(a_is_ahead, op)) {
+        for op in &round.on_b {
             notes.run(&b, &spaces, op).await;
         }
-        if let Some((docs, then)) = &round.cut_off {
-            for doc in docs {
-                b.import(&a, spaces[*doc]).await;
-            }
-            for op in then.iter().filter(|op| !known_loss(a_is_ahead, op)) {
-                notes.run(&b, &spaces, op).await;
-            }
-            between_docs = true;
+        let Some((a_first, both)) = round.pull else {
+            continue;
+        };
+        if a_first {
+            a.pull(&b).await;
         }
-        if let Some((a_first, both, order)) = &round.pull {
-            let order: Vec<&str> = order.iter().map(|n| spaces[*n]).collect();
-            if *a_first {
-                a.pull(&b, &order).await;
-            }
-            a_is_ahead = !both && (*a_first || a_is_ahead);
-            if !both {
-                continue;
-            }
+        if both {
             let before = notes.read(&b).await;
-            b.pull(&a, &order).await;
+            b.pull(&a).await;
             if b_only_writes {
                 notes.assert_written(&b).await;
-                if !between_docs {
-                    assert_eq!(notes.read(&b).await, before, "after B's pull");
-                }
+                assert_eq!(notes.read(&b).await, before, "after B's pull");
             }
-            between_docs = false;
-            a.pull(&b, &order).await;
+            a.pull(&b).await;
         }
     }
     let before = notes.read(&b).await;
-    settle(&a, &b, &spaces).await;
+    settle(&a, &b).await;
     if b_only_writes {
         notes.assert_written(&b).await;
-        if !between_docs {
-            assert_eq!(notes.read(&b).await, before, "at the end");
-        }
+        assert_eq!(notes.read(&b).await, before, "at the end");
     }
 
     for dev in [&a, &b] {
         for block in notes.pages.iter().chain(&notes.blocks) {
-            let holders = dev.holders(block);
-            assert_eq!(holders.len(), 1, "{}: one doc holds {block}", dev.id);
-            assert_eq!(
-                dev.nodes(&holders[0], block),
-                1,
-                "{}: {block} is in its doc once",
-                dev.id
-            );
+            let space = dev.space_of(block);
+            assert!(space.is_some(), "{}: the doc holds {block}", dev.id);
             assert_eq!(
                 dev.row(block).await.and_then(|(_, space)| space),
-                Some(holders[0].clone()),
-                "{}: {block}'s row is filed in the space whose doc holds it",
+                space,
+                "{}: {block}'s row is filed in the space the doc has it in",
                 dev.id
             );
         }
-        assert_eq!(
-            deferred_purges(&dev.pool).await,
-            Vec::<String>::new(),
-            "{}: nothing waits to be swept",
-            dev.id
-        );
-        assert_eq!(
-            dev.reported_copies().await,
-            Vec::<String>::new(),
-            "{}: the integrity check finds no block held twice",
-            dev.id
-        );
     }
-    assert_same_notes(&a, &b, &spaces).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }

@@ -4563,6 +4563,9 @@ fn eq_engines() -> agaric_engine::loro::shared::LoroState {
             .apply_create_block(EQ_PAGE_S, "page", EQ_PAGE_S, None, 1)
             .expect("seed the page");
         engine
+            .place_in_space(EQ_PAGE_S, EQ_SPACE_E, 1)
+            .expect("place the page");
+        engine
             .apply_set_property(EQ_PAGE_S, "due2", Some("2026-01-05"))
             .expect("seed the value");
         for (key, value_type) in [("due2", "date"), ("extra", "text")] {
@@ -4573,7 +4576,7 @@ fn eq_engines() -> agaric_engine::loro::shared::LoroState {
                 description: None,
             };
             engine
-                .apply_set_property_def(key, Some(&def))
+                .apply_set_property_def(EQ_SPACE_E, key, Some(&def))
                 .expect("seed a definition");
         }
     }

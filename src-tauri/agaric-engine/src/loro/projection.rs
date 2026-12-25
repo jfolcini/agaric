@@ -725,8 +725,8 @@ async fn delete_purge_ids_derived_rows(conn: &mut SqliteConnection) -> Result<()
 
 /// Record the sibling groups a purge takes blocks from, before its `DELETE
 /// FROM blocks`. `cte_prefix`, `members` and `bind` name the purged ids as in
-/// `delete_blocks_in_subtree`. A group is a parent, or a space for its
-/// top-level pages and tags; one whose parent is purged too is left out.
+/// `delete_blocks_in_subtree`. A group is a parent, NULL for the top level; one
+/// whose parent is purged too is left out.
 pub async fn record_purged_groups(
     conn: &mut SqliteConnection,
     cte_prefix: &str,
@@ -738,13 +738,13 @@ pub async fn record_purged_groups(
         .execute(&mut *conn)
         .await?;
     // dynamic-sql: a TEMP table, which the macros cannot check.
-    sqlx::query("CREATE TEMP TABLE _purged_groups (parent_id TEXT, space_id TEXT)")
+    sqlx::query("CREATE TEMP TABLE _purged_groups (parent_id TEXT)")
         .execute(&mut *conn)
         .await?;
     // dynamic-sql: the callers' runtime membership shapes.
     let mut insert = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "{cte_prefix}INSERT INTO _purged_groups (parent_id, space_id) \
-         SELECT DISTINCT parent_id, space_id FROM blocks \
+        "{cte_prefix}INSERT INTO _purged_groups (parent_id) \
+         SELECT DISTINCT parent_id FROM blocks \
          WHERE id IN ({members}) \
            AND (parent_id IS NULL OR parent_id NOT IN ({members}))"
     )));
@@ -765,14 +765,13 @@ pub async fn rank_purged_groups(conn: &mut SqliteConnection) -> Result<(), AppEr
         "UPDATE blocks SET position = r.rank \
          FROM ( \
              SELECT id, ROW_NUMBER() OVER ( \
-                        PARTITION BY parent_id, \
-                                     CASE WHEN parent_id IS NULL THEN space_id END \
+                        PARTITION BY parent_id \
                         ORDER BY position, id \
                     ) AS rank \
              FROM blocks \
              WHERE parent_id IN (SELECT parent_id FROM _purged_groups) \
-                OR (parent_id IS NULL AND space_id IN ( \
-                       SELECT space_id FROM _purged_groups WHERE parent_id IS NULL)) \
+                OR (parent_id IS NULL AND EXISTS ( \
+                       SELECT 1 FROM _purged_groups WHERE parent_id IS NULL)) \
          ) AS r \
          WHERE blocks.id = r.id AND blocks.position IS NOT r.rank",
     )
@@ -1466,20 +1465,14 @@ pub async fn project_unheld_page_alias_claims(
 ///   path with proper semantics via the per-op projection helpers.
 pub async fn project_block_full_to_sql(
     conn: &mut SqliteConnection,
-    space_id: &agaric_store::space::SpaceId,
     block_id: &agaric_core::ulid::BlockId,
     snapshot: Option<&crate::loro::engine::BlockSnapshot>,
 ) -> Result<(), AppError> {
     if let Some(snap) = snapshot {
         let parent_id = snap.parent_id.as_deref();
         // Space membership is the `blocks.space_id` column (never a
-        // `block_properties` row). Every block carried in space S's
-        // per-space Loro doc belongs to S, so stamp `space_id` from the
-        // doc's space on both insert and conflict-update — this is how a
-        // synced block gets its space (the per-op `space` projection only
-        // fires for the page that holds the `SetProperty(space)` op; the
-        // engine-reproject path must set it for EVERY block or synced
-        // blocks land NULL and vanish from space-filtered reads).
+        // `block_properties` row): the engine's answer for the block
+        // (`LoroEngine::space_of`).
         //
         // Stamp conditionally via a subquery so it can never violate the
         // `space_id REFERENCES spaces(id)` FK (migration 0089): if
@@ -1490,7 +1483,7 @@ pub async fn project_block_full_to_sql(
         // the stamp itself (`id <> block`) because a space is not a page OF
         // itself and every space-scoped listing relies on its `space_id`
         // staying NULL.
-        let space_id_str = space_id.as_str();
+        let space_id = snap.space.as_deref();
         // A page block's `page_id` is `id` (the command path stamps
         // it inline; the deferred `SetBlockPageId` materialize task is
         // skipped for pages — see `materializer/dispatch.rs`). This
@@ -1531,10 +1524,10 @@ pub async fn project_block_full_to_sql(
             snap.content,
             parent_id,
             snap.position,
-            space_id_str,
+            space_id,
             snap.block_id,
             page_id,
-            space_id_str,
+            space_id,
             snap.block_id,
         )
         .execute(&mut *conn)
@@ -1546,7 +1539,7 @@ pub async fn project_block_full_to_sql(
                 .is_some_and(|code| code == "787")
             {
                 tracing::error!(
-                    space_id = %space_id.as_str(),
+                    space_id,
                     block_id = %snap.block_id,
                     parent_id = ?parent_id,
                     "#4083: projecting a block's core columns hit a FOREIGN KEY \
@@ -1562,7 +1555,6 @@ pub async fn project_block_full_to_sql(
         Ok(())
     } else {
         tracing::warn!(
-            space_id = %space_id.as_str(),
             block_id = %block_id.as_str(),
             "project_block_full_to_sql: engine has no record; skipping (defer to explicit purge op)"
         );
@@ -1880,6 +1872,59 @@ pub fn str_column_for(value_type: Option<&str>) -> &'static str {
 pub fn retype_moves_str_values(from: Option<&str>, to: Option<&str>) -> bool {
     let datetime = |value_type| value_type == Some("datetime");
     str_column_for(from) != str_column_for(to) || datetime(from) != datetime(to)
+}
+
+/// Take the space of each of `changed_blocks` down to the blocks under it whose
+/// row names another: a page's move changes its own row alone. Returns them, each
+/// with its space.
+///
+/// The walk goes on only below a block it corrects, as every other block already
+/// agreed with its parent.
+pub async fn restamp_spaces_below(
+    conn: &mut SqliteConnection,
+    changed_blocks: &[agaric_core::ulid::BlockId],
+) -> Result<Vec<(agaric_core::ulid::BlockId, String)>, AppError> {
+    let mut followed = Vec::new();
+    let mut from = serde_json::to_string(changed_blocks)?;
+    // depth<100: one batch; a deeper chain goes on from the blocks it corrected.
+    loop {
+        let rows = sqlx::query!(
+            r#"WITH RECURSIVE stale(id, space_id, depth) AS (
+                   SELECT child.id, COALESCE(parent.space_id, s.id), 1
+                     FROM json_each(?1) je
+                     JOIN blocks parent ON parent.id = je.value
+                     LEFT JOIN spaces s ON s.id = parent.id
+                     JOIN blocks child ON child.parent_id = parent.id
+                    WHERE child.space_id IS NOT COALESCE(parent.space_id, s.id)
+                   UNION
+                   SELECT child.id, stale.space_id, stale.depth + 1
+                     FROM stale
+                     JOIN blocks child ON child.parent_id = stale.id
+                    WHERE stale.depth < 100 AND child.space_id IS NOT stale.space_id
+               )
+               UPDATE blocks SET space_id = stale.space_id
+                 FROM stale WHERE stale.id = blocks.id
+               RETURNING blocks.id AS "id!: String", blocks.space_id AS "space_id: String""#,
+            from,
+        )
+        .fetch_all(&mut *conn)
+        .await?;
+        if rows.is_empty() {
+            break;
+        }
+        from = serde_json::to_string(&rows.iter().map(|row| &row.id).collect::<Vec<_>>())?;
+        followed.extend(rows.into_iter().map(|row| {
+            let id = agaric_core::ulid::BlockId::from_trusted(&row.id);
+            (id, row.space_id.unwrap_or_default())
+        }));
+    }
+    let pages: Vec<&str> = changed_blocks
+        .iter()
+        .chain(followed.iter().map(|(id, _)| id))
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
+    agaric_store::cache::sync_pages_cache_space_ids(&mut *conn, &pages).await?;
+    Ok(followed)
 }
 
 /// Project `space_id`'s definition of `key`: upsert `def`, or delete
@@ -2663,6 +2708,7 @@ mod tests {
             content: content.to_string(),
             parent_id: parent_id.map(std::string::ToString::to_string),
             position,
+            space: None,
         }
     }
 
@@ -4291,11 +4337,10 @@ mod tests {
 
         // Project an engine snapshot that changes the content + position
         // (mirrors a remote edit arriving via apply_remote).
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "content", "edited-by-remote", None, 7);
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project full");
         drop(conn);
@@ -4378,27 +4423,20 @@ mod tests {
         .await
         .unwrap();
 
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let mut conn = pool.acquire().await.expect("acquire");
         // Inbound edit to the parent, then the bulk re-projection of the child.
         let parent_snap = snapshot(BLOCK_A, "content", "parent-edited", None, 0);
         let child_snap = snapshot(CHILD, "content", "child", Some(BLOCK_A), 0);
         project_block_full_to_sql(
             &mut conn,
-            &space,
             &BlockId::from_trusted(BLOCK_A),
             Some(&parent_snap),
         )
         .await
         .expect("project parent");
-        project_block_full_to_sql(
-            &mut conn,
-            &space,
-            &BlockId::from_trusted(CHILD),
-            Some(&child_snap),
-        )
-        .await
-        .expect("project child");
+        project_block_full_to_sql(&mut conn, &BlockId::from_trusted(CHILD), Some(&child_snap))
+            .await
+            .expect("project child");
         drop(conn);
 
         for id in [BLOCK_A, CHILD] {
@@ -4420,12 +4458,11 @@ mod tests {
         // A block not yet present in SQL (created on a remote peer) is
         // inserted via the INSERT side of the upsert.
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "content", "remote-created", None, 4);
 
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project full insert");
         drop(conn);
@@ -4450,12 +4487,11 @@ mod tests {
         // `SetBlockPageId` task is skipped for pages), else the page lands
         // NULL-owned and drops out of every `page_id`-scoped read.
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "page", "Synced Page", None, 0);
 
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project page full");
         drop(conn);
@@ -4495,11 +4531,10 @@ mod tests {
         .await
         .unwrap();
 
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "content", "child-edited", None, 3);
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("reproject child");
         drop(conn);
@@ -4695,13 +4730,13 @@ mod tests {
             .await
             .unwrap();
 
-        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
         let bid = BlockId::from_trusted(BLOCK_A);
 
-        // A — full-block projection stamps space_id from the doc's space.
-        let snap = snapshot(BLOCK_A, "content", "synced", None, 0);
+        // A — full-block projection stamps space_id from the engine's space.
+        let mut snap = snapshot(BLOCK_A, "content", "synced", None, 0);
+        snap.space = Some(SPACE.to_owned());
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project full");
 
@@ -4722,7 +4757,7 @@ mod tests {
         assert_eq!(
             space_id.as_deref(),
             Some(SPACE),
-            "synced block must get space_id from the doc's space (column)"
+            "synced block must get space_id from the engine's space (column)"
         );
 
         let space_rows: i64 = sqlx::query_scalar(
@@ -6219,21 +6254,16 @@ mod tests {
     #[tokio::test]
     async fn project_block_full_child_before_parent_commits_under_deferred_fk() {
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let parent = snapshot(BLOCK_A, "content", "parent", None, 1);
         let child = snapshot(BLOCK_B, "content", "child", Some(BLOCK_A), 1);
 
         // Control: the same child-first order WITHOUT the pragma aborts on the
         // spot with the FK violation this issue is about.
         let mut plain = pool.begin().await.expect("begin plain");
-        let err = project_block_full_to_sql(
-            &mut plain,
-            &space,
-            &BlockId::from_trusted(BLOCK_B),
-            Some(&child),
-        )
-        .await
-        .expect_err("a dangling parent_id must not be accepted without deferral");
+        let err =
+            project_block_full_to_sql(&mut plain, &BlockId::from_trusted(BLOCK_B), Some(&child))
+                .await
+                .expect_err("a dangling parent_id must not be accepted without deferral");
         assert!(
             format!("{err}").contains("FOREIGN KEY constraint failed"),
             "expected the parent_id self-FK violation, got: {err}"
@@ -6246,22 +6276,12 @@ mod tests {
             .execute(&mut *tx)
             .await
             .expect("defer");
-        project_block_full_to_sql(
-            &mut tx,
-            &space,
-            &BlockId::from_trusted(BLOCK_B),
-            Some(&child),
-        )
-        .await
-        .expect("child projects before its parent exists");
-        project_block_full_to_sql(
-            &mut tx,
-            &space,
-            &BlockId::from_trusted(BLOCK_A),
-            Some(&parent),
-        )
-        .await
-        .expect("parent projects second");
+        project_block_full_to_sql(&mut tx, &BlockId::from_trusted(BLOCK_B), Some(&child))
+            .await
+            .expect("child projects before its parent exists");
+        project_block_full_to_sql(&mut tx, &BlockId::from_trusted(BLOCK_A), Some(&parent))
+            .await
+            .expect("parent projects second");
         tx.commit().await.expect("both rows resolve at commit");
 
         let parent_of_child: Option<String> =
@@ -6289,7 +6309,6 @@ mod tests {
     #[tokio::test]
     async fn deferred_fk_still_aborts_a_dangling_parent_id_and_never_nulls_it() {
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let orphan = snapshot(BLOCK_B, "content", "child", Some(BLOCK_A), 1);
 
         let mut tx = pool.begin().await.expect("begin");
@@ -6297,14 +6316,9 @@ mod tests {
             .execute(&mut *tx)
             .await
             .expect("defer");
-        project_block_full_to_sql(
-            &mut tx,
-            &space,
-            &BlockId::from_trusted(BLOCK_B),
-            Some(&orphan),
-        )
-        .await
-        .expect("deferral lets the statement through");
+        project_block_full_to_sql(&mut tx, &BlockId::from_trusted(BLOCK_B), Some(&orphan))
+            .await
+            .expect("deferral lets the statement through");
         let err = tx
             .commit()
             .await
@@ -6496,12 +6510,16 @@ mod tests {
             (SPACE_1, BLOCK_B, "NOTES"),
             (SPACE_1, BLOCK_A, "kept"),
         ] {
-            registry
+            let mut guard = registry
                 .for_doc(&doc_of(&SpaceId::from_trusted(space)), "dev-a")
-                .expect("for_doc")
-                .engine_mut()
-                .apply_add_page_alias(page, alias)
-                .expect("claim");
+                .expect("for_doc");
+            let engine = guard.engine_mut();
+            if !engine.contains_block(page) {
+                engine
+                    .apply_create_block(page, "page", page, None, 0)
+                    .expect("create page");
+            }
+            engine.apply_add_page_alias(page, alias).expect("claim");
         }
         let mut conn = pool.acquire().await.unwrap();
         project_add_page_alias_to_sql(&mut conn, BLOCK_B, "Kept")

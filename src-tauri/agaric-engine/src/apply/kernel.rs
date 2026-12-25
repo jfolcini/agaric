@@ -640,7 +640,7 @@ pub async fn apply_op_tx_with_mode(
             // snapshot is taken here.
             pre_state = PreOpState::Deferred;
             effects.purge_fts_referrers =
-                apply_purge_block_via_loro(conn, state, &record.device_id, &p, replay).await?;
+                apply_purge_block_via_loro(conn, state, &record.device_id, &p).await?;
         }
         OpType::MoveBlock => {
             pre_state = apply_move_block_op(conn, state, record, &mode, &mut effects).await?;

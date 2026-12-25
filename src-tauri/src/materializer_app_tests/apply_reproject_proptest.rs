@@ -2378,8 +2378,8 @@ async fn delete_restore_local_matches_remote() {
     );
     assert_eq!(
         remote.del_space.as_deref(),
-        Some(SPACE_ID),
-        "delete space must resolve to SPACE_ID"
+        Some("VAULT"),
+        "the delete must resolve its doc"
     );
 
     // Explicit EXPECTED cascade on BOTH drives (correctness, not just equality):

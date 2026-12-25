@@ -6,8 +6,6 @@ use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpRef;
 
-const BOTH: [&str; 2] = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID];
-
 /// What a block shows: its text and space, tags, properties and files.
 type Shown = (
     Option<(String, Option<String>)>,
@@ -31,7 +29,7 @@ impl Notes {
         let page = a.page("Plan", SPACE_WORK_ULID).await;
         let block = a.block(&page, "first").await;
         let tag = a.work_tag("red").await;
-        met(&a, &b, &BOTH).await;
+        met(&a, &b).await;
         Self {
             a,
             b,
@@ -85,14 +83,14 @@ impl Notes {
     async fn both_show(&self, expected: &Shown, trashed_at: i64, when: &str) -> i64 {
         let (a, b) = (&self.a, &self.b);
         let mut at = trashed_at;
-        settle(a, b, &BOTH).await;
+        settle(a, b).await;
         for (dev, name) in [(a, "A"), (b, "B")] {
             let shown = self.shown_on(dev).await;
             assert_eq!(&shown, expected, "{when}, in the Trash, on {name}");
         }
         for restored_on in [a, b] {
             restored_on.restore(&self.block, at).await;
-            settle(a, b, &BOTH).await;
+            settle(a, b).await;
             for dev in [a, b] {
                 assert_eq!(
                     &self.shown_on(dev).await,
@@ -102,9 +100,9 @@ impl Notes {
                     dev.id
                 );
             }
-            assert_same_notes(a, b, &BOTH).await;
+            assert_same_notes(a, b).await;
             at = b.delete(&self.block).await;
-            settle(a, b, &BOTH).await;
+            settle(a, b).await;
         }
         at
     }
@@ -117,9 +115,9 @@ impl Notes {
         let after = self.shown_on(&self.a).await;
         assert_ne!(before, after, "the change shows");
         let changed = self.a.newest_op().await;
-        settle(&self.a, &self.b, &BOTH).await;
+        settle(&self.a, &self.b).await;
         let at = self.b.delete(&self.block).await;
-        settle(&self.a, &self.b, &BOTH).await;
+        settle(&self.a, &self.b).await;
 
         let undo = self.a.undo(changed).await;
         let at = self.both_show(&before, at, "undone").await;
@@ -250,9 +248,9 @@ async fn a_page_restored_to_a_point_before_a_trashed_block_s_changes_7851() {
     let before = n.shown_on(&n.a).await;
     n.a.add_tag(&n.block, &n.tag).await;
     n.a.set_text(&n.block, "kind", "book").await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
     let at = n.b.delete(&n.block).await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
 
     let restored = crate::commands::restore_page_to_op_inner(
         &n.a.pool,
@@ -281,9 +279,9 @@ async fn an_edit_or_a_move_is_not_undone_in_the_trash_7851() {
     n.a.move_under(&n.block, &other).await;
     let moved = n.a.newest_op().await;
     let after = n.shown_on(&n.a).await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
     let at = n.b.delete(&n.block).await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
 
     for op in [edit, moved] {
         let refused = crate::commands::undo_op_inner(&n.a.pool, n.a.id, &n.a.mat, op)
@@ -305,15 +303,20 @@ async fn a_page_s_move_undone_in_the_trash_moves_it_back_on_both_devices_7851() 
     let n = Notes::new().await;
     n.a.move_page(&n.page, SPACE_PERSONAL_ULID).await;
     let moved = n.a.newest_op().await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
     let at = n.b.delete(&n.page).await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
 
     n.a.undo(moved).await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
     for dev in [&n.a, &n.b] {
         for block in [&n.page, &n.block] {
-            assert_eq!(dev.holders(block), [SPACE_WORK_ULID], "{}", dev.id);
+            assert_eq!(
+                dev.space_of(block).as_deref(),
+                Some(SPACE_WORK_ULID),
+                "{}",
+                dev.id
+            );
             assert_eq!(
                 dev.row(block).await.unwrap().1.as_deref(),
                 Some(SPACE_WORK_ULID),
@@ -323,8 +326,8 @@ async fn a_page_s_move_undone_in_the_trash_moves_it_back_on_both_devices_7851() 
         }
     }
     n.b.restore(&n.page, at).await;
-    settle(&n.a, &n.b, &BOTH).await;
-    assert_same_notes(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
+    assert_same_notes(&n.a, &n.b).await;
     n.a.mat.shutdown();
     n.b.mat.shutdown();
 }
@@ -335,12 +338,12 @@ async fn a_space_s_rename_undone_reaches_the_other_device_7851() {
     let n = Notes::new().await;
     let work = BlockId::from_trusted(SPACE_WORK_ULID);
     n.a.edit(&work, "Office").await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
     assert_eq!(n.b.row(&work).await.unwrap().0, "Office");
     n.a.undo(n.a.newest_op().await).await;
-    settle(&n.a, &n.b, &BOTH).await;
+    settle(&n.a, &n.b).await;
     assert_eq!(n.b.row(&work).await.unwrap().0, "Work");
-    assert_same_notes(&n.a, &n.b, &BOTH).await;
+    assert_same_notes(&n.a, &n.b).await;
     n.a.mat.shutdown();
     n.b.mat.shutdown();
 }
@@ -350,19 +353,18 @@ async fn a_space_s_rename_undone_reaches_the_other_device_7851() {
 async fn a_space_s_delete_undone_reaches_the_other_device_7851() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let third = a.space("Third").await;
-    let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
-    met(&a, &b, &spaces).await;
+    met(&a, &b).await;
     a.delete(&third).await;
     let deleted = a.newest_op().await;
-    settle(&a, &b, &spaces).await;
+    settle(&a, &b).await;
     assert!(b.trashed(&third).await);
     let undo = a.undo(deleted).await;
-    settle(&a, &b, &spaces).await;
+    settle(&a, &b).await;
     assert!(!b.trashed(&third).await, "undone");
     a.redo(undo).await;
-    settle(&a, &b, &spaces).await;
+    settle(&a, &b).await;
     assert!(b.trashed(&third).await, "redone");
-    assert_same_notes(&a, &b, &spaces).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -379,10 +381,10 @@ async fn a_create_delete_or_restore_undone_in_the_trash_leaves_the_block_there_7
         let delete = n.a.newest_op().await;
         n.a.restore(&n.block, at).await;
         let restore = n.a.newest_op().await;
-        settle(&n.a, &n.b, &BOTH).await;
+        settle(&n.a, &n.b).await;
         let shown = n.shown_on(&n.a).await;
         let at = n.b.delete(&n.block).await;
-        settle(&n.a, &n.b, &BOTH).await;
+        settle(&n.a, &n.b).await;
 
         n.a.undo(match which {
             "create" => create,
@@ -390,7 +392,7 @@ async fn a_create_delete_or_restore_undone_in_the_trash_leaves_the_block_there_7
             _ => restore,
         })
         .await;
-        settle(&n.a, &n.b, &BOTH).await;
+        settle(&n.a, &n.b).await;
         for dev in [&n.a, &n.b] {
             assert!(dev.trashed(&n.block).await, "{which}, on {}", dev.id);
             assert!(dev.trashed(&child).await, "{which}, child, on {}", dev.id);

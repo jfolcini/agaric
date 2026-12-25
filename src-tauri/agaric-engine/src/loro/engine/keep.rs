@@ -1,29 +1,33 @@
-//! What a remote purge must not take: text this device wrote that the purging
+//! What a remote purge must not take: what this device wrote that the purging
 //! device never received.
 //!
-//! A purge deletes one tree node; every block under it dies with it, including
-//! a block created here while the two devices were out of contact. Such a
-//! block is still a node under the deleted one, and Loro lets it be moved out,
-//! so it is kept: moved under a new page in the Trash, with the blocks below
-//! it that pass the same test.
+//! A purge deletes one tree node, and every block under it dies with it. A
+//! dead node can still be moved out, so a block is kept: moved under a new
+//! page in the Trash, with the blocks below it that pass the same test. A page
+//! renamed here is its own Trash page.
 //!
-//! A block is kept only when both hold. This device created its node, and the
-//! delete is causally concurrent with that creation, which is the doc's own
-//! record that the purging device had not seen the block. Anything else
-//! (a comparison that cannot be made included) is purged as before: a block
-//! the purge had seen must stay purged, or the two devices would trade it
-//! back and forth.
+//! A block is kept only when this device created it, or put text, a tag or a
+//! file on it, by an op the purge had not seen, which the doc records: the
+//! delete names what the purging device had. Anything else is purged: a block
+//! the purge had seen must stay purged, or the two devices would trade it back
+//! and forth.
 //!
 //! A block whose page left for another space is not kept: it follows the page
 //! (`unseen.rs`).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use loro::{ContainerTrait, Frontiers, ID, TreeID, TreeParentId};
+use loro::{
+    ContainerID, ContainerTrait, Counter, Frontiers, IdSpan, JsonMapOp, JsonOpContent, LoroDoc,
+    LoroValue, TreeID, TreeParentId,
+};
 
-use super::{FIELD_BLOCK_TYPE, FIELD_CONTENT, LoroEngine, read_string, read_text};
+use super::{
+    BLOCK_ATTACHMENTS_ROOT, BLOCK_TAGS_ROOT, FIELD_BLOCK_ID, FIELD_BLOCK_TYPE, FIELD_CONTENT,
+    FIELD_DELETED_AT, LoroEngine, read_string, read_text,
+};
 
 /// A page in the Trash that now holds blocks a remote purge would have taken.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,58 +38,129 @@ pub struct KeptLocalText {
 }
 
 impl LoroEngine {
+    /// Deletes `node` for good, with what is under it. It goes under a node of
+    /// its own, and that one is deleted: Loro moves no node that was deleted
+    /// itself, only one below it, so a device that wrote on the block meanwhile
+    /// can still take it out. What the block holds beside its node stays, for
+    /// that device. Does not commit.
+    pub(super) fn bury(&self, node: TreeID) -> loro::LoroResult<()> {
+        let tree = self.tree();
+        let grave = tree.create(TreeParentId::Root)?;
+        tree.mov(node, grave)?;
+        tree.delete(grave)
+    }
+
     /// Keeps the blocks of `before` (the index as it stood before an import)
-    /// that the import orphaned, this device created, and the purge never saw.
-    /// The caller rebuilds the index when the result is not empty.
+    /// that the import orphaned and that hold something of this device's the
+    /// purge never saw. The caller rebuilds the index when the result is not
+    /// empty.
     pub(super) fn keep_unseen_local_blocks(
         &mut self,
         before: &HashMap<String, TreeID>,
     ) -> Result<Vec<KeptLocalText>, AppError> {
-        let unseen: HashSet<TreeID> = before
-            .iter()
-            .filter(|(id, node)| {
-                !self.index.contains_key(*id)
-                    && self.purge_never_saw(**node)
-                    && !self.left_for_another_space(**node)
-            })
-            .map(|(_, node)| *node)
-            .collect();
+        let mut purges = Purges::default();
+        let mut unseen = HashSet::new();
+        for (id, &node) in before {
+            if !self.index.contains_key(id)
+                && !self.left_for_another_space(node)
+                && purges.missed(self, id, node)
+            {
+                unseen.insert(node);
+            }
+        }
         let tree = self.tree();
         // One Trash page per purged page, in a stable order.
         let mut by_origin: BTreeMap<TreeID, Vec<TreeID>> = BTreeMap::new();
         for &node in &unseen {
             let under_kept =
                 matches!(tree.parent(node), Some(TreeParentId::Node(p)) if unseen.contains(&p));
-            if !under_kept && self.first_line_under(node, &unseen).is_some() {
-                by_origin
-                    .entry(self.purged_page_above(node))
-                    .or_default()
-                    .push(node);
+            if !under_kept && self.holds_something(node, &unseen)? {
+                let renamed = self.is_page(node) && node.peer != self.doc.peer_id();
+                let origin = if renamed {
+                    node
+                } else {
+                    self.purged_page_above(node)
+                };
+                by_origin.entry(origin).or_default().push(node);
             }
         }
         let mut kept = Vec::new();
         for (origin, mut roots) in by_origin {
             roots.sort_unstable();
-            let page_id = BlockId::new();
             let title = self
                 .first_line(origin)
                 .or_else(|| self.first_line_under(roots[0], &unseen))
-                .ok_or_else(|| AppError::validation("loro: a kept block has no text".to_owned()))?;
-            self.apply_create_block_at(page_id.as_str(), "page", &title, None, usize::MAX)?;
-            let page = TreeParentId::Node(self.node_for(page_id.as_str()).ok_or_else(|| {
-                AppError::validation(format!("loro: kept page {page_id} has no node"))
-            })?);
+                .unwrap_or_default();
+            let own_page = roots.contains(&origin) && self.is_page(origin);
+            let page_id = self
+                .block_id_at(origin)
+                .filter(|_| own_page)
+                .map_or_else(BlockId::new, |id| BlockId::from_trusted(&id));
+            let ctx = |e| AppError::validation(format!("loro: keep block under {page_id}: {e}"));
+            if own_page {
+                tree.mov(origin, TreeParentId::Root).map_err(ctx)?;
+                self.index.insert(page_id.as_str().to_owned(), origin);
+            } else {
+                self.apply_create_block_at(page_id.as_str(), "page", &title, None, usize::MAX)?;
+                if let Some(space) = self.space_at_a_purge(origin) {
+                    self.place_in_space(page_id.as_str(), &space, agaric_store::db::now_ms())?;
+                }
+            }
+            let page = self.node_for(page_id.as_str()).unwrap_or(origin);
             for root in roots {
-                tree.mov(root, page).map_err(|e| {
-                    AppError::validation(format!("loro: keep block under {page_id}: {e}"))
-                })?;
-                self.drop_seen_blocks_under(root, &unseen)?;
+                if root != page {
+                    tree.mov(root, page).map_err(ctx)?;
+                }
+                self.settle_kept(root, &unseen, &purges).map_err(ctx)?;
             }
             self.doc.commit();
             self.apply_delete_block(page_id.as_str(), &agaric_store::db::now_ms().to_string())?;
             kept.push(KeptLocalText { page_id, title });
         }
         Ok(kept)
+    }
+
+    /// Under `node`, taken out of a purge, only what the purge had not seen
+    /// stays. A block the other device had put in the Trash itself is there
+    /// with its page alone, so that a restore of the page brings it back.
+    fn settle_kept(
+        &self,
+        node: TreeID,
+        unseen: &HashSet<TreeID>,
+        purges: &Purges,
+    ) -> loro::LoroResult<()> {
+        let tree = self.tree();
+        let meta = tree.get_meta(node)?;
+        if meta.get(FIELD_DELETED_AT).is_some() && !purges.trashed_here(&meta.id()) {
+            meta.insert(FIELD_DELETED_AT, LoroValue::Null)?;
+        }
+        for child in tree.children(TreeParentId::Node(node)).unwrap_or_default() {
+            if unseen.contains(&child) {
+                self.settle_kept(child, unseen, purges)?;
+            } else {
+                self.bury(child)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether `node`, or a kept block under it, has text, a tag or a file.
+    fn holds_something(&self, node: TreeID, unseen: &HashSet<TreeID>) -> Result<bool, AppError> {
+        if self.first_line(node).is_some() {
+            return Ok(true);
+        }
+        let id = self.block_id_at(node).unwrap_or_default();
+        let files = self.read_attachments(&id)?.unwrap_or_default();
+        if !self.read_tags(&id)?.is_empty() || files.iter().any(|file| file.deleted_at.is_none()) {
+            return Ok(true);
+        }
+        let below = self.tree().children(TreeParentId::Node(node));
+        for child in below.unwrap_or_default() {
+            if unseen.contains(&child) && self.holds_something(child, unseen)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Write onto the node a block has now the text this device wrote on the
@@ -150,64 +225,45 @@ impl LoroEngine {
         }
     }
 
-    /// This device created `node`, an ancestor of it was deleted, and that
-    /// delete is concurrent with the creation.
-    fn purge_never_saw(&self, node: TreeID) -> bool {
-        if node.peer != self.doc.peer_id() {
-            return false;
-        }
-        let tree = self.tree();
-        let mut deleted = node;
-        while let Some(TreeParentId::Node(parent)) = tree.parent(deleted) {
-            deleted = parent;
-        }
-        let Some(delete_op) = tree.get_last_move_id(&deleted) else {
-            return false;
-        };
-        let created = Frontiers::from_id(ID::new(node.peer, node.counter));
-        matches!(
-            self.doc
-                .cmp_frontiers(&Frontiers::from_id(delete_op), &created),
-            Ok(None)
-        )
-    }
-
     /// The nearest page above `node`, or the deleted block at the top of its
     /// chain when no page lies between.
     fn purged_page_above(&self, node: TreeID) -> TreeID {
         let tree = self.tree();
         let mut top = node;
-        while let Some(TreeParentId::Node(parent)) = tree.parent(top) {
+        while let Some(TreeParentId::Node(parent)) = tree.parent(top)
+            && self.block_id_at(parent).is_some()
+        {
             top = parent;
-            let block_type = tree
-                .get_meta(top)
-                .ok()
-                .and_then(|meta| read_string(&meta, FIELD_BLOCK_TYPE).ok());
-            if block_type.as_deref() == Some("page") {
+            if self.is_page(top) {
                 break;
             }
         }
         top
     }
 
-    /// A block the purge had seen was moved under a kept one here: the move
-    /// revived it, without the properties and tags the purge deleted.
-    fn drop_seen_blocks_under(
-        &self,
-        kept: TreeID,
-        unseen: &HashSet<TreeID>,
-    ) -> Result<(), AppError> {
+    /// The space `node`, dead by a purge, was in: the purge wrote it on the
+    /// block it named, the last below the grave.
+    fn space_at_a_purge(&self, node: TreeID) -> Option<String> {
         let tree = self.tree();
-        for child in tree.children(TreeParentId::Node(kept)).unwrap_or_default() {
-            if unseen.contains(&child) {
-                self.drop_seen_blocks_under(child, unseen)?;
-            } else {
-                tree.delete(child).map_err(|e| {
-                    AppError::validation(format!("loro: drop a purged block under a kept one: {e}"))
-                })?;
-            }
+        let mut top = node;
+        while let Some(TreeParentId::Node(parent)) = tree.parent(top)
+            && self.block_id_at(parent).is_some()
+        {
+            top = parent;
         }
-        Ok(())
+        self.space_of_node_itself(top)
+    }
+
+    fn is_page(&self, node: TreeID) -> bool {
+        self.node_string(node, FIELD_BLOCK_TYPE).as_deref() == Some("page")
+    }
+
+    fn block_id_at(&self, node: TreeID) -> Option<String> {
+        self.node_string(node, FIELD_BLOCK_ID)
+    }
+
+    fn node_string(&self, node: TreeID, field: &str) -> Option<String> {
+        read_string(&self.tree().get_meta(node).ok()?, field).ok()
     }
 
     /// The first line of text in `node` or the kept blocks under it.
@@ -236,9 +292,101 @@ impl LoroEngine {
     }
 }
 
+/// This device's writes that each purge of one import had not seen, by how many
+/// of this device's ops it had.
+#[derive(Default)]
+struct Purges(BTreeMap<Counter, Written>);
+
+/// The containers a span of this device's ops wrote.
+#[derive(Default)]
+struct Written {
+    texts: HashSet<ContainerID>,
+    /// The keys set in each map.
+    set: HashMap<ContainerID, BTreeSet<String>>,
+}
+
+impl Purges {
+    /// Whether this device created `node`, of `block_id`, or put text, a tag or
+    /// a file on it that is still there, by an op the purge that took it had
+    /// not seen.
+    fn missed(&mut self, engine: &LoroEngine, block_id: &str, node: TreeID) -> bool {
+        let (tree, doc) = (engine.tree(), &engine.doc);
+        let own = doc.peer_id();
+        let mut top = node;
+        while let Some(TreeParentId::Node(parent)) = tree.parent(top) {
+            top = parent;
+        }
+        let had = tree
+            .get_last_move_id(&top)
+            .and_then(|purge| doc.frontiers_to_vv(&Frontiers::from_id(purge)));
+        let Some(had) = had else {
+            return false;
+        };
+        let seen = had.get(&own).copied().unwrap_or(0);
+        if node.peer == own && node.counter >= seen {
+            return true;
+        }
+        let written = self.0.entry(seen).or_insert_with(|| {
+            let end = doc.oplog_vv().get(&own).copied().unwrap_or(0);
+            Written::by(doc, IdSpan::new(own, seen, end))
+        });
+        let text = tree
+            .get_meta(node)
+            .ok()
+            .and_then(|meta| meta.get(FIELD_CONTENT)?.into_container().ok());
+        if text.is_some_and(|text| written.texts.contains(&text.id())) {
+            return true;
+        }
+        let map = |root: &str| {
+            let map = doc.get_map(root).get(block_id)?.into_container().ok()?;
+            map.into_map().ok()
+        };
+        let tagged = map(BLOCK_TAGS_ROOT).is_some_and(|tags| {
+            let mut set = written.set.get(&tags.id()).into_iter().flatten();
+            set.any(|key| tags.get(key).is_some())
+        });
+        let mut filed = false;
+        if let Some(files) = map(BLOCK_ATTACHMENTS_ROOT) {
+            files.for_each(|_, file| {
+                let file = file.into_container().ok().and_then(|f| f.into_map().ok());
+                filed |= file.is_some_and(|file| {
+                    written.set.contains_key(&file.id()) && file.get(FIELD_DELETED_AT).is_none()
+                });
+            });
+        }
+        tagged || filed
+    }
+
+    /// Whether this device put the block of `meta` in the Trash, or took it out,
+    /// without the purge having seen it.
+    fn trashed_here(&self, meta: &ContainerID) -> bool {
+        let mut writes = self.0.values().filter_map(|written| written.set.get(meta));
+        writes.any(|keys| keys.contains(FIELD_DELETED_AT))
+    }
+}
+
+impl Written {
+    fn by(doc: &LoroDoc, ops: IdSpan) -> Self {
+        let mut written = Self::default();
+        let changes = doc.export_json_in_id_span(ops);
+        for op in changes.into_iter().flat_map(|change| change.ops) {
+            match op.content {
+                JsonOpContent::Map(JsonMapOp::Insert { key, .. }) => {
+                    written.set.entry(op.container).or_default().insert(key);
+                }
+                JsonOpContent::Text(_) => {
+                    written.texts.insert(op.container);
+                }
+                _ => {}
+            }
+        }
+        written
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::{ImportDelta, LoroEngine};
+    use super::super::{ImportDelta, LoroEngine, PropertyValue};
 
     /// A holds page `P` ("Trip notes") with the block `OLD`; B starts from A's
     /// snapshot.
@@ -354,20 +502,89 @@ mod tests {
         );
     }
 
-    /// A page that left for another space takes the block along, whatever way
-    /// it goes there.
+    /// Of blocks both devices had, the one B edited is kept, with what the
+    /// purge deleted beside it; the block above it is not.
     #[test]
-    fn a_block_written_here_on_a_page_that_moved_is_not_put_in_the_trash_7775() {
+    fn a_block_edited_here_that_the_purge_never_saw_is_kept_with_what_it_held_7901() {
         let (mut a, mut b) = pair();
-        b.apply_create_block("NEW", "content", "written on B", Some("P"), 1)
+        a.apply_create_block("EDITED", "content", "as both had it", Some("OLD"), 0)
             .unwrap();
-        a.mark_left_at("P", 5, None).unwrap();
+        a.apply_set_property("EDITED", "kind", Some("from A"))
+            .unwrap();
+        a.apply_add_tag("EDITED", "TAG").unwrap();
+        pull(&a, &mut b);
+        b.apply_edit_via_diff_splice("EDITED", "edited on B")
+            .unwrap();
         a.apply_purge_block("P").unwrap();
 
         let delta = pull(&a, &mut b);
+        pull(&b, &mut a);
 
-        assert_eq!(delta.kept, []);
-        assert_eq!(ids(&delta.purged), ["NEW", "OLD", "P"]);
+        let page = delta.kept[0].page_id.as_str();
+        assert_eq!(ids(&delta.purged), ["OLD", "P"]);
+        for engine in [&a, &b] {
+            assert_eq!(text(engine, "EDITED"), "edited on B");
+            assert_eq!(engine.read_parent("EDITED").unwrap().as_deref(), Some(page));
+            assert_eq!(
+                engine.read_property_typed("EDITED", "kind").unwrap(),
+                Some(PropertyValue::Str("from A".into()))
+            );
+            assert_eq!(engine.read_tags("EDITED").unwrap(), ["TAG"]);
+        }
+    }
+
+    /// The purge named the edited block itself.
+    #[test]
+    fn an_edited_block_purged_by_itself_is_kept_with_what_was_written_under_it_7901() {
+        let (mut a, mut b) = pair();
+        b.apply_edit_via_diff_splice("OLD", "edited on B").unwrap();
+        b.apply_create_block("NEW", "content", "written on B", Some("OLD"), 0)
+            .unwrap();
+        a.apply_purge_block("OLD").unwrap();
+
+        let delta = pull(&a, &mut b);
+        pull(&b, &mut a);
+
+        assert_eq!(ids(&delta.purged), [""; 0]);
+        for engine in [&a, &b] {
+            assert_eq!(text(engine, "OLD"), "edited on B");
+            assert_eq!(
+                engine.read_parent("OLD").unwrap().as_deref(),
+                Some(delta.kept[0].page_id.as_str())
+            );
+            assert_eq!(engine.read_parent("NEW").unwrap().as_deref(), Some("OLD"));
+        }
+    }
+
+    /// A page renamed here is its own Trash page, without the blocks the
+    /// purge had seen.
+    #[test]
+    fn a_page_renamed_here_is_kept_as_itself_7901() {
+        let (mut a, mut b) = pair();
+        b.apply_edit_via_diff_splice("P", "Trip to Rome").unwrap();
+        a.apply_purge_block("P").unwrap();
+
+        let delta = pull(&a, &mut b);
+        pull(&b, &mut a);
+
+        assert_eq!(delta.kept[0].page_id.as_str(), "P");
+        for engine in [&a, &b] {
+            assert_eq!(text(engine, "P"), "Trip to Rome");
+            assert!(engine.read_deleted("P").unwrap());
+            assert!(!engine.contains_block("OLD"));
+        }
+    }
+
+    /// Taking a tag off, or a move, writes nothing a purge would lose.
+    #[test]
+    fn a_block_only_untagged_here_is_purged_7901() {
+        let (mut a, mut b) = pair();
+        a.apply_add_tag("OLD", "TAG").unwrap();
+        pull(&a, &mut b);
+        b.apply_remove_tag("OLD", "TAG").unwrap();
+        a.apply_purge_block("P").unwrap();
+
+        assert_eq!(pull(&a, &mut b).kept, []);
     }
 
     #[test]

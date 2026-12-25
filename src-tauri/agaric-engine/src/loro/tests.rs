@@ -27,6 +27,7 @@ fn create_block_round_trips_through_loro() {
             // `position` is the dense 1-based rank among siblings, not the
             // legacy meta value — a sole root child is rank 1.
             position: 1,
+            space: read.space.clone(),
         }
     );
 }

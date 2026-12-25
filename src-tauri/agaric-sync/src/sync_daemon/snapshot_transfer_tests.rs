@@ -212,74 +212,6 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
     materializer.shutdown();
 }
 
-/// An empty catch-up merges nothing, so the docs from the one that fell
-/// back onwards never landed, and a block the main loop's imports deferred may
-/// be a page moved into one of them. Sweeping would purge its drafts, links and
-/// tags before its new doc arrives; the catch-up leaves the block and its
-/// deferral, and its claim, for the next completed pull.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_empty_catchup_leaves_what_its_session_deferred_5712() {
-    use agaric_engine::loro::registry::LoroEngineRegistry;
-
-    const DEFERRED: &str = "01HZ5712000000000000DEFER0";
-    let (init_pool, _init_dir) = test_pool().await;
-    let materializer = Materializer::new(init_pool.clone());
-    let init_registry = LoroEngineRegistry::new();
-    let claim = init_registry.begin_inbound_sync();
-    sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, 'content', 'gone')")
-        .bind(DEFERRED)
-        .execute(&init_pool)
-        .await
-        .expect("seed the block the main loop's import took out");
-    sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
-        .bind(DEFERRED)
-        .execute(&init_pool)
-        .await
-        .expect("the main loop defers it");
-
-    let mut pair = quic_pair().await;
-    let (client, server) = (&mut pair.client, &mut pair.server);
-    let init_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
-    let nothing_to_offer = SyncMessage::SyncComplete {
-        last_hash: String::new(),
-    };
-    let (sent, recv_res) = tokio::join!(
-        send_sync_message(&mut server.send, &nothing_to_offer),
-        try_receive_snapshot_catchup(
-            &mut client.recv,
-            &NOT_CANCELLED,
-            &init_pool,
-            &materializer,
-            &init_sink,
-            REMOTE_DEV,
-            None,
-            Some(EngineReloadCtx {
-                registry: &init_registry,
-                device_id: LOCAL_DEV,
-                inbound: Some(claim),
-                paired_peer: false,
-            }),
-        ),
-    );
-    sent.expect("the responder ends the catch-up");
-    recv_res.expect("an empty catch-up is not a sync failure");
-
-    let left: (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT COUNT(*) FROM blocks WHERE id = ?1), \
-                (SELECT COUNT(*) FROM sync_deferred_purges)",
-    )
-    .bind(DEFERRED)
-    .fetch_one(&init_pool)
-    .await
-    .expect("count what is left");
-    assert_eq!(
-        (left, init_registry.inbound_syncs_in_flight()),
-        ((1, 1), 0),
-        "the empty catch-up kept the block and its deferral, and its claim left"
-    );
-    materializer.shutdown();
-}
-
 /// A catch-up for a peer the user unpaired while its session ran records
 /// nothing, rather than creating the row again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -308,7 +240,6 @@ async fn a_catchup_for_an_unpaired_peer_leaves_it_unpaired() {
             Some(EngineReloadCtx {
                 registry: &init_registry,
                 device_id: LOCAL_DEV,
-                inbound: None,
                 paired_peer: true,
             }),
         ),
@@ -434,7 +365,6 @@ async fn run_catchup_with_ids(
             Some(EngineReloadCtx {
                 registry: &init_registry,
                 device_id: LOCAL_DEV,
-                inbound: None,
                 paired_peer: false,
             }),
         ),
@@ -867,7 +797,6 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
             Some(EngineReloadCtx {
                 registry: &init_registry,
                 device_id: LOCAL_DEV,
-                inbound: None,
                 paired_peer: false,
             }),
         ),
@@ -1029,7 +958,6 @@ async fn a_catchup_that_fails_after_merging_says_what_it_merged() {
             Some(EngineReloadCtx {
                 registry: &registry,
                 device_id: LOCAL_DEV,
-                inbound: None,
                 paired_peer: false,
             }),
         )
@@ -1043,33 +971,19 @@ async fn a_catchup_that_fails_after_merging_says_what_it_merged() {
     }
 }
 
-/// A catch-up whose snapshot no longer holds a block, which no other
-/// engine holds either. `inbound` is the claim the session handed it, if any.
-/// Returns the initiator's block ids, how many ids wait to be swept, how
-/// many inbound syncs are in flight, and the page titles of each
-/// `LocalTextKept` the initiator emitted, once the catch-up has ended.
+/// A catch-up whose snapshot no longer holds a block. `before` writes to the
+/// initiator's registry once it holds both blocks. Returns the initiator's
+/// block ids and the page titles of each `LocalTextKept` it emitted, once the
+/// catch-up has ended.
 async fn catchup_that_drops_a_block(
-    inbound: impl FnOnce(
-        &agaric_engine::loro::registry::LoroEngineRegistry,
-    ) -> Option<agaric_engine::loro::registry::InboundSync>,
-) -> (Vec<String>, i64, usize, Vec<Vec<String>>) {
-    catchup_that_drops_a_block_after(inbound, &[]).await
-}
-
-/// [`catchup_that_drops_a_block`], with `sql_before` run on the initiator
-/// once it holds both blocks and before the catch-up.
-async fn catchup_that_drops_a_block_after(
-    inbound: impl FnOnce(
-        &agaric_engine::loro::registry::LoroEngineRegistry,
-    ) -> Option<agaric_engine::loro::registry::InboundSync>,
-    sql_before: &[&'static str],
-) -> (Vec<String>, i64, usize, Vec<Vec<String>>) {
+    before: impl FnOnce(&agaric_engine::loro::registry::LoroEngineRegistry),
+) -> (Vec<String>, Vec<Vec<String>>) {
     use crate::sync_protocol::loro_sync::{self, ApplyOutcome};
     use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
     use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
 
-    let space = DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    let space = DocKey::vault();
     let (page, gone) = ("01HZ0000000000000000PAGE57", "01HZ00000000000000000GONE57");
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_registry = LoroEngineRegistry::new();
@@ -1100,9 +1014,6 @@ async fn catchup_that_drops_a_block_after(
         matches!(outcome, ApplyOutcome::Imported { .. }),
         "precondition: the initiator holds both blocks"
     );
-    for sql in sql_before {
-        sqlx::query(*sql).execute(&init_pool).await.unwrap();
-    }
     resp_registry
         .for_doc(&space, REMOTE_DEV)
         .unwrap()
@@ -1115,7 +1026,7 @@ async fn catchup_that_drops_a_block_after(
     let resp_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
     let init_events = Arc::new(RecordingEventSink::new());
     let init_sink: Arc<dyn SyncEventSink> = init_events.clone();
-    let inbound = inbound(&init_registry);
+    before(&init_registry);
     let (offer_res, recv_res) = tokio::join!(
         try_offer_loro_snapshot_catchup(
             &mut server.send,
@@ -1136,7 +1047,6 @@ async fn catchup_that_drops_a_block_after(
             Some(EngineReloadCtx {
                 registry: &init_registry,
                 device_id: LOCAL_DEV,
-                inbound,
                 paired_peer: false,
             }),
         ),
@@ -1148,10 +1058,6 @@ async fn catchup_that_drops_a_block_after(
         .fetch_all(&init_pool)
         .await
         .unwrap();
-    let deferred: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sync_deferred_purges")
-        .fetch_one(&init_pool)
-        .await
-        .unwrap();
     init_mat.shutdown();
     let kept = init_events
         .events()
@@ -1161,12 +1067,7 @@ async fn catchup_that_drops_a_block_after(
             _ => None,
         })
         .collect();
-    (
-        rows,
-        deferred,
-        init_registry.inbound_syncs_in_flight(),
-        kept,
-    )
+    (rows, kept)
 }
 
 /// A catch-up whose snapshot purged the parent of a block written
@@ -1174,12 +1075,9 @@ async fn catchup_that_drops_a_block_after(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_catchup_that_keeps_local_text_says_so_6561() {
     let written = "01HZ000000000000000WRITE57";
-    let (rows, _, _, kept) = catchup_that_drops_a_block(|registry| {
+    let (rows, kept) = catchup_that_drops_a_block(|registry| {
         registry
-            .for_doc(
-                &agaric_engine::loro::doc_key::DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-                LOCAL_DEV,
-            )
+            .for_doc(&agaric_engine::loro::doc_key::DocKey::vault(), LOCAL_DEV)
             .unwrap()
             .engine_mut()
             .apply_create_block(
@@ -1190,7 +1088,6 @@ async fn a_catchup_that_keeps_local_text_says_so_6561() {
                 0,
             )
             .unwrap();
-        None
     })
     .await;
 
@@ -1201,237 +1098,12 @@ async fn a_catchup_that_keeps_local_text_says_so_6561() {
     );
 }
 
-/// A catch-up's sweep keeps a block that reached SQL alone under one the
-/// catch-up purges, and says so, as a pull session's sweep does.
+/// A block the catch-up's snapshot no longer holds is purged from SQL.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_catchup_whose_sweep_keeps_local_text_says_so() {
-    let written = "01HZ000000000000000WRITE57";
-    let (rows, deferred, _, kept) = catchup_that_drops_a_block_after(
-        |_| None,
-        &[
-            "INSERT INTO blocks (id, block_type, content, page_id) \
-             VALUES ('01ARZ3NDEKTSV4RRFFQ69G5FAV', 'page', 'space', '01ARZ3NDEKTSV4RRFFQ69G5FAV')",
-            "INSERT INTO spaces (id) VALUES ('01ARZ3NDEKTSV4RRFFQ69G5FAV')",
-            "UPDATE blocks SET space_id = '01ARZ3NDEKTSV4RRFFQ69G5FAV' \
-             WHERE id IN ('01HZ0000000000000000PAGE57', '01HZ00000000000000000GONE57')",
-            "INSERT INTO blocks (id, block_type, content, parent_id, page_id, position, space_id) \
-             SELECT '01HZ000000000000000WRITE57', 'content', 'written here', id, page_id, 1, space_id \
-             FROM blocks WHERE id = '01HZ00000000000000000GONE57'",
-        ],
-    )
-    .await;
-
-    assert_eq!(kept, vec![vec!["doomed".to_owned()]]);
-    assert_eq!(deferred, 0, "nothing waits for a later pull");
-    assert!(
-        rows.iter().any(|id| id == written) && !rows.iter().any(|id| id.ends_with("GONE57")),
-        "the written block keeps its row and the purged one is gone, got {rows:?}"
-    );
-}
-
-/// A catch-up carries every space's snapshot, so it ends the pull the
-/// way a normal session does: a block its snapshot no longer holds, and no
-/// other engine does, is purged from SQL once the last snapshot has merged.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn loro_snapshot_catchup_purges_what_its_snapshots_dropped_5712() {
-    let (rows, deferred, in_flight, _) = catchup_that_drops_a_block(|_| None).await;
-    assert_eq!(
-        rows,
-        vec!["01HZ0000000000000000PAGE57".to_owned()],
-        "the catch-up's end purged the block its snapshot dropped"
-    );
-    assert_eq!(
-        (deferred, in_flight),
-        (0, 0),
-        "nothing waits for a later pull, and the catch-up is no longer in flight"
-    );
-}
-
-/// The claim a session's main loop took before it fell back to the
-/// catch-up is the one the catch-up's sweep ends. A catch-up that took a second
-/// claim beside it would never be the last to end, and sweep nothing.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_catchup_ends_the_claim_its_session_handed_it_5712() {
-    let (rows, deferred, in_flight, _) =
-        catchup_that_drops_a_block(|registry| Some(registry.begin_inbound_sync())).await;
-    assert_eq!(
-        (rows, deferred, in_flight),
-        (vec!["01HZ0000000000000000PAGE57".to_owned()], 0, 0),
-        "the catch-up swept, and the handed-over claim left with it"
-    );
-}
-
-/// A catch-up is a pull too. A pull that ends while it still merges
-/// leaves what the catch-up has deferred, which the catch-up's last snapshot
-/// claims.
-///
-/// The responder moves `page` from the old space to the new one and sends the
-/// old space's snapshot first. Once the initiator has merged it, another pull
-/// ends, and only then does the new space's snapshot arrive.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_pull_ending_during_a_catchup_leaves_what_the_catchup_deferred_5712() {
-    use crate::sync_protocol::loro_sync::{self, ApplyOutcome};
-    use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
-    use agaric_engine::loro::doc_key::DocKey;
-    use agaric_engine::loro::registry::LoroEngineRegistry;
-
-    let (old, new) = (
-        DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
-        DocKey::from_stored("01BX5ZZKBKACTAV9WEVGEMMVRZ"),
-    );
-    let (page, kid) = ("01HZ0000000000000000PAGE57", "01HZ000000000000000CHILD57");
-    let resp_registry = LoroEngineRegistry::new();
-    let before_the_move = {
-        let mut g = resp_registry.for_doc(&old, REMOTE_DEV).unwrap();
-        let e = g.engine_mut();
-        e.apply_create_block(page, "page", "Plan", None, 0).unwrap();
-        e.apply_create_block(kid, "content", "step", Some(page), 0)
-            .unwrap();
-        e.export_snapshot().unwrap()
-    };
-    let (init_pool, _init_dir) = test_pool().await;
-    let init_mat = Materializer::new(init_pool.clone());
-    let init_registry = LoroEngineRegistry::new();
-    let outcome = loro_sync::apply_remote(
-        &init_pool,
-        &init_registry,
-        LOCAL_DEV,
-        LoroSyncMessage::Snapshot {
-            protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: old.clone(),
-            bytes: before_the_move,
-        },
-    )
-    .await
-    .unwrap();
-    assert!(
-        matches!(outcome, ApplyOutcome::Imported { .. }),
-        "precondition: the initiator holds the page and its block"
-    );
-    sqlx::query(
-        "INSERT INTO block_drafts (block_id, content, updated_at) VALUES (?, 'unsaved', 1)",
-    )
-    .bind(kid)
-    .execute(&init_pool)
-    .await
-    .unwrap();
-    resp_registry
-        .for_doc(&old, REMOTE_DEV)
-        .unwrap()
-        .engine_mut()
-        .apply_purge_block(page)
-        .unwrap();
-    {
-        let mut g = resp_registry.for_doc(&new, REMOTE_DEV).unwrap();
-        let e = g.engine_mut();
-        e.apply_create_block(page, "page", "Plan", None, 0).unwrap();
-        e.apply_create_block(kid, "content", "step", Some(page), 0)
-            .unwrap();
-    }
-    let snapshot = |space: &DocKey| LoroSyncMessage::Snapshot {
-        protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: space.clone(),
-        bytes: resp_registry
-            .for_doc(space, REMOTE_DEV)
-            .unwrap()
-            .engine_mut()
-            .export_snapshot()
-            .unwrap(),
-    };
-
-    /// The page, its block and the draft on the block.
-    async fn rows(pool: &SqlitePool) -> (Vec<String>, i64) {
-        let blocks = sqlx::query_scalar("SELECT id FROM blocks ORDER BY id")
-            .fetch_all(pool)
-            .await
-            .unwrap();
-        let drafts = sqlx::query_scalar("SELECT COUNT(*) FROM block_drafts")
-            .fetch_one(pool)
-            .await
-            .unwrap();
-        (blocks, drafts)
-    }
-    let whole = rows(&init_pool).await;
-    assert_eq!(whole.0.len(), 2, "precondition: the page and its block");
-
-    let mut pair = quic_pair().await;
-    let (client, server) = (&mut pair.client, &mut pair.server);
-    let init_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
-    let responder = async {
-        let timeout = std::time::Duration::from_secs(30);
-        send_sync_message(
-            &mut server.send,
-            &SyncMessage::LoroSync {
-                msg: snapshot(&old),
-                is_last: false,
-            },
-        )
-        .await
-        .unwrap();
-        tokio::time::timeout(timeout, async {
-            while sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM sync_deferred_purges")
-                .fetch_one(&init_pool)
-                .await
-                .unwrap()
-                == 0
-            {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .expect("the catch-up merges the old space's snapshot");
-
-        let swept = loro_sync::sweep_deferred_purges(&init_pool, &init_registry)
-            .await
-            .unwrap();
-        assert!(swept.is_empty(), "the catch-up is still merging");
-        assert_eq!(rows(&init_pool).await, whole, "so nothing was deleted");
-
-        send_sync_message(
-            &mut server.send,
-            &SyncMessage::LoroSync {
-                msg: snapshot(&new),
-                is_last: true,
-            },
-        )
-        .await
-        .unwrap();
-    };
-    let (_, recv_res) = tokio::join!(
-        responder,
-        try_receive_snapshot_catchup(
-            &mut client.recv,
-            &NOT_CANCELLED,
-            &init_pool,
-            &init_mat,
-            &init_sink,
-            REMOTE_DEV,
-            None,
-            Some(EngineReloadCtx {
-                registry: &init_registry,
-                device_id: LOCAL_DEV,
-                inbound: None,
-                paired_peer: false,
-            }),
-        ),
-    );
-    recv_res.expect("initiator catch-up");
-
-    assert_eq!(
-        rows(&init_pool).await,
-        whole,
-        "the new space's snapshot claims the page, and the draft on its block stays"
-    );
-    let deferred: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sync_deferred_purges")
-        .fetch_one(&init_pool)
-        .await
-        .unwrap();
-    assert_eq!(
-        (deferred, init_registry.inbound_syncs_in_flight()),
-        (0, 0),
-        "the catch-up swept and left"
-    );
-    init_mat.shutdown();
+async fn loro_snapshot_catchup_purges_what_its_snapshot_dropped_5712() {
+    let (rows, kept) = catchup_that_drops_a_block(|_| ()).await;
+    assert_eq!(rows, vec!["01HZ0000000000000000PAGE57".to_owned()]);
+    assert_eq!(kept, Vec::<Vec<String>>::new());
 }
 
 /// A responder whose engine registry is empty has nothing to

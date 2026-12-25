@@ -333,6 +333,8 @@ pub struct BlockSnapshot {
     /// projected into the SQL `position` column — not the legacy
     /// `FIELD_POSITION` meta value.
     pub position: i64,
+    /// [`LoroEngine::space_of`]; `None` in a snapshot no engine made.
+    pub space: Option<String>,
 }
 
 /// A property value as the engine stores it natively.
@@ -629,6 +631,7 @@ pub use aliases::page_alias_key;
 
 /// Property definitions: apply and read.
 mod property_defs;
+pub use property_defs::def_slot_parts;
 
 /// Attachment metadata: apply and read.
 mod attachments;
@@ -3029,10 +3032,6 @@ mod op_coverage_tests {
     #[test]
     fn apply_purge_block_removes_block() {
         let mut engine = engine_with_block(BLOCK_A);
-        // Seed properties + tag so we can assert purge cascades.
-        engine
-            .apply_set_property(BLOCK_A, "k", Some("v"))
-            .expect("set prop");
         engine.apply_add_tag(BLOCK_A, TAG_X).expect("add tag");
 
         engine.apply_purge_block(BLOCK_A).expect("purge");
@@ -3041,14 +3040,7 @@ mod op_coverage_tests {
             engine.read_block(BLOCK_A).unwrap().is_none(),
             "purged block must be absent"
         );
-        assert!(
-            engine.read_property_typed(BLOCK_A, "k").unwrap().is_none(),
-            "purged block's properties must be wiped"
-        );
-        assert!(
-            engine.read_tags(BLOCK_A).unwrap().is_empty(),
-            "purged block's tags must be wiped"
-        );
+        assert_eq!(engine.read_tag_edges().unwrap(), []);
     }
 
     #[test]
@@ -3073,43 +3065,6 @@ mod op_coverage_tests {
         // BLOCK_B must survive untouched.
         let snap_b = engine.read_block(BLOCK_B).unwrap().expect("B present");
         assert_eq!(snap_b.content, "world");
-    }
-
-    /// Out-of-order replay can leave `block_properties` / `block_tags`
-    /// entries for a block that has no tree node (its ops arrived before its
-    /// create, or after a concurrent purge). Purging that id must still sweep
-    /// those entries — the idempotent-cleanup half of `apply_purge_block`.
-    #[test]
-    fn apply_purge_block_sweeps_entries_of_a_block_with_no_tree_node() {
-        let mut engine = LoroEngine::new();
-        engine
-            .apply_set_property(BLOCK_A, "k", Some("v"))
-            .expect("set prop");
-        engine.apply_add_tag(BLOCK_A, TAG_X).expect("add tag");
-        assert!(
-            engine.read_block(BLOCK_A).unwrap().is_none(),
-            "precondition: no tree node"
-        );
-        assert!(
-            engine.read_property_typed(BLOCK_A, "k").unwrap().is_some(),
-            "precondition: the property entry exists without a node"
-        );
-        assert_eq!(
-            engine.read_tags(BLOCK_A).unwrap(),
-            vec![TAG_X.to_string()],
-            "precondition: the tag entry exists without a node"
-        );
-
-        engine.apply_purge_block(BLOCK_A).expect("purge");
-
-        assert!(
-            engine.read_property_typed(BLOCK_A, "k").unwrap().is_none(),
-            "purge must sweep the node-less block's property entry"
-        );
-        assert!(
-            engine.read_tags(BLOCK_A).unwrap().is_empty(),
-            "purge must sweep the node-less block's tag entry"
-        );
     }
 
     // ── DeleteProperty ────────────────────────────────────────────────
@@ -3737,62 +3692,6 @@ mod tree_tests {
         assert!(b.read_block("c").unwrap().is_none());
         assert!(b.read_block("g").unwrap().is_none());
         assert_eq!(b.count_alive_blocks().unwrap(), 0);
-    }
-
-    /// Purging the seed must also wipe every DESCENDANT's
-    /// `block_properties` and `block_tags` entries from the LoroDoc, not
-    /// just the seed's. The purge command emits a single seed `PurgeBlock`
-    /// and SQL-cascades descendants; the engine has no per-descendant
-    /// fan-out, so `apply_purge_block` must prune the whole subtree's map
-    /// entries locally or they leak into the doc/snapshot forever (and are
-    /// exported to peers), breaking engine/SQL parity. Fails pre-fix: the
-    /// child's property/tag entries linger after the parent is purged.
-    #[test]
-    fn purge_parent_wipes_descendant_property_and_tag_entries() {
-        // A tag id (raw ULID, as `apply_add_tag` expects).
-        const TAG: &str = "01HZ00000000000000000000T1";
-
-        let mut a = LoroEngine::with_peer_id("DEV-2694").unwrap();
-        a.apply_create_block("p", "page", "P", None, 0).unwrap();
-        a.apply_create_block("c", "content", "C", Some("p"), 0)
-            .unwrap();
-        // Property AND tag live on the CHILD, not the seed.
-        a.apply_set_property("c", "k", Some("v")).unwrap();
-        a.apply_add_tag("c", TAG).unwrap();
-
-        // Precondition: the child's raw map entries exist before the purge.
-        assert!(
-            a.doc.get_map(BLOCK_PROPERTIES_ROOT).get("c").is_some(),
-            "precondition: child must have a block_properties entry"
-        );
-        assert!(
-            a.doc.get_map(BLOCK_TAGS_ROOT).get("c").is_some(),
-            "precondition: child must have a block_tags entry"
-        );
-
-        // Purge the SEED only (mirrors the command's single-op cascade).
-        a.apply_purge_block("p").unwrap();
-
-        // The child's raw map entries must be GONE from the LoroDoc — not
-        // merely the seed's. Without the descendant loop these linger and
-        // bloat the doc/snapshot, and get exported to peers.
-        assert!(
-            a.doc.get_map(BLOCK_PROPERTIES_ROOT).get("c").is_none(),
-            "purged descendant must not leak a block_properties entry"
-        );
-        assert!(
-            a.doc.get_map(BLOCK_TAGS_ROOT).get("c").is_none(),
-            "purged descendant must not leak a block_tags entry"
-        );
-        // The public read surface agrees (both read the raw maps directly).
-        assert!(
-            a.read_property_typed("c", "k").unwrap().is_none(),
-            "purged descendant's property must be unreadable"
-        );
-        assert!(
-            a.read_tags("c").unwrap().is_empty(),
-            "purged descendant's tags must be unreadable"
-        );
     }
 
     /// A cyclic move skips the reparent; the node keeps its current parent and

@@ -1848,7 +1848,7 @@ fn purge_op_payload(
 /// purge's transaction: the command's `loro_doc_delta` row holds it,
 /// and a rollback rewinds it. The purge commands do no other engine work.
 ///
-/// Drops each purged subtree from the per-space Loro engine using the
+/// Drops each purged subtree from the Loro engine using the
 /// PRE-CASCADE-captured cohort + space (the SQL rows are gone once the
 /// cascade has run, so neither could be recovered then).
 /// `engine_apply(PurgeBlock)` removes a block's
@@ -1856,13 +1856,6 @@ fn purge_op_payload(
 /// per-block-id, so the whole captured cohort is driven. Mirrors the
 /// delete/restore fan-out. A no-space root is a no-op; the SQL cascade stands
 /// as the durable outcome.
-///
-/// A purged block that keys an engine is a space: its engine is evicted, as
-/// the applied purge evicts it, after every engine write here and before the
-/// commit, so the commit saves no delta for it (`DetachedRevert::deltas`
-/// skips an engine the registry no longer holds) and no later save restores
-/// the rows `purge_subtree_tables` deleted. A commit that then fails puts the
-/// engine back with the rows: the rollback log holds it.
 fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngineFanout]) {
     let state = materializer.loro_state();
     for (op_record, cohort, purge_space_id) in fanout {
@@ -1891,12 +1884,6 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
                 state,
             );
         }
-    }
-    for cohort_id in fanout.iter().flat_map(|(_, cohort, _)| cohort) {
-        state.registry.evict_doc(
-            &doc_of(&agaric_store::space::SpaceId::from_trusted(cohort_id)),
-            &state.revert,
-        );
     }
 }
 

@@ -24,11 +24,9 @@ mod engine_apply_unit_tests {
     };
     use agaric_store::space::SpaceId;
 
-    /// Two valid ULIDs reused across these tests.
+    /// Valid ULIDs reused across these tests.
     const SPACE_A: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-    const SPACE_B: &str = "01BX5ZZKBKACTAV9WEVGEMMVRZ";
     const BLOCK_1: &str = "01HZ00000000000000000000AB";
-    const BLOCK_2: &str = "01HZ00000000000000000000CD";
     const DEVICE_ID: &str = "device-engine-apply-test";
 
     fn fresh_state() -> LoroState {
@@ -149,54 +147,6 @@ mod engine_apply_unit_tests {
             engine.read_deleted(BLOCK_1).expect("read_deleted"),
             "delete must have applied"
         );
-    }
-
-    /// CreateBlocks for two different spaces must produce two engines
-    /// in the registry that don't share state.
-    #[test]
-    fn dispatch_two_spaces_yields_two_isolated_engines() {
-        let state = fresh_state();
-        let space_a = SpaceId::from_trusted(SPACE_A);
-        let space_b = SpaceId::from_trusted(SPACE_B);
-
-        let op_a = create_op(BLOCK_1, "in A");
-        engine_apply(
-            "DEV/1",
-            &op_a,
-            DEVICE_ID,
-            &doc_of(&space_a),
-            "2025-01-15T12:00:00Z",
-            &state,
-        );
-        let op_b = create_op(BLOCK_2, "in B");
-        engine_apply(
-            "DEV/2",
-            &op_b,
-            DEVICE_ID,
-            &doc_of(&space_b),
-            "2025-01-15T12:00:00Z",
-            &state,
-        );
-
-        assert_eq!(state.registry.len(), 2, "must hold two distinct engines");
-
-        // Engine A must NOT have BLOCK_2 and engine B must NOT have BLOCK_1.
-        {
-            let mut g = state
-                .registry
-                .for_doc(&doc_of(&space_a), DEVICE_ID)
-                .expect("a");
-            assert!(g.engine_mut().read_block(BLOCK_2).unwrap().is_none());
-            assert!(g.engine_mut().read_block(BLOCK_1).unwrap().is_some());
-        }
-        {
-            let mut g = state
-                .registry
-                .for_doc(&doc_of(&space_b), DEVICE_ID)
-                .expect("b");
-            assert!(g.engine_mut().read_block(BLOCK_1).unwrap().is_none());
-            assert!(g.engine_mut().read_block(BLOCK_2).unwrap().is_some());
-        }
     }
 
     // ---------------------------------------------------------------------

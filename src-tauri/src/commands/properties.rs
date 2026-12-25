@@ -3552,7 +3552,7 @@ mod count_property_usage_tests {
             .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
             .unwrap()
             .engine_mut()
-            .read_property_def("stage")
+            .read_property_def(TEST_SPACE_ID, "stage")
             .unwrap();
         assert_eq!(in_doc, None, "the doc rewound");
         let rows: i64 = sqlx::query_scalar(

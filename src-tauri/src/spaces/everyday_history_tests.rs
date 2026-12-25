@@ -24,11 +24,12 @@
 //!   -E 'test(search_random_histories)'
 //! ```
 //!
-//! `EVERYDAY_MOVES=1` moves pages between spaces too, which loses writes today.
+//! `EVERYDAY_MOVES=1` moves pages between spaces too.
 //!
 //! Not reached: clocks that disagree, a command killed half way, the order of
 //! blocks, and files, links, aliases and templates.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
@@ -175,8 +176,7 @@ enum Step {
     Pull {
         to: usize,
         from: usize,
-        order: Vec<usize>,
-        cut: bool,
+        killed: bool,
     },
     Restart {
         d: usize,
@@ -235,11 +235,10 @@ impl std::fmt::Display for Step {
             Step::Pull {
                 to,
                 from,
-                order,
-                cut: true,
+                killed: true,
             } => write!(
                 f,
-                "{} syncs from {} but only spaces {order:?} arrive",
+                "{} syncs from {} and is killed before it has saved what came",
                 dev(to),
                 dev(from)
             ),
@@ -447,26 +446,25 @@ impl World {
         })
     }
 
+    /// [`Self::run`], with `step` in `steps` unless it did nothing.
+    async fn run_noted(&mut self, step: Step, steps: &RefCell<Vec<Step>>) {
+        steps.borrow_mut().push(step.clone());
+        if !self.run(&step).await {
+            steps.borrow_mut().pop();
+        }
+    }
+
     /// Run `step` where it applies. `false` when it did nothing.
     async fn run(&mut self, step: &Step) -> bool {
         let (d, target) = match step {
-            Step::Pull {
-                to,
-                from,
-                order,
-                cut,
-            } => {
-                for s in order {
-                    self.devs[*to]
-                        .import_news(&self.devs[*from], &self.spaces[*s])
-                        .await;
+            Step::Pull { to, from, killed } => {
+                if *killed {
+                    pull_and_die(&mut self.devs, *to, *from).await;
+                } else {
+                    self.devs[*to].pull_news(&self.devs[*from]).await.unwrap();
                 }
-                // What a sync that broke off brought is not counted as seen.
-                if !*cut {
-                    self.devs[*to].end_session().await;
-                    let news = self.seen[*from].clone();
-                    self.seen[*to].extend(news);
-                }
+                let news = self.seen[*from].clone();
+                self.seen[*to].extend(news);
                 return true;
             }
             Step::Restart { d, save } => {
@@ -765,15 +763,13 @@ impl World {
                     format!("A: {} || {}: {}", near(&x), d.id, near(&y)),
                 );
             }
-            for s in &self.spaces {
-                if d.engine_view(s) != self.devs[0].engine_view(s) {
-                    bad.insert("documents differ".into(), self.name(s));
-                }
+            if d.engine_view() != self.devs[0].engine_view() {
+                bad.insert("documents differ".into(), d.id.into());
             }
         }
         for b in self.pages.iter().chain(self.blocks.iter().flatten()) {
             if !rows.contains_key(b.as_str()) && self.purged.contains(b.as_str()) {
-                if !self.devs[0].holders(b).is_empty() {
+                if self.devs[0].space_of(b).is_some() {
                     bad.insert("purged in the rows only".into(), self.name(b.as_str()));
                 }
                 continue;
@@ -781,8 +777,8 @@ impl World {
             if !rows.contains_key(b.as_str()) {
                 bad.insert("block lost".into(), self.name(b.as_str()));
             }
-            if self.devs[0].holders(b).len() != 1 {
-                bad.insert("not in exactly one document".into(), self.name(b.as_str()));
+            if self.devs[0].space_of(b).is_none() {
+                bad.insert("not in the document".into(), self.name(b.as_str()));
             }
         }
         for (b, toks) in &self.typed {
@@ -928,11 +924,37 @@ async fn restart(dev: &mut Device, save: bool) {
         .unwrap();
     crate::repair::repair_unreachable_content_at_boot(&dev.pool, &dev.pool, dev.id, &mat).await;
     mat.flush_background().await.unwrap();
+    // The sweeper's first tick, which runs the rebuilds a kill left owed.
+    crate::materializer::retry_queue::sweep_once(&dev.pool, &dev.pool, &mat)
+        .await
+        .unwrap();
+    mat.flush_background().await.unwrap();
     assert!(
         boots_from_saved_rows(&dev.pool).await.unwrap(),
         "the next start is a replay"
     );
     dev.mat = mat;
+}
+
+/// `to` pulls from `from` and is killed after the document took what came and
+/// before its rows were written: the start that follows finds it in the inbox.
+async fn pull_and_die(devs: &mut [Device], to: usize, from: usize) {
+    sqlx::query(
+        "CREATE TRIGGER killed BEFORE DELETE ON loro_sync_inbox \
+         BEGIN SELECT RAISE(ABORT, 'killed'); END",
+    )
+    .execute(&devs[to].pool)
+    .await
+    .unwrap();
+    devs[to]
+        .pull_news(&devs[from])
+        .await
+        .expect_err("the import dies before its rows are written");
+    sqlx::query("DROP TRIGGER killed")
+        .execute(&devs[to].pool)
+        .await
+        .unwrap();
+    restart(&mut devs[to], false).await;
 }
 
 /// The vaults every history starts from, built once: two pages of two blocks
@@ -966,9 +988,8 @@ async fn start(devices: usize) -> Start {
         }
         pages.push(page);
     }
-    let order: Vec<&str> = spaces.iter().map(String::as_str).collect();
     for d in &devs[1..] {
-        super::two_device_move_tests::met(a, d, &order).await;
+        super::two_device_move_tests::met(a, d).await;
     }
     let dir = tempfile::TempDir::new().unwrap();
     for d in &mut devs {
@@ -1041,8 +1062,7 @@ fn whole_pull(to: usize, from: usize) -> Step {
     Step::Pull {
         to,
         from,
-        order: vec![0, 1, 2],
-        cut: false,
+        killed: false,
     }
 }
 
@@ -1076,68 +1096,41 @@ async fn finish(mut w: World) -> Faults {
             );
             bad.insert(format!("{STALE}{}", s.artefact), what);
         }
-        for (doc, block, placed) in d.misplaced_roots() {
-            let what = format!("{}: {} of {doc} says {placed:?}", d.id, w.name(&block));
-            bad.insert(
-                "a page's node names another space than its doc's".into(),
-                what,
-            );
-        }
         d.mat.assert_saved_engines_match_live().await;
         d.mat.shutdown();
     }
     bad
 }
 
-async fn history(start: &Start, seed: u64, moves: bool) -> (Faults, Vec<Step>) {
+/// Runs the history of `seed`, and leaves in `steps` what it ran, also when a
+/// step panics.
+async fn history(start: &Start, seed: u64, moves: bool, steps: &RefCell<Vec<Step>>) -> Faults {
     let mut rng = Rng(seed);
     let mut w = world(start).await;
     let devices = start.devices;
-    let mut steps = Vec::new();
     for _ in 0..=rng.below(4) {
         for d in 0..devices {
             for _ in 0..rng.below(4) {
-                if let Some(step) = w.choose(d, moves, &mut rng).await
-                    && w.run(&step).await
-                {
-                    steps.push(step);
+                if let Some(step) = w.choose(d, moves, &mut rng).await {
+                    w.run_noted(step, steps).await;
                 }
                 if rng.below(6) == 0 {
                     let save = rng.below(2) == 0;
-                    let step = Step::Restart { d, save };
-                    w.run(&step).await;
-                    steps.push(step);
+                    w.run_noted(Step::Restart { d, save }, steps).await;
                 }
                 if rng.below(4) == 0 {
-                    let step = Step::Undo { d };
-                    if w.run(&step).await {
-                        steps.push(step);
-                    }
+                    w.run_noted(Step::Undo { d }, steps).await;
                 }
             }
         }
         for _ in 0..rng.below(3) {
             let to = rng.below(devices);
             let from = (to + 1 + rng.below(devices - 1)) % devices;
-            let mut order: Vec<usize> = (0..w.spaces.len()).collect();
-            for k in (1..order.len()).rev() {
-                order.swap(k, rng.below(k + 1));
-            }
-            let cut = rng.below(3) == 0;
-            if cut {
-                order.truncate(1 + rng.below(w.spaces.len() - 1));
-            }
-            let step = Step::Pull {
-                to,
-                from,
-                order,
-                cut,
-            };
-            w.run(&step).await;
-            steps.push(step);
+            let killed = rng.below(3) == 0;
+            w.run_noted(Step::Pull { to, from, killed }, steps).await;
         }
     }
-    (finish(w).await, steps)
+    finish(w).await
 }
 
 async fn replay(start: &Start, steps: &[Step]) -> Faults {
@@ -1157,7 +1150,7 @@ fn block_on<T>(f: impl Future<Output = T>) -> T {
 }
 
 /// The faults of the history `f` runs; a panic is a fault of its own.
-fn caught<T: Default>(f: impl Future<Output = (Faults, T)>) -> (Faults, T) {
+fn caught(f: impl Future<Output = Faults>) -> Faults {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| block_on(f))).unwrap_or_else(|e| {
         let msg = e
             .downcast_ref::<String>()
@@ -1165,7 +1158,7 @@ fn caught<T: Default>(f: impl Future<Output = (Faults, T)>) -> (Faults, T) {
             .or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_owned()))
             .unwrap_or_default();
         let kind = format!("panic: {}", msg.lines().next().unwrap_or_default());
-        (Faults::from([(kind, msg)]), T::default())
+        Faults::from([(kind, msg)])
     })
 }
 
@@ -1183,7 +1176,7 @@ fn shortened(start: &Start, mut steps: Vec<Step>, mut bad: Faults) -> (Faults, V
         for i in (0..steps.len()).rev() {
             let mut fewer = steps.clone();
             fewer.remove(i);
-            let left = caught(async { (replay(start, &fewer).await, ()) }).0;
+            let left = caught(replay(start, &fewer));
             if left.keys().any(|k| kinds.contains(k)) {
                 (bad, steps) = (left, fewer);
             }
@@ -1202,7 +1195,9 @@ fn check(devices: usize, first_seed: u64, histories: u64, moves: bool) {
     let start = block_on(start(devices));
     let mut failed = Vec::new();
     for seed in first_seed..first_seed + histories {
-        let (mut bad, mut steps) = caught(history(&start, seed, moves));
+        let steps = RefCell::default();
+        let mut bad = caught(history(&start, seed, moves, &steps));
+        let mut steps = steps.into_inner();
         if bad.is_empty() {
             continue;
         }

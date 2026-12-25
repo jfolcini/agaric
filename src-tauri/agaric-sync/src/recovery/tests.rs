@@ -3508,7 +3508,7 @@ async fn seed_space_and_page(
     .execute(pool)
     .await
     .unwrap();
-    let space = DocKey::from_stored(space_id);
+    let space = DocKey::vault();
     let mut guard = state.registry.for_doc(&space, device_id).unwrap();
     guard
         .engine_mut()
@@ -3753,13 +3753,8 @@ type EngineBlock = (
     Vec<(String, agaric_engine::loro::engine::PropertyValue)>,
 );
 
-fn engine_blocks(
-    mat: &Materializer,
-    device_id: &str,
-    space_id: &str,
-    ids: &[&str],
-) -> Vec<EngineBlock> {
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored(space_id);
+fn engine_blocks(mat: &Materializer, device_id: &str, ids: &[&str]) -> Vec<EngineBlock> {
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let mut guard = mat
         .loro_state()
         .registry
@@ -3818,7 +3813,7 @@ async fn crash_after_a_snapshot_pass_replays_only_the_tail_5418() {
     for op in tail {
         apply_like_a_command(&pool, &session, device_id, op).await;
     }
-    let session_engine = engine_blocks(&session, device_id, SPACE, &ids);
+    let session_engine = engine_blocks(&session, device_id, &ids);
     let session_sql = projected_rows(&pool).await;
     // The crash: no exit save, so the tail is in the op log and SQL only.
     session.shutdown();
@@ -3845,7 +3840,7 @@ async fn crash_after_a_snapshot_pass_replays_only_the_tail_5418() {
         report.replay_errors
     );
     assert_eq!(
-        engine_blocks(&boot, device_id, SPACE, &ids),
+        engine_blocks(&boot, device_id, &ids),
         session_engine,
         "the engine must hold every op the session applied: the ones the snapshot \
          lacks come back only through replay"
@@ -3932,7 +3927,7 @@ async fn a_crash_with_rows_saved_and_the_cursor_behind_replays_only_the_tail_652
     for k in SAVED..SAVED + TAIL {
         create(k).await;
     }
-    let session_engine = engine_blocks(&session, device_id, SPACE, &ids);
+    let session_engine = engine_blocks(&session, device_id, &ids);
     let session_sql = projected_rows(&pool).await;
     // dynamic-sql: static SQL, test-only read-back.
     let indexed_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fts_blocks")
@@ -3965,7 +3960,7 @@ async fn a_crash_with_rows_saved_and_the_cursor_behind_replays_only_the_tail_652
         "boot applies the ops no saved row holds, and no other"
     );
     assert_eq!(
-        engine_blocks(&boot, device_id, SPACE, &ids),
+        engine_blocks(&boot, device_id, &ids),
         session_engine,
         "the engine holds what the session's did"
     );
@@ -4199,7 +4194,7 @@ async fn crash_tail_ops_on_blocks_deleted_later_reach_the_engine_5630() {
         .created_at
         .to_string();
     let page_aliases = |mat: &Materializer| {
-        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         let mut guard = mat
             .loro_state()
             .registry
@@ -4207,7 +4202,7 @@ async fn crash_tail_ops_on_blocks_deleted_later_reach_the_engine_5630() {
             .unwrap();
         guard.engine_mut().read_page_aliases(PAGE_ID).unwrap()
     };
-    let session_engine = engine_blocks(&session, device_id, SPACE, &ids);
+    let session_engine = engine_blocks(&session, device_id, &ids);
     let session_aliases = page_aliases(&session);
     let session_sql = projected_rows(&pool).await;
     // The crash: no exit save, so the tail is in the op log and SQL only.
@@ -4234,7 +4229,7 @@ async fn crash_tail_ops_on_blocks_deleted_later_reach_the_engine_5630() {
         report.replay_errors
     );
 
-    let booted = engine_blocks(&boot, device_id, SPACE, &ids);
+    let booted = engine_blocks(&boot, device_id, &ids);
     let block = |wanted: &str| booted.iter().find(|b| b.0 == wanted).unwrap();
     let x = block(X);
     let property = |key: &str| x.4.iter().find(|(k, _)| k == key).map(|(_, v)| v);
@@ -4356,7 +4351,7 @@ async fn crash_tail_move_in_move_out_then_delete_the_old_parent_5630() {
     ] {
         apply_like_a_command(&pool, &session, device_id, op).await;
     }
-    let session_engine = engine_blocks(&session, device_id, SPACE, &ids);
+    let session_engine = engine_blocks(&session, device_id, &ids);
     let session_sql = projected_rows(&pool).await;
     // The crash: no exit save, so the tail is in the op log and SQL only.
     session.shutdown();
@@ -4389,7 +4384,7 @@ async fn crash_tail_move_in_move_out_then_delete_the_old_parent_5630() {
             .await
             .unwrap();
     assert_eq!(w_deleted_at, None, "W is live in SQL, as in the session");
-    let booted = engine_blocks(&boot, device_id, SPACE, &ids);
+    let booted = engine_blocks(&boot, device_id, &ids);
     let w = booted.iter().find(|b| b.0 == W).unwrap();
     assert_eq!(w.2, None, "W is live in the engine");
     assert_eq!(
@@ -4521,7 +4516,7 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
     // Every block the engine holds, against every row SQL holds, as
     // `id -> (parent, deleted)`.
     let engine: std::collections::BTreeMap<String, (Option<String>, bool)> = {
-        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         let mut guard = registry.for_doc(&space, device_id).unwrap();
         let engine = guard.engine_mut();
         engine
@@ -4556,14 +4551,9 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
 }
 
 /// The crash: `session` dies without the exit save, so its tail is in
-/// the op log and SQL only. Then boot: rehydrate the `spaces` engines the last
-/// snapshot pass persisted, and recover.
-async fn crash_and_boot(
-    pool: &SqlitePool,
-    session: Materializer,
-    device_id: &str,
-    spaces: usize,
-) -> Materializer {
+/// the op log and SQL only. Then boot: rehydrate the engine the last snapshot
+/// pass persisted, and recover.
+async fn crash_and_boot(pool: &SqlitePool, session: Materializer, device_id: &str) -> Materializer {
     session.shutdown();
     drop(session);
     let boot = Materializer::new(pool.clone());
@@ -4572,7 +4562,7 @@ async fn crash_and_boot(
         .await
         .expect("rehydrate");
     assert_eq!(
-        rehydrated, spaces,
+        rehydrated, 1,
         "the pass's snapshot is what boot starts from"
     );
     super::boot::reset_recovery_guard();
@@ -4644,12 +4634,12 @@ async fn crash_tail_delete_then_purge_reaches_the_engine_5647() {
     ] {
         apply_like_a_command(&pool, &session, device_id, op).await;
     }
-    let session_engine = engine_blocks(&session, device_id, SPACE, &ids);
+    let session_engine = engine_blocks(&session, device_id, &ids);
     let session_sql = projected_rows(&pool).await;
 
-    let boot = crash_and_boot(&pool, session, device_id, 1).await;
+    let boot = crash_and_boot(&pool, session, device_id).await;
 
-    let booted = engine_blocks(&boot, device_id, SPACE, &ids);
+    let booted = engine_blocks(&boot, device_id, &ids);
     for purged in [X, Y] {
         let block = booted.iter().find(|b| b.0 == purged).unwrap();
         assert_eq!(block.1, None, "{purged} is purged from the engine");
@@ -4727,12 +4717,12 @@ async fn crash_tail_restore(parent_in_tail: bool, delete_again: Option<&str>) {
         ),
         None => None,
     };
-    let session_engine = engine_blocks(&session, device_id, SPACE, &ids);
+    let session_engine = engine_blocks(&session, device_id, &ids);
     let session_sql = projected_rows(&pool).await;
 
-    let boot = crash_and_boot(&pool, session, device_id, 1).await;
+    let boot = crash_and_boot(&pool, session, device_id).await;
 
-    let booted = engine_blocks(&boot, device_id, SPACE, &ids);
+    let booted = engine_blocks(&boot, device_id, &ids);
     let deleted_at = |wanted: &str| booted.iter().find(|b| b.0 == wanted).unwrap().2.clone();
     let parent_deleted_at = deleted_again_at.clone().filter(|_| delete_again == Some(P));
     assert_eq!(
@@ -4797,12 +4787,10 @@ async fn crash_tail_delete_of_the_parent_then_restore_then_delete_of_the_parent(
 /// A page moved to another space in the replayed tail, and with
 /// `delete_after` deleted there later in the tail. SQL already names the new
 /// space when the move replays (or, deleted, resolves none), so the move must
-/// still prune the old space's doc and seed the new one, rows tombstoned
-/// since included, and the row trashed before the move tombstoned at its own
+/// still place the page there, and the row trashed before the move keeps its own
 /// delete. With `same_ms` the move is stamped in the millisecond the
 /// row was trashed, a tie that `deleted_at` cannot order against the move.
-/// `restored_before` is trashed and restored in the tail ahead of the move,
-/// when the engine SQL names does not hold it yet.
+/// `restored_before` is trashed and restored in the tail ahead of the move.
 async fn crash_tail_space_move(restored_before: Option<&str>, delete_after: bool, same_ms: bool) {
     use agaric_store::op::{
         DeleteBlockPayload, RestoreBlockPayload, SPACE_PROPERTY_KEY, SetPropertyPayload,
@@ -4834,7 +4822,7 @@ async fn crash_tail_space_move(restored_before: Option<&str>, delete_after: bool
     let saved = agaric_engine::loro::snapshot::save_engines_and_advance_cursor(&pool, &session)
         .await
         .saved;
-    assert_eq!(saved, 2, "the pass persists both spaces");
+    assert_eq!(saved, 1, "the pass persists the engine");
     if let Some(block) = restored_before {
         let trash = OpPayload::DeleteBlock(DeleteBlockPayload {
             block_id: BlockId::test_id(block),
@@ -4876,43 +4864,32 @@ async fn crash_tail_space_move(restored_before: Option<&str>, delete_after: bool
     } else {
         None
     };
-    let session_s1 = engine_blocks(&session, device_id, S1, &ids);
-    let session_s2 = engine_blocks(&session, device_id, S2, &ids);
+    let session_engine = engine_blocks(&session, device_id, &ids);
     let session_sql = projected_rows(&pool).await;
 
-    let boot = crash_and_boot(&pool, session, device_id, 2).await;
+    let boot = crash_and_boot(&pool, session, device_id).await;
 
-    let booted_s1 = engine_blocks(&boot, device_id, S1, &ids);
-    let booted_s2 = engine_blocks(&boot, device_id, S2, &ids);
-    let block = |engine: &[EngineBlock], wanted: &str| {
-        engine.iter().find(|b| b.0 == wanted).unwrap().clone()
+    let booted = engine_blocks(&boot, device_id, &ids);
+    let block = |wanted: &str| {
+        let found = booted.iter().find(|b| b.0 == wanted).unwrap();
+        let space = found.1.as_ref().and_then(|b| b.space.clone());
+        (space, found.2.clone())
     };
     for moved in [A, C] {
         assert_eq!(
-            block(&booted_s1, moved).1,
-            None,
-            "{moved} left the old space's doc"
-        );
-        let in_s2 = block(&booted_s2, moved);
-        assert!(in_s2.1.is_some(), "{moved} is in the new space's doc");
-        assert_eq!(
-            in_s2.2, deleted_at,
-            "{moved} carries the later delete, if any"
+            block(moved),
+            (Some(S2.to_owned()), deleted_at.clone()),
+            "{moved} is in the new space and carries the later delete, if any"
         );
     }
-    let trashed = block(&booted_s2, D);
     assert_eq!(
-        (block(&booted_s1, D).1, trashed.1.is_some(), trashed.2),
-        (None, true, Some(trashed_at.to_string())),
-        "{D}, trashed before the move, is only in the new space's doc, tombstoned at its delete"
+        block(D),
+        (Some(S2.to_owned()), Some(trashed_at.to_string())),
+        "{D}, trashed before the move, went along, tombstoned at its delete"
     );
     assert_eq!(
-        booted_s1, session_s1,
-        "the old doc must match the session's"
-    );
-    assert_eq!(
-        booted_s2, session_s2,
-        "the new doc must match the session's"
+        booted, session_engine,
+        "the engine must match the session's"
     );
     assert_eq!(
         projected_rows(&pool).await,
@@ -5006,7 +4983,7 @@ async fn crash_tail_attachment_ops_reach_the_engine_5608() {
         apply_like_a_command(&pool, &session, device_id, op).await;
     }
     let engine_entries = |mat: &Materializer| {
-        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         let mut guard = mat
             .loro_state()
             .registry
@@ -5022,7 +4999,7 @@ async fn crash_tail_attachment_ops_reach_the_engine_5608() {
         "the session's rows"
     );
 
-    let boot = crash_and_boot(&pool, session, device_id, 1).await;
+    let boot = crash_and_boot(&pool, session, device_id).await;
 
     let booted = engine_entries(&boot);
     let states: Vec<(String, String, bool)> = booted
@@ -5091,7 +5068,7 @@ async fn retried_replay_op_keeps_replay_routing_5647() {
         .await
         .created_at
         .to_string();
-    let session_engine = engine_blocks(&session, device_id, SPACE, &[X]);
+    let session_engine = engine_blocks(&session, device_id, &[X]);
     let session_sql = projected_rows(&pool).await;
     session.shutdown();
     drop(session);
@@ -5126,7 +5103,7 @@ async fn retried_replay_op_keeps_replay_routing_5647() {
     boot.flush_foreground().await.unwrap();
     boot.flush_background().await.unwrap();
 
-    let booted = engine_blocks(&boot, device_id, SPACE, &[X]);
+    let booted = engine_blocks(&boot, device_id, &[X]);
     assert_eq!(
         booted[0].1.as_ref().map(|s| s.content.as_str()),
         Some("X edited"),
@@ -5247,7 +5224,7 @@ async fn bad_op_inside_a_chunk_keeps_the_per_op_outcome_5418() {
     );
     // The failed chunk rewinds the engine with its SQL: the bad create's
     // engine half must not outlive the rolled-back transaction.
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let mut guard = mat
         .loro_state()
         .registry
@@ -5649,7 +5626,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
         .unwrap();
     }
     {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
@@ -5712,7 +5689,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
 
     // Engine sibling order must be the user's order…
     let engine_order: Vec<String> = {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
@@ -5828,7 +5805,7 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
     // Seed the engine with just the page (the children enter the engine as the
     // replayed CreateBlock ops apply — the engine is "behind" SQL).
     {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
@@ -5893,7 +5870,7 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
 
     // Engine sibling order reflects the move…
     let engine_order: Vec<String> = {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
@@ -6028,7 +6005,7 @@ async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
     // Seed the engine with just the pages (children enter as the replayed
     // CreateBlock ops apply).
     {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = state.registry.for_doc(&space, device_id).unwrap();
         guard
             .engine_mut()
@@ -6527,7 +6504,7 @@ async fn status_reports_quarantine_only_on_the_boot_that_moved_it_6057() {
         "INSERT INTO loro_sync_inbox (space_id, bytes, created_at, unresolved_boots) \
          VALUES (?, ?, ?, ?)",
     )
-    .bind("01HZ00000000000000000SPACE")
+    .bind(agaric_engine::loro::doc_key::DocKey::vault().as_str())
     .bind(vec![0xDE_u8, 0xAD, 0xBE, 0xEF])
     .bind(agaric_store::db::now_ms())
     .bind(QUARANTINE_AFTER_BOOTS - 1)
@@ -6624,7 +6601,7 @@ async fn the_first_boot_replays_the_op_log_and_the_next_builds_from_saved_rows_6
     const SAVED: usize = 2;
     const TAIL: usize = 3;
     let device_id = "dev-6521-first-boot";
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let child_ids = oracle_child_ids(SAVED + TAIL + 1);
     let mut ids: Vec<&str> = child_ids.iter().map(String::as_str).collect();
     ids.push(PAGE_ID);
@@ -6665,7 +6642,7 @@ async fn the_first_boot_replays_the_op_log_and_the_next_builds_from_saved_rows_6
         "findable after the update",
     );
     create_child_6521(&pool, &first, device_id, child, true).await;
-    let held = engine_blocks(&first, device_id, SPACE, &ids);
+    let held = engine_blocks(&first, device_id, &ids);
     let version = first.loro_state().registry.loro_vv(&space);
     first.shutdown();
     drop(first);
@@ -6685,7 +6662,7 @@ async fn the_first_boot_replays_the_op_log_and_the_next_builds_from_saved_rows_6
         "the engine is at the dead process's version: nothing was written to it again"
     );
     assert_eq!(
-        engine_blocks(&second, device_id, SPACE, &ids),
+        engine_blocks(&second, device_id, &ids),
         held,
         "and holds what the dead process's did"
     );
@@ -6876,7 +6853,7 @@ async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot(check: Chec
         Vec::<String>::new(),
         "{check:?}: the next boot heals and replays"
     );
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let mut children = second
         .loro_state()
         .registry
@@ -7002,7 +6979,7 @@ async fn a_draft_is_written_back_with_the_marker_cleared_6521() {
         boots_from_saved_rows(&pool).await,
         "and the marker is back once the op is in the engine"
     );
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let in_engine = second
         .loro_state()
         .registry
@@ -7149,7 +7126,7 @@ async fn boot_cost_6521() {
                 .await
                 .unwrap();
         }
-        let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         let held = session.loro_state().registry.loro_vv(&space);
         session.shutdown();
         drop(session);
@@ -7268,10 +7245,7 @@ async fn the_engine_holds_a_peers_block_from_before_0099_only_from_a_snapshot() 
     seed_space_and_page(&pool, &before, device_id, SPACE, PAGE_ID).await;
     before
         .registry
-        .for_doc(
-            &agaric_engine::loro::doc_key::DocKey::from_stored(SPACE),
-            device_id,
-        )
+        .for_doc(&agaric_engine::loro::doc_key::DocKey::vault(), device_id)
         .unwrap()
         .engine_mut()
         .apply_create_block(saved.as_str(), "content", "from the peer", Some(PAGE_ID), 0)
@@ -7325,7 +7299,7 @@ async fn the_engine_holds_a_peers_block_from_before_0099_only_from_a_snapshot() 
         "the replay runs, over the local edits only"
     );
     let ids = [saved.as_str(), unsaved.as_str()];
-    let in_engine: Vec<Option<String>> = engine_blocks(&mat, device_id, SPACE, &ids)
+    let in_engine: Vec<Option<String>> = engine_blocks(&mat, device_id, &ids)
         .into_iter()
         .map(|(_, block, ..)| block.map(|b| b.content))
         .collect();

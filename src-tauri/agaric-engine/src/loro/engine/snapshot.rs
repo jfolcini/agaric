@@ -1546,16 +1546,16 @@ mod incremental_detection_tests {
             multiple: false,
             description: None,
         };
-        a.apply_set_property_def("due2", Some(&def)).unwrap();
+        a.apply_set_property_def("S", "due2", Some(&def)).unwrap();
         let d = push_delta(&a, &mut b);
-        assert_eq!(d.def_keys, vec!["due2"], "the key the import declared");
+        assert_eq!(d.def_keys, vec!["S/due2"], "the slot the import wrote");
         assert!(ids(&d.changed).is_empty(), "no block reprojects");
         assert_eq!(
             d.tag_scope,
             TagScope::Subtrees(vec![]),
             "no whole-tree fallback"
         );
-        assert_eq!(b.read_property_def("due2").unwrap(), Some(def));
+        assert_eq!(b.read_property_def("S", "due2").unwrap(), Some(def));
     }
 
     #[test]

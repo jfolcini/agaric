@@ -18,7 +18,7 @@
 //! module docs (the canonical statement); this file does not restate
 //! the mechanism.
 
-use crate::loro::doc_key::doc_of;
+use crate::loro::doc_key::{DocKey, doc_of};
 use crate::loro::engine::PropertyValue;
 use agaric_core::ulid::{AttachmentId, BlockId};
 use agaric_store::op::{
@@ -671,110 +671,50 @@ async fn register_second_space(pool: &SqlitePool) {
 }
 
 #[tokio::test]
-async fn reassignment_prunes_old_space_and_converges_only_in_new_2907() {
+async fn a_page_that_changes_space_is_in_the_new_one_alone_on_a_fresh_peer_2907() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
-
-    // Page + subtree, assigned to S1 first — this hydrates the whole subtree
-    // into S1's per-space engine (the path).
     create_no_space_subtree(&pool, &state).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
 
-    // Sanity: S1's engine holds the whole subtree after the first assignment,
-    // so there is genuinely dual-membership risk on the reassignment below.
-    {
-        let mut guard = state
-            .registry
-            .for_doc(&doc_of(&space()), DEVICE_ID)
-            .expect("s1");
-        let engine = guard.engine_mut();
-        for id in [PAGE_ID, CHILD_ID, GRAND_ID] {
-            assert!(
-                engine.read_block(id).unwrap().is_some(),
-                "precondition: block {id} must be in S1 before the reassignment"
-            );
-        }
-    }
-
-    // REASSIGN S1 -> S2 (the path). old_space=S1, new_space=S2 ⇒ prune S1.
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
 
-    // Live-engine effect + export the OLD (S1) doc snapshot: the whole subtree
-    // must be pruned from S1's engine.
-    let s1_bytes = {
-        let mut guard = state
-            .registry
-            .for_doc(&doc_of(&space()), DEVICE_ID)
-            .expect("s1");
-        let engine = guard.engine_mut();
-        for id in [PAGE_ID, CHILD_ID, GRAND_ID] {
-            assert!(
-                engine.read_block(id).unwrap().is_none(),
-                "block {id} must be PRUNED from the OLD space's engine after reassignment"
-            );
-        }
-        engine.export_snapshot().expect("export s1")
-    };
-    // Export the NEW (S2) doc snapshot: the subtree must be present there.
-    let s2_bytes = {
-        let mut guard = state
-            .registry
-            .for_doc(&doc_of(&space2()), DEVICE_ID)
-            .expect("s2");
-        let engine = guard.engine_mut();
+    let bytes = state
+        .registry
+        .with_engine(&DocKey::vault(), DEVICE_ID, |engine| {
+            engine.export_snapshot()
+        })
+        .expect("engine")
+        .expect("export");
+    let mut peer = crate::loro::engine::LoroEngine::with_peer_id("fresh-peer-2907").expect("peer");
+    peer.import(&bytes).expect("import");
+    for (id, content, parent) in [
+        (PAGE_ID, "page", None),
+        (CHILD_ID, "child", Some(PAGE_ID)),
+        (GRAND_ID, "grand", Some(CHILD_ID)),
+    ] {
+        let block = peer.read_block(id).unwrap().expect("the peer holds it");
         assert_eq!(
-            engine
-                .read_block(PAGE_ID)
-                .unwrap()
-                .expect("page in S2")
-                .content,
-            "page"
+            (
+                block.content.as_str(),
+                block.parent_id.as_deref(),
+                block.space.as_deref()
+            ),
+            (content, parent, Some(SPACE2_ID)),
+            "{id}"
         );
-        engine.export_snapshot().expect("export s2")
-    };
-
-    // FRESH PEER: import each per-space doc into its own fresh engine, exactly
-    // as a peer receiving both per-space snapshots would.
-    let mut peer_s1 =
-        crate::loro::engine::LoroEngine::with_peer_id("fresh-peer-2907").expect("peer s1");
-    peer_s1.import(&s1_bytes).expect("import s1");
-    let mut peer_s2 =
-        crate::loro::engine::LoroEngine::with_peer_id("fresh-peer-2907").expect("peer s2");
-    peer_s2.import(&s2_bytes).expect("import s2");
-
-    // Convergence: the subtree lives ONLY in S2 on the fresh peer — no S1
-    // resurrection of membership or of content/parent/position.
-    for id in [PAGE_ID, CHILD_ID, GRAND_ID] {
-        assert!(
-            peer_s1.read_block(id).unwrap().is_none(),
-            "reassigned block {id} must NOT resurrect in S1's doc on a fresh peer"
+        assert_eq!(
+            sql_row(&pool, id).await.2.as_deref(),
+            Some(SPACE2_ID),
+            "{id}"
         );
     }
-    let page = peer_s2
-        .read_block(PAGE_ID)
-        .unwrap()
-        .expect("page must be in S2 on the fresh peer");
-    assert_eq!(page.content, "page");
-    assert_eq!(page.parent_id, None);
-    let child = peer_s2
-        .read_block(CHILD_ID)
-        .unwrap()
-        .expect("child must be in S2 on the fresh peer");
-    assert_eq!(child.content, "child");
-    assert_eq!(child.parent_id.as_deref(), Some(PAGE_ID));
-    let grand = peer_s2
-        .read_block(GRAND_ID)
-        .unwrap()
-        .expect("grand must be in S2 on the fresh peer");
-    assert_eq!(grand.content, "grand");
-    assert_eq!(grand.parent_id.as_deref(), Some(CHILD_ID));
 }
 
 // --------------------------------------------------------------------------
-// 7b. #7586: a reassignment stamps its time on the page in the new doc, later
-//     than the move it follows whatever the clock reads. A first assignment
-//     is no move and stamps none.
+// 7b. #7586: a move is stamped later than the placement it replaces, whatever
+//     the clock reads, so the device that made it last wins.
 // --------------------------------------------------------------------------
 
 #[tokio::test]
@@ -783,46 +723,26 @@ async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
     create_no_space_subtree(&pool, &state).await;
-    let moved_at = |space: &SpaceId, id: &str| {
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+
+    // The page came with a move whose clock ran a day ahead of this one.
+    let ahead = agaric_store::db::now_ms() + 86_400_000;
+    let placed = || {
         state
             .registry
-            .with_engine(&doc_of(space), DEVICE_ID, |engine| engine.moved_at(id))
+            .with_engine(&DocKey::vault(), DEVICE_ID, |engine| engine.placed(PAGE_ID))
             .expect("engine")
+            .map(|placed| (placed.space, placed.at))
     };
-
-    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
-    assert_eq!(
-        moved_at(&space(), PAGE_ID),
-        None,
-        "a first assignment is no move"
-    );
-
-    let before = agaric_store::db::now_ms();
-    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
-    let first = moved_at(&space2(), PAGE_ID).expect("the move stamped its time");
-    assert!(
-        (before..=agaric_store::db::now_ms()).contains(&first),
-        "the first move's time is the clock's: {first}"
-    );
-
-    // A block under the page came with a move whose clock ran a day ahead
-    // of this one.
-    let ahead = first + 86_400_000;
     state
         .registry
-        .with_engine(&doc_of(&space2()), DEVICE_ID, |engine| {
-            engine.stamp_moved_at(GRAND_ID, ahead)
+        .with_engine(&DocKey::vault(), DEVICE_ID, |engine| {
+            engine.place_in_space(PAGE_ID, SPACE_ID, ahead)
         })
         .expect("engine")
-        .expect("stamp");
-    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
-    for id in [PAGE_ID, GRAND_ID] {
-        assert_eq!(
-            moved_at(&space(), id),
-            Some(ahead + 1),
-            "{id}: one past the latest move of any block that travels"
-        );
-    }
+        .expect("place");
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
+    assert_eq!(placed(), Some((SPACE2_ID.to_owned(), ahead + 1)));
 }
 
 // --------------------------------------------------------------------------
@@ -985,13 +905,11 @@ async fn first_assignment_hydration_stops_before_a_nested_page_5239() {
 }
 
 /// Moving P (nested under Q, holding nested page K first and content C
-/// second) from S1 to S2: K stays in S1's doc, re-rooted since its parent
-/// left, and SQL follows as for any reparent — `parent_id` NULL, `position`
-/// at its root rank, the tags it inherited down P's chain gone. P being
-/// nested makes the root forest a group the prune changed without purging
-/// from it, which is what the SQL position assertion pins.
+/// second) from S1 to S2: K stays in S1, a root since its parent left, and SQL
+/// follows as for any reparent — `parent_id` NULL, `position` at its root rank,
+/// the tags it inherited down P's chain gone.
 #[tokio::test]
-async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
+async fn a_nested_page_that_stays_becomes_a_root_of_the_space_it_stays_in_5239() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
@@ -1064,47 +982,33 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
 
     apply(&pool, &state, set_space_op(NEST_P, Some(SPACE2_ID))).await;
 
-    let s1_bytes = {
+    {
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space()), DEVICE_ID)
-            .expect("s1");
+            .for_doc(&DocKey::vault(), DEVICE_ID)
+            .expect("engine");
         let engine = guard.engine_mut();
-        for id in [NEST_P, NEST_C] {
-            assert!(!engine.contains_block(id), "{id} left S1's doc");
+        for (id, space) in [
+            (NEST_P, SPACE2_ID),
+            (NEST_C, SPACE2_ID),
+            (NEST_K, SPACE_ID),
+            (NEST_KC, SPACE_ID),
+        ] {
+            assert_eq!(engine.space_of(id).as_deref(), Some(space), "{id}");
         }
-        let k = engine
-            .read_block(NEST_K)
-            .unwrap()
-            .expect("K stays in S1's doc");
-        assert_eq!(k.parent_id, None, "K is re-rooted in S1's doc");
-        assert_eq!(k.position, 2, "K ranks behind Q among S1's roots");
         assert_eq!(
             engine.read_parent(NEST_KC).unwrap().as_deref(),
             Some(NEST_K),
             "K's subtree travels with it"
         );
-        engine.export_snapshot().expect("export s1")
-    };
-    {
-        let mut guard = state
-            .registry
-            .for_doc(&doc_of(&space2()), DEVICE_ID)
-            .expect("s2");
-        let engine = guard.engine_mut();
-        for id in [NEST_P, NEST_C] {
-            assert!(engine.contains_block(id), "{id} joined S2's doc");
-        }
-        for id in [NEST_K, NEST_KC] {
-            assert!(!engine.contains_block(id), "{id} never enters S2's doc");
-        }
+        let k = engine.read_block(NEST_K).unwrap().expect("K");
+        assert_eq!(k.parent_id, None, "K is a root");
+        assert_eq!(
+            sql_row(&pool, NEST_K).await,
+            (None, Some(k.position), Some(SPACE_ID.to_string())),
+            "and SQL says the same"
+        );
     }
-    // SQL says the same as S1's doc: a root page of S1 at the doc's rank.
-    assert_eq!(
-        sql_row(&pool, NEST_K).await,
-        (None, Some(2), Some(SPACE_ID.to_string())),
-        "K: parent NULL, position reprojected from the root forest, space S1"
-    );
     assert_eq!(sql_row(&pool, NEST_KC).await.2.as_deref(), Some(SPACE_ID));
     assert_eq!(sql_row(&pool, NEST_P).await.2.as_deref(), Some(SPACE2_ID));
     assert_eq!(sql_row(&pool, NEST_C).await.2.as_deref(), Some(SPACE2_ID));
@@ -1113,19 +1017,6 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
         0,
         "KC no longer inherits a tag from the parent chain K left"
     );
-
-    // A fresh peer importing S1's doc projects exactly that: K a root, P gone.
-    let mut peer = crate::loro::engine::LoroEngine::with_peer_id("fresh-peer-5239").expect("peer");
-    peer.import(&s1_bytes).expect("import s1");
-    assert!(
-        peer.read_block(NEST_P).unwrap().is_none(),
-        "P must not resurrect in S1 on a peer"
-    );
-    let k = peer
-        .read_block(NEST_K)
-        .unwrap()
-        .expect("K in S1 on the peer");
-    assert_eq!(k.parent_id, None, "the peer sees K as a root of S1");
 }
 
 /// Page Q, tagged, holding page P, which holds block C: all in S1.
@@ -1176,8 +1067,8 @@ async fn a_nested_page_that_moves_alone_becomes_a_root_of_its_new_space_7586() {
 
     assert_eq!(
         sql_row(&pool, NEST_P).await,
-        (None, Some(1), Some(SPACE2_ID.to_string())),
-        "P: a root of S2"
+        (None, Some(2), Some(SPACE2_ID.to_string())),
+        "P: a root of S2, ranked behind Q among all roots"
     );
     let parent_in_s2 = state
         .registry
@@ -1186,7 +1077,7 @@ async fn a_nested_page_that_moves_alone_becomes_a_root_of_its_new_space_7586() {
         })
         .expect("s2")
         .expect("read");
-    assert_eq!(parent_in_s2, None, "and a root of S2's doc");
+    assert_eq!(parent_in_s2, None, "and in the doc");
     for id in [NEST_P, NEST_C] {
         assert_eq!(
             inherited_rows(&pool, id).await,
@@ -1419,7 +1310,7 @@ fn doc_aliases(state: &crate::loro::shared::LoroState, space: &SpaceId) -> Optio
 }
 
 #[tokio::test]
-async fn hydration_seeds_the_pages_aliases_into_each_space_it_enters_5387() {
+async fn a_page_keeps_its_aliases_as_it_changes_space_5387() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
@@ -1434,18 +1325,13 @@ async fn hydration_seeds_the_pages_aliases_into_each_space_it_enters_5387() {
         "the first assignment seeds the alias written before it"
     );
 
-    // An alias written through S1's doc, then the page moves to S2.
+    // An alias written in S1, then the page moves to S2.
     apply(&pool, &state, add_alias_op(PAGE_ID, "Roadmap")).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
     assert_eq!(
-        doc_aliases(&state, &space()),
-        None,
-        "S1's doc is pruned of the page, aliases included"
-    );
-    assert_eq!(
         doc_aliases(&state, &space2()),
         Some(vec!["plans".to_owned(), "Roadmap".to_owned()]),
-        "S2's doc is seeded with every alias the page holds"
+        "the page keeps every alias"
     );
 
     let remove = OpPayload::RemovePageAlias(agaric_store::op::RemovePageAliasPayload {

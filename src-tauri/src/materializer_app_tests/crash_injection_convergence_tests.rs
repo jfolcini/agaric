@@ -287,7 +287,7 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     sqlx::query(
         "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count) VALUES (?, ?, 0, 1)",
     )
-    .bind(SPACE_ID)
+    .bind(doc_of(&space).as_str())
     .bind(snapshot)
     .execute(&pool)
     .await

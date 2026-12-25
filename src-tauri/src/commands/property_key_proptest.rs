@@ -275,7 +275,7 @@ fn doc_state(case: &Case) -> (Values, BTreeSet<String>) {
         }
     }
     let defs = engine
-        .read_property_defs()
+        .read_property_defs(TEST_SPACE_ID)
         .unwrap()
         .into_iter()
         .map(|(key, _)| key)

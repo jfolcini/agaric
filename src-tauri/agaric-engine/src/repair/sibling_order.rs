@@ -18,10 +18,9 @@ use agaric_core::ulid::BlockId;
 use crate::loro::engine::LoroEngine;
 use crate::loro::shared::LoroState;
 
-/// Give every block its engine's sibling rank, where SQL has it in the same
-/// space and under the same parent: a block the two place apart (a page two
-/// devices moved between spaces is in both docs) keeps the rank of its SQL
-/// group. Returns how many it changed.
+/// Give every block its engine's sibling rank, where SQL has it under the same
+/// parent: a block the two place apart keeps the rank of its SQL group. Returns
+/// how many it changed.
 ///
 /// # Errors
 ///
@@ -38,7 +37,6 @@ pub async fn rank_siblings_by_engine(
             device_id,
             |engine| engine_ranks(engine),
         )??)?;
-        let space_id = doc_key.space().as_str();
         ranked += sqlx::query!(
             "UPDATE blocks SET position = v.rank \
              FROM (SELECT json_extract(value, '$[0]') AS id, \
@@ -46,11 +44,9 @@ pub async fn rank_siblings_by_engine(
                           json_extract(value, '$[2]') AS rank \
                    FROM json_each(?1)) AS v \
              WHERE blocks.id = v.id \
-               AND blocks.space_id = ?2 \
                AND blocks.parent_id IS v.parent_id \
                AND blocks.position IS NOT v.rank",
             ranks,
-            space_id,
         )
         .execute(&mut *conn)
         .await?
@@ -74,19 +70,16 @@ fn engine_ranks(engine: &LoroEngine) -> Result<Vec<(String, Option<String>, i64)
 
 #[cfg(test)]
 mod tests {
-    use crate::loro::doc_key::doc_of;
-    use agaric_store::space::SpaceId;
+    use crate::loro::doc_key::DocKey;
 
     use super::super::test_support::*;
     use super::*;
-    use crate::spaces::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+    use crate::spaces::SPACE_WORK_ULID;
 
-    /// A page two devices moved between spaces is in both docs until the next
-    /// pull settles it, and an integrity finding can have a block under another
-    /// parent than its doc. Only the doc of the block's SQL space, and only
-    /// where the parents agree, ranks it.
+    /// An integrity finding can have a block under another parent than the doc.
+    /// Only where the parents agree does the doc rank the block.
     #[tokio::test]
-    async fn only_the_doc_of_a_blocks_own_group_ranks_it() {
+    async fn a_block_under_another_parent_than_the_docs_keeps_its_rank() {
         let (pool, _tmp) = pool_with_spaces().await;
         let state = LoroState::new();
         let (page, first, second, elsewhere) = (next_id(), next_id(), next_id(), next_id());
@@ -110,22 +103,17 @@ mod tests {
             )
             .await;
         }
-        for (space, children) in [
-            (SPACE_WORK_ULID, [&elsewhere, &first, &second]),
-            (SPACE_PERSONAL_ULID, [&second, &elsewhere, &first]),
-        ] {
-            state
-                .registry
-                .with_engine(&doc_of(&SpaceId::from_trusted(space)), DEV, |engine| {
-                    engine.apply_create_block_at(&page, "page", "", None, 0)?;
-                    for (slot, child) in children.into_iter().enumerate() {
-                        engine.apply_create_block_at(child, "content", "", Some(&page), slot)?;
-                    }
-                    Ok::<_, AppError>(())
-                })
-                .unwrap()
-                .unwrap();
-        }
+        state
+            .registry
+            .with_engine(&DocKey::vault(), DEV, |engine| {
+                engine.apply_create_block_at(&page, "page", "", None, 0)?;
+                for (slot, child) in [&elsewhere, &first, &second].into_iter().enumerate() {
+                    engine.apply_create_block_at(child, "content", "", Some(&page), slot)?;
+                }
+                Ok::<_, AppError>(())
+            })
+            .unwrap()
+            .unwrap();
 
         let mut conn = pool.acquire().await.unwrap();
         let ranked = rank_siblings_by_engine(&mut conn, &state, DEV)
@@ -142,7 +130,7 @@ mod tests {
         assert_eq!(
             positions,
             vec![(page, 1), (first, 2), (second, 3), (elsewhere, 7)],
-            "Work's ranks, and the block SQL has under another parent keeps its own"
+            "the doc's ranks, and the block SQL has under another parent keeps its own"
         );
         assert_eq!(ranked, 2);
     }

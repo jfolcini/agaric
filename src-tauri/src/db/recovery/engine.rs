@@ -1,16 +1,14 @@
-//! The engine reprojection: rebuild the SQL primary state from the per-space
-//! Loro snapshots in `loro_doc_state`, and the `loro_doc_delta` rows boot reads.
+//! The engine reprojection: rebuild the SQL primary state from the Loro snapshot
+//! in `loro_doc_state`, and the `loro_doc_delta` rows boot reads.
 
-use agaric_engine::loro::doc_key::{DocKey, doc_of};
-use agaric_store::space::SpaceId;
 use sqlx::SqlitePool;
 
 use crate::db::now_ms;
 
 /// `app_settings` key marking that the engine-first reprojection
-/// ([`reproject_blocks_from_engine`]) skipped at least one space or block and is
+/// ([`reproject_blocks_from_engine`]) skipped at least one block and is
 /// therefore INCOMPLETE. Written whenever a reprojection commits with skips (or
-/// every snapshot failed to decode), cleared ONLY by a fully-clean reprojection.
+/// the snapshot failed to decode), cleared ONLY by a fully-clean reprojection.
 ///
 /// The boot path ([`crate::db::pool::init_pools`]) re-attempts reprojection
 /// whenever this marker is present — even though the `blocks` table is present
@@ -56,7 +54,7 @@ where
 }
 
 /// Is an engine-first reprojection retry pending from a prior boot that
-/// skipped some spaces/blocks? Gates the boot re-attempt of
+/// skipped some blocks? Gates the boot re-attempt of
 /// [`reproject_blocks_from_engine`] independently of the this-boot-only
 /// `blocks_recovered` signal. Guards on `app_settings` existence so an
 /// ancient/odd schema returns `false` rather than erroring the boot.
@@ -79,7 +77,7 @@ pub(crate) async fn engine_reproject_pending(
     Ok(pending > 0)
 }
 
-/// Count the per-space Loro engine snapshots persisted in
+/// Count the Loro engine snapshots persisted in
 /// `loro_doc_state`. Returns `0` when the table is absent (an ancient pre-0052
 /// database) or empty.
 ///
@@ -133,55 +131,49 @@ pub(super) async fn delta_rows_boot_reads(
         .await?)
 }
 
-/// [`reproject_blocks_from_engine`]'s load: a throwaway engine for every space
-/// with something saved, built as boot builds the space's, from its snapshot
-/// and, `with_deltas`, its `loro_doc_delta` rows. An engine is `None` when its
-/// rows do not decode. The flag is `false` when a space's rows leave changes
-/// pending: the engines must then be built without the rows, as at boot.
-async fn load_saved_engines(
-    pool: &SqlitePool,
-    with_deltas: bool,
-) -> Result<
-    (
-        Vec<(DocKey, Option<agaric_engine::loro::engine::LoroEngine>)>,
-        bool,
-    ),
-    agaric_core::error::AppError,
-> {
-    let mut saved = agaric_engine::loro::snapshot::load_saved_rows(pool, with_deltas).await?;
-    saved.sort_by(|a, b| a.doc_key.cmp(&b.doc_key));
-    let mut engines = Vec::with_capacity(saved.len());
-    for rows in saved {
-        // An empty snapshot column holds no recoverable state.
-        let snapshot = rows.snapshot.as_deref().filter(|bytes| !bytes.is_empty());
-        if snapshot.is_none() && rows.deltas.is_empty() {
-            continue;
-        }
-        let mut engine = agaric_engine::loro::engine::LoroEngine::new();
-        let engine = match engine.import_saved_rows(snapshot, &rows.deltas) {
-            Ok(import) if !import.complete => return Ok((Vec::new(), false)),
-            Ok(_) => {
-                engine.rebuild_index_after_import();
-                Some(engine)
-            }
-            // Non-fatal: the space is skipped, its rows missing until a later
-            // boot or a re-sync, and the rest are rebuilt.
-            Err(e) => {
-                tracing::error!(
-                    space_id = %rows.doc_key,
-                    error = %e,
-                    "recovery (#2504): failed to load persisted Loro snapshot — this space's \
-                     content cannot be reprojected and will be missing until re-sync"
-                );
-                None
-            }
-        };
-        engines.push((rows.doc_key, engine));
-    }
-    Ok((engines, true))
+/// What [`load_saved_engine`] found.
+enum Saved {
+    /// Nothing is saved.
+    Nothing,
+    /// The rows leave changes pending: the engine must then be built without
+    /// them, as at boot.
+    Incomplete,
+    /// The saved bytes do not decode.
+    Unreadable,
+    Engine(Box<agaric_engine::loro::engine::LoroEngine>),
 }
 
-/// One block's engine-side derived state as [`reproject_space_from_engine`]
+/// [`reproject_blocks_from_engine`]'s load: a throwaway engine, built as boot
+/// builds the vault's, from its snapshot and, `with_deltas`, its
+/// `loro_doc_delta` rows.
+async fn load_saved_engine(
+    pool: &SqlitePool,
+    with_deltas: bool,
+) -> Result<Saved, agaric_core::error::AppError> {
+    let saved = agaric_engine::loro::snapshot::load_saved_rows(pool, with_deltas).await?;
+    let Some(rows) = saved.into_iter().next() else {
+        return Ok(Saved::Nothing);
+    };
+    // An empty snapshot column holds no recoverable state.
+    let snapshot = rows.snapshot.as_deref().filter(|bytes| !bytes.is_empty());
+    if snapshot.is_none() && rows.deltas.is_empty() {
+        return Ok(Saved::Nothing);
+    }
+    let mut engine = agaric_engine::loro::engine::LoroEngine::new();
+    match engine.import_saved_rows(snapshot, &rows.deltas) {
+        Ok(import) if !import.complete => Ok(Saved::Incomplete),
+        Ok(_) => {
+            engine.rebuild_index_after_import();
+            Ok(Saved::Engine(Box::new(engine)))
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "recovery (#2504): the saved Loro snapshot does not load");
+            Ok(Saved::Unreadable)
+        }
+    }
+}
+
+/// One block's engine-side derived state as [`reproject_engine`]
 /// reads it: typed properties, tag ids, the soft-delete stamp, the page
 /// aliases and the attachment entries (each `None` for a block that never
 /// held one).
@@ -193,10 +185,9 @@ type EngineBlockState = (
     Option<Vec<agaric_engine::loro::engine::EngineAttachment>>,
 );
 
-/// [`reproject_space_from_engine`]'s core read.
+/// [`reproject_engine`]'s core read.
 fn read_engine_core_rows(
     engine: &agaric_engine::loro::engine::LoroEngine,
-    space_id_str: &str,
     block_ids: &[agaric_core::ulid::BlockId],
     skipped: &mut [bool],
 ) -> Vec<Option<agaric_engine::loro::engine::BlockSnapshot>> {
@@ -204,7 +195,7 @@ fn read_engine_core_rows(
     // Engine core read: fast O(N) bulk path, with a per-block fallback.
     // If the bulk read fails because ONE block's engine metadata is
     // corrupt, re-read block-by-block so only the bad block(s) are skipped
-    // instead of aborting the entire space.
+    // instead of aborting the rebuild.
     let id_refs: Vec<&str> = block_ids
         .iter()
         .map(agaric_core::ulid::BlockId::as_str)
@@ -213,7 +204,6 @@ fn read_engine_core_rows(
         Ok(core) => core,
         Err(e) => {
             tracing::warn!(
-                space_id = %space_id_str,
                 error = %e,
                 "recovery (#2920): bulk engine core-read failed; falling back to per-block \
                  reads to isolate the corrupt block(s)"
@@ -224,7 +214,6 @@ fn read_engine_core_rows(
                     Ok(snap) => v.push(snap),
                     Err(e) => {
                         tracing::error!(
-                            space_id = %space_id_str,
                             block_id = %block_id.as_str(),
                             error = %e,
                             "recovery (#2920): engine core-read failed for block; skipping it \
@@ -240,12 +229,11 @@ fn read_engine_core_rows(
     }
 }
 
-/// [`reproject_space_from_engine`]'s per-block derived reads (properties /
+/// [`reproject_engine`]'s per-block derived reads (properties /
 /// tags / deleted_at / page aliases / attachments), each non-fatal. Aligned with `block_ids` by
 /// index; a skipped block holds `None`.
 fn read_engine_block_states(
     engine: &agaric_engine::loro::engine::LoroEngine,
-    space_id_str: &str,
     block_ids: &[agaric_core::ulid::BlockId],
     skipped: &mut [bool],
 ) -> Vec<Option<EngineBlockState>> {
@@ -260,7 +248,7 @@ fn read_engine_block_states(
             Ok(p) => p,
             Err(e) => {
                 tracing::error!(
-                    space_id = %space_id_str, block_id = %block_id.as_str(), error = %e,
+                    block_id = %block_id.as_str(), error = %e,
                     "recovery (#2920): engine property-read failed for block; skipping it"
                 );
                 skipped[i] = true;
@@ -272,7 +260,7 @@ fn read_engine_block_states(
             Ok(t) => t,
             Err(e) => {
                 tracing::error!(
-                    space_id = %space_id_str, block_id = %block_id.as_str(), error = %e,
+                    block_id = %block_id.as_str(), error = %e,
                     "recovery (#2920): engine tag-read failed for block; skipping it"
                 );
                 skipped[i] = true;
@@ -284,7 +272,7 @@ fn read_engine_block_states(
             Ok(d) => d,
             Err(e) => {
                 tracing::error!(
-                    space_id = %space_id_str, block_id = %block_id.as_str(), error = %e,
+                    block_id = %block_id.as_str(), error = %e,
                     "recovery (#2920): engine deleted_at-read failed for block; skipping it"
                 );
                 skipped[i] = true;
@@ -296,7 +284,7 @@ fn read_engine_block_states(
             Ok(a) => a,
             Err(e) => {
                 tracing::error!(
-                    space_id = %space_id_str, block_id = %block_id.as_str(), error = %e,
+                    block_id = %block_id.as_str(), error = %e,
                     "recovery (#2920): engine page-alias read failed for block; skipping it"
                 );
                 skipped[i] = true;
@@ -308,7 +296,7 @@ fn read_engine_block_states(
             Ok(a) => a,
             Err(e) => {
                 tracing::error!(
-                    space_id = %space_id_str, block_id = %block_id.as_str(), error = %e,
+                    block_id = %block_id.as_str(), error = %e,
                     "recovery (#2920): engine attachment read failed for block; skipping it"
                 );
                 skipped[i] = true;
@@ -321,10 +309,9 @@ fn read_engine_block_states(
     states
 }
 
-/// [`reproject_space_from_engine`]'s Pass A.
+/// [`reproject_engine`]'s Pass A.
 async fn project_engine_core_rows(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    space_id: &SpaceId,
     block_ids: &[agaric_core::ulid::BlockId],
     core: &[Option<agaric_engine::loro::engine::BlockSnapshot>],
     skipped: &mut [bool],
@@ -341,24 +328,23 @@ async fn project_engine_core_rows(
     // runs under its OWN savepoint: a failing INSERT (e.g. an
     // unrecognised `block_type` the local schema's CHECK rejects) rolls back
     // only that block and flags it skipped, leaving the shared tx intact so
-    // the remaining blocks and spaces still commit.
+    // the remaining blocks still commit.
     for (i, (block_id, snapshot)) in block_ids.iter().zip(core).enumerate() {
         if skipped[i] {
             continue;
         }
         let mut sp = tx.begin().await?;
-        match project_block_full_to_sql(&mut sp, space_id, block_id, snapshot.as_ref()).await {
+        match project_block_full_to_sql(&mut sp, block_id, snapshot.as_ref()).await {
             Ok(()) => {
                 sp.commit().await?;
             }
             Err(e) => {
                 sp.rollback().await?;
                 tracing::error!(
-                    space_id = %space_id.as_str(),
                     block_id = %block_id.as_str(),
                     error = %e,
                     "recovery (#2920): SQL core-projection failed for block; skipping it and \
-                     continuing (other blocks and spaces still commit)"
+                     continuing (the other blocks still commit)"
                 );
                 skipped[i] = true;
             }
@@ -367,13 +353,13 @@ async fn project_engine_core_rows(
     Ok(())
 }
 
-/// [`reproject_space_from_engine`]'s Pass B/C/D.
+/// [`reproject_engine`]'s Pass B/C/D.
 async fn project_engine_derived_rows(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    space_id_str: &str,
     block_ids: &[agaric_core::ulid::BlockId],
+    core: &[Option<agaric_engine::loro::engine::BlockSnapshot>],
     states: &[Option<EngineBlockState>],
-    value_types: &std::collections::HashMap<String, String>,
+    value_types: &ValueTypes,
     skipped: &mut [bool],
 ) -> Result<(), agaric_core::error::AppError> {
     use agaric_engine::loro::projection::{
@@ -395,6 +381,10 @@ async fn project_engine_derived_rows(
         let Some((props, tags, deleted_at, aliases, attachments)) = states[i].as_ref() else {
             continue;
         };
+        let space = core[i]
+            .as_ref()
+            .and_then(|snapshot| snapshot.space.as_deref());
+        let value_types = value_types.of(space);
         let mut sp = tx.begin().await?;
         let res = async {
             reproject_block_properties_from_engine(&mut sp, block_id, props, value_types).await?;
@@ -417,7 +407,6 @@ async fn project_engine_derived_rows(
             Err(e) => {
                 sp.rollback().await?;
                 tracing::error!(
-                    space_id = %space_id_str,
                     block_id = %block_id.as_str(),
                     error = %e,
                     "recovery (#2920): SQL derived-projection failed for block; skipping it \
@@ -430,67 +419,64 @@ async fn project_engine_derived_rows(
     Ok(())
 }
 
-/// [`reproject_blocks_from_engine`]'s per-space pass: project every live block
-/// of the space's loaded `engine`. `None` when the space is skipped (its
-/// definitions do not project); otherwise `(blocks, skipped, engine)` for the
-/// space, the engine kept for the ref and tag passes.
-async fn reproject_space_from_engine(
+/// Each space's `key → value_type`, and the built-ins' for a block in none.
+struct ValueTypes {
+    of_space: std::collections::HashMap<String, std::collections::HashMap<String, String>>,
+    built_in: std::collections::HashMap<String, String>,
+}
+
+impl ValueTypes {
+    fn of(&self, space: Option<&str>) -> &std::collections::HashMap<String, String> {
+        space
+            .and_then(|space| self.of_space.get(space))
+            .unwrap_or(&self.built_in)
+    }
+}
+
+/// [`reproject_blocks_from_engine`]'s projection of every live block of the
+/// loaded `engine`. Returns how many there are and how many it skipped, or
+/// `None` when the definitions do not read.
+async fn reproject_engine(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    doc_key: &DocKey,
-    mut engine: agaric_engine::loro::engine::LoroEngine,
-) -> Result<
-    Option<(usize, usize, agaric_engine::loro::engine::LoroEngine)>,
-    agaric_core::error::AppError,
-> {
-    let space_id_str = doc_key.space().as_str();
-    // A seeded space's doc saved before its block joined it (#7457) gets the
+    engine: &mut agaric_engine::loro::engine::LoroEngine,
+) -> Result<Option<(usize, usize)>, agaric_core::error::AppError> {
+    // A doc saved before a seeded space's block joined it (#7457) gets the
     // block as every device's does, with its default name and colour.
-    if let Some(genesis) = agaric_engine::loro::engine::SEEDED_GENESES
-        .iter()
-        .find(|g| g.block_id == space_id_str)
-    {
+    for genesis in &agaric_engine::loro::engine::SEEDED_GENESES {
         engine.import_seeded_genesis(genesis, genesis.name)?;
     }
-    if !project_engine_property_defs(tx, space_id_str, &engine).await? {
-        return Ok(None);
-    }
-    // The space's definitions, the doc's just projected, type its string values,
-    // as on the live inbound-sync path; loaded once per space.
-    let value_types = agaric_engine::block_ops::load_value_types(tx, space_id_str).await?;
-
-    let space_id = doc_key.space();
     // Full live tree, parent-before-child (soft-deleted nodes are included,
     // so Pass C can re-stamp their tombstones). Hard-purged blocks are gone
     // from the engine index already, so there is nothing to sweep here.
-    let mut rest = engine.live_blocks_preorder();
-    if rest.is_empty() {
-        return Ok(Some((0, 0, engine)));
-    }
-    let n = rest.len();
-    // The space's own block goes first and whole: its `is_space` row registers
-    // the space, and every other block's `space_id` is stamped only into a
-    // registered space. It is a root with no children, so the rest stay
+    let live = engine.live_blocks_preorder();
+    // The spaces' own blocks go first and whole: their `is_space` rows register
+    // the spaces, and every other block's `space_id` is stamped only into a
+    // registered space. They are roots with no children, so the rest stay
     // parent-before-child.
-    let own: Vec<_> = rest
-        .iter()
-        .position(|b| b.as_str() == space_id_str)
-        .map(|i| rest.remove(i))
-        .into_iter()
-        .collect();
-    let mut space_skipped = 0;
+    let (own, rest): (Vec<_>, Vec<_>) = live.into_iter().partition(|id| {
+        engine
+            .space_of(id.as_str())
+            .is_some_and(|space| space == id.as_str())
+    });
+    // Each space's definitions type its string values, as on the live
+    // inbound-sync path; loaded once per space.
+    let Some(value_types) = project_engine_property_defs(tx, engine, &own).await? else {
+        return Ok(None);
+    };
+    let total = own.len() + rest.len();
+    let mut skipped = 0;
     for block_ids in [own, rest] {
-        space_skipped += project_blocks(tx, &engine, space_id, &value_types, &block_ids).await?;
+        skipped += project_blocks(tx, engine, &value_types, &block_ids).await?;
     }
-    Ok(Some((n, space_skipped, engine)))
+    Ok(Some((total, skipped)))
 }
 
-/// [`reproject_space_from_engine`]'s projection of `block_ids`, core columns
+/// [`reproject_engine`]'s projection of `block_ids`, core columns
 /// then the derived rows. Returns how many it skipped.
 async fn project_blocks(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     engine: &agaric_engine::loro::engine::LoroEngine,
-    space_id: &SpaceId,
-    value_types: &std::collections::HashMap<String, String>,
+    value_types: &ValueTypes,
     block_ids: &[agaric_core::ulid::BlockId],
 ) -> Result<usize, agaric_core::error::AppError> {
     if block_ids.is_empty() {
@@ -500,75 +486,65 @@ async fn project_blocks(
     // pass, so a failure in one pass can't cascade into a hard error in the
     // next (e.g. a tag edge onto a block whose core row never landed).
     let mut skipped = vec![false; block_ids.len()];
-    let core = read_engine_core_rows(engine, space_id.as_str(), block_ids, &mut skipped);
-    let states = read_engine_block_states(engine, space_id.as_str(), block_ids, &mut skipped);
-    project_engine_core_rows(tx, space_id, block_ids, &core, &mut skipped).await?;
-    project_engine_derived_rows(
-        tx,
-        space_id.as_str(),
-        block_ids,
-        &states,
-        value_types,
-        &mut skipped,
-    )
-    .await?;
+    let core = read_engine_core_rows(engine, block_ids, &mut skipped);
+    let states = read_engine_block_states(engine, block_ids, &mut skipped);
+    project_engine_core_rows(tx, block_ids, &core, &mut skipped).await?;
+    project_engine_derived_rows(tx, block_ids, &core, &states, value_types, &mut skipped).await?;
     Ok(skipped.iter().filter(|&&s| s).count())
 }
 
-/// [`reproject_space_from_engine`]'s definitions pass: upsert every
-/// definition the doc holds. A row the doc lacks is kept: the boot backfill
-/// gives it its op. `false` when the doc's definitions do not read, which skips
-/// the space as an undecodable snapshot does.
+/// [`reproject_engine`]'s definitions pass: upsert every definition the doc
+/// holds of each of `spaces`. A row the doc lacks is kept: the boot backfill
+/// gives it its op. `None` when the doc's definitions do not read.
 async fn project_engine_property_defs(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    space_id_str: &str,
     engine: &agaric_engine::loro::engine::LoroEngine,
-) -> Result<bool, agaric_core::error::AppError> {
-    let defs = match engine.read_property_defs() {
-        Ok(defs) => defs,
-        Err(e) => {
-            tracing::error!(
-                space_id = %space_id_str,
-                error = %e,
-                "recovery (#5841): the space's property definitions do not read; skipping it"
-            );
-            return Ok(false);
-        }
+    spaces: &[agaric_core::ulid::BlockId],
+) -> Result<Option<ValueTypes>, agaric_core::error::AppError> {
+    let mut value_types = ValueTypes {
+        of_space: std::collections::HashMap::new(),
+        built_in: agaric_engine::block_ops::load_value_types(tx, "").await?,
     };
-    for (key, def) in &defs {
-        agaric_engine::loro::projection::project_property_def_to_sql(
-            tx,
-            space_id_str,
-            key,
-            Some(def),
-        )
-        .await?;
+    for space in spaces {
+        let space = space.as_str();
+        let defs = match engine.read_property_defs(space) {
+            Ok(defs) => defs,
+            Err(e) => {
+                tracing::error!(
+                    space_id = %space,
+                    error = %e,
+                    "recovery (#5841): the space's property definitions do not read"
+                );
+                return Ok(None);
+            }
+        };
+        for (key, def) in &defs {
+            agaric_engine::loro::projection::project_property_def_to_sql(tx, space, key, Some(def))
+                .await?;
+        }
+        let types = agaric_engine::block_ops::load_value_types(tx, space).await?;
+        value_types.of_space.insert(space.to_owned(), types);
     }
-    Ok(true)
+    Ok(Some(value_types))
 }
 
-/// [`reproject_blocks_from_engine`]'s ref pass: it projects the spaces
-/// in id order, so the FK guard dropped each ref into a space projected after
-/// the holder's, and every block has its row now. `false` when a space's
-/// holders do not read, which leaves its refs dropped and the rebuild
+/// [`reproject_blocks_from_engine`]'s ref pass: the FK guard dropped each ref to
+/// a block projected after its holder, and every block has its row now. `false`
+/// when the holders do not read, which leaves the refs dropped and the rebuild
 /// incomplete, as a block whose properties do not read does: recovery
 /// runs at pool init, and a `?` here would fail every boot on one bad map. No
 /// engine write makes a map that does not read, so that arm has no test.
 async fn project_engine_dropped_refs(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    engines: &std::collections::HashMap<DocKey, agaric_engine::loro::engine::LoroEngine>,
+    engine: &agaric_engine::loro::engine::LoroEngine,
 ) -> Result<bool, agaric_core::error::AppError> {
     let unread = std::cell::Cell::new(false);
     agaric_engine::loro::projection::project_dropped_refs(tx, |space, key| {
-        let Some(engine) = engines.get(&doc_of(&SpaceId::from_trusted(space))) else {
-            return Ok(Vec::new());
-        };
-        Ok(engine.read_property_holders(key).unwrap_or_else(|e| {
+        Ok(engine.read_property_holders(space, key).unwrap_or_else(|e| {
             tracing::error!(
                 space_id = %space,
                 error = %e,
-                "recovery (#6236): the space's property holders do not read; its dropped refs \
-                 stay dropped"
+                "recovery (#6236): the property holders do not read; the dropped refs stay dropped"
             );
             unread.set(true);
             Vec::new()
@@ -579,33 +555,25 @@ async fn project_engine_dropped_refs(
 }
 
 /// [`reproject_blocks_from_engine`]'s tag pass, beside its ref pass
-/// [`project_engine_dropped_refs`]: the spaces project in id order, so the FK
-/// guard dropped each tag into a space projected after the holder's. `false`
-/// when a space's tag maps do not read, which leaves its tags dropped and the
-/// rebuild incomplete rather than failing every boot. No engine write makes a
-/// tag map that does not read, so that arm has no test.
+/// [`project_engine_dropped_refs`]. `false` when the tag maps do not read. No
+/// engine write makes a tag map that does not read, so that arm has no test.
 async fn project_engine_dropped_tags(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    engines: &std::collections::HashMap<DocKey, agaric_engine::loro::engine::LoroEngine>,
+    engine: &agaric_engine::loro::engine::LoroEngine,
 ) -> Result<bool, agaric_core::error::AppError> {
-    let mut read = true;
-    let mut edges = Vec::new();
-    for (space_id, engine) in engines {
-        match engine.read_tag_edges() {
-            Ok(space_edges) => edges.extend(space_edges),
-            Err(e) => {
-                tracing::error!(
-                    space_id = %space_id,
-                    error = %e,
-                    "recovery (#6236): the space's tag maps do not read; its dropped tags stay \
-                     dropped"
-                );
-                read = false;
-            }
+    match engine.read_tag_edges() {
+        Ok(edges) => {
+            agaric_engine::loro::projection::project_dropped_tags(tx, &edges).await?;
+            Ok(true)
+        }
+        Err(e) => {
+            tracing::error!(
+                error = %e,
+                "recovery (#6236): the tag maps do not read; the dropped tags stay dropped"
+            );
+            Ok(false)
         }
     }
-    agaric_engine::loro::projection::project_dropped_tags(tx, &edges).await?;
-    Ok(read)
 }
 
 /// [`reproject_blocks_from_engine`]'s post-commit rebuild of the
@@ -655,15 +623,15 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
 
 /// Engine-first disaster rebuild of the SQL primary state.
 ///
-/// The saved per-space Loro engines hold the complete convergent state, local
-/// and remote. This function reprojects the SQL
+/// The saved Loro document holds the complete convergent state, local and
+/// remote. This function reprojects the SQL
 /// primary state — `blocks`, `block_properties`, `block_tags`, page aliases,
-/// attachments and `blocks.deleted_at` — directly from them, and with each
+/// attachments and `blocks.deleted_at` — directly from it, and with each
 /// space block's `is_space` row the `spaces` registry.
 ///
 /// It reuses the SAME projection helpers the live inbound-sync path
 /// (`sync_protocol::loro_sync::import_and_project`) runs — a throwaway
-/// [`agaric_engine::loro::engine::LoroEngine`] per space loads what is saved for it,
+/// [`agaric_engine::loro::engine::LoroEngine`] loads what is saved,
 /// its full live tree is enumerated parent-before-child, and each block is
 /// projected through Pass A (core columns + properties), Pass B (tags), Pass C
 /// (soft-delete) exactly as a sync pull would. The engine is the source of
@@ -671,17 +639,17 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
 /// reimplementation.
 ///
 /// Runs AFTER migrations: the projection helpers need the full post-migration
-/// schema and `property_definitions`. A block no doc holds (one whose ops all
+/// schema and `property_definitions`. A block the doc does not hold (one whose ops all
 /// took a SQL-only fallback) is not rebuilt.
 ///
-/// Returns `Ok(true)` iff at least one space was reprojected, and `Ok(false)`
-/// when nothing is saved or every space failed to decode.
+/// Returns `Ok(true)` iff the document was reprojected, and `Ok(false)` when
+/// nothing is saved or it does not read.
 ///
-/// An engine is built as the boot that follows builds it
+/// The engine is built as the boot that follows builds it
 /// ([`agaric_engine::loro::snapshot::rehydrate_registry`]). On a vault that
 /// boots from its saved rows that is the snapshot with its `loro_doc_delta`
 /// rows, which hold every engine write, and that boot replays nothing.
-/// Otherwise, or when a space's rows leave changes pending, it is the snapshot
+/// Otherwise, or when the rows leave changes pending, it is the snapshot
 /// alone: the ops past it come back from the op log in the boot replay
 /// (`recovery::replay::replay_unmaterialized_ops`), which runs only without
 /// the marker, so this pass clears it.
@@ -699,67 +667,36 @@ pub(crate) async fn reproject_blocks_from_engine(
     pool: &SqlitePool,
 ) -> Result<bool, agaric_core::error::AppError> {
     let marked = agaric_engine::loro::delta::boots_from_saved_rows(pool).await?;
-    let (mut loaded, complete) = load_saved_engines(pool, marked).await?;
+    let mut saved = load_saved_engine(pool, marked).await?;
+    let complete = !matches!(saved, Saved::Incomplete);
     if !complete {
-        loaded = load_saved_engines(pool, false).await?.0;
+        saved = load_saved_engine(pool, false).await?;
     }
-    if loaded.is_empty() {
+    if matches!(saved, Saved::Nothing) {
         return Ok(false);
     }
     if !(marked && complete) {
         agaric_engine::loro::delta::set_boots_from_saved_rows(pool, false).await?;
     }
+    let Saved::Engine(mut engine) = saved else {
+        return not_rebuilt(pool).await;
+    };
 
     let mut tx = pool.begin().await?;
-    let mut spaces_reprojected = 0usize;
-    let mut blocks_reprojected = 0usize;
-    // Per-space AND per-block failures are NON-FATAL. Every space shares
-    // this ONE transaction (committed by the boot path), so a single
-    // un-readable / un-projectable block must NOT `?`-abort the whole rebuild
-    // and roll back the spaces and blocks that projected cleanly. Track what was
-    // skipped so the retry marker can be armed below (and so a next boot
-    // re-attempts) instead of the recovery being silently, permanently lost.
-    let mut skipped_spaces = 0usize;
-    let mut skipped_blocks_total = 0usize;
-    let mut engines = std::collections::HashMap::new();
-
-    for (doc_key, engine) in loaded {
-        let reprojected = match engine {
-            Some(engine) => reproject_space_from_engine(&mut tx, &doc_key, engine).await?,
-            None => None,
-        };
-        let Some((n, space_skipped, engine)) = reprojected else {
-            skipped_spaces += 1;
-            continue;
-        };
-        engines.insert(doc_key, engine);
-        skipped_blocks_total += space_skipped;
-        spaces_reprojected += 1;
-        blocks_reprojected += n - space_skipped;
-    }
-
-    let refs_projected = project_engine_dropped_refs(&mut tx, &engines).await?;
-    let tags_projected = project_engine_dropped_tags(&mut tx, &engines).await?;
-    let anything_skipped =
-        skipped_spaces > 0 || skipped_blocks_total > 0 || !refs_projected || !tags_projected;
-
-    if spaces_reprojected == 0 {
-        // Every snapshot failed to DECODE — nothing rebuilt. Roll back the
-        // (empty) tx. Arm the engine-reproject retry marker so a subsequent
-        // boot re-attempts instead of the blocks-table-present gate silently
-        // skipping recovery forever (the decode may succeed on a later boot, e.g. after a re-sync).
+    // A per-block failure is NON-FATAL: one un-readable / un-projectable block
+    // must NOT `?`-abort the whole rebuild and roll back the blocks that
+    // projected cleanly. What was skipped arms the retry marker below, so the
+    // next boot re-attempts it.
+    let Some((blocks, skipped_blocks)) = reproject_engine(&mut tx, &mut engine).await? else {
         tx.rollback().await?;
-        set_engine_reproject_pending(pool, true).await?;
-        tracing::error!(
-            skipped_spaces,
-            "recovery (#2920): every engine snapshot failed to decode — SQL primary state NOT \
-             rebuilt from the engine; retry marker armed for the next boot"
-        );
-        return Ok(false);
-    }
+        return not_rebuilt(pool).await;
+    };
+    let refs_projected = project_engine_dropped_refs(&mut tx, &engine).await?;
+    let tags_projected = project_engine_dropped_tags(&mut tx, &engine).await?;
+    let anything_skipped = skipped_blocks > 0 || !refs_projected || !tags_projected;
 
     // Arm-or-clear the engine-reproject retry marker ATOMICALLY with the
-    // reprojected content. If any space or block was skipped the reprojection is
+    // reprojected content. If any block was skipped the reprojection is
     // INCOMPLETE, so leave the marker SET — the boot path re-attempts whenever it
     // is present, even though `blocks` is present again on the next boot (the
     // this-boot-only `blocks_recovered` gate would otherwise never re-fire,
@@ -771,27 +708,35 @@ pub(crate) async fn reproject_blocks_from_engine(
 
     rebuild_caches_after_engine_reproject(pool).await;
 
+    let blocks_reprojected = blocks - skipped_blocks;
     if anything_skipped {
-        // Partial recovery. Good content is durably committed above, but
-        // some spaces/blocks were skipped — the retry marker is armed so the
-        // next boot re-attempts. Log a greppable summary of what was lost this
-        // boot at error severity so the partial recovery is observable.
+        // Log a greppable summary of what was lost this boot at error severity
+        // so the partial recovery is observable.
         tracing::error!(
-            spaces_reprojected,
             blocks_reprojected,
-            skipped_spaces,
-            skipped_blocks = skipped_blocks_total,
+            skipped_blocks,
             "recovery (#2920): engine reprojection committed the good content but SKIPPED some \
-             spaces/blocks — reprojection INCOMPLETE; retry marker armed so the next boot \
-             re-attempts (remote content for the skipped spaces/blocks is missing until then)"
+             blocks — reprojection INCOMPLETE; retry marker armed so the next boot \
+             re-attempts (remote content for the skipped blocks is missing until then)"
         );
     } else {
         tracing::warn!(
-            spaces_reprojected,
             blocks_reprojected,
-            "recovery (#2504): rebuilt SQL primary state from the Loro engine snapshots — \
+            "recovery (#2504): rebuilt SQL primary state from the Loro engine snapshot — \
              remote-authored content restored (engine-first disaster recovery)"
         );
     }
     Ok(true)
+}
+
+/// Nothing was rebuilt from the saved document. Arms the retry marker, so a
+/// later boot tries again instead of the blocks-table-present gate silently
+/// skipping recovery forever.
+async fn not_rebuilt(pool: &SqlitePool) -> Result<bool, agaric_core::error::AppError> {
+    set_engine_reproject_pending(pool, true).await?;
+    tracing::error!(
+        "recovery (#2920): the saved Loro document does not read — SQL primary state NOT \
+         rebuilt from the engine; retry marker armed for the next boot"
+    );
+    Ok(false)
 }

@@ -1380,7 +1380,7 @@ async fn a_move_to_another_parent_ranks_the_group_it_left_and_the_one_it_joined(
     tx.commit().await.expect("commit");
     let mut recorded = sink.drain();
     recorded.sort();
-    let mut groups = [P1_ID, P2_ID].map(|p| (DocKey::from_stored(SPACE_ID), Some(p.to_owned())));
+    let mut groups = [P1_ID, P2_ID].map(|p| (DocKey::vault(), Some(p.to_owned())));
     groups.sort();
     assert_eq!(recorded, groups);
 }

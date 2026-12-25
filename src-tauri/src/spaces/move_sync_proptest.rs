@@ -1,31 +1,27 @@
-//! Whatever order a pull delivers the spaces' docs in, and wherever a
-//! session stops, a peer ends with the moved and purged pages exactly as their
-//! author has them.
+//! Wherever a sync session stops, a peer ends with the moved and purged pages
+//! exactly as their author has them.
 //!
 //! Device A runs a script of moves, edits and purges over two pages and three
-//! spaces. Device B pulls in rounds: each round delivers the spaces in a random
-//! order, and either completes (and sweeps), stops after a random prefix, or
-//! crashes inside one import and replays its inbox the way boot does. B holds
-//! rows no doc carries: a draft on each page's child, an open of each page,
-//! and, on a page that never moves, a link to each page and a ref property to
-//! the first.
+//! spaces. Device B pulls in rounds: each pull either completes or crashes
+//! inside its import, and B then replays its inbox the way boot does. B holds
+//! rows the doc does not carry: a draft on each page's child, an open of each
+//! page, and, on a page that never moves, a link to each page and a ref property
+//! to the first.
 //!
-//! After every round, each SQL row of a page or block the script writes whose
-//! block no engine holds waits in `sync_deferred_purges`. After a final complete round, B's rows and engines
-//! equal A's, B's own rows exist exactly for the pages A did not purge, and
-//! nothing waits.
+//! After every round, B has no SQL row of a page or block the script writes that
+//! its engine lacks. After a final complete round, B's rows and engine equal
+//! A's, and B's own rows exist exactly for the pages A did not purge.
 
-use agaric_engine::loro::doc_key::doc_of;
+use agaric_engine::loro::doc_key::DocKey;
 use proptest::prelude::*;
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
 
-use super::tests::{deferred_purges, shared_rows};
+use super::tests::shared_rows;
 use crate::materializer::Materializer;
 use agaric_core::ulid::BlockId;
 use agaric_engine::loro::snapshot::{rehydrate_registry, save_all_engines};
-use agaric_store::space::SpaceId;
 
 // What is left of the run is the cases themselves: each replays A's script
 // and B's rounds through the real materializer and import path, and fewer
@@ -41,23 +37,12 @@ enum Op {
     Purge { page: usize },
 }
 
-/// How a pull session ends.
-#[derive(Debug, Clone)]
-enum Delivery {
-    /// Every space's doc lands and the session sweeps.
-    Whole,
-    /// Only the first `n` docs land; nothing is swept.
-    Cut(usize),
-    /// The first `n` docs land, the next one's projection dies after its
-    /// engine import, and boot replays the inbox.
-    Crash(usize),
-}
-
 #[derive(Debug, Clone)]
 struct Round {
     ops: Vec<Op>,
-    order: Vec<usize>,
-    delivery: Delivery,
+    /// Whether the pull's projection dies after its engine import, and boot
+    /// replays the inbox.
+    crash: bool,
 }
 
 fn op() -> impl Strategy<Value = Op> {
@@ -71,18 +56,9 @@ fn op() -> impl Strategy<Value = Op> {
 fn round() -> impl Strategy<Value = Round> {
     (
         prop::collection::vec(op(), 1..=3),
-        Just((0..SPACES).collect::<Vec<_>>()).prop_shuffle(),
-        prop_oneof![
-            2 => Just(Delivery::Whole),
-            1 => (0..SPACES).prop_map(Delivery::Cut),
-            1 => (0..SPACES).prop_map(Delivery::Crash),
-        ],
+        prop::bool::weighted(0.4),
     )
-        .prop_map(|(ops, order, delivery)| Round {
-            ops,
-            order,
-            delivery,
-        })
+        .prop_map(|(ops, crash)| Round { ops, crash })
 }
 
 struct Vaults {
@@ -222,8 +198,7 @@ async fn built_vaults(template: &std::path::Path) -> Vaults {
         page_space: vec![Some(0); PAGES],
         _dirs: (dir_a, dir_b),
     };
-    v.deliver(&(0..SPACES).collect::<Vec<_>>(), &Delivery::Whole)
-        .await;
+    v.import().await.unwrap();
     for (page, child) in v.pages.iter().zip(&v.children) {
         agaric_engine::draft::save_draft(&v.pool_b, "device-B", child.as_str(), "unsaved", None)
             .await
@@ -343,42 +318,13 @@ impl Vaults {
         self.mat_a.flush_background().await.unwrap();
     }
 
-    /// B imports A's doc for each space of `order`, as one session ending as
-    /// `delivery` says.
-    async fn deliver(&self, order: &[usize], delivery: &Delivery) {
-        let landing = match *delivery {
-            Delivery::Whole => order.len(),
-            Delivery::Cut(n) | Delivery::Crash(n) => n,
-        };
-        for &space in &order[..landing] {
-            self.import(space).await.unwrap();
-        }
-        match *delivery {
-            Delivery::Whole => {
-                let swept = agaric_sync::sync_protocol::loro_sync::sweep_deferred_purges(
-                    &self.pool_b,
-                    &self.mat_b.loro_state().registry,
-                )
-                .await
-                .unwrap();
-                self.mat_b
-                    .enqueue_inbound_sync_rebuilds(&[], &swept)
-                    .await
-                    .unwrap();
-            }
-            Delivery::Cut(_) => {}
-            Delivery::Crash(n) => self.crash_inside_import(order[n]).await,
-        }
-        self.mat_b.flush_inbound_rebuilds().await.unwrap();
-    }
-
-    /// B imports A's doc for `space`, with the fan-out a session runs after it.
-    async fn import(&self, space: usize) -> Result<(), agaric_core::error::AppError> {
+    /// B imports A's doc, with the fan-out a session runs after it.
+    async fn import(&self) -> Result<(), agaric_core::error::AppError> {
         use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote};
         let msg = agaric_sync::sync_protocol::loro_sync::prepare_outgoing_for_pool(
             &self.pool_a,
             &self.mat_a.loro_state().registry,
-            &doc_of(&SpaceId::from_trusted(self.spaces[space].as_str())),
+            &DocKey::vault(),
             "device-A",
             None,
         )
@@ -392,19 +338,25 @@ impl Vaults {
             msg,
         )
         .await?;
-        let ApplyOutcome::Imported { changed_blocks, .. } = outcome else {
+        let ApplyOutcome::Imported {
+            changed_blocks,
+            purged_blocks,
+            ..
+        } = outcome
+        else {
             panic!("a snapshot imports, got {outcome:?}");
         };
         self.mat_b
-            .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
+            .enqueue_inbound_sync_rebuilds(&changed_blocks, &purged_blocks)
             .await
             .unwrap();
+        self.mat_b.flush_inbound_rebuilds().await.unwrap();
         Ok(())
     }
 
-    /// The import of `space` dies after its engine import: its projection
-    /// rolls back and leaves the inbox slot, which boot replays.
-    async fn crash_inside_import(&self, space: usize) {
+    /// The import dies after its engine import: its projection rolls back and
+    /// leaves the inbox slot, which boot replays.
+    async fn crash_inside_import(&self) {
         sqlx::query(
             "CREATE TRIGGER crash_5712 BEFORE DELETE ON loro_sync_inbox \
              BEGIN SELECT RAISE(ABORT, 'crash inside the import'); END",
@@ -412,7 +364,7 @@ impl Vaults {
         .execute(&self.pool_b)
         .await
         .unwrap();
-        self.import(space)
+        self.import()
             .await
             .expect_err("the import dies before its projection commits");
         sqlx::query("DROP TRIGGER crash_5712")
@@ -427,6 +379,7 @@ impl Vaults {
         )
         .await
         .unwrap();
+        self.mat_b.flush_inbound_rebuilds().await.unwrap();
     }
 
     /// The pages and blocks the script writes that B has a SQL row for and
@@ -486,22 +439,17 @@ impl Vaults {
         rows
     }
 
-    fn engine_views(&self, mat: &Materializer, device: &str) -> Vec<Vec<String>> {
-        self.spaces
-            .iter()
-            .map(|space| {
-                let mut guard = mat
-                    .loro_state()
-                    .registry
-                    .for_doc(&doc_of(&SpaceId::from_trusted(space.as_str())), device)
-                    .unwrap();
-                let engine = guard.engine_mut();
-                let mut live = engine.live_block_ids().unwrap();
-                live.sort_unstable();
-                live.iter()
-                    .map(|id| format!("{:?}", engine.read_block(id).unwrap()))
-                    .collect()
-            })
+    fn engine_view(&self, mat: &Materializer, device: &str) -> Vec<String> {
+        let mut guard = mat
+            .loro_state()
+            .registry
+            .for_doc(&DocKey::vault(), device)
+            .unwrap();
+        let engine = guard.engine_mut();
+        let mut live = engine.live_block_ids().unwrap();
+        live.sort_unstable();
+        live.iter()
+            .map(|id| format!("{:?}", engine.read_block(id).unwrap()))
             .collect()
     }
 
@@ -519,17 +467,18 @@ async fn run_case(seed: &Seed, rounds: &[Round]) {
         for op in &round.ops {
             v.run_on_a(op).await;
         }
-        v.deliver(&round.order, &round.delivery).await;
-        let unheld = v.unheld_rows_on_b().await;
-        let deferred = deferred_purges(&v.pool_b).await;
-        assert!(
-            unheld.iter().all(|id| deferred.contains(id)),
-            "round {n}: every row no engine holds waits to be swept; \
-             unheld {unheld:?}, deferred {deferred:?}"
+        if round.crash {
+            v.crash_inside_import().await;
+        } else {
+            v.import().await.unwrap();
+        }
+        assert_eq!(
+            v.unheld_rows_on_b().await,
+            Vec::<String>::new(),
+            "round {n}: B has no row its engine lacks"
         );
     }
-    v.deliver(&(0..SPACES).collect::<Vec<_>>(), &Delivery::Whole)
-        .await;
+    v.import().await.unwrap();
 
     assert_eq!(
         shared_rows(&v.pool_b).await,
@@ -537,25 +486,20 @@ async fn run_case(seed: &Seed, rounds: &[Round]) {
         "B's rows equal A's"
     );
     assert_eq!(
-        v.engine_views(&v.mat_b, "device-B"),
-        v.engine_views(&v.mat_a, "device-A"),
-        "B's engines match A's"
+        v.engine_view(&v.mat_b, "device-B"),
+        v.engine_view(&v.mat_a, "device-A"),
+        "B's engine matches A's"
     );
     assert_eq!(
         v.b_only_rows().await,
         v.expected_b_only_rows(),
         "B keeps its own rows on exactly the pages A kept"
     );
-    assert_eq!(
-        deferred_purges(&v.pool_b).await,
-        Vec::<String>::new(),
-        "nothing waits to be swept"
-    );
     v.shutdown();
 }
 
 #[test]
-fn a_peer_converges_whatever_order_and_end_its_pulls_take_5712() {
+fn a_peer_converges_wherever_its_pulls_end_5712() {
     // Migrating and setting up each case's two vaults from scratch cost more
     // than the rest of the case, so every case starts from copies of one pair
     // built here.

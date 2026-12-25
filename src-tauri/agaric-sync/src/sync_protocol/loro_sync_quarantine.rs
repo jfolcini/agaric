@@ -183,14 +183,16 @@ pub async fn readmit_slots_the_engine_holds(
     registry: &LoroEngineRegistry,
     device_id: &str,
 ) -> Result<(), AppError> {
+    let doc = DocKey::vault();
+    let doc_key = doc.as_str();
     let rows = sqlx::query!(
-        r#"SELECT id as "id!: i64", space_id, declared_end_vv FROM loro_sync_quarantine"#
+        r#"SELECT id as "id!: i64", declared_end_vv FROM loro_sync_quarantine WHERE space_id = ?"#,
+        doc_key
     )
     .fetch_all(pool)
     .await?;
     for row in rows {
-        let space = DocKey::from_stored(&row.space_id);
-        if registry.with_engine(&space, device_id, |engine| {
+        if registry.with_engine(&doc, device_id, |engine| {
             engine_holds(engine, &row.declared_end_vv)
         })? {
             readmit_quarantined_slot(pool, row.id).await?;

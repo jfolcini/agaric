@@ -1,21 +1,11 @@
 //! A page purged for good on one device, while the other edited the text of
 //! a block of it the purging device already had, or added a tag or an
-//! attachment to one: the block is kept in the Trash with what was written,
-//! as text written on a page awaiting its purge is (#7586).
+//! attachment to one: the block is kept in the Trash with what was written
+//! (#7586).
 
 use super::bootstrap::SPACE_WORK_ULID;
 use super::two_device_move_tests::{Device, met};
 use agaric_core::ulid::BlockId;
-
-const WORK: [&str; 1] = [SPACE_WORK_ULID];
-
-/// When B adds to the block: before A's purge reaches it, or between the
-/// import that brought the purge and the end of that pull.
-#[derive(Clone, Copy)]
-enum Added {
-    BeforeThePurgeArrived,
-    WhileThePurgeWaited,
-}
 
 impl Device {
     async fn tag(&self, name: &str) -> BlockId {
@@ -67,10 +57,7 @@ impl Device {
 /// B adds a tag (`with_tag`) or an attachment to a block A already had; A
 /// purges the page; the two sync. Returns what each device holds of the
 /// block, A first.
-async fn added_to_a_block_of_a_purged_page(
-    with_tag: bool,
-    when: Added,
-) -> [Option<(i64, i64, bool)>; 2] {
+async fn added_to_a_block_of_a_purged_page(with_tag: bool) -> [Option<(i64, i64, bool)>; 2] {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let dir = tempfile::TempDir::new().unwrap();
     let page = a.page("Plan", SPACE_WORK_ULID).await;
@@ -95,44 +82,31 @@ async fn added_to_a_block_of_a_purged_page(
     .await
     .unwrap();
     a.mat.flush_background().await.unwrap();
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
-    let add = async || {
-        if with_tag {
-            crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, block.clone(), tag.clone())
-                .await
-                .unwrap();
-        } else {
-            crate::commands::attachments::add_attachment_with_bytes_inner(
-                &b.pool,
-                b.id,
-                &b.mat,
-                dir.path(),
-                block.clone(),
-                "added.png".to_owned(),
-                "image/png".to_owned(),
-                b"added".to_vec(),
-            )
+    if with_tag {
+        crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, block.clone(), tag)
             .await
             .unwrap();
-        }
-        b.mat.flush_background().await.unwrap();
-    };
-    match when {
-        Added::BeforeThePurgeArrived => {
-            add().await;
-            a.purge(&page).await;
-            b.import(&a, SPACE_WORK_ULID).await;
-        }
-        Added::WhileThePurgeWaited => {
-            a.purge(&page).await;
-            b.import(&a, SPACE_WORK_ULID).await;
-            add().await;
-        }
+    } else {
+        crate::commands::attachments::add_attachment_with_bytes_inner(
+            &b.pool,
+            b.id,
+            &b.mat,
+            dir.path(),
+            block.clone(),
+            "added.png".to_owned(),
+            "image/png".to_owned(),
+            b"added".to_vec(),
+        )
+        .await
+        .unwrap();
     }
-    b.end_session().await;
-    a.pull(&b, &WORK).await;
-    b.pull(&a, &WORK).await;
+    b.mat.flush_background().await.unwrap();
+    a.purge(&page).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
+    b.pull(&a).await;
 
     for device in [&a, &b] {
         assert_eq!(device.kept(&untouched).await, None, "{}", device.id);
@@ -145,25 +119,13 @@ const WITH_A_FILE: Option<(i64, i64, bool)> = Some((0, 1, true));
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_block_tagged_before_its_page_s_purge_arrived_is_kept_7586() {
-    let held = added_to_a_block_of_a_purged_page(true, Added::BeforeThePurgeArrived).await;
-    assert_eq!(held, [TAGGED, TAGGED]);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_tagged_while_its_page_s_purge_waited_is_kept_7586() {
-    let held = added_to_a_block_of_a_purged_page(true, Added::WhileThePurgeWaited).await;
+    let held = added_to_a_block_of_a_purged_page(true).await;
     assert_eq!(held, [TAGGED, TAGGED]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_block_given_a_file_before_its_page_s_purge_arrived_is_kept_7586() {
-    let held = added_to_a_block_of_a_purged_page(false, Added::BeforeThePurgeArrived).await;
-    assert_eq!(held, [WITH_A_FILE, WITH_A_FILE]);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_given_a_file_while_its_page_s_purge_waited_is_kept_7586() {
-    let held = added_to_a_block_of_a_purged_page(false, Added::WhileThePurgeWaited).await;
+    let held = added_to_a_block_of_a_purged_page(false).await;
     assert_eq!(held, [WITH_A_FILE, WITH_A_FILE]);
 }
 
@@ -196,16 +158,16 @@ async fn a_second_tag_or_file_added_before_the_purge_arrived_keeps_the_block_758
         d.mat.flush_background().await.unwrap();
     };
     attach(&a, &filed, "known.png").await;
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
     crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, tagged.clone(), second)
         .await
         .unwrap();
     attach(&b, &filed, "added.png").await;
     a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
-    b.pull(&a, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
+    b.pull(&a).await;
 
     for device in [&a, &b] {
         assert_eq!(
@@ -234,7 +196,7 @@ async fn a_first_tag_or_file_both_devices_added_keeps_the_block_7838() {
         let tagged = a.block(&page, "gets a tag").await;
         let filed = a.block(&page, "gets a file").await;
         let tags = [a.tag("red").await, a.tag("blue").await];
-        met(&a, &b, &WORK).await;
+        met(&a, &b).await;
 
         for (device, tag) in [&a, &b].into_iter().zip(tags) {
             crate::commands::add_tag_inner(
@@ -262,9 +224,9 @@ async fn a_first_tag_or_file_both_devices_added_keeps_the_block_7838() {
         }
         let (purging, other) = if purged_by_a { (&a, &b) } else { (&b, &a) };
         purging.purge(&page).await;
-        other.pull(purging, &WORK).await;
-        purging.pull(other, &WORK).await;
-        other.pull(purging, &WORK).await;
+        other.pull(purging).await;
+        purging.pull(other).await;
+        other.pull(purging).await;
 
         for device in [&a, &b] {
             let ctx = format!("{}, purged by {}", device.id, purging.id);
@@ -284,7 +246,7 @@ async fn a_first_tag_or_file_both_devices_added_keeps_the_block_7838() {
 async fn what_was_kept_is_purged_when_its_trash_page_is_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let dir = tempfile::TempDir::new().unwrap();
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let tagged = a.block(&page, "has a tag").await;
     let filed = a.block(&page, "has a file").await;
@@ -308,16 +270,16 @@ async fn what_was_kept_is_purged_when_its_trash_page_is_7586() {
         d.mat.flush_background().await.unwrap();
     };
     attach(&a, &filed, "known.png").await;
-    b.pull(&a, &WORK).await;
+    b.pull(&a).await;
 
     crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, tagged.clone(), second)
         .await
         .unwrap();
     attach(&b, &filed, "added.png").await;
     a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
-    b.pull(&a, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
+    b.pull(&a).await;
     for device in [&a, &b] {
         assert_eq!(
             device.kept(&tagged).await,
@@ -342,17 +304,12 @@ async fn what_was_kept_is_purged_when_its_trash_page_is_7586() {
         .await
         .unwrap();
     a.mat.flush_background().await.unwrap();
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
 
     for device in [&a, &b] {
         assert_eq!(device.kept(&tagged).await, None, "{}", device.id);
         assert_eq!(device.kept(&filed).await, None, "{}", device.id);
-        let waiting: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sync_deferred_purges")
-            .fetch_one(&device.pool)
-            .await
-            .unwrap();
-        assert_eq!(waiting, 0, "{}", device.id);
     }
 }
 
@@ -367,15 +324,15 @@ async fn a_block_whose_tag_was_only_removed_is_purged_7586() {
     crate::commands::add_tag_inner(&a.pool, a.id, &a.mat, block.clone(), tag.clone())
         .await
         .unwrap();
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
     crate::commands::remove_tag_inner(&b.pool, b.id, &b.mat, block.clone(), tag)
         .await
         .unwrap();
     b.mat.flush_background().await.unwrap();
     a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
 
     for device in [&a, &b] {
         assert_eq!(device.kept(&block).await, None, "{}", device.id);
@@ -392,7 +349,7 @@ async fn an_empty_block_given_a_tag_or_a_file_is_kept_7586() {
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let (tagged, filed) = (a.block(&page, "").await, a.block(&page, "").await);
     let tag = a.tag("urgent").await;
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
     crate::commands::add_tag_inner(&b.pool, b.id, &b.mat, tagged.clone(), tag)
         .await
@@ -411,8 +368,8 @@ async fn an_empty_block_given_a_tag_or_a_file_is_kept_7586() {
     .unwrap();
     b.mat.flush_background().await.unwrap();
     a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
 
     for device in [&a, &b] {
         assert_eq!(device.kept(&tagged).await, TAGGED, "{}", device.id);
@@ -440,16 +397,16 @@ async fn edited_before_the_purge_arrived(purger_pulls_first: bool) -> [Option<(S
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let block = a.block(&page, "as both had it").await;
     let untouched = a.block(&page, "left alone").await;
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
     b.edit(&block, "rewritten offline").await;
     a.purge(&page).await;
     if purger_pulls_first {
-        a.pull(&b, &WORK).await;
+        a.pull(&b).await;
     }
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
-    b.pull(&a, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
+    b.pull(&a).await;
 
     for device in [&a, &b] {
         assert_eq!(device.text_kept(&untouched).await, None, "{}", device.id);
@@ -484,13 +441,13 @@ async fn an_edit_the_purging_device_had_received_goes_with_the_page() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let block = a.block(&page, "as both had it").await;
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
     b.edit(&block, "rewritten, and synced").await;
-    a.pull(&b, &WORK).await;
+    a.pull(&b).await;
     a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
 
     for device in [&a, &b] {
         assert_eq!(device.text_kept(&block).await, None, "{}", device.id);
@@ -505,12 +462,12 @@ async fn a_page_renamed_before_its_purge_arrived_is_kept_as_itself() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let block = a.block(&page, "as both had it").await;
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
     b.edit(&page, "Plan B").await;
     a.purge(&page).await;
-    b.pull(&a, &WORK).await;
-    a.pull(&b, &WORK).await;
+    b.pull(&a).await;
+    a.pull(&b).await;
 
     for device in [&a, &b] {
         assert_eq!(
@@ -520,5 +477,36 @@ async fn a_page_renamed_before_its_purge_arrived_is_kept_as_itself() {
             device.id
         );
         assert_eq!(device.text_kept(&block).await, None, "{}", device.id);
+    }
+}
+
+/// A block dragged off a page before the page was deleted for good is on its new
+/// page on a device that hears of both at once, and on the next one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_off_a_page_before_its_purge_is_on_its_new_page_7901() {
+    let a = Device::new("device-A").await;
+    let (b, c) = (Device::new("device-B").await, Device::new("device-C").await);
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let other = a.page("Other", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "dragged off").await;
+    let below = a.block(&block, "with it").await;
+    met(&a, &b).await;
+    met(&a, &c).await;
+
+    a.drag(&block, &other, 0).await;
+    a.purge(&page).await;
+    b.pull(&a).await;
+    c.pull(&b).await;
+
+    for device in [&a, &b, &c] {
+        assert_eq!(device.outline(&other).await, ["dragged off", "  with it"]);
+        let pages: Vec<String> =
+            sqlx::query_scalar("SELECT page_id FROM blocks WHERE id IN (?, ?)")
+                .bind(block.as_str())
+                .bind(below.as_str())
+                .fetch_all(&device.pool)
+                .await
+                .unwrap();
+        assert_eq!(pages, [other.as_str(); 2], "{}", device.id);
     }
 }

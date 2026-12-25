@@ -49,6 +49,31 @@ impl LoroEngine {
         self.own_placement(node)
     }
 
+    /// The space `block_id` is in; a space's own block, which nothing places,
+    /// is in the space it is. `None` for a block the doc lacks.
+    pub fn space_of(&self, block_id: &str) -> Option<String> {
+        self.node_for(block_id)
+            .and_then(|node| self.space_of_node(node))
+    }
+
+    /// [`Self::space_of`], by node.
+    pub(super) fn space_of_node(&self, mut node: TreeID) -> Option<String> {
+        let tree = self.tree();
+        while let Some(TreeParentId::Node(parent)) = tree.parent(node) {
+            node = parent;
+        }
+        self.space_of_node_itself(node)
+    }
+
+    /// The space `node` says it is in, whatever is above it.
+    pub(super) fn space_of_node_itself(&self, node: TreeID) -> Option<String> {
+        let tree = self.tree();
+        self.own_placement(node).map_or_else(
+            || read_string(&tree.get_meta(node).ok()?, FIELD_BLOCK_ID).ok(),
+            |placed| Some(placed.space),
+        )
+    }
+
     /// The latest placement `node` itself carries; of two at one time, the one
     /// in the lower space id.
     fn own_placement(&self, node: TreeID) -> Option<Placed> {

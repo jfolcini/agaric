@@ -88,14 +88,16 @@ impl LoroEngine {
         err.map_or(Ok(Some(aliases)), Err)
     }
 
-    /// Every alias claim in the doc, as `(page_id, alias as written)`.
+    /// Every alias claim of a page the doc holds, as `(page_id, alias as written)`.
     /// A page whose slot cannot be read is logged and skipped: the hand-off
     /// that reads this runs inside the user's commit.
     pub fn page_alias_claims(&self) -> Vec<(String, String)> {
         let mut pages = Vec::new();
-        self.doc
-            .get_map(PAGE_ALIASES_ROOT)
-            .for_each(|page_id, _| pages.push(page_id.to_owned()));
+        self.doc.get_map(PAGE_ALIASES_ROOT).for_each(|page_id, _| {
+            if self.contains_block(page_id) {
+                pages.push(page_id.to_owned());
+            }
+        });
         let mut claims = Vec::new();
         for page_id in pages {
             match self.read_page_aliases(&page_id) {
@@ -218,6 +220,8 @@ mod tests {
         let mut e = peer("dev-a");
         e.apply_add_page_alias(PAGE, "Plans").expect("add");
         e.apply_add_page_alias(PAGE, "roadmap").expect("add");
+        e.apply_create_block(OTHER, "page", "Other", None, 1)
+            .expect("create page");
         e.apply_add_page_alias(OTHER, "PLANS").expect("add");
         e.apply_create_block(PURGED, "page", "Gone", None, 1)
             .expect("create page");
@@ -233,41 +237,6 @@ mod tests {
                 (OTHER.to_owned(), "PLANS".to_owned()),
             ],
             "every page's claims as written, and none of the purged page's"
-        );
-    }
-
-    #[test]
-    fn purge_drops_the_page_alias_map() {
-        let mut e = peer("dev-a");
-        e.apply_add_page_alias(PAGE, "plans").expect("add");
-        e.apply_purge_block(PAGE).expect("purge");
-        assert_eq!(
-            e.read_page_aliases(PAGE).unwrap(),
-            None,
-            "a purged page keeps no aliases in the doc"
-        );
-    }
-
-    /// A purge hides the page's alias map without deleting its keys, and the
-    /// next write to it brings the map back whole. So the purge removes the
-    /// aliases first (#7586): a page that leaves this doc and returns gets
-    /// back none of them.
-    #[test]
-    fn a_purged_page_that_returns_has_none_of_its_old_aliases_7586() {
-        let mut engine = peer("dev-a");
-        engine.apply_add_page_alias(PAGE, "plan").expect("add");
-        engine.apply_add_page_alias(PAGE, "dropped").expect("add");
-        engine.apply_purge_block(PAGE).expect("purge");
-        engine
-            .apply_create_block(PAGE, "page", "Planning", None, 0)
-            .expect("the page comes back");
-        engine
-            .apply_add_page_alias(PAGE, "plan")
-            .expect("add again");
-
-        assert_eq!(
-            engine.read_page_aliases(PAGE).expect("read"),
-            Some(vec!["plan".to_owned()])
         );
     }
 }

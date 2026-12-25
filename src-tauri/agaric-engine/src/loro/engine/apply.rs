@@ -92,7 +92,7 @@ impl LoroEngine {
         // `index` is a live-sibling slot from the frontend; translate to a tree
         // slot so soft-deleted siblings don't shift the placement.
         let parent = self.tree_parent_readonly(parent_id);
-        let tree_slot = self.live_tree_slot(parent, index, self.node_for(block_id));
+        let tree_slot = self.live_tree_slot(parent, index, self.node_for(block_id), None);
         self.create_block_impl(block_id, block_type, content, parent_id, tree_slot, None)
     }
     /// [`Self::apply_create_block`] for a block seeded from its SQL row.
@@ -478,7 +478,10 @@ impl LoroEngine {
         // slot (excluding the moved node) so soft-deleted siblings don't shift
         // the placement.
         let tree_slot = match target {
-            Some(parent) => self.live_tree_slot(parent, index, Some(node)),
+            Some(parent) => {
+                let space = self.space_of_node(node);
+                self.live_tree_slot(parent, index, Some(node), space.as_deref())
+            }
             None => index,
         };
         self.move_block_impl(block_id, node, target, tree_slot)
@@ -978,110 +981,27 @@ impl LoroEngine {
         self.doc.commit();
         Ok(())
     }
-    /// Mirrors `PurgeBlock` — hard-removes the block's tree node
-    /// (`tree.delete`), plus its `block_properties`, `block_tags`,
-    /// `page_aliases` and `block_attachments` entries (matches the SQL purge
-    /// cascade in `apply::loro_apply::purge_block_sql_cascade`).
-    ///
-    /// Note: the purge command emits a *single* `PurgeBlock` op for the
-    /// seed and SQL-cascades its descendants — it does NOT fan a purge op
-    /// per descendant to the engine. So this method must prune the whole
-    /// subtree locally: it collects the seed + descendant `block_id`s
-    /// before `tree.delete` orphans them, then removes each from
-    /// `self.index`/`pending_parent` AND deletes each id's
-    /// `block_properties`/`block_tags` entries. This keeps the per-space
-    /// LoroDoc in parity with the SQL cascade (no leaked descendant
-    /// property/tag entries in the doc/snapshot or exported to peers), and
-    /// matches the inline comment below.
-    ///
-    /// Idempotent: if the block is already absent (concurrent purge,
-    /// or never created), all deletions are no-ops.
+    /// Mirrors `PurgeBlock`: the block and what is under it are gone from the
+    /// tree and from every read. The command writes one op for the block it
+    /// purges, so the whole subtree leaves the index here. A no-op for a block
+    /// the doc lacks.
     pub fn apply_purge_block(&mut self, block_id: &str) -> Result<(), AppError> {
-        // Ids whose `block_properties`/`block_tags` entries must be purged.
-        // Always includes the seed (even if its tree node is already gone,
-        // for idempotent cleanup of lingering map entries) plus every live
-        // descendant collected before `tree.delete` orphans the subtree.
-        let purge_ids: Vec<String> = if let Some(node) = self.node_for(block_id) {
-            // The purge command emits a single `PurgeBlock` op for the seed
-            // and SQL-cascades its descendants — it does *not* fan a purge
-            // op per descendant to the engine. `tree.delete(seed)` orphans
-            // the seed's children under Loro's Deleted root (they become
-            // transitively `is_node_deleted`), so they vanish from the live
-            // tree but linger in `self.index` (and their property/tag map
-            // entries linger in the doc). Collect the whole subtree's
-            // block_ids *before* deleting and prune them, so the local read
-            // surface (`read_block`, `count_alive_blocks`) matches the SQL
-            // cascade and the post-`import` `rebuild_index` state, and no
-            // descendant property/tag entry is leaked into the doc/snapshot.
-            let subtree_ids = self.collect_subtree_block_ids(node);
-            self.tree().delete(node).map_err(|e| {
-                AppError::validation(format!("loro: purge block {block_id}: tree.delete: {e}"))
-            })?;
-            for bid in &subtree_ids {
-                self.index.remove(bid);
-                self.pending_parent.remove(bid);
-            }
-            subtree_ids
-        } else {
-            // Already absent: the seed's map entries are still cleaned up (idempotency).
-            vec![block_id.to_string()]
+        let Some(node) = self.node_for(block_id) else {
+            return Ok(());
         };
-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
-        let aliases_root: LoroMap = self.doc.get_map(PAGE_ALIASES_ROOT);
-        let attachments_root: LoroMap = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
-        // Deleting a block's key only hides its maps, and the next write
-        // under the key brings them back whole: a page that moves out of
-        // this doc and returns would get back what it held when it left. So
-        // the entries go first.
-        let now = agaric_store::db::now_ms();
-        for id in &purge_ids {
-            for entry in self.read_attachments(id)?.unwrap_or_default() {
-                if entry.deleted_at.is_none() {
-                    self.apply_delete_attachment(id, &entry.attachment_id, now)?;
-                }
-            }
-            for alias in self.read_page_aliases(id)?.unwrap_or_default() {
-                self.apply_remove_page_alias(id, &alias)?;
-            }
-            for root in [&props_root, &tags_root] {
-                if let Some(Ok(Container::Map(map))) =
-                    root.get(id).map(loro::ValueOrContainer::into_container)
-                {
-                    map.clear().map_err(|e| {
-                        AppError::validation(format!("loro: purge block {id}: clear maps: {e}"))
-                    })?;
-                }
-            }
+        let purged = self.collect_subtree_block_ids(node);
+        // A block another device keeps from this purge goes to the Trash of
+        // the space it was in, which only the block above may say.
+        let placed = self.placed(block_id);
+        self.keep_space(block_id, placed)?;
+        self.bury(node)
+            .map_err(|e| AppError::validation(format!("loro: purge block {block_id}: {e}")))?;
+        for id in &purged {
+            self.index.remove(id);
+            self.pending_parent.remove(id);
         }
-        for id in &purge_ids {
-            if attachments_root.get(id).is_some() {
-                attachments_root.delete(id).map_err(|e| {
-                    AppError::validation(format!(
-                        "loro: purge block {id}: block_attachments.delete: {e}"
-                    ))
-                })?;
-            }
-            if aliases_root.get(id).is_some() {
-                aliases_root.delete(id).map_err(|e| {
-                    AppError::validation(format!(
-                        "loro: purge block {id}: page_aliases.delete: {e}"
-                    ))
-                })?;
-            }
-            if props_root.get(id).is_some() {
-                props_root.delete(id).map_err(|e| {
-                    AppError::validation(format!(
-                        "loro: purge block {id}: block_properties.delete: {e}"
-                    ))
-                })?;
-            }
-            if tags_root.get(id).is_some() {
-                tags_root.delete(id).map_err(|e| {
-                    AppError::validation(format!("loro: purge block {id}: block_tags.delete: {e}"))
-                })?;
-            }
-        }
+        // A space takes its definitions with it.
+        self.drop_property_defs_of(block_id)?;
         self.doc.commit();
         Ok(())
     }
@@ -1388,40 +1308,6 @@ mod per_block_map_tests {
             let both = [won[0].as_str(), "x", "y"];
             assert_eq!(keys(&a), both, "later writes of both devices merge");
             assert_eq!(keys(&b), both, "later writes of both devices merge");
-        }
-    }
-
-    #[test]
-    fn a_purged_block_that_returns_has_none_of_its_old_properties_or_tags_7838() {
-        let (mut a, mut b) = pair(|_| {});
-        write_first(&mut a, &mut b);
-        merge(&mut a, &mut b);
-        a.apply_purge_block(BLOCK).unwrap();
-        a.apply_create_block(BLOCK, "content", "text", None, 0)
-            .unwrap();
-        a.apply_set_property(BLOCK, "owner", Some("me")).unwrap();
-        a.apply_add_tag(BLOCK, BLUE).unwrap();
-        merge(&mut a, &mut b);
-        for e in [&a, &b] {
-            assert_eq!(keys(e), ["owner"]);
-            assert_eq!(e.read_tags(BLOCK).unwrap(), [BLUE]);
-        }
-    }
-
-    #[test]
-    fn a_purge_reaches_the_maps_two_devices_first_wrote_7838() {
-        let (mut a, mut b) = pair(|_| {});
-        write_first(&mut a, &mut b);
-        merge(&mut a, &mut b);
-        for e in [&a, &b] {
-            assert_eq!(keys(e), ["kind", "stage"]);
-            assert_eq!(e.read_tags(BLOCK).unwrap(), [BLUE, RED]);
-        }
-        a.apply_purge_block(BLOCK).unwrap();
-        merge(&mut a, &mut b);
-        for e in [&a, &b] {
-            assert_eq!(keys(e), Vec::<String>::new());
-            assert_eq!(e.read_tags(BLOCK).unwrap(), Vec::<String>::new());
         }
     }
 }

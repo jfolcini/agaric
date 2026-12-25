@@ -4,8 +4,6 @@ use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::two_device_move_tests::{Device, assert_same_notes};
 use agaric_core::ulid::BlockId;
 
-const BOTH: [&str; 2] = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID];
-
 impl Device {
     pub(super) async fn set_aliases(&self, page: &BlockId, aliases: &[&str]) {
         crate::commands::set_page_aliases_inner(
@@ -46,7 +44,7 @@ async fn an_alias_removed_while_its_page_was_away_stays_removed_7586() {
     a.set_aliases(&page, &["kept"]).await;
     a.move_page(&page, SPACE_WORK_ULID).await;
 
-    b.pull(&a, &BOTH).await;
+    b.pull(&a).await;
 
     assert_eq!(a.aliases(&page).await, ["kept"]);
     assert_eq!(
@@ -54,7 +52,7 @@ async fn an_alias_removed_while_its_page_was_away_stays_removed_7586() {
         ["kept"],
         "what the other device reads"
     );
-    assert_same_notes(&a, &b, &BOTH).await;
+    assert_same_notes(&a, &b).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -68,7 +66,7 @@ async fn a_page_that_comes_back_does_not_take_an_alias_it_gave_up_7586() {
     a.set_aliases(&other, &["shared"]).await;
     a.move_page(&page, SPACE_WORK_ULID).await;
 
-    b.pull(&a, &BOTH).await;
+    b.pull(&a).await;
 
     for device in [&a, &b] {
         assert_eq!(device.aliases(&other).await, ["shared"], "{}", device.id);
@@ -92,10 +90,10 @@ async fn a_page_moved_from_under_another_page_is_placed_the_same_on_both_devices
     .unwrap();
     a.mat.flush_background().await.unwrap();
     a.block(&inner, "text").await;
-    b.pull(&a, &BOTH).await;
+    b.pull(&a).await;
 
     a.move_page(&inner, SPACE_PERSONAL_ULID).await;
-    b.pull(&a, &BOTH).await;
+    b.pull(&a).await;
 
     assert_eq!(
         a.parent(&inner).await,
@@ -107,7 +105,7 @@ async fn a_page_moved_from_under_another_page_is_placed_the_same_on_both_devices
         None,
         "B: no parent in another space"
     );
-    assert_same_notes(&a, &b, &BOTH).await;
+    assert_same_notes(&a, &b).await;
 }
 
 impl Device {
@@ -166,7 +164,7 @@ async fn a_block_that_came_back_with_no_file_gets_only_the_new_one_7586() {
     a.move_page(&page, SPACE_WORK_ULID).await;
     a.attach(dir.path(), &block, "kept.png").await;
 
-    b.pull(&a, &BOTH).await;
+    b.pull(&a).await;
 
     assert_eq!(a.attachments(&block).await, ["kept.png"]);
     assert_eq!(
@@ -185,11 +183,11 @@ async fn text_carried_once_is_not_carried_again_at_the_next_move_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let block = a.block(&page, "as both had it").await;
-    met(&a, &b, &BOTH).await;
+    met(&a, &b).await;
 
     b.edit(&block, "edited on B").await;
     a.move_page(&page, SPACE_PERSONAL_ULID).await;
-    settle(&a, &b, &BOTH).await;
+    settle(&a, &b).await;
     let carried = Some((
         "edited on B".to_owned(),
         Some(SPACE_PERSONAL_ULID.to_owned()),
@@ -198,7 +196,7 @@ async fn text_carried_once_is_not_carried_again_at_the_next_move_7586() {
 
     a.edit(&block, "edited on A, later").await;
     a.move_page(&page, SPACE_WORK_ULID).await;
-    settle(&a, &b, &BOTH).await;
+    settle(&a, &b).await;
 
     for device in [&a, &b] {
         assert_eq!(
@@ -211,31 +209,31 @@ async fn text_carried_once_is_not_carried_again_at_the_next_move_7586() {
             device.id
         );
     }
-    assert_same_notes(&a, &b, &BOTH).await;
+    assert_same_notes(&a, &b).await;
 }
 
 /// A moved the page and edited a block of it; B, which had not heard, edited
 /// the same block and added one. Both are in the new space afterwards, and
-/// of the two texts B's is the one kept.
+/// the two edits of one text merge, as on a page nobody moved.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_the_other_device_wrote_on_a_moved_page_arrives_in_its_new_space_7586() {
     use super::two_device_move_tests::settle;
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_WORK_ULID).await;
     let block = a.block(&page, "as both had it").await;
-    b.pull(&a, &BOTH).await;
+    b.pull(&a).await;
 
     a.move_page(&page, SPACE_PERSONAL_ULID).await;
     a.edit(&block, "edited on A, after its move").await;
     b.edit(&block, "edited on B").await;
     let added = b.block(&page, "added on B").await;
-    settle(&a, &b, &BOTH).await;
+    settle(&a, &b).await;
 
     for device in [&a, &b] {
         assert_eq!(
             device.row(&block).await,
             Some((
-                "edited on B".to_owned(),
+                "edited on Bedited on A, after its move".to_owned(),
                 Some(SPACE_PERSONAL_ULID.to_owned())
             )),
             "{}: the edit",
@@ -252,18 +250,17 @@ async fn what_the_other_device_wrote_on_a_moved_page_arrives_in_its_new_space_75
         );
         assert_eq!(device.parent(&added).await.as_deref(), Some(page.as_str()));
         assert_eq!(
-            device.holders(&added),
-            [SPACE_PERSONAL_ULID],
+            device.space_of(&added).as_deref(),
+            Some(SPACE_PERSONAL_ULID),
             "{}",
             device.id
         );
     }
-    assert_same_notes(&a, &b, &BOTH).await;
+    assert_same_notes(&a, &b).await;
 }
 
 /// Both devices moved the page to the same space and one of them then wrote
-/// on it. The sync keeps one node per block; the text is kept whichever
-/// device's node that is.
+/// on it. The text is kept whichever device wrote it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn text_written_after_a_move_both_devices_made_is_kept_7586() {
     use super::two_device_move_tests::{met, settle};
@@ -272,13 +269,13 @@ async fn text_written_after_a_move_both_devices_made_is_kept_7586() {
         let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
         let block = a.block(&page, "as both had it").await;
         let untouched = a.block(&page, "left alone").await;
-        met(&a, &b, &BOTH).await;
+        met(&a, &b).await;
 
         a.move_page(&page, SPACE_WORK_ULID).await;
         b.move_page(&page, SPACE_WORK_ULID).await;
         let writer = if writer_is_a { &a } else { &b };
         writer.edit(&block, "written after the move").await;
-        settle(&a, &b, &BOTH).await;
+        settle(&a, &b).await;
 
         for device in [&a, &b] {
             assert_eq!(
@@ -298,31 +295,30 @@ async fn text_written_after_a_move_both_devices_made_is_kept_7586() {
                 device.id
             );
         }
-        assert_same_notes(&a, &b, &BOTH).await;
+        assert_same_notes(&a, &b).await;
     }
 }
 
 /// Both devices moved the page, to two spaces, and the one whose move lost
-/// then wrote a block on its copy. The block goes with the copy that is kept.
+/// then wrote a block on it. The block goes where the page goes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_written_on_the_copy_that_lost_goes_with_the_kept_copy_7586() {
+async fn a_block_written_after_the_move_that_lost_goes_with_the_page_7586() {
     use super::two_device_move_tests::{met, settle};
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let third = a.space("Third").await;
-    let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
-    met(&a, &b, &spaces).await;
+    met(&a, &b).await;
 
     b.move_page(&page, third.as_str()).await;
-    let written = b.block(&page, "written on the copy that lost").await;
+    let written = b.block(&page, "written after the move that lost").await;
     a.move_page(&page, SPACE_WORK_ULID).await;
-    settle(&a, &b, &spaces).await;
+    settle(&a, &b).await;
 
     for device in [&a, &b] {
         assert_eq!(
             device.row(&written).await,
             Some((
-                "written on the copy that lost".to_owned(),
+                "written after the move that lost".to_owned(),
                 Some(SPACE_WORK_ULID.to_owned())
             )),
             "{}",
@@ -332,7 +328,12 @@ async fn a_block_written_on_the_copy_that_lost_goes_with_the_kept_copy_7586() {
             device.parent(&written).await.as_deref(),
             Some(page.as_str())
         );
-        assert_eq!(device.holders(&written), [SPACE_WORK_ULID], "{}", device.id);
+        assert_eq!(
+            device.space_of(&written).as_deref(),
+            Some(SPACE_WORK_ULID),
+            "{}",
+            device.id
+        );
     }
-    assert_same_notes(&a, &b, &spaces).await;
+    assert_same_notes(&a, &b).await;
 }

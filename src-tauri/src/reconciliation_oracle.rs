@@ -1802,6 +1802,8 @@ const ENGINE_PROMOTED_COLUMNS: [(&str, &str); 4] = [
 
 /// One engine node, reduced to the `blocks` columns the engine owns.
 struct EngineBlock {
+    /// The space of the page it is on.
+    space: Option<String>,
     block_type: String,
     content: String,
     parent_id: Option<String>,
@@ -1849,11 +1851,11 @@ struct EngineView {
 type EngineSpace = (
     Vec<(String, EngineBlock)>,
     Vec<(String, agaric_engine::loro::engine::EngineAttachment)>,
-    Vec<(String, PropertyDefState)>,
+    Vec<((String, String), PropertyDefState)>,
 );
 
 /// Every node of one exported doc: the import-then-read that
-/// `db::recovery::engine::reproject_space_from_engine` runs on a persisted snapshot,
+/// `db::recovery::engine::reproject_engine` runs on a persisted snapshot,
 /// without its SQL writes.
 fn read_engine_space(bytes: &[u8]) -> Result<EngineSpace, AppError> {
     let mut engine = agaric_engine::loro::engine::LoroEngine::new();
@@ -1880,6 +1882,7 @@ fn read_engine_space(bytes: &[u8]) -> Result<EngineSpace, AppError> {
         out.push((
             block_id.to_owned(),
             EngineBlock {
+                space: core.space,
                 block_type: core.block_type,
                 content: core.content,
                 parent_id: core.parent_id,
@@ -1892,7 +1895,18 @@ fn read_engine_space(bytes: &[u8]) -> Result<EngineSpace, AppError> {
             },
         ));
     }
-    Ok((out, attachments, engine.read_property_defs()?))
+    let mut definitions = Vec::new();
+    for slot in engine.property_def_slots() {
+        let Some((space, key)) = agaric_engine::loro::engine::def_slot_parts(&slot) else {
+            return Err(AppError::validation(format!(
+                "no space in definition {slot}"
+            )));
+        };
+        if let Some(def) = engine.read_property_def(space, key)? {
+            definitions.push(((space.to_owned(), key.to_owned()), def));
+        }
+    }
+    Ok((out, attachments, definitions))
 }
 
 /// Read every engine the registry holds.
@@ -1906,30 +1920,30 @@ fn read_engine_view(
     registry: &agaric_engine::loro::registry::LoroEngineRegistry,
 ) -> Result<EngineView, AppError> {
     let mut view = EngineView::default();
-    for (space_id, bytes) in registry.snapshot_all_engines() {
-        let space_id = space_id.as_str().to_owned();
+    for (_, bytes) in registry.snapshot_all_engines() {
         let (blocks, attachments, definitions) = read_engine_space(&bytes?)?;
+        let mut space_of = BTreeMap::new();
         for (block_id, block) in blocks {
+            let space_id = block.space.clone().unwrap_or_default();
+            space_of.insert(block_id.clone(), space_id.clone());
             view.nodes
                 .entry(block_id.clone())
                 .or_default()
                 .push(space_id.clone());
-            view.blocks.insert((space_id.clone(), block_id), block);
+            view.spaces.insert(space_id.clone());
+            view.blocks.insert((space_id, block_id), block);
         }
-        for (key, def) in definitions {
-            view.definitions.insert((space_id.clone(), key), def);
-        }
+        view.definitions.extend(definitions);
         for (block_id, entry) in attachments {
             view.attachments.insert(
                 entry.attachment_id.clone(),
                 EngineAttachmentEntry {
-                    space_id: space_id.clone(),
+                    space_id: space_of[&block_id].clone(),
                     block_id,
                     entry,
                 },
             );
         }
-        view.spaces.insert(space_id);
     }
     Ok(view)
 }
@@ -2154,6 +2168,23 @@ fn diff_engine_columns(
             "engine.blocks.block_type",
             engine.block_type.clone(),
             sql.block_type.clone(),
+            o,
+        );
+        // A space's own block names no space in SQL, and a purged space
+        // registers no row to name.
+        differ(
+            "engine.blocks.space_id",
+            format!(
+                "{:?}",
+                engine
+                    .space
+                    .as_deref()
+                    .filter(|space| space != block_id && by_id.contains_key(space))
+            ),
+            format!(
+                "{:?}",
+                sql.space_id.as_deref().filter(|space| space != block_id)
+            ),
             o,
         );
         differ(

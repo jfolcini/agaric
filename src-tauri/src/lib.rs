@@ -4154,8 +4154,6 @@ mod boot_path_tests {
         );
     }
 
-    const SPACE_6525: &str = "01J0SPACE6525000000000000A";
-
     /// `(snapshot, updated_at, op_count, applied_through_seq)`.
     type SnapshotRow = (Vec<u8>, i64, i64, i64);
 
@@ -4164,7 +4162,7 @@ mod boot_path_tests {
             "SELECT snapshot, updated_at, op_count, applied_through_seq \
              FROM loro_doc_state WHERE space_id = ?",
         )
-        .bind(SPACE_6525)
+        .bind("VAULT")
         .fetch_one(pool)
         .await
         .expect("the seeded loro_doc_state row")
@@ -4184,7 +4182,7 @@ mod boot_path_tests {
                  (space_id, snapshot, updated_at, op_count, applied_through_seq) \
                  VALUES (?, ?, 1767225600000, 0, 41)",
             )
-            .bind(SPACE_6525)
+            .bind("VAULT")
             .bind(snapshot)
             .execute(&pools.write)
             .await
@@ -4235,10 +4233,8 @@ mod boot_path_tests {
 
         let dialog = failure.expect("boot must fail on an unreadable snapshot");
         assert!(
-            dialog.contains(&format!(
-                "The saved state of space {SPACE_6525} cannot be read"
-            )),
-            "the dialog names the unreadable space: {dialog}"
+            dialog.contains("The saved state of this vault cannot be read"),
+            "the dialog says what is unreadable: {dialog}"
         );
         assert_eq!(
             after, before,

@@ -1306,7 +1306,7 @@ async fn apply_op_tx_move_records_into_the_replay_sink_2896() {
     let recorded = sink.drain();
     assert_eq!(
         recorded,
-        vec![(DocKey::from_stored(SPACE_ID), Some(PAGE_ID.to_string()))],
+        vec![(DocKey::vault(), Some(PAGE_ID.to_string()))],
         "a replay-suppressed MOVE must record its touched group into the sink"
     );
 }
@@ -1348,7 +1348,7 @@ async fn replay_apply_ops_chunk_records_into_the_replay_sink_5418() {
 
     assert_eq!(
         sink.drain(),
-        vec![(DocKey::from_stored(SPACE_ID), Some(PAGE_ID.to_string()))],
+        vec![(DocKey::vault(), Some(PAGE_ID.to_string()))],
         "a replay chunk's create must record its touched group into the sink"
     );
     let cursor: i64 = sqlx::query_scalar(
@@ -1632,7 +1632,7 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
     let recorded = sink.drain();
     assert_eq!(
         recorded,
-        vec![(DocKey::from_stored(SPACE_ID), Some(PAGE_ID.to_string()))],
+        vec![(DocKey::vault(), Some(PAGE_ID.to_string()))],
         "replay-suppressed apply must record its touched group into the explicit sink"
     );
 }

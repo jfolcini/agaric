@@ -5,8 +5,6 @@ use super::bootstrap::SPACE_WORK_ULID;
 use super::two_device_move_tests::{Device, met, settle};
 use agaric_core::ulid::BlockId;
 
-const WORK: [&str; 1] = [SPACE_WORK_ULID];
-
 async fn tag(on: &Device, name: &str) -> BlockId {
     let tag = crate::commands::create_block_inner_with_space(
         &on.pool,
@@ -53,7 +51,7 @@ async fn a_restored_tag_whose_name_a_newer_tag_took_shows_on_both_devices_7627()
     let block = a.block(&page, "call the bank").await;
     let old = tag(&a, "urgent").await;
     add_tag(&a, &block, &old).await;
-    met(&a, &b, &WORK).await;
+    met(&a, &b).await;
 
     let trashed = crate::commands::delete_block_inner(&a.pool, a.id, &a.mat, old.clone())
         .await
@@ -66,7 +64,7 @@ async fn a_restored_tag_whose_name_a_newer_tag_took_shows_on_both_devices_7627()
         .await
         .unwrap();
     a.mat.flush_background().await.unwrap();
-    settle(&a, &b, &WORK).await;
+    settle(&a, &b).await;
 
     assert_eq!(
         shown_tags(&a, &block).await,

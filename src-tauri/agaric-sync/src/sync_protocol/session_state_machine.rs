@@ -248,13 +248,6 @@ pub struct SyncOrchestrator {
     /// that rebuild and flushes the materializer, so the audit write runs
     /// uncontended.
     pending_ingest_records: Vec<OpTransfer>,
-    /// This session's claim on the registry's in-flight inbound syncs,
-    /// taken before its first import and given up by the sweep that ends it
-    /// ([`complete_pull_session`](Self::complete_pull_session)), or by the
-    /// snapshot catch-up it hands off to. Pulls from different peers run at
-    /// once and share the deferred purges, so a sweep waits for the last of
-    /// them.
-    inbound: Option<agaric_engine::loro::registry::InboundSync>,
     event_sink: Option<Box<dyn crate::sync_events::SyncEventSink>>,
 }
 
@@ -292,7 +285,6 @@ impl SyncOrchestrator {
             peer_advertised_heads: Vec::new(),
             pending_op_batches: VecDeque::new(),
             pending_ingest_records: Vec::new(),
-            inbound: None,
             event_sink: None,
         }
     }
@@ -927,7 +919,10 @@ impl SyncOrchestrator {
     /// set, then enqueue the derived-cache fan-out the projection did not do.
     async fn absorb_imported_loro(
         &mut self,
-        changed_blocks: &[agaric_core::ulid::BlockId],
+        (changed_blocks, purged_blocks): (
+            &[agaric_core::ulid::BlockId],
+            &[agaric_core::ulid::BlockId],
+        ),
         changed_page_ids: Vec<String>,
         changed_property_defs: usize,
     ) {
@@ -948,13 +943,12 @@ impl SyncOrchestrator {
         // And this is the honest count beside it — the blocks the import actually
         // moved. `ops_received` is incremented once per inbound message even when that
         // message's delta was empty, which is the steady state of a converged pair, so it
-        // can never answer "did anything change". The blocks the session purges are
-        // counted when it sweeps them (`complete_pull_session`). A property definition
+        // can never answer "did anything change". A property definition
         // counts too: the frontend caches them, and reloads nothing on a count of zero.
         self.session.changed_blocks = self
             .session
             .changed_blocks
-            .saturating_add(changed_blocks.len())
+            .saturating_add(changed_blocks.len() + purged_blocks.len())
             .saturating_add(changed_property_defs);
         // #4: `apply_remote` wrote the per-block SQL projection (core columns, properties
         // incl. reserved hot-path columns, direct tag edges) and refreshed
@@ -968,7 +962,7 @@ impl SyncOrchestrator {
         // (mirrors `Materializer::dispatch_commit`).
         if let Err(e) = self
             .host
-            .enqueue_inbound_sync_rebuilds(changed_blocks, &[])
+            .enqueue_inbound_sync_rebuilds(changed_blocks, purged_blocks)
             .await
         {
             tracing::warn!(
@@ -1045,8 +1039,6 @@ impl SyncOrchestrator {
         // The registry is always present (there is no
         // process-global `None`), so an
         // unimportable/corrupt payload is the sole failure here.
-        self.inbound
-            .get_or_insert_with(|| loro_state.registry.begin_inbound_sync());
         let outcome =
             match loro_sync::apply_remote(&self.pool, &loro_state.registry, &self.device_id, msg)
                 .await
@@ -1061,6 +1053,7 @@ impl SyncOrchestrator {
         match outcome {
             ApplyOutcome::Imported {
                 changed_blocks,
+                purged_blocks,
                 changed_page_ids,
                 changed_property_defs,
                 kept,
@@ -1069,8 +1062,12 @@ impl SyncOrchestrator {
                 if let Some(report) = loro_sync::local_text_kept_report(&kept) {
                     self.emit(report);
                 }
-                self.absorb_imported_loro(&changed_blocks, changed_page_ids, changed_property_defs)
-                    .await;
+                self.absorb_imported_loro(
+                    (&changed_blocks, &purged_blocks),
+                    changed_page_ids,
+                    changed_property_defs,
+                )
+                .await;
             }
             ApplyOutcome::SnapshotFallbackRequested { space_id, reason } => {
                 return Ok(Some(self.request_snapshot_fallback(&space_id, &reason)));
@@ -2019,37 +2016,6 @@ impl SyncOrchestrator {
     async fn complete_pull_session(&mut self) -> Result<Option<SyncMessage>, AppError> {
         self.ingest_pending_records().await;
 
-        // Every space's doc this session carried has landed, so a block
-        // its imports took out of a doc that no engine holds now was purged,
-        // not moved, unless another pull is still importing: the last one to
-        // end sweeps. Before the bookkeeping, so a failed sweep leaves the peer
-        // due and the next pull retries it.
-        let swept = crate::sync_protocol::loro_sync::sweep_deferred_purges_if_last(
-            &self.pool,
-            &self.loro_state().registry,
-            &self.device_id,
-            self.inbound.take(),
-        )
-        .await?;
-        if let Some(report) = crate::sync_protocol::loro_sync::local_text_kept_report(&swept.kept) {
-            self.emit(report);
-        }
-        self.session.changed_blocks = self
-            .session
-            .changed_blocks
-            .saturating_add(swept.purged.len() + swept.changed.len());
-        if let Err(e) = self
-            .host
-            .enqueue_inbound_sync_rebuilds(&swept.changed, &swept.purged)
-            .await
-        {
-            tracing::warn!(
-                device_id = %self.device_id,
-                error = %e,
-                "failed to enqueue the cache rebuilds for the swept purges"
-            );
-        }
-
         let last_hash = get_local_heads(&self.pool)
             .await?
             .into_iter()
@@ -2236,16 +2202,6 @@ impl SyncOrchestrator {
     pub fn declined_unproven_admission(&self) -> bool {
         self.admitted_by_proof == Some(false) && self.peer_unlisted_at_start
     }
-
-    /// Hand this session's claim on the in-flight inbound syncs to the
-    /// snapshot catch-up that continues it. The catch-up's sweep ends the
-    /// session, so the claim must not stay behind here and keep it from being
-    /// the last.
-    pub(crate) fn take_inbound_sync(
-        &mut self,
-    ) -> Option<agaric_engine::loro::registry::InboundSync> {
-        self.inbound.take()
-    }
 }
 
 /// `Ok(false)` when a bookkeeping `UPDATE` found no row for a `paired` peer: the
@@ -2331,57 +2287,33 @@ mod tests {
     // The honest change count
     // -----------------------------------------------------------------------
 
-    /// Two space ids, because two is the number the reporting user had and the
-    /// number their toast said, once a minute, forever.
-    const TWO_SPACES: [&str; 2] = ["01ARZ3NDEKTSV4RRFFQ69G5FA1", "01ARZ3NDEKTSV4RRFFQ69G5FA2"];
+    const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FA1";
 
-    /// Register (and thereby instantiate) every space in `TWO_SPACES` on a
-    /// registry. Instantiating them is load-bearing: an orchestrator with an
+    /// Instantiate the vault's doc on a registry: an orchestrator with an
     /// *empty* registry takes the empty-stream short-circuit and never streams
     /// at all, which is not the case under test.
-    fn seed_spaces(state: &agaric_engine::loro::shared::LoroState, device_id: &str) {
-        for sid in TWO_SPACES {
-            let space = agaric_engine::loro::doc_key::DocKey::from_stored(sid);
-            drop(
-                state
-                    .registry
-                    .for_doc(&space, device_id)
-                    .expect("engine for space"),
-            );
-        }
+    fn seed_doc(state: &agaric_engine::loro::shared::LoroState, device_id: &str) {
+        drop(
+            state
+                .registry
+                .for_doc(&agaric_engine::loro::doc_key::DocKey::vault(), device_id)
+                .expect("the vault's engine"),
+        );
     }
 
-    /// A pull session against a peer engine whose per-space payloads have not
-    /// been delivered yet: a real session over the real state machine. We
-    /// `start()` as the puller, and the peer answers with one `LoroSync` per
-    /// registered space built against the version vectors we just advertised.
-    /// Delivering the last of them completes the session, exactly the wire
-    /// traffic of one resync tick.
+    /// A pull session against a peer engine whose payload has not been
+    /// delivered yet: a real session over the real state machine. We
+    /// `start()` as the puller, and the peer answers with one `LoroSync` built
+    /// against the version vector we just advertised. Delivering it completes the
+    /// session, exactly the wire traffic of one resync tick.
     struct OpenPull {
         orch: SyncOrchestrator,
         sink: Arc<crate::sync_events::RecordingEventSink>,
         host: Arc<crate::apply_host::test_support::RecordingApplyHost>,
-        payloads: VecDeque<crate::sync_protocol::loro_sync_types::LoroSyncMessage>,
+        payload: crate::sync_protocol::loro_sync_types::LoroSyncMessage,
     }
 
     impl OpenPull {
-        /// Import the peer's next per-space payload.
-        async fn deliver_next(&mut self) {
-            let is_last = self.payloads.len() == 1;
-            let msg = self.payloads.pop_front().expect("a payload left");
-            self.orch
-                .handle_message(SyncMessage::LoroSync { msg, is_last })
-                .await
-                .expect("import the peer's per-space payload");
-        }
-
-        /// Import every payload still owed; the session completes.
-        async fn deliver_rest(&mut self) {
-            while !self.payloads.is_empty() {
-                self.deliver_next().await;
-            }
-        }
-
         /// The terminal `Complete` event's `(ops_received, changed_blocks)`.
         fn complete(&self) -> (usize, Option<usize>) {
             use crate::sync_events::SyncEvent;
@@ -2426,32 +2358,27 @@ mod tests {
         };
 
         let sql_deleted = std::collections::HashSet::new();
-        let mut payloads = VecDeque::new();
-        for sid in TWO_SPACES {
-            let space = agaric_engine::loro::doc_key::DocKey::from_stored(sid);
-            let peer_vv = loro_vvs
-                .iter()
-                .find(|v| v.space_id == space)
-                .map(|v| v.vv.as_slice());
-            payloads.push_back(
-                loro_sync::prepare_outgoing(
-                    pool,
-                    &peer_state.registry,
-                    &space,
-                    "DEV_PEER",
-                    peer_vv,
-                    &sql_deleted,
-                )
-                .await
-                .expect("prepare_outgoing")
-                .expect("a registered space always yields a payload"),
-            );
-        }
+        let doc = agaric_engine::loro::doc_key::DocKey::vault();
+        let peer_vv = loro_vvs
+            .iter()
+            .find(|v| v.space_id == doc)
+            .map(|v| v.vv.as_slice());
+        let payload = loro_sync::prepare_outgoing(
+            pool,
+            &peer_state.registry,
+            &doc,
+            "DEV_PEER",
+            peer_vv,
+            &sql_deleted,
+        )
+        .await
+        .expect("prepare_outgoing")
+        .expect("a held doc always yields a payload");
         OpenPull {
             orch,
             sink,
             host: recording,
-            payloads,
+            payload,
         }
     }
 
@@ -2476,37 +2403,40 @@ mod tests {
         Vec<crate::apply_host::test_support::InboundRebuild>,
     ) {
         let mut pull = open_pull(pool, local_state, peer_state).await;
-        pull.deliver_rest().await;
+        let msg = pull.payload.clone();
+        pull.orch
+            .handle_message(SyncMessage::LoroSync { msg, is_last: true })
+            .await
+            .expect("import the peer's payload");
         (pull.complete(), pull.host.inbound_rebuilds())
     }
 
-    /// A converged, idle pair still exchanges one `LoroSync` per space
-    /// every resync tick, so `ops_received` is a non-zero constant on a session
+    /// A converged, idle pair still exchanges one `LoroSync` every resync
+    /// tick, so `ops_received` is a non-zero constant on a session
     /// in which nothing whatsoever happened. The event must carry a second,
     /// honest number that says so — otherwise the only count available to a
-    /// toast is the space count, which is what put "Synced 2 changes from
+    /// toast is the message count, which is what put "Synced 2 changes from
     /// device" on the user's screen every sixty seconds on a pair with no
     /// edits on either side.
     ///
     /// The second half of the test is not decoration: without it, hardcoding
     /// `changed_blocks: Some(0)` at the emission site would pass.
     #[tokio::test]
-    async fn a_converged_no_op_pull_reports_zero_changes_while_ops_received_counts_spaces_4305() {
+    async fn a_converged_no_op_pull_reports_zero_changes_while_ops_received_counts_messages_4305() {
         use agaric_engine::loro::shared::LoroState;
 
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
         let local_state = Arc::new(LoroState::new());
         let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
+        seed_doc(&local_state, "DEV_LOCAL");
+        seed_doc(&peer_state, "DEV_PEER");
 
         // ---- Converged: both sides hold the same (empty) state.
         let (ops_received, changed_blocks) = pull_from(&pool, &local_state, &peer_state).await;
         assert_eq!(
-            ops_received, 2,
-            "the protocol counter is the number of SPACES — one LoroSync each, \
-             delta or no delta. This is the number the toast was built from, and \
-             it is 2 on a session that did nothing at all"
+            ops_received, 1,
+            "the protocol counter is the number of LoroSync messages, delta or \
+             no delta, so it is 1 on a session that did nothing at all"
         );
         assert_eq!(
             changed_blocks,
@@ -2518,7 +2448,7 @@ mod tests {
         // ---- Not converged: the peer wrote a block since we last pulled.
         let block = "01HZ00000000000000000CHG01";
         {
-            let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
+            let space = agaric_engine::loro::doc_key::DocKey::vault();
             let mut guard = peer_state
                 .registry
                 .for_doc(&space, "DEV_PEER")
@@ -2531,7 +2461,7 @@ mod tests {
 
         let (ops_received, changed_blocks) = pull_from(&pool, &local_state, &peer_state).await;
         assert_eq!(
-            ops_received, 2,
+            ops_received, 1,
             "the protocol counter is unmoved by the edit — it never was a change \
              count, which is the whole point"
         );
@@ -2552,25 +2482,26 @@ mod tests {
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
         let local_state = Arc::new(LoroState::new());
         let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
+        seed_doc(&local_state, "DEV_LOCAL");
+        seed_doc(&peer_state, "DEV_PEER");
         for sql in [
             "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'A', ?1)",
             "INSERT INTO spaces (id) VALUES (?1)",
         ] {
             sqlx::query(sql)
-                .bind(TWO_SPACES[0])
+                .bind(SPACE)
                 .execute(&pool)
                 .await
                 .expect("register the space");
         }
-        let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         peer_state
             .registry
             .for_doc(&space, "DEV_PEER")
             .expect("peer engine")
             .engine_mut()
             .apply_set_property_def(
+                SPACE,
                 "stage",
                 Some(&agaric_store::op::PropertyDefState {
                     value_type: "select".to_owned(),
@@ -2585,7 +2516,7 @@ mod tests {
 
         let defined: Vec<String> =
             sqlx::query_scalar("SELECT key FROM property_definitions WHERE space_id = ?")
-                .bind(TWO_SPACES[0])
+                .bind(SPACE)
                 .fetch_all(&pool)
                 .await
                 .expect("read property_definitions");
@@ -2593,21 +2524,19 @@ mod tests {
         assert_eq!(changed_blocks, Some(1), "and reports it as a change");
     }
 
-    /// A pull that brings a purge records it at the import and purges
-    /// it when the session ends, after every doc has landed: the purged
-    /// blocks count as changed, and the last fan-out hands them to the host
-    /// as purged.
+    /// A pull that brings a purge counts the purged blocks as changed, and hands
+    /// them to the host as purged.
     #[tokio::test]
-    async fn a_pull_purges_what_it_brought_at_its_end_and_fans_it_out_5712() {
+    async fn a_pull_purges_what_it_brought_and_fans_it_out_5712() {
         use agaric_engine::loro::shared::LoroState;
 
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
         let local_state = Arc::new(LoroState::new());
         let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
+        seed_doc(&local_state, "DEV_LOCAL");
+        seed_doc(&peer_state, "DEV_PEER");
         let (page, child) = ("01HZ0000000000000000PAGE57", "01HZ000000000000000CHILD57");
-        let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         {
             let mut guard = peer_state
                 .registry
@@ -2658,263 +2587,5 @@ mod tests {
             .await
             .expect("count rows");
         assert_eq!(rows, 0, "the purge reached SQL by the session's end");
-    }
-
-    /// A block written on a page while its purge waited is kept by the sweep
-    /// that ends the pull. The session counts it with the purged blocks, and
-    /// hands it to the host as changed, so the screen is refreshed for a sweep
-    /// that kept more than it purged.
-    #[tokio::test]
-    async fn a_pull_whose_sweep_keeps_a_block_counts_it_and_fans_it_out() {
-        use agaric_engine::loro::shared::LoroState;
-
-        let (pool, _dir) = agaric_store::test_support::test_pool().await;
-        let local_state = Arc::new(LoroState::new());
-        let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
-        let (page, written) = ("01HZ0000000000000000PAGE58", "01HZ00000000000000WRITTEN58");
-        let steps = ["01HZ00000000000000STEP0A58", "01HZ00000000000000STEP0B58"];
-        let space = agaric_engine::loro::doc_key::DocKey::from_stored(TWO_SPACES[0]);
-        // The kept page goes to the space of the page it replaces.
-        for sql in [
-            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'space', ?1)",
-            "INSERT INTO spaces (id) VALUES (?1)",
-        ] {
-            sqlx::query(sql)
-                .bind(TWO_SPACES[0])
-                .execute(&pool)
-                .await
-                .expect("register the space");
-        }
-        {
-            let mut guard = peer_state
-                .registry
-                .for_doc(&space, "DEV_PEER")
-                .expect("peer engine");
-            let engine = guard.engine_mut();
-            engine
-                .apply_create_block(page, "page", "Plan", None, 0)
-                .expect("page");
-            for step in steps {
-                engine
-                    .apply_create_block(step, "content", "step", Some(page), 0)
-                    .expect("step");
-            }
-        }
-        pull_from(&pool, &local_state, &peer_state).await;
-        peer_state
-            .registry
-            .for_doc(&space, "DEV_PEER")
-            .expect("peer engine")
-            .engine_mut()
-            .apply_purge_block(page)
-            .expect("the peer purges the page");
-        let mut pull = open_pull(&pool, &local_state, &peer_state).await;
-        pull.deliver_next().await;
-        // A local create that reached SQL alone, as one under a page no
-        // engine holds does.
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, page_id, position, space_id) \
-             SELECT ?1, 'content', 'written since', id, id, 9, space_id FROM blocks WHERE id = ?2",
-        )
-        .bind(written)
-        .bind(page)
-        .execute(&pool)
-        .await
-        .expect("write under the page awaiting its purge");
-
-        pull.deliver_rest().await;
-
-        let kept_page: String = sqlx::query_scalar(
-            "SELECT parent_id FROM blocks WHERE id = ? AND deleted_at IS NOT NULL",
-        )
-        .bind(written)
-        .fetch_one(&pool)
-        .await
-        .expect("the written block is in the Trash under its kept page");
-        let mut kept = vec![written, kept_page.as_str()];
-        kept.sort_unstable();
-        let rebuilds = pull.host.inbound_rebuilds();
-        let last = rebuilds.last().expect("the sweep fans out");
-        let mut changed: Vec<&str> = last
-            .changed_blocks
-            .iter()
-            .map(agaric_core::ulid::BlockId::as_str)
-            .collect();
-        changed.sort_unstable();
-        let mut purged: Vec<&str> = last
-            .purged_blocks
-            .iter()
-            .map(agaric_core::ulid::BlockId::as_str)
-            .collect();
-        purged.sort_unstable();
-        assert_eq!(
-            (pull.complete().1, changed, purged),
-            (Some(5), kept, vec![page, steps[0], steps[1]]),
-            "three blocks purged, and the written block and its kept page changed"
-        );
-    }
-
-    /// Pulls from two peers run at the same time. The one that ends
-    /// first must not purge what the other deferred and is about to claim,
-    /// and the one that ends last purges whatever nobody claimed.
-    ///
-    /// Peer one moves `moved` from space 0 to space 1 and purges `gone`.
-    /// Local pulls peer one's space 0 doc, the old doc of the move, and is
-    /// still importing when a pull from peer two, which knows of neither,
-    /// completes.
-    #[tokio::test]
-    async fn a_pull_ending_while_another_still_imports_leaves_its_deferred_purges_5712() {
-        use agaric_engine::loro::doc_key::DocKey;
-        use agaric_engine::loro::shared::LoroState;
-
-        let (moved, moved_kid) = ("01HZ0000000000000000MOVED5", "01HZ000000000000MOVEDKID57");
-        let (gone, gone_kid) = ("01HZ00000000000000000GONE5", "01HZ0000000000000GONEKID57");
-        let (pool, _dir) = agaric_store::test_support::test_pool().await;
-        let local_state = Arc::new(LoroState::new());
-        let (peer_one, peer_two) = (LoroState::new(), LoroState::new());
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_one, "DEV_PEER");
-        seed_spaces(&peer_two, "DEV_PEER2");
-        let (space0, space1) = (
-            DocKey::from_stored(TWO_SPACES[0]),
-            DocKey::from_stored(TWO_SPACES[1]),
-        );
-        {
-            let mut guard = peer_one
-                .registry
-                .for_doc(&space0, "DEV_PEER")
-                .expect("peer engine");
-            for (id, block_type, content, parent) in [
-                (moved, "page", "Plan", None),
-                (moved_kid, "content", "step", Some(moved)),
-                (gone, "page", "Old", None),
-                (gone_kid, "content", "dust", Some(gone)),
-            ] {
-                guard
-                    .engine_mut()
-                    .apply_create_block(id, block_type, content, parent, 0)
-                    .expect("create");
-            }
-        }
-        // Peer two has peer one's history so far, and nothing since.
-        for space in [&space0, &space1] {
-            let snapshot = peer_one
-                .registry
-                .for_doc(space, "DEV_PEER")
-                .expect("peer one")
-                .engine_mut()
-                .export_snapshot()
-                .expect("snapshot");
-            peer_two
-                .registry
-                .for_doc(space, "DEV_PEER2")
-                .expect("peer two")
-                .engine_mut()
-                .import(&snapshot)
-                .expect("import");
-        }
-        pull_from(&pool, &local_state, &peer_one).await;
-        for sql in [
-            "INSERT INTO block_drafts (block_id, content, updated_at) VALUES ('01HZ000000000000MOVEDKID57', 'unsaved', 1)",
-            "INSERT INTO page_opens (page_id, opened_ms) VALUES ('01HZ0000000000000000MOVED5', 7)",
-        ] {
-            sqlx::query(sqlx::AssertSqlSafe(sql))
-                .execute(&pool)
-                .await
-                .expect("seed a row only local has");
-        }
-
-        // Peer one moves `moved` to space 1 and purges `gone`.
-        {
-            let mut guard = peer_one
-                .registry
-                .for_doc(&space0, "DEV_PEER")
-                .expect("peer engine");
-            guard.engine_mut().apply_purge_block(moved).expect("prune");
-            guard.engine_mut().apply_purge_block(gone).expect("purge");
-        }
-        {
-            let mut guard = peer_one
-                .registry
-                .for_doc(&space1, "DEV_PEER")
-                .expect("peer engine");
-            let engine = guard.engine_mut();
-            engine
-                .apply_create_block(moved, "page", "Plan", None, 0)
-                .expect("hydrate the page");
-            engine
-                .apply_create_block(moved_kid, "content", "step", Some(moved), 0)
-                .expect("hydrate its block");
-        }
-
-        /// The four blocks' rows, the two device-local rows and the deferred ids.
-        async fn local_rows(pool: &SqlitePool) -> (Vec<String>, i64, i64, Vec<String>) {
-            let blocks = sqlx::query_scalar(
-                "SELECT id FROM blocks WHERE id LIKE '01HZ%MOVED%' OR id LIKE '01HZ%GONE%' \
-                 ORDER BY id",
-            )
-            .fetch_all(pool)
-            .await
-            .expect("read blocks");
-            let drafts = sqlx::query_scalar("SELECT COUNT(*) FROM block_drafts")
-                .fetch_one(pool)
-                .await
-                .expect("count drafts");
-            let opens = sqlx::query_scalar("SELECT COUNT(*) FROM page_opens")
-                .fetch_one(pool)
-                .await
-                .expect("count opens");
-            let deferred =
-                sqlx::query_scalar("SELECT block_id FROM sync_deferred_purges ORDER BY block_id")
-                    .fetch_all(pool)
-                    .await
-                    .expect("read deferred");
-            (blocks, drafts, opens, deferred)
-        }
-        let mut all_four: Vec<String> = [moved, moved_kid, gone, gone_kid]
-            .iter()
-            .map(|id| (*id).to_owned())
-            .collect();
-        all_four.sort_unstable();
-
-        let mut pull_one = open_pull(&pool, &local_state, &peer_one).await;
-        pull_one.deliver_next().await;
-        assert_eq!(
-            local_rows(&pool).await,
-            (all_four.clone(), 1, 1, all_four.clone()),
-            "the old doc's import defers the move and the purge, and deletes nothing"
-        );
-
-        let (_, changed_blocks) = pull_from(&pool, &local_state, &peer_two).await;
-        assert_eq!(
-            (changed_blocks, local_rows(&pool).await),
-            (Some(0), (all_four.clone(), 1, 1, all_four.clone())),
-            "a pull that ends while pull one still imports purges nothing"
-        );
-
-        pull_one.deliver_rest().await;
-        let mut kept = vec![moved.to_owned(), moved_kid.to_owned()];
-        kept.sort_unstable();
-        assert_eq!(
-            local_rows(&pool).await,
-            (kept, 1, 1, Vec::new()),
-            "the new doc claims the move; the last pull to end purges the rest, \
-             and local keeps its own rows on the moved page"
-        );
-        let mut purged = vec![gone.to_owned(), gone_kid.to_owned()];
-        purged.sort_unstable();
-        assert_eq!(
-            pull_one.host.inbound_rebuilds().last().map(|r| (
-                r.changed_blocks.is_empty(),
-                r.purged_blocks
-                    .iter()
-                    .map(|id| id.as_str().to_owned())
-                    .collect::<Vec<_>>()
-            )),
-            Some((true, purged)),
-            "pull one's last fan-out hands the host what it purged"
-        );
     }
 }
