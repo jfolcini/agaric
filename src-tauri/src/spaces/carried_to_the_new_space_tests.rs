@@ -1925,6 +1925,80 @@ async fn the_later_text_of_a_page_moved_away_and_back_is_kept_7775() {
     ends_as(&a, &b, &page, &["then", "2"]).await;
 }
 
+/// A dropped the copy B had made of the page in a third space, and then took
+/// its own through there before B heard of either: the last time the page left
+/// that space, A had seen what B set there, but its page never had it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_set_on_a_dropped_copy_outlives_a_visit_to_its_space_7775() {
+    let (a, b, page, [one]) = plan().await;
+    let third = a.space("Third").await;
+    let third = third.as_str();
+    let spaces = [PERSONAL, WORK, third];
+    met(&a, &b, &spaces).await;
+
+    b.move_page(&page, third).await;
+    b.set(&one, "kind", "from B").await;
+    a.move_page(&page, PERSONAL).await;
+    a.pull(&b, &spaces).await;
+    a.move_page(&page, third).await;
+    a.move_page(&page, PERSONAL).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        let id = device.id;
+        assert_eq!(device.outline(&page).await, ["1 kind=from B"], "{id}");
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B has set a property between the two docs of a pull that was cut off, and
+/// then renames its key, or the option: the name before that stays gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rename_after_a_cut_off_pull_is_kept_7775() {
+    use crate::commands::{
+        create_property_def_inner, rename_property_key_inner, rename_property_option_inner,
+    };
+    for (of_the_key, shown) in [(true, "1 phase=x"), (false, "1 stage=y")] {
+        let (a, b, page, [one]) = plan().await;
+        for space in BOTH {
+            let options = (!of_the_key).then(|| r#"["x","z"]"#.to_owned());
+            let kind = if of_the_key { "text" } else { "select" }.to_owned();
+            create_property_def_inner(
+                &a.pool,
+                a.id,
+                &a.mat,
+                space,
+                "stage".to_owned(),
+                kind,
+                options,
+            )
+            .await
+            .unwrap();
+        }
+        met(&a, &b, &BOTH).await;
+        a.move_page(&page, PERSONAL).await;
+        b.import(&a, PERSONAL).await;
+        b.set(&one, "stage", "x").await;
+        for space in BOTH {
+            let (pool, mat, from) = (&b.pool, &b.mat, "stage".to_owned());
+            if of_the_key {
+                let to = "phase".to_owned();
+                rename_property_key_inner(pool, b.id, mat, space, from, to)
+                    .await
+                    .unwrap();
+            } else {
+                let (x, y) = ("x".to_owned(), "y".to_owned());
+                rename_property_option_inner(pool, b.id, mat, space, from, x, y)
+                    .await
+                    .unwrap();
+            }
+            b.mat.flush_background().await.unwrap();
+        }
+
+        ends_as(&a, &b, &page, &[shown]).await;
+    }
+}
+
 /// A put a block of the page elsewhere and then moved the page, as B had with
 /// the block still on it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

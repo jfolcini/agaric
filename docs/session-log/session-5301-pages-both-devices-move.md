@@ -1,4 +1,4 @@
-# Session 5288 — what was done on a page both devices move
+# Session 5301 — what was done on a page both devices move
 
 Issue #7775, second round: pages moved through several spaces, back, or by both devices at once, with the files, aliases, defined properties and repeating tasks on them. The mechanism of session 5291 stays; this fixes where it did not look.
 
@@ -34,6 +34,7 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 
 **What came back after it was removed:**
 
+- The old name of a property key or option, renamed between the two docs of a pull that was cut off (`a_rename_after_a_cut_off_pull…`, `left: ["1 phase=x stage=x"], right: ["1 phase=x"]`). A regression of the rule that a write on a waiting block is the last; found in review.
 - What a third device had removed from a page before it moved: the put-back took it for hidden by the move (`what_a_third_device_removed…`). It now asks for the purge that hid it.
 - A file removed before its page went away and came back in one pull (`a_file_removed_before_the_page_came_back…`).
 - A file or an alias removed before the same device moved the page. The new doc says nothing of either, and silence was read as "not backfilled yet" (`a_file_removed_before_the_move…`).
@@ -52,6 +53,8 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 
 The cases of the last round, each by undoing its fix with the rest in place: `what_was_carried_outlives_a_move_back…` `left: ["1 kind=from B"], right: ["1 kind=from B stage=from A"]`; `a_file_removed_before_the_page_came_back…` `left: ["gone.png"], right: []`; `a_block_dragged_under_a_new_one_that_waits…` `left: ["1", "new"], right: ["1", "new", "  dragged"]`; `a_drag_back_onto_a_page_yet_to_arrive…` `left: ["2"], right: ["1", "2"]`; `a_tag_the_moving_device_had…` `left: ["under", "  1"], right: ["under", "  1 #tag"]`.
 
+`what_was_set_on_a_dropped_copy…`, by reading only the last purge in `dropped_copies`: `left: ["1"], right: ["1 kind=from B"]`.
+
 **Mutants** of the changed lines, 44 in one build behind a switch. What survived was deleted, or got a test (the one that matters: a file the doc was never given outlives the sweep), but for these: two filters in `put_back_what_a_purge_hid` that only save a fork; putting back a tag or an alias that is there; in `put_elsewhere`, counting what the import itself wrote; the time `docs_left_by` gives when several blocks left at different times; recording a file or alias write for a block with one copy, and reading a doc twice in `record_what_a_drop_lost`, which both record what is there already.
 
 Of the lines written after those 44, 34 more, one build and a switch. 18 were killed, two of them by a case added for it (`a_waiting_page_takes_its_blocks_along…`, and `what_a_third_device_removed…` now has B move the page there earlier); one was a check that could not matter and is gone. What survives:
@@ -64,5 +67,7 @@ Of the lines written after those 44, 34 more, one build and a switch. 18 were ki
 
 **Left:**
 
+- Three devices: A and B both move a page to one space, A moves it back, and C removes a value there. When B's older move and C's removal meet, the value comes back on all three. The put-back sees that a move had emptied the page, not that C's removal is why the value is gone.
+- The random test ended once, after 145 clean runs, with a block that no doc of device A holds: each device had dragged a block and B had moved both pages. Not yet reduced to a named case.
 - Both devices move a page to one space, B sets a value, A pulls it and changes it before B pulls: B puts its own back. `claude/moved-pages-drags` traces both copies to the node they were made from and keeps A's (`a_change_of_what_was_written_after_both_moved…` there).
 - B moves a page between the docs of a sync that was cut off. Its move had seen A's old doc but not what A's move brought, so what A set there is lost. That belongs to syncs that break off; the random test keeps cut-offs out of `OfBoth` until then.

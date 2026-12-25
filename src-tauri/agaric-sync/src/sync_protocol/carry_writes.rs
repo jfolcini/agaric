@@ -547,7 +547,12 @@ async fn writes_to_apply(
         write,
     } in last
     {
-        let superseded = *left_at != LAST && since.iter().any(|later| later.same_slot(write));
+        // One made here while the block waited is in `since`, or what a rename
+        // made of it. A place may have been one this doc did not have yet.
+        let is_place = matches!(write, BlockWrite::Place { .. });
+        let made_here = from.as_str() == space_id.as_str() && !is_place;
+        let superseded =
+            (*left_at != LAST || made_here) && since.iter().any(|later| later.same_slot(write));
         let applies = match write {
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?
