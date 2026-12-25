@@ -573,6 +573,7 @@ fn bench_property_sort(c: &mut Criterion) {
     for (label, source) in [
         ("created", column(SortColumn::Created)),
         ("title", column(SortColumn::Title)),
+        ("content", column(SortColumn::Content)),
         ("text", property("status")),
         ("list", property("authors")),
     ] {

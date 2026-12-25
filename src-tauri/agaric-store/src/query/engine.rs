@@ -45,6 +45,7 @@ use crate::filters::primitive::{
     Bind, FilterPrimitive, PropertyPredicate, last_edited_ms_sql, ulid_created_ms_sql,
 };
 use crate::filters::{CompileExpr, FilterExpr, SqlFragment};
+use crate::fts::glob_filter::prepare_globs;
 use crate::fts::{ParsedQuery, parse_query, shown_text_contains};
 use crate::pagination::ActiveBlockRow;
 use agaric_core::error::AppError;
@@ -268,7 +269,15 @@ fn column_sort_expr(name: SortColumn, sort: &mut ResolvedSort, first: usize) -> 
         SortColumn::LastEdited => LAST_EDITED_EXPR.clone(),
         SortColumn::Position => "b.position".to_string(),
         SortColumn::Priority => "b.priority".to_string(),
-        SortColumn::Title => in_text_order("NULLIF(b.content, '')"),
+        SortColumn::Title => {
+            // Named by the term's place: a sort may name the title twice.
+            let n = sort.terms.len();
+            sort.joins.push_str(&format!(
+                " LEFT JOIN pages_cache pc{n} ON pc{n}.page_id = b.page_id"
+            ));
+            format!("pc{n}.title_sort_key")
+        }
+        SortColumn::Content => in_text_order("NULLIF(b.content, '')"),
         SortColumn::DueDate => "b.due_date".to_string(),
         SortColumn::ScheduledDate => "b.scheduled_date".to_string(),
         SortColumn::TaskState => {
@@ -633,6 +642,38 @@ fn map_fts_error(e: sqlx::Error) -> AppError {
     }
 }
 
+/// Read every page-name pattern of `expr` as search and the Pages view read
+/// one: any case, anywhere in the title without a wildcard, `a,b` and `{a,b}`
+/// as either. A pattern already prepared stays as it is. One with nothing in
+/// it filters nothing.
+fn prepare_path_globs(expr: &mut FilterExpr) -> Result<(), AppError> {
+    match expr {
+        FilterExpr::Leaf {
+            primitive: FilterPrimitive::PathGlob { pattern, exclude },
+        } => {
+            let exclude = *exclude;
+            let children: Vec<FilterExpr> = prepare_globs(std::slice::from_ref(pattern))?
+                .into_iter()
+                .map(|pattern| FilterExpr::leaf(FilterPrimitive::PathGlob { pattern, exclude }))
+                .collect();
+            *expr = if exclude || children.is_empty() {
+                FilterExpr::And { children }
+            } else {
+                FilterExpr::Or { children }
+            };
+            Ok(())
+        }
+        FilterExpr::Leaf {
+            primitive: FilterPrimitive::HasParentMatching { matcher },
+        } => prepare_path_globs(matcher),
+        FilterExpr::Leaf { .. } => Ok(()),
+        FilterExpr::And { children } | FilterExpr::Or { children } => {
+            children.iter_mut().try_for_each(prepare_path_globs)
+        }
+        FilterExpr::Not { child } => prepare_path_globs(child),
+    }
+}
+
 /// Compile and run an advanced query.
 #[tracing::instrument(skip_all, err)]
 pub async fn compile_and_run(
@@ -652,6 +693,9 @@ pub async fn compile_and_run(
         &mut request.filter,
     )
     .await?;
+
+    // 2c. Page-name patterns, as the box in the builder takes them.
+    prepare_path_globs(&mut request.filter)?;
 
     let limit = validate_limit(request.limit)?;
 
@@ -1046,30 +1090,16 @@ fn flat_page_response(
 // Aggregation
 // ───────────────────────────────────────────────────────────────────────────
 
-/// The numeric-skip GLOB guard. A `value_text` / TEXT column is treated as
-/// NUMERIC iff it contains at least one digit AND contains no character
-/// outside the digit / `.` / `-` class:
+/// `v` as a number when its text is one (`3`, `3.5`, `-2`), else NULL, which
+/// the folds skip and `COUNT(expr)` does not count. A date or a version is
+/// text: CAST alone would read `2026-01-05` as 2026.
 ///
-/// * `<v> GLOB '*[0-9]*'` — has at least one digit (rejects `""`, `"."`,
-///   `"-"`).
-/// * `<v> NOT GLOB '*[^0-9.-]*'` — has NO character outside `[0-9.-]`
-///   (rejects `"big"`, `"A"`, `"12px"`, `"1,2"`).
-///
-/// Together they accept integers (`"3"`), decimals (`"3.5"`), and a leading
-/// minus (`"-2"`, `"-2.5"`), and SKIP non-numeric labels. A pathological value
-/// like `"1.2.3"` or `"1-2"` would slip through the class check and SQLite's
-/// `CAST(... AS REAL)` would then take its leading numeric prefix — an
-/// accepted, documented limitation (real property/priority values are clean
-/// numbers or clean labels). When the guard fails the `CASE` yields NULL,
-/// which SQLite's `SUM`/`AVG`/`MIN`/`MAX` SKIP and `COUNT(expr)` does not
-/// count — so a fold over an all-non-numeric set is NULL → `value: None`, and
-/// `AVG` divides by the numeric count, not the row count.
-///
-/// `{v}` is substituted with a STATIC SQL sub-expression (a literal column
-/// reference or a correlated `block_properties` lookup whose only user input is
-/// a bound `?N`), never a user string — so the guard cannot inject SQL.
+/// `v` is a static SQL expression, never a user string.
 fn numeric_coerce(v: &str) -> String {
-    format!("CASE WHEN {v} GLOB '*[0-9]*' AND {v} NOT GLOB '*[^0-9.-]*' THEN CAST({v} AS REAL) END")
+    format!(
+        "CASE WHEN {v} GLOB '*[0-9]*' AND {v} NOT GLOB '*[^0-9.-]*' \
+         AND {v} NOT GLOB '?*-*' AND {v} NOT GLOB '*.*.*' THEN CAST({v} AS REAL) END"
+    )
 }
 
 /// A resolved aggregate: the SQL expression to place in a SELECT list and the
@@ -1142,7 +1172,7 @@ fn agg_target_expr(target: &AggregateTarget, pos: usize) -> (String, Option<Bind
 /// * `Count` w/ target → `COUNT(<numeric-coerced>)` — counts the rows whose
 ///   target is numeric (the coercion NULLs the rest).
 /// * `Sum`/`Avg`/`Min`/`Max` w/ target → `SUM(<coerced>)` etc.
-/// * `Sum`/`Avg`/`Min`/`Max` with NO target → `NULL` (nothing to fold) → the
+/// * `Sum`/`Avg`/`Min`/`Max` with NO target → `MAX(NULL)` (nothing to fold) → the
 ///   decoded `value` is `None`.
 fn resolve_aggregates(specs: &[AggregateSpec], next_pos: &mut usize) -> (Vec<AggTerm>, Vec<Bind>) {
     let mut terms: Vec<AggTerm> = Vec::with_capacity(specs.len());
@@ -1173,8 +1203,9 @@ fn resolve_aggregates(specs: &[AggregateSpec], next_pos: &mut usize) -> (Vec<Agg
                 };
                 format!("{f}({e})")
             }
-            // A fold operator with no target has nothing to fold → NULL → None.
-            (_, None) => "NULL".to_string(),
+            // Nothing to fold. An aggregate all the same: a bare `NULL` would
+            // select no row where nothing matches, and the fetch would fail.
+            (_, None) => "MAX(NULL)".to_string(),
         };
         terms.push(AggTerm { expr, op: spec.op });
     }

@@ -1690,13 +1690,14 @@ impl Projection for SearchProjection {
         //
         // Pages (`PagesProjection::compile_path_glob`) adds a title range;
         // Search does not.
-        let op = if exclude { "NOT IN" } else { "IN" };
-        WhereClause::new(
-            format!(
-                "{alias}.page_id {op} (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)"
-            ),
-            vec![Bind::Text(pattern.to_string())],
-        )
+        let named = "(SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)";
+        let sql = if exclude {
+            // A block on no page (a tag) has no title to leave it out by.
+            format!("({alias}.page_id IS NULL OR {alias}.page_id NOT IN {named})")
+        } else {
+            format!("{alias}.page_id IN {named}")
+        };
+        WhereClause::new(sql, vec![Bind::Text(pattern.to_string())])
     }
     fn compile_has_property(
         &self,
@@ -3470,7 +3471,7 @@ mod explain_query_plan_tests {
         });
         assert_eq!(
             exc.sql,
-            "b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)",
+            "(b.page_id IS NULL OR b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?))",
         );
         assert_eq!(exc.binds, vec![Bind::Text("*bar*".to_string())]);
 

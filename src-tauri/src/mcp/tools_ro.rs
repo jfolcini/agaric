@@ -1335,8 +1335,9 @@ fn tool_desc_query() -> ToolDescription {
                                     LinksTo {target}, LinkedFrom {source} (a page: links held \
                                     by any block on it), ChildOf {parent}, \
                                     HasParentMatching {matcher: <where>}, PathGlob {pattern, \
-                                    exclude} (blocks on a page whose lower-case title matches the \
-                                    GLOB). Property predicate: Exists, NotExists, or \
+                                    exclude} (blocks on a page whose title matches the glob in \
+                                    any case; one with no wildcard matches anywhere in it). \
+                                    Property predicate: Exists, NotExists, or \
                                     Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
                                     {value: {type: Text|Num|Date|Ref, value}}. Date predicate: \
                                     IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, \
@@ -1346,7 +1347,7 @@ fn tool_desc_query() -> ToolDescription {
                 "sort": {
                     "type": "array",
                     "description": "[{source: {type: Column, name: created|lastEdited|position|\
-                                    priority|title|taskState|dueDate|scheduledDate} or \
+                                    priority|title|content|taskState|dueDate|scheduledDate} or \
                                     {type: Property, key}, desc?}]. A block without the value is \
                                     last either way. Default: newest first.",
                 },

@@ -4874,10 +4874,15 @@ export type SortColumn =
 /**  `b.priority`. NULL priorities sort last. */
 "priority" | 
 /**
- *  The block's text, which is a page's title, without regard to case or
- *  accents. A block with none sorts last.
+ *  Title of the page the block is on, in the Pages view's Alphabetical
+ *  order (`pages_cache.title_sort_key`). Blocks on no page sort last.
  */
 "title" | 
+/**
+ *  The block's text, which is a page's own title, without regard to case or
+ *  accents. A block with none sorts last.
+ */
+"content" | 
 /**  `b.due_date`. Blocks without one sort last. */
 "dueDate" | 
 /**  `b.scheduled_date`. Blocks without one sort last. */

@@ -1167,10 +1167,10 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
     // SQLite-`GLOB` dialect parity: brace expansion, `[class]`
     // ranges, validation and ASCII-only folding — see `pageGlobFilterMatches`.
     // On the title of the row's page (`page_id IN (SELECT … pages_cache)`), which
-    // for a page row is its own. A page absent from the cache is in no set.
+    // for a page row is its own. A row on no page, or on one absent from the
+    // cache, is in no set.
     const exclude = (f['exclude'] as boolean) ?? false
-    if (r.pageId === null) return false
-    const title = pagesCacheTitle(r.pageId)
+    const title = r.pageId === null ? null : pagesCacheTitle(r.pageId)
     if (title === null) return exclude
     return pageGlobFilterMatches((f['pattern'] as string) ?? '', title, exclude)
   },
