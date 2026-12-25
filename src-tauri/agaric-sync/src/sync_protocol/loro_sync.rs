@@ -1487,9 +1487,11 @@ async fn project_pass_c(
 /// rows.
 async fn project_pass_d(
     tx: &mut sqlx::SqliteConnection,
-    (registry, space_id): (&LoroEngineRegistry, &SpaceId),
-    purged_blocks: &[agaric_core::ulid::BlockId],
-    tombstone_purged: &[agaric_core::ulid::BlockId],
+    (registry, _, space_id): (&LoroEngineRegistry, &str, &SpaceId),
+    (purged_blocks, tombstone_purged): (
+        &[agaric_core::ulid::BlockId],
+        &[agaric_core::ulid::BlockId],
+    ),
     had: &VersionVector,
 ) -> Result<(), AppError> {
     let mut unheld: Vec<&str> = purged_blocks
@@ -1600,7 +1602,7 @@ pub(super) async fn keep_latest_moves(
     use agaric_engine::apply::loro_apply::{prune_subtree_from_space_doc, seed_block_under};
     use agaric_engine::loro::registry::latest_move;
 
-    let (registry, revert) = engines;
+    let (registry, _) = engines;
     let mut kept: std::collections::BTreeMap<SpaceId, Vec<agaric_core::ulid::BlockId>> =
         std::collections::BTreeMap::new();
     let mut losing: Vec<(&str, SpaceId)> = Vec::new();
@@ -1653,25 +1655,40 @@ pub(super) async fn keep_latest_moves(
         if registry.spaces_containing(block.as_str()).is_empty()
             && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
         {
-            let saw = registry.docs_that_had(block.as_str()).into_iter();
-            let saw: MoveSaw = saw.map(|(id, vv)| (id.as_str().to_owned(), vv)).collect();
-            for space_id in registry.spaces_containing(block.as_str()) {
-                let order = {
-                    let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
-                    let engine = guard.engine_mut();
-                    engine.place_after(block.as_str(), parent, &before)?;
-                    for id in engine.subtree_ids(block.as_str()) {
-                        engine.note_what_the_copy_saw(&id, saw.clone())?;
-                    }
-                    engine.children_ordered_block_ids(Some(parent))?
-                };
-                agaric_engine::loro::projection::reproject_dense_positions(&mut *tx, &order)
-                    .await?;
-                let order = order.iter();
-                changed.extend(order.map(|id| agaric_core::ulid::BlockId::from_trusted(id)));
-            }
+            changed
+                .extend(place_as_it_was(tx, engines, device_id, &block, (parent, &before)).await?);
             changed.push(block);
         }
+    }
+    Ok(changed)
+}
+
+/// Put `block`, just seeded under `parent`, behind the first of `before` that is
+/// there, and note what its copy saw. Returns the blocks under `parent`, whose
+/// positions it wrote.
+async fn place_as_it_was(
+    tx: &mut sqlx::SqliteConnection,
+    (registry, revert): agaric_engine::apply::loro_apply::EngineWrite<'_>,
+    device_id: &str,
+    block: &agaric_core::ulid::BlockId,
+    (parent, before): (&str, &[String]),
+) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+    let mut changed = Vec::new();
+    let saw = registry.docs_that_had(block.as_str()).into_iter();
+    let saw: MoveSaw = saw.map(|(id, vv)| (id.as_str().to_owned(), vv)).collect();
+    for space_id in registry.spaces_containing(block.as_str()) {
+        let order = {
+            let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
+            let engine = guard.engine_mut();
+            engine.place_after(block.as_str(), parent, before)?;
+            for id in engine.subtree_ids(block.as_str()) {
+                engine.note_what_the_copy_saw(&id, saw.clone())?;
+            }
+            engine.children_ordered_block_ids(Some(parent))?
+        };
+        agaric_engine::loro::projection::reproject_dense_positions(&mut *tx, &order).await?;
+        let order = order.iter();
+        changed.extend(order.map(|id| agaric_core::ulid::BlockId::from_trusted(id)));
     }
     Ok(changed)
 }
@@ -3121,14 +3138,8 @@ async fn import_and_project_saving(
 
     restamp_kept_pages(&mut tx, &kept).await?;
 
-    project_pass_d(
-        &mut tx,
-        (registry, space_id),
-        &purged_blocks,
-        tombstone_purged,
-        &had,
-    )
-    .await?;
+    let purged = (purged_blocks.as_slice(), tombstone_purged);
+    project_pass_d(&mut tx, engine, purged, &had).await?;
 
     let written_on = left.iter().chain(tombstone_purged);
     let mut written =
