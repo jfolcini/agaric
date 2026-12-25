@@ -3,7 +3,8 @@
  * columns: the tagged pages, and the tagged blocks that hold a value in one of
  * them. Every cell edits its value in place, as in a query's table.
  *
- * Newest first until a heading sorts, which the tag keeps. A page made in the
+ * Newest first until a heading sorts; the tag keeps that, and the columns'
+ * order and which are hidden. A page made in the
  * last row stands right above it until the next sort, wherever the rows read
  * from the backend have it.
  */
@@ -17,8 +18,9 @@ import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
-import { useTagTable } from '@/components/pages/use-tag-table'
+import { shownKeys, useTagTable, withColumns } from '@/components/pages/use-tag-table'
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
+import { QueryColumnPicker } from '@/components/query/QueryColumnPicker'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -90,7 +92,8 @@ export function TaggedTable({
   onNavigateToPage,
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
-  const [{ sort }, setTable] = useTagTable(tagId)
+  const [table, setTable] = useTagTable(tagId)
+  const { sort } = table
   const query = useTaggedRows(tagId, { kind: 'table', keys, sort })
   // The ones made since the last sort, which stand last.
   const [madeIds, setMadeIds] = useState<string[]>([])
@@ -114,12 +117,10 @@ export function TaggedTable({
 
   const customProps = useMemo(() => buildCustomPropsMap(properties), [properties])
   const columns = useMemo(
-    () => [
-      { key: 'content', label: t('taggedItems.title') },
-      ...keys.map((key) => namedColumn(key, t)),
-    ],
-    [keys, t],
+    () => shownKeys(keys, table).map((key) => namedColumn(key, t)),
+    [keys, table, t],
   )
+  const setColumns = (shown: string[] | null) => setTable(withColumns(table, keys, shown))
   const untitled = t('common.untitled')
   const { pageTitles } = query
   const { handleBlockClick } = useBlockNavigation({
@@ -150,13 +151,14 @@ export function TaggedTable({
       <QueryResultTable
         roomy
         results={editing ? held : rows}
-        columns={columns}
+        columns={[{ key: 'content', label: t('taggedItems.title') }, ...columns]}
         pageTitles={pageTitles}
         sort={sort}
         onSort={(next) => {
           setMadeIds([])
-          setTable({ sort: next })
+          setTable({ ...table, sort: next })
         }}
+        onColumns={setColumns}
         onOpen={(row) => {
           if (row.block_type === 'page') onNavigateToPage?.(row.id, row.content || untitled)
           else handleBlockClick(row)
@@ -164,7 +166,18 @@ export function TaggedTable({
         customProps={customProps}
         propertyRows={properties}
         onEditing={setEditing}
-        headEnd={<AddTagField tagId={tagId} iconOnly />}
+        headEnd={
+          <div className="flex items-center">
+            <AddTagField tagId={tagId} iconOnly />
+            <QueryColumnPicker
+              columns={columns}
+              pickable={keys.map((key) => namedColumn(key, t))}
+              named={table.order.length > 0 || table.hidden.length > 0}
+              automaticLabel={t('taggedItems.columnsOfTag')}
+              onChange={setColumns}
+            />
+          </div>
+        }
         lastRow={<NewTaggedPage tagId={tagId} tagName={tagName} onTagged={onTagged} />}
       />
       <LoadMoreButton

@@ -89,3 +89,10 @@ export function parseSortWord(word: string): SortKey[] {
       return { source: columnSource(desc ? item.slice(0, -DESC.length) : item), desc }
     })
 }
+
+/** `sort` with `column` in direction `desc`, in its place among the others, or alone when it did not sort. */
+export function sortDirection(sort: readonly SortKey[], column: string, desc: boolean): SortKey[] {
+  const key = { source: columnSource(column), desc }
+  const place = sortPlace(sort, column)
+  return place < 0 ? [key] : sort.with(place, key)
+}

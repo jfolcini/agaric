@@ -12,6 +12,8 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
+  carryOver,
+  centerOf,
   clearInvokeCalls,
   expect,
   expectNoHorizontalOverflow,
@@ -22,6 +24,7 @@ import {
   pageTitle,
   test,
   waitForBoot,
+  withTouch,
 } from './helpers'
 
 const SPACE = SEED_IDS.SPACE_PERSONAL
@@ -392,6 +395,50 @@ test('Shift and a click sort the ties by a second column, a title without regard
   await expect(titles(table)).toHaveText(['Gamma', 'Unrated', 'Alpha', 'beta'])
 })
 
+const headings = (table: Locator): Locator => table.getByRole('columnheader')
+
+test('a heading dragged or moved from its menu, and a hidden one, stay so after going away @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const text = (key: string) => ({ key, type: 'text' })
+  const book = await createTag(page, 'book', [AUTHOR, text('series'), text('shelf')])
+  await tag(page, await createPage(page, 'Dune'), book)
+  const table = await openTag(page, 'book')
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Series', 'Shelf', ''])
+
+  // Onto the last column: the line stands after it, and so does the column.
+  const author = table.getByRole('button', { name: 'Sort by Author' })
+  const from = await centerOf(author, 'the heading')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await carryOver(from, headings(table).nth(3), (x, y) => page.mouse.move(x, y), 8)
+  const line = await centerOf(page.getByTestId('column-drop-line'), 'the drop line')
+  const shelf = await headings(table).nth(3).boundingBox()
+  expect(Math.abs(line.x - ((shelf?.x ?? 0) + (shelf?.width ?? 0)))).toBeLessThan(3)
+  await page.mouse.up()
+  await expect(headings(table)).toHaveText(['Title', 'Series', 'Shelf', 'Author', ''])
+  // The drag's release is no press on the heading.
+  await expect(headings(table).nth(3)).toHaveAttribute('aria-sort', 'none')
+
+  const menu = table.getByRole('button', { name: 'Options for Author' })
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Move left' }).click()
+  await expect(headings(table)).toHaveText(['Title', 'Series', 'Author', 'Shelf', ''])
+  await expect(menu).toBeFocused()
+  await table.getByRole('button', { name: 'Sort by Series' }).click({ button: 'right' })
+  await page.getByRole('button', { name: 'Hide' }).click()
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', ''])
+
+  await navigateToView(page, 'Pages')
+  await openTag(page, 'book')
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', ''])
+  await table.getByRole('button', { name: 'Choose columns' }).click()
+  await page.getByRole('checkbox', { name: 'Series' }).click()
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', 'Series', ''])
+})
+
 test('on a phone the table scrolls inside its own area @pages', async ({ page }) => {
   await waitForBoot(page)
   const book = await createTag(
@@ -423,5 +470,54 @@ test.describe('with a finger @pages', () => {
     if (box === null) throw new Error('the row has no box')
     await page.touchscreen.tap(box.x + 30, box.y + 4)
     await expect(pageTitle(page)).toHaveText('Dune')
+  })
+
+  test('a hold and a drag move a column, a swipe scrolls the table, and a tap opens the sheet', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const keys = ['author', 'series', 'publisher', 'language', 'translator']
+    const book = await createTag(
+      page,
+      'book',
+      keys.map((key) => ({ key, type: 'text' })),
+    )
+    await tag(page, await createPage(page, 'Dune'), book)
+    const table = await openTag(page, 'book')
+    const heading = table.getByRole('button', { name: 'Author', exact: true })
+    const first = await centerOf(heading, 'the heading')
+
+    await withTouch(page, async (touch) => {
+      await touch.start(first.x, first.y)
+      await expect(headings(table).nth(1)).toHaveCSS('opacity', '0.5')
+      await carryOver(first, headings(table).nth(2), touch.move, 8)
+      await expect(page.getByTestId('column-drop-line')).toBeVisible()
+      await touch.end()
+    })
+    await expect(headings(table)).toHaveText([
+      'Title',
+      'Series',
+      'Author',
+      'Publisher',
+      'Language',
+      'Translator',
+      '',
+    ])
+
+    const scroller = table.locator('[data-slot="scroll-area-viewport"]')
+    const at = () => scroller.evaluate((el) => el.scrollLeft)
+    const before = await at()
+    const swipe = await centerOf(headings(table).nth(2), 'the heading')
+    await withTouch(page, async (touch) => {
+      await touch.start(swipe.x, swipe.y)
+      for (let dx = 10; dx <= 120; dx += 10) await touch.move(swipe.x - dx, swipe.y)
+      await touch.end()
+    })
+    await expect.poll(at).toBeGreaterThan(before + 50)
+
+    await heading.tap()
+    const sheet = page.getByRole('dialog', { name: 'Author' })
+    await sheet.getByRole('button', { name: 'Hide' }).tap()
+    await expect(headings(table)).toHaveCount(6)
   })
 })

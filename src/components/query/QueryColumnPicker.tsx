@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUp, Columns3 } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { columnKey } from '@/components/query/ColumnHeadings'
 import type { TableColumn } from '@/components/query/QueryResultTable'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -21,26 +22,24 @@ export interface QueryColumnPickerProps {
   columns: TableColumn[]
   /** Every column the user can show: the shown ones and the ones the rows carry. */
   pickable: TableColumn[]
-  /** Whether the query names its columns, rather than deriving them. */
+  /** Whether the user chose the columns, rather than the table deriving them. */
   named: boolean
+  /** The row that goes back to the table's own columns. */
+  automaticLabel?: string
   /** The new ordered property keys, or `null` to derive the columns again. */
   onChange: (keys: string[] | null) => void
-}
-
-/** The property key a column stands for, as the query names it. */
-function specKey(col: TableColumn): string {
-  return col.propKey ?? col.key
 }
 
 export function QueryColumnPicker({
   columns,
   pickable,
   named,
+  automaticLabel,
   onChange,
 }: QueryColumnPickerProps): React.ReactElement {
   const { t } = useTranslation()
-  const shown = columns.map(specKey)
-  const hidden = pickable.filter((col) => !shown.includes(specKey(col)))
+  const shown = columns.map(columnKey)
+  const hidden = pickable.filter((col) => !shown.includes(columnKey(col)))
   const move = (index: number, by: -1 | 1) => {
     const next = [...shown]
     const [key] = next.splice(index, 1)
@@ -67,7 +66,7 @@ export function QueryColumnPicker({
               <Checkbox
                 checked
                 aria-label={col.label}
-                onCheckedChange={() => onChange(shown.filter((key) => key !== specKey(col)))}
+                onCheckedChange={() => onChange(shown.filter((key) => key !== columnKey(col)))}
               />
               <span className="flex-1 truncate text-sm">{col.label}</span>
               <IconButton
@@ -97,7 +96,7 @@ export function QueryColumnPicker({
               <Checkbox
                 checked={false}
                 aria-label={col.label}
-                onCheckedChange={() => onChange([...shown, specKey(col)])}
+                onCheckedChange={() => onChange([...shown, columnKey(col)])}
               />
               <span className="flex-1 truncate text-sm text-muted-foreground">{col.label}</span>
             </li>
@@ -110,7 +109,7 @@ export function QueryColumnPicker({
             className="mt-1 w-full justify-start"
             onClick={() => onChange(null)}
           >
-            {t('queryResult.columns.automatic')}
+            {automaticLabel ?? t('queryResult.columns.automatic')}
           </Button>
         )}
       </MenuPopoverContent>

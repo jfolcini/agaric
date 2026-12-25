@@ -1,6 +1,6 @@
 /**
- * The headings of a query block's table write its sort into the block, and the
- * query asks the engine for it. What order comes back is the engine's, which
+ * The headings of a query block's table write its sort and its columns into the
+ * block, and the query asks the engine for the sort. What order comes back is the engine's, which
  * the mock does not have: `e2e/table-sort.spec.ts` shows it.
  */
 
@@ -109,7 +109,18 @@ it('keeps the sort of a structured query in its payload, beside its columns', as
   await waitFor(() => expect(askedSort()).toEqual(sort))
 })
 
-it('has plain headings over an older query the engine cannot run', async () => {
+it('writes a moved and a hidden column into the block', async () => {
+  const user = userEvent.setup()
+  render(<Block initial="tag:#work table:true columns:todo_state,priority,due_date" />)
+  await user.click(await screen.findByRole('button', { name: 'Options for Priority' }))
+  await user.click(screen.getByRole('button', { name: 'Move left' }))
+  expect(saved).toBe('tag:#work table:true columns:priority,todo_state,due_date')
+  await user.click(screen.getByRole('button', { name: 'Options for State' }))
+  await user.click(screen.getByRole('button', { name: 'Hide' }))
+  expect(saved).toBe('tag:#work table:true columns:priority,due_date')
+})
+
+it('does not sort an older query the engine cannot run', async () => {
   // The mock's `filtered_blocks_query` has no `!=` on a task field.
   mockedInvoke.mockImplementation(
     mockInvokeCommands(
@@ -125,7 +136,7 @@ it('has plain headings over an older query the engine cannot run', async () => {
     ),
   )
   render(<Block initial="property:priority!=1 table:true" />)
-  const heading = await screen.findByRole('columnheader', { name: 'Content' })
+  const heading = await screen.findByRole('columnheader', { name: /^Content/ })
   expect(heading).not.toHaveAttribute('aria-sort')
   expect(screen.queryByRole('button', { name: /^Sort by/ })).not.toBeInTheDocument()
 })

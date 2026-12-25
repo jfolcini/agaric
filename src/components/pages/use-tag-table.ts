@@ -16,22 +16,49 @@ import { reportIpcError } from '@/lib/report-ipc-error'
 export interface TagTable {
   /** Empty: newest first. */
   sort: SortKey[]
+  /** The keys in the order of the columns; one the tag offers that is not here stands after them. */
+  order: string[]
+  /** The keys without a column. The tag still offers them. */
+  hidden: string[]
 }
 
-const PLAIN: TagTable = { sort: [] }
+const PLAIN: TagTable = { sort: [], order: [], hidden: [] }
+
+/** `keys`, the ones the tag offers, as `table` has their columns: in its order, without the hidden. */
+export function shownKeys(keys: readonly string[], { order, hidden }: TagTable): string[] {
+  const placed = order.filter((key) => keys.includes(key))
+  return [...placed, ...keys.filter((key) => !placed.includes(key))].filter(
+    (key) => !hidden.includes(key),
+  )
+}
+
+/** `table` with columns for `shown` in that order, and none for the rest of `keys`; `null` for the tag's own. */
+export function withColumns(
+  table: TagTable,
+  keys: readonly string[],
+  shown: string[] | null,
+): TagTable {
+  if (shown === null) return { ...table, order: [], hidden: [] }
+  return { ...table, order: shown, hidden: keys.filter((key) => !shown.includes(key)) }
+}
 
 export function readTagTable(value: string | null | undefined): TagTable {
   if (value == null) return PLAIN
   try {
-    const { sort } = JSON.parse(value) as Partial<Record<keyof TagTable, unknown>>
-    return { sort: readSortKeys(sort) }
+    const { sort, order, hidden } = JSON.parse(value) as Partial<Record<keyof TagTable, unknown>>
+    return { sort: readSortKeys(sort), order: readKeys(order), hidden: readKeys(hidden) }
   } catch (err) {
     logger.warn('useTagTable', 'a tag table cannot be read; it shows as if none was set', {}, err)
     return PLAIN
   }
 }
 
-const isPlain = ({ sort }: TagTable): boolean => sort.length === 0
+function readKeys(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : []
+}
+
+const isPlain = (table: TagTable): boolean =>
+  Object.values(table).every((part) => part.length === 0)
 
 const tableRow = (rows: PropertyRow[]): TagTable =>
   readTagTable(rows.find((row) => row.key === TAG_TABLE_KEY)?.value_text)
