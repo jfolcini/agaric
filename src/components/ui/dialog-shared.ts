@@ -1,3 +1,5 @@
+import type { FocusEvent } from 'react'
+
 // Shared content-shell class string for Dialog and AlertDialog primitives.
 //
 // PERF: hoisted from an inline string in render — twMerge then only re-parses
@@ -35,5 +37,19 @@ export const DIALOG_BODY_VIEWPORT_CLASS = 'px-6 py-1 [&>div]:!block'
 export function keepOpenOnToast(event: Event): void {
   if (event.target instanceof Element && event.target.closest('[data-sonner-toaster]')) {
     event.preventDefault()
+  }
+}
+
+// Nothing behind an open modal takes the focus from it, as the journal's editor
+// does when it opens at startup. Radix's focus trap alone misses an `autoFocus`
+// field, focused before the trap listens, and selects a field it does get back,
+// so the next key would replace what was typed. Radix marks what is behind a
+// modal `aria-hidden`. For a modal's `onBlur`.
+export function keepFocusFromBehind(event: FocusEvent<HTMLElement>): void {
+  if (
+    event.currentTarget.dataset['state'] === 'open' &&
+    event.relatedTarget?.closest('[aria-hidden="true"]')
+  ) {
+    event.target.focus()
   }
 }
