@@ -150,7 +150,7 @@ enum Write {
     AsRanked,
 }
 
-/// [`write_on_a_waiting_block`] for undo and redo, which write the rows
+/// `write_on_a_waiting_block` for undo and redo, which write the rows
 /// without the kernel and leave the block ranked.
 pub async fn undo_on_a_waiting_block(
     conn: &mut SqliteConnection,
