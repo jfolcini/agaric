@@ -3030,3 +3030,19 @@ async fn a_property_of_a_block_brought_back_and_dragged_off_is_kept_7775() {
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// A has seen what B wrote after both moved the page, and changes it: B does
+/// not put its own back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_change_of_what_was_written_after_both_moved_the_page_is_kept_7775() {
+    let (a, b, page, [one]) = plan().await;
+
+    a.move_page(&page, PERSONAL).await;
+    b.move_page(&page, PERSONAL).await;
+    b.set(&one, "kind", "from B").await;
+    a.pull(&b, &BOTH).await;
+    a.set(&one, "kind", "from A").await;
+
+    settle(&a, &b, &BOTH).await;
+    assert_shown(&a, &b, &page, &["1 kind=from A"]).await;
+}
