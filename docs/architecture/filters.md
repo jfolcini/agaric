@@ -51,7 +51,15 @@ other groups are surface specialties.
   query share the leaf. A block carries a tag attached (`block_tags`) or written
   inline (`block_tag_refs`), except a query block's inline tags, which name what
   it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
-  matches the one tag, carried the same two ways.
+  matches the one tag, carried the same two ways, a query block's inline tags
+  included, as the Tags list counts it.
+- **`State`, `Priority`** with no value and no `is_null` filter nothing. A
+  **`BlockType`** with no value finds nothing, and with `exclude` everything.
+- **`PathGlob`** takes the pattern as typed. Every surface reads it with
+  `prepare_globs`: ASCII case folded, anywhere in the title when it holds no
+  wildcard, `a, b` and `{a,b}` as either. The compilers take the prepared
+  pattern. A pattern with nothing in it filters nothing. A block on no page (a
+  tag) has no title: no pattern finds it, and `exclude` keeps it.
 - **`PropertyPredicate`** — an internally-tagged enum that fuses the operator
   with its operand, so an `Eq`-without-value or `Exists`-with-value state is
   unrepresentable. The vocabulary is `Exists` / `NotExists` /
@@ -247,6 +255,7 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    unbounded compile.
 2. **Allow-list gate** — every leaf key must be in `QUERY_ALLOWED_KEYS`; an
    unsupported key (e.g. `orphan`) is rejected with `AppError::Validation`.
+   Then `datetime` operands and page-name patterns are read as typed.
 3. **Compile** — `QueryProjection::compile_expr` folds the tree into one
    `WhereClause` (an `unsupported()` result is rejected defensively).
 4. **Assemble** — `FROM blocks b WHERE b.space_id = ? AND b.deleted_at IS NULL
@@ -266,7 +275,9 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    not `Database`.
 6. **Sort + keyset** — `SortSource::Column { name: SortColumn }` maps each key
    to a *literal* column (the `SortColumn` enum is closed, so a sort key
-   can never be a user string spliced into SQL). `SortSource::Property { key }`
+   can never be a user string spliced into SQL); `Title` is the title of the
+   page the block is on, `Content` the block's own text.
+   `SortSource::Property { key }`
    binds its key and joins that property's one row (and the page a `ref`
    names), in the order of its type: numbers by size (a checkbox is 0 or 1),
    dates by time, a select by its option's place, a page by its title, a list by

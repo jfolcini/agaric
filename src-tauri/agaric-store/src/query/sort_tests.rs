@@ -341,7 +341,7 @@ async fn the_task_fields_sort_as_columns() {
 }
 
 #[tokio::test]
-async fn title_sorts_a_block_by_its_text() {
+async fn content_sorts_a_block_by_its_text() {
     let (pool, _dir) = space_of(4).await;
     for (n, text) in [(0, "Zoo"), (1, "école"), (2, ""), (3, "alps")] {
         exec(
@@ -353,7 +353,7 @@ async fn title_sorts_a_block_by_its_text() {
     }
     assert_order(
         &pool,
-        column(SortColumn::Title),
+        column(SortColumn::Content),
         &[3, 1, 0, 2],
         &[0, 1, 3, 2],
     )
