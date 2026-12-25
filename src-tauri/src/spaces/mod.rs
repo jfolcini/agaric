@@ -56,3 +56,5 @@ mod two_device_move_tests;
 mod undo_in_trash_tests;
 #[cfg(test)]
 mod undo_keeps_moved_block_tests;
+#[cfg(test)]
+mod undo_keeps_their_text_tests;
