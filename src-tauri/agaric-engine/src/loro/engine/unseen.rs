@@ -558,28 +558,11 @@ impl LoroEngine {
             let mut reader = OwnWrites::since(self, ops, Some(Frontiers::from_id(cut)));
             for (block_id, purge, left_at) in purged {
                 let created = purge.node.peer == own && purge.node.counter >= seen;
-                let mut writes = Vec::new();
-                let mut as_seeded = false;
-                if created {
-                    // Its rows have what it came with. Another device's move can
-                    // have put a copy where it goes, so what came since is named.
-                    if self.moved_here_at(purge.node).is_some() {
-                        writes = reader.on(&block_id, purge.node)?;
-                        let had = writes.len();
-                        writes.retain(|write| !matches!(write, BlockWrite::Place { .. }));
-                        let dragged = writes.len() < had;
-                        as_seeded = !dragged && self.came_with_the_one_above(purge.node);
-                    }
-                    // The ones beside it went to the copy kept.
-                    let merged = self.above(purge.node).filter(|n| self.was_merged(*n));
-                    let tree = match merged {
-                        Some(_) => reader.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT),
-                        None => self.tree(),
-                    };
-                    writes.extend(reader.place(&tree, purge.node, seen));
+                let (writes, as_seeded) = if created {
+                    self.on_created(&mut reader, &block_id, purge.node)?
                 } else {
-                    writes.extend(reader.on(&block_id, purge.node)?);
-                }
+                    (reader.on(&block_id, purge.node)?, false)
+                };
                 if created || !writes.is_empty() {
                     unseen.push(UnseenWrites {
                         block_id,
@@ -593,6 +576,34 @@ impl LoroEngine {
         }
         unseen.sort_by(|a, b| (&a.block_id, a.left_at).cmp(&(&b.block_id, b.left_at)));
         Ok(unseen)
+    }
+
+    /// What `reader` tells of `node`, which this device created and the purge had
+    /// not seen: where it is, and, where a move of this device's made it, what
+    /// came after that. Its rows have the rest, but another device's move can
+    /// have put a copy where it goes. Returns whether the place is the move's
+    /// own ([`UnseenWrites::as_seeded`]), too.
+    fn on_created(
+        &self,
+        reader: &mut OwnWrites<'_>,
+        block_id: &str,
+        node: TreeID,
+    ) -> Result<(Vec<BlockWrite>, bool), AppError> {
+        let is_place = |write: &BlockWrite| matches!(write, BlockWrite::Place { .. });
+        let mut writes = Vec::new();
+        let mut as_seeded = false;
+        if self.moved_here_at(node).is_some() {
+            writes = reader.on(block_id, node)?;
+            as_seeded = !writes.iter().any(is_place) && self.came_with_the_one_above(node);
+            writes.retain(|write| !is_place(write));
+        }
+        // The ones beside a block on a merged copy went to the copy kept.
+        let tree = match self.above(node).filter(|above| self.was_merged(*above)) {
+            Some(_) => reader.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT),
+            None => self.tree(),
+        };
+        writes.extend(reader.place(&tree, node, reader.ops.start));
+        Ok((writes, as_seeded))
     }
 
     /// The nodes that another device took from this doc with a page, by the first
