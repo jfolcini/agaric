@@ -2007,17 +2007,17 @@ async fn two_blocks_dragged_under_each_other_beside_a_move_are_kept_7775() {
     let (a, b, page, [one]) = plan().await;
     let other = a.page("Other", WORK).await;
     let two = a.block(&other, "2").await;
-    a.block(&one, "under 1").await;
+    let under = a.block(&one, "under 1").await;
     met(&a, &b, &BOTH).await;
 
-    a.drag(&two, &one, 0).await;
+    a.drag(&two, &under, 0).await;
     b.edit(&two, "2 by B").await;
     b.drag(&one, &two, 0).await;
     b.move_page(&page, PERSONAL).await;
 
     settle(&a, &b, &BOTH).await;
     for device in [&a, &b] {
-        let shown = ["1", "  2 by B", "  under 1"];
+        let shown = ["1", "  under 1", "    2 by B"];
         assert_eq!(device.outline(&page).await, shown, "{}", device.id);
     }
     assert_same_notes(&a, &b, &BOTH).await;

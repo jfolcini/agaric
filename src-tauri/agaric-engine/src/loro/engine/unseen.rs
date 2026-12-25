@@ -1253,23 +1253,18 @@ impl LoroEngine {
             .max_by_key(|op| self.lamport_of(*op))
     }
 
-    /// The `unseen_drag` that put a block under `node` which this device had
-    /// put `node` under: its own drag, the later one, counts for nothing.
+    /// The `unseen_drag` that put a block below `node`, which this device had put
+    /// below that one: the two make a loop, so its own drag, the later one, counts
+    /// for nothing.
     fn voided_by(&self, node: TreeID, unseen_drag: impl Fn(TreeID) -> Option<ID>) -> Option<ID> {
         let tree = self.tree();
-        let mut pending = tree.children(TreeParentId::Node(node)).unwrap_or_default();
-        while let Some(under) = pending.pop() {
-            if let Some(op) = unseen_drag(under) {
-                let unseen = self.own_ops_seen_by(op)..self.own_ops();
-                let span = IdSpan::new(self.doc.peer_id(), unseen.start, unseen.end);
-                let changes = self.doc.export_json_in_id_span(span);
-                let mut ops = changes.iter().flat_map(|change| &change.ops);
-                if ops.any(|op| matches!(op.content, JsonOpContent::Tree(JsonTreeOp::Move { target, .. }) if target == node))
-                {
-                    return Some(op);
-                }
+        let below = |node| tree.children(TreeParentId::Node(node)).unwrap_or_default();
+        let mut pending = below(node);
+        while let Some(node) = pending.pop() {
+            if let Some(op) = unseen_drag(node) {
+                return Some(op);
             }
-            pending.extend(tree.children(TreeParentId::Node(under)).unwrap_or_default());
+            pending.extend(below(node));
         }
         None
     }
@@ -1376,20 +1371,8 @@ impl LoroEngine {
         let node = nodes
             .find(|above| self.block_id_of(*above) == block_id)
             .unwrap_or(node);
-        let (true, Some(TreeParentId::Node(mut under))) = (placed_here, tree.parent(node)) else {
+        let (true, Some(TreeParentId::Node(under))) = (placed_here, tree.parent(node)) else {
             return None;
-        };
-        // Another device had put `under` below `node`: that drag stands, and
-        // the block is where it was.
-        let now = self.tree();
-        let tree = if self.path_of(under).any(|above| above == node) {
-            let Some(TreeParentId::Node(was)) = now.parent(node) else {
-                return None;
-            };
-            under = was;
-            &now
-        } else {
-            tree
         };
         let siblings = tree.children(TreeParentId::Node(under)).unwrap_or_default();
         let before = siblings.iter().take_while(|sibling| **sibling != node);
