@@ -124,8 +124,8 @@ pub struct SearchFilter {
     pub include_page_globs: Vec<String>,
     /// Page-name glob exclude list. Same shape as
     /// [`Self::include_page_globs`]; AND-joined into a `NOT IN (...)`
-    /// sub-select. A page matching both include and exclude is
-    /// excluded.
+    /// sub-select, beside which a block on no page is kept. A page
+    /// matching both include and exclude is excluded.
     #[serde(default)]
     pub exclude_page_globs: Vec<String>,
     /// Case-sensitive search toggle. When `true`, results are

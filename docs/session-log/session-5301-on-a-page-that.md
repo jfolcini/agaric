@@ -1,4 +1,4 @@
-# Session 5290 — on a page that, and on a parent that
+# Session 5301 — on a page that, and on a parent that
 
 Step 2 of #7858. A filter can hold a filter of its own on the page a block is on: `on-page:(tag:#client)` with `state:TODO` is "open tasks on pages tagged `#client`". The condition on the parent, which the builder already had, is typed the same way, `parent:(…)`, and is saved as text.
 
