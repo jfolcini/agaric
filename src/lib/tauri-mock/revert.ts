@@ -107,16 +107,49 @@ export interface RevertState {
   pageAliases?: Map<string, string[]>
 }
 
+/** The op `entry` undoes or redoes, itself for a forward op. */
+function editedBy(entry: MockOpLogEntry): MockOpLogEntry {
+  const p = JSON.parse(entry.payload) as { reversed?: MockOpLogEntry; re_applied?: MockOpLogEntry }
+  return p.reversed ?? p.re_applied ?? entry
+}
+
 /**
- * The text an `edit_block` leaves when it is taken back from a block that
- * holds `now`, as `keep_what_came_since` (`commands/history.rs`) computes it:
- * another device's edit since stays, unless the two changed the same text.
+ * `later_edit_stands` (`commands/history.rs`): whether an edit this device made
+ * of the block after `target` is still in its text. A redone edit counts from
+ * its redo.
  */
-export function textTakenBack(payload: Record<string, unknown>, now: unknown): string | null {
+function laterEditStands(target: MockOpLogEntry, blockId: unknown): boolean {
+  const done = opLog.findLast((o) => !o.is_undo && editedBy(o).seq === target.seq) ?? target
+  const from = target.is_undo ? target : done
+  const standing: MockOpLogEntry[] = []
+  for (const op of opLog) {
+    if (op.op_type !== 'edit_block' || op.device_id !== target.device_id || op.seq <= from.seq)
+      continue
+    if ((JSON.parse(op.payload) as { block_id?: unknown }).block_id !== blockId) continue
+    const top = standing.at(-1)
+    const takesBack = top && editedBy(top).seq === editedBy(op).seq && top.is_undo !== op.is_undo
+    if (takesBack) standing.pop()
+    else standing.push(op)
+  }
+  return standing.length > 0
+}
+
+/**
+ * What the reverse of the `edit_block` `target` writes over what, in a block
+ * that holds `now`, as `keep_what_came_since` (`commands/history.rs`) computes
+ * it: another device's edit since stays, unless the two changed the same text.
+ */
+export function editTakenBack(
+  target: MockOpLogEntry,
+  now: unknown,
+): { from_text: string | null; to_text: string | null } {
+  const payload = JSON.parse(target.payload) as Record<string, unknown>
   const from = (payload['from_text'] as string | null) ?? null
-  const wrote = payload['to_text']
-  if (from === null || typeof wrote !== 'string' || typeof now !== 'string') return from
-  return now === wrote ? from : (rebaseEdit(wrote, from, now) ?? from)
+  const wrote = (payload['to_text'] as string | null) ?? null
+  if (from === null || wrote === null || typeof now !== 'string' || now === wrote)
+    return { from_text: wrote, to_text: from }
+  if (laterEditStands(target, payload['block_id'])) return { from_text: wrote, to_text: from }
+  return { from_text: now, to_text: rebaseEdit(wrote, from, now) ?? from }
 }
 
 // ---------------------------------------------------------------------------
@@ -128,10 +161,11 @@ function revertBlockRowField(
   payload: Record<string, unknown>,
   b: BlockRow,
   blocks: Blocks,
+  target: MockOpLogEntry,
 ): boolean {
   switch (opType) {
     case 'edit_block': {
-      const fromText = textTakenBack(payload, b['content'])
+      const fromText = editTakenBack(target, b['content']).to_text
       rejectTakenName(blocks, b, fromText)
       const linked = linkedTargets(b)
       b['content'] = fromText
@@ -640,7 +674,7 @@ export function applyRevertForOp(
   // themselves and no-op on a missing row, exactly as before.
   if (revertLifecycleCohort(target.op_type, blocks, blockId, payload)) return
 
-  if (b && revertBlockRowField(target.op_type, payload, b, blocks)) return
+  if (b && revertBlockRowField(target.op_type, payload, b, blocks, target)) return
 
   // Property and tag reverts: silent no-op if the relevant aux map wasn't
   // wired in by the caller.

@@ -46,7 +46,7 @@ import {
 import { isValidRepeatRuleMock } from '@/lib/tauri-mock/recurrence'
 import {
   applyRevertForOp,
-  textTakenBack,
+  editTakenBack,
   priorIsHeld,
   reconstructAddAttachment,
   valueFieldsOf,
@@ -2506,11 +2506,8 @@ function forwardedPropertyPayload(
   return prior == null ? { ...p, key } : { ...p, key, prior: { ...prior, value_text: valueText } }
 }
 
-/** An edit's reverse, on the text the block holds as it runs. */
-function editReversePayload(blockId: string, p: Record<string, unknown>): Record<string, unknown> {
-  const row = blocks.get(blockId)
-  const now = row ? row['content'] : p['to_text']
-  return { block_id: blockId, from_text: now, to_text: textTakenBack(p, now) }
+function contentOf(blockId: string): unknown {
+  return blocks.get(blockId)?.['content']
 }
 
 /**
@@ -2540,7 +2537,7 @@ export function reversePayloadFor(target: MockOpLogEntry): Record<string, unknow
   const blockId = p['block_id']
   switch (target.op_type) {
     case 'edit_block': {
-      return editReversePayload(blockId as string, p)
+      return { block_id: blockId, ...editTakenBack(target, contentOf(blockId as string)) }
     }
     case 'move_block': {
       // Where the block sits as the reverse runs, not where `target`

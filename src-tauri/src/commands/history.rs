@@ -839,7 +839,8 @@ async fn with_recorded_prior_in_tx(
 /// Make `reverse`, which takes back the edit `reversed`, on the text the block
 /// holds now: another device's edit since stays, unless the two changed the
 /// same text. The text it overwrites is recorded, so its own undo keeps that
-/// edit too.
+/// edit too. An edit that a later one of this device lies on is taken back
+/// whole, to the text it recorded.
 async fn keep_what_came_since(
     tx: &mut CommandTx,
     reverse: &mut agaric_store::op::EditBlockPayload,
@@ -860,6 +861,9 @@ async fn keep_what_came_since(
     let Some(row) = row.filter(|r| r.now != r.wrote) else {
         return Ok(());
     };
+    if later_edit_stands(tx, block_id, reversed).await? {
+        return Ok(());
+    }
     if let Some(kept) =
         agaric_engine::edit_rebase::rebase_edit(&row.wrote, &reverse.to_text, &row.now)
     {
@@ -867,6 +871,36 @@ async fn keep_what_came_since(
     }
     reverse.prior_text = Some(row.now);
     Ok(())
+}
+
+/// Whether an edit this device made of `block_id` after `reversed` is still in
+/// its text. Later edits, undos and redos that take each other back in turn,
+/// the last one first, leave none.
+async fn later_edit_stands(
+    tx: &mut CommandTx,
+    block_id: &str,
+    reversed: &OpRef,
+) -> Result<bool, AppError> {
+    let later = sqlx::query!(
+        "SELECT seq, reverses_seq FROM op_log
+         WHERE block_id = ? AND device_id = ? AND seq > ?
+           AND op_type = 'edit_block' AND is_replicated = 0
+         ORDER BY seq",
+        block_id,
+        reversed.device_id,
+        reversed.seq,
+    )
+    .fetch_all(&mut ***tx)
+    .await?;
+    let mut standing: Vec<i64> = Vec::new();
+    for op in later {
+        if op.reverses_seq.is_some() && op.reverses_seq == standing.last().copied() {
+            standing.pop();
+        } else {
+            standing.push(op.seq);
+        }
+    }
+    Ok(!standing.is_empty())
 }
 
 /// Fit a reverse `SetProperty` to the type its key is declared with now:
