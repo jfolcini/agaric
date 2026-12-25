@@ -3,7 +3,8 @@
  * leaving the view and coming back, applying it restores its tree and results,
  * rename, delete and its Undo stick, and another space does not list it. A view is a page carrying
  * the `saved_view` property, left out of the Pages list and the `[[`
- * picker, and a deleted one waits in the Trash. *Copy as query block* pastes a
+ * picker, and a deleted one waits in the Trash. A result that stops matching
+ * leaves the view's list. *Copy as query block* pastes a
  * view into a page as a block that lists the same blocks, live.
  *
  * Seed ids pointer: `SEED_IDS` in `src/lib/tauri-mock/seed.ts`; the opt-in
@@ -156,6 +157,41 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
 
   await navigateToView(page, 'Trash')
   await expect(page.getByTestId('trash-item').filter({ hasText: RENAMED })).toHaveCount(1)
+})
+
+test('a result edited so that it no longer matches leaves a saved view, and stays out of it @search @pages', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [
+    { content: 'marzipan stays open', todo: 'TODO' },
+    { content: 'marzipan gets done', todo: 'TODO' },
+    { content: 'marzipan was done', todo: 'DONE' },
+  ])
+  await navigateToView(page, 'Advanced query')
+  await page.getByRole('searchbox', { name: 'Full-text search' }).fill('marzipan')
+  const root = page.getByRole('group', { name: 'Filter', exact: true })
+  const pop = await pickFilterRow(page, 'State', root)
+  await pop.getByRole('checkbox', { name: 'TODO', exact: true }).click()
+  await pop.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(resultRows(page)).toHaveCount(2)
+  await saveQueryView(page, VIEW)
+  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
+
+  const applyView = async (): Promise<void> => {
+    await navigateToView(page, 'Journal')
+    await navigateToView(page, 'Advanced query')
+    const menu = await openSavedViews(page)
+    await menu.getByRole('button', { name: `Apply view ${VIEW}`, exact: true }).click()
+  }
+  await applyView()
+  const row = resultRows(page).filter({ hasText: 'marzipan gets done' })
+  await expect(resultRows(page)).toHaveCount(2)
+  await row.getByTestId('task-marker').click()
+  await expect(row).toHaveCount(0)
+  await expect(resultRows(page)).toHaveText([/marzipan stays open/])
+
+  await applyView()
+  await expect(resultRows(page)).toHaveText([/marzipan stays open/])
 })
 
 test.describe('Copy as query block @search @editor @pages', () => {

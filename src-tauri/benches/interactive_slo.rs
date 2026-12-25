@@ -91,9 +91,12 @@ use agaric_store::cache::{
     rebuild_block_tag_refs_cache, rebuild_projected_agenda_cache, rebuild_tags_cache,
     reindex_block_links,
 };
+use agaric_store::filters::FilterExpr;
+use agaric_store::filters::primitive::FilterPrimitive;
 use agaric_store::fts::{rebuild_fts_index, reindex_fts_references};
 use agaric_store::op::OpRef;
 use agaric_store::pagination::{BlockRow, MAX_BATCH_BLOCK_IDS, PageResponse};
+use agaric_store::query::{AdvancedQueryRequest, SortColumn, SortKey, SortSource, compile_and_run};
 use agaric_store::search_types::SearchScope;
 use agaric_store::space::{SpaceId, SpaceScope};
 use agaric_sync::sync_protocol::loro_sync::sweep_deferred_purges;
@@ -2482,6 +2485,89 @@ fn bench_filtered_blocks_query(c: &mut Criterion) {
         &acc,
         BUDGET_MS,
     );
+}
+
+const QUERY_PAGE_SIZE: i64 = 50;
+/// One content block in this many is a TODO.
+const QUERY_TODO_EVERY: usize = 4;
+
+/// `run_advanced_query` with a filter and a sort no index serves together: the
+/// first page of the space's TODO blocks by the title of the page they are on,
+/// with its count. No budget until CI has measured it.
+fn bench_advanced_query_sorted(c: &mut Criterion) {
+    const CMD: &str = "run_advanced_query (filter, page-title sort) @ 100K";
+
+    let rt = Runtime::new().unwrap();
+    let dir = TempDir::new().unwrap();
+    let pool = rt.block_on(fresh_pool(&dir, "slo_advanced_query"));
+    rt.block_on(seed_pages_mostlinked_fixture(&pool));
+    rt.block_on(
+        sqlx::query(
+            "UPDATE blocks SET todo_state = 'TODO' \
+             WHERE block_type = 'content' AND rowid % ?1 = 0",
+        )
+        .bind(QUERY_TODO_EVERY as i64)
+        .execute(&pool),
+    )
+    .unwrap();
+    let todos: i64 = rt
+        .block_on(
+            sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE todo_state = 'TODO'")
+                .fetch_one(&pool),
+        )
+        .unwrap();
+    let request = AdvancedQueryRequest {
+        space_id: SLO_SPACE_ID.to_owned(),
+        filter: FilterExpr::leaf(FilterPrimitive::State {
+            values: vec!["TODO".to_owned()],
+            is_null: false,
+            exclude: false,
+        }),
+        sort: vec![SortKey {
+            source: SortSource::Column {
+                name: SortColumn::Title,
+            },
+            desc: false,
+        }],
+        cursor: None,
+        limit: Some(QUERY_PAGE_SIZE),
+        fulltext: None,
+        group_by: None,
+        aggregates: Vec::new(),
+    };
+
+    let observed = rt
+        .block_on(compile_and_run(&pool, request.clone()))
+        .unwrap();
+    assert!(todos > 20_000, "{CMD}: the fixture has {todos} tasks");
+    assert_eq!(observed.total_count, Some(todos), "{CMD}: the count");
+    assert_eq!(
+        observed.rows.len() as i64,
+        QUERY_PAGE_SIZE,
+        "{CMD}: the page"
+    );
+
+    let mut group = c.benchmark_group("interactive_slo");
+    group.sample_size(SAMPLE_SIZE);
+    let acc = Acc::new();
+    let acc_for_bench = acc.clone();
+    group.bench_function("run_advanced_query_sorted_100k", move |b| {
+        b.to_async(&rt).iter_custom(|iters| {
+            let (pool, request, acc) = (pool.clone(), request.clone(), acc_for_bench.clone());
+            async move {
+                let start = Instant::now();
+                for _ in 0..iters {
+                    let _ = compile_and_run(&pool, request.clone()).await.unwrap();
+                }
+                let elapsed = start.elapsed();
+                acc.record(elapsed, iters);
+                elapsed
+            }
+        });
+    });
+    group.finish();
+
+    report_measurement_only(CMD, &acc);
 }
 
 /// `list_pages_with_metadata` with `PathGlob "Notes/*"` — `PagesTreeSection`'s
@@ -7533,6 +7619,7 @@ mod loro_engine {
 criterion_group!(
     slo_green,
     bench_add_tag,
+    bench_advanced_query_sorted,
     bench_batch_resolve,
     bench_count_agenda_batch_by_source,
     bench_count_backlinks_batch,
