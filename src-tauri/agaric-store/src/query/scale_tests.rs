@@ -190,26 +190,50 @@ async fn filters_over_100k_blocks() {
             },
         ),
     ] {
-        let request = || {
-            serde_json::from_value::<AdvancedQueryRequest>(serde_json::json!({
-                "filter": filter, "spaceId": SPACE, "limit": 50,
-            }))
-            .unwrap()
-        };
-        let found = compile_and_run(&pool, request()).await.unwrap().total_count;
-        let mut ms = Vec::new();
-        for _ in 0..7 {
-            let start = Instant::now();
-            compile_and_run(&pool, request()).await.unwrap();
-            ms.push(start.elapsed().as_secs_f64() * 1e3);
-        }
-        ms.sort_by(f64::total_cmp);
-        println!(
-            "{text} @ 100K = median {:.1} ms [{:.1} – {:.1}] n={} rows={found:?}",
-            ms[3],
-            ms[0],
-            ms[6],
-            ms.len()
-        );
+        let request = serde_json::json!({ "filter": filter, "spaceId": SPACE, "limit": 50 });
+        measure(&pool, text, request).await;
     }
+    for (text, group_by) in [
+        (
+            "group by page",
+            serde_json::json!({ "key": { "type": "Page" } }),
+        ),
+        (
+            "group by page, by number of blocks",
+            serde_json::json!({ "key": { "type": "Page" }, "sort": { "desc": false } }),
+        ),
+        (
+            "group by page, by average rating",
+            serde_json::json!({ "key": { "type": "Page" }, "sort": { "aggregate": 0, "desc": true } }),
+        ),
+        (
+            "group by page, then state",
+            serde_json::json!({ "key": { "type": "Page" }, "inner": { "type": "State" } }),
+        ),
+    ] {
+        let request = serde_json::json!({
+            "spaceId": SPACE, "limit": 50, "groupBy": group_by,
+            "aggregates": [{ "op": "avg", "target": { "type": "Property", "key": "rating" } }],
+        });
+        measure(&pool, text, request).await;
+    }
+}
+
+async fn measure(pool: &SqlitePool, text: &str, request: serde_json::Value) {
+    let request = || serde_json::from_value::<AdvancedQueryRequest>(request.clone()).unwrap();
+    let found = compile_and_run(pool, request()).await.unwrap().total_count;
+    let mut ms = Vec::new();
+    for _ in 0..7 {
+        let start = Instant::now();
+        compile_and_run(pool, request()).await.unwrap();
+        ms.push(start.elapsed().as_secs_f64() * 1e3);
+    }
+    ms.sort_by(f64::total_cmp);
+    println!(
+        "{text} @ 100K = median {:.1} ms [{:.1} – {:.1}] n={} rows={found:?}",
+        ms[3],
+        ms[0],
+        ms[6],
+        ms.len()
+    );
 }
