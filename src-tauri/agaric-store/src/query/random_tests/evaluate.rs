@@ -78,10 +78,10 @@ impl Vault {
                 .any(|t| self.carries(row, *t) || self.inherits(slot, *t)),
             FilterPrimitive::ChildOf { parent } => row.parent.map(id).as_ref() == Some(parent),
             FilterPrimitive::PathGlob { pattern, exclude } => {
-                let title = self
-                    .page_of(slot)
-                    .map(|page| self.rows[&page].text.as_str());
-                title.is_some_and(|title| title_matches(pattern, title)) != *exclude
+                let patterns = either(&pattern.to_ascii_lowercase());
+                let title = self.page_of(slot).map(|page| self.rows[&page].content());
+                patterns.is_empty()
+                    || title.is_some_and(|title| title_matches(&patterns, &title)) != *exclude
             }
             FilterPrimitive::HasProperty { key, predicate } => {
                 matches_property(row, key, predicate)
@@ -260,7 +260,7 @@ impl Vault {
             SortColumn::Priority => row.priority.clone().map(SortValue::Text),
             SortColumn::Title => self
                 .page_of(slot)
-                .map(|page| SortValue::Text(title_sort_key(&self.rows[&page].text))),
+                .map(|page| SortValue::Text(title_sort_key(&self.rows[&page].content()))),
         }
     }
 }
@@ -357,11 +357,13 @@ impl Vault {
             AggregateTarget::Property { key } => match row.props.get(key)? {
                 Value::Num(number) => Some(*number),
                 Value::Text(text) => {
+                    // A number to the app itself, whatever the space says.
+                    let built_in = key == "repeat-count";
                     let texts = DEFINITIONS
                         .iter()
                         .find(|(space, declared, ..)| *space == 0 && declared == key)
                         .is_none_or(|(_, _, kind, _)| matches!(*kind, "text" | "select" | "url"));
-                    texts.then(|| text.parse().ok()).flatten()
+                    (texts && !built_in).then(|| text.parse().ok()).flatten()
                 }
                 _ => None,
             },
@@ -525,7 +527,8 @@ fn matches_value(
         let accepts = |held: &str| accepts(moment.compare(held));
         return match held {
             Value::Date(v) => accepts(v),
-            Value::Text(v) => equality && accepts(v),
+            // A day kept as text does not fit the key, so a day misses it.
+            Value::Text(v) => equality && matches!(&moment, Moment::Instant(at) if at == v),
             Value::List(items) => any_text(items, accepts),
             _ => false,
         };
@@ -635,12 +638,11 @@ impl Moment {
 
 // ── Titles ──────────────────────────────────────────────────────────────
 
-/// Whether a page's title matches a pattern as typed, ignoring the case of A
-/// to Z. A comma separates patterns, outside braces as within them, and one
-/// with no wildcard may match anywhere in the title.
-fn title_matches(typed: &str, title: &str) -> bool {
+/// Whether a page's title matches one of the patterns, ignoring the case of A
+/// to Z. One with no wildcard may match anywhere in the title.
+fn title_matches(patterns: &[String], title: &str) -> bool {
     let title: Vec<char> = title.to_ascii_lowercase().chars().collect();
-    either(&typed.to_ascii_lowercase()).iter().any(|pattern| {
+    patterns.iter().any(|pattern| {
         let pattern: Vec<char> = pattern.chars().collect();
         if pattern.iter().any(|c| "*?[".contains(*c)) {
             glob(&pattern, &title)
@@ -650,7 +652,8 @@ fn title_matches(typed: &str, title: &str) -> bool {
     })
 }
 
-/// The patterns `typed` stands for: `a, b` is two, and so is `{a,b}*`.
+/// The patterns `typed` stands for: `a, b` is two, and so is `{a,b}*`. One
+/// with nothing in it is none.
 fn either(typed: &str) -> Vec<String> {
     if let Some((head, rest)) = typed.split_once('{') {
         let (inner, tail) = rest.split_once('}').expect("a closed brace");
@@ -659,7 +662,11 @@ fn either(typed: &str) -> Vec<String> {
             .map(|one| format!("{head}{one}{tail}"))
             .collect();
     }
-    typed.split(',').map(|one| one.trim().to_owned()).collect()
+    typed
+        .split(',')
+        .map(|one| one.trim().to_owned())
+        .filter(|one| !one.is_empty())
+        .collect()
 }
 
 fn glob(pattern: &[char], text: &[char]) -> bool {

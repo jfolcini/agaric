@@ -163,7 +163,7 @@ impl std::fmt::Debug for Row {
 }
 
 impl Row {
-    fn content(&self) -> String {
+    pub(super) fn content(&self) -> String {
         let mut out = self.text.clone();
         for tag in &self.inline_tags {
             out.push_str(&format!(" #[{}]", id(*tag)));
@@ -233,9 +233,7 @@ impl Vault {
                 .unwrap();
         }
         cache::rebuild_block_tag_refs_cache(pool).await.unwrap();
-        cache::rebuild_tags_cache(pool).await.unwrap();
         cache::rebuild_pages_cache(pool).await.unwrap();
-        crate::fts::rebuild_fts_index(pool).await.unwrap();
     }
 }
 
