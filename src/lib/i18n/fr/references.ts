@@ -291,6 +291,8 @@ export const references: Record<string, string> = {
     "'{{words}}' n’est pas un filtre, et {{word}}:(…) n’accepte que des filtres",
   'searchQuery.relatedNotInSearch':
     '{{word}}:(…) fonctionne dans un bloc de requête, pas dans la recherche',
+  'searchQuery.thisPageNotInSearch':
+    'this-page fonctionne dans un bloc de requête, pas dans le champ de recherche',
   'searchQuery.unknownBlockType':
     "type de bloc inconnu '{{value}}'\u00A0: utilisez content, page, tag ou todo",
   'searchQuery.pageExpected': "une page entre [[doubles crochets]] est attendue après '{{prefix}}'",

@@ -14,6 +14,7 @@
  */
 
 import { isOrWord } from '@/lib/search-query/classify-word'
+import { THIS_PAGE } from '@/lib/search-query/property-value'
 import { tokenize } from '@/lib/search-query/tokenize'
 import type { FilterNode, FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 
@@ -98,10 +99,10 @@ export function tokenSource(t: FilterToken): string {
       return `not-block-type:${t.value}`
     }
     case 'linksTo': {
-      return `links-to:[[${t.value}]]`
+      return `links-to:${pageSource(t.value)}`
     }
     case 'linkedFrom': {
-      return `linked-from:[[${t.value}]]`
+      return `linked-from:${pageSource(t.value)}`
     }
     case 'prop':
     case 'notProp': {
@@ -116,6 +117,8 @@ export function tokenSource(t: FilterToken): string {
     }
   }
 }
+
+const pageSource = (page: string): string => (page === '' ? THIS_PAGE : `[[${page}]]`)
 
 /** `node` in source form: an OR inside an AND is parenthesised, and so is a group under NOT. */
 function nodeSource(filters: FilterToken[], node: FilterNode): string {

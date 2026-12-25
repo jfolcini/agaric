@@ -15,8 +15,15 @@ import type {
   Relation,
 } from '@/lib/bindings'
 import { prepareGlobs } from '@/lib/search-query/glob-validate'
-import { pageRef, readOrdered, readRange } from '@/lib/search-query/property-value'
-import { resolveNamedDate } from '@/lib/search-query/resolve-date'
+import {
+  pageRef,
+  readOrdered,
+  readRange,
+  readsAsTyped,
+  readToday,
+  THIS_PAGE,
+} from '@/lib/search-query/property-value'
+import { iso, resolveNamedDate } from '@/lib/search-query/resolve-date'
 import type {
   DateFilterValue,
   FilterNode,
@@ -25,7 +32,10 @@ import type {
   SearchQueryAST,
 } from '@/lib/search-query/types'
 
-/** Page ids by title, for the titles a query names; a title no page holds is absent. */
+/**
+ * Page ids by title, for the titles a query names; a title no page holds is
+ * absent. The empty title is the page the query is on.
+ */
 export type PageIds = ReadonlyMap<string, string>
 
 const NO_PAGES: PageIds = new Map()
@@ -70,14 +80,15 @@ const pageIdOf = (name: string, pages: PageIds): string | undefined =>
 /** The title a token names a page by, or `null` when it names none or holds a chip's id. */
 export function pageTitleOf(token: FilterToken): string | null {
   const name = pageNameOf(token)
-  return name === null || CHIP_ID.test(name) ? null : name
+  return name === null || name === '' || CHIP_ID.test(name) ? null : name
 }
 
-/** The page a token names, as its title or a chip's id. */
+/** The page a token names, as its title or a chip's id; empty for the page the query is on. */
 export function pageNameOf(token: FilterToken): string | null {
   if (token.kind === 'linksTo' || token.kind === 'linkedFrom') return token.value
   if (token.kind !== 'prop' && token.kind !== 'notProp') return null
-  return token.op === undefined && !token.quoted ? pageRef(token.value) : null
+  if (token.op !== undefined || token.quoted) return null
+  return token.value === THIS_PAGE ? '' : pageRef(token.value)
 }
 
 /** `resolve_date_filter` + `meta_date_to_primitive` (Rust): a date token as search runs it on `today`. */
@@ -153,28 +164,35 @@ const PROP_OPS = {
   '^=': 'StartsWith',
 } as const satisfies Record<PropOp, PropertyPredicate['type']>
 
-/** The predicate of `token` read as a `prop:`, or `null` when it names a page no title holds. */
-function propertyPredicate(token: PropToken, pages: PageIds): PropertyPredicate | null {
-  const { value, op, quoted } = token
+/** The predicate of `token` read as a `prop:`, or `null` when nothing can match it: a page no title holds, an empty range. */
+function propertyPredicate(
+  token: PropToken,
+  today: Date,
+  pages: PageIds,
+): PropertyPredicate | null {
+  const { op, quoted } = token
+  const value = (!quoted && readToday(token.value)?.(iso(today))) || token.value
   const text: PropertyValue = { type: 'Text', value }
   if (op === '~=' || op === '^=') return { type: PROP_OPS[op], value: text }
   if (op !== undefined) return { type: PROP_OPS[op], value: readOrdered(value) ?? text }
   if (quoted) return { type: 'Eq', value: text }
   if (value === '') return { type: 'Exists' }
-  const page = pageRef(value)
+  const page = pageNameOf(token)
   if (page !== null) {
     const id = pageIdOf(page, pages)
     return id === undefined ? null : { type: 'Eq', value: { type: 'Ref', value: id } }
   }
   const range = readRange(value)
-  if (range !== null && range !== 'invalid') return { type: 'Between', ...range }
+  // `today` can pass the other end of its range, which then holds no day.
+  if (range === 'invalid') return null
+  if (range !== null) return { type: 'Between', ...range }
   return { type: 'Eq', value: readOrdered(value) ?? text }
 }
 
 type PropToken = Extract<FilterToken, { kind: 'prop' | 'notProp' }>
 
-function propertyCondition(token: PropToken, pages: PageIds): FilterExpr {
-  const predicate = propertyPredicate(token, pages)
+function propertyCondition(token: PropToken, today: Date, pages: PageIds): FilterExpr {
+  const predicate = propertyPredicate(token, today, pages)
   const leaf = (p: PropertyPredicate): FilterExpr =>
     leafOf({ type: 'HasProperty', key: token.key.trim(), predicate: p })
   if (token.kind === 'prop') return predicate === null ? NOTHING : leaf(predicate)
@@ -219,7 +237,7 @@ export function conditions(
     if (primitive) out.push(leafOf(primitive))
   }
   for (const f of filters) {
-    if (f.kind === 'prop' || f.kind === 'notProp') out.push(propertyCondition(f, pages))
+    if (f.kind === 'prop' || f.kind === 'notProp') out.push(propertyCondition(f, today, pages))
     else if (f.kind === 'related') {
       const matcher = matchers.get(f)
       if (matcher) out.push(leafOf(relatedLeaf(f.by, matcher)))
@@ -325,9 +343,8 @@ function needsLeaf(token: FilterToken): boolean {
     case 'prop':
     case 'notProp': {
       const { op, quoted, value } = token
-      return (
-        op !== undefined || quoted === true || readRange(value) !== null || pageRef(value) !== null
-      )
+      if (op !== undefined || quoted) return true
+      return readsAsTyped(value) && readOrdered(value) === null
     }
     case 'due':
     case 'scheduled': {

@@ -288,6 +288,8 @@ export const references: Record<string, string> = {
   'searchQuery.wordsInRelated': "'{{words}}' no es un filtro, y {{word}}:(…) solo admite filtros",
   'searchQuery.relatedNotInSearch':
     '{{word}}:(…) funciona en un bloque de consulta, no en el cuadro de búsqueda',
+  'searchQuery.thisPageNotInSearch':
+    'this-page funciona en un bloque de consulta, no en el cuadro de búsqueda',
   'searchQuery.unknownBlockType':
     "tipo de bloque desconocido '{{value}}': usa content, page, tag o todo",
   'searchQuery.pageExpected':

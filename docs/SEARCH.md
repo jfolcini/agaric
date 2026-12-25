@@ -180,6 +180,13 @@ Between the parentheses goes any filter, with `OR`, `NOT` and further such filte
 `NOT on-page:(tag:#client)` keeps the blocks on every other page.
 The search box takes none of these, since they would run on each key you type: the chip turns invalid and says so.
 
+### This page
+
+In a query block, `this-page` is the page the block is on: `links-to:this-page`, `linked-from:this-page` and `prop:client=this-page`, so one template with such a block serves every client's page.
+An embedded block reads it as its own page, not the page that shows the embed.
+A page titled *this-page* is named in brackets, `links-to:[[this-page]]`, and `prop:client="this-page"` is that text.
+The search box is on no page: the chip turns invalid and says so.
+
 ### Values with spaces
 
 A value that contains spaces is wrapped in `"..."`:
@@ -243,6 +250,7 @@ Quotes make it text: `prop:edition="3"`.
 On a key declared Date & time, the value is a moment in the device's time zone (`prop:start=2026-11-14T09:30`), and a day alone is that whole day.
 `<`, `<=`, `>` and `>=` need a number or a date after them, and `~=` and `^=` text; capital letters do not count for those two.
 A range takes two numbers (`prop:rating=3..5`) or two dates (`prop:finished=2026-01-01..2026-06-30`), and one value of a list property has to be in it.
+`today` is a date read on the day the query runs, alone (`prop:finished=today`, `prop:review<=today`) or as an end of a range (`prop:review=today..2026-12-31`); `prop:when="today"` is the word.
 A page name the space does not have matches nothing in the search box, and is an error in a query block.
 Task state, priority and dates have their own tokens (`state:`, `priority:`, `due:`, `scheduled:`).
 Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ.

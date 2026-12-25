@@ -35,12 +35,13 @@ import {
   conditions,
   leafOf,
   type PageIds,
+  pageNameOf,
   pageTitleOf,
   pathPatterns,
 } from '@/lib/search-query/compile-filter'
 import { prepareGlobs } from '@/lib/search-query/glob-validate'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
-import { readRange, readsAsTyped, shiftDay } from '@/lib/search-query/property-value'
+import { readRange, readsAsTyped, readToday, shiftDay } from '@/lib/search-query/property-value'
 import { quoteValueIfNeeded } from '@/lib/search-query/serialize'
 
 /** The keys only the older query text reads (`parseQueryExpression` and its resolver). */
@@ -102,8 +103,8 @@ export interface QueryTextProblem {
  * What to run, or why not: the tokens the block cannot run, none when it holds
  * nothing to run at all. `fulltext` is the text outside every filter, empty for
  * none. `textOnly` marks what the builder's form has no control for (free text,
- * `under:`, a property's range, an `edited:` date, and a relative date, which
- * the form would save as today's dates).
+ * `under:`, a property's range, an `edited:` date, and `today`, `this-page` and
+ * the like, which the form would save as what they mean now).
  */
 export type CompiledQueryText =
   | { ok: true; filter: FilterExpr; fulltext: string; textOnly: boolean }
@@ -137,8 +138,14 @@ function tokenProblem(token: FilterToken): string | null {
 function isTextOnly(token: FilterToken): boolean {
   if (token.kind === 'under') return true
   if (token.kind === 'prop' || token.kind === 'notProp') {
-    return token.op === undefined && !token.quoted && readRange(token.value) !== null
+    if (token.quoted) return false
+    return (
+      readToday(token.value) !== null ||
+      pageNameOf(token) === '' ||
+      (token.op === undefined && readRange(token.value) !== null)
+    )
   }
+  if (token.kind === 'linksTo' || token.kind === 'linkedFrom') return pageNameOf(token) === ''
   if (token.kind === 'edited') return token.value.type === 'Range'
   return (
     (token.kind === 'due' || token.kind === 'scheduled') &&
@@ -212,6 +219,13 @@ function compileNested(
   return { matchers, nestedTextOnly }
 }
 
+/** Why the page `token` names cannot be found, or `null` when it can or it names none. */
+function pageProblem(token: FilterToken, pages: PageIds): string | null {
+  if (pageNameOf(token) === '' && !pages.has('')) return t('query.text.noThisPage')
+  const title = pageTitleOf(token)
+  return title === null || pages.has(title) ? null : t('query.text.unknownPage', { name: title })
+}
+
 /** `ast`, read from `source`, or the tokens of it that cannot run. */
 function compileQuery(ast: SearchQueryAST, source: string, names: Names): CompiledQueryText {
   const { tags, today, pages } = names
@@ -224,10 +238,8 @@ function compileQuery(ast: SearchQueryAST, source: string, names: Names): Compil
   for (const token of ast.filters) {
     const message = tokenProblem(token)
     if (message !== null) problems.push({ ...at(token), message })
-    const title = pageTitleOf(token)
-    if (title !== null && !pages.has(title)) {
-      problems.push({ ...at(token), message: t('query.text.unknownPage', { name: title }) })
-    }
+    const page = pageProblem(token, pages)
+    if (page !== null) problems.push({ ...at(token), message: page })
   }
 
   if (ast.expr) {
@@ -323,10 +335,14 @@ function compileQuery(ast: SearchQueryAST, source: string, names: Names): Compil
 const everyToken = ({ filters }: SearchQueryAST): FilterToken[] =>
   filters.flatMap((f) => (f.kind === 'related' ? [f, ...everyToken(f.query)] : [f]))
 
-/** {@link compileQueryTextWithTags} over the space's tags and pages, asked for only when the text names one. */
+/**
+ * {@link compileQueryTextWithTags} over the space's tags and pages, asked for
+ * only when the text names one. `thisPage` is the page the block is on.
+ */
 export async function compileQueryText(
   expression: string,
   deps: QueryTextDeps,
+  thisPage: string | null = null,
 ): Promise<CompiledQueryText> {
   const filters = everyToken(readQueryText(expression).ast)
   const namesATag = filters.some(
@@ -339,7 +355,7 @@ export async function compileQueryText(
     namesATag ? deps.listTags() : [],
     Promise.all(titles.map(deps.findPage)),
   ])
-  const pages = new Map<string, string>()
+  const pages = new Map<string, string>(thisPage ? [['', thisPage]] : [])
   titles.forEach((title, i) => {
     const id = ids[i]
     if (id) pages.set(title, id)

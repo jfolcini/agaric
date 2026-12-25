@@ -34,6 +34,22 @@ export function readRange(raw: string): { from: Ordered; to: Ordered } | 'invali
   return inOrder && from && to ? { from, to } : 'invalid'
 }
 
+/** The word for the page a query block is on, where a filter takes a `[[page]]`. */
+export const THIS_PAGE = 'this-page'
+
+/**
+ * `raw` with the word `today` in it, alone or as an end of a range of dates, as
+ * a function of the day; `null` for text without it.
+ */
+export function readToday(raw: string): ((today: string) => string) | null {
+  const ends = raw.split('..')
+  const reads =
+    ends.length <= 2 &&
+    ends.includes('today') &&
+    ends.every((end) => end === 'today' || isIsoDate(end))
+  return reads ? (today) => ends.map((end) => (end === 'today' ? today : end)).join('..') : null
+}
+
 /** The ISO day `days` after `day`. */
 export function shiftDay(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`)
@@ -49,5 +65,11 @@ export function pageRef(raw: string): string | null {
 
 /** Whether bare `raw` is read as anything but text, so text spelled that way needs its quotes. */
 export function readsAsTyped(raw: string): boolean {
-  return readOrdered(raw) !== null || readRange(raw) !== null || pageRef(raw) !== null
+  return (
+    raw === THIS_PAGE ||
+    readToday(raw) !== null ||
+    readOrdered(raw) !== null ||
+    readRange(raw) !== null ||
+    pageRef(raw) !== null
+  )
 }

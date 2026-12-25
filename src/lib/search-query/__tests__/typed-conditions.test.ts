@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { FilterExpr } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { parse, removeFilterAt, serialize } from '@/lib/search-query'
+import { parse, parseQuery, removeFilterAt, serialize } from '@/lib/search-query'
 import { compileFilterTree, searchTree } from '@/lib/search-query/compile-filter'
 
 const PAGE = '01HZPAGE0000000000000000AA'
@@ -255,5 +255,41 @@ describe('searchTree', () => {
         { kind: 'token', index: 1 },
       ],
     })
+  })
+})
+
+describe('today and this-page', () => {
+  const day = (value: string) => ({ type: 'Date', value })
+
+  it.each([
+    ['prop:rating=today', { type: 'Eq', value: day('2026-01-15') }],
+    ['prop:rating<=today', { type: 'Lte', value: day('2026-01-15') }],
+    [
+      'prop:rating=today..2026-02-01',
+      { type: 'Between', from: day('2026-01-15'), to: day('2026-02-01') },
+    ],
+    ['prop:rating="today"', { type: 'Eq', value: { type: 'Text', value: 'today' } }],
+    ['prop:rating="this-page"', { type: 'Eq', value: { type: 'Text', value: 'this-page' } }],
+  ])('%s', (text, predicate) => {
+    expect(compiled(text)).toEqual(and(property(predicate)))
+    expect(serialize(parse(text))).toBe(text)
+  })
+
+  it('a range from today to a day gone by holds no day', () => {
+    expect(compiled('prop:rating=today..2026-01-01')).toEqual(and({ type: 'Or', children: [] }))
+  })
+
+  it.each(['links-to:this-page', 'linked-from:this-page', 'prop:client=this-page'])(
+    '%s has no page in the search box, and keeps its text in a query block',
+    (text) => {
+      expect(errorOf(text)).toBe(t('searchQuery.thisPageNotInSearch'))
+      const read = parseQuery(text)
+      expect(read.filters[0]?.kind).not.toBe('invalid')
+      expect(serialize(read)).toBe(text)
+    },
+  )
+
+  it('a page titled this-page is named in brackets', () => {
+    expect(errorOf('links-to:[[this-page]]')).toBeNull()
   })
 })

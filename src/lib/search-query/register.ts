@@ -21,7 +21,9 @@ import {
   readOrdered,
   readRange,
   readsAsTyped,
+  readToday,
   shiftDay,
+  THIS_PAGE,
 } from '@/lib/search-query/property-value'
 import { registerTokenPrefix, type ValueParser } from '@/lib/search-query/registry'
 import {
@@ -255,8 +257,8 @@ export function ensureRegistered(): void {
     ['linked-from:', 'linkedFrom'],
   ] as const) {
     registerTokenPrefix(prefix, (value, span) => {
-      const page = pageRef(value)
-      return page
+      const page = value === THIS_PAGE ? '' : pageRef(value) || null
+      return page !== null
         ? { kind, value: page, span }
         : invalid(`${prefix}${value}`, t('searchQuery.pageExpected', { prefix }), span)
     })
@@ -460,11 +462,12 @@ function propValueError(prefix: string, op: PropOp | undefined, raw: string): st
     return raw === '' ? t('searchQuery.valueRequired', { prefix }) : null
   }
   if (op !== undefined) {
-    return readOrdered(raw) === null
+    return readOrdered(raw) === null && raw !== 'today'
       ? t('searchQuery.orderedValueExpected', { op, value: raw })
       : null
   }
   // A quoted value is text, and reads as neither.
-  if (readRange(raw) === 'invalid') return t('searchQuery.rangeInvalid', { value: raw })
+  if (readToday(raw) === null && readRange(raw) === 'invalid')
+    return t('searchQuery.rangeInvalid', { value: raw })
   return pageRef(raw) === '' ? t('searchQuery.pageExpected', { prefix }) : null
 }

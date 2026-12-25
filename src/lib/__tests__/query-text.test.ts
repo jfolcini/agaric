@@ -996,7 +996,20 @@ describe('filterToQueryText: the text the builder saves', () => {
 
   it('never writes a text that reads back as another filter, or as the older text', async () => {
     const value = fc.oneof(
-      fc.constantFrom('done', 'in progress', '5', 'a*b', 'x type:y', 'tag:z', '"q"', 'a}}b', ''),
+      fc.constantFrom(
+        'done',
+        'in progress',
+        '5',
+        'today',
+        'this-page',
+        'today..2026-01-05',
+        'a*b',
+        'x type:y',
+        'tag:z',
+        '"q"',
+        'a}}b',
+        '',
+      ),
       fc.string({ maxLength: 12 }),
     )
     const key = fc.oneof(fc.constantFrom('k', 'a_b', 'my key', 'k=v'), fc.string({ maxLength: 6 }))
@@ -1139,5 +1152,49 @@ describe('filterToQueryText: the text the builder saves', () => {
     expect(writtenWithOr).toBeGreaterThan(20)
     expect(writtenWithNot).toBeGreaterThan(20)
     expect(writtenWithRelation).toBeGreaterThan(20)
+  })
+})
+
+describe('this-page', () => {
+  const names = { listTags: async () => [], findPage: async () => null }
+
+  it('is the page the block is on, wherever a filter takes a page', async () => {
+    const leaf = (primitive: unknown) => ({ type: 'Leaf', primitive })
+    await expect(
+      compileQueryText(
+        'links-to:this-page linked-from:this-page prop:client=this-page on-page:(links-to:this-page)',
+        names,
+        'PAGE_1',
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      fulltext: '',
+      // The form would save the page it is on now.
+      textOnly: true,
+      filter: {
+        type: 'And',
+        children: [
+          leaf({ type: 'LinksTo', target: 'PAGE_1' }),
+          leaf({ type: 'LinkedFrom', source: 'PAGE_1' }),
+          leaf({
+            type: 'HasProperty',
+            key: 'client',
+            predicate: { type: 'Eq', value: { type: 'Ref', value: 'PAGE_1' } },
+          }),
+          leaf({
+            type: 'Related',
+            by: { type: 'Page' },
+            matcher: { type: 'And', children: [leaf({ type: 'LinksTo', target: 'PAGE_1' })] },
+          }),
+        ],
+      },
+    })
+  })
+
+  it('is a problem at its word where there is no page', async () => {
+    await expect(compileQueryText('state:TODO links-to:this-page', names)).resolves.toEqual({
+      ok: false,
+      problems: [{ token: 'links-to:this-page', column: 12, message: t('query.text.noThisPage') }],
+    })
   })
 })

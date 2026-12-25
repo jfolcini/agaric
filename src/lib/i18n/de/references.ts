@@ -292,6 +292,8 @@ export const references: Record<string, string> = {
   'searchQuery.wordsInRelated': "'{{words}}' ist kein Filter, und {{word}}:(…) nimmt nur Filter",
   'searchQuery.relatedNotInSearch':
     '{{word}}:(…) funktioniert in einem Abfrageblock, nicht im Suchfeld',
+  'searchQuery.thisPageNotInSearch':
+    'this-page funktioniert in einem Abfrageblock, nicht im Suchfeld',
   'searchQuery.unknownBlockType':
     "unbekannter Blocktyp '{{value}}': verwende content, page, tag oder todo",
   'searchQuery.pageExpected':

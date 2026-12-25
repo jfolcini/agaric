@@ -25,6 +25,8 @@ const PAGE_SIZE = 50
 
 interface UseQueryExecutionOptions {
   expression: string
+  /** The page the query is on, `this-page` in its text. */
+  pageId?: string | null
 }
 
 interface UseQueryExecutionResult {
@@ -252,13 +254,18 @@ export async function fetchTextInlineQuery(
   expression: string,
   pageCursor?: string,
   spaceId?: string | null,
+  pageId?: string | null,
 ): Promise<QueryFetchResult> {
   if (!spaceId) return EMPTY_FETCH_RESULT
-  const compiled = await compileQueryText(expression, {
-    listTags: async () => unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
-    findPage: async (title) =>
-      unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
-  })
+  const compiled = await compileQueryText(
+    expression,
+    {
+      listTags: async () => unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
+      findPage: async (title) =>
+        unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
+    },
+    pageId,
+  )
   if (!compiled.ok) {
     const message =
       compiled.problems.length === 0
@@ -281,13 +288,14 @@ export async function resolveInlineQuery(
   expression: string,
   pageCursor?: string,
   spaceId?: string | null,
+  pageId?: string | null,
 ): Promise<QueryFetchResult> {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) {
     return await fetchRichInlineQuery(structured.filter, pageCursor, spaceId)
   }
   if (!isLegacyQueryText(expression)) {
-    return await fetchTextInlineQuery(expression, pageCursor, spaceId)
+    return await fetchTextInlineQuery(expression, pageCursor, spaceId, pageId)
   }
   const parsed = parseQueryExpression(expression)
   const resolved = await resolveLegacyQueryToFilterExpr(parsed, {
@@ -330,7 +338,7 @@ interface QueryPage {
 }
 
 export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryExecutionResult {
-  const { expression } = options
+  const { expression, pageId = null } = options
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
 
   // A tick, an edit or a peer's write elsewhere changes what the query matches
@@ -360,7 +368,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     refetch,
   } = useInfiniteQuery(
     {
-      queryKey: ['queryExecution', currentSpaceId, expression],
+      queryKey: ['queryExecution', currentSpaceId, expression, pageId],
       // Resolve the execution path:
       //   1. A structured (`v2:`) payload runs through the rich engine.
       //   2. Search-syntax text is compiled and runs there too.
@@ -378,6 +386,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
             expression,
             pageParam ?? undefined,
             currentSpaceId,
+            pageId,
           )
           const titles = await resolvePageTitles(result.items, currentSpaceId)
           return {

@@ -2,6 +2,10 @@ import type { DatePredicate } from '@/lib/bindings'
 import { getWeekStartDay } from '@/lib/preferences'
 import type { NamedDateRange } from '@/lib/search-query/types'
 
+/** `d`'s day in local time. */
+export const iso = (d: Date): string =>
+  `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 /**
  * `resolve_named_range` (`agaric-store/src/fts/metadata_filter.rs`) composed
  * with `meta_date_to_primitive`: a date bucket as the predicate search runs for
@@ -10,8 +14,6 @@ import type { NamedDateRange } from '@/lib/search-query/types'
  * as the agenda's do.
  */
 export function resolveNamedDate(name: string, today: Date): DatePredicate | null {
-  const iso = (d: Date): string =>
-    `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const shifted = (days: number): Date => {
     const d = new Date(today)
     d.setDate(d.getDate() + days)

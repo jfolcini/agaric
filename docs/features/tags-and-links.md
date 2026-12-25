@@ -246,7 +246,9 @@ A filter the search syntax cannot express (a value that holds a `"`, or two *Sta
 
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 A filter can also be on another block: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)); the *Advanced* tab has it as *On a page that…*.
-Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
+`this-page` is the page the block is on, so one [template](views.md#templates) can serve every client: `state:TODO prop:client=this-page` ([This page](../SEARCH.md#this-page)).
+Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`, `prop:review<=today`) is read when the query runs.
+The dialog opens a query with such a word as text, since its form would save the page or the day it means now.
 A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.

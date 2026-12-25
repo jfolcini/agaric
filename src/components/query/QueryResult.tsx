@@ -292,6 +292,7 @@ export function QueryResult({
   const [collapsed, setCollapsed] = useState(false)
   const [builderOpen, setBuilderOpen] = useState(false)
 
+  const pageId = usePageBlockStoreOptional((s) => s.rootParentId)
   const {
     results,
     loading,
@@ -302,7 +303,7 @@ export function QueryResult({
     resultsUpdatedAt,
     handleLoadMore,
     fetchResults,
-  } = useQueryExecution({ expression })
+  } = useQueryExecution({ expression, pageId })
 
   // A structured (`v2:`) query carries its table flag in the decoded spec; a
   // text query, older or search syntax, carries `table:true` as a word.

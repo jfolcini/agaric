@@ -41,6 +41,7 @@ export const properties: Record<string, string> = {
   // {{name}} = the tag name typed.
   'query.text.problem': '{{token}} (column {{column}}): {{message}}',
   'query.text.unknownTag': "no tag named '{{name}}' in this space",
+  'query.text.noThisPage': 'there is no page for this-page to name here',
   'query.text.unknownPage': "no page titled '{{name}}' in this space",
 
   // Translators: Query block header: number of results. The "Partial" forms are used while more

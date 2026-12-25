@@ -119,7 +119,7 @@ export type FilterToken =
   | { kind: 'created'; value: CreatedValue; raw: string; span: [number, number] }
   // `block-type:` / `not-block-type:`
   | { kind: 'blockType' | 'notBlockType'; value: string; span: [number, number] }
-  // `links-to:[[page]]` / `linked-from:[[page]]` — a page's title or its chip's id
+  // `links-to:[[page]]` / `linked-from:[[page]]` — a page's title or its chip's id, empty for `this-page`
   | { kind: 'linksTo' | 'linkedFrom'; value: string; span: [number, number] }
   // `on-page:(…)`, `prop:author:(…)` — another block passes the query between the parentheses,
   // `by` and `raw` as written; `at` is where `raw` starts

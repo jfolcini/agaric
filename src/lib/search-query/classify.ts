@@ -22,6 +22,7 @@ import {
   flagTagBesideUnder,
   isOrWord,
 } from '@/lib/search-query/classify-word'
+import { pageNameOf } from '@/lib/search-query/compile-filter'
 import { classifyOr, negatesFilters } from '@/lib/search-query/or-query'
 import { ensureRegistered } from '@/lib/search-query/register'
 import { tokenSource } from '@/lib/search-query/serialize'
@@ -37,16 +38,15 @@ import type { FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 export function parse(input: string): SearchQueryAST {
   const ast = parseQuery(input)
   // A nested query would run on every key typed in the search box.
-  const filters = ast.filters.map((f): FilterToken =>
-    f.kind === 'related'
-      ? {
-          kind: 'invalid',
-          source: tokenSource(f),
-          error: t('searchQuery.relatedNotInSearch', { word: f.by }),
-          span: f.span,
-        }
-      : f,
-  )
+  const filters = ast.filters.map((f): FilterToken => {
+    const error =
+      f.kind === 'related'
+        ? t('searchQuery.relatedNotInSearch', { word: f.by })
+        : pageNameOf(f) === ''
+          ? t('searchQuery.thisPageNotInSearch')
+          : null
+    return error === null ? f : { kind: 'invalid', source: tokenSource(f), error, span: f.span }
+  })
   return { ...ast, filters }
 }
 
