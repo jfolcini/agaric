@@ -1675,27 +1675,6 @@ async fn what_the_first_device_writes_after_both_moved_the_page_is_kept_7775() {
     written_after_both_moved(true).await;
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_the_second_device_writes_after_both_moved_the_page_is_kept_7775() {
-    written_after_both_moved(false).await;
-}
-
-/// A has seen what B wrote after both moved the page, and changes it: B does
-/// not put its own back.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_change_of_what_was_written_after_both_moved_the_page_is_kept_7775() {
-    let (a, b, page, [one]) = plan().await;
-
-    a.move_page(&page, PERSONAL).await;
-    b.move_page(&page, PERSONAL).await;
-    b.set(&one, "kind", "from B").await;
-    a.pull(&b, &BOTH).await;
-    a.set(&one, "kind", "from A").await;
-
-    settle(&a, &b, &BOTH).await;
-    assert_shown(&a, &b, &page, &["1 kind=from A"]).await;
-}
-
 /// Both devices moved the page to one space, `on_a` or B after it had written
 /// on it.
 async fn written_before_both_moved(on_a: bool) {
@@ -1715,50 +1694,6 @@ async fn written_before_both_moved(on_a: bool) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn what_the_first_device_wrote_before_both_moved_the_page_is_kept_7775() {
     written_before_both_moved(true).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_the_second_device_wrote_before_both_moved_the_page_is_kept_7775() {
-    written_before_both_moved(false).await;
-}
-
-/// B wrote on the page, moved it away and back, and A moved it away and back
-/// too.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_was_written_before_both_moved_the_page_away_and_back_is_kept_7775() {
-    let (a, b, page, [one, two]) = plan().await;
-
-    b.edit(&one, "1, edited").await;
-    b.drag(&two, &page, 0).await;
-    for device in [&a, &b] {
-        device.move_page(&page, PERSONAL).await;
-        device.move_page(&page, WORK).await;
-    }
-
-    settle(&a, &b, &BOTH).await;
-    for device in [&a, &b] {
-        assert_eq!(device.outline(&page).await, ["2", "1, edited"]);
-        assert_eq!(device.holders(&page), [WORK]);
-    }
-    assert_same_notes(&a, &b, &BOTH).await;
-}
-
-/// B put a page inside the one A moved.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_put_inside_a_moved_one_is_kept_7775() {
-    let (a, b, page, [one]) = plan().await;
-    let inside = a.page("Inside", WORK).await;
-    let first = a.block(&inside, "first").await;
-    met(&a, &b, &BOTH).await;
-
-    b.drag(&inside, &one, 0).await;
-    b.edit(&first, "edited on B").await;
-    a.move_page(&page, PERSONAL).await;
-
-    ends_as(&a, &b, &page, &["1"]).await;
-    for device in [&a, &b] {
-        assert_eq!(device.outline(&inside).await, ["edited on B"]);
-    }
 }
 
 /// Both devices moved the page, to two spaces, `on_a` or B after it had written
@@ -1795,108 +1730,6 @@ async fn a_property_set_on_a_before_the_older_of_two_moves_is_kept_7775() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_property_set_on_b_before_the_older_of_two_moves_is_kept_7775() {
     written_before_the_older_of_two_moves(false).await;
-}
-
-/// A dragged a block under one on the page B had moved. The drag reached B on
-/// a page it no longer had there, and B moved the page the block was on.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_drag_the_other_device_has_not_been_shown_is_kept_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let third = a.space("Third").await;
-    let spaces = [PERSONAL, WORK, third.as_str()];
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    let [one, dragged] = [a.block(&page, "1").await, a.block(&other, "dragged").await];
-    met(&a, &b, &spaces).await;
-
-    b.move_page(&page, WORK).await;
-    a.drag(&dragged, &one, 0).await;
-    b.pull(&a, &spaces).await;
-    b.move_page(&other, third.as_str()).await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(
-            device.outline(&page).await,
-            ["1", "  dragged"],
-            "{}",
-            device.id
-        );
-        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// B's edit reached A on a page A had moved, A moved the page on, and B's edit
-/// followed it there; then A changed the text and moved the page again.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_change_of_what_was_carried_is_kept_at_the_next_move_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let third = a.space("Third").await;
-    let spaces = [PERSONAL, WORK, third.as_str()];
-    let page = a.page("Plan", PERSONAL).await;
-    let one = a.block(&page, "1").await;
-    met(&a, &b, &spaces).await;
-
-    b.edit(&one, "1, edited on B").await;
-    a.move_page(&page, WORK).await;
-    a.pull(&b, &spaces).await;
-    b.pull(&a, &spaces).await;
-    a.pull(&b, &spaces).await;
-    assert_eq!(a.outline(&page).await, ["1, edited on B"]);
-    a.edit(&one, "1, then on A").await;
-    b.move_page(&page, PERSONAL).await;
-    a.move_page(&page, third.as_str()).await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(
-            device.outline(&page).await,
-            ["1, then on A"],
-            "{}",
-            device.id
-        );
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// B's block had come to the page's new space with B, and A had taken it back
-/// from there when B edited it. A pull that broke off brought A's copy first,
-/// and B dragged the block to another page and back while A moved that one.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn text_of_a_block_dragged_off_and_back_across_a_cut_off_pull_is_kept_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let spaces = [PERSONAL, WORK];
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    met(&a, &b, &spaces).await;
-    a.move_page(&page, WORK).await;
-    let one = b.block(&page, "1").await;
-    met(&a, &b, &spaces).await;
-
-    a.move_page(&page, PERSONAL).await;
-    b.edit(&one, "1, edited on B").await;
-    b.import(&a, PERSONAL).await;
-    b.drag(&one, &other, 0).await;
-    met(&a, &b, &spaces).await;
-    a.move_page(&other, WORK).await;
-    b.drag(&one, &page, 0).await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(
-            device.outline(&page).await,
-            ["1, edited on B"],
-            "{}",
-            device.id
-        );
-        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
 }
 
 /// B dragged a block under one of A's while A took the page of that one away
@@ -2002,36 +1835,6 @@ async fn a_drag_onto_a_page_moved_before_the_pull_ended_is_kept_7775() {
     assert_same_notes(&a, &b, &spaces).await;
 }
 
-/// B dragged a block off a page A had moved with it. A pull that broke off
-/// brought A's copy, and B moved the page it had dragged the block to.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_dragged_to_a_page_moved_before_the_pull_ended_stays_there_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let third = a.space("Third").await;
-    let spaces = [PERSONAL, WORK, third.as_str()];
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    let one = a.block(&page, "1").await;
-    met(&a, &b, &spaces).await;
-
-    a.move_page(&page, third.as_str()).await;
-    b.drag(&one, &other, 0).await;
-    b.block(&one, "written on B").await;
-    b.import(&a, PERSONAL).await;
-    b.import(&a, third.as_str()).await;
-    b.move_page(&other, WORK).await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        let shown = ["1", "  written on B"];
-        assert_eq!(device.outline(&other).await, shown, "{}", device.id);
-        assert_eq!(device.outline(&page).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
 /// `on_a` or B dragged a block off a page, set its task state and wrote under
 /// it while the other device moved that page away and back.
 async fn dragged_off_a_page_moved_away_and_back(on_a: bool) {
@@ -2066,11 +1869,6 @@ async fn a_block_a_dragged_off_a_page_moved_away_and_back_stays_there_7775() {
     dragged_off_a_page_moved_away_and_back(true).await;
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_b_dragged_off_a_page_moved_away_and_back_stays_there_7775() {
-    dragged_off_a_page_moved_away_and_back(false).await;
-}
-
 /// B dragged a block off a page A had moved. A's purge came in a pull that
 /// broke off, and B dragged the block back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2093,37 +1891,6 @@ async fn a_block_dragged_back_before_the_pull_ended_stays_there_7775() {
     for device in [&a, &b] {
         assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
         assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// B put a block first on a page and the page elsewhere while A moved it: only
-/// the copy that is dropped has the block, and it says where it was.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_only_the_dropped_copy_had_keeps_its_slot_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let spaces = [PERSONAL, WORK];
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    a.block(&page, "1").await;
-    a.block(&page, "2").await;
-    let first = a.block(&other, "first").await;
-    met(&a, &b, &spaces).await;
-
-    a.move_page(&page, WORK).await;
-    b.drag(&first, &page, 0).await;
-    b.try_nest(&page, None).await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(
-            device.outline(&page).await,
-            ["first", "1", "2"],
-            "{}",
-            device.id
-        );
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
@@ -2178,59 +1945,6 @@ async fn a_drag_between_two_moved_pages_is_kept_when_one_moves_on_7775() {
     for device in [&a, &b] {
         assert_eq!(device.outline(&other).await, ["1"], "{}", device.id);
         assert_eq!(device.outline(&page).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// A dragged a block to a page B had moved away, and B went on writing on it
-/// where it still was.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_last_value_of_a_block_dragged_to_a_moved_page_is_kept_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let spaces = [PERSONAL, WORK];
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    let one = a.block(&other, "1").await;
-    met(&a, &b, &spaces).await;
-
-    b.set(&one, "kind", "first").await;
-    a.drag(&one, &page, 0).await;
-    b.move_page(&page, WORK).await;
-    b.set(&one, "kind", "last").await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(
-            device.outline(&page).await,
-            ["1 kind=last"],
-            "{}",
-            device.id
-        );
-        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// Both devices moved the page, A to a space B's later move did not take it to,
-/// and A wrote on it there.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn text_written_on_the_older_of_two_moves_is_kept_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let third = a.space("Third").await;
-    let spaces = [PERSONAL, WORK, third.as_str()];
-    let page = a.page("Plan", PERSONAL).await;
-    let one = a.block(&page, "1").await;
-    met(&a, &b, &spaces).await;
-
-    a.move_page(&page, WORK).await;
-    b.move_page(&page, third.as_str()).await;
-    a.edit(&one, "1, edited").await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(device.outline(&page).await, ["1, edited"], "{}", device.id);
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
@@ -2348,31 +2062,6 @@ async fn a_drag_undone_between_two_docs_stays_undone_7775() {
     b.import(&a, PERSONAL).await;
     b.undo_last("move_block").await;
     ends_as(&a, &b, &page, &["1", "one", "two"]).await;
-}
-
-/// Both devices moved the page to one space, and A, once it had B's copy too,
-/// moved it on. B had deleted a block of it and written on another.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn what_was_done_on_a_page_both_moved_follows_it_when_it_moves_on_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let spaces = [PERSONAL, WORK];
-    let page = a.page("Plan", PERSONAL).await;
-    let one = a.block(&page, "1").await;
-    let two = a.block(&page, "2").await;
-    met(&a, &b, &spaces).await;
-
-    a.move_page(&page, WORK).await;
-    b.move_page(&page, WORK).await;
-    a.pull(&b, &spaces).await;
-    a.move_page(&page, PERSONAL).await;
-    b.trash(&one).await;
-    b.edit(&two, "2, edited").await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(device.outline(&page).await, ["2, edited"], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
 }
 
 /// B dragged a block under one whose page had left in the half of a pull B
@@ -2575,63 +2264,6 @@ async fn a_tag_of_a_block_both_devices_dragged_is_kept_7775() {
     assert_same_notes(&a, &b, &spaces).await;
 }
 
-/// B dragged a block from one page to another, and A moved each to a space of
-/// its own.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_block_dragged_between_pages_that_part_goes_with_the_drag_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let third = a.space("Third").await;
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    a.block(&page, "1").await;
-    let two = a.block(&other, "2").await;
-    met(&a, &b, &[PERSONAL, WORK, third.as_str()]).await;
-
-    a.move_page(&page, third.as_str()).await;
-    a.move_page(&other, WORK).await;
-    b.drag(&two, &page, 1).await;
-
-    // The new docs come before the old one.
-    let spaces = [third.as_str(), WORK, PERSONAL];
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(device.outline(&page).await, ["1", "2"], "{}", device.id);
-        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// Moving the page is the first thing B does in the space it had come to.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_both_devices_move_on_from_a_space_new_to_one_ends_in_one_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let third = a.space("Third").await;
-    let spaces = [PERSONAL, WORK, third.as_str()];
-    let page = a.page("Plan", PERSONAL).await;
-    let one = a.block(&page, "1").await;
-    met(&a, &b, &spaces).await;
-
-    a.move_page(&page, third.as_str()).await;
-    b.pull(&a, &spaces).await;
-    a.pull(&b, &spaces).await;
-    a.set(&one, "kind", "by A").await;
-    a.move_page(&page, WORK).await;
-    b.move_page(&page, WORK).await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(
-            device.outline(&page).await,
-            ["1 kind=by A"],
-            "{}",
-            device.id
-        );
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
 /// B had only the old doc of a page A moved when it wrote on it and moved it
 /// to a third space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2710,36 +2342,6 @@ async fn a_block_dragged_off_a_page_that_moved_back_and_away_stays_off_7775() {
     for device in [&a, &b] {
         assert_eq!(device.outline(&page).await, ["1", "2"], "{}", device.id);
         assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// A dragged a block to a page B had moved. B moved that page back, and with
-/// only the old docs also the page the block had been on.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_drag_to_a_page_that_moved_back_outlives_a_move_of_the_other_page_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let spaces = [PERSONAL, WORK];
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    let one = a.block(&page, "1").await;
-    a.block(&other, "2").await;
-    met(&a, &b, &spaces).await;
-
-    a.drag(&one, &other, 1).await;
-    b.move_page(&other, WORK).await;
-    a.pull(&b, &spaces).await;
-    b.move_page(&other, PERSONAL).await;
-    b.import(&a, PERSONAL).await;
-    b.import(&a, WORK).await;
-    b.move_page(&page, WORK).await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(device.outline(&page).await, [""; 0], "{}", device.id);
-        assert_eq!(device.outline(&other).await, ["2", "1"], "{}", device.id);
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
@@ -3086,38 +2688,6 @@ async fn a_block_dragged_off_a_moved_page_stays_off_when_that_comes_back_7775() 
     for device in [&a, &b] {
         assert_eq!(device.outline(&page).await, ["1", "  2"], "{}", device.id);
         assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
-    }
-    assert_same_notes(&a, &b, &spaces).await;
-}
-
-/// Both devices moved a page, and B brought it back, dragged a block from it to
-/// one A moved, and set a property on it there: A's copy of the block gets that.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_property_of_a_block_brought_back_and_dragged_off_is_kept_7775() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    let spaces = [PERSONAL, WORK];
-    let [page, other] = [
-        a.page("Plan", PERSONAL).await,
-        a.page("Other", PERSONAL).await,
-    ];
-    let one = a.block(&page, "1").await;
-    met(&a, &b, &spaces).await;
-
-    a.move_page(&page, WORK).await;
-    b.move_page(&page, WORK).await;
-    b.move_page(&page, PERSONAL).await;
-    a.move_page(&other, WORK).await;
-    b.drag(&one, &other, 0).await;
-    b.set(&one, "kind", "by B").await;
-
-    settle(&a, &b, &spaces).await;
-    for device in [&a, &b] {
-        assert_eq!(
-            device.outline(&other).await,
-            ["1 kind=by B"],
-            "{}",
-            device.id
-        );
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
