@@ -6759,15 +6759,17 @@ mod tests {
         }
     }
 
-    /// An import writes a new entry's row from the engine, renames the row an
-    /// entry already has while keeping this device's path and hash, and
-    /// deletes the row of a tombstone.
+    /// An import writes a new entry's row from the engine, gives the row an
+    /// entry already has its name and time while keeping this device's path
+    /// and hash, and deletes the row of a tombstone.
     #[tokio::test]
     async fn attachments_reproject_from_the_engine_and_keep_this_devices_path() {
         const NEW: &str = "01HZ0000000000000000000AT1";
         const HELD: &str = "01HZ0000000000000000000AT2";
         const DELETED: &str = "01HZ0000000000000000000AT3";
         const UNSAFE: &str = "01HZ0000000000000000000AT4";
+        // Deleted on the other device and put back by an undo: a new time.
+        const PUT_BACK: &str = "01HZ0000000000000000000AT5";
         let (pool, _dir) = fresh_pool().await;
         sqlx::query(
             "INSERT INTO blocks (id, block_type, content, parent_id, position) \
@@ -6777,7 +6779,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        for id in [HELD, DELETED] {
+        for id in [HELD, DELETED, PUT_BACK] {
             sqlx::query(
                 "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, \
                  fs_path, created_at, content_hash) \
@@ -6794,6 +6796,7 @@ mod tests {
             engine_attachment(HELD, "renamed.txt", "attachments/PEERHELD", None),
             engine_attachment(DELETED, "old.png", "attachments/LOCAL", Some(5)),
             engine_attachment(UNSAFE, "../up.txt", "../../etc/passwd", None),
+            engine_attachment(PUT_BACK, "old.png", "attachments/PEERHELD", None),
         ];
 
         let mut conn = pool.acquire().await.unwrap();
@@ -6838,7 +6841,7 @@ mod tests {
                     "renamed.txt",
                     3,
                     "attachments/LOCAL",
-                    9,
+                    42,
                     "LOCALHASH"
                 ),
                 row(
@@ -6849,6 +6852,15 @@ mod tests {
                     &format!("attachments/{UNSAFE}"),
                     42,
                     "PEERHASH"
+                ),
+                row(
+                    PUT_BACK,
+                    "image/png",
+                    "old.png",
+                    3,
+                    "attachments/LOCAL",
+                    42,
+                    "LOCALHASH"
                 ),
             ],
             "a new row is the engine's, a held row keeps this device's path, hash and the \
