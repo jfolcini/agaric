@@ -604,7 +604,39 @@ export function assertValidSetPropertyValue(
       message: `repeat rule '${valueText}' is not valid`,
     })
   }
+  if (key === 'tag_defaults') assertTagDefaults(valueText)
   assertSelectOption(spaceId, key, valueText)
+}
+
+/** `validate_tag_defaults` (`block_ops.rs`): the JSON object of a text per user key. */
+function assertTagDefaults(text: string): void {
+  let defaults: unknown = null
+  try {
+    defaults = JSON.parse(text)
+  } catch {
+    // Refused below, as text that is no object is.
+  }
+  const fits =
+    typeof defaults === 'object' &&
+    defaults !== null &&
+    !Array.isArray(defaults) &&
+    Object.entries(defaults).every(
+      ([key, value]) => isUserPropertyKey(key) && typeof value === 'string' && value !== '',
+    )
+  if (!fits) {
+    throw validationRejection(
+      "Property 'tag_defaults' holds the JSON object of a default text for each property key a user can set.",
+    )
+  }
+}
+
+/** `is_user_property_key` (`block_ops.rs`). */
+function isUserPropertyKey(key: string): boolean {
+  return (
+    /^[A-Za-z0-9_-]{1,64}$/.test(key) &&
+    !isInternalPropertyKey(key) &&
+    !BUILTIN_PROPERTY_DEFS.some((d) => d.key === key)
+  )
 }
 
 /**
@@ -681,12 +713,7 @@ export function assertValidListValue(
 /** `validate_tag_properties` (`block_ops.rs`): each item a key a user can set. */
 function assertTagPropertiesList(list: readonly unknown[]): void {
   for (const item of list) {
-    const fits =
-      typeof item === 'string' &&
-      /^[A-Za-z0-9_-]{1,64}$/.test(item) &&
-      !isInternalPropertyKey(item) &&
-      !BUILTIN_PROPERTY_DEFS.some((d) => d.key === item)
-    if (!fits) {
+    if (typeof item !== 'string' || !isUserPropertyKey(item)) {
       throw validationRejection(
         `Property 'tag_properties' lists property keys a user can set, got the item ${JSON.stringify(item)}.`,
       )
@@ -748,7 +775,7 @@ export function refInclusiveTags(blockId: string): Set<string> {
 }
 
 /** `TAG_REF_RE` — `#[ULID]` (`src-tauri/agaric-store/src/cache/mod.rs`). */
-const TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
+export const TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
 
 /**
  * `validate_content_refs_in_space`: refuse a write of `content` into a
