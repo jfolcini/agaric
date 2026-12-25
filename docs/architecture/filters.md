@@ -277,7 +277,8 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
 6. **Sort + keyset** — `SortSource::Column { name: SortColumn }` maps each key
    to a *literal* column (the `SortColumn` enum is closed, so a sort key
    can never be a user string spliced into SQL); `Title` is the title of the
-   page the block is on, `Content` the block's own text.
+   page the block is on, then `b.page_id`, so pages whose titles sort the same
+   keep their blocks apart; `Content` is the block's own text.
    `SortSource::Property { key }`
    binds its key and joins that property's one row (and the page a `ref`
    names), in the order of its type: numbers by size (a checkbox is 0 or 1),
