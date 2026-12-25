@@ -13,7 +13,7 @@ use super::MaterializeTask;
 use agaric_core::error::AppError;
 use agaric_store::cache;
 use agaric_store::fts;
-use agaric_store::op::{DeleteBlockPayload, OpType};
+use agaric_store::op::OpType;
 use agaric_store::op_log::OpRecord;
 use agaric_store::tag_inheritance;
 use sqlx::SqlitePool;
@@ -22,7 +22,6 @@ use std::sync::Arc;
 
 mod apply;
 mod attachments;
-pub(crate) mod descendant_fanout_dropped;
 mod loro_apply;
 mod sql_only;
 mod task_handlers;
@@ -51,20 +50,13 @@ pub use attachments::DELETED_ATTACHMENT_RETENTION_MS;
 pub use attachments::{GC_RACE_RENDEZVOUS, age_past_reap_window};
 // Process-global counter accessors, renamed because both submodules name their
 // getter `count()`; `materializer/mod.rs` surfaces them to the OTel pipeline.
-pub use descendant_fanout_dropped::count as descendant_fanout_dropped_count;
 pub use sql_only_fallback::count as sql_only_fallback_count;
-// Cohort collectors and the descendant fan-out: the LOCAL delete / restore /
-// purge command paths capture each root's subtree cohort and space BEFORE the
-// SQL soft-delete (afterwards `resolve_block_space` returns None and the engine
-// would miss the cascade), then drive the cohort onto the engine
-// before they commit. These paths never move the apply cursor.
+// What the LOCAL delete / restore / purge command paths owe the link and search
+// rows of every block they touched. These paths never move the apply cursor.
 pub use apply::{
-    collect_delete_cohort, collect_restore_cohort, dispatch_delete_descendants, dispatch_restored,
     reindex_purge_referrers_fts, reindex_restored_cohort_fts, reindex_restored_cohort_links,
     remove_deleted_cohort_fts, seed_restored_cohort_repairs_tx,
 };
-// The kernel runs an applied op's cohort fan-out in the op's transaction.
-pub(crate) use apply::dispatch_cohorts;
 // The single apply-projection entry point: LOCAL command sites call it with
 // `advance_cursor = false`, so LOCAL and REMOTE share one projection function.
 pub use apply::apply_op_projected;

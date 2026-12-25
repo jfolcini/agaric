@@ -696,10 +696,10 @@ async fn a_property_set_again_after_the_move_arrived_is_kept_7775() {
 }
 
 /// One block of several that went to the Trash with the one above them is
-/// restored, which brings that one back and leaves the others: on the device
-/// that did it, and wherever the page went meanwhile.
+/// restored, which takes that delete back: on the device that did it, and
+/// wherever the page went meanwhile.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_restore_of_one_block_leaves_its_neighbour_in_the_trash_7775() {
+async fn a_restore_of_one_block_brings_back_what_went_with_it_7775() {
     let (a, b, page, [one, two]) = plan().await;
     let three = a.block(&page, "3").await;
     for under in [&two, &three] {
@@ -712,10 +712,35 @@ async fn a_restore_of_one_block_leaves_its_neighbour_in_the_trash_7775() {
     a.move_page(&page, PERSONAL).await;
     b.restore(&two, at).await;
 
-    ends_as(&a, &b, &page, &["1", "  2"]).await;
-    let left = std::collections::BTreeMap::from([("3".to_owned(), at)]);
-    assert_eq!(a.trash_times().await, left);
-    assert_eq!(b.trash_times().await, left);
+    ends_as(&a, &b, &page, &["1", "  3", "  2"]).await;
+    for device in [&a, &b] {
+        assert_eq!(device.trash_times().await.len(), 0, "{}", device.id);
+    }
+}
+
+/// A tagged a block and put one under it that B never saw. B deletes the block:
+/// what A put there goes with it, and inherits nothing any more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_another_device_s_delete_takes_along_inherits_no_tag_7901() {
+    let (a, b, _page, [one]) = plan().await;
+    let tag = a.tag_block("red", WORK).await;
+    met(&a, &b).await;
+    a.add_tag(&one, &tag).await;
+    a.block(&one, "2").await;
+    let inherited = async || -> i64 {
+        a.mat.flush_background().await.unwrap();
+        sqlx::query_scalar("SELECT COUNT(*) FROM block_tag_inherited")
+            .fetch_one(&a.pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(inherited().await, 1, "2 inherits from 1");
+
+    b.trash(&one).await;
+    a.pull(&b).await;
+
+    assert_eq!(a.trash_times().await.len(), 2);
+    assert_eq!(inherited().await, 0);
 }
 
 /// Both moved the page. Between two docs B sees what A added to its copy, and

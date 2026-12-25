@@ -989,7 +989,8 @@ pub(super) async fn restart(dev: &mut Device, save: bool) {
         .await
         .unwrap();
     crate::repair::repair_unreachable_content_at_boot(&dev.pool, &dev.pool, dev.id, &mat).await;
-    mat.flush_background().await.unwrap();
+    // What the inbox brought owes, a moment after the start.
+    mat.flush_inbound_rebuilds().await.unwrap();
     // The sweeper's first tick, which runs the rebuilds a kill left owed.
     crate::materializer::retry_queue::sweep_once(&dev.pool, &dev.pool, &mat)
         .await

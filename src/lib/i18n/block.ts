@@ -297,8 +297,6 @@ export const block: Record<string, string> = {
   'status.backgroundDispatchedInfo': 'Total background cache tasks completed since app start.',
   'status.sqlOnlyFallbackInfo':
     'Changes saved to the database but not to the sync engine since app start, so they do not reach your other devices. Should stay at zero; if not, run the integrity check.',
-  'status.fanoutDroppedInfo':
-    'Deletes or restores of nested blocks the sync engine did not follow since app start. Should stay at zero; if not, run the integrity check.',
   'status.peerCountInfo': 'Number of paired devices',
   'status.lastSyncedInfo': 'Time since last successful sync',
 
@@ -323,7 +321,6 @@ export const block: Record<string, string> = {
   'status.opsDispatchedLabel': 'Ops processed',
   'status.backgroundDispatchedLabel': 'Background dispatched',
   'status.sqlOnlyFallbackLabel': 'Writes the sync engine missed',
-  'status.fanoutDroppedLabel': 'Cascades the sync engine missed',
 
   // Translators: Settings › App health, StatusPanel: shown when the app's health could not be read.
   'status.loadFailed': 'Failed to load status',
@@ -340,16 +337,6 @@ export const block: Record<string, string> = {
     '{{count}} background cache rebuilds pending — search, agenda, and counts may be briefly stale.',
   'status.bgStaleHint':
     'Note content is never affected. Results reconcile automatically within an hour; restart the app to retry sooner.',
-
-  // Translators: Settings › App health, StatusPanel: warning about spaces (separate notebooks)
-  // whose changes do not reach other devices; {{spaces}} = space names separated by commas,
-  // {{count}} = how many. In the hint, "Help" names another part of the app: keep it
-  // matching that label.
-  // A space whose changes are held back from other devices.
-  'status.exportRefusedMessage':
-    'Your changes are not reaching your other devices: this device’s sync data and its database disagree about a deleted block.',
-  'status.exportRefusedHint':
-    'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric. If it is still here after that, report a bug from Help.',
 
   // Translators: Settings › App health, StatusPanel, Sync status card: title, the state values
   // (short), the state's screen-reader label ({{state}} = one of those values), and counter labels.

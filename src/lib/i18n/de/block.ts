@@ -177,8 +177,6 @@ export const block: Record<string, string> = {
     'Insgesamt abgeschlossene Cache-Hintergrundaufgaben seit dem App-Start.',
   'status.sqlOnlyFallbackInfo':
     'Änderungen seit dem App-Start, die in der Datenbank, aber nicht in der Sync-Engine gespeichert wurden und deshalb deine anderen Geräte nicht erreichen. Sollte bei null bleiben; falls nicht, führe die Integritätsprüfung aus.',
-  'status.fanoutDroppedInfo':
-    'Löschungen oder Wiederherstellungen verschachtelter Blöcke seit dem App-Start, denen die Sync-Engine nicht gefolgt ist. Sollte bei null bleiben; falls nicht, führe die Integritätsprüfung aus.',
   'status.peerCountInfo': 'Anzahl gekoppelter Geräte',
   'status.lastSyncedInfo': 'Zeit seit der letzten erfolgreichen Synchronisierung',
   'status.importedMessage': '{{totalBlocks}} Blöcke aus {{fileCount}} Datei(en) importiert',
@@ -197,7 +195,6 @@ export const block: Record<string, string> = {
   'status.opsDispatchedLabel': 'Verarbeitete Operationen',
   'status.backgroundDispatchedLabel': 'Im Hintergrund verarbeitet',
   'status.sqlOnlyFallbackLabel': 'Von der Sync-Engine verpasste Schreibvorgänge',
-  'status.fanoutDroppedLabel': 'Von der Sync-Engine verpasste Kaskaden',
   'status.loadFailed': 'Status konnte nicht geladen werden',
   'status.foregroundErrorsMessage_one': '{{count}} Fehler im Vordergrund',
   'status.foregroundErrorsMessage_other': '{{count}} Fehler im Vordergrund',
@@ -211,10 +208,6 @@ export const block: Record<string, string> = {
     '{{count}} Cache-Neuaufbauten im Hintergrund ausstehend — Suche, Agenda und Zähler können kurzzeitig veraltet sein.',
   'status.bgStaleHint':
     'Der Inhalt deiner Notizen ist nie betroffen. Die Ergebnisse gleichen sich innerhalb einer Stunde automatisch ab; starte die App neu, um es früher erneut zu versuchen.',
-  'status.exportRefusedMessage':
-    'Deine Änderungen erreichen deine anderen Geräte nicht: Die Sync-Daten und die Datenbank dieses Geräts sind sich über einen gelöschten Block uneinig.',
-  'status.exportRefusedHint':
-    'Agaric behebt das bei der nächsten Synchronisierung, sofern möglich. Bleibt diese Meldung bestehen, starte Agaric neu. Ist sie danach immer noch da, melde einen Fehler über die Hilfe.',
   'status.syncStatusTitle': 'Sync-Status',
   'status.syncIdle': 'Bereit',
   'status.syncSyncing': 'Wird synchronisiert...',

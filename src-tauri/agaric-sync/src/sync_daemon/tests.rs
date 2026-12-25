@@ -2412,10 +2412,9 @@ async fn restored_device_and_its_peers_snapshot() -> (SqlitePool, TempDir, Mater
             .expect("create");
     }
     let held_by_peer =
-        loro_sync::prepare_outgoing_for_pool(&peer_pool, &peer_registry, &space, "LOCAL_DEV", None)
+        loro_sync::prepare_outgoing(&peer_pool, &peer_registry, &space, "LOCAL_DEV", None)
             .await
-            .expect("prepare")
-            .expect("a consistent space exports");
+            .expect("prepare");
 
     let (pool, dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
@@ -2761,10 +2760,9 @@ async fn a_snapshot_from_a_peer_that_forked_its_own_history_is_coded_7065() {
             .expect("create");
     }
     let made_before_restore =
-        loro_sync::prepare_outgoing_for_pool(&scratch_pool, &before_restore, &space, PEER, None)
+        loro_sync::prepare_outgoing(&scratch_pool, &before_restore, &space, PEER, None)
             .await
-            .expect("prepare")
-            .expect("a consistent space exports");
+            .expect("prepare");
     let (pool, _dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
     let pulled = loro_sync::apply_remote(
@@ -7453,73 +7451,50 @@ async fn an_edit_costs_one_pull_back_and_a_converged_pair_none_6551() {
 }
 
 /// A gap a pull cannot close prompts one pull-back, not one per
-/// session. A holds a block its export gate refuses to send (live in the
-/// engine, deleted in SQL, with a quarantined inbound change that keeps the
-/// export's repair off the space), so B stays behind however often it
-/// pulls; B asks again only once A's advertisement has moved.
+/// session. B is put back to what it held before each pull, so it stays behind
+/// however often it pulls; it asks again only once A's advertisement has moved.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_gap_no_pull_can_close_is_pulled_for_once_6551() {
-    const WITHHELD: &str = "01HZ6551WITHHELDXXXXXXXXXX";
     let space = agaric_engine::loro::doc_key::DocKey::vault();
     let (a, b) = converged_pair_6551().await;
-
-    let withhold_a_block = async |block: &str| {
+    let behind = {
+        let mut guard = b.state.registry.for_doc(&space, &b.id).unwrap();
+        guard.engine_mut().export_snapshot().unwrap()
+    };
+    // A snapshot stamps the doc: A takes the stamp, so it lacks nothing of B's.
+    pull_counting_pull_backs_6551(&a, &b).await;
+    let put_b_back = || {
+        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id(&b.id).unwrap();
+        engine.import(&behind).unwrap();
+        b.state.registry.install_engine(space.clone(), engine);
+    };
+    let write_on_a = |block: &str| {
         a.state
             .registry
             .for_doc(&space, &a.id)
             .unwrap()
             .engine_mut()
-            .apply_create_block(block, "content", "withheld", None, 9)
+            .apply_create_block(block, "content", "out of reach", None, 9)
             .unwrap();
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-             VALUES (?, 'content', 'withheld', NULL, 9, ?)",
-        )
-        .bind(block)
-        .bind(agaric_store::db::now_ms())
-        .execute(&a.pool)
-        .await
-        .unwrap();
     };
-    // A change the engine already holds: the kind that keeps the repair off.
-    let held: Vec<(String, i32)> =
-        loro::VersionVector::decode(&a.state.registry.loro_vv(&space).unwrap())
-            .unwrap()
-            .iter()
-            .map(|(peer, counter)| (peer.to_string(), *counter))
-            .collect();
-    sqlx::query(
-        "INSERT INTO loro_sync_quarantine (inbox_id, space_id, bytes, declared_end_vv, \
-         last_reason, unresolved_boots, first_seen_at_ms, quarantined_at_ms) \
-         VALUES (1, ?, x'00', ?, 'projection failed', 5, 0, 0)",
-    )
-    .bind(space.as_str())
-    .bind(serde_json::to_string(&held).unwrap())
-    .execute(&a.pool)
-    .await
-    .unwrap();
-    withhold_a_block(WITHHELD).await;
 
+    write_on_a("01HZ6551WITHHELDXXXXXXXXXX");
     assert_eq!(
         pull_counting_pull_backs_6551(&a, &b).await,
         1,
         "first shown"
     );
-    assert_eq!(pull_counting_pull_backs_6551(&b, &a).await, 0);
-    assert!(
-        !holds_block_6551(&b, WITHHELD).await,
-        "precondition: the pull-back could not close the gap"
-    );
     for _resync in 0..3 {
+        assert_eq!(pull_counting_pull_backs_6551(&b, &a).await, 0);
+        put_b_back();
         assert_eq!(
             pull_counting_pull_backs_6551(&a, &b).await,
             0,
             "the same advertisement, already pulled for"
         );
-        assert_eq!(pull_counting_pull_backs_6551(&b, &a).await, 0);
     }
 
-    withhold_a_block("01HZ6551WITHHELD2XXXXXXXXX").await;
+    write_on_a("01HZ6551WITHHELD2XXXXXXXXX");
     assert_eq!(
         pull_counting_pull_backs_6551(&a, &b).await,
         1,
@@ -9365,8 +9340,7 @@ async fn issue610_empty_registry_initiator_records_via_synccomplete() {
 /// `SyncComplete`-receive arm that carries every other completion's
 /// bookkeeping, so without its own write it would record nothing whatsoever: no
 /// `streamed_at`, no `synced_at`, no `loro_vv_bytes`. A device whose sessions all
-/// take this branch — a fresh install, or one whose spaces the freshness gate
-/// keeps refusing — would complete session after session while its `peer_refs`
+/// take this branch, as a fresh install's do, would complete session after session while its `peer_refs`
 /// row stayed as blank as a peer it had never met.
 ///
 /// Which column it writes is the substance, not a detail:

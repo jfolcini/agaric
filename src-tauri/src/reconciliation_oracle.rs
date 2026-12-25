@@ -1883,7 +1883,7 @@ fn read_engine_space(bytes: &[u8]) -> Result<EngineSpace, AppError> {
                 parent_id: core.parent_id,
                 position: core.position,
                 promoted,
-                live: engine.read_deleted_at(block_id)?.is_none(),
+                live: engine.deleted_at_ms(block_id)?.is_none(),
                 tags: engine.read_tags(block_id)?,
                 aliases: engine.read_page_aliases(block_id)?,
                 properties,
@@ -1964,16 +1964,15 @@ const ENGINE_COLUMN_OWNER: &str = "the per-op projections in agaric-engine's lor
      window): SQL shows one value while the next sync merge and an engine-first recovery act \
      on the engine's";
 
-const ENGINE_LIVENESS_SQL_LIVE_OWNER: &str = "a restore that reached SQL but not the engine \
-     (dispatch_restored skipped the block), or a delete whose SQL projection never committed: \
+const ENGINE_LIVENESS_SQL_LIVE_OWNER: &str = "a restore that reached SQL but not the engine, \
+     or a delete whose SQL projection never committed: \
      the next import of this space reads the register and moves the block to the Trash, and a \
      peer already shows it there";
 
-const ENGINE_LIVENESS_OWNER: &str = "a delete that reached SQL but not the engine: the \
-     cohort fan-out (dispatch_delete_descendants) skipped the block, or a \
-     delete replayed at boot that could not resolve its space (#5630). While it stands the \
-     #1257 freshness gate in loro_sync::prepare_outgoing refuses to export this space, so \
-     sync stops for it";
+const ENGINE_LIVENESS_OWNER: &str = "a delete that reached SQL but not the engine: one \
+     that could not resolve its space (#5630), or a restore the engine took and SQL did not. \
+     No other device hears of it, and the next import that touches the block projects the \
+     engine's side";
 
 /// Row membership in both directions: an engine node SQL has no row for, and
 /// a LIVE SQL block whose resolved space has a doc that lacks it. A block
@@ -2122,11 +2121,8 @@ fn expected_space<'a>(
 /// Every engine-owned column of every node SQL also holds, then liveness in
 /// both directions.
 ///
-/// `deleted_at` is not compared value for value: a cascade member's register
-/// holds the cohort's timestamp or the seed's own
-/// (`reproject_block_deleted_at_from_engine`). Whether a node carries one is
-/// compared: every path that deletes or restores a row in SQL mirrors it onto
-/// the node's own register. SQL NULL content reads as the empty string the
+/// Whether the engine and SQL hold a block deleted is compared, not when: a
+/// block below a deleted page has no time of its own to compare. SQL NULL content reads as the empty string the
 /// engine holds for it.
 fn diff_engine_columns(
     view: &EngineView,

@@ -71,9 +71,6 @@ pub struct MaterializerCounters {
     /// Cumulative SQL-only fallback total
     /// (`materializer::handlers::sql_only_fallback::count`).
     pub sql_only_fallback: fn() -> u64,
-    /// Cumulative descendant fan-out drop total
-    /// (`materializer::handlers::descendant_fanout_dropped::count`).
-    pub descendant_fanout_dropped: fn() -> u64,
 }
 
 /// Build an [`SdkMeterProvider`] from `config` and an owned `exporter`.
@@ -116,8 +113,6 @@ pub fn build_meter_provider(
 ///
 /// - `agaric.materializer.sql_only_fallback` — the SQL-only fallback
 ///   total (read via `counters.sql_only_fallback`).
-/// - `agaric.materializer.descendant_fanout_dropped` — the descendant
-///   fan-out drop total (read via `counters.descendant_fanout_dropped`).
 ///
 /// The two readers arrive via [`MaterializerCounters`] rather than a direct
 /// `crate::materializer::…` call so this crate stays a leaf.
@@ -149,21 +144,6 @@ pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: Materia
         )
         .with_callback(move |observer| {
             observer.observe(sql_only_fallback(), &[]);
-        })
-        .build();
-
-    // Descendant fan-out drops that left the engine potentially
-    // divergent from SQL. Same monotonic process-global atomic shape.
-    let descendant_fanout_dropped = counters.descendant_fanout_dropped;
-    let _descendant_fanout_dropped = meter
-        .u64_observable_counter("agaric.materializer.descendant_fanout_dropped")
-        .with_description(
-            "Cumulative count of post-commit descendant fan-out skips that left \
-             the Loro engine potentially divergent from SQL. Nonzero signals \
-             possible engine/SQL divergence this run (#2031).",
-        )
-        .with_callback(move |observer| {
-            observer.observe(descendant_fanout_dropped(), &[]);
         })
         .build();
 
@@ -422,7 +402,6 @@ mod tests {
             &provider,
             MaterializerCounters {
                 sql_only_fallback: || 0,
-                descendant_fanout_dropped: || 0,
             },
         );
 

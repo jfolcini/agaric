@@ -2231,10 +2231,7 @@ async fn delete_block_normalises_lowercase_block_id() {
 /// `delete_blocks_by_ids_reports_cascaded_nested_pages_4480` further down this
 /// file), so this command must hand back the page ids it swept too.
 ///
-/// `collect_delete_cohort` walks `parent_id` via
-/// `collect_subtree_ids_unbounded(.., Active)`, whose recursive arm filters
-/// only on `deleted_at IS NULL` and depth — there is no `block_type != 'page'`
-/// stop. A deleted page's nested PAGE children are therefore tombstoned along
+/// A deleted page's nested PAGE children are therefore tombstoned along
 /// with it, and until #4523 the reply carried only a COUNT, so
 /// `usePageDeleteAction` could evict nothing but the one id it had sent. The
 /// `[[` picker went on offering the cascaded nested pages — rows now sitting
@@ -3338,6 +3335,61 @@ async fn purge_block_cascades_all_satellite_tables() {
     }
 }
 
+/// Ids that drifted in the Trash are right after the restore, also below a page
+/// in the page, and the restore touches nothing beside what came back (#7901).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_rederives_the_ids_of_what_came_back_alone_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    for (id, kind, parent) in [
+        ("TOP79", "page", None),
+        ("A79", "content", Some("TOP79")),
+        ("NEST79", "page", Some("A79")),
+        ("B79", "content", Some("NEST79")),
+        ("SIDE79", "content", Some("TOP79")),
+    ] {
+        insert_block(&pool, id, kind, id, parent, Some(1)).await;
+    }
+    let drift = async || {
+        sqlx::query("UPDATE blocks SET page_id = 'SIDE79' WHERE block_type != 'page'")
+            .execute(&pool)
+            .await
+            .unwrap();
+    };
+    let page_ids = async || {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT page_id FROM blocks WHERE id IN ('A79', 'B79', 'SIDE79') ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Option::unwrap_or_default)
+        .collect::<Vec<_>>()
+    };
+    let restore_after_delete = async |id: &str| {
+        let deleted = delete_block_inner(&pool, DEV, &mat, id.into())
+            .await
+            .unwrap();
+        mat.flush_background().await.unwrap();
+        drift().await;
+        restore_block_inner(&pool, DEV, &mat, id.into(), deleted.deleted_at)
+            .await
+            .unwrap();
+        page_ids().await
+    };
+
+    assert_eq!(
+        restore_after_delete("A79").await,
+        ["TOP79", "NEST79", "SIDE79"],
+        "the block beside it is not the restore's to repair"
+    );
+    assert_eq!(
+        restore_after_delete("TOP79").await,
+        ["TOP79", "NEST79", "TOP79"]
+    );
+}
+
 /// A move re-parents a multi-level subtree to another page; the shared
 /// `rederive_page_and_space_ids` helper must refresh BOTH `page_id` and
 /// `space_id` for the whole subtree SYNCHRONOUSLY (before the async
@@ -4298,7 +4350,7 @@ async fn purge_blocks_by_ids_empty_input_returns_validation_error() {
 // `op_log` row and no `deleted_at` write has happened yet for ANY root,
 // deletable or not. There is no inducible point where one root's soft-delete
 // is committed to the tx and a LATER root then aborts the same tx (the only
-// post-`begin_immediate` per-root steps — `collect_delete_cohort`,
+// post-`begin_immediate` per-root steps —
 // `resolve_block_space`, the cascade CTE, the tag/pages-cache recompute — are
 // all read-only or bounded SQL that cannot fail for valid rows). Engineering a
 // "written-then-reverted" delete would require reordering the guard, i.e. a
@@ -8154,10 +8206,7 @@ async fn delete_blocks_by_ids_cascades_descendants() {
 /// `move_blocks_to_space`, pinned not to further up this file), so the command
 /// must hand back the page ids it swept.
 ///
-/// `collect_delete_cohort` walks `parent_id` via
-/// `collect_subtree_ids_unbounded(.., Active)`, whose recursive arm filters
-/// only on `deleted_at IS NULL` and depth — there is no `block_type != 'page'`
-/// stop. A selected page's nested PAGE children are therefore tombstoned along
+/// A selected page's nested PAGE children are therefore tombstoned along
 /// with it, and until #4480 the reply was a bare COUNT, so
 /// `PageBrowserBatchToolbar.handleTrash` could only evict the roots it had
 /// sent. The `[[` picker went on offering the cascaded nested pages — rows now

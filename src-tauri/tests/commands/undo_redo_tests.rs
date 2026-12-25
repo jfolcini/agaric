@@ -5393,7 +5393,7 @@ async fn peer_values(pool: &SqlitePool, block: &BlockId) -> PeerValues {
 /// holds no op that set them: the lookup a delete's undo used to rely on finds
 /// nothing there.
 async fn peer_set_properties_synced_to_a() -> PeerSetProperties {
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing};
 
     let (pool_b, _dir_b) = test_pool().await;
     let mat_b = Materializer::new(pool_b.clone());
@@ -5456,7 +5456,7 @@ async fn peer_set_properties_synced_to_a() -> PeerSetProperties {
     .await
     .unwrap();
     settle(&mat_b).await;
-    let msg = prepare_outgoing_for_pool(
+    let msg = prepare_outgoing(
         &pool_b,
         &mat_b.loro_state().registry,
         &doc_of(&SpaceId::from_trusted(space.as_str())),
@@ -5464,8 +5464,7 @@ async fn peer_set_properties_synced_to_a() -> PeerSetProperties {
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     mat_b.shutdown();
 
     let (pool, dir) = test_pool().await;
@@ -10979,10 +10978,10 @@ async fn peer(id: &'static str) -> Peer {
 /// Ships `space`'s doc from `from` to `to` as the catch-up does. Only the doc
 /// travels: no op row reaches `to`.
 async fn ship(from: &Peer, to: &Peer, space: &BlockId) {
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing};
 
     settle(&from.mat).await;
-    let msg = prepare_outgoing_for_pool(
+    let msg = prepare_outgoing(
         &from.pool,
         &from.mat.loro_state().registry,
         &doc_of(&SpaceId::from_trusted(space.as_str())),
@@ -10990,8 +10989,7 @@ async fn ship(from: &Peer, to: &Peer, space: &BlockId) {
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     apply_remote(&to.pool, &to.mat.loro_state().registry, to.id, msg)
         .await
         .unwrap();
@@ -12100,9 +12098,10 @@ async fn a_restore_tells_two_deletes_of_one_millisecond_apart() {
             .deleted_at;
         let other = append_child(&pool, &mat, &page, "other").await;
         let target = newest_op_ref(&pool, "create_block", other.as_str()).await;
-        delete_block_inner(&pool, DEV, &mat, live.clone())
+        let later = delete_block_inner(&pool, DEV, &mat, live.clone())
             .await
-            .unwrap();
+            .unwrap()
+            .deleted_at;
         settle(&mat).await;
         let mut tx = pool.begin().await.unwrap();
         op_log::enable_op_log_mutation_bypass(&mut tx)
@@ -12123,6 +12122,20 @@ async fn a_restore_tells_two_deletes_of_one_millisecond_apart() {
             .await
             .unwrap();
         tx.commit().await.unwrap();
+        mat.loro_state()
+            .registry
+            .with_engine(
+                &agaric_engine::loro::doc_key::DocKey::vault(),
+                DEV,
+                |engine| {
+                    engine.apply_restore_from(live.as_str(), later).unwrap();
+                    engine
+                        .apply_delete_block(live.as_str(), &at.to_string())
+                        .unwrap();
+                },
+            )
+            .unwrap();
+        agaric_engine::loro::snapshot::save_all_engines(&pool, &mat.loro_state().registry).await;
         for block in [&trashed, &live] {
             restore_block_inner(&pool, DEV, &mat, block.clone(), at)
                 .await

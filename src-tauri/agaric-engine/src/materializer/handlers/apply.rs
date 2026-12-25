@@ -3,16 +3,14 @@
 //! transaction, and the descendant-cohort collectors.
 
 use super::*;
-use crate::loro::doc_key::DocKey;
 
 // The apply kernel lives in `crate::apply::kernel`. These re-exports let the
 // app-side coordinator / queue / command sites (`apply_op` below,
 // `task_handlers`, `domain::block_ops`, the batch import path) call it through
 // `crate::materializer::handlers::…`.
 pub use crate::apply::kernel::{
-    ApplyEffects, ApplyMode, ChunkAccumulator, UnsweptBlock, advance_apply_cursor,
-    apply_op_projected, apply_op_projected_with_mode, apply_op_tx_with_mode, collect_delete_cohort,
-    collect_restore_cohort,
+    ApplyEffects, ApplyMode, ChunkAccumulator, advance_apply_cursor, apply_op_projected,
+    apply_op_projected_with_mode, apply_op_tx_with_mode,
 };
 // The batch arm applies with an explicit mode, so the `Normal`-mode
 // wrapper now has only test callers in this module tree.
@@ -127,60 +125,20 @@ pub(super) async fn apply_op_with_mode(
         }
     };
 
-    // The op was engine-applied INSIDE the tx above (`apply_op_tx` →
-    // `apply_*_via_loro`, routed on `index`/`new_index`), and so was the
-    // cohort its SQL cascade reached ([`dispatch_cohorts`]). There is
-    // deliberately NO per-op post-commit engine re-dispatch: re-applying every
-    // op through the legacy position path would converge engine sibling order
-    // toward ULID order on every boot replay.
+    // The engine took the op, and all that went to the Trash or came back with
+    // it, inside the tx. Re-applying it here through the legacy position path
+    // would converge sibling order toward ULID order on every boot replay.
     //
-    // What is left for after the commit is derived SQL. This repairs
-    // the LINK edges of the restored cohort, not just the seed.
-    reindex_restored_cohort_links(pool, &effects.restored_cohort, &effects.restored_ancestors)
-        .await;
-    // And the `fts_blocks` rows of both cohorts, for the same reason —
-    // the `RemoveFtsBlock` / `UpdateFtsBlock` the dispatch table enqueues
-    // reach the seed alone.
+    // What is left is derived SQL, for every block the op reached: the tasks
+    // the dispatch table enqueues reach the one it names, and none does for a
+    // move.
+    reindex_restored_cohort_links(pool, &effects.restored_cohort).await;
     remove_deleted_cohort_fts(pool, &effects.deleted_cohort).await;
-    let restored: Vec<&str> = effects
-        .restored_cohort
-        .iter()
-        .chain(effects.restored_ancestors.iter())
-        .map(String::as_str)
-        .collect();
-    reindex_restored_cohort_fts(pool, &restored).await;
-    // The `MoveBlock` tail is the THIRD cascade, and the only one whose
-    // op type enqueues no FTS task at all. One pass in either direction — see
-    // `ApplyEffects::move_fts_cohort`.
+    reindex_restored_cohort_fts(pool, &effects.restored_cohort).await;
     reindex_restored_cohort_fts(pool, &effects.move_fts_cohort).await;
     reindex_purge_referrers_fts(pool, &effects.purge_fts_referrers).await;
 
     Ok(())
-}
-
-/// The engine half of the cascade an applied op ran in SQL: a restore's
-/// cohort and its ancestor chain, a delete's cohort, and the cohort a
-/// `MoveBlock`'s tail un-swept.
-///
-/// The kernel runs it in the op's transaction, after the SQL
-/// projection: the writes record into the rollback log that transaction
-/// armed, so its `loro_doc_delta` row holds the cascade with the op and a
-/// rollback rewinds both. Written after the commit, a kill between the two
-/// left SQL with the cascade and the engine without it for good, since boot
-/// builds an engine from its saved rows and replays no op.
-pub(crate) fn dispatch_cohorts(
-    record: &OpRecord,
-    effects: &ApplyEffects,
-    state: &crate::loro::shared::LoroState,
-) {
-    dispatch_restored(
-        record,
-        &effects.restored_cohort,
-        &effects.restored_ancestors,
-        state,
-    );
-    dispatch_delete_descendants(record, &effects.deleted_cohort, state);
-    dispatch_unswept_cohort(record, &effects.unswept_cohort, state);
 }
 
 /// Persist the link and search repair a restore owes every block it
@@ -198,12 +156,10 @@ pub(crate) fn dispatch_cohorts(
 pub async fn seed_restored_cohort_repairs_tx(
     conn: &mut sqlx::SqliteConnection,
     cohort: &[String],
-    ancestors: &[String],
 ) -> Result<(), AppError> {
     use crate::materializer::retry_queue::RetryKind;
     let rows: Vec<(RetryKind, String)> = cohort
         .iter()
-        .chain(ancestors)
         .flat_map(|id| {
             [
                 (RetryKind::ReindexBlockLinks, id.clone()),
@@ -287,22 +243,13 @@ pub async fn seed_restored_cohort_repairs_tx(
 /// stale-LOW, which `note_retry_rows_deleted` already saturates at 0 by
 /// design. It is never made inconsistent with the table.
 ///
-/// Takes the two id sets as separate plain slices rather than a slice OF
-/// slices: a `&[&[String]]` parameter makes the returned future's auto-trait
-/// leakage higher-ranked over the inner lifetime, and every caller up the
-/// `handle_foreground_task` chain then fails to prove `Send`.
-pub async fn reindex_restored_cohort_links(
-    pool: &SqlitePool,
-    cohort: &[String],
-    ancestors: &[String],
-) {
+pub async fn reindex_restored_cohort_links(pool: &SqlitePool, cohort: &[String]) {
     // The seed sits in the descendant cohort AND (for a
     // `restore_all_deleted_inner` style call) can repeat across groups; the
     // reindex is idempotent but not free, so dedupe rather than repeat.
     let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
     let members: Vec<&str> = cohort
         .iter()
-        .chain(ancestors.iter())
         .map(String::as_str)
         .filter(|id| seen.insert(id))
         .collect();
@@ -380,16 +327,14 @@ async fn cohort_referrers<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) -> Vec
 
 /// Re-index the `fts_blocks` rows of every id whose membership a
 /// cascade changed: a restore's descendant cohort and ancestor chain, or
-/// a `MoveBlock` tail's swept / un-swept subtree. The task the dispatch table
+/// the subtree a `MoveBlock` took into the Trash or out of it. The task the dispatch table
 /// enqueues reaches the seed alone, and for `MoveBlock` there is no task at
 /// all.
 ///
-/// ONE list, not the two [`reindex_restored_cohort_links`] takes: that helper
-/// dispatches its two groups differently, this one concatenates them on its
-/// first line. And one direction is not assumed — `reindex_fts_for_ids`
+/// One direction is not assumed: `reindex_fts_for_ids`
 /// re-derives membership per id, so a live id gains a fresh row and a
-/// tombstoned one loses the row it had, which is what lets the sweep and the
-/// un-sweep share a call. The blocks that mention a page or tag in the
+/// tombstoned one loses the row it had, which is what lets both directions
+/// share a call. The blocks that mention a page or tag in the
 /// cohort join the pass, so a restored target's name comes back to
 /// them. One pass, so the tag/page reference maps are loaded once rather than
 /// per member. Infallible / log-only, like its link counterpart, and like it
@@ -435,252 +380,5 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
             "#6843: FTS reindex of a purge's referrers failed; they show the purged \
              text until the next rebuild"
         );
-    }
-}
-
-/// Un-delete in the engine every block a restore un-deleted in SQL: `cohort`,
-/// the seed and its descendants, then `ancestors`, the contiguous tombstoned
-/// chain above it.
-///
-/// The engine's `apply_restore_block` is per block, and the op's own engine
-/// apply (`apply_restore_block_via_loro`) reaches the seed at most. A block
-/// left out is live in SQL and tombstoned in the engine, and the next
-/// `reproject_block_deleted_at_from_engine` deletes it in SQL again. The seed
-/// is in `cohort` because the op's apply can fall back to SQL alone, and the
-/// engine's restore of a live block is a no-op.
-///
-/// The fan-out-dropped metric counts an unparseable payload. Errors inside
-/// `engine_apply` are absorbed there.
-pub fn dispatch_restored(
-    root_record: &OpRecord,
-    cohort: &[String],
-    ancestors: &[String],
-    state: &crate::loro::shared::LoroState,
-) {
-    use agaric_core::ulid::BlockId;
-    use agaric_store::op::{OpPayload, RestoreBlockPayload};
-
-    if cohort.is_empty() && ancestors.is_empty() {
-        return;
-    }
-
-    // Parse the root's payload once to extract `deleted_at_ref`. The payload is
-    // the raw inner-only JSON (per `serialize_inner_payload` in `op_log.rs`),
-    // not the tagged `OpPayload` form, so we go through the inner struct.
-    let root_payload: RestoreBlockPayload = match serde_json::from_str(&root_record.payload) {
-        Ok(p) => p,
-        Err(e) => {
-            // SQL holds the restore but we cannot fan out to the engine
-            // — it stays divergent. Meter the skip so it is observable.
-            super::descendant_fanout_dropped::record();
-            tracing::warn!(
-                seq = root_record.seq,
-                error = %e,
-                "restore fanout: failed to parse root RestoreBlockPayload; skipping",
-            );
-            return;
-        }
-    };
-
-    for id in cohort.iter().chain(ancestors) {
-        // The engine's `apply_restore_block` only clears the deleted marker, so
-        // the root's `deleted_at_ref` serves every block.
-        let payload = OpPayload::RestoreBlock(RestoreBlockPayload {
-            block_id: BlockId::from_trusted(id),
-            deleted_at_ref: root_payload.deleted_at_ref,
-        });
-
-        let op_id = format!(
-            "{}/{}#cohort/{}",
-            root_record.device_id, root_record.seq, id,
-        );
-        crate::merge::engine_apply(
-            &op_id,
-            &payload,
-            &root_record.device_id,
-            &root_record.created_at.to_string(),
-            state,
-        );
-    }
-}
-
-/// Which of `block_ids` the engine lacks.
-///
-/// `engine_apply` would report each of them as drift, though the block never
-/// entered the engine; the callers skip and count them
-/// ([`record_absent_from_engine_skip`]). A node that is there but malformed is
-/// not in the set, so it still raises. Read under one guard for the whole
-/// cohort. When the guard cannot be had the set is empty, and `engine_apply`
-/// reports why.
-fn known_absent_from_engine<'a>(
-    state: &crate::loro::shared::LoroState,
-    root_record: &OpRecord,
-    block_ids: impl Iterator<Item = &'a str>,
-) -> std::collections::HashSet<&'a str> {
-    let mut absent: std::collections::HashSet<&'a str> = std::collections::HashSet::new();
-    let Ok(mut guard) = state
-        .registry
-        .for_doc(&DocKey::vault(), &root_record.device_id)
-    else {
-        return absent;
-    };
-    let engine = guard.engine_mut();
-    for block_id in block_ids {
-        if !engine.contains_block(block_id) {
-            absent.insert(block_id);
-        }
-    }
-    drop(guard);
-    absent
-}
-
-/// Meter one fan-out member that [`known_absent_from_engine`] found absent and
-/// the caller is therefore skipping.
-///
-/// Both fan-out guards call THIS, so the suppressed population is counted the
-/// same way from both — and it is recorded at the point of the actual skip, not
-/// at the probe, so a guard that stops skipping stops counting.
-fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, block_id: &str) {
-    super::sql_only_fallback::record(op);
-    tracing::trace!(
-        seq = root_record.seq,
-        block_id = %block_id,
-        op,
-        "fanout: block absent from the engine; skipping the mirror (#4468/#4472)",
-    );
-}
-
-/// Symmetric companion to [`dispatch_restored`] for the
-/// `DeleteBlock` cascade.
-///
-/// The SQL `apply_delete_block_tx` walks `descendants_cte_active!()`
-/// and stamps `deleted_at` on every active descendant. The Loro
-/// engine's `apply_delete_block` is per-block-id only, so without this
-/// fanout a 10-descendant subtree delete would leave 9 blocks alive in
-/// the engine while SQL reports them deleted. The materializer owns
-/// the fan-out so the engine API stays per-block-id and SQL remains
-/// the source of truth for the descendant cohort.
-///
-/// ## Why the cohort INCLUDES the seed
-///
-/// Same idempotent-seed rationale as `dispatch_restored`:
-/// the op's own engine apply (`apply_delete_block_via_loro`) already
-/// targets the seed, so including the seed here yields one extra
-/// idempotent engine call per `DeleteBlock` (engine
-/// `apply_delete_block` is a no-op on an already-deleted block — sets
-/// `deleted_at` to the same marker). Including the seed makes this
-/// helper the canonical cohort-delete function regardless of whether
-/// that apply reached the engine for any specific op record.
-///
-/// ## Implementation note
-///
-/// We synthesise a per-cohort `OpPayload::DeleteBlock` and call
-/// `engine_apply` directly (no JSON round-trip through a stored
-/// payload).  Errors inside `engine_apply`
-/// are absorbed (warn + skip) so this helper has nothing to propagate.
-/// Per-call cost is bounded by the engine lock + the engine's
-/// per-block-id mutation (single-digit microseconds).
-///
-/// Members the engine lacks are skipped and counted, one by one: the seed may
-/// be missing where a descendant is not.
-pub fn dispatch_delete_descendants(
-    root_record: &OpRecord,
-    cohort: &[String],
-    state: &crate::loro::shared::LoroState,
-) {
-    use agaric_core::ulid::BlockId;
-    use agaric_store::op::OpPayload;
-
-    if cohort.is_empty() {
-        return;
-    }
-
-    let absent = known_absent_from_engine(state, root_record, cohort.iter().map(String::as_str));
-
-    for cohort_id in cohort {
-        if absent.contains(cohort_id.as_str()) {
-            record_absent_from_engine_skip(root_record, "delete_block_cohort", cohort_id);
-            continue;
-        }
-        // Build the typed payload directly (no JSON round-trip).
-        let payload = OpPayload::DeleteBlock(DeleteBlockPayload {
-            block_id: BlockId::from_trusted(cohort_id),
-        });
-
-        let op_id = format!(
-            "{}/{}#cohort/{}",
-            root_record.device_id, root_record.seq, cohort_id,
-        );
-        crate::merge::engine_apply(
-            &op_id,
-            &payload,
-            &root_record.device_id,
-            &root_record.created_at.to_string(),
-            state,
-        );
-    }
-}
-
-/// Mirror the cohort a move brought out of the Trash into the engine.
-///
-/// The tail of a move clears a tombstone the subject had only from its old
-/// parent, then stamps what the new position implies. [`UnsweptBlock`] carries
-/// the value each row settled on: `None` restores the engine's node, `Some(ts)`
-/// deletes it at that time. Left out, the next import would read the old mark
-/// and put the subtree back in the Trash. Members the engine lacks are skipped
-/// and counted; errors inside `engine_apply` are absorbed there.
-pub(crate) fn dispatch_unswept_cohort(
-    root_record: &OpRecord,
-    unswept: &[UnsweptBlock],
-    state: &crate::loro::shared::LoroState,
-) {
-    use agaric_core::ulid::BlockId;
-    use agaric_store::op::{OpPayload, RestoreBlockPayload};
-
-    if unswept.is_empty() {
-        return;
-    }
-
-    let absent = known_absent_from_engine(
-        state,
-        root_record,
-        unswept.iter().map(|b| b.block_id.as_str()),
-    );
-
-    for block in unswept {
-        if absent.contains(block.block_id.as_str()) {
-            record_absent_from_engine_skip(root_record, "move_block_unswept", &block.block_id);
-            continue;
-        }
-        let payload = match block.deleted_at {
-            // The new position implies no cohort — the block is live in
-            // SQL, so the engine must agree or the next import undoes it.
-            None => OpPayload::RestoreBlock(RestoreBlockPayload {
-                block_id: BlockId::from_trusted(&block.block_id),
-                // Per-block-id on the engine; `apply_restore_block` clears the
-                // marker regardless of the SQL timestamp, exactly as
-                // `dispatch_restored` documents for its own synthesised value.
-                deleted_at_ref: root_record.created_at,
-            }),
-            // The sweep re-stamped it at the new ancestor's cohort.
-            // Mirror THAT timestamp, not the op's `created_at` — the engine
-            // marker is the cohort identity a later import reads back.
-            Some(_) => OpPayload::DeleteBlock(DeleteBlockPayload {
-                block_id: BlockId::from_trusted(&block.block_id),
-            }),
-        };
-
-        let op_id = format!(
-            "{}/{}#unswept/{}",
-            root_record.device_id, root_record.seq, block.block_id,
-        );
-        // `engine_apply`'s `DeleteBlock` arm writes `op_created_at` as the
-        // engine's `deleted_at` marker, so the settled cohort ts is threaded
-        // through that parameter. The `RestoreBlock` arm ignores it.
-        let marker = block
-            .deleted_at
-            .unwrap_or(root_record.created_at)
-            .to_string();
-        crate::merge::engine_apply(&op_id, &payload, &root_record.device_id, &marker, state);
     }
 }

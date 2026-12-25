@@ -136,6 +136,7 @@ Trash deletes items for good after 90 days, and says so under its title and when
 
 - **Roots-only listing**: a deleted page and its blocks appear as a single entry with a child count.
   Restoring the root brings the whole tree back together, and the message after it says where it went and offers to open it.
+  Restoring a block whose page was deleted after it brings the page back too, with all that went with the page; what was deleted on its own stays in the Trash.
 - **An empty block** (no text, children, files, properties, tags, task state, priority or dates) is not listed or counted; *Empty Trash* removes it with the rest.
 - **Search** the trash with a text field.
 - **Restore** or **Delete for good** a single item, or multi-select and do either to the batch; *Restore all* and *Empty Trash* sit in the header.
@@ -256,7 +257,7 @@ A setting that does nothing on this device is not shown.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
   - **App health** — one sentence, *Everything is up to date.* or how many changes are still being worked through, then the integrity check (see [Diagnostics and bug report](#diagnostics-and-bug-report)).
-    *Details for a bug report*, closed at first, holds the counters: queue depths, work done since the app started, and the writes and cascades the sync engine missed.
+    *Details for a bug report*, closed at first, holds the counters: queue depths, work done since the app started, and the writes the sync engine missed.
     Those last two stay at zero; otherwise the sentence says that changes may not reach your other devices, and to run the check.
     A tap, click or Enter on a metric's name explains it.
 

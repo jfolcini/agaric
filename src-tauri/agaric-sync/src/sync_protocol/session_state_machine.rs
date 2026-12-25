@@ -1618,7 +1618,6 @@ impl SyncOrchestrator {
         // reachability gate (`apply_remote`) catches an unreachable `from_vv`
         // and falls back to a snapshot, so a stale advertised vv is safe.
         let mut message = None;
-        let mut refused = false;
         if loro_state.registry.doc_keys().contains(&vault) {
             let persisted_floor = self.persisted_peer_loro_floor().await?;
             let vv_in = |vvs: &[crate::sync_protocol::types::SpaceVersionVector]| {
@@ -1628,34 +1627,19 @@ impl SyncOrchestrator {
             };
             // Fallback: the peer's last-session frontier.
             let peer_vv = vv_in(peer_vvs).or_else(|| vv_in(&persisted_floor));
-            let sql_deleted = loro_sync::read_sql_soft_deleted_ids(&self.pool).await?;
-            // `None`: the freshness gate found a block live in the engine that
-            // SQL has soft-deleted, and its one repair did not settle that. The
-            // document stays here this round.
-            message = loro_sync::prepare_outgoing(
-                &self.pool,
-                &loro_state.registry,
-                &vault,
-                &self.device_id,
-                peer_vv.as_deref(),
-                &sql_deleted,
-            )
-            .await?;
-            refused = message.is_none();
-            if refused {
-                tracing::warn!(
-                    device_id = %self.device_id,
-                    "loro: #1257 freshness gate refused the export; \
-                     sending no document in this push"
-                );
-            }
-        }
-        if let Some(report) = loro_sync::export_refusal_report(refused) {
-            self.emit(report);
+            message = Some(
+                loro_sync::prepare_outgoing(
+                    &self.pool,
+                    &loro_state.registry,
+                    &vault,
+                    &self.device_id,
+                    peer_vv.as_deref(),
+                )
+                .await?,
+            );
         }
 
-        // Empty-stream short-circuit. Nothing to ship — no document loaded
-        // (or its export refused by the freshness gate) AND no audit
+        // Empty-stream short-circuit. Nothing to ship — no document loaded AND no audit
         // records to replicate. Reply `SyncComplete` directly so we do not
         // waste a round-trip on an empty `LoroSync`; the remote's state
         // validation accepts `SyncComplete` in `ExchangingHeads` for exactly
@@ -1714,8 +1698,7 @@ impl SyncOrchestrator {
     }
 
     /// Reply to a `HeadExchange` with `SyncComplete` when there is nothing to
-    /// stream (no document, or its export refused by the freshness gate,
-    /// and no audit records to replicate). Transitions to
+    /// stream (no document and no audit records to replicate). Transitions to
     /// `Complete` and emits the terminal event, mirroring the puller-side
     /// completion but from the streamer's empty-stream short-circuit.
     ///
@@ -1757,14 +1740,6 @@ impl SyncOrchestrator {
     /// first report of any failure still lands unconditionally, so nothing goes
     /// unreported; only the second identical toast about a peer we are visibly
     /// still serving is withheld.
-    ///
-    /// The one arguable case is the *degraded* reason this branch fires: the
-    /// freshness gate refusing the document, i.e. we held state and declined
-    /// to export it. Stamping is still the consistent answer — a refusal that
-    /// comes with audit records already streams and already stamps, so
-    /// exempting this one would buy no guarantee while adding a third
-    /// meaning to the column — and the refusal is not silent: it is logged and
-    /// reported to the frontend (`loro_sync::export_refusal_report`).
     ///
     /// The peer's advertised frontier is persisted for the same reason the
     /// normal streaming path persists it: the session completed, so the
@@ -2276,23 +2251,15 @@ mod tests {
             panic!("the puller opens with a HeadExchange");
         };
 
-        let sql_deleted = std::collections::HashSet::new();
         let doc = agaric_engine::loro::doc_key::DocKey::vault();
         let peer_vv = loro_vvs
             .iter()
             .find(|v| v.space_id == doc)
             .map(|v| v.vv.as_slice());
-        let payload = loro_sync::prepare_outgoing(
-            pool,
-            &peer_state.registry,
-            &doc,
-            "DEV_PEER",
-            peer_vv,
-            &sql_deleted,
-        )
-        .await
-        .expect("prepare_outgoing")
-        .expect("a held doc always yields a payload");
+        let payload =
+            loro_sync::prepare_outgoing(pool, &peer_state.registry, &doc, "DEV_PEER", peer_vv)
+                .await
+                .expect("prepare_outgoing");
         OpenPull {
             orch,
             sink,

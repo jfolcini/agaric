@@ -3433,12 +3433,7 @@ async fn remote_apply_op_create_stamps_page_id_and_inbound_in_tx_2344() {
 ///       cohort id), while the un-targeted page S1 stays alive;
 ///   (b) `DeleteResponse.descendants_affected` == the cohort size (2) — the seed
 ///       IS counted, so it equals the old cascade UPDATE's `rows_affected()`;
-///   (c) the per-space ENGINE received the DESCENDANT delete: `read_deleted(BC)`
-///       AND `read_deleted(BP)` are `true` while `read_deleted(S1)` is `false`.
-///       The in-tx engine apply (`apply_delete_block_via_loro`) reaches only the
-///       SEED, so a still-live BC in the engine would mean the post-commit
-///       `dispatch_delete_descendants` fan-out never ran — this is the direct
-///       proof of the NEW wire;
+///   (c) the per-space ENGINE holds both BP and BC deleted, and S1 not;
 ///   (d) a subsequent `restore_block_inner(BP, deleted_at)` restores the WHOLE
 ///       cohort (both BP and BC back to `deleted_at IS NULL`), proving the
 ///       `deleted_at` cohort id is preserved end-to-end through the routed path;
@@ -3515,9 +3510,7 @@ async fn local_delete_block_cohort_engine_fanout_2344() {
         "the un-targeted owning page S1 must remain alive",
     );
 
-    // (c) the engine received the DESCENDANT delete — the direct proof
-    // that `dispatch_delete_descendants` fanned the cohort onto the engine
-    // post-commit (the in-tx apply reached only the seed BP).
+    // (c) the engine holds the descendant deleted too.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
         let mut guard = state
@@ -3527,8 +3520,7 @@ async fn local_delete_block_cohort_engine_fanout_2344() {
         let engine = guard.engine_mut();
         assert!(
             engine.read_deleted(&bc).expect("engine read_deleted(BC)"),
-            "descendant BC still alive in the engine — dispatch_delete_descendants \
-             fan-out did not run on the LOCAL command path (#2344)",
+            "descendant BC still alive in the engine (#2344)",
         );
         assert!(
             engine.read_deleted(&bp).expect("engine read_deleted(BP)"),
@@ -4115,34 +4107,26 @@ async fn local_move_is_engine_fresh_and_dense_1257() {
 }
 
 /// #1257 LOCAL `delete_blocks_by_ids` tombstones the WHOLE subtree
-/// cohort on the engine IN the CommandTx, with NO #1257 phantom and the apply
-/// cursor PINNED; then `restore_blocks_by_ids` restores the cohort on both
+/// on the engine IN the CommandTx, with the apply cursor PINNED; then `restore_blocks_by_ids` restores the cohort on both
 /// sides.
 ///
 /// Before the LOCAL batch-delete command path ran ONLY the multi-root SQL
 /// soft-delete cascade and never told the engine — so the engine
-/// kept the deleted subtree LIVE while SQL reported it gone. That is exactly the
-/// Engine-live-but-SQL-deleted divergence the freshness gate
-/// (`prepare_outgoing` / `live_block_ids` ∩ SQL-deleted) refuses to ship: a
-/// "phantom". PRE-CAPTURES each root's active subtree cohort + space BELOW
-/// the SQL UPDATE (a post-delete `resolve_block_space` would return None for
-/// every now-deleted row) and fans the captured cohort onto the engine
-/// before it commits (`dispatch_delete_descendants`).
+/// kept the deleted subtree LIVE while SQL reported it gone.
 ///
 /// Drives the REAL `delete_blocks_by_ids_inner` on a 3-level subtree
 /// (parent→child→grandchild) and asserts, WITHOUT any boot replay:
-///   (a) the engine tombstones the WHOLE cohort (`read_deleted` true for parent,
+///   (a) the engine reads the WHOLE subtree deleted (`read_deleted` true for parent,
 ///       child AND grandchild — not just the parent root);
 ///   (b) SQL `deleted_at` is set on the whole cohort;
 ///   (c) the apply cursor (`materialized_through_seq`) did NOT advance while
 ///       `op_log.seq` did;
-/// (d) the gate sees NO phantom — `live_block_ids()` ∩
-///       SQL-deleted is empty (no block is engine-live yet SQL-deleted).
+///   (d) `live_block_ids()` and what SQL has deleted share no block.
 /// Then drives `restore_blocks_by_ids_inner` on the root and asserts the cohort
 /// is restored in BOTH the engine (`read_deleted` false) and SQL (`deleted_at`
 /// NULL).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
+async fn local_delete_and_restore_reach_the_engine_with_the_whole_subtree_1257() {
     // 26-char ids so `seed_label_to_id` treats them as literal ids.
     let _s1 = seed_label_to_id("S1");
     let p = seed_label_to_id("PP"); // parent (delete root)
@@ -4262,11 +4246,8 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
          cursor moved {cursor_before} -> {cursor_after}",
     );
 
-    // (d) #1257 GATE — NO phantom. The set of blocks the engine still
-    //     holds LIVE must contain NONE that SQL has soft-deleted. This is the
-    //     whole point: an eager local delete that did NOT reach the engine
-    //     would leave P/C/G engine-live-but-SQL-deleted, and `prepare_outgoing`
-    //     would refuse to export this space.
+    // (d) No block the engine
+    //     holds live is deleted in SQL.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
         let live: Vec<String> = {
@@ -4289,7 +4270,7 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
             .collect();
         assert!(
             phantom.is_empty(),
-            "#1257 phantom: engine holds blocks SQL has soft-deleted (engine-live ∩ \
+            "#1257: the engine holds live blocks SQL has soft-deleted (engine-live ∩ \
              SQL-deleted = {phantom:?}); the eager local delete must reach the engine",
         );
     }

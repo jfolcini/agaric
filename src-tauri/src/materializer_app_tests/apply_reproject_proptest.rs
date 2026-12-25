@@ -79,9 +79,7 @@ use agaric_store::op::{
 };
 use agaric_store::op_log::{OpRecord, append_local_op_at};
 use agaric_store::space::SpaceId;
-use agaric_sync::sync_protocol::loro_sync::{
-    ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-};
+use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
 use agaric_sync::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use proptest::prelude::*;
 use sqlx::SqlitePool;
@@ -513,17 +511,11 @@ impl ChainDriver {
         // its `MoveBlock` arm enqueues nothing at all. Without these the oracle
         // reports every tombstoned descendant's retained row and every revived
         // descendant's missing one. The move arm matters HERE specifically:
-        // this generator emits `MoveBlock` after `DeleteBlock`, which is the
-        // un-sweep / sweep shape, and a driver missing that call would redden
+        // this generator emits `MoveBlock` after `DeleteBlock`, which can take
+        // a subtree out of the Trash, and a driver missing that call would redden
         // `reconciliation_failure` on the chains that reach it.
         crate::materializer::remove_deleted_cohort_fts(pool, &effects.deleted_cohort).await;
-        let restored: Vec<&str> = effects
-            .restored_cohort
-            .iter()
-            .chain(effects.restored_ancestors.iter())
-            .map(String::as_str)
-            .collect();
-        crate::materializer::reindex_restored_cohort_fts(pool, &restored).await;
+        crate::materializer::reindex_restored_cohort_fts(pool, &effects.restored_cohort).await;
         crate::materializer::reindex_restored_cohort_fts(pool, &effects.move_fts_cohort).await;
 
         if let Some((id, parent)) = created {
@@ -606,16 +598,9 @@ impl ChainDriver {
                     .expect("local create_block / edit_block");
             }
             OpPayload::MoveBlock(p) => {
-                loro_apply::apply_move_block_via_loro(
-                    &mut tx,
-                    state,
-                    &self.device_id,
-                    p,
-                    false,
-                    None,
-                )
-                .await
-                .expect("local move_block");
+                loro_apply::apply_move_block_via_loro(&mut tx, state, &self.device_id, p, None)
+                    .await
+                    .expect("local move_block");
             }
             OpPayload::SetProperty(p) => {
                 loro_apply::apply_set_property_via_loro(&mut tx, state, &self.device_id, p, None)
@@ -635,12 +620,19 @@ impl ChainDriver {
             // dispatcher path — so the projected `deleted_at` cascade is
             // byte-identical between LOCAL and REMOTE.
             OpPayload::DeleteBlock(p) => {
-                loro_apply::apply_delete_block_via_loro(&mut tx, state, &self.device_id, p, ts)
-                    .await
-                    .expect("local delete_block");
+                loro_apply::apply_delete_block_via_loro(
+                    &mut tx,
+                    state,
+                    &self.device_id,
+                    p,
+                    ts,
+                    false,
+                )
+                .await
+                .expect("local delete_block");
             }
             OpPayload::RestoreBlock(p) => {
-                loro_apply::apply_restore_block_via_loro(&mut tx, state, &self.device_id, p)
+                loro_apply::apply_restore_block_via_loro(&mut tx, state, &self.device_id, p, false)
                     .await
                     .expect("local restore_block");
             }
@@ -1851,10 +1843,9 @@ async fn build_peer_snapshot(
         "B4 peer build took the SQL-only fallback"
     );
 
-    let msg = prepare_outgoing_for_pool(&pool, &state.registry, &doc_of(&space), device_id, None)
+    let msg = prepare_outgoing(&pool, &state.registry, &doc_of(&space), device_id, None)
         .await
-        .expect("prepare_outgoing")
-        .expect("#1257 freshness gate must not refuse a consistent engine");
+        .expect("prepare_outgoing");
     let bytes = match msg {
         LoroSyncMessage::Snapshot { bytes, .. } => bytes,
         LoroSyncMessage::Update { bytes, .. } => bytes,
@@ -2078,7 +2069,6 @@ struct DeleteRestoreObs {
     del_cohort: Vec<String>,
     /// `ApplyEffects` the RestoreBlock apply returned (sorted).
     restored_cohort: Vec<String>,
-    restored_ancestors: Vec<String>,
     /// `blocks.deleted_at` for PARENT/CHILD BETWEEN the delete and the restore.
     post_delete_parent: Option<i64>,
     post_delete_child: Option<i64>,
@@ -2125,8 +2115,7 @@ async fn deleted_at_of(pool: &SqlitePool, id: &str) -> Option<i64> {
 
 /// Seed a PAGE -> PARENT -> CHILD hierarchy (identically on an independent pool)
 /// and drive `DeleteBlock(PARENT)` then `RestoreBlock(PARENT, <real deleted_at>)`
-/// through [`apply_op_projected`] with the given `advance_cursor`, running the
-/// returned [`ApplyEffects`] fan-out on the engine exactly as `apply_op` does.
+/// through [`apply_op_projected`] with the given `advance_cursor`.
 async fn run_delete_restore(
     state: &agaric_engine::loro::shared::LoroState,
     name: &str,
@@ -2242,7 +2231,6 @@ async fn run_delete_restore(
         links: read_block_links(&pool).await,
         del_cohort: sort(del_effects.deleted_cohort),
         restored_cohort: sort(restore_effects.restored_cohort),
-        restored_ancestors: sort(restore_effects.restored_ancestors),
         post_delete_parent,
         post_delete_child,
         post_restore_parent,
@@ -2257,11 +2245,11 @@ async fn run_delete_restore(
 /// fixture owns delete/restore parity). Drives an identical PAGE->PARENT->CHILD
 /// tree through `apply_op_projected` on two independently-seeded pools+engines —
 /// `advance_cursor = true` (REMOTE/single-op) on one, `false` (LOCAL) on
-/// the other, running the returned `ApplyEffects` cohort fan-out on both — and
+/// the other — and
 /// asserts:
 ///   * identical `blocks` (incl. the `deleted_at` cascade over CHILD) +
 ///     `block_links`,
-///   * identical returned effects (delete cohort/space, restore cohort/ancestors),
+///   * identical returned effects (delete cohort, restore cohort),
 ///   * ZERO `sql_only_fallback` delta (delete/restore stay on the engine path),
 ///   * the cursor advanced ONLY on the `advance_cursor = true` drive, and
 ///   * the EXPLICIT expected cascade (PARENT+CHILD deleted, then both cleared) on
@@ -2298,11 +2286,6 @@ async fn delete_restore_local_matches_remote() {
         local.restored_cohort, remote.restored_cohort,
         "RestoreBlock cohort diverged LOCAL vs REMOTE"
     );
-    assert_eq!(
-        local.restored_ancestors, remote.restored_ancestors,
-        "RestoreBlock ancestors diverged LOCAL vs REMOTE"
-    );
-
     // Neither drive may touch the sql_only fallback — delete/restore must stay on
     // the engine path (the whole point of the collapse; the failure mode).
     assert_eq!(
@@ -2326,9 +2309,7 @@ async fn delete_restore_local_matches_remote() {
         "LOCAL (advance_cursor=false) must NOT advance the apply cursor"
     );
 
-    // Non-vacuity: the effects carried the WHOLE PARENT+CHILD cohort and a
-    // resolved space; no ancestor was deleted so the restored-ancestor set is
-    // empty.
+    // Non-vacuity: the effects carried the whole PARENT+CHILD cohort.
     let mut expected_cohort = vec![PARENT_ID.to_owned(), CHILD_ID.to_owned()];
     expected_cohort.sort();
     assert_eq!(
@@ -2338,10 +2319,6 @@ async fn delete_restore_local_matches_remote() {
     assert_eq!(
         remote.restored_cohort, expected_cohort,
         "restore cohort must be exactly {{PARENT, CHILD}}"
-    );
-    assert!(
-        remote.restored_ancestors.is_empty(),
-        "no ancestor was deleted, so none restored"
     );
 
     // Explicit EXPECTED cascade on BOTH drives (correctness, not just equality):

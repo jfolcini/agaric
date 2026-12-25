@@ -193,7 +193,7 @@ async fn load_saved_engine(
 type EngineBlockState = (
     Vec<(String, agaric_engine::loro::engine::PropertyValue)>,
     Vec<String>,
-    Option<String>,
+    Option<i64>,
     Option<Vec<String>>,
     Option<Vec<agaric_engine::loro::engine::EngineAttachment>>,
 );
@@ -281,7 +281,7 @@ fn read_engine_block_states(
                 continue;
             }
         };
-        let deleted_at = match engine.read_deleted_at(block_id.as_str()) {
+        let deleted_at = match engine.deleted_at_ms(block_id.as_str()) {
             Ok(d) => d,
             Err(e) => {
                 tracing::error!(
@@ -376,7 +376,7 @@ async fn project_engine_derived_rows(
     skipped: &mut [bool],
 ) -> Result<(), agaric_core::error::AppError> {
     use agaric_engine::loro::projection::{
-        reproject_attachments_from_engine, reproject_block_deleted_at_from_engine,
+        project_deleted_at, reproject_attachments_from_engine,
         reproject_block_properties_from_engine, reproject_block_tags_from_engine,
         reproject_page_aliases_from_engine,
     };
@@ -408,8 +408,8 @@ async fn project_engine_derived_rows(
             if let Some(attachments) = attachments {
                 reproject_attachments_from_engine(&mut sp, block_id.as_str(), attachments).await?;
             }
-            reproject_block_deleted_at_from_engine(&mut sp, block_id, deleted_at.as_deref())
-                .await?;
+            let state = (block_id.as_str().to_owned(), *deleted_at);
+            project_deleted_at(&mut sp, &[state]).await?;
             Ok::<(), agaric_core::error::AppError>(())
         }
         .await;

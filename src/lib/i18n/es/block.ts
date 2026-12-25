@@ -179,8 +179,6 @@ export const block: Record<string, string> = {
     'Total de tareas de caché en segundo plano completadas desde que se inició la aplicación.',
   'status.sqlOnlyFallbackInfo':
     'Cambios guardados en la base de datos pero no en el motor de sincronización desde que se inició la aplicación, por lo que no llegan a tus otros dispositivos. Debería mantenerse en cero; si no, ejecuta la comprobación de integridad.',
-  'status.fanoutDroppedInfo':
-    'Eliminaciones o restauraciones de bloques anidados que el motor de sincronización no ha seguido desde que se inició la aplicación. Debería mantenerse en cero; si no, ejecuta la comprobación de integridad.',
   'status.peerCountInfo': 'Número de dispositivos emparejados',
   'status.lastSyncedInfo': 'Tiempo desde la última sincronización correcta',
   'status.importedMessage': 'Se han importado {{totalBlocks}} bloques de {{fileCount}} archivo(s)',
@@ -199,7 +197,6 @@ export const block: Record<string, string> = {
   'status.opsDispatchedLabel': 'Operaciones procesadas',
   'status.backgroundDispatchedLabel': 'Tareas en segundo plano completadas',
   'status.sqlOnlyFallbackLabel': 'Escrituras omitidas por el motor de sincronización',
-  'status.fanoutDroppedLabel': 'Cascadas omitidas por el motor de sincronización',
   'status.loadFailed': 'No se ha podido cargar el estado',
   'status.foregroundErrorsMessage_one': '{{count}} error en primer plano',
   'status.foregroundErrorsMessage_other': '{{count}} errores en primer plano',
@@ -213,10 +210,6 @@ export const block: Record<string, string> = {
     '{{count}} reconstrucciones de caché en segundo plano pendientes — la búsqueda, la agenda y los recuentos pueden estar brevemente desactualizados.',
   'status.bgStaleHint':
     'El contenido de las notas nunca se ve afectado. Los resultados se concilian automáticamente en menos de una hora; reinicia la aplicación para volver a intentarlo antes.',
-  'status.exportRefusedMessage':
-    'Tus cambios no llegan a tus otros dispositivos: los datos de sincronización y la base de datos de este dispositivo no coinciden en un bloque eliminado.',
-  'status.exportRefusedHint':
-    'Agaric lo repara en la próxima sincronización si puede. Si este mensaje no desaparece, reinicia Agaric. Si después de eso sigue aquí, informa de un error desde Ayuda.',
   'status.syncStatusTitle': 'Estado de la sincronización',
   'status.syncIdle': 'En reposo',
   'status.syncSyncing': 'Sincronizando...',

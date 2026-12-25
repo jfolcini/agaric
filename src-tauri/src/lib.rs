@@ -1130,7 +1130,6 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
         &obs_config,
         agaric_observability::MaterializerCounters {
             sql_only_fallback: materializer::sql_only_fallback_count,
-            descendant_fanout_dropped: materializer::descendant_fanout_dropped_count,
         },
     );
     let obs_guard = obs.guard;

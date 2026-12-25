@@ -24,8 +24,8 @@
 //! [`capturing_delta`](super::engine::LoroEngine::capturing_delta) and its
 //! row inserted, as `import_and_project` does). A last case times the cascade
 //! of a delete over every block of the space as its op's transaction holds
-//! it: the cohort's tombstones through
-//! `dispatch_delete_descendants`, then the transaction's delta and commit.
+//! it: the mark and the walk of what it takes, then the transaction's delta and
+//! commit.
 //! Every timing prints as `durability_cost: <case> @ <n>x<m> = median
 //! [min–max]`. Nothing is budgeted; the assertions are on what a rebuilt
 //! engine holds.
@@ -486,16 +486,6 @@ async fn cascade_in_its_transaction(
     scale: &str,
 ) {
     let space = crate::loro::doc_key::DocKey::from_stored(SPACE);
-    let delete = agaric_store::op_log::OpRecord {
-        device_id: DEVICE.into(),
-        seq: 1,
-        parent_seqs: None,
-        hash: String::new(),
-        op_type: "delete_block".into(),
-        payload: String::new(),
-        created_at: 1,
-        block_id: Some(ids[0].clone()),
-    };
     let (rows_before, bytes_before) = saved_deltas(pool).await;
     let mut writes = Vec::with_capacity(5);
     let mut commits = Vec::with_capacity(5);
@@ -509,8 +499,16 @@ async fn cascade_in_its_transaction(
             .expect("begin");
         let scope = super::revert::RevertScope::arm(&state);
         let start = Instant::now();
-        crate::materializer::dispatch_delete_descendants(&delete, ids, &state);
+        let tx_now = state
+            .registry
+            .with_engine(&space, DEVICE, |engine| {
+                engine.apply_delete_block(&ids[0], "1")?;
+                engine.deleted_at_below(&ids[0])
+            })
+            .expect("engine")
+            .expect("delete the page");
         writes.push(start.elapsed());
+        assert_eq!(tx_now.len(), ids.len());
         let start = Instant::now();
         super::delta::commit_with_deltas(tx, &state.registry, scope.detach())
             .await

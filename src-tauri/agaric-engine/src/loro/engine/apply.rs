@@ -381,27 +381,15 @@ impl LoroEngine {
         self.doc.commit();
         Ok(())
     }
-    /// Soft-delete a block — mirrors the production `DeleteBlock` op.
-    /// Stores the real `deleted_at` timestamp (epoch-ms as a decimal
-    /// string — what production writes via the originating op's
-    /// `created_at.to_string()`) on the seed's block map, so the
-    /// value is **lossless across sync**: a peer that imports this doc
-    /// reads the same timestamp back via [`Self::read_deleted_at`] and
-    /// re-derives the SQL descendant cascade + restore cohort from it (a
-    /// fixed marker would collapse every delete onto one timestamp, breaking
-    /// cross-peer cohort identity).
-    /// Concurrent delete/restore converge on the `deleted_at` slot via
-    /// Loro's per-key LWW.
-    ///
-    /// **Scope: seed only.** The descendant cascade stays an SQL/app
-    /// Derivation (per the boundary); this writes only the
-    /// seed's timestamp. The local materializer mirrors the same
-    /// timestamp onto the descendant cohort for engine parity via the
-    /// `dispatch_delete_descendants` fanout, but **inbound
-    /// sync does not depend on that** — `reproject_block_deleted_at_from_engine`
-    /// re-derives the cascade in SQL from the seed timestamp alone.
+    /// Put a block in the Trash: `DeleteBlock`. `deleted_at` is the op's
+    /// `created_at`, epoch-ms in decimal; a block that has a mark keeps it.
+    /// What is below the block is in the Trash with it and gets no mark of its
+    /// own ([`Self::read_deleted_at`]).
     pub fn apply_delete_block(&mut self, block_id: &str, deleted_at: &str) -> Result<(), AppError> {
         let block_map = self.get_block_map(block_id, "delete block")?;
+        if read_deleted_at_meta(&block_map, "delete block")?.is_some() {
+            return Ok(());
+        }
         block_map
             .insert(FIELD_DELETED_AT, LoroValue::from(deleted_at))
             .map_err(|e| {
@@ -945,41 +933,69 @@ impl LoroEngine {
         self.doc.commit();
         Ok(())
     }
-    /// Mirrors `RestoreBlock` — undeletes a soft-deleted block by
-    /// clearing its `deleted_at` field to LoroValue::Null.
+    /// Take back the delete that took a block: `RestoreBlock`. A delete of a
+    /// block above it is taken back too, for a live block needs a live parent.
+    /// All that those deletes took is live again; what was deleted on its own
+    /// below stays in the Trash. It clears marks and writes none, so two
+    /// devices that restore parts of one page at once undo nothing of each
+    /// other.
     ///
-    /// `read_deleted` already treats `Null` as "not deleted" (matching
-    /// `apply_create_block`, which never writes the field), so a
-    /// post-restore `read_deleted` returns `false`.
-    ///
-    /// Idempotent: re-applying on an already-restored block is a
-    /// no-op (Null over Null).  Errors only if the block id is
-    /// missing from the engine entirely.
-    ///
-    /// Concurrent-restore semantics: two devices restoring the same
-    /// block converge on `deleted_at = Null` via Loro's per-key LWW.
-    /// If one device deletes while another restores, LWW picks the
-    /// later-Lamport-ts write — same shape as the
-    /// `apply_delete_block` doc.
+    /// No op for a live block, and for one the engine does not hold: a purge
+    /// can have passed the restore.
     pub fn apply_restore_block(&mut self, block_id: &str) -> Result<(), AppError> {
-        // Silent no-op when the block is absent — mirrors SQL
-        // `apply_restore_block_tx`'s UPDATE-matching-zero-rows
-        // semantics. A RestoreBlock op for a block purged on a peer
-        // must not propagate as a hard error.
+        match self.deleted_at_ms(block_id)? {
+            Some(at) => self.apply_restore_from(block_id, at),
+            None => Ok(()),
+        }
+    }
+
+    /// [`Self::apply_restore_block`] for the delete at `deleted_at`. No op for
+    /// a block that went to the Trash at another time.
+    pub fn apply_restore_from(&mut self, block_id: &str, deleted_at: i64) -> Result<(), AppError> {
         let Some(node) = self.node_for(block_id) else {
             return Ok(());
         };
-        let meta = self.tree().get_meta(node).map_err(|e| {
-            AppError::validation(format!("loro: restore block {block_id}: get_meta: {e}"))
-        })?;
-        meta.insert(FIELD_DELETED_AT, LoroValue::Null)
-            .map_err(|e| {
-                AppError::validation(format!(
-                    "loro: restore block {block_id}: clear deleted_at: {e}"
-                ))
-            })?;
+        if self
+            .deleted_at_ms(block_id)?
+            .is_some_and(|at| at != deleted_at)
+        {
+            return Ok(());
+        }
+        self.take_back_delete(node, deleted_at)?;
+        let tree = self.tree();
+        let mut child = node;
+        while let Some(TreeParentId::Node(parent)) = tree.parent(child) {
+            if let Some(mark) = self.delete_mark(parent)? {
+                self.take_back_delete(parent, deleted_at_ms(&mark)?)?;
+            }
+            child = parent;
+        }
         self.doc.commit();
         Ok(())
+    }
+
+    /// Clear the marks of the delete at `deleted_at` on `node` and below it,
+    /// where a version that marked every block of a delete left some.
+    fn take_back_delete(&self, node: TreeID, deleted_at: i64) -> Result<(), AppError> {
+        let tree = self.tree();
+        let mut nodes = vec![node];
+        while let Some(node) = nodes.pop() {
+            if let Some(mark) = self.delete_mark(node)? {
+                if deleted_at_ms(&mark)? != deleted_at {
+                    continue;
+                }
+                self.clear_delete_mark(node)?;
+            }
+            nodes.extend(tree.children(TreeParentId::Node(node)).unwrap_or_default());
+        }
+        Ok(())
+    }
+
+    fn clear_delete_mark(&self, node: TreeID) -> Result<(), AppError> {
+        let failed = |e| AppError::validation(format!("loro: clear the delete of {node}: {e}"));
+        let meta = self.tree().get_meta(node).map_err(failed)?;
+        meta.insert(FIELD_DELETED_AT, LoroValue::Null)
+            .map_err(failed)
     }
     /// Mirrors `PurgeBlock`: the block and what is under it are gone from the
     /// tree and from every read. The command writes one op for the block it

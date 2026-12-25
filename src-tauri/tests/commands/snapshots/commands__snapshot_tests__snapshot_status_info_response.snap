@@ -30,7 +30,6 @@ retry_persist_cache: 0
 retry_persist_cache_global: 0
 retry_persist_capped: 0
 sql_only_fallback_count: "[FALLBACK_COUNT]"
-descendant_fanout_dropped: "[DESCENDANT_FANOUT_DROPPED]"
 snapshot_fallback_count: "[SNAPSHOT_FALLBACK_COUNT]"
 snapshot_fallback_last: "[SNAPSHOT_FALLBACK_LAST]"
 audit_ingest_deferred: "[AUDIT_INGEST_DEFERRED]"

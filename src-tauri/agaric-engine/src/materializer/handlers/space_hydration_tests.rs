@@ -1383,6 +1383,35 @@ fn doc_attachments(
         })
 }
 
+/// A page enters the doc with a block of it in the Trash. The doc gets one
+/// mark for that deletion: what is below the block has none of its own.
+#[tokio::test]
+async fn a_block_in_the_trash_enters_the_engine_with_one_mark_7901() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    insert_sql_only_subtree(&pool).await;
+    sqlx::query("UPDATE blocks SET deleted_at = 7 WHERE id IN (?, ?)")
+        .bind(CHILD_ID)
+        .bind(GRAND_ID)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .unwrap();
+    let engine = guard.engine_mut();
+    assert_eq!(engine.deleted_at_ms(GRAND_ID).unwrap(), Some(7));
+    engine
+        .apply_move_block_to(GRAND_ID, Some(PAGE_ID), 0)
+        .unwrap();
+    assert_eq!(engine.deleted_at_ms(GRAND_ID).unwrap(), None);
+    assert_eq!(engine.deleted_at_ms(CHILD_ID).unwrap(), Some(7));
+}
+
 #[tokio::test]
 async fn a_page_moved_away_and_back_brings_no_deleted_attachment_back_5608() {
     const KEEP: &str = "01HZ0000000000000000005608";

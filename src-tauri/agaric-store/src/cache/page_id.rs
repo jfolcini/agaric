@@ -525,7 +525,7 @@ fn rederive_space_ids_of(ids_json: &str) -> impl sqlx::Execute<'_, sqlx::Sqlite>
 /// transaction. Their `page_id` must already be current.
 pub async fn rederive_space_ids_in_tx(
     conn: &mut sqlx::SqliteConnection,
-    ids: &[&String],
+    ids: &[String],
 ) -> Result<(), AppError> {
     let ids_json = serde_json::to_string(ids)?;
     sqlx::Executor::execute(conn, rederive_space_ids_of(&ids_json)).await?;

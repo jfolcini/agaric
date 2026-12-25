@@ -259,12 +259,6 @@
     "test": "delete_blocks_by_ids_matches_per_block_fold"
   },
   {
-    "fn": "src-tauri/src/commands/blocks/crud.rs::repair_restored_batch_links_and_fts",
-    "kind": "read-only",
-    "status": "converged",
-    "reason": "ALREADY A FOLD: the post-commit half of every by-ids and single restore. It loops reindex_restored_cohort_links per root, then runs ONE reindex_fts_for_ids over the union instead of N (#4733), a cost fold on an idempotent re-index, not a state fork. Appends no op_log rows and writes no engine state; the per-root engine fan-out is its caller's, in the restore's transaction (#6521)"
-  },
-  {
     "fn": "src-tauri/src/commands/blocks/crud.rs::purge_blocks_by_ids",
     "kind": "mutating",
     "status": "wrapper",

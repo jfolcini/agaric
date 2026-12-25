@@ -532,10 +532,7 @@ async fn apply_op_tx_move_block_engine_path() {
 
 /// RestoreBlock engine-path: seed via engine, soft-delete, then
 /// restore. Verifies SQL `deleted_at` is cleared for the seed AND
-/// that the engine's `read_deleted` returns `false`. The
-/// descendant cohort fan-out lives in
-/// `dispatch_restored` (post-
-/// commit) — we inspect engine state for the seed only here.
+/// that the engine's `read_deleted` returns `false`.
 #[tokio::test]
 async fn apply_op_tx_restore_block_engine_path() {
     let (pool, _dir) = fresh_pool_with_page().await;
@@ -1026,11 +1023,10 @@ async fn apply_op_tx_delete_property_engine_path() {
 ///
 /// Before #2017 the upward restore was SQL-only: B1 was alive in SQL but
 /// still tombstoned in the engine. This test drives the restore
-/// through the FULL `apply_op` path (which runs the post-commit ancestor
-/// fan-out) and asserts:
+/// through the FULL `apply_op` path and asserts:
 ///   (a) B1 is alive IN THE ENGINE (`read_deleted` false),
 ///   (b) feeding the engine's `read_deleted_at(B1)` back through
-///       `reproject_block_deleted_at_from_engine` does NOT re-delete B1 in
+///       `project_deleted_at` does NOT re-delete B1 in
 ///       SQL (the self-perpetuating-divergence guard — the crux of #2017),
 ///   (c) PAGE_ID's `pages_cache.child_block_count` counts B1 + B2 again.
 #[tokio::test]
@@ -1191,13 +1187,10 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
     // divergence on every reproject.
     {
         let mut tx = pool.begin().await.expect("begin reproject");
-        crate::loro::projection::reproject_block_deleted_at_from_engine(
-            &mut tx,
-            &BlockId::from_trusted(B1),
-            engine_b1_deleted_at.as_deref(),
-        )
-        .await
-        .expect("reproject b1");
+        let engine_b1 = engine_b1_deleted_at.map(|_| b2_ref);
+        crate::loro::projection::project_deleted_at(&mut tx, &[(B1.to_owned(), engine_b1)])
+            .await
+            .expect("reproject b1");
         tx.commit().await.expect("commit reproject");
     }
     let b1_after_reproject: Option<i64> =
@@ -1632,6 +1625,89 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
         vec![(DocKey::vault(), Some(PAGE_ID.to_string()))],
         "replay-suppressed apply must record its touched group into the explicit sink"
     );
+}
+
+/// SQL holds the restore after a replayed delete, and with it the tags the
+/// restored blocks inherit. The restore's own replay finds its rows live and
+/// would not write them again.
+#[tokio::test]
+async fn a_replayed_delete_leaves_the_inherited_tags_of_a_later_restore_7901() {
+    use crate::apply::kernel::ReplayDirtyParents;
+    use crate::materializer::MaterializeTask;
+    use agaric_store::op::AddTagPayload;
+    use std::sync::Arc;
+
+    const TAG: &str = "01HZ00000000000000000RPLYT";
+    const A: &str = "01HZ00000000000000000RPLYA";
+    const B: &str = "01HZ00000000000000000RPLYB";
+
+    let (pool, _dir) = fresh_pool_with_page().await;
+    let live = crate::loro::shared::LoroState::new();
+    seed_page_via_loro(&pool, &live).await;
+    let apply_at = async |op: OpPayload, at: i64| {
+        let record = agaric_store::op_log::append_local_op_at(&pool, DEVICE_ID, op, at)
+            .await
+            .expect("append");
+        super::apply_op(&pool, &Arc::new(record.clone()), &live)
+            .await
+            .expect("apply");
+        record
+    };
+    for (id, kind, parent) in [
+        (TAG, "tag", None),
+        (A, "content", Some(PAGE_ID)),
+        (B, "content", Some(A)),
+    ] {
+        let create = OpPayload::CreateBlock(CreateBlockPayload {
+            block_id: BlockId::from_trusted(id),
+            block_type: kind.into(),
+            parent_id: parent.map(BlockId::from_trusted),
+            position: Some(0),
+            index: None,
+            content: id.into(),
+            space_id: None,
+        });
+        apply_at(create, 1).await;
+    }
+    let add_tag = OpPayload::AddTag(AddTagPayload {
+        block_id: BlockId::from_trusted(A),
+        tag_id: BlockId::from_trusted(TAG),
+    });
+    apply_at(add_tag, 2).await;
+    let saved = live
+        .registry
+        .with_engine(&DocKey::vault(), DEVICE_ID, |engine| {
+            engine.export_snapshot()
+        })
+        .expect("engine")
+        .expect("export");
+    let delete = OpPayload::DeleteBlock(DeleteBlockPayload {
+        block_id: BlockId::from_trusted(A),
+    });
+    let restore = OpPayload::RestoreBlock(RestoreBlockPayload {
+        block_id: BlockId::from_trusted(A),
+        deleted_at_ref: 10,
+    });
+    let ops = vec![apply_at(delete, 10).await, apply_at(restore, 20).await];
+    let inherited = async || {
+        sqlx::query_scalar::<_, String>("SELECT block_id FROM block_tag_inherited")
+            .fetch_all(&pool)
+            .await
+            .expect("inherited")
+    };
+    assert_eq!(inherited().await, [B]);
+
+    let booted = crate::loro::shared::LoroState::new();
+    booted
+        .registry
+        .with_engine(&DocKey::vault(), DEVICE_ID, |engine| engine.import(&saved))
+        .expect("engine")
+        .expect("import");
+    let task = MaterializeTask::ReplayApplyOps(Arc::new(ops), ReplayDirtyParents::new());
+    super::handle_foreground_task(&pool, &task, &booted)
+        .await
+        .expect("replay");
+    assert_eq!(inherited().await, [B]);
 }
 
 /// Boot replays the ops above the last saved engine over SQL that already

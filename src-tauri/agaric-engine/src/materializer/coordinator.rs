@@ -1389,7 +1389,6 @@ impl Materializer {
             // Process-global, monotonic.
             sql_only_fallback_count: super::handlers::sql_only_fallback::count(),
             // Process-global, monotonic.
-            descendant_fanout_dropped: super::handlers::descendant_fanout_dropped::count(),
             // The sync-side aggregates, passed in by the app's `get_status`.
             snapshot_fallback_count: sync.snapshot_fallback_count,
             snapshot_fallback_last: sync.snapshot_fallback_last,

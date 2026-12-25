@@ -5,18 +5,14 @@
  * its own: SettingsView owns the page heading. Polls getStatus() every 5
  * seconds.
  *
- * Two of the counters are writes the sync engine missed
- * (`sql_only_fallback_count`, `descendant_fanout_dropped`). They stay at zero
- * unless a block has stopped syncing, so the sentence names them when they
- * do not.
+ * One of the counters is the writes the sync engine missed
+ * (`sql_only_fallback_count`). It stays at zero unless a block has stopped
+ * syncing, so the sentence names it when it does not.
  *
  * SyncStatusCard — the overall sync state, at the top of Settings › Sync &
  * devices (below any quarantined sync changes) once a device is paired.
  * Status only: the device list below owns every sync action. It
  * lives here because it shares the metric-card helpers.
- *
- * ExportRefusedNotice — says that this device's changes are not being sent to
- * the others, in both cards.
  */
 
 import type { TFunction } from 'i18next'
@@ -197,22 +193,6 @@ function BoundedStalenessNotice({ status }: { status: StatusInfo }): React.React
   )
 }
 
-function ExportRefusedNotice(): React.ReactElement | null {
-  const { t } = useTranslation()
-  const refused = useSyncStore((s) => s.exportRefused)
-  if (!refused) return null
-
-  return (
-    <Alert
-      tone="warning"
-      data-testid="export-refused-notice"
-      title={t('status.exportRefusedMessage')}
-    >
-      {t('status.exportRefusedHint')}
-    </Alert>
-  )
-}
-
 /** What the poll says in one sentence. An alert takes its place, but for the missed changes, which no alert names. */
 function healthSentence(status: StatusInfo, missed: number, t: TFunction): string {
   if (missed > 0) return t('status.missedChanges', { count: missed })
@@ -297,17 +277,6 @@ function StatusCounters({ status }: { status: StatusInfo }): React.ReactElement 
           />
         }
       />
-
-      <MetricCard
-        className="status-metric"
-        value={<span className="status-metric-value">{status.descendant_fanout_dropped}</span>}
-        labelSlot={
-          <MetricLabel
-            label={t('status.fanoutDroppedLabel')}
-            info={t('status.fanoutDroppedInfo')}
-          />
-        }
-      />
     </dl>
   )
 }
@@ -324,12 +293,11 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
     intervalMs: 5000,
     errorMessage: t('status.loadFailed'),
   })
-  const refused = useSyncStore((s) => s.exportRefused)
 
   const fgErrors = status?.fg_errors ?? 0
   const bgErrors = status?.bg_errors ?? 0
   const hasErrors = fgErrors > 0 || bgErrors > 0
-  const missed = (status?.sql_only_fallback_count ?? 0) + (status?.descendant_fanout_dropped ?? 0)
+  const missed = status?.sql_only_fallback_count ?? 0
 
   return (
     <div className="status-panel space-y-6">
@@ -346,7 +314,7 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
 
         {error && <p className="status-panel-error text-sm text-destructive">{error}</p>}
 
-        {status && (missed > 0 || (!hasErrors && !refused)) && (
+        {status && (missed > 0 || !hasErrors) && (
           <output className="block font-medium" data-testid="status-sentence">
             {healthSentence(status, missed, t)}
           </output>
@@ -362,8 +330,6 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
           </Alert>
         )}
         {status && <BoundedStalenessNotice status={status} />}
-
-        <ExportRefusedNotice />
       </div>
 
       {children}
@@ -429,8 +395,6 @@ export function SyncStatusCard(): React.ReactElement | null {
               {waitingForPeerLabel(syncPeers, waitingFor, t, now)}
             </p>
           )}
-
-          <ExportRefusedNotice />
 
           <dl className="grid grid-cols-2 gap-4">
             <MetricCard

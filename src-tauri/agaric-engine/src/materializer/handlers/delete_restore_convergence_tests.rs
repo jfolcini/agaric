@@ -424,15 +424,6 @@ async fn run_orphan_engine_arm() -> Vec<DeleteShapeRow> {
         .expect("apply delete parent");
     tx.commit().await.expect("commit delete parent");
 
-    // Both DELETE ops must run the engine path (no fallback).
-    let fallback_after_deletes = super::sql_only_fallback::count();
-    assert_eq!(
-        fallback_after_deletes - fallback_before,
-        0,
-        "both DeleteBlock ops must run the engine path (no sql_only fallback); \
-         delete silently degraded to apply_delete_block_sql_only"
-    );
-
     // 3) RestoreBlock(child) — must restore the child AND its tombstoned
     //    ancestor chain (the parent) so the child reattaches to a LIVE parent.
     //    `deleted_at_ref` carries the CHILD's own delete cohort timestamp.

@@ -27,7 +27,7 @@
 //!   That is not a blanket "nextest not required", and the
 //!   distinction matters: a test that asserts a DELTA on one of the
 //!   process-global observability counters (`sql_only_fallback::count()`,
-//!   `descendant_fanout_dropped`, the reproject/recompute spies) is still
+//!   the reproject/recompute spies) is still
 //!   only sound when nothing else can bump that counter between its two
 //!   reads. Those tests must run under `cargo nextest run`, which
 //!   "executes each individual test in a separate process" (nexte.st,

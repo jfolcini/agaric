@@ -1,10 +1,10 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT EXISTS(SELECT 1 FROM loro_sync_inbox WHERE space_id = ?) AS \"waiting!: bool\"",
+  "query": "SELECT 1 AS \"one!: i64\" FROM blocks WHERE id = ? AND deleted_at IS NULL",
   "describe": {
     "columns": [
       {
-        "name": "waiting!: bool",
+        "name": "one!: i64",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": "Expression"
@@ -17,5 +17,5 @@
       false
     ]
   },
-  "hash": "fb673d7ddd0d5e813b0799bd36d9378853be24f1b0a33a23cd506965b7ff2e57"
+  "hash": "d9051c4ec4bb3d7079a13979f6c551e76cedf2c81232d32df45b9d5320724fff"
 }

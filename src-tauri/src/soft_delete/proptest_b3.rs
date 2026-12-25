@@ -18,8 +18,7 @@
 //! delete/restore commands now walk the subtree depth-UNBOUNDED in batches
 //! (`agaric_store::block_descendants::collect_subtree_ids_unbounded`)
 //! and restore additionally walks UPWARD to reconnect a block restored
-//! under a still-tombstoned parent (`restore_deleted_ancestor_chain`,
-//! #1884) — neither of which the retired primitives ever did. So the old
+//! under a still-tombstoned parent (#1884) — neither of which the retired primitives ever did. So the old
 //! B3 properties never guarded the code path real deletes/restores take.
 //!
 //! Repointed here at `delete_block_inner` / `restore_block_inner`
@@ -295,8 +294,8 @@ impl Tree {
 
     /// Whether `id` has a strict ancestor (parent, grandparent, …) that was
     /// independently soft-deleted before any cascade. Production
-    /// `restore_block_inner` restores such a contiguous tombstoned ancestor
-    /// chain too (#1884's `restore_deleted_ancestor_chain`) — behaviour the
+    /// `restore_block_inner` takes the delete of such an ancestor
+    /// back too (#1884) — behaviour the
     /// retired `restore_block` test primitive never had. Property 2's root
     /// selection uses this to stay inside the domain where "restore ∘
     /// cascade == identity" actually holds under production semantics: a
@@ -391,16 +390,7 @@ proptest! {
                     .await
                     .unwrap()
             };
-            // The walk's BASE member has no `deleted_at` filter (it always
-            // includes the seed), so `cohort2` alone is not "rows actually
-            // restamped" — the UPDATE's `AND deleted_at IS NULL` guard is
-            // what must have kept it a no-op. Assert the OBSERVABLE DB state
-            // instead: nothing may carry `ts2`, and the full snapshot must
-            // be byte-identical to right after the first cascade.
-            prop_assert!(
-                !cohort2.is_empty(),
-                "the walk must still reach the seed (it has no deleted_at filter on the base member)"
-            );
+            prop_assert!(cohort2.is_empty(), "nothing was left to delete: {cohort2:?}");
             let after_second = snapshot_deleted_at(&pool, &tree.ids).await;
             prop_assert_eq!(
                 after_first, after_second,
@@ -440,7 +430,7 @@ proptest! {
             // either — the contract domain where the round-trip is the
             // identity under PRODUCTION restore semantics. The ancestor
             // exclusion is required because `restore_block_inner` also
-            // restores any contiguous soft-deleted ANCESTOR chain;
+            // takes back the delete of any soft-deleted ANCESTOR;
             // without it, restoring `root` could ALSO clear an
             // independently pre-deleted parent's `deleted_at`, which is
             // correct production behaviour but breaks this identity. Such a
@@ -498,12 +488,7 @@ proptest! {
             prop_assert_eq!(
                 usize::try_from(restore_resp.restored_count).unwrap(),
                 expected_marked.len(),
-                "restore must clear exactly the cohort the cascade stamped. \
-                 NOTE: `restored_count` is the COHORT UPDATE's row count only \
-                 (`write_cohort_deleted_at_json`); the upward #1884 \
-                 `restore_deleted_ancestor_chain` UPDATE is NOT added into it, \
-                 so this assertion cannot observe a stray ancestor restore — \
-                 the `pre == post` snapshot below is what catches that"
+                "restore must clear exactly the cohort the cascade stamped"
             );
 
             let post = snapshot_deleted_at(&pool, &tree.ids).await;

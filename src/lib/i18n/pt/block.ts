@@ -176,8 +176,6 @@ export const block: Record<string, string> = {
     'Total de tarefas de cache em segundo plano concluídas desde o início do aplicativo.',
   'status.sqlOnlyFallbackInfo':
     'Alterações salvas no banco de dados, mas não no mecanismo de sincronização, desde o início do aplicativo, por isso não chegam aos seus outros dispositivos. Deve ficar em zero; caso contrário, execute a verificação de integridade.',
-  'status.fanoutDroppedInfo':
-    'Exclusões ou restaurações de blocos aninhados que o mecanismo de sincronização não acompanhou desde o início do aplicativo. Deve ficar em zero; caso contrário, execute a verificação de integridade.',
   'status.peerCountInfo': 'Número de dispositivos pareados',
   'status.lastSyncedInfo': 'Tempo desde a última sincronização bem-sucedida',
   'status.importedMessage': '{{totalBlocks}} blocos importados de {{fileCount}} arquivo(s)',
@@ -196,7 +194,6 @@ export const block: Record<string, string> = {
   'status.opsDispatchedLabel': 'Operações processadas',
   'status.backgroundDispatchedLabel': 'Despachadas em segundo plano',
   'status.sqlOnlyFallbackLabel': 'Gravações que o mecanismo de sincronização perdeu',
-  'status.fanoutDroppedLabel': 'Cascatas que o mecanismo de sincronização perdeu',
   'status.loadFailed': 'Não foi possível carregar o estado',
   'status.foregroundErrorsMessage_one': '{{count}} erro em primeiro plano',
   'status.foregroundErrorsMessage_other': '{{count}} erros em primeiro plano',
@@ -210,10 +207,6 @@ export const block: Record<string, string> = {
     '{{count}} reconstruções de cache em segundo plano pendentes — a pesquisa, a agenda e as contagens podem ficar desatualizadas por alguns instantes.',
   'status.bgStaleHint':
     'O conteúdo das notas nunca é afetado. Os resultados se ajustam automaticamente em até uma hora; reinicie o aplicativo para tentar antes.',
-  'status.exportRefusedMessage':
-    'As suas alterações não estão chegando aos seus outros dispositivos: os dados de sincronização e o banco de dados deste dispositivo divergem sobre um bloco excluído.',
-  'status.exportRefusedHint':
-    'O Agaric corrige isso na próxima sincronização, quando possível. Se esta mensagem continuar, reinicie o Agaric. Se ela ainda aparecer depois disso, relate um bug pela Ajuda.',
   'status.syncStatusTitle': 'Status da sincronização',
   'status.syncIdle': 'Ocioso',
   'status.syncSyncing': 'Sincronizando...',

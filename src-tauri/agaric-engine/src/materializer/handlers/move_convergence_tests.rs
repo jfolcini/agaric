@@ -993,15 +993,14 @@ async fn remote_apply_op_move_same_parent_reorder_skips_maintenance_2344() {
 //   | **sweep into the ancestor's cohort**  | **B trashed under P2** | **B trashed under P2** |
 //
 // The sweep is also not a new rule: `project_move_block_to_sql`'s sibling
-// `reproject_block_deleted_at_from_engine` already resolves this exact merge
-// on the SNAPSHOT-import path and already calls it the "live block under a
-// tombstoned ancestor" sweep. #4112 is the same rule missing on the OP path.
+// `project_deleted_at` resolves this exact merge the same way on the
+// SNAPSHOT-import path.
 //
 // **Scope of "same state".** These tests compare `(parent_id, deleted_at)` —
 // the columns the merge decides. `position` is excluded for the reason the
 // module header already gives (#1245 / #1257: the dense reproject is an
 // engine-arm-only pass). The per-space ENGINE state is not compared here;
-// `unsweep_reaches_the_engine_register_4204_4390` and the two-device tests
+// `a_block_moved_out_of_a_deleted_parent_is_live_in_the_engine_4204_4390` and the two-device tests
 // read it.
 // ---------------------------------------------------------------------------
 
@@ -1669,26 +1668,15 @@ async fn replayed_move_into_a_tombstone_is_idempotent_4112() {
 /// matches descendants on `C1A`'s `deleted_at`, so inheriting `P1`'s stamp
 /// would leave the moved-in block trashed under a restored parent.
 ///
-/// Reddens if `sweep_move_under_tombstoned_ancestor` climbs to the topmost
-/// tombstoned ancestor, or stamps `now`.
+/// Reddens if the engine climbs to the topmost deleted ancestor, or stamps `now`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sweep_takes_the_nearest_tombstoned_ancestor_4112() {
     let (_dir, pool, state) = seed_engine_world("nested_tombstones.db").await;
 
-    sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id IN (?, ?)")
-        .bind(TS_INNER_COHORT)
-        .bind(C1A_ID)
-        .bind(G1A_ID)
-        .execute(&pool)
-        .await
-        .expect("stamp the inner cohort");
-    sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id IN (?, ?)")
-        .bind(TS_OUTER_COHORT)
-        .bind(P1_ID)
-        .bind(C1B_ID)
-        .execute(&pool)
-        .await
-        .expect("stamp the outer cohort");
+    let inner = append_delete_at(&pool, C1A_ID, TS_INNER_COHORT).await;
+    replay(&pool, &state, &inner).await;
+    let outer = append_delete_at(&pool, P1_ID, TS_OUTER_COHORT).await;
+    replay(&pool, &state, &outer).await;
 
     let mv = append_move(&pool, C2A_ID, C1A_ID, 0).await;
     replay(&pool, &state, &mv).await;
@@ -1924,15 +1912,13 @@ async fn sweep_does_not_leave_the_tags_cache_over_counting_4200() {
 }
 
 // ---------------------------------------------------------------------------
-// The un-sweep: the SUBJECT arrives at the move already
-// tombstoned by a CASCADE on its old parent, and the move takes it somewhere
-// that cohort no longer describes.
+// The SUBJECT of the move is deleted with its old parent, and the move takes
+// it out from under that.
 //
-// One rule serves both: `deleted_at` is a function of the CONVERGED TREE, not
+// `deleted_at` is a function of the CONVERGED TREE, not
 // of replay order. A cohort ROOT keeps its own stamp; every other block's
 // `deleted_at` is the nearest tombstoned ancestor's in the tree it is in NOW,
-// and NULL when that chain is entirely live. #4112's sweep is that rule read
-// downwards; `unsweep_inherited_cohort_after_move` opens it upwards.
+// and NULL when that chain is entirely live.
 //
 // Both tests replay the SAME `OpRecord` values on every device — one op SET
 // seen in different orders, which is the only thing a convergence claim can be
@@ -1982,7 +1968,7 @@ const TS_DELETE_P2: i64 = 1_700_000_000_002;
 /// live-vs-trashed by replay order.
 ///
 /// `{Delete(P1), Move(C1A: P1 → P2)}` over `PAGE > {P1 > (C1A > G1A), P2}`.
-/// Before the un-sweep:
+/// While a deletion marked every block below it:
 ///
 /// * delete-first — `D(P1)`'s cascade stamps `C1A`/`G1A`, and the move (which
 ///   deliberately does not refuse a tombstoned subject) carries them under `P2`
@@ -1999,15 +1985,14 @@ const TS_DELETE_P2: i64 = 1_700_000_000_002;
 /// `DeleteBlockPayload` carries `block_id` alone, so the move-first device
 /// holds no record that `C1A` was ever `P1`'s child and no "delete wins" rule
 /// could recover one. It is also the answer the snapshot-import path already
-/// gives — `reproject_block_deleted_at_from_engine`'s
-/// `(Some(deleted_at_ref), None)` arm restores exactly this shape.
+/// gives: a mark reaches what is below it now.
 ///
 /// Reddens on today's code in the `C1A`/`G1A` rows of the cross-device
 /// comparison (trashed on A, live on B).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_out_of_a_deleted_parent_converges_across_replay_orders_4204() {
-    let (_dir_a, pool_a, state_a) = seed_engine_world("unsweep_delete_first.db").await;
-    let (_dir_b, pool_b, state_b) = seed_engine_world("unsweep_move_first.db").await;
+    let (_dir_a, pool_a, state_a) = seed_engine_world("one_mark_delete_first.db").await;
+    let (_dir_b, pool_b, state_b) = seed_engine_world("one_mark_move_first.db").await;
 
     // Device A owns the op log; both devices replay ITS records.
     let del = append_delete(&pool_a, P1_ID).await;
@@ -2053,7 +2038,7 @@ async fn move_out_of_a_deleted_parent_converges_across_replay_orders_4204() {
     assert_eq!(
         shape_of(&pool_a, C1B_ID).await,
         (Some(P1_ID.to_string()), Some(del.created_at)),
-        "the sibling that did NOT move stays in P1's cohort — the un-sweep must \
+        "the sibling that did NOT move stays in P1's cohort — the move must \
          re-derive only the MOVED subtree, not undo the delete"
     );
     assert_eq!(
@@ -2066,7 +2051,7 @@ async fn move_out_of_a_deleted_parent_converges_across_replay_orders_4204() {
     assert_eq!(
         shape_of(&pool_a, G1A_ID).await,
         (Some(C1A_ID.to_string()), None),
-        "#4204: the un-sweep re-derives the whole moved COHORT, not just its head \
+        "#4204: the move takes the whole subtree, not just its head \
          — a live C1A over a trashed G1A would be a new invisible orphan"
     );
 }
@@ -2074,7 +2059,8 @@ async fn move_out_of_a_deleted_parent_converges_across_replay_orders_4204() {
 /// #4188, THE convergence test: a `MoveBlock` racing deletes of BOTH its source
 /// and its target parent, replayed in all six orders.
 ///
-/// `{Delete(P1)@t1, Delete(P2)@t2, Move(C1A: P1 → P2)}`. Before the un-sweep,
+/// `{Delete(P1)@t1, Delete(P2)@t2, Move(C1A: P1 → P2)}`. While a deletion marked
+/// every block below it,
 /// three orders answered `t1` and three `t2` — the block is trashed on every
 /// device either way, but the two answers put it in DIFFERENT restore cohorts,
 /// so restoring `P1` resurrected it on one device and not the other.
@@ -2159,8 +2145,7 @@ async fn delete_of_both_endpoints_and_move_converge_across_all_six_orders_4188()
     assert_eq!(
         shape_of(pool, C1B_ID).await,
         (Some(P1_ID.to_string()), Some(TS_DELETE_P1)),
-        "the sibling that did not move keeps P1's cohort — the re-derivation is \
-         about POSITION, and C1B's did not change"
+        "the sibling that did not move stays with P1"
     );
     for (id, parent) in [(C1A_ID, P2_ID), (G1A_ID, C1A_ID)] {
         assert_eq!(
@@ -2172,20 +2157,8 @@ async fn delete_of_both_endpoints_and_move_converge_across_all_six_orders_4188()
     }
 }
 
-/// Drive one already-appended record through the REAL single-op production
-/// entry point, `handlers::apply_op`: the transaction, the engine cohort
-/// fan-out the kernel runs in it, and the commit.
-///
-/// The un-sweep's DURABILITY is a claim about the engine REGISTER, and the
-/// register is reachable only through that fan-out —
-/// `dispatch_delete_descendants` is what puts a cascade member's cohort ts on
-/// the engine in the first place, and #4390's `dispatch_unswept_cohort` is what
-/// takes it back off when a move re-derives the tombstone from a new position.
-///
-/// It calls `apply_op` rather than hand-rolling the dispatch list on purpose: a
-/// harness that re-implements the fan-out cannot notice a fan-out that is
-/// missing from PRODUCTION, which is the one mistake that would leave #4390's
-/// whole mechanism unwired while every test here stayed green.
+/// Drive one already-appended record through the single-op production entry
+/// point, `handlers::apply_op`: the transaction, its engine write, the commit.
 async fn replay_with_fanout(
     pool: &SqlitePool,
     state: &crate::loro::shared::LoroState,
@@ -2196,8 +2169,7 @@ async fn replay_with_fanout(
         .expect("apply_op");
 }
 
-/// The engine's `deleted_at` register for one block — the value
-/// `reproject_block_deleted_at_from_engine` reads on the snapshot-import path.
+/// When the engine says one block went to the Trash.
 fn engine_deleted_at(state: &crate::loro::shared::LoroState, block_id: &str) -> Option<String> {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
@@ -2212,141 +2184,49 @@ fn engine_deleted_at(state: &crate::loro::shared::LoroState, block_id: &str) -> 
     out
 }
 
-/// #4204's formerly-open half, now closed by #4390 and measured rather than
-/// argued: the SQL re-derivation REACHES the engine register, so a
-/// snapshot import no longer undoes it.
-///
-/// This started life as a CHARACTERISATION test — it asserted the wrong
-/// behaviour on purpose, to pin #4204's "finding 3" with a runnable witness
-/// and to redden the moment someone made the clear durable. #4390 is that
-/// moment, so the assertions below are inverted; the mechanism narrative is
-/// kept because it is what makes the inverted assertions readable.
-///
-/// The mechanism, end to end:
-///
-/// 1. The op path fans a delete's whole `deleted_cohort` — seed *plus* every
-///    cascaded descendant — onto the engine (`dispatch_delete_descendants`), so
-///    on the delete-first device `C1A`'s register holds `P1`'s cohort ts even
-///    though `C1A` is not a delete seed. (Which is why
-///    `reproject_block_deleted_at_from_engine`'s old "the engine stores
-///    `deleted_at` on the delete seed only" claim was false for the op path,
-///    and is now corrected there.)
-/// 2. The move that follows has a TOMBSTONED subject, so
-///    `resolve_block_space`'s `deleted_at IS NULL` filter routes it to
-///    `apply_move_block_sql_only` — the arm with no engine to mirror onto.
-/// 3. SQL is re-derived (live) and — since #4390 — so is the register: the
-///    un-sweep threads the ids it cleared out through
-///    `ApplyEffects::unswept_cohort`, and
-///    `dispatch_unswept_cohort` replays the SETTLED SQL value onto the engine.
-///    The next `reproject_block_deleted_at_from_engine` therefore takes its
-///    `None` branch and leaves the subtree live.
-///
-/// The semantics this propagates — a CRDT-visible resurrection reaching the
-/// DELETING peer — are ruled ON: the maintainer ruling of 2026-08-26
-/// (<https://github.com/jfolcini/agaric/issues/4204#issuecomment-5420988056>),
-/// with the canonical statement of the mechanism on
-/// `crate::apply::sql_only::unsweep_inherited_cohort_after_move`.
-///
-/// This and the two-device tests below are the ones in the file that read the
-/// engine register, so they go through `apply_op` (see
-/// [`replay_with_fanout`]).
+/// A block moved out of a deleted parent onto a live one is live, in SQL and in
+/// the engine, with everything below it (#4204, #4390): the mark is on the
+/// parent it left. An import that projects the engine keeps it so.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn unsweep_reaches_the_engine_register_4204_4390() {
-    let (_dir, pool, state) = seed_engine_world("unsweep_engine_register.db").await;
+async fn a_block_moved_out_of_a_deleted_parent_is_live_in_the_engine_4204_4390() {
+    let (_dir, pool, state) = seed_engine_world("one_mark_engine_register.db").await;
 
     let del = append_delete(&pool, P1_ID).await;
     let mv = append_move(&pool, C1A_ID, P2_ID, MOVE_INDEX).await;
 
     replay_with_fanout(&pool, &state, &del).await;
-    // Step 1: the fan-out stamps a CASCADE MEMBER's register, not just the
-    // delete seed's — which is what `reproject_block_deleted_at_from_engine`'s
-    // "the engine stores deleted_at on the delete seed only" docstring gets
-    // wrong about the op path.
     assert_eq!(
         engine_deleted_at(&state, C1A_ID),
         Some(del.created_at.to_string()),
-        "precondition: `dispatch_delete_descendants` put P1's cohort ts on C1A's \
-         engine register even though C1A is not the delete seed"
+        "precondition: C1A is deleted with P1"
     );
 
     replay_with_fanout(&pool, &state, &mv).await;
 
-    // Step 2: SQL was re-derived...
-    assert_eq!(
-        shape_of(&pool, C1A_ID).await,
-        (Some(P2_ID.to_string()), None),
-        "the SQL half of the fix DID run (on the sql_only arm)"
-    );
-    // ...and so was the register.
-    assert_eq!(
-        engine_deleted_at(&state, C1A_ID),
-        None,
-        "#4390: the tombstoned-subject move runs on the engine-LESS arm, so the \
-         un-sweep threads its cleared ids out to `dispatch_unswept_cohort`, \
-         which clears the register. This assertion was `Some(cohort_ts)` while \
-         #4204's finding 3 was open."
-    );
-    assert_eq!(
-        engine_deleted_at(&state, G1A_ID),
-        None,
-        "#4390: the mirror covers the whole cleared COHORT, not just its head — \
-         a fan-out that reached only the move's subject would leave the \
-         descendant to re-trash the subtree on the next import"
-    );
-
-    // Step 3: therefore the next snapshot import PRESERVES the re-derivation.
-    let mut conn = pool.acquire().await.expect("acquire");
     for id in [C1A_ID, G1A_ID] {
-        let register = engine_deleted_at(&state, id);
-        crate::loro::projection::reproject_block_deleted_at_from_engine(
-            &mut conn,
-            &BlockId::from_trusted(id),
-            register.as_deref(),
-        )
-        .await
-        .expect("reproject_block_deleted_at_from_engine");
+        assert_eq!(engine_deleted_at(&state, id), None, "{id} in the engine");
     }
+    let mut conn = pool.acquire().await.expect("acquire");
+    let states = engine_states(&state, &[C1A_ID, G1A_ID]);
+    let changed = crate::loro::projection::project_deleted_at(&mut conn, &states)
+        .await
+        .expect("project_deleted_at");
     drop(conn);
+    assert_eq!(changed, Vec::<String>::new(), "SQL already agrees");
     assert_eq!(
         shape_of(&pool, C1A_ID).await,
-        (Some(P2_ID.to_string()), None),
-        "#4390: an import-path reproject reads a CLEARED register and leaves the \
-         subtree live, so the op-path convergence is durable. This assertion was \
-         `Some(cohort_ts)` — the re-trash — while finding 3 was open."
+        (Some(P2_ID.to_string()), None)
     );
     assert_eq!(
         shape_of(&pool, G1A_ID).await,
-        (Some(C1A_ID.to_string()), None),
-        "#4390: and the descendant with it — the re-trash was a CASCADE, so a \
-         half-cleared cohort would still have taken the subtree down"
+        (Some(C1A_ID.to_string()), None)
     );
 }
 
-/// The mirror replays the SETTLED cohort, and the engine
-/// register is where that is observable without ambiguity.
-///
-/// # Why this test exists separately from the two-device ones
-///
-/// In the shape the moved subtree ends up under a TOMBSTONED target, so
-/// an importing peer can derive the right cohort from the TARGET's register
-/// even when the subtree's own register is wrong — `P2`'s cascade reaches
-/// `C1A` and `project_delete_block_to_sql`'s `deleted_at IS NULL` walk makes
-/// the first stamp stick. That masking is real, and it means the two-device
-/// tests do NOT redden when the mirror replays a blanket `RestoreBlock`
-/// instead of the settled value (measured, not assumed).
-///
-/// So the claim is asserted where nothing can stand in for it: on A's own
-/// register, against A's own SQL. Engine-and-SQL-agree is the invariant this
-/// whole file is built on — the engine arm's inline sweep mirror exists for
-/// exactly it, and #2017 is what a violation costs — and it is what a mirror
-/// that restored everything it un-swept would break, leaving the engine
-/// holding "alive" for a row SQL has trashed.
-///
-/// Reddens on a blanket-restore mirror (register `None`) and on a mirror that
-/// writes the MOVE op's `created_at` instead of the cohort ts (register equal
-/// to neither `t1` nor `t2`).
+/// Moved from one deleted parent to another, a block is deleted with the parent
+/// it is on now, at that parent's time (#4188): in the engine as in SQL.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_unswept_mirror_replays_the_settled_cohort_4188_4390() {
+async fn a_block_moved_between_deleted_parents_is_deleted_with_the_new_one_4188() {
     let (_dir, pool, state) = seed_engine_world("unswept_mirror_settled.db").await;
 
     let del_p1 = append_delete_at(&pool, P1_ID, TS_DELETE_P1).await;
@@ -2359,8 +2239,6 @@ async fn the_unswept_mirror_replays_the_settled_cohort_4188_4390() {
          indistinguishable from the right one"
     );
 
-    // Delete-first: the move gets a TOMBSTONED subject and routes to the
-    // engine-less arm, which is the only arm that un-sweeps.
     replay_with_fanout(&pool, &state, &del_p1).await;
     replay_with_fanout(&pool, &state, &del_p2).await;
     replay_with_fanout(&pool, &state, &mv).await;
@@ -2375,15 +2253,9 @@ async fn the_unswept_mirror_replays_the_settled_cohort_4188_4390() {
         assert_eq!(
             engine_deleted_at(&state, id),
             Some(TS_DELETE_P2.to_string()),
-            "#4390/#4188: the mirror must replay the value the tail SETTLED on, \
-             so the engine register and SQL agree. `None` here is the \
-             blanket-restore mirror (engine says alive, SQL says trashed — the \
-             #2017 divergence); any other timestamp is a mirror that wrote the \
-             move op's clock instead of the cohort's"
+            "{id} in the engine"
         );
     }
-    // The rows the un-sweep did NOT touch are the control: their registers come
-    // from `dispatch_delete_descendants` and must be untouched by all of this.
     assert_eq!(
         engine_deleted_at(&state, C1B_ID),
         Some(TS_DELETE_P1.to_string()),
@@ -2392,48 +2264,32 @@ async fn the_unswept_mirror_replays_the_settled_cohort_4188_4390() {
     );
 }
 
-/// Every fixture block, in the order the `#4390` import tests reproject them.
-const IMPORT_ORDER_ANCESTORS_FIRST: [&str; 8] = [
+/// `ids` with the time each is deleted at in `state`'s engine.
+fn engine_states(
+    state: &crate::loro::shared::LoroState,
+    ids: &[&str],
+) -> Vec<(String, Option<i64>)> {
+    ids.iter()
+        .map(|id| {
+            let at = engine_deleted_at(state, id).map(|at| at.parse().expect("epoch ms"));
+            ((*id).to_owned(), at)
+        })
+        .collect()
+}
+
+/// Every fixture block, parent before child.
+const FIXTURE_BLOCKS: [&str; 8] = [
     PAGE_ID, P1_ID, P2_ID, C1A_ID, C1B_ID, G1A_ID, C2A_ID, C2B_ID,
 ];
 
-/// The same set with the MOVED subtree reprojected BEFORE the parents whose
-/// cascades would otherwise reach it.
-///
-/// Both orders are reachable in production — `apply_remote` walks whatever
-/// changed set the CRDT diff yields and specifies no order — and they are NOT
-/// interchangeable against a stale register: with the wrong register, whether
-/// the moved block ends up in the old cohort or the new one depends on which of
-/// the two cascades touches it first (`project_delete_block_to_sql`'s
-/// `deleted_at IS NULL` filter makes the FIRST stamp stick). Running both is
-/// what stops the half of these tests from passing for the wrong reason.
-const IMPORT_ORDER_SUBTREE_FIRST: [&str; 8] = [
-    C1A_ID, G1A_ID, PAGE_ID, P1_ID, P2_ID, C1B_ID, C2A_ID, C2B_ID,
-];
-
-/// Model an inbound SNAPSHOT IMPORT on `dst` from `src`'s per-space
-/// engine: the two `apply_remote` passes that decide `(parent_id, deleted_at)`,
-/// in its order.
-///
-/// * **Core columns.** The CRDT carries `parent_id`, so the move reaches `dst`
-///   this way. [`crate::loro::projection::project_block_full_to_sql`]
-///   deliberately PRESERVES `deleted_at` (re-deriving it per block would
-///   resurrect soft-deleted descendants), which is exactly why the engine
-///   register is the only channel the move's tombstone re-derivation can
-///   travel on — and why #4204's finding 3 was a real two-peer divergence
-///   rather than a cosmetic one.
-/// * **`deleted_at`.** `reproject_block_deleted_at_from_engine` per block, fed
-///   the source's register. This is the branch the whole issue turns on.
-///
-/// `reproject_order` selects which order Pass C visits the blocks in; see
-/// [`IMPORT_ORDER_SUBTREE_FIRST`].
+/// Model an import on `dst` of `src`'s per-space engine: the two passes of
+/// `apply_remote` that decide `(parent_id, deleted_at)`, in its order.
 async fn import_snapshot_into(
     dst_pool: &SqlitePool,
     src_pool: &SqlitePool,
     src_state: &crate::loro::shared::LoroState,
-    reproject_order: &[&str],
 ) {
-    for id in IMPORT_ORDER_ANCESTORS_FIRST {
+    for id in FIXTURE_BLOCKS {
         let (parent, _) = shape_of(src_pool, id).await;
         sqlx::query("UPDATE blocks SET parent_id = ? WHERE id = ?")
             .bind(parent)
@@ -2444,46 +2300,19 @@ async fn import_snapshot_into(
     }
 
     let mut conn = dst_pool.acquire().await.expect("acquire");
-    for id in reproject_order {
-        let register = engine_deleted_at(src_state, id);
-        crate::loro::projection::reproject_block_deleted_at_from_engine(
-            &mut conn,
-            &BlockId::from_trusted(id),
-            register.as_deref(),
-        )
+    let states = engine_states(src_state, &FIXTURE_BLOCKS);
+    crate::loro::projection::project_deleted_at(&mut conn, &states)
         .await
-        .expect("import pass: reproject_block_deleted_at_from_engine");
-    }
+        .expect("import pass: project_deleted_at");
     drop(conn);
 }
 
-/// #4390's acceptance shape: device A learns `{Delete…, Move}` by OP REPLAY,
-/// device B learns the move by SNAPSHOT IMPORT, and the two must agree.
-///
-/// Returns `(a_shape, b_shape_ancestors_first, b_shape_subtree_first)`.
-///
-/// # Device B applies NO ops
-///
-/// That is what "syncs by snapshot import RATHER THAN op replay" means: B does
-/// not receive the op log, so it does not receive the deletes either. Every
-/// `deleted_at` B ends with is derived from A's engine registers, which is
-/// precisely the channel #4390 fixed — nothing else can supply the answer, so
-/// the test cannot pass for another reason.
-///
-/// The variant where B replays the two deletes as OPS and then imports is
-/// deliberately NOT what this models, and the reason is worth recording: such a
-/// B has already cascaded `C1A` into the OLD cohort, and
-/// `reproject_block_deleted_at_from_engine`'s `Some(ts)` branch delegates to
-/// `project_delete_block_to_sql`, whose `deleted_at IS NULL` walk skips a row
-/// that is already deleted at ANY timestamp. So that B keeps `t1` whatever the
-/// register says — an import-path re-stamp gap that is orthogonal to this
-/// issue, predates it, and is neither closed nor widened by #4390. Modelling it
-/// here would produce a test that stays red no matter what the register holds.
+/// Device A learns `{Delete…, Move}` by op replay and device B, which applies no
+/// op, by importing A's engine. Returns `(a_shape, b_shape)`.
 async fn two_device_import_shapes(
     db_prefix: &str,
     delete_target_too: bool,
 ) -> (
-    Vec<(&'static str, (Option<String>, Option<i64>))>,
     Vec<(&'static str, (Option<String>, Option<i64>))>,
     Vec<(&'static str, (Option<String>, Option<i64>))>,
 ) {
@@ -2495,8 +2324,6 @@ async fn two_device_import_shapes(
     let del_p2 = delete_target_too.then_some(append_delete_at(&pool_a, P2_ID, TS_DELETE_P2).await);
     let mv = append_move(&pool_a, C1A_ID, P2_ID, MOVE_INDEX).await;
 
-    // Device A: delete(s) FIRST, then the move — the order that hands the move
-    // a TOMBSTONED subject and therefore routes it to the engine-less arm.
     replay_with_fanout(&pool_a, &state_a, &del_p1).await;
     if let Some(rec) = del_p2.as_ref() {
         replay_with_fanout(&pool_a, &state_a, rec).await;
@@ -2505,44 +2332,16 @@ async fn two_device_import_shapes(
 
     let a_shape = world_shape(&pool_a).await;
 
-    let mut b_shapes = Vec::new();
-    for (suffix, order) in [
-        ("b1", IMPORT_ORDER_ANCESTORS_FIRST),
-        ("b2", IMPORT_ORDER_SUBTREE_FIRST),
-    ] {
-        // Seeded live and left alone: B applies no ops at all, so its whole
-        // `deleted_at` picture comes off A's registers in the import below.
-        let (_dir_b, pool_b, _state_b) =
-            seed_engine_world(&format!("{db_prefix}_{suffix}.db")).await;
-        import_snapshot_into(&pool_b, &pool_a, &state_a, &order).await;
-        b_shapes.push(world_shape(&pool_b).await);
-        // Keep the temp dir alive until the shape has been read.
-        drop(_dir_b);
-    }
-
-    let b_subtree_first = b_shapes.pop().expect("two orders were pushed");
-    let b_ancestors_first = b_shapes.pop().expect("two orders were pushed");
-    (a_shape, b_ancestors_first, b_subtree_first)
+    let (_dir_b, pool_b, _state_b) = seed_engine_world(&format!("{db_prefix}_b.db")).await;
+    import_snapshot_into(&pool_b, &pool_a, &state_a).await;
+    (a_shape, world_shape(&pool_b).await)
 }
 
-/// The op-replay peer and the SNAPSHOT-IMPORT peer must end in
-/// the same state when a block is moved OUT of a deleted parent onto a LIVE
-/// one.
-///
-/// This is the divergence #4204's finding 3 named and could not close: A
-/// re-derives `C1A`'s tombstone away in SQL, B imports A's snapshot, and — with
-/// the register still holding `P1`'s cohort ts — B's
-/// `reproject_block_deleted_at_from_engine` takes its `Some(ts)` branch and
-/// re-trashes the subtree. One peer shows the subtree, the other does not: the
-/// visible-vs-invisible split.
-///
-/// Reverting either half of the plumbing (`unsweep_inherited_cohort_after_move`
-/// returning `()`, or dropping `dispatch_unswept_cohort` from the cohort
-/// fan-out) reddens this, in BOTH import orders.
+/// The device that replayed the ops and the one that imported end in the same
+/// state when a block is moved out of a deleted parent onto a live one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_snapshot_import_peer_agrees_with_the_op_replay_peer_4204_4390() {
-    let (a, b_ancestors_first, b_subtree_first) =
-        two_device_import_shapes("import_live_target", false).await;
+    let (a, b) = two_device_import_shapes("import_live_target", false).await;
 
     // Non-vacuity FIRST: pin what A converged on, so the equalities below
     // cannot be satisfied by two devices that both re-trashed the subtree.
@@ -2566,50 +2365,14 @@ async fn a_snapshot_import_peer_agrees_with_the_op_replay_peer_4204_4390() {
          world where everything came back would make this test vacuous"
     );
 
-    assert_eq!(
-        b_ancestors_first, a,
-        "#4390/#4204: a peer that learns the move by SNAPSHOT IMPORT must reach \
-         the same state as the peer that learned it by op replay. Before #4390 \
-         the import peer re-trashed the subtree from a register still holding \
-         P1's cohort ts."
-    );
-    assert_eq!(
-        b_subtree_first, a,
-        "#4390/#4204: and in the other Pass-C order too — `apply_remote` \
-         specifies none"
-    );
+    assert_eq!(b, a);
 }
 
-/// The same claim where BOTH endpoints are deleted, so the
-/// re-derivation re-stamps rather than resurrects.
-///
-/// A stops with `C1A` in `P2`'s cohort (`t2`) rather than live, so what the
-/// import peer has to agree about here is WHICH cohort, not merely whether the
-/// subtree is visible. A register left at `t1` produces exactly that
-/// disagreement.
-///
-/// The `IMPORT_ORDER_SUBTREE_FIRST` half is the load-bearing one: with the
-/// ancestors reprojected first, `P2`'s own cascade reaches `C1A` and stamps
-/// `t2` regardless of what `C1A`'s register says, so that order alone would
-/// pass against a stale register.
-///
-/// # What this test does NOT catch, measured rather than assumed
-///
-/// That same masking has a limit worth stating, because the obvious reading of
-/// this test overclaims. A mirror that replayed a blanket `RestoreBlock` for
-/// everything the un-sweep cleared — the naive fix — leaves this test GREEN in
-/// both orders: with `C1A`'s register `NULL`, the ancestors-first order has
-/// `P2`'s cascade stamp `t2` before `C1A` is visited (and the
-/// `(Some(_), Some(_))` resurrection guard then declines to undo it), and the
-/// subtree-first order finds `P2` still live in the importer and no-ops until
-/// the same cascade arrives. The claim that only the SETTLED value converges
-/// is therefore asserted where nothing can stand in for it — on the register
-/// itself, by
-/// [`the_unswept_mirror_replays_the_settled_cohort_4188_4390`].
+/// The same where both parents are deleted, so what the two must agree on is
+/// which deletion the moved block belongs to.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_snapshot_import_peer_agrees_on_the_cohort_too_4188_4390() {
-    let (a, b_ancestors_first, b_subtree_first) =
-        two_device_import_shapes("import_trashed_target", true).await;
+    let (a, b) = two_device_import_shapes("import_trashed_target", true).await;
 
     let a_map: std::collections::HashMap<_, _> = a.iter().cloned().collect();
     assert_eq!(
@@ -2630,539 +2393,5 @@ async fn a_snapshot_import_peer_agrees_on_the_cohort_too_4188_4390() {
          t2 are genuinely distinguishable in this fixture"
     );
 
-    assert_eq!(
-        b_ancestors_first, a,
-        "#4390/#4188: the snapshot-import peer must agree about the COHORT, not \
-         just about visibility"
-    );
-    assert_eq!(
-        b_subtree_first, a,
-        "#4390/#4188: and when Pass C reaches the moved subtree BEFORE the \
-         cascade that would otherwise re-stamp it — the order in which a stale \
-         register decides the answer"
-    );
-}
-
-/// Fallback arm: NO engine. Seed the identical hierarchy in SQL, stamp `P1`'s
-/// delete cascade at `source_ts` (so `C1A`'s tombstone is INHERITED, exactly
-/// what the delete-first replay order hands the move), optionally stamp `P2`'s
-/// subtree at `target_ts`, then call `apply_move_block_sql_only` — the exact fn
-/// the engine arm's routing degrades to.
-async fn run_fallback_unsweep_arm(
-    db_name: &str,
-    source_ts: i64,
-    target_ts: Option<i64>,
-) -> (
-    (Option<String>, Option<i64>),
-    (Option<String>, Option<i64>),
-    (Option<String>, Option<i64>),
-    (Option<String>, Option<i64>),
-) {
-    let dir = TempDir::new().expect("tempdir");
-    let pool = init_pool(&dir.path().join(db_name))
-        .await
-        .expect("init_pool");
-    seed_space(&pool).await;
-    seed_hierarchy_sql(&pool).await;
-    insert_block_row(
-        &pool,
-        G1A_ID,
-        "content",
-        Some(C1A_ID),
-        0,
-        Some(PAGE_ID),
-        Some(SPACE_ID),
-    )
-    .await;
-    // The delete cascade the mover peer never saw: P1 and its whole subtree.
-    sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id IN (?, ?, ?, ?)")
-        .bind(source_ts)
-        .bind(P1_ID)
-        .bind(C1A_ID)
-        .bind(C1B_ID)
-        .bind(G1A_ID)
-        .execute(&pool)
-        .await
-        .expect("tombstone P1 subtree");
-    if let Some(ts) = target_ts {
-        sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id IN (?, ?, ?)")
-            .bind(ts)
-            .bind(P2_ID)
-            .bind(C2A_ID)
-            .bind(C2B_ID)
-            .execute(&pool)
-            .await
-            .expect("tombstone P2 subtree");
-    }
-
-    let mut conn = pool.acquire().await.expect("acquire");
-    apply_move_block_sql_only(
-        &mut conn,
-        MoveBlockPayload {
-            block_id: BlockId::from_trusted(C1A_ID),
-            new_parent_id: Some(BlockId::from_trusted(P2_ID)),
-            new_position: agaric_store::pagination::index_to_provisional_position(MOVE_INDEX),
-            new_index: Some(MOVE_INDEX),
-            prior: None,
-        },
-    )
-    .await
-    .expect("apply_move_block_sql_only");
-    drop(conn);
-
-    (
-        shape_of(&pool, C1A_ID).await,
-        shape_of(&pool, G1A_ID).await,
-        shape_of(&pool, C1B_ID).await,
-        shape_of(&pool, P1_ID).await,
-    )
-}
-
-/// The `sql_only` fallback arm runs the SAME un-sweep tail as the engine arm.
-///
-/// #1323's rule for this file: a repair that lands on one materializer arm only
-/// is worse than the bug, because the two arms then disagree about the same op.
-/// The engine tests above drive `apply_move_block_via_loro`; this one drives
-/// `apply_move_block_sql_only` directly (the fn that arm's own routing degrades
-/// to when space resolution fails or the engine tree is missing the block) and
-/// demands both #4204's and #4188's answers from it.
-///
-/// The two arms' absolute cohort timestamps differ by construction — the engine
-/// arm takes them from the op records, this arm from fixture constants — so
-/// what is asserted is the same RELATION: an inherited tombstone is re-derived
-/// from the new position, and the siblings left behind keep the old cohort.
-///
-/// Removing the `unsweep_inherited_cohort_after_move` call from
-/// `apply_move_block_sql_only` reddens both halves.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn unsweep_runs_on_the_sql_only_arm_too_4204_4188() {
-    // The target parent is LIVE, so the re-derivation finds no cohort
-    // and the moved subtree comes back.
-    let (c1a, g1a, c1b, p1) =
-        run_fallback_unsweep_arm("fallback_unsweep_live_target.db", TS_DELETE_P1, None).await;
-    assert_eq!(
-        c1a,
-        (Some(P2_ID.to_string()), None),
-        "#4204 (sql_only arm): C1A moved onto a LIVE P2 must end live, as it does \
-         on the engine arm"
-    );
-    assert_eq!(
-        g1a,
-        (Some(C1A_ID.to_string()), None),
-        "#4204 (sql_only arm): the re-derivation covers the moved COHORT, not just \
-         its head"
-    );
-    assert_eq!(
-        c1b,
-        (Some(P1_ID.to_string()), Some(TS_DELETE_P1)),
-        "#4204 (sql_only arm): the sibling that did not move keeps P1's cohort — \
-         the un-sweep must not undo the delete"
-    );
-    assert_eq!(
-        p1,
-        (Some(PAGE_ID.to_string()), Some(TS_DELETE_P1)),
-        "#4204 (sql_only arm): P1 itself stays trashed"
-    );
-
-    // The target parent is trashed in a DIFFERENT cohort, so the
-    // re-derivation re-stamps rather than resurrects.
-    let (c1a, g1a, c1b, _p1) = run_fallback_unsweep_arm(
-        "fallback_unsweep_trashed_target.db",
-        TS_DELETE_P1,
-        Some(TS_DELETE_P2),
-    )
-    .await;
-    assert_eq!(
-        c1a,
-        (Some(P2_ID.to_string()), Some(TS_DELETE_P2)),
-        "#4188 (sql_only arm): C1A must land in the TARGET's cohort (t2), the one \
-         its final position implies"
-    );
-    assert_eq!(
-        g1a,
-        (Some(C1A_ID.to_string()), Some(TS_DELETE_P2)),
-        "#4188 (sql_only arm): the whole moved subtree is re-stamped, not just C1A"
-    );
-    assert_eq!(
-        c1b,
-        (Some(P1_ID.to_string()), Some(TS_DELETE_P1)),
-        "#4188 (sql_only arm): the sibling that did not move keeps t1"
-    );
-}
-
-/// The short-circuit is LOAD-BEARING on this arm, not an optimisation: a move
-/// WITHIN one cohort must leave `deleted_at` alone, including on rows the
-/// re-derivation would otherwise pull in.
-///
-/// Fixture: `P1`'s cascade tombstoned `P1`, `C1A` and `C1B` at `t1`, but `G1A`
-/// was created under `C1A` AFTER that cascade (a peer adding a child to a block
-/// another device concurrently deleted), so it is LIVE under a tombstone — the
-/// pre-existing orphan shape `recover_move_of_an_already_tombstoned_block_…`
-/// also fixes. Then `Move(C1A → C1B)`, both endpoints in the SAME cohort.
-///
-/// Without the short-circuit the un-sweep would clear `C1A`'s `t1` and hand a
-/// LIVE subject to `sweep_move_under_tombstoned_ancestor`, whose cascade walks
-/// ACTIVE descendants — so it would stamp `G1A` at `t1` too, silently adopting
-/// an orphan the move never touched. `deleted_at` on `C1A` would land back on
-/// the same value, which is why only `G1A` can witness this.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn unsweep_short_circuits_a_move_within_one_cohort_4188() {
-    let dir = TempDir::new().expect("tempdir");
-    let pool = init_pool(&dir.path().join("fallback_unsweep_same_cohort.db"))
-        .await
-        .expect("init_pool");
-    seed_space(&pool).await;
-    seed_hierarchy_sql(&pool).await;
-    sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id IN (?, ?, ?)")
-        .bind(TS_DELETE_P1)
-        .bind(P1_ID)
-        .bind(C1A_ID)
-        .bind(C1B_ID)
-        .execute(&pool)
-        .await
-        .expect("tombstone P1 subtree");
-    // Created after the cascade: live under a tombstone.
-    insert_block_row(
-        &pool,
-        G1A_ID,
-        "content",
-        Some(C1A_ID),
-        0,
-        Some(PAGE_ID),
-        Some(SPACE_ID),
-    )
-    .await;
-
-    let mut conn = pool.acquire().await.expect("acquire");
-    apply_move_block_sql_only(
-        &mut conn,
-        MoveBlockPayload {
-            block_id: BlockId::from_trusted(C1A_ID),
-            new_parent_id: Some(BlockId::from_trusted(C1B_ID)),
-            new_position: agaric_store::pagination::index_to_provisional_position(0),
-            new_index: Some(0),
-            prior: None,
-        },
-    )
-    .await
-    .expect("apply_move_block_sql_only");
-    drop(conn);
-
-    assert_eq!(
-        shape_of(&pool, C1A_ID).await,
-        (Some(C1B_ID.to_string()), Some(TS_DELETE_P1)),
-        "the move applies and the subject keeps the cohort its new position still \
-         implies"
-    );
-    assert_eq!(
-        shape_of(&pool, G1A_ID).await,
-        (Some(C1A_ID.to_string()), None),
-        "#4188: the short-circuit must skip the clear-and-re-stamp entirely — \
-         re-deriving here would sweep this PRE-EXISTING live orphan into P1's \
-         cohort, which is neither what the move asked for nor what the delete's \
-         own cascade produced"
-    );
-}
-
-// ======================================================================
-// The un-sweep mirror and a block that is absent from the engine
-// ======================================================================
-
-/// Thread-safe buffered writer usable as a `tracing_subscriber::fmt` writer,
-/// so a test can read the events production actually emitted. Mirrors the
-/// `db::tests::BufWriter` precedent (that one is private to its module).
-#[derive(Clone, Default)]
-struct EventBuf(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-
-impl std::io::Write for EventBuf {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for EventBuf {
-    type Writer = EventBuf;
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
-
-impl EventBuf {
-    fn contents(&self) -> String {
-        String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
-    }
-}
-
-/// Is `block_id` present in the engine's tree? The exact probe the
-/// #4468/#4472 guards make (`known_absent_from_engine` → `contains_block`), so
-/// the preconditions below classify POSITIVELY (this block is known-present /
-/// known-absent) rather than inferring membership.
-fn engine_has_block(state: &crate::loro::shared::LoroState, block_id: &str) -> bool {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
-    let mut guard = state
-        .registry
-        .for_doc(&doc_of(&space), DEVICE_ID)
-        .expect("for_doc (membership probe)");
-    let present = guard.engine_mut().contains_block(block_id);
-    drop(guard);
-    present
-}
-
-/// A cohort member ABSENT from the engine must be SKIPPED by
-/// the un-sweep mirror, not fed to `engine_apply`.
-///
-/// # The asymmetry this pins
-///
-/// `dispatch_unswept_cohort` picks a payload per member: `None` ⇒
-/// `RestoreBlock`, `Some(ts)` ⇒ `DeleteBlock`. On a block the engine has never
-/// seen, the engine's `apply_restore_block` returns `Ok` (an explicit silent
-/// no-op, mirroring the SQL UPDATE that matches zero rows) but
-/// `apply_delete_block` goes through `get_block_map`, which ERRORS on a missing
-/// node — and `engine_apply` converts that error into
-/// `merge::divergence::record` plus a `warn!` carrying the stable
-/// `engine_apply_diverged` marker.
-///
-/// So the SAME absent block is a no-op on one arm and a durable divergence
-/// signal on the other. And the arm that signals is reached precisely because
-/// engine routing failed: a block projected SQL-only during a no-space window,
-/// later given a `space_id`, is a legitimate state. The guard is the one the
-/// engine arm's inline sweep mirror already uses (`loro_apply`, the sweep
-/// block: `if engine.read_block(id)?.is_some()`).
-///
-/// # Why the assertion is a PAIR
-///
-/// "No divergence was recorded" is true for two reasons: the guard fired, OR
-/// control never reached the loop at all (an empty cohort, or the no-space
-/// early return, both of which are silent). A quiet log alone would therefore
-/// prove nothing. The discriminator only the intended path produces is the
-/// pair: quiet log AND the PRESENT member's engine register carrying the
-/// settled cohort ts — which only a run that entered the loop and dispatched
-/// can produce.
-///
-/// Reddens on removing the guard (the absent member reaches `get_block_map`
-/// and `engine_apply_diverged` lands in the log) and on a guard that over-fires
-/// (the present member is skipped too and its register stays `None`).
-#[tokio::test]
-async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
-    use tracing_subscriber::layer::SubscriberExt;
-
-    // Never created through the pipeline, so it lives in no engine — the
-    // shape of a block SQL projected during a no-space window.
-    // Crockford base32 (AGENTS.md invariant #8) excludes I/L/O/U, as every
-    // other fixture id in this file does.
-    const SQL_ONLY_ID: &str = "01HZ0000000000000000MVSQ1A";
-    // Distinguishable from every timestamp the fixture stamps, so the
-    // register assertion below cannot pass on a coincidence.
-    const COHORT_TS: i64 = 1_700_000_000_123;
-
-    let (_dir, pool, state) = seed_engine_world("unswept_absent_block.db").await;
-
-    assert!(
-        engine_has_block(&state, C1A_ID),
-        "precondition: C1A must BE in the engine — it is the member whose \
-         successful dispatch discriminates 'the guard fired' from 'control \
-         never reached the loop'"
-    );
-    assert!(
-        !engine_has_block(&state, SQL_ONLY_ID),
-        "precondition: the SQL-only id must be ABSENT from the engine, or the \
-         guard has nothing to guard against and this test cannot redden"
-    );
-
-    let root = append_move(&pool, C1A_ID, P2_ID, MOVE_INDEX).await;
-    // Both members take the `Some(ts)` arm — the one that errors on a missing
-    // node. Same payload shape, so the ONLY difference between them is engine
-    // membership.
-    let unswept = vec![
-        super::apply::UnsweptBlock {
-            block_id: C1A_ID.to_string(),
-            deleted_at: Some(COHORT_TS),
-        },
-        super::apply::UnsweptBlock {
-            block_id: SQL_ONLY_ID.to_string(),
-            deleted_at: Some(COHORT_TS),
-        },
-    ];
-
-    let writer = EventBuf::default();
-    let subscriber = tracing_subscriber::registry()
-        .with(tracing_subscriber::EnvFilter::new("warn"))
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_writer(writer.clone())
-                .with_ansi(false),
-        );
-    let log_guard = tracing::subscriber::set_default(subscriber);
-
-    super::apply::dispatch_unswept_cohort(&root, &unswept, &state);
-
-    drop(log_guard);
-    let log = writer.contents();
-
-    // Half 1 of the pair: the mirror RAN.
-    assert_eq!(
-        engine_deleted_at(&state, C1A_ID),
-        Some(COHORT_TS.to_string()),
-        "the present member must still be mirrored at the settled cohort ts — \
-         a guard that skipped it too would silence the log for the wrong reason"
-    );
-    // Half 2: and it stayed quiet about the absent one.
-    assert!(
-        !log.contains("engine_apply_diverged"),
-        "#4468: a block absent from the engine is a legitimate state (SQL-only \
-         projection during a no-space window), not drift — the mirror must skip \
-         it rather than raise the durable divergence signal. Captured warn \
-         output: {log}"
-    );
-}
-
-// ======================================================================
-// The delete-cascade mirror and a cohort member absent from the engine
-// ======================================================================
-
-/// A `deleted_cohort` member ABSENT from the engine must be
-/// SKIPPED by the delete-cascade mirror, not fed to `engine_apply`.
-///
-/// # The contradiction this pins
-///
-/// `ApplyEffects::deleted_cohort` is the set of rows the SQL cascade
-/// tombstoned. `dispatch_delete_descendants` hands every one of them to
-/// `engine_apply`, whose `DeleteBlock` arm goes through `get_block_map` —
-/// which ERRORS on a node this engine has never seen, and that error becomes a
-/// `merge::divergence::record` bump plus a `warn!` carrying the stable
-/// `engine_apply_diverged` marker.
-///
-/// That is #4468's asymmetry on a strictly more reachable path, and here the
-/// two halves of the system openly disagree: for a delete whose seed is absent,
-/// `apply_delete_block_via_loro` has already probed the SAME membership
-/// in-transaction, recorded the fallback, and
-/// taken the SQL-only cascade — calling the state a legitimate soft fallback.
-/// The cohort fan-out then called the identical state drift.
-///
-/// # Why the assertion is a TRIPLE
-///
-/// "No divergence was recorded" is true for at least three reasons: the guard
-/// fired, OR control never reached the loop (an empty cohort, or the no-space
-/// early return — both silent), OR the guard over-fired and skipped everything.
-/// A quiet log alone therefore proves nothing. The discriminators only the
-/// intended path can produce, together:
-///
-/// 1. the PRESENT member's engine `deleted_at` register carries the root's
-///    `created_at` — only a run that entered the loop and dispatched can write
-///    it (it starts `None`; nothing in the fixture deletes `C1A`);
-/// 2. the SQL-only fallback counter advanced by EXACTLY ONE across the
-///    dispatch — a positive signal that the skip fired for exactly the absent
-///    member. `0` catches "never reached the loop"; `2` catches an over-firing
-///    guard, from the opposite side to (1);
-/// 3. and the warn stream stayed quiet.
-///
-/// Under `cargo nextest run` each test owns its process, so the exact delta on
-/// the process-global monotonic counter is sound (the canonical statement is on
-/// `crate::loro::shared`'s module docs); `before` is sampled
-/// immediately before the dispatch.
-///
-/// Reddens on removing the guard (the absent member reaches `get_block_map`,
-/// `engine_apply_diverged` lands in the log, and the counter delta drops to 0)
-/// and on a guard that over-fires (`C1A` is skipped too — its register stays
-/// `None` and the delta is 2).
-///
-/// Plain `#[tokio::test]`, the same flavour as the sibling #4468 test. An
-/// earlier draft used `flavor = "multi_thread"` and justified it with "the
-/// single-threaded flavour deadlocks here". That was guessed, not measured,
-/// and it is FALSE: `dispatch_delete_descendants` contains no `.await` at
-/// all, so a current-thread runtime has nothing to block on. Measured on the
-/// Four consecutive runs under the plain flavour, four passes.
-/// The flavour is not free to choose, though, so the real constraint is
-/// recorded instead of the guessed one: `set_default` installs the capturing
-/// subscriber as a THREAD-LOCAL, so the assertions below are only meaningful
-/// if the dispatch is polled on the thread that installed it. Under
-/// `#[tokio::test]` it is — `block_on` polls the top-level future on the
-/// calling thread, and the dispatch has no `.await` to yield at, so nothing
-/// can migrate it to a worker. Verified rather than assumed — neutering the
-/// `continue` while keeping the `record` reddens the log assertion with the
-/// real `engine_apply_diverged` line, which is only possible if capture
-/// works.
-#[tokio::test]
-async fn the_delete_cascade_mirror_skips_a_cohort_member_absent_from_the_engine_4472() {
-    use tracing_subscriber::layer::SubscriberExt;
-
-    // Never created through the pipeline, so it lives in no engine — the shape
-    // of a block SQL projected during a no-space window. Crockford base32
-    // (AGENTS.md invariant #8) excludes I/L/O/U, as every other fixture id in
-    // this file does.
-    const SQL_ONLY_ID: &str = "01HZ0000000000000000MVSQ2B";
-
-    let (_dir, pool, state) = seed_engine_world("delete_cohort_absent_block.db").await;
-
-    assert!(
-        engine_has_block(&state, C1A_ID),
-        "precondition: C1A must BE in the engine — it is the member whose \
-         successful dispatch discriminates 'the guard fired' from 'control \
-         never reached the loop'"
-    );
-    assert!(
-        !engine_has_block(&state, SQL_ONLY_ID),
-        "precondition: the SQL-only id must be ABSENT from the engine, or the \
-         guard has nothing to guard against and this test cannot redden"
-    );
-    assert_eq!(
-        engine_deleted_at(&state, C1A_ID),
-        None,
-        "precondition: C1A's register must start empty, or half 1 of the \
-         assertion could pass without this dispatch writing anything"
-    );
-
-    // Every member of a delete cohort takes the SAME payload arm
-    // (`DeleteBlock`), so engine membership is the ONLY difference between the
-    // two below.
-    let root = append_delete(&pool, P1_ID).await;
-    let cohort = vec![C1A_ID.to_string(), SQL_ONLY_ID.to_string()];
-
-    let writer = EventBuf::default();
-    let subscriber = tracing_subscriber::registry()
-        .with(tracing_subscriber::EnvFilter::new("warn"))
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_writer(writer.clone())
-                .with_ansi(false),
-        );
-    let log_guard = tracing::subscriber::set_default(subscriber);
-
-    let fallbacks_before = super::sql_only_fallback::count();
-    super::apply::dispatch_delete_descendants(&root, &cohort, &state);
-    let fallbacks_after = super::sql_only_fallback::count();
-
-    drop(log_guard);
-    let log = writer.contents();
-
-    // Half 1 of the triple: the mirror RAN.
-    assert_eq!(
-        engine_deleted_at(&state, C1A_ID),
-        Some(root.created_at.to_string()),
-        "the present member must still be mirrored at the delete's ts — a \
-         guard that skipped it too would silence the log for the wrong reason"
-    );
-    // Half 2: and it skipped exactly one member, countably.
-    assert_eq!(
-        fallbacks_after - fallbacks_before,
-        1,
-        "#4472: the skip must be METERED — 'absent from the engine' is also \
-         the shape of genuine drift, so a silent skip leaves that population \
-         uncountable. Exactly one member is absent, so exactly one \
-         fallback must be recorded (0 ⇒ the loop was \
-         never entered or the skip is silent; 2 ⇒ the guard over-fired)"
-    );
-    // Half 3: and it stayed quiet about the absent one.
-    assert!(
-        !log.contains("engine_apply_diverged"),
-        "#4472: a cohort member absent from the engine is a legitimate state \
-         (SQL-only projection during a no-space window) — the very state the \
-         in-tx apply already recorded as a fallback — not drift. \
-         The mirror must skip it rather than raise the durable divergence \
-         signal. Captured warn output: {log}"
-    );
+    assert_eq!(b, a);
 }

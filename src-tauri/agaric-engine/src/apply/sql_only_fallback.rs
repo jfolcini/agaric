@@ -1,9 +1,8 @@
 //! Count of the ops the engine could not take.
 //!
-//! An op on a block the engine lacks, a create or move under a parent it
-//! lacks, and a cascade member it lacks go to SQL alone. No local command
-//! leaves a block out of the engine, so in production each one is a gap: the
-//! block's edits do not sync. SQL stands, Settings › App health shows the
+//! An op on a block the engine lacks and a create or move under a parent it
+//! lacks go to SQL alone. No local command leaves a block out of the engine,
+//! so in production each one is a gap: the block's edits do not sync. SQL stands, Settings › App health shows the
 //! count, and the integrity check names the block. It is a warning and not an
 //! error, since refusing the op would lose what the user typed.
 

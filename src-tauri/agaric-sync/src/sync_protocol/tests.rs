@@ -2839,8 +2839,6 @@ async fn loro_sync_e2e_round_trip_block_visible_on_b() {
     let block_id_a = "01HZPHASE3D5SYNCBLKAAAAAAAA";
 
     // Engine A — register one block.
-    // The sender's freshness gate reads its own SQL `deleted_at`;
-    // A has no soft-deletions, so a fresh empty pool keeps the gate green.
     let (pool_a, _dir_a) = test_pool().await;
     let registry_a = LoroEngineRegistry::new();
     {
@@ -2852,10 +2850,9 @@ async fn loro_sync_e2e_round_trip_block_visible_on_b() {
 
     // Build outgoing LoroSync via the prepare helper.
     let received_inner: LoroSyncMessage =
-        loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", None)
+        loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", None)
             .await
-            .expect("prepare_outgoing")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
+            .expect("prepare_outgoing");
 
     // Apply on B (fresh registry, fresh DB).
     let registry_b = LoroEngineRegistry::new();
@@ -2998,8 +2995,6 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
     let block_y = "01HZPHASE3D12BLOCKYFFFFFFF2";
 
     // ── Step 1 — A creates X, snapshot to B.
-    // A's freshness gate reads its own SQL `deleted_at`; A has no
-    // soft-deletions, so a fresh empty pool keeps the gate green.
     let (pool_a, _dir_a) = test_pool().await;
     let registry_a = LoroEngineRegistry::new();
     let registry_b = LoroEngineRegistry::new();
@@ -3011,10 +3006,9 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
     }
     {
         let received_inner =
-            loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", None)
+            loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", None)
                 .await
-                .expect("prepare_outgoing snapshot")
-                .expect("#1257 freshness gate must not refuse a consistent engine");
+                .expect("prepare_outgoing snapshot");
         let outcome = loro_sync::apply_remote(&pool_b, &registry_b, "device-B", received_inner)
             .await
             .expect("apply snapshot");
@@ -3056,10 +3050,9 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
     }
 
     let update_msg =
-        loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", Some(&b_vv))
+        loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", Some(&b_vv))
             .await
-            .expect("prepare_outgoing update")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
+            .expect("prepare_outgoing update");
     let (echoed_from_vv, update_bytes_len) = match &update_msg {
         LoroSyncMessage::Update { from_vv, bytes, .. } => (from_vv.clone(), bytes.len()),
         other => panic!("expected Update variant, got {other:?}"),
@@ -3154,16 +3147,12 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
     // writer of its own ops, a Snapshot is what `prepare_outgoing(None)`
     // would produce — and is the safe choice when neither peer has
     // observed the other yet.
-    let inner_a_to_b =
-        loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", None)
-            .await
-            .expect("A prepare_outgoing")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
-    let inner_b_to_a =
-        loro_sync::prepare_outgoing_for_pool(&pool_b, &registry_b, &space, "device-B", None)
-            .await
-            .expect("B prepare_outgoing")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
+    let inner_a_to_b = loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", None)
+        .await
+        .expect("A prepare_outgoing");
+    let inner_b_to_a = loro_sync::prepare_outgoing(&pool_b, &registry_b, &space, "device-B", None)
+        .await
+        .expect("B prepare_outgoing");
 
     // Mutual import: A applies B's snapshot, B applies A's snapshot.
     let outcome_ab = loro_sync::apply_remote(&pool_b, &registry_b, "device-B", inner_a_to_b)
@@ -3297,10 +3286,9 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
         device_t: &str,
     ) {
         let received_inner: LoroSyncMessage =
-            loro_sync::prepare_outgoing_for_pool(pool_a, registry_a, space, "device-A", peer_vv)
+            loro_sync::prepare_outgoing(pool_a, registry_a, space, "device-A", peer_vv)
                 .await
-                .expect("prepare_outgoing")
-                .expect("#1257 freshness gate must not refuse a consistent engine");
+                .expect("prepare_outgoing");
         let outcome = loro_sync::apply_remote(pool_t, registry_t, device_t, received_inner)
             .await
             .expect("apply_remote");
@@ -3425,8 +3413,8 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
     }
 
     // ── On A: capture B's vv, hard-purge the page subtree in A's engine, then
-    // project that purge into A's SQL so the freshness gate stays green
-    // and A is internally consistent before the second export.
+    // project that purge into A's SQL so A is consistent
+    // before the second export.
     let b_vv: Vec<u8> = {
         let mut g = registry_b
             .for_doc(&space, "device-B")
@@ -5023,120 +5011,6 @@ async fn certless_session_still_resolves_the_peer_from_heads_4085() {
 }
 
 // ── A refused export is reported ──────────────────────────────
-
-/// A space whose engine holds a block live that SQL has soft-deleted, with an
-/// unprojected inbound change that keeps the export's repair off it.
-async fn seed_engine_live_sql_deleted_block(
-    pool: &SqlitePool,
-    materializer: &Materializer,
-    space: &agaric_engine::loro::doc_key::DocKey,
-    block_id: &str,
-) {
-    materializer
-        .loro_state()
-        .registry
-        .for_doc(space, "local-dev")
-        .expect("for_doc")
-        .engine_mut()
-        .apply_create_block(block_id, "content", "kept by the engine", None, 0)
-        .expect("create");
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-         VALUES (?, 'content', 'kept by the engine', NULL, 1, ?)",
-    )
-    .bind(block_id)
-    .bind(FIXED_TS)
-    .execute(pool)
-    .await
-    .expect("insert soft-deleted block");
-    sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, x'00', 0)")
-        .bind(space.as_str())
-        .execute(pool)
-        .await
-        .expect("insert inbox row");
-}
-
-/// One responder session against `materializer`'s engines, returning the
-/// `ExportRefused` reports it emitted.
-async fn export_refusals_of_one_responder_session(
-    pool: &SqlitePool,
-    materializer: &Materializer,
-) -> Vec<bool> {
-    use crate::sync_events::{RecordingEventSink, SyncEvent};
-    use std::sync::Arc;
-
-    let sink = Arc::new(RecordingEventSink::new());
-    let mut orch = SyncOrchestrator::new(
-        pool.clone(),
-        "local-dev".into(),
-        Arc::new(materializer.clone()),
-    )
-    .with_event_sink(Box::new(sink.clone()));
-    orch.handle_message(SyncMessage::HeadExchange {
-        heads: vec![DeviceHead {
-            device_id: "remote-dev".into(),
-            seq: 1,
-            hash: "abc".into(),
-        }],
-        loro_vvs: vec![],
-        engine_format_version: agaric_engine::loro::engine::ENGINE_FORMAT_VERSION,
-        op_log_replication: false,
-        op_log_batch_chunked: false,
-        pairing_proof: None,
-        device_name: None,
-        sender_device_id: None,
-    })
-    .await
-    .expect("head exchange");
-    sink.events()
-        .into_iter()
-        .filter_map(|e| match e {
-            SyncEvent::ExportRefused { refused } => Some(refused),
-            _ => None,
-        })
-        .collect()
-}
-
-/// A responder that refuses the export says so in an event, again on every
-/// round that still refuses it, and once more on the first round that sends.
-///
-/// Reads the process-global `EXPORT_REFUSAL_REPORTED`, so it needs a process
-/// of its own (nextest): another test's export round moves the flag.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_refused_export_is_reported_until_the_changes_go_out_again_6523() {
-    let (pool, _dir) = test_pool().await;
-    let materializer = Materializer::new(pool.clone());
-    let space = agaric_engine::loro::doc_key::DocKey::vault();
-    let block_id = "01HZ6523REFUSEDBLOCKAAAAAA";
-    seed_engine_live_sql_deleted_block(&pool, &materializer, &space, block_id).await;
-
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        vec![true],
-    );
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        vec![true],
-        "a round that still refuses says so again"
-    );
-
-    sqlx::query("DELETE FROM loro_sync_inbox")
-        .execute(&pool)
-        .await
-        .expect("the inbound change is projected");
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        vec![false],
-        "the first round that sends clears the report"
-    );
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        Vec::<bool>::new(),
-        "a healthy round after the clearing one reports nothing"
-    );
-
-    materializer.shutdown();
-}
 
 // ── Device name on the wire ───────────────────────────────────
 

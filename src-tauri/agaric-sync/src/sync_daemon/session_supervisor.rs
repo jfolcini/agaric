@@ -3476,9 +3476,8 @@ mod tests {
     }
 
     /// `reply_sync_complete`'s empty-stream short-circuit stamps
-    /// `streamed_at` even on the degraded branch — the freshness gate
-    /// refused *every* registered space, so nothing was actually shipped —
-    /// which widens `still_serving_this_peer` to cover a peer we are
+    /// `streamed_at` even when nothing was shipped, which
+    /// widens `still_serving_this_peer` to cover a peer we are
     /// currently declining to serve. That is only safe because suppression
     /// requires `already_reported && still_serving`, never `still_serving`
     /// alone: this pins that the FIRST report against such a peer still

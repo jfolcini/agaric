@@ -87,25 +87,6 @@ describe('useSyncStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // setExportRefused
-  // ---------------------------------------------------------------------------
-  describe('setExportRefused', () => {
-    it('keeps the last report, and reset clears it', () => {
-      useSyncStore.getState().setExportRefused(true)
-      expect(useSyncStore.getState().exportRefused).toBe(true)
-
-      useSyncStore.getState().reset()
-      expect(useSyncStore.getState().exportRefused).toBe(false)
-    })
-
-    it('outlives a state change, as a refusal is no session state', () => {
-      useSyncStore.getState().setExportRefused(true)
-      useSyncStore.getState().setState('idle')
-      expect(useSyncStore.getState().exportRefused).toBe(true)
-    })
-  })
-
-  // ---------------------------------------------------------------------------
   // setPeers
   // ---------------------------------------------------------------------------
   describe('setPeers', () => {
