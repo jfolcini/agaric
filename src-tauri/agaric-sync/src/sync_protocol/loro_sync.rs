@@ -1658,10 +1658,6 @@ pub(super) async fn keep_latest_moves(
                 .await?;
         }
     }
-    for (space_id, ids) in &mut kept {
-        // One can have gone with the page above it.
-        ids.retain(|id| registry.spaces_containing(id.as_str()).contains(space_id));
-    }
     let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
     changed.extend(seed_what_only_a_copy_had(tx, engines, device_id, under_losing).await?);
     Ok(changed)
@@ -1713,7 +1709,9 @@ pub(super) async fn reproject_rows(
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     let (registry, _) = engines;
     let mut changed = Vec::new();
-    for (space_id, ids) in by_space {
+    for (space_id, mut ids) in by_space {
+        // One can have gone with the page above it: its rows stay.
+        ids.retain(|id| registry.spaces_containing(id.as_str()).contains(&space_id));
         let (states, _, _) = read_projection_states(registry, device_id, &space_id, &ids, &[])?;
         let swept =
             project_passes_abc(&mut *tx, (registry, device_id, &space_id), &ids, &states).await?;
