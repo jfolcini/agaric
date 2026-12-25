@@ -519,8 +519,7 @@ impl LoroEngine {
             }
             // One that is not the node of its block is a twin too, and deleted.
             if *self.index.entry(id.clone()).or_insert(child) == child {
-                let placed = self.place_after(&id, block_id, &after);
-                match placed.and_then(|()| self.note_followed(&id)) {
+                match self.take_along(&id, block_id, &after) {
                     Ok(()) => moved = true,
                     Err(error) => {
                         tracing::warn!(block_id, %error, "a twin's child stayed under it");
@@ -530,18 +529,6 @@ impl LoroEngine {
             after.insert(0, id);
         }
         moved
-    }
-
-    /// The op that just placed `block_id` took it along with its parent: this
-    /// device did not put it there.
-    fn note_followed(&mut self, block_id: &str) -> Result<(), AppError> {
-        let failed = |e| AppError::validation(format!("loro: mark followed on {block_id}: {e}"));
-        let at = i64::from(self.own_ops());
-        self.get_block_map(block_id, "mark followed")?
-            .insert(FIELD_FOLLOWED, at)
-            .map_err(failed)?;
-        self.doc.commit();
-        Ok(())
     }
 
     /// Another device merged a node and had not seen what this one put under it:

@@ -81,7 +81,7 @@ use loro::{ExportMode, LoroDoc};
 use parking_lot::lock_api::ArcMutexGuard;
 use parking_lot::{Mutex, RawMutex};
 
-use crate::loro::engine::{Brought, LoroEngine, MoveSaw, PropertyValue, Unseen};
+use crate::loro::engine::{BlockCopy, Brought, LoroEngine, MoveSaw, PropertyValue, Unseen};
 use agaric_core::error::AppError;
 use agaric_store::space::SpaceId;
 
@@ -802,13 +802,59 @@ impl LoroEngineRegistry {
         found.into_iter().map(|(_, at)| at).max()
     }
 
-    /// The docs `block_id` is or was in, with how much of each this device has.
-    /// The caller must hold no engine guard.
-    pub fn docs_that_had(&self, block_id: &str) -> Vec<(SpaceId, Vec<u8>)> {
-        let asked = [block_id].into_iter().collect();
-        self.probe_engines(|engine| {
-            (!engine.node_traces(&asked).is_empty()).then(|| engine.version_vector())
-        })
+    /// How much of each doc the copy of each of `block_ids` that this device
+    /// shows is from: all it has of the doc that copy is in, and of the others
+    /// what the move that made it had. What came to one of those since does not
+    /// show. A block that waits shows the copy that `left` a doc when this
+    /// device had so much of it. The caller must hold no engine guard.
+    pub fn what_copies_saw(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+        left: &std::collections::HashMap<String, (String, Vec<u8>)>,
+    ) -> std::collections::HashMap<String, MoveSaw> {
+        let docs = self.probe_engines(|engine| {
+            Some((engine.version_vector(), engine.copies_made_from(block_ids)))
+        });
+        let mut copies: std::collections::HashMap<&str, Vec<(&SpaceId, &Vec<u8>, &BlockCopy)>> =
+            std::collections::HashMap::new();
+        for (doc, (has, made)) in &docs {
+            for copy in made {
+                let of = copies.entry(copy.block_id.as_str()).or_default();
+                of.push((doc, has, copy));
+            }
+        }
+        let mut saws = std::collections::HashMap::new();
+        for (block_id, copies) in copies {
+            let left = left.get(block_id);
+            let had = left.and_then(|(_, had)| loro::VersionVector::decode(had).ok());
+            let shown = copies
+                .iter()
+                .filter(|(doc, _, copy)| match (left, &had) {
+                    (Some((from, _)), Some(had)) => {
+                        doc.as_str() == from && had.includes_id(copy.made)
+                    }
+                    _ => true,
+                })
+                .max_by_key(|(_, _, copy)| (copy.live, copy.moved_at, copy.made));
+            let mut saw = MoveSaw::new();
+            for (doc, has, _) in &copies {
+                let had = match shown {
+                    Some((of, ..)) if of == doc => left.map_or(*has, |(_, had)| had).clone(),
+                    // An older build made it.
+                    Some((_, _, copy)) if copy.moved_at.is_some() && copy.saw.is_empty() => {
+                        (*has).clone()
+                    }
+                    Some((_, _, copy)) => match copy.saw.get(doc.as_str()) {
+                        Some(saw) => saw.clone(),
+                        None => loro::VersionVector::default().encode(),
+                    },
+                    None => (*has).clone(),
+                };
+                saw.insert(doc.as_str().to_owned(), had);
+            }
+            saws.insert(block_id.to_owned(), saw);
+        }
+        saws
     }
 
     /// Another doc holds a copy of `block_id` that a later move put there, and

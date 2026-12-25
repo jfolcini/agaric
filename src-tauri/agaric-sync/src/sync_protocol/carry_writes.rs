@@ -600,11 +600,13 @@ async fn move_across(
         return Ok(None);
     };
     let at = move_time_after(registry, id, agaric_store::db::now_ms())?;
-    let docs = registry.docs_that_had(id);
+    let under = registry.with_engine(&from, device_id, |engine| engine.subtree_ids(id))?;
+    let under = under.iter().map(String::as_str).collect();
+    let saws = registry.what_copies_saw(&under, &HashMap::new());
     let old_parent = registry.with_engine(&from, device_id, |engine| engine.read_parent(id))??;
     prune_subtree_from_space_doc(tx, engines, device_id, id, &from, Some(at)).await?;
     seed_block_under(tx, engines, device_id, &BlockId::from_trusted(id), parent).await?;
-    stamp_move(engines, device_id, id, &to, at, docs)?;
+    stamp_move(engines, device_id, id, &to, at, saws)?;
     registry
         .for_space_recording(&to, device_id, revert)?
         .engine_mut()

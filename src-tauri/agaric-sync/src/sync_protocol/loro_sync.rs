@@ -1627,8 +1627,10 @@ pub(super) async fn keep_latest_moves(
             .push(agaric_core::ulid::BlockId::from_trusted(id));
     }
     let mut under_losing: Vec<(String, &str, Vec<String>)> = Vec::new();
+    let mut under_them = std::collections::HashSet::new();
     for (id, space_id) in &losing {
         let children = registry.with_engine(space_id, device_id, |engine| {
+            under_them.extend(engine.subtree_ids(id));
             engine.children_ordered_block_ids(Some(id))
         })??;
         for (at, child) in children.iter().enumerate() {
@@ -1636,6 +1638,8 @@ pub(super) async fn keep_latest_moves(
             under_losing.push((child.clone(), *id, before));
         }
     }
+    let under_them = under_them.iter().map(String::as_str).collect();
+    let saws = registry.what_copies_saw(&under_them, &std::collections::HashMap::new());
     // Before a block goes with the page above it: what is seeded below is read
     // from its rows.
     let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
@@ -1655,8 +1659,9 @@ pub(super) async fn keep_latest_moves(
         if registry.spaces_containing(block.as_str()).is_empty()
             && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
         {
-            changed
-                .extend(place_as_it_was(tx, engines, device_id, &block, (parent, &before)).await?);
+            changed.extend(
+                place_as_it_was(tx, engines, device_id, &block, (parent, &before), &saws).await?,
+            );
             changed.push(block);
         }
     }
@@ -1664,7 +1669,7 @@ pub(super) async fn keep_latest_moves(
 }
 
 /// Put `block`, just seeded under `parent`, behind the first of `before` that is
-/// there, and note what its copy saw. Returns the blocks under `parent`, whose
+/// there, and note on it and the blocks under it what their copies saw. Returns the blocks under `parent`, whose
 /// positions it wrote.
 async fn place_as_it_was(
     tx: &mut sqlx::SqliteConnection,
@@ -1672,17 +1677,18 @@ async fn place_as_it_was(
     device_id: &str,
     block: &agaric_core::ulid::BlockId,
     (parent, before): (&str, &[String]),
+    saws: &std::collections::HashMap<String, MoveSaw>,
 ) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
     let mut changed = Vec::new();
-    let saw = registry.docs_that_had(block.as_str()).into_iter();
-    let saw: MoveSaw = saw.map(|(id, vv)| (id.as_str().to_owned(), vv)).collect();
     for space_id in registry.spaces_containing(block.as_str()) {
         let order = {
             let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
             let engine = guard.engine_mut();
-            engine.place_after(block.as_str(), parent, before)?;
+            engine.take_along(block.as_str(), parent, before)?;
             for id in engine.subtree_ids(block.as_str()) {
-                engine.note_what_the_copy_saw(&id, saw.clone())?;
+                if let Some(saw) = saws.get(&id) {
+                    engine.note_what_the_copy_saw(&id, saw.clone())?;
+                }
             }
             engine.children_ordered_block_ids(Some(parent))?
         };

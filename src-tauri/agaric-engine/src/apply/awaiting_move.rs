@@ -15,7 +15,7 @@ use agaric_store::op_log::OpRecord;
 use agaric_store::space::SpaceId;
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::loro::engine::{AttachmentFields, BlockWrite, Brought, MoveSaw, PropertyValue, Unseen};
 use crate::loro::registry::LoroEngineRegistry;
@@ -56,23 +56,19 @@ pub fn recorded_writes(entries: &str) -> Result<Vec<RecordedWrite>, AppError> {
     Ok(entries.into_iter().filter_map(write).collect())
 }
 
-/// What the rows of the blocks of `page` that wait have of the docs those
-/// left, by block.
-pub(super) async fn what_waiting_blocks_had(
+/// The doc each block of `page` that waits left last, with how much of it this
+/// device had: its rows show no more.
+pub(super) async fn what_waiting_blocks_left(
     conn: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
     page: &str,
-) -> Result<Vec<(String, MoveSaw)>, AppError> {
-    let mut waiting = Vec::new();
+) -> Result<HashMap<String, (String, Vec<u8>)>, AppError> {
+    let mut waiting = HashMap::new();
     for (block_id, entries) in entries_of_waiting_blocks(conn, registry, page).await? {
-        let mut had = MoveSaw::new();
         for entry in serde_json::from_str::<Vec<Entry>>(&entries)? {
             if let Entry::Left(left) = entry {
-                had.insert(left.space_id, left.had);
+                waiting.insert(block_id.clone(), (left.space_id, left.had));
             }
-        }
-        if !had.is_empty() {
-            waiting.push((block_id, had));
         }
     }
     Ok(waiting)
@@ -187,7 +183,24 @@ pub async fn record_what_the_moves_lacked(
                 ids.insert(id);
             }
         }
-        for (doc, unseen) in registry.writes_unseen_with(&ids, &saw, (space_id, had))? {
+        let mut unseen = registry.writes_unseen_with(&ids, &saw, (space_id, had))?;
+        let lacked = unseen.iter().flat_map(|(_, unseen)| unseen);
+        let lacked: HashSet<&str> = lacked.map(|unseen| unseen.block_id.as_str()).collect();
+        // What it wrote again where the block went, or carried there, the move
+        // has seen.
+        let all = registry.writes_unseen_with(&lacked, &MoveSaw::new(), (space_id, had))?;
+        let all: Vec<Unseen> = all.into_iter().flat_map(|(_, all)| all).collect();
+        for unseen in unseen.iter_mut().flat_map(|(_, unseen)| unseen) {
+            let since = |later: &&Unseen| {
+                later.block_id == unseen.block_id && later.came_at > unseen.came_at
+            };
+            let since: Vec<&Unseen> = all.iter().filter(since).collect();
+            unseen.writes.retain(|write| {
+                let mut later = since.iter().flat_map(|later| &later.writes);
+                !later.any(|later| later.same_slot(write))
+            });
+        }
+        for (doc, unseen) in unseen {
             for Unseen {
                 block_id,
                 came_at,
@@ -200,7 +213,9 @@ pub async fn record_what_the_moves_lacked(
                     write,
                 };
                 let writes: Vec<RecordedWrite> = writes.into_iter().map(recorded).collect();
-                record_writes(conn, &block_id, false, &writes).await?;
+                if !writes.is_empty() {
+                    record_writes(conn, &block_id, false, &writes).await?;
+                }
             }
         }
     }
@@ -570,7 +585,7 @@ fn place_in(parent: &str, order: &[String], block_id: &str) -> BlockWrite {
     }
 }
 
-async fn anything_waits(conn: &mut SqliteConnection) -> Result<bool, AppError> {
+pub(super) async fn anything_waits(conn: &mut SqliteConnection) -> Result<bool, AppError> {
     let any =
         sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM sync_deferred_purges) AS "any!: bool""#);
     Ok(any.fetch_one(conn).await?)

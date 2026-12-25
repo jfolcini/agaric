@@ -727,7 +727,15 @@ impl Notes {
     async fn note_places(&mut self, dev: &Device, before: &[(String, String, Option<i64>)]) {
         for row in self.own_blocks(dev).await {
             if !before.contains(&row) || !self.left_at.contains_key(&row.1) {
-                let (parent, id, deleted_at) = row;
+                let (mut parent, id, deleted_at) = row;
+                // A delete puts it nowhere: between the halves of a pull it can
+                // show an older place.
+                let before = before.iter().find(|(_, block, _)| *block == id);
+                if let (Some((shown, ..)), Some((left, _))) = (before, self.left_at.get(&id))
+                    && *shown == parent
+                {
+                    parent.clone_from(left);
+                }
                 self.left_at.insert(id, (parent, deleted_at.is_some()));
             }
         }

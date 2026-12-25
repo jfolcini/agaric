@@ -268,12 +268,12 @@ const FIELD_COPY_SAW: &str = "copy_saw";
 /// On a block a space move took along while no doc held it: what this device had
 /// written on it, as JSON. See [`LoroEngine::note_writes_in_the_seed`].
 const FIELD_SEED_WROTE: &str = "seed_wrote";
-/// On a block that a merge put under the node kept for its parent, right after
-/// the op that did. See [`LoroEngine::merge_twin_nodes`].
-const FIELD_FOLLOWED: &str = "followed";
 /// On a node merged into another one of its block and then deleted. See
 /// [`LoroEngine::merge_twin_nodes`].
 const FIELD_MERGED: &str = "merged";
+/// The commit message of what a device writes to merge two copies of a block:
+/// no write of its user, which would have to follow the block on.
+const MERGE: &str = "merge";
 
 /// Top-level LoroMap root holding engine-wide scalar metadata (not per-block).
 const ENGINE_META_ROOT: &str = "engine_meta";
@@ -648,7 +648,7 @@ mod keep;
 pub use keep::KeptLocalText;
 
 mod unseen;
-pub use unseen::{BlockWrite, Brought, MoveSaw, NodeTrace, Unseen, UnseenWrites};
+pub use unseen::{BlockCopy, BlockWrite, Brought, MoveSaw, NodeTrace, Unseen, UnseenWrites};
 
 /// The seeded spaces' blocks, imported from one fixed change on every device.
 mod seeded;

@@ -3,6 +3,7 @@
 //! engine then projects the result to SQL.
 
 use super::*;
+use std::collections::HashMap;
 /// The doc an op on `block_id` routes to: the block's space, or — for a
 /// registered space block, which carries no `space_id` of its own — the
 /// space's own doc, where the block travels to peers. A tombstoned
@@ -476,7 +477,9 @@ async fn move_into_space_doc(
     let copies = state.registry.copies_of(block);
     // It is there. A block of its rows that waits has left for another page,
     // and an older copy goes when the pull that brought the newest one ends.
-    if crate::loro::registry::latest_move(&copies) == Some(new_space) {
+    if crate::loro::registry::latest_move(&copies) == Some(new_space)
+        && (copies.len() > 1 || super::awaiting_move::anything_waits(conn).await?)
+    {
         return Ok(());
     }
     // No doc holds a page another device moved until the new one lands.
@@ -487,14 +490,13 @@ async fn move_into_space_doc(
         )
         .fetch_one(&mut *conn)
         .await?;
-    let had = super::awaiting_move::what_waiting_blocks_had(conn, &state.registry, block).await?;
     let mut moved = None;
     if waits || copies.iter().any(|(old, _)| old != new_space) {
         // Later than the move it follows whatever this device's clock
         // reads, so the newest copy is the one that wins.
         let now = replayed_at.unwrap_or_else(agaric_store::db::now_ms);
         let at = move_time_after(&state.registry, block, now)?;
-        moved = Some((at, state.registry.docs_that_had(block)));
+        moved = Some((at, what_the_page_saw(conn, &state.registry, block).await?));
     }
     let newest = crate::loro::registry::latest_move(&copies);
     if let (Some(newest), Some((at, _))) = (newest, &moved) {
@@ -533,32 +535,44 @@ async fn move_into_space_doc(
     if waits {
         forget_writes(conn, &unheld).await?;
     }
-    if let Some((at, docs)) = moved {
-        stamp_move(engines, device_id, block, new_space, at, docs)?;
-        note_what_waited(engines, device_id, new_space, recorded, had)?;
+    if let Some((at, saws)) = moved {
+        stamp_move(engines, device_id, block, new_space, at, saws)?;
+        note_what_waited(engines, device_id, new_space, recorded)?;
     }
     Ok(())
 }
 
+/// What the copies of `page` and its blocks saw
+/// ([`crate::loro::registry::LoroEngineRegistry::what_copies_saw`]).
+async fn what_the_page_saw(
+    conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    page: &str,
+) -> Result<HashMap<String, crate::loro::engine::MoveSaw>, AppError> {
+    let left = super::awaiting_move::what_waiting_blocks_left(conn, registry, page).await?;
+    let blocks = sqlx::query_scalar!(
+        r#"SELECT id AS "id!" FROM blocks WHERE id = ?1 OR page_id = ?1"#,
+        page,
+    )
+    .fetch_all(conn)
+    .await?;
+    let blocks = blocks.iter().map(String::as_str).collect();
+    Ok(registry.what_copies_saw(&blocks, &left))
+}
+
 /// Note on the copies in `space_id`'s doc of blocks that waited what this
-/// device had written on them and how much of the docs they left it had.
+/// device had written on them.
 fn note_what_waited(
     (registry, revert): EngineWrite<'_>,
     device_id: &str,
     space_id: &agaric_store::space::SpaceId,
     recorded: Vec<(String, Vec<crate::loro::engine::BlockWrite>)>,
-    had: Vec<(String, crate::loro::engine::MoveSaw)>,
 ) -> Result<(), AppError> {
     let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
     let engine = guard.engine_mut();
     for (waiting, writes) in recorded {
         if engine.contains_block(&waiting) {
             engine.note_writes_in_the_seed(&waiting, &writes)?;
-        }
-    }
-    for (waiting, had) in had {
-        if engine.contains_block(&waiting) {
-            engine.note_what_the_copy_saw(&waiting, had)?;
         }
     }
     Ok(())
@@ -647,23 +661,27 @@ async fn drop_stale_copies(
 }
 
 /// Record on `block_id`, just seeded into `space_id`'s doc, the move that
-/// brought it there: when, and what this device had of each of `docs`.
+/// brought it there: when, and what the copies it is from saw, by block. Those
+/// that saw something else than `block_id`'s, dragged onto its page from
+/// another, get it noted on them.
 pub fn stamp_move(
     (registry, revert): EngineWrite<'_>,
     device_id: &str,
     block_id: &str,
     space_id: &agaric_store::space::SpaceId,
     at: i64,
-    docs: Vec<(agaric_store::space::SpaceId, Vec<u8>)>,
+    mut saws: HashMap<String, crate::loro::engine::MoveSaw>,
 ) -> Result<(), AppError> {
-    let docs = docs
-        .into_iter()
-        .map(|(space_id, vv)| (space_id.as_str().to_owned(), vv))
-        .collect();
     let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
     let engine = guard.engine_mut();
     engine.stamp_moved_at(block_id, at)?;
-    engine.note_what_the_move_saw(block_id, docs)
+    let of_the_page = saws.remove(block_id).unwrap_or_default();
+    for (id, saw) in saws {
+        if saw != of_the_page && engine.contains_block(&id) {
+            engine.note_what_the_copy_saw(&id, saw)?;
+        }
+    }
+    engine.note_what_the_move_saw(block_id, of_the_page)
 }
 
 /// `now`, or the first time after the last move of `block_id` when that is

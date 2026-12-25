@@ -20,8 +20,8 @@ use serde::{Deserialize, Serialize};
 use super::attachments::{FIELD_CREATED_AT, FIELD_FILENAME, read_entry};
 use super::{
     AttachmentFields, BLOCK_ATTACHMENTS_ROOT, BLOCK_PROPERTIES_ROOT, BLOCK_TAGS_ROOT,
-    FIELD_BLOCK_ID, FIELD_CONTENT, FIELD_COPY_SAW, FIELD_DELETED_AT, FIELD_FOLLOWED, FIELD_LEFT_AT,
-    FIELD_MERGED, FIELD_MOVE_SAW, FIELD_MOVED_AT, FIELD_SEED_WROTE, LoroEngine, PAGE_ALIASES_ROOT,
+    FIELD_BLOCK_ID, FIELD_CONTENT, FIELD_COPY_SAW, FIELD_DELETED_AT, FIELD_LEFT_AT, FIELD_MERGED,
+    FIELD_MOVE_SAW, FIELD_MOVED_AT, FIELD_SEED_WROTE, LoroEngine, MERGE, PAGE_ALIASES_ROOT,
     PropertyValue, read_deleted_at_meta, read_i64, read_string, read_text,
 };
 
@@ -137,6 +137,17 @@ pub struct NodeTrace {
     pub purged: Option<(String, Option<i64>)>,
 }
 
+/// A node a block has or had in a doc.
+pub struct BlockCopy {
+    pub block_id: String,
+    pub made: ID,
+    pub live: bool,
+    /// When a space move brought it here, if one did.
+    pub moved_at: Option<i64>,
+    /// How much of each other doc it was made from.
+    pub saw: MoveSaw,
+}
+
 /// The delete that took a node from the doc.
 #[derive(Clone, Copy)]
 struct Purge {
@@ -150,12 +161,12 @@ struct Purge {
 }
 
 /// The containers and keys a span of this device's ops wrote, each with the
-/// number of the last op that did.
+/// number of the last op that did, short of what it wrote to merge ([`MERGE`]).
 #[derive(Default)]
 struct Touched {
     keys: HashMap<ContainerID, BTreeMap<String, Counter>>,
     texts: HashMap<ContainerID, Counter>,
-    /// By node, the ops that placed it, short of those of a merge.
+    /// By node, the ops that placed it.
     placed: HashMap<TreeID, Vec<Counter>>,
 }
 
@@ -163,18 +174,14 @@ impl Touched {
     fn by(doc: &LoroDoc, peer: PeerID, ops: Range<Counter>) -> Self {
         let mut touched = Self::default();
         for change in doc.export_json_in_id_span(IdSpan::new(peer, ops.start, ops.end)) {
+            if change.msg.as_deref() == Some(MERGE) {
+                continue;
+            }
             for op in change.ops {
                 match op.content {
                     JsonOpContent::Map(
                         JsonMapOp::Insert { key, .. } | JsonMapOp::Delete { key },
                     ) => {
-                        if key == FIELD_FOLLOWED
-                            && let ContainerID::Normal { peer, counter, .. } = op.container
-                            && let Some(placed) =
-                                touched.placed.get_mut(&TreeID::new(peer, counter))
-                        {
-                            placed.pop();
-                        }
                         let keys = touched.keys.entry(op.container).or_default();
                         keys.insert(key, op.counter);
                     }
@@ -258,6 +265,53 @@ impl LoroEngine {
             .filter(|node| self.node_i64(*node, FIELD_MOVED_AT).is_some())
             .filter_map(|node| self.block_id_of(node))
             .collect()
+    }
+
+    /// Every node each of `asked` has or had here, with what it is a copy of.
+    pub fn copies_made_from(&self, asked: &HashSet<&str>) -> Vec<BlockCopy> {
+        let tree = self.tree();
+        let mut saws = HashMap::new();
+        let mut copies = Vec::new();
+        for node in tree.nodes() {
+            let Ok(meta) = tree.get_meta(node) else {
+                continue;
+            };
+            let at = read_i64(&meta, FIELD_MOVED_AT).ok();
+            if let (Some(at), Some(saw)) = (at, read_saw(&meta, FIELD_MOVE_SAW)) {
+                saws.insert((at, node.peer), saw);
+            }
+            if let Ok(block_id) = read_string(&meta, FIELD_BLOCK_ID)
+                && asked.contains(block_id.as_str())
+            {
+                copies.push(BlockCopy {
+                    live: self.node_for(&block_id) == Some(node),
+                    block_id,
+                    made: ID::new(node.peer, node.counter),
+                    moved_at: at,
+                    saw: read_saw(&meta, FIELD_COPY_SAW).unwrap_or_default(),
+                });
+            }
+        }
+        for copy in &mut copies {
+            let of_the_move = copy.moved_at.and_then(|at| saws.get(&(at, copy.made.peer)));
+            for (doc, saw) in of_the_move.into_iter().flatten() {
+                let less = copy.saw.entry(doc.clone());
+                less.or_insert_with(|| saw.clone());
+            }
+        }
+        copies
+    }
+
+    /// Put `block_id`, that a merge takes along with its parent, where
+    /// [`Self::place_after`] does. This device's user did not.
+    pub fn take_along(
+        &mut self,
+        block_id: &str,
+        parent: &str,
+        after: &[String],
+    ) -> Result<(), AppError> {
+        self.doc.set_next_commit_message(MERGE);
+        self.place_after(block_id, parent, after)
     }
 
     /// The nodes a move put here ([`Self::note_what_the_move_saw`]) that came
@@ -398,13 +452,21 @@ impl LoroEngine {
         }
         let mut unseen = Vec::new();
         for (cut, purged) in by_cut {
-            let ops = self.own_ops_seen_by(cut)..self.own_ops_before(cut);
-            if ops.is_empty() {
+            let (seen, until) = (self.own_ops_seen_by(cut), self.own_ops_before(cut));
+            if seen >= until {
                 continue;
             }
-            let seen = ops.start;
-            let mut reader = OwnWrites::since(self, ops);
+            let mut readers = BTreeMap::new();
             for (block_id, node, left) in purged {
+                // The maps are kept by block: what came before the node is on
+                // another.
+                let from = seen.max(self.own_ops_before(ID::new(node.peer, node.counter)));
+                if from >= until {
+                    continue;
+                }
+                let reader = readers
+                    .entry(from)
+                    .or_insert_with(|| OwnWrites::since(self, from..until));
                 let created = node.peer == own && node.counter >= seen;
                 let mut writes = Vec::new();
                 if created {
@@ -551,6 +613,7 @@ impl LoroEngine {
             }
         }
         for (id, write) in &writes {
+            self.doc.set_next_commit_message(MERGE);
             self.apply_block_write(id, write)?;
         }
         Ok(!writes.is_empty())
@@ -722,7 +785,7 @@ impl LoroEngine {
     }
 
     /// How many ops this device has written in this doc.
-    pub(super) fn own_ops(&self) -> Counter {
+    fn own_ops(&self) -> Counter {
         self.ops_of(self.doc.peer_id())
     }
 
