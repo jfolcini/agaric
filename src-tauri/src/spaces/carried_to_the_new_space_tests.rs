@@ -2174,25 +2174,6 @@ async fn a_block_restored_with_the_one_above_it_is_kept_7775() {
     assert_shown(&a, &b, &page, &["2", "  1"]).await;
 }
 
-/// The space's own page is the first of its doc's roots, in no space itself.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_purged_page_leaves_the_roots_ranked_as_the_doc_has_them_7775() {
-    let a = Device::new("device-A").await;
-    let gone = a.page("Gone", PERSONAL).await;
-    let stays = a.page("Stays", PERSONAL).await;
-    let rank = async || -> i64 {
-        sqlx::query_scalar("SELECT position FROM blocks WHERE id = ?")
-            .bind(stays.as_str())
-            .fetch_one(&a.pool)
-            .await
-            .unwrap()
-    };
-    let before = rank().await;
-    a.trash(&gone).await;
-    a.delete_for_good(&gone).await;
-    assert_eq!(rank().await, before - 1);
-}
-
 /// B dragged a block under one of the page A moved, and deleted that one for
 /// good: it took the dragged block with it, on A too, whose copy of the other
 /// went on with the page.

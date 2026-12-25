@@ -1496,7 +1496,7 @@ pub async fn hydrate_page_subtree_into_engine(
                 let order = crate::loro::engine::sibling_read_spy::uncounted(|| {
                     whole_group_order(engines.0, device_id, space_id, group)
                 })?;
-                projection::assert_dense_positions(conn, &order).await?;
+                projection::assert_dense_positions(conn, &order, group.first_seeded).await?;
             }
             continue;
         }
