@@ -1424,7 +1424,7 @@ mod tests {
             tag_leaf_8.as_str(),
             "b.space_id IN (SELECT value FROM json_each(?9))",
             "(b.page_id IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?10) OR b.page_id IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?11))",
-            "b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?12)",
+            "(b.page_id IS NULL OR b.page_id NOT IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?12))",
             "b.block_type IN (?13)",
             "(b.todo_state IN (?14, ?15) OR b.todo_state IS NULL)",
             "(b.todo_state IS NULL OR b.todo_state NOT IN (?16))",

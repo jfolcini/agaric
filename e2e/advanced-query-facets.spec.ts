@@ -1,6 +1,6 @@
 /**
  * The Advanced query's block facets in its "Add filter" menu: State, Block
- * type, Due date, Scheduled, Created, Links to and Has parent matching, each
+ * type, Due date, Scheduled, Created, Page path, Links to and Has parent matching, each
  * driven through its editor. They compile to SQL in the query engine, so the
  * spec runs on the real backend (`REAL_BACKEND_SPECS`). Every block it seeds
  * carries one rare word, and the full-text term confines the results to them,
@@ -157,6 +157,25 @@ test.describe('Advanced query block facets @search', () => {
     await expectRows(page, ['epsilon'])
     await openQueryForm(page)
     await removeLeaf(page, 'created before 2021-01-01')
+  })
+
+  test('Page path takes a name as it is typed, in any case, and leaves it out with NOT', async ({
+    page,
+  }) => {
+    const pop = await pickFilterRow(page, 'Page path', root(page))
+    await pop.getByRole('textbox', { name: 'Page path' }).fill('Zephyrine Note*')
+    await pop.getByRole('button', { name: 'Add', exact: true }).click()
+    const named = leaf(page, 'path: Zephyrine Note*')
+    await expect(named).toBeVisible()
+    await expectRows(page, ['notebook'])
+
+    await navigateToView(page, 'Journal')
+    await navigateToView(page, 'Advanced query')
+    await expectRows(page, ['notebook'])
+    await openQueryForm(page)
+    await root(page).getByTestId('filter-group-leaf').getByRole('button', { name: 'NOT' }).click()
+    await expectRows(page, ['alpha', 'beta', 'gamma', 'delta', 'epsilon'])
+    await removeLeaf(page, 'path: Zephyrine Note*')
   })
 
   test('Links to, picked by page title, keeps the block that links there', async ({ page }) => {
