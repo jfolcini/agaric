@@ -75,7 +75,6 @@ pub async fn record_what_the_newest_copy_lacks(
     ids.retain(|id| registry.spaces_containing(id).contains(newest));
     let copy = DroppedCopy {
         blocks: ids,
-        top: block_id.to_owned(),
         left_at: at,
         saw,
         moved_here,
@@ -109,7 +108,7 @@ pub async fn record_what_a_drop_lost(
     let mut docs = vec![(space_id.clone(), copy.left_at)];
     if copy.moved_here {
         // Its seed holds what this device wrote before it moved the block.
-        let earlier = registry.docs_left_by(&copy.top).into_iter();
+        let earlier = registry.docs_left_by(&ids).into_iter();
         docs.extend(earlier.filter(|(earlier, _)| earlier != space_id));
         docs.sort_by_key(|(_, left_at)| *left_at);
     }

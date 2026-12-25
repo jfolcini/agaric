@@ -51,10 +51,9 @@ pub(super) async fn record_unseen_writes(
         return Ok(Vec::new());
     }
     let (dropped, unseen) = registry.with_engine(space_id, device_id, |engine| {
-        (
-            engine.dropped_copies(&left),
-            engine.unseen_writes(&left, had),
-        )
+        let mut dropped = engine.dropped_copies(&left);
+        dropped.append(&mut engine.merged_copies(&left, had));
+        (dropped, engine.unseen_writes(&left, had))
     })?;
     for copy in &dropped {
         record_what_a_drop_lost(tx, registry, device_id, (space_id, copy)).await?;

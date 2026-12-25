@@ -14,7 +14,7 @@
 //! nothing B did is lost. A pull cut off after the new space's doc shows A's
 //! copy until the next one, so what B then writes is checked by itself.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use proptest::prelude::*;
 use tokio::runtime::Runtime;
@@ -76,6 +76,15 @@ enum Op {
     Restore,
     /// The device's last op it has not undone.
     Undo,
+    /// A file added, or one the device added renamed or removed.
+    File {
+        block: usize,
+        change: usize,
+    },
+    /// An alias of the page that only this device gives and takes away.
+    Alias {
+        page: usize,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -110,6 +119,37 @@ fn a_write() -> impl Strategy<Value = Op> {
     ]
 }
 
+/// What only device A, or only B, ever writes: a text or a property of the
+/// other is another one.
+fn an_own_write(on_a: bool) -> impl Strategy<Value = Op> {
+    let block = || 0..6_usize;
+    let key = usize::from(on_a);
+    let of_one_device = if on_a {
+        (block(), 0..PAGES, 0..3_i64)
+            .prop_map(|(block, under, slot)| Op::Drag { block, under, slot })
+            .boxed()
+    } else {
+        prop_oneof![
+            (block(), any::<bool>()).prop_map(|(block, done)| Op::Task { block, done }),
+            block().prop_map(|block| Op::Tag { block }),
+        ]
+        .boxed()
+    };
+    prop_oneof![
+        2 => block().prop_map(|block| Op::Edit { block }),
+        1 => (0..PAGES).prop_map(|under| Op::Add { under }),
+        2 => block().prop_map(move |block| Op::Set { block, key }),
+        1 => block().prop_map(move |block| Op::Unset { block, key }),
+        3 => (block(), 0..4_usize).prop_map(|(block, change)| Op::File { block, change }),
+        1 => (0..PAGES).prop_map(|page| Op::Alias { page }),
+        2 => of_one_device,
+    ]
+}
+
+fn a_move_or_an_own_write(on_a: bool) -> impl Strategy<Value = Op> {
+    prop_oneof![2 => a_move(), 3 => an_own_write(on_a)]
+}
+
 fn a_move_or_a_write() -> impl Strategy<Value = Op> {
     prop_oneof![4 => a_move(), 4 => a_write(), 1 => Just(Op::Undo)]
 }
@@ -140,6 +180,17 @@ where
         })
 }
 
+/// Which of what the devices write has to be there in the end.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kept {
+    /// They write over each other.
+    Unknown,
+    /// All of it: A only moves pages, B only writes.
+    OfB,
+    /// All of it: no text, property or file is written on both.
+    OfBoth,
+}
+
 struct Notes {
     pages: Vec<BlockId>,
     blocks: Vec<BlockId>,
@@ -151,6 +202,13 @@ struct Notes {
     /// What was last written of each block's text, properties, task state and
     /// tag: `(block, column or key)` to value.
     written: HashMap<(BlockId, &'static str), Option<String>>,
+    kept: Kept,
+    dir: tempfile::TempDir,
+    /// By file, the device that added it, its block and its name; `None` once
+    /// removed.
+    files: Vec<(BlockId, &'static str, BlockId, Option<String>)>,
+    /// By alias, its page and whether it has it.
+    aliases: BTreeMap<String, (BlockId, bool)>,
 }
 
 /// The blocks a device has, live or in its Trash, and the space of each.
@@ -214,7 +272,15 @@ impl Notes {
                 }
             }
             Op::Edit { block } => {
-                if let Some((block, _)) = picked(block) {
+                let mine = |(at, _): &(usize, _)| {
+                    self.kept != Kept::OfBoth || (at % 2 == 0) == (dev.id == "device-A")
+                };
+                let texts = self.blocks.iter().enumerate().filter(mine);
+                let texts: Vec<BlockId> = texts
+                    .map(|(_, id)| id.clone())
+                    .filter(|id| live.iter().any(|(block, _)| block == id))
+                    .collect();
+                if let Some(block) = texts.get(block % texts.len().max(1)) {
                     dev.edit(block, &text).await;
                     self.written.insert((block.clone(), "text"), Some(text));
                 }
@@ -253,12 +319,87 @@ impl Notes {
                     }
                 }
             }
+            Op::File { block, change } => {
+                if let Some((block, _)) = picked(block) {
+                    self.change_a_file(dev, &block.clone(), change).await;
+                }
+            }
+            Op::Alias { page } => self.change_an_alias(dev, page).await,
             Op::Undo => dev.try_undo(self.before[dev.id]).await,
             Op::Trash { block } => {
                 if let Some((block, _)) = picked(block) {
                     dev.trash(block).await;
                 }
             }
+        }
+    }
+
+    /// `change` 0 and 1 add a file to `block`, 2 renames the last one `dev`
+    /// added and has, 3 removes it.
+    async fn change_a_file(&mut self, dev: &Device, block: &BlockId, change: usize) {
+        let name = format!("{}-{}.png", dev.id, self.ops);
+        if change < 2 {
+            let file = dev.attach(self.dir.path(), block, &name).await;
+            self.files.push((file, dev.id, block.clone(), Some(name)));
+            return;
+        }
+        let mut last = None;
+        for (at, (file, by, _, _)) in self.files.iter().enumerate() {
+            if *by == dev.id && dev.has_file(file).await {
+                last = Some(at);
+            }
+        }
+        let Some((file, _, _, held)) = last.map(|at| &mut self.files[at]) else {
+            return;
+        };
+        if change == 2 {
+            dev.rename_file(file.clone(), &name).await;
+            *held = Some(name);
+        } else {
+            dev.detach(file.clone()).await;
+            *held = None;
+        }
+    }
+
+    async fn change_an_alias(&mut self, dev: &Device, page: usize) {
+        let alias = format!("{} of {page}", dev.id);
+        let page = self.pages[page].clone();
+        let mut shown = dev.aliases(&page).await;
+        let on = !shown.contains(&alias);
+        if on {
+            shown.push(alias.clone());
+        } else {
+            shown.retain(|other| *other != alias);
+        }
+        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+        dev.set_aliases(&page, &shown).await;
+        self.aliases.insert(alias, (page, on));
+    }
+
+    async fn assert_files_and_aliases(&self, dev: &Device) {
+        for block in &self.blocks {
+            let on_it = self.files.iter().filter(|(_, _, on, _)| on == block);
+            let mut names: Vec<_> = on_it.filter_map(|(.., name)| name.clone()).collect();
+            names.sort_unstable();
+            assert_eq!(
+                dev.attachments(block).await,
+                names,
+                "{}: files of {block}",
+                dev.id
+            );
+        }
+        for page in &self.pages {
+            let given = self
+                .aliases
+                .iter()
+                .filter(|(_, (of, on))| of == page && *on);
+            let given: Vec<_> = given.map(|(alias, _)| alias.clone()).collect();
+            assert_eq!(
+                dev.aliases(page).await,
+                given,
+                "{}: aliases of {page}",
+                dev.id
+            );
         }
     }
 
@@ -355,6 +496,14 @@ impl Device {
         self.mat.flush_background().await.unwrap();
     }
 
+    async fn has_file(&self, file: &BlockId) -> bool {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM attachments WHERE id = ?)")
+            .bind(file.as_str())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
     async fn has_key(&self, block: &BlockId, key: &str) -> bool {
         sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM block_properties WHERE block_id = ? AND key = ?)",
@@ -378,8 +527,8 @@ impl Device {
     }
 }
 
-/// `b_only_writes`: A does nothing but move pages, and B nothing but write.
-async fn run_case(rounds: &[Round], b_only_writes: bool) {
+async fn run_case(rounds: &[Round], kept: Kept) {
+    let b_only_writes = kept == Kept::OfB;
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let third = a.space("Third").await;
     let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
@@ -390,6 +539,10 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         ops: 0,
         before: HashMap::new(),
         written: HashMap::new(),
+        kept,
+        dir: tempfile::TempDir::new().unwrap(),
+        files: Vec::new(),
+        aliases: BTreeMap::new(),
     };
     for n in 0..PAGES {
         let page = a.page(&format!("Page {n}"), SPACE_PERSONAL_ULID).await;
@@ -409,23 +562,18 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     }
 
     let mut between_docs = false;
-    // A block B drags off a page A has moved away and back since A pulled what
-    // B set on it, and B did not pull, loses that: the one known loss.
-    let mut a_is_ahead = false;
-    let known_loss =
-        |a_is_ahead: bool, op: &Op| b_only_writes && a_is_ahead && matches!(op, Op::Drag { .. });
     for round in rounds {
         for op in &round.on_a {
             notes.run(&a, &spaces, op).await;
         }
-        for op in round.on_b.iter().filter(|op| !known_loss(a_is_ahead, op)) {
+        for op in &round.on_b {
             notes.run(&b, &spaces, op).await;
         }
         if let Some((docs, then)) = &round.cut_off {
             for doc in docs {
                 b.import(&a, spaces[*doc]).await;
             }
-            for op in then.iter().filter(|op| !known_loss(a_is_ahead, op)) {
+            for op in then {
                 notes.run(&b, &spaces, op).await;
             }
             between_docs = true;
@@ -435,7 +583,6 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
             if *a_first {
                 a.pull(&b, &order).await;
             }
-            a_is_ahead = !both && (*a_first || a_is_ahead);
             if !both {
                 continue;
             }
@@ -457,6 +604,12 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         notes.assert_written(&b).await;
         if !between_docs {
             assert_eq!(notes.read(&b).await, before, "at the end");
+        }
+    }
+    if kept != Kept::Unknown {
+        for dev in [&a, &b] {
+            notes.assert_written(dev).await;
+            notes.assert_files_and_aliases(dev).await;
         }
     }
 
@@ -495,16 +648,14 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
     b.mat.shutdown();
 }
 
-fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool) {
+fn check(rounds: impl Strategy<Value = Round>, kept: Kept) {
     let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig {
         cases: CASES,
         source_file: Some(file!()),
         ..ProptestConfig::default()
     });
     let result = runner.run(&prop::collection::vec(rounds, 1..=4), |rounds| {
-        Runtime::new()
-            .unwrap()
-            .block_on(run_case(&rounds, b_only_writes));
+        Runtime::new().unwrap().block_on(run_case(&rounds, kept));
         Ok(())
     });
     if let Err(failure) = result {
@@ -514,10 +665,21 @@ fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool) {
 
 #[test]
 fn two_devices_that_both_move_pages_between_three_spaces_converge_7586() {
-    check(round(a_move_or_a_write, a_move_or_a_write), false);
+    check(round(a_move_or_a_write, a_move_or_a_write), Kept::Unknown);
 }
 
 #[test]
 fn nothing_written_on_pages_another_device_moves_is_lost_7775() {
-    check(round(a_move, a_write), true);
+    check(round(a_move, a_write), Kept::OfB);
+}
+
+#[test]
+fn nothing_two_devices_write_beside_each_other_on_pages_both_move_is_lost_7775() {
+    let on_a = || a_move_or_an_own_write(true);
+    let on_b = || a_move_or_an_own_write(false);
+    let whole_pulls = round(on_a, on_b).prop_map(|round| Round {
+        cut_off: None,
+        ..round
+    });
+    check(whole_pulls, Kept::OfBoth);
 }

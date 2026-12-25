@@ -479,7 +479,7 @@ impl LoroEngine {
             replaced,
             kept,
             merged,
-        } = self.reindex_purged_and_kept()?;
+        } = self.reindex_purged_and_kept(&had)?;
 
         if cap.fallback || migrated || merged || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
@@ -523,10 +523,11 @@ impl LoroEngine {
 
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), those a page brought back on another node, the
+    /// gone after the rebuild), those whose page left without them or brought them
+    /// back on another node, the
     /// Trash pages of the local blocks kept from that purge, and whether it
     /// merged any twin.
-    fn reindex_purged_and_kept(&mut self) -> Result<Reindexed, AppError> {
+    fn reindex_purged_and_kept(&mut self, had: &VersionVector) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();
         let merged = !twins.is_empty();
@@ -544,11 +545,14 @@ impl LoroEngine {
             .filter(|id| !self.index.contains_key(*id))
             .map(|s| agaric_core::ulid::BlockId::from_trusted(s))
             .collect();
+        let mut elsewhere = self.put_elsewhere(had);
+        elsewhere.append(&mut self.moved_here_too(had));
         let replaced = before
             .iter()
             .filter(|(id, node)| {
                 self.index.get(*id).is_some_and(|now| now != *node)
                     && self.left_for_another_space(**node)
+                    || elsewhere.contains(*id)
             })
             .map(|(id, _)| agaric_core::ulid::BlockId::from_trusted(id))
             .collect();
@@ -996,8 +1000,9 @@ pub struct ImportDelta {
     pub rank_only: Vec<agaric_core::ulid::BlockId>,
     /// Blocks hard-purged by this import (caller's Pass D).
     pub purged: Vec<agaric_core::ulid::BlockId>,
-    /// Blocks whose page this import took to another space and back: the node
-    /// they had is purged, and they are live on another.
+    /// Blocks still here whose page this import took to another space: it came
+    /// back with another node of each, or this device had put them on another
+    /// page.
     pub replaced: Vec<agaric_core::ulid::BlockId>,
     /// What the doc held before this import.
     pub had: VersionVector,

@@ -811,15 +811,12 @@ impl LoroEngineRegistry {
         })
     }
 
-    /// The docs a move took `block_id` out of that do not hold it now, each
-    /// with the last time one did. The caller must hold no engine guard.
-    pub fn docs_left_by(&self, block_id: &str) -> Vec<(SpaceId, i64)> {
-        let asked = [block_id].into_iter().collect();
+    /// The docs a move took any of `block_ids` out of, each with the last time
+    /// one did. The caller must hold no engine guard.
+    pub fn docs_left_by(&self, block_ids: &std::collections::HashSet<&str>) -> Vec<(SpaceId, i64)> {
         self.probe_engines(|engine| {
-            let traces = engine.node_traces(&asked);
-            let left = |trace: &crate::loro::engine::NodeTrace| trace.purged.as_ref()?.1;
-            let at = traces.iter().filter_map(left).max();
-            at.filter(|_| !engine.contains_block(block_id))
+            let traces = engine.node_traces(block_ids).into_iter();
+            traces.filter_map(|trace| trace.purged?.1).max()
         })
     }
 
