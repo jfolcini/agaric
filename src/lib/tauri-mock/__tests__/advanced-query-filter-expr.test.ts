@@ -307,6 +307,17 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     expect(runIds(leaf({ type: 'HasParentMatching', matcher: leaf(template) }))).toContain(PARENT)
   })
 
+  it('a page saved as a view is in neither query command', () => {
+    properties.set(PAGE, new Map([['saved_view', { value_text: '{}' }]]))
+    const everything = { type: 'And', children: [] }
+    expect(runIds(everything)).not.toContain(PAGE)
+    const { items } = dispatch('filtered_blocks_query', {
+      scope: { kind: 'active', space_id: SPACE_A },
+    }) as { items: Array<Record<string, unknown>> }
+    expect(items.map((b) => b['id'])).toContain(PARENT)
+    expect(items.map((b) => b['id'])).not.toContain(PAGE)
+  })
+
   it('a tag in the Trash is no longer one the text names', () => {
     const tag = '01KE70EHG00000000000000T01'
     const block = '01KE70EHG00000000000000B01'
