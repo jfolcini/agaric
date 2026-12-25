@@ -150,7 +150,7 @@ function parseItems(
 }
 
 const isNotWord = (item: Item): item is Extract<Item, { t: 'word' }> =>
-  item.t === 'word' && item.tok.kind === 'word' && item.tok.text.toUpperCase() === 'NOT'
+  item.t === 'word' && item.tok.text.toUpperCase() === 'NOT'
 
 const holdsFilter = (item: Item): item is Operand =>
   (item.t === 'filter' && item.stray !== true) ||
