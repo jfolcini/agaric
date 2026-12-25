@@ -900,6 +900,18 @@ impl LoroEngineRegistry {
         fates
     }
 
+    /// Those of `block_ids` that a delete of this device's took from a doc
+    /// last. The caller must hold no engine guard.
+    pub fn taken_here(
+        &self,
+        block_ids: &std::collections::HashSet<&str>,
+    ) -> std::collections::HashSet<String> {
+        self.probe_engines(|engine| Some(engine.taken_here(block_ids)))
+            .into_iter()
+            .flat_map(|(_, ids)| ids)
+            .collect()
+    }
+
     /// The registered space and block whose engine holds an entry for
     /// `attachment_id`, for an attachment op whose row is gone. The
     /// caller must hold no engine guard.

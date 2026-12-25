@@ -2218,3 +2218,45 @@ async fn a_block_dragged_under_one_deleted_for_good_goes_with_it_7775() {
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+/// Between two docs of a pull B drags a block onto a page that A moved or
+/// deleted for good, then does the same with the page it was on. It goes with
+/// the page B put it on, to the Trash if that one is gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_onto_a_waiting_page_outlives_the_page_it_was_on_7775() {
+    for (a_moves, b_moves) in [(true, true), (true, false), (false, true), (false, false)] {
+        let (a, b, page, [one, _]) = plan().await;
+        let other = a.page("Other", WORK).await;
+        a.block(&other, "there").await;
+        met(&a, &b, &BOTH).await;
+
+        if a_moves {
+            a.move_page(&other, PERSONAL).await;
+        } else {
+            a.trash(&other).await;
+            a.delete_for_good(&other).await;
+        }
+        b.import(&a, WORK).await;
+        b.drag(&one, &other, 0).await;
+        if b_moves {
+            b.move_page(&page, PERSONAL).await;
+        } else {
+            b.trash(&page).await;
+            b.delete_for_good(&page).await;
+        }
+
+        settle(&a, &b, &BOTH).await;
+        for device in [&a, &b] {
+            let case = format!("{} {a_moves} {b_moves}", device.id);
+            let left: &[&str] = if b_moves { &["2"] } else { &[] };
+            assert_eq!(device.outline(&page).await, left, "{case}");
+            if a_moves {
+                assert_eq!(device.outline(&other).await, ["1", "there"], "{case}");
+            } else {
+                let trash = device.trash_times().await;
+                assert!(trash.contains_key("1"), "{case}: {trash:?}");
+            }
+        }
+        assert_same_notes(&a, &b, &BOTH).await;
+    }
+}

@@ -479,6 +479,17 @@ impl LoroEngine {
         })
     }
 
+    /// Those of `block_ids` that a delete of this device's took from this doc
+    /// last.
+    pub fn taken_here(&self, block_ids: &HashSet<&str>) -> Vec<String> {
+        let own = self.doc.peer_id();
+        let here = |purges: &Vec<Purge>| purges.last().is_some_and(|last| last.op.peer == own);
+        let purges = self.purges(block_ids).into_iter();
+        purges
+            .filter_map(|(id, p)| here(&p).then_some(id))
+            .collect()
+    }
+
     /// Write `write` onto the live node of `block_id`. A `Place` goes through
     /// [`Self::place_after`].
     pub fn apply_block_write(

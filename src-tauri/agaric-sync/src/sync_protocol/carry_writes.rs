@@ -208,7 +208,8 @@ pub(super) async fn settle_what_moved(
         .map(|block| block.id.as_str())
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
-    let fates = registry.fates_of(&unheld);
+    let mut fates = registry.fates_of(&unheld);
+    keep_what_was_put_elsewhere(registry, &mut deferred, &mut fates);
     let seeded = seed_placed_blocks(tx, engines, device_id, &deferred, &fates).await?;
     changed.extend(apply_writes(tx, engines, device_id, &deferred, &seeded).await?);
     let mut known = HashSet::new();
@@ -237,6 +238,33 @@ pub(super) async fn settle_what_moved(
     settled.edited.sort_unstable();
     settled.purged.sort_unstable();
     Ok(settled)
+}
+
+/// This device moved or purged the page a block was on after it had put the
+/// block on a page that waits, which no doc shows: the block went from the doc
+/// with the first, and still goes to the other, or to the Trash with it.
+fn keep_what_was_put_elsewhere(
+    registry: &LoroEngineRegistry,
+    deferred: &mut [Deferred],
+    fates: &mut HashMap<String, Fate>,
+) {
+    let put_here = |recorded: &RecordedWrite| {
+        recorded.newest && matches!(recorded.write, BlockWrite::Place { .. })
+    };
+    let mut put: Vec<&mut Deferred> = deferred
+        .iter_mut()
+        .filter(|block| {
+            fates
+                .get(&block.id)
+                .is_some_and(|fate| *fate != Fate::OnItsWay)
+        })
+        .filter(|block| block.writes.iter().any(put_here))
+        .collect();
+    let taken = registry.taken_here(&put.iter().map(|block| block.id.as_str()).collect());
+    for block in put.iter_mut().filter(|block| taken.contains(&block.id)) {
+        block.edited = true;
+        fates.insert(block.id.clone(), Fate::LeftBehind { page_held: false });
+    }
 }
 
 /// Seed each of `deferred` that this device put under a block of a page that
