@@ -3,13 +3,15 @@
 //! landed or has not got the block yet. The sweep that ends a pull applies
 //! the writes to the block there.
 
+use std::collections::BTreeSet;
+
 use agaric_core::error::AppError;
 use agaric_core::ulid::{AttachmentId, BlockId};
 use agaric_store::op::{
     AddAttachmentPayload, AddPageAliasPayload, AddTagPayload, CreateBlockPayload,
     DeleteAttachmentPayload, DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload,
     MoveBlockPayload, OpType, RemovePageAliasPayload, RemoveTagPayload, RenameAttachmentPayload,
-    SPACE_PROPERTY_KEY, SetPropertyPayload,
+    RestoreBlockPayload, SPACE_PROPERTY_KEY, SetPropertyPayload,
 };
 use agaric_store::op_log::OpRecord;
 use agaric_store::space::SpaceId;
@@ -38,16 +40,20 @@ pub struct RecordedWrite {
     pub write: BlockWrite,
 }
 
+/// Sort `writes` by when this device made them, as far as that is known.
+pub fn in_order_made(writes: &mut [RecordedWrite]) {
+    writes.sort_by_key(|write| (write.newest, write.left_at));
+}
+
 /// Add `writes`, which a move of `block_id` had not seen, to its row, which it
 /// gets if it has none. `edited` marks it to be kept in the Trash should its
-/// page turn out purged. The move took the copy a write of one of them is on,
-/// or `took` tells: a write the row has as in that doc is not there any more.
+/// page turn out purged. The move took the copy they are on: a write the row
+/// has as in that doc is not there any more.
 pub async fn record_unseen(
     conn: &mut SqliteConnection,
     block_id: &str,
     edited: bool,
     mut writes: Vec<RecordedWrite>,
-    took: impl Fn(&str) -> bool,
 ) -> Result<(), AppError> {
     ensure_row(conn, block_id).await?;
     let Some(mut recorded) = recorded_on(conn, block_id).await? else {
@@ -57,9 +63,7 @@ pub async fn record_unseen(
         let last = writes.iter().rposition(|write| {
             write.space_id == newest.space_id && write.write.same_slot(&newest.write)
         });
-        if let Some(last) = last
-            && (writes[last].write == newest.write || took(&newest.space_id))
-        {
+        if let Some(last) = last {
             newest.write = writes.remove(last).write;
             newest.in_doc = false;
         }
@@ -185,7 +189,7 @@ pub async fn record_what_a_drop_lost(
                     write,
                 })
                 .collect();
-            record_unseen(conn, &id, false, recorded, |_| true).await?;
+            record_unseen(conn, &id, false, recorded).await?;
         }
     }
     Ok(())
@@ -225,28 +229,67 @@ pub async fn undo_on_a_waiting_block(
     Ok(waiting)
 }
 
-/// Record the restore that has just brought `restored` back, there and in the
+/// Record `restore`, which has just brought `restored` back, there and in the
 /// docs, if one of them is deferred. All are named: what else went to the Trash
-/// with one of them stays there.
+/// with one of them stays there. So is what the delete it takes back put there
+/// by the record or in a doc the rows are not of: they can show a copy on which
+/// it is live.
 pub async fn record_restored(
     conn: &mut SqliteConnection,
     engine: (&LoroEngineRegistry, &str),
+    restore: &RestoreBlockPayload,
     restored: &[String],
 ) -> Result<(), AppError> {
     if !anything_waits(conn).await? {
         return Ok(());
     }
+    let mut named: BTreeSet<String> = restored.iter().cloned().collect();
+    let filter = agaric_store::block_descendants::DescendantWalkFilter::All;
+    let root = restore.block_id.as_str();
+    let under =
+        agaric_store::block_descendants::collect_subtree_ids_unbounded(conn, root, filter).await?;
+    for id in under {
+        if !named.contains(&id) && went_at(conn, engine, &id, restore.deleted_at_ref).await? {
+            named.insert(id);
+        }
+    }
     let mut concerned = false;
-    for id in restored {
+    for id in &named {
         concerned = concerned || is_deferred(conn, id).await?;
     }
     if concerned {
-        for id in restored {
+        for id in &named {
             // The space of a delete is not read.
             record_newest(conn, engine, id, "", false, BlockWrite::Deleted(None)).await?;
         }
     }
     Ok(())
+}
+
+/// The last delete of `block_id` on record, or the one in a doc, is of `at`.
+async fn went_at(
+    conn: &mut SqliteConnection,
+    (registry, device_id): (&LoroEngineRegistry, &str),
+    block_id: &str,
+    at: i64,
+) -> Result<bool, AppError> {
+    let mut writes = recorded_on(conn, block_id).await?.unwrap_or_default();
+    in_order_made(&mut writes);
+    let deletes = writes.iter().map(|recorded| &recorded.write);
+    let last = deletes
+        .rev()
+        .find(|write| matches!(write, BlockWrite::Deleted(_)));
+    if last == Some(&BlockWrite::Deleted(Some(at))) {
+        return Ok(true);
+    }
+    for doc in registry.spaces_containing(block_id) {
+        let deleted =
+            registry.with_engine(&doc, device_id, |engine| engine.read_deleted_at(block_id))??;
+        if deleted == Some(at.to_string()) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Record `record`, one root of a delete of several blocks, whose rows are

@@ -20,7 +20,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::awaiting_move::{RecordedWrite, record_unseen, record_what_a_drop_lost};
+use agaric_engine::apply::awaiting_move::{
+    RecordedWrite, in_order_made, record_unseen, record_what_a_drop_lost,
+};
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
@@ -75,13 +77,17 @@ pub(super) async fn record_unseen_writes(
         .filter(|id| registry.spaces_containing(id).is_empty())
         .collect();
     let rewritten = project_purged_subtrees(tx, engine, &placed).await?;
+    let mut by_block: BTreeMap<&str, (bool, Vec<RecordedWrite>)> = BTreeMap::new();
     for block in &unseen {
         let edited = placed.contains(block.block_id.as_str())
             || (!block.created && block.writes.iter().any(BlockWrite::adds));
         let writes = recorded(space_id, block.left_at.unwrap_or(0), &block.writes);
-        let live = registry.spaces_containing(&block.block_id);
-        let took = |space: &str| !live.iter().any(|live| live.as_str() == space);
-        record_unseen(tx, &block.block_id, edited, writes, took).await?;
+        let entry = by_block.entry(&block.block_id).or_default();
+        entry.0 |= edited;
+        entry.1.extend(writes);
+    }
+    for (block_id, (edited, writes)) in by_block {
+        record_unseen(tx, block_id, edited, writes).await?;
     }
     Ok(rewritten)
 }
@@ -161,8 +167,7 @@ struct Deferred {
 impl Deferred {
     /// Where this device put the block, if it did.
     fn place(&self) -> Option<(&str, &[String])> {
-        let made = self.writes.iter().filter(|recorded| !recorded.in_doc);
-        placed_by(made.map(|recorded| &recorded.write))
+        placed_by(self.writes.iter().map(|recorded| &recorded.write))
     }
 }
 
@@ -176,7 +181,7 @@ async fn deferred_blocks(tx: &mut SqliteConnection) -> Result<Vec<Deferred>, App
     let mut deferred = Vec::with_capacity(rows.len());
     for row in rows {
         let mut writes: Vec<RecordedWrite> = serde_json::from_str(&row.writes)?;
-        writes.sort_by_key(|write| (write.newest, write.left_at));
+        in_order_made(&mut writes);
         deferred.push(Deferred {
             id: row.block_id,
             edited: row.edited,

@@ -250,16 +250,17 @@ pub fn latest_move(copies: &[(SpaceId, Option<i64>)]) -> Option<&SpaceId> {
 }
 
 /// What became of a block no engine holds ([`LoroEngineRegistry::fates_of`]).
-/// Ordered by what is left of it.
+/// The last one counts where nodes of the block differ: a node left behind can
+/// have been brought to its page since, and that one purged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fate {
-    /// Purged for good.
-    Purged,
     /// Its page moved without it: the move had not seen the block there.
     LeftBehind {
         /// Some engine still holds that page.
         page_held: bool,
     },
+    /// Purged for good.
+    Purged,
     /// Its page moved to a space whose doc has not landed here yet.
     OnItsWay,
 }

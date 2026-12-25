@@ -487,6 +487,18 @@ impl Device {
             .unwrap()
     }
 
+    async fn moved_a_page(&self, before: i64) -> bool {
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM op_log WHERE device_id = ? AND seq > ? \
+             AND json_extract(payload, '$.key') = 'space')",
+        )
+        .bind(self.id)
+        .bind(before)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
+    }
+
     async fn trashed_at(&self, block: &BlockId) -> Option<i64> {
         sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
             .bind(block.as_str())
@@ -654,7 +666,12 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         );
     }
     assert_same_notes(&a, &b, &spaces).await;
-    notes.assert_nothing_replaced_is_back(&a).await;
+    // Two devices that move one page to one space keep what each wrote after its
+    // own move, not before.
+    let before = &notes.before;
+    if !(a.moved_a_page(before[a.id]).await && b.moved_a_page(before[b.id]).await) {
+        notes.assert_nothing_replaced_is_back(&a).await;
+    }
     a.mat.shutdown();
     b.mat.shutdown();
 }

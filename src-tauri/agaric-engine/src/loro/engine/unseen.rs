@@ -123,7 +123,8 @@ pub struct NodeTrace {
     /// When a space move brought it here ([`LoroEngine::stamp_moved_at`]).
     pub moved_at: Option<i64>,
     /// The block whose purge took it, and when that one left for another
-    /// space, if it did. `None` for a live node.
+    /// space, if it did. `None` for a live node and for one merged into its
+    /// twin, which goes on for it.
     pub purged: Option<(String, Option<i64>)>,
 }
 
@@ -412,9 +413,11 @@ impl LoroEngine {
             if !block_ids.contains(block_id.as_str()) {
                 continue;
             }
-            let purged = matches!(tree.is_node_deleted(&node), Ok(true)).then(|| {
-                let top = self.top_of(node);
-                (self.block_id_of(top).unwrap_or_default(), self.left_at(top))
+            let gone = matches!(tree.is_node_deleted(&node), Ok(true));
+            let top = gone.then(|| self.top_of(node));
+            let purged = top.filter(|top| !self.was_merged(*top)).map(|top| {
+                let id = self.block_id_of(top).unwrap_or_default();
+                (id, self.left_at(top))
             });
             traces.push(NodeTrace {
                 block_id,

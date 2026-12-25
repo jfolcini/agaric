@@ -1368,7 +1368,7 @@ async fn apply_reverse_restore_block(
     // Pages list reads its rows from there.
     agaric_store::cache::insert_missing_pages_cache_rows(tx, &restored).await?;
     crate::materializer::seed_restored_cohort_repairs_tx(tx, &restored, &[]).await?;
-    record_restored(tx, (&state.registry, device_id), &restored).await?;
+    record_restored(tx, (&state.registry, device_id), p, &restored).await?;
     Ok(restored)
 }
 

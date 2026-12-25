@@ -224,6 +224,17 @@ impl Device {
         self.undo(agaric_store::op::OpRef { device_id, seq }).await
     }
 
+    /// Delete `block` for good, from the Trash or from the page.
+    async fn delete_for_good(&self, block: &BlockId) {
+        if !self.trashed(block).await {
+            self.trash(block).await;
+        }
+        crate::commands::purge_block_inner(&self.pool, self.id, &self.mat, block.clone())
+            .await
+            .unwrap();
+        self.mat.flush_background().await.unwrap();
+    }
+
     /// The titles of the pages in the Trash.
     pub(super) async fn trashed_pages(&self) -> Vec<String> {
         sqlx::query_scalar(
@@ -1881,4 +1892,108 @@ async fn a_restore_the_other_device_pulls_first_is_kept_7775() {
     a.pull(&b, &BOTH).await;
 
     ends_as(&a, &b, &page, &["1", "2"]).await;
+}
+
+/// Both devices moved the page, and B has both copies when it deletes a block
+/// for good: neither brings it back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_deleted_for_good_on_two_copies_is_gone_from_both_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    settle(&a, &b, &spaces).await;
+    b.trash(&one).await;
+    b.move_page(&page, third.as_str()).await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.delete_for_good(&one).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+        assert_eq!(device.row(&one).await, None, "{}", device.id);
+        assert_eq!(device.holders(&one), [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B wrote on the page's new copy between two docs, and A in the same line
+/// before it moved the page on: B's text is not lost with that copy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_text_both_wrote_on_a_copy_between_two_docs_is_kept_7775() {
+    let (a, b, page, [one]) = plan().await;
+    a.move_page(&page, PERSONAL).await;
+    b.import(&a, PERSONAL).await;
+    b.edit(&one, "1 edited on B").await;
+    a.edit(&one, "from A: 1").await;
+    a.move_page(&page, WORK).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let shown = device.outline(&page).await;
+        assert_eq!(shown, ["from A: 1 edited on B"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B added a block to a page A had moved away and back, and once A had it too,
+/// deleted it for good: it goes from A.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_carried_block_deleted_for_good_goes_from_both_7775() {
+    let (a, b, page, [one]) = plan().await;
+    a.move_page(&page, PERSONAL).await;
+    a.move_page(&page, WORK).await;
+    let new = b.block(&one, "added on B").await;
+    settle(&a, &b, &BOTH).await;
+    b.delete_for_good(&new).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let row = device.row(&new).await;
+        assert_eq!(row, None, "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B deleted the page and undoes that when it shows A's copy, which was never
+/// deleted: the page is back, with all that went to the Trash with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_undone_on_a_copy_without_it_is_undone_7775() {
+    for old_doc_is_in in [true, false] {
+        let (a, b, page, [one, _]) = plan().await;
+        b.block(&one, "under").await;
+        settle(&a, &b, &BOTH).await;
+        b.trash(&page).await;
+        a.move_page(&page, PERSONAL).await;
+        if old_doc_is_in {
+            a.move_page(&page, WORK).await;
+            b.import(&a, WORK).await;
+        } else {
+            b.import(&a, PERSONAL).await;
+        }
+        let show = async |t: &str, d: &Device| {
+            let w: Vec<(String, String)> =
+                sqlx::query_as("SELECT block_id, writes FROM sync_deferred_purges")
+                    .fetch_all(&d.pool)
+                    .await
+                    .unwrap();
+            eprintln!(
+                "ZZ {t} {} {:?} holders {:?} waits {w:#?}",
+                d.id,
+                d.outline(&page).await,
+                d.holders(&page)
+            );
+        };
+        show("cut", &b).await;
+        b.undo_last("delete_block").await;
+        show("undone", &b).await;
+        if old_doc_is_in {
+            a.move_page(&page, PERSONAL).await;
+        }
+
+        settle(&a, &b, &BOTH).await;
+        show("end", &b).await;
+        assert_shown(&a, &b, &page, &["1", "  under", "2"]).await;
+    }
 }

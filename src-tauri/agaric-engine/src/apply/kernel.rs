@@ -862,9 +862,13 @@ async fn record_on_deferred(
     if let Some(waiting) = waiting {
         waiting.record(conn, &state.registry).await?;
     }
+    if record.op_type != OpType::RestoreBlock.as_str() {
+        return Ok(());
+    }
+    let restore: RestoreBlockPayload = serde_json::from_str(&record.payload)?;
     let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
     let engine = (&state.registry, record.device_id.as_str());
-    super::awaiting_move::record_restored(conn, engine, &restored).await
+    super::awaiting_move::record_restored(conn, engine, &restore, &restored).await
 }
 
 /// The space whose engine shows the cascade of a replayed delete or restore.

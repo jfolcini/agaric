@@ -13,7 +13,7 @@ use super::super::*;
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
 use agaric_engine::apply::awaiting_move::{record_one_of_several, record_restored};
-use agaric_engine::apply::loro_apply::{doc_with, engine_block_content, resolve_doc_space};
+use agaric_engine::apply::loro_apply::{engine_block_content, resolve_doc_space};
 use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx, set_property_value_in_tx};
 use agaric_store::space::{SpaceId, SpaceScope};
 
@@ -1857,7 +1857,8 @@ fn purge_op_payload(
 /// cascade has run, so neither could be recovered then).
 /// `engine_apply(PurgeBlock)` removes a block's
 /// `blocks`/`block_properties`/`block_tags` entries from the LoroDoc; it is
-/// per-block-id, so the whole captured cohort is driven. Mirrors the
+/// per-block-id, so the whole captured cohort is driven, in each doc that holds
+/// the block: between two docs of a pull a moved page can be in both. Mirrors the
 /// delete/restore fan-out. A no-space root is a no-op; the SQL cascade stands
 /// as the durable outcome.
 ///
@@ -1870,14 +1871,12 @@ fn purge_op_payload(
 fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngineFanout]) {
     let state = materializer.loro_state();
     for (op_record, cohort, purge_space_id) in fanout {
-        let Some(space_id) = purge_space_id else {
+        if purge_space_id.is_none() {
             continue;
-        };
+        }
         for cohort_id in cohort {
-            let block_id = BlockId::from_trusted(cohort_id);
-            let doc = doc_with(&state.registry, &block_id, None, space_id.clone());
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-                block_id,
+                block_id: BlockId::from_trusted(cohort_id),
                 space_id: None,
                 descendants: Vec::new(),
                 page_id: None,
@@ -1886,14 +1885,16 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
                 "{}/{}#cohort/{}",
                 op_record.device_id, op_record.seq, cohort_id,
             );
-            agaric_engine::merge::engine_apply(
-                &op_id,
-                &payload,
-                &op_record.device_id,
-                &doc,
-                &op_record.created_at.to_string(),
-                state,
-            );
+            for doc in state.registry.spaces_containing(cohort_id) {
+                agaric_engine::merge::engine_apply(
+                    &op_id,
+                    &payload,
+                    &op_record.device_id,
+                    &doc,
+                    &op_record.created_at.to_string(),
+                    state,
+                );
+            }
         }
     }
     for cohort_id in fanout.iter().flat_map(|(_, cohort, _)| cohort) {
@@ -2425,7 +2426,8 @@ async fn restore_in_engine(
         let restored = [&cohort[..], ancestors].concat();
         crate::materializer::dispatch_restored(tx, op_record, cohort, ancestors, None, state).await;
         let engine = (&state.registry, op_record.device_id.as_str());
-        record_restored(tx, engine, &restored).await?;
+        let restore = serde_json::from_str(&op_record.payload)?;
+        record_restored(tx, engine, &restore, &restored).await?;
         crate::materializer::seed_restored_cohort_repairs_tx(tx, cohort, ancestors).await?;
     }
     Ok(())
