@@ -2996,3 +2996,31 @@ async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_777
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }
+
+/// Both devices moved a page, A after it had dragged a block there. B, with the
+/// old doc alone, moved the page the block had been on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_dragged_to_a_page_both_moved_does_not_go_with_the_other_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    let two = a.block(&other, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.drag(&two, &one, 0).await;
+    a.move_page(&page, WORK).await;
+    b.move_page(&page, WORK).await;
+    b.import(&a, PERSONAL).await;
+    b.move_page(&other, WORK).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1", "  2"], "{}", device.id);
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}

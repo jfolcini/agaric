@@ -422,10 +422,27 @@ impl LoroEngine {
                 ..LoroEngine::new()
             };
             engine.rebuild_index();
-            let taken = engine.collect_subtree_block_ids(top);
+            // This device can have moved the page too: its own purge is in there.
+            let taken = engine.answer_for_all_under(top);
             found.push((engine, taken));
         }
         Ok(found)
+    }
+
+    /// Let `top` and each node under it, purged or not, answer for its block, and
+    /// name those, parents first.
+    fn answer_for_all_under(&mut self, top: TreeID) -> Vec<String> {
+        let tree = self.tree();
+        let mut found = Vec::new();
+        let mut pending = std::collections::VecDeque::from([top]);
+        while let Some(node) = pending.pop_front() {
+            if let Some(block_id) = self.block_id_of(node) {
+                self.index.entry(block_id.clone()).or_insert(node);
+                found.push(block_id);
+            }
+            pending.extend(tree.children(TreeParentId::Node(node)).unwrap_or_default());
+        }
+        found
     }
 
     /// `had` with what was written up to the mark the `purge` of `top` begins
