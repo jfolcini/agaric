@@ -867,7 +867,30 @@ async fn keep_what_others_typed(
     )
     .fetch_optional(&mut ***tx)
     .await?;
-    if let Some(texts) = texts.filter(|texts| texts.wrote != texts.now)
+    let Some(texts) = texts.filter(|texts| texts.wrote != texts.now) else {
+        return Ok(());
+    };
+    // Between two edits made here, or since the last, the text became one no
+    // op here wrote: another device typed. Without that the text is our own.
+    let block_id = p.block_id.as_str();
+    let own = sqlx::query!(
+        r#"SELECT json_extract(payload, '$.to_text') AS "wrote!: String",
+                  json_extract(payload, '$.prior_text') AS "found: String"
+             FROM op_log
+            WHERE block_id = ?1 AND device_id = ?2 AND seq >= ?3 AND op_type = 'edit_block'
+            ORDER BY seq"#,
+        block_id,
+        reversed.device_id,
+        reversed.seq,
+    )
+    .fetch_all(&mut ***tx)
+    .await?;
+    let between = own.windows(2).any(|two| {
+        let found = two[1].found.as_ref();
+        found.is_some_and(|found| *found != two[0].wrote)
+    });
+    let since = own.last().is_some_and(|last| last.wrote != texts.now);
+    if (between || since)
         && let Some(text) =
             agaric_engine::edit_rebase::rebase_edit(&texts.wrote, &p.to_text, &texts.now)
     {

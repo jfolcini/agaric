@@ -1918,6 +1918,17 @@ async fn edits_undone_out_of_order_go_back_to_the_text_before_each() {
     assert_eq!(a.row(&one).await.unwrap().0, milk);
     a.undo_last("edit_block").await;
     assert_eq!(a.row(&one).await.unwrap().0, bread);
+
+    let mut edits = Vec::new();
+    a.edit(&one, "milk").await;
+    for text in ["oat milk", "oat milk, eggs", "oat milk, eggs, tea"] {
+        a.edit(&one, text).await;
+        edits.push(a.last("edit_block").await);
+    }
+    for (nth, left) in [(1, "oat milk"), (2, "oat milk, eggs"), (0, "milk")] {
+        a.undo(edits[nth].clone()).await;
+        assert_eq!(a.row(&one).await.unwrap().0, left);
+    }
 }
 
 /// What `block` holds on both devices once they synced.

@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT json_extract(payload, '$.to_text') AS \"wrote!: String\",\n                  json_extract(payload, '$.prior_text') AS \"found: String\"\n             FROM op_log\n            WHERE block_id = ?1 AND device_id = ?2 AND seq >= ?3 AND op_type = 'edit_block'\n            ORDER BY seq",
+  "describe": {
+    "columns": [
+      {
+        "name": "wrote!: String",
+        "ordinal": 0,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "found: String",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "5f92dc257c79907f32cb583ded24a57b7ca8c117917c2d4692b6436faacc542c"
+}
