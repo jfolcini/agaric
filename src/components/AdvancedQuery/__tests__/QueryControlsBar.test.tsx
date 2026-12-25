@@ -452,7 +452,7 @@ describe('QueryControlsBar — groups inside groups, and their order (#7858)', (
 
   it.each([
     { sorted: 1, removed: 0, left: { aggregate: 0, desc: true } },
-    { sorted: 1, removed: 1, left: null },
+    { sorted: 1, removed: 1, left: undefined },
     { sorted: 0, removed: 1, left: { aggregate: 0, desc: true } },
   ])(
     'removing summary $removed keeps groups sorted by summary $sorted, or by none',
@@ -466,6 +466,24 @@ describe('QueryControlsBar — groups inside groups, and their order (#7858)', (
       expect(last?.sort).toEqual(left)
     },
   )
+
+  it('is the query it was once both are set back', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness groupBy={byPage} onChange={onChange} />)
+    await user.selectOptions(screen.getByLabelText('Then by'), 'State')
+    await user.selectOptions(screen.getByLabelText('Then by'), 'None')
+    expect(JSON.stringify(onChange.mock.lastCall?.[0])).toBe(JSON.stringify(byPage))
+  })
+
+  it('names the pickers of the second key by their level', () => {
+    const due = { type: 'DateBucket', source: 'due', unit: 'week' } as const
+    render(<Harness groupBy={{ key: due, inner: due }} onChange={vi.fn()} />)
+    for (const name of ['Date to group by', 'Bucket size']) {
+      expect(screen.getByLabelText(name)).toBeInTheDocument()
+      expect(screen.getByLabelText(`Then by: ${name}`)).toBeInTheDocument()
+    }
+  })
 
   it('has no a11y violations with both shown', async () => {
     const { container } = render(

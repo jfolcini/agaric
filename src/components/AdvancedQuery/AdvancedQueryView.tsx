@@ -150,7 +150,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const [formOpen, setFormOpen] = useState(() => isEmptyQuery(builder, controls))
   const formId = useId()
   const summary = useResolveStore((s) =>
-    querySummary(builder, controls, t, (primitive) =>
+    querySummary(builder, { ...controls, view: board ? 'board' : 'list' }, t, (primitive) =>
       builderLeafLabel(primitive, t, s.resolveTitle),
     ),
   )

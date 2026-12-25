@@ -37,11 +37,12 @@
 //!
 //! ## Grouping (this fast-follow)
 //!
-//! A [`GroupSpec`] picks ONE dimension ([`GroupKey`]) to bucket the matched
+//! A [`GroupSpec`] picks a dimension ([`GroupKey`]) to bucket the matched
 //! rows by — tag, page, state, block-type, priority, a typed property, or a
-//! date bucket. The engine runs a `GROUP BY <key-expr>` over the SAME
+//! date bucket — and may name a second one to split each bucket by. The engine runs a `GROUP BY <key-expr>` over the SAME
 //! predicate as the flat path (structural + optional FTS `MATCH`), returns
-//! the buckets ordered by descending count (then key) with group-level
+//! the buckets ordered by the spec's sort (largest first without one, ties by
+//! key) with group-level
 //! keyset pagination, and attaches a bounded per-group member PREVIEW (the
 //! first N members in the default sort, via a `ROW_NUMBER()` window) so a
 //! huge bucket cannot blow the payload. The full member list of one bucket

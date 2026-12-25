@@ -11,3 +11,5 @@ Step 5 of #7858. A query's groups can be split by a second key, and both levels 
 **A board has neither.** Its columns are the values of one key in the order of its options, so the two controls are hidden there and the query's summary line leaves them out. They come back with the list.
 
 The mock still computes no groups; the specs of `advanced-query-group.spec.ts` that read them run on the real backend. #7855's random tests now draw a second key and a sort for every grouped query and check the order, the members and the pages against the reference evaluator.
+
+Red first: the second key and the sort in the random tests' evaluator, before `run_grouped` read them; `QueryControlsBar.test.tsx` *Then by and Sort groups by*, before the controls existed. *groups by page and then by state* goes red with the builder leaving the second key out. From the review: *is the query it was once both are set back*, *names the pickers of the second key by their level*, *says how groups are split and sorted while a grouping without a board shows the list* and `a_group_cursor_of_the_older_shape_is_refused`.

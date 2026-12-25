@@ -4112,6 +4112,44 @@ async fn leaving_out_a_page_name_keeps_blocks_on_no_page() {
     }
 }
 
+/// `true` and `false` find a checkbox as well as the text, and a day the same
+/// day held as text.
+#[tokio::test]
+async fn a_property_equals_a_checkbox_and_a_day_held_as_text() {
+    use crate::filters::primitive::{PropertyPredicate, PropertyValue};
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let ids_of = ["01B1", "01B2", "01B3", "01B4"].map(|id| format!("{id}{}", "0".repeat(21)));
+    set_property_bool(&pool, &ids_of[0], "done", true).await;
+    set_property_bool(&pool, &ids_of[1], "done", false).await;
+    for (id, value) in [(&ids_of[2], "true"), (&ids_of[3], "2026-03-01")] {
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'done', ?)",
+        )
+        .bind(id)
+        .bind(value)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let run = async |value: PropertyValue| {
+        let request = req(leaf(FilterPrimitive::HasProperty {
+            key: "done".to_owned(),
+            predicate: PropertyPredicate::Eq { value },
+        }));
+        ids(&compile_and_run(&pool, request).await.unwrap())
+    };
+    let text = |value: &str| PropertyValue::Text {
+        value: value.to_owned(),
+    };
+    assert_eq!(run(text("true")).await, set(&[&ids_of[0], &ids_of[2]]));
+    assert_eq!(run(text("false")).await, set(&[&ids_of[1]]));
+    let day = PropertyValue::Date {
+        value: "2026-03-01".to_owned(),
+    };
+    assert_eq!(run(day).await, set(&[&ids_of[3]]));
+}
+
 /// A range holds for one value the property has: the scalar, one item of the
 /// list, or the `blocks` column of a key kept there. A list with an item on
 /// each side of the range has none in it.
@@ -4180,5 +4218,29 @@ async fn a_property_range_holds_for_one_value() {
     assert_eq!(
         run(between("stars", num(0.0), date("2026-12-31"))).await,
         set(&[])
+    );
+}
+
+/// A group cursor from before groups had a sort has no place in the new order.
+#[tokio::test]
+async fn a_group_cursor_of_the_older_shape_is_refused() {
+    use base64::Engine as _;
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let old = r#"{"version":1,"count":3,"key":"TODO"}"#;
+    let mut request = req(leaf(FilterPrimitive::BlockType {
+        values: vec!["content".into()],
+        exclude: false,
+    }));
+    request.group_by = Some(super::GroupSpec {
+        key: super::GroupKey::State,
+        inner: None,
+        sort: None,
+    });
+    request.cursor = Some(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(old));
+    let refused = compile_and_run(&pool, request).await;
+    assert!(
+        matches!(refused, Err(AppError::Validation { ref message, .. }) if message.contains("version 1")),
+        "got: {refused:?}"
     );
 }
