@@ -14,8 +14,8 @@
 //       same quarantine Dependabot and .npmrc apply.
 //   node scripts/pins.mjs crates <base>            exit 1 if a Cargo.lock has a
 //       crate version <base> does not and that is younger than COOLDOWN_DAYS or
-//       of unknown age. Dependabot's cooldown covers the crates it names, not
-//       the ones its lock update pulls in (#7870). A commit since <base> with
+//       of unknown age. Dependabot's cooldown covers the versions it names, not
+//       the ones its lock update resolves to (#7870). A commit since <base> with
 //       the trailer `Allow-Young: <crate> <version>` lets one through.
 //
 // Zero dependencies, so it runs before `npm ci`.

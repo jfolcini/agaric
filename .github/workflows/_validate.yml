@@ -516,7 +516,6 @@ jobs:
         if: github.event_name == 'pull_request' && needs.detect-changes.outputs.backend == 'true'
         run: node scripts/pins.mjs crates HEAD^1
 
-
       - name: Script unit tests (node:test)
         # Lives in `lint`, not `vitest` (#4544). `lint` is gated on
         # `docs_only != 'true'`, needs no frontend build to run a node:test
