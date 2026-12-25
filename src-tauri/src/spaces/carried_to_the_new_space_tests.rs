@@ -2974,6 +2974,7 @@ async fn a_block_its_own_device_purged_on_a_moved_page_is_gone_7775() {
 async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_7775() {
     let (a, b, page, [_, two]) = plan().await;
     let other = a.page("Other", WORK).await;
+    let kid = a.block(&two, "kid").await;
     met(&a, &b, &BOTH).await;
 
     a.drag(&two, &other, 0).await;
@@ -2981,6 +2982,7 @@ async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_777
     a.pull(&b, &BOTH).await;
     b.edit(&two, "edited on B").await;
     b.block(&two, "added on B").await;
+    b.block(&kid, "added under it").await;
     b.import(&a, WORK).await;
     b.move_page(&page, WORK).await;
     // Its trail ends where it is: no device waits for it elsewhere.
@@ -2991,7 +2993,7 @@ async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_777
     settle(&a, &b, &BOTH).await;
     for device in [&a, &b] {
         assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
-        let dragged = ["edited on B", "  added on B"];
+        let dragged = ["edited on B", "  kid", "    added under it", "  added on B"];
         assert_eq!(device.outline(&other).await, dragged, "{}", device.id);
     }
     assert_same_notes(&a, &b, &BOTH).await;
