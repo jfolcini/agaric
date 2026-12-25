@@ -11,6 +11,7 @@ import { FilterForm } from '@/components/filters/forms/FilterForm'
 import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
 import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import {
+  type FormPredicate,
   type PropertyOpKind,
   propertyOpsForValueType,
   propertyValueKindForType,
@@ -28,14 +29,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
-import type { PropertyPredicate, PropertyValue } from '@/lib/bindings'
+import type { PropertyValue } from '@/lib/bindings'
 
 /** The predicate the fields say, or `null` while they are not complete. */
 function buildPredicate(
   op: PropertyOpKind,
   kind: PropertyValueKind,
   text: string,
-): PropertyPredicate | null {
+): FormPredicate | null {
   if (!VALUE_BEARING_OPS.has(op)) return { type: op as 'Exists' | 'NotExists' }
   if (text === '') return null
   const value: PropertyValue =
@@ -51,7 +52,7 @@ export function PropertyForm({
 }: {
   /** Leaves out the comparisons the surface cannot make. */
   offersOp?: (op: PropertyOpKind, kind: PropertyValueKind) => boolean
-  onAdd: (key: string, predicate: PropertyPredicate) => void
+  onAdd: (key: string, predicate: FormPredicate) => void
 }): React.ReactElement {
   const { t } = useTranslation()
   const defs = useSpacePropertyDefs()

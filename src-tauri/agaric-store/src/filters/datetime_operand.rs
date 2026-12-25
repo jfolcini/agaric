@@ -81,23 +81,19 @@ pub fn datetime_predicate<Tz: chrono::TimeZone>(
     predicate: &PropertyPredicate,
     tz: &Tz,
 ) -> Option<PropertyPredicate> {
-    use PropertyPredicate::{Eq, Gt, Gte, Lt, Lte, Ne};
+    use PropertyPredicate::{Between, Eq, Gt, Gte, Lt, Lte, Ne};
+    if let Between { from, to } = predicate {
+        return Some(Between {
+            from: datetime_operand(from, tz)?,
+            to: datetime_operand(to, tz)?,
+        });
+    }
     let (Eq { value } | Ne { value } | Gt { value } | Gte { value } | Lt { value } | Lte { value }) =
         predicate
     else {
         return None;
     };
-    let (PropertyValue::Text { value: operand } | PropertyValue::Date { value: operand }) = value
-    else {
-        return None;
-    };
-    let value = if is_valid_iso_date(operand) {
-        PropertyValue::DatetimeDay(LocalDay::read(operand, tz)?)
-    } else {
-        PropertyValue::Date {
-            value: read_datetime(operand, tz)?.canonical,
-        }
-    };
+    let value = datetime_operand(value, tz)?;
     Some(match predicate {
         Eq { .. } => Eq { value },
         Ne { .. } => Ne { value },
@@ -105,6 +101,20 @@ pub fn datetime_predicate<Tz: chrono::TimeZone>(
         Gte { .. } => Gte { value },
         Lt { .. } => Lt { value },
         _ => Lte { value },
+    })
+}
+
+fn datetime_operand<Tz: chrono::TimeZone>(value: &PropertyValue, tz: &Tz) -> Option<PropertyValue> {
+    let (PropertyValue::Text { value: operand } | PropertyValue::Date { value: operand }) = value
+    else {
+        return None;
+    };
+    Some(if is_valid_iso_date(operand) {
+        PropertyValue::DatetimeDay(LocalDay::read(operand, tz)?)
+    } else {
+        PropertyValue::Date {
+            value: read_datetime(operand, tz)?.canonical,
+        }
     })
 }
 

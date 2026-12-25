@@ -359,9 +359,12 @@ fn operands(value: Value) -> Vec<PropertyValue> {
         Value::Num(value) => vec![PropertyValue::Num { value }],
         Value::Date(value) => vec![PropertyValue::Date { value }],
         Value::Ref(slot) => vec![PropertyValue::Ref { value: id(slot) }],
-        Value::Bool(value) => vec![PropertyValue::Text {
-            value: value.to_string(),
-        }],
+        Value::Bool(value) => vec![
+            PropertyValue::Bool { value },
+            PropertyValue::Text {
+                value: value.to_string(),
+            },
+        ],
         Value::List(items) => items
             .into_iter()
             .flat_map(|item| match item {
@@ -410,6 +413,20 @@ fn operand(key: &'static str) -> BoxedStrategy<PropertyValue> {
     }
 }
 
+/// From the lower of two values to the higher, or as they come when they are
+/// of two kinds.
+fn between(a: PropertyValue, b: PropertyValue) -> PropertyPredicate {
+    let higher_first = match (&a, &b) {
+        (PropertyValue::Num { value: a }, PropertyValue::Num { value: b }) => a > b,
+        (PropertyValue::Text { value: a }, PropertyValue::Text { value: b })
+        | (PropertyValue::Ref { value: a }, PropertyValue::Ref { value: b })
+        | (PropertyValue::Date { value: a }, PropertyValue::Date { value: b }) => a > b,
+        _ => false,
+    };
+    let (from, to) = if higher_first { (b, a) } else { (a, b) };
+    PropertyPredicate::Between { from, to }
+}
+
 fn property_filter() -> impl Strategy<Value = FilterPrimitive> {
     let key = prop_oneof![
         5 => select(&KEYS[..]),
@@ -431,6 +448,7 @@ fn property_filter() -> impl Strategy<Value = FilterPrimitive> {
             1 => Just(PropertyPredicate::Exists),
             1 => Just(PropertyPredicate::NotExists),
             8 => (select(compare.to_vec()), operand(key)).prop_map(|(op, value)| op(value)),
+            2 => (operand(key), operand(key)).prop_map(|(a, b)| between(a, b)),
         ]
         .prop_map(move |predicate| FilterPrimitive::HasProperty {
             key: key.to_owned(),

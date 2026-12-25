@@ -1,5 +1,5 @@
 {
-  "description": "#6741 — the property filters over a list row, on every surface that compiles one: `run_advanced_query` (the compiler Pages, Search and the advanced query share), `list_backlinks_grouped` (the References panel), `filtered_blocks_query` (the agenda's property filter) and `list_property_values` (the value picker). A comparison holds for a list when it holds for at least one item; `Ne` holds when no item is equal. A text, ref or date value compares the string items, a number the number items, so neither kind reaches the other. On the advanced query `Ne` matches a block without the key; on the References panel it needs the key and an item of the value's kind; on `filtered_blocks_query` `neq` needs the key and no equal string item. `Exists` / `NotExists` test the key. The picker offers the items of a text, select or url list, not a ref or number list's, and counts an item a list repeats once: `Cy` is used once, after `Ann`'s two and beside `Bob`'s one. S3 `authors = [Ann, Bob]`, `points = [3, 7.5]`, `when = [2026-01-01, 2026-05-01]`, `related = [S2]`; S4 `authors = [Cy, Cy]`, `points = [10]`; S5 nothing; S6 `authors = [Ann]`, `when = [2026-02-02]`. S3..S6 each link to S1. Grouping by a list key is not pinned: the mock stubs grouped aggregates. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#6741 — the property filters over a list row, on every surface that compiles one: `run_advanced_query` (the compiler Pages, Search and the advanced query share), `list_backlinks_grouped` (the References panel), `filtered_blocks_query` (the agenda's property filter) and `list_property_values` (the value picker). A comparison holds for a list when it holds for at least one item; `Ne` holds when no item is equal. A text, ref or date value compares the string items, a number the number items, so neither kind reaches the other. On the advanced query `Ne` matches a block without the key; on the References panel it needs the key and an item of the value's kind; on `filtered_blocks_query` `neq` needs the key and no equal string item. `Exists` / `NotExists` test the key. The picker offers the items of a text, select or url list, not a ref or number list's, and counts an item a list repeats once: `Cy` is used once, after `Ann`'s two and beside `Bob`'s one. S3 `authors = [Ann, Bob]`, `points = [3, 7.5]`, `when = [2026-01-01, 2026-05-01]`, `related = [S2]`; S4 `authors = [Cy, Cy]`, `points = [10]`; S5 nothing; S6 `authors = [Ann]`, `when = [2026-02-02]`. S3..S6 each link to S1. S3 `done` is checked and S4 `done` is not. Grouping by a list key is not pinned: the mock stubs grouped aggregates. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -83,8 +83,11 @@
       }
     ],
     "op_log_digest": {
-      "count": 16,
+      "count": 19,
       "ops": [
+        {
+          "op_type": "set_property_def"
+        },
         {
           "op_type": "set_property_def"
         },
@@ -140,6 +143,14 @@
         {
           "key": "related",
           "op_type": "set_property"
+        },
+        {
+          "key": "done",
+          "op_type": "set_property"
+        },
+        {
+          "key": "done",
+          "op_type": "set_property"
         }
       ]
     },
@@ -178,6 +189,12 @@
       },
       {
         "block_id": "B3",
+        "key": "done",
+        "value": true,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B3",
         "key": "points",
         "value": [3.0, 7.5],
         "value_type": "List"
@@ -199,6 +216,12 @@
         "key": "authors",
         "value": ["Cy", "Cy"],
         "value_type": "List"
+      },
+      {
+        "block_id": "B4",
+        "key": "done",
+        "value": false,
+        "value_type": "Bool"
       },
       {
         "block_id": "B4",
@@ -244,6 +267,12 @@
       "error": null,
       "name": "declare_related",
       "returns": ["related#value_type=ref#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_done",
+      "returns": ["done#value_type=boolean#options=null#builtin=false"]
     }
   ],
   "expected_queries": [
@@ -422,6 +451,54 @@
       "name": "advanced_ref_list_eq",
       "rows": ["B3"],
       "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_list_between",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_list_between_its_items",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_between_two_kinds",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_checked",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_not_checked",
+      "rows": ["B6", "B5", "B4", "B2", "B1"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_checkbox_has_no_order",
+      "rows": [],
+      "total_count": 0
     },
     {
       "cursor": null,
@@ -847,6 +924,18 @@
     },
     {
       "args": {
+        "key": "done",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "boolean"
+      },
+      "command": "create_property_def",
+      "name": "declare_done",
+      "via": "command"
+    },
+    {
+      "args": {
         "blockId": "S3",
         "toText": "card one on [[000000000000000000000000S1]]"
       },
@@ -954,6 +1043,36 @@
       },
       "command": "set_property",
       "comment": "A ref list: its items are block ids."
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "done",
+        "value": {
+          "value_bool": true,
+          "value_date": null,
+          "value_num": null,
+          "value_ref": null,
+          "value_text": null
+        }
+      },
+      "command": "set_property",
+      "name": "set_done"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "done",
+        "value": {
+          "value_bool": false,
+          "value_date": null,
+          "value_num": null,
+          "value_ref": null,
+          "value_text": null
+        }
+      },
+      "command": "set_property",
+      "name": "set_not_done"
     }
   ],
   "queries": [
@@ -1502,6 +1621,171 @@
       "command": "run_advanced_query",
       "comment": "A ref compares the ids a ref list holds: S3.",
       "name": "advanced_ref_list_eq"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "points",
+              "predicate": {
+                "from": {
+                  "type": "Num",
+                  "value": 3
+                },
+                "to": {
+                  "type": "Num",
+                  "value": 7
+                },
+                "type": "Between"
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "One item in the range, its ends included.",
+      "name": "advanced_list_between"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "points",
+              "predicate": {
+                "from": {
+                  "type": "Num",
+                  "value": 4
+                },
+                "to": {
+                  "type": "Num",
+                  "value": 6
+                },
+                "type": "Between"
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "S3 has an item on each side of the range and none in it.",
+      "name": "advanced_list_between_its_items",
+      "expect_empty": true
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "points",
+              "predicate": {
+                "from": {
+                  "type": "Num",
+                  "value": 0
+                },
+                "to": {
+                  "type": "Text",
+                  "value": "z"
+                },
+                "type": "Between"
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "Nothing lies between a number and a text.",
+      "name": "advanced_between_two_kinds",
+      "expect_empty": true
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "done",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Bool",
+                  "value": true
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "A checkbox is equal or not.",
+      "name": "advanced_checked"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "done",
+              "predicate": {
+                "type": "Ne",
+                "value": {
+                  "type": "Bool",
+                  "value": true
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "Not checked is false or never set.",
+      "name": "advanced_not_checked"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "done",
+              "predicate": {
+                "type": "Gte",
+                "value": {
+                  "type": "Bool",
+                  "value": false
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "A checkbox has no order.",
+      "name": "advanced_checkbox_has_no_order",
+      "expect_empty": true
     },
     {
       "args": {

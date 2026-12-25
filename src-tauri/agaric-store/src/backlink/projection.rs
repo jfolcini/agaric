@@ -31,7 +31,7 @@ use std::sync::LazyLock;
 use crate::filters::datetime_operand::LocalDay;
 use crate::filters::primitive::{
     Bind, DatePredicate, Projection, PropertyPredicate, PropertyValue, WhereClause, any_list_item,
-    any_list_item_where, column_text, compile_column_property,
+    any_list_item_where, column_text, compile_column_property, compile_property_between,
 };
 use agaric_core::sql_utils::escape_like;
 
@@ -174,6 +174,7 @@ impl Projection for BacklinkProjection {
             PropertyPredicate::StartsWith { value } => {
                 prop_cmp(key, value, PropCmp::Like { contains: false })
             }
+            PropertyPredicate::Between { from, to } => compile_property_between(key, from, to, "b"),
         }
     }
 
@@ -404,12 +405,17 @@ fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
         PropertyValue::Ref { .. } => "value_ref",
         PropertyValue::Date { .. } | PropertyValue::DatetimeDay(_) => "value_date",
         PropertyValue::Num { .. } => "value_num",
+        PropertyValue::Bool { .. } => "value_bool",
     };
     let numeric = matches!(value, PropertyValue::Num { .. });
     let (op, bind) = match cmp {
         PropCmp::Op(op) => {
+            if op != "=" && matches!(value, PropertyValue::Bool { .. }) {
+                return WhereClause::new("1=0", Vec::new());
+            }
             let val_bind = match value {
                 PropertyValue::Num { value } => Bind::Real(*value),
+                PropertyValue::Bool { value } => Bind::Int(i64::from(*value)),
                 PropertyValue::Text { value }
                 | PropertyValue::Ref { value }
                 | PropertyValue::Date { value }
@@ -426,7 +432,9 @@ fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
                 PropertyValue::Text { value }
                 | PropertyValue::Ref { value }
                 | PropertyValue::Date { value } => value.clone(),
-                PropertyValue::Num { .. } | PropertyValue::DatetimeDay(_) => {
+                PropertyValue::Num { .. }
+                | PropertyValue::Bool { .. }
+                | PropertyValue::DatetimeDay(_) => {
                     return WhereClause::new("1=0", Vec::new());
                 }
             };

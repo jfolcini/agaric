@@ -5,11 +5,14 @@
 
 import type { DatePredicate, PropertyPredicate, PropertyValue } from '@/lib/bindings'
 
-/** The ten predicate kinds `PropertyPredicate` defines (was 4). */
-export type PropertyOpKind = PropertyPredicate['type']
+/** The predicate kinds the forms offer: a range is a table heading's (`ColumnFilterForm`). */
+export type PropertyOpKind = Exclude<PropertyPredicate['type'], 'Between'>
 
-/** The four `PropertyValue` variants a `HasProperty` predicate can carry. */
-export type PropertyValueKind = PropertyValue['type']
+/** A predicate the forms can build. */
+export type FormPredicate = Exclude<PropertyPredicate, { type: 'Between' }>
+
+/** The `PropertyValue` variants the forms offer: a checkbox too is a table heading's. */
+export type PropertyValueKind = Exclude<PropertyValue['type'], 'Bool'>
 
 /**
  * The declared arity of each `PropertyPredicate` operator:
@@ -189,13 +192,12 @@ export function propertyOpsForValueKind(
  * rather than from the `PropertyValue` variant that type maps to.
  *
  * The two are the same question for every type but one. A `boolean` property
- * is stored in `value_bool` and has no `PropertyValue::Bool` variant to
- * compare against ({@link propertyValueKindForType} maps it to `Text` only so
+ * is stored in `value_bool`, which these forms do not compare
+ * ({@link propertyValueKindForType} maps it to `Text` only so
  * the emit path has something to name), so every `Text` comparison the
  * operator list could offer it — `Eq`, `Ne`, `Contains`, `StartsWith` —
  * would compile against a `value_text` that is NULL for that row and silently
- * match nothing. Offer existence only until a `Bool` variant
- * exists: `Exists`/`NotExists` test the property ROW, the one thing that is
+ * match nothing. Offer existence only: `Exists`/`NotExists` test the property ROW, the one thing that is
  * true of a boolean property regardless of which column holds its value.
  */
 export function propertyOpsForValueType(
@@ -222,8 +224,7 @@ export function propertyOpsForValueType(
  *
  * `boolean` also returns `Text` as a placeholder; the value is never read
  * because {@link propertyOpsForValueType} offers a boolean key
- * existence-only; give it its own variant the day
- * `PropertyValue::Bool` exists.
+ * existence-only.
  */
 export function propertyValueKindForType(valueType: string | null | undefined): PropertyValueKind {
   switch (valueType) {

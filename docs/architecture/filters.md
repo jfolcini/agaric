@@ -65,13 +65,17 @@ other groups are surface specialties.
   unrepresentable. The vocabulary is `Exists` / `NotExists` /
   `Eq { value }` / `Ne { value }` and the ordered + substring
   comparators `Lt` / `Gt` / `Lte` / `Gte` / `Contains` / `StartsWith` (each
-  carrying a `PropertyValue`).
+  carrying a `PropertyValue`), and `Between { from, to }`, both ends included.
+  A list matches `Between` when **one** item is in the range, which `Gte` and
+  `Lte` side by side do not ask.
 - **`PropertyValue`** — `Text { value }` / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no
-  definition holds a day). `Contains` / `StartsWith` over a `Num` are meaningless and
-  compile to `1=0`, except on a column-backed key (below).
+  definition holds a day). `Bool { value }` compares `value_bool`, equal or not.
+  `Contains` / `StartsWith` over a `Num` or a `Bool`, an order of a `Bool`, and a
+  `Between` of two kinds are meaningless and compile to `1=0`, except on a
+  column-backed key (below).
 - A `HasProperty` key migration 0088 keeps out of `block_properties` reads its
   `blocks` column instead (`todo_state`, `priority`, `due_date`,
   `scheduled_date`, and `space` as `space_id`; `db::reserved_key_blocks_column`),

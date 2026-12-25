@@ -833,10 +833,45 @@ export const properties: Record<string, string> = {
   'queryResult.heading.sortDescending': 'Sort descending',
   'queryResult.heading.sortAlso': 'Also sort by this',
   'queryResult.heading.sortRemove': 'Remove from the sort',
+  'queryResult.heading.filter': 'Filter…',
   'queryResult.heading.moveLeft': 'Move left',
   'queryResult.heading.moveRight': 'Move right',
   'queryResult.heading.hide': 'Hide',
   'queryResult.heading.moved': '{{column}} is column {{place}} of {{total}}',
+
+  // Translators: Filter of one column of a table. In the form, "op.*" are the choices of what to
+  // ask, then a value; a chip above the table reads column, op, value: "Rating is between 3 and
+  // 5", "Finished is in this week", "Shelf is any of read, reading". "op.within" is followed by one
+  // of "date.*" only.
+  'queryResult.filter.title': 'Filter by {{column}}',
+  'queryResult.filter.applied': 'Filters of this table',
+  'queryResult.filter.opLabel': 'What to ask',
+  'queryResult.filter.value': 'Value',
+  'queryResult.filter.from': 'From',
+  'queryResult.filter.to': 'To',
+  'queryResult.filter.range': '{{from}} and {{to}}',
+  'queryResult.filter.op.contains': 'contains',
+  'queryResult.filter.op.is': 'is',
+  'queryResult.filter.op.isNot': 'is not',
+  'queryResult.filter.op.starts': 'starts with',
+  'queryResult.filter.op.between': 'is between',
+  'queryResult.filter.op.on': 'is on',
+  'queryResult.filter.op.before': 'is before',
+  'queryResult.filter.op.after': 'is after',
+  'queryResult.filter.op.within': 'is in',
+  'queryResult.filter.op.any': 'is any of',
+  'queryResult.filter.op.none': 'is none of',
+  'queryResult.filter.op.checked': 'is checked',
+  'queryResult.filter.op.unchecked': 'is not checked',
+  'queryResult.filter.op.set': 'has a value',
+  'queryResult.filter.op.empty': 'is empty',
+  'queryResult.filter.date.today': 'today',
+  'queryResult.filter.date.yesterday': 'yesterday',
+  'queryResult.filter.date.thisWeek': 'this week',
+  'queryResult.filter.date.nextWeek': 'next week',
+  'queryResult.filter.date.thisMonth': 'this month',
+  'queryResult.filter.date.overdue': 'the past, before today',
+  'queryResult.filter.date.older': 'the time before the last 30 days',
 
   // Translators: Query block table cells (task state, properties): screen-reader label of an
   // editable cell ({{column}} = column name, {{value}} = its value), and the toast after an edit.

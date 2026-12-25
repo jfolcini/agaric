@@ -200,6 +200,12 @@ pub enum PropertyPredicate {
     /// #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
     /// '\'`). Meaningless on a `Num` value → `1=0`.
     StartsWith { value: PropertyValue },
+    /// The value is at or between two of one kind. A list matches when one of
+    /// its items is, which a `Gte` and an `Lte` side by side do not ask.
+    Between {
+        from: PropertyValue,
+        to: PropertyValue,
+    },
 }
 
 /// The right-hand-side value type for `HasProperty`.
@@ -229,6 +235,11 @@ pub enum PropertyValue {
     /// `PropertyDate` leaf.
     Date {
         value: String,
+    },
+    /// A checkbox, held in `value_bool`. Equal or not equal; an order or a
+    /// part of one is meaningless → `1=0`.
+    Bool {
+        value: bool,
     },
     /// A calendar day against a `datetime` key, which each row reads
     /// by its form ([`LocalDay::test`]). Built by
@@ -892,7 +903,7 @@ impl FilterPrimitive {
 
 /// Map a [`PropertyValue`] to the `block_properties` column
 /// it compares against plus the bound operand (carrying its native
-/// affinity via [`Bind`]). The 4-column mapping:
+/// affinity via [`Bind`]). The mapping:
 ///
 /// | `PropertyValue` | column        | bind          |
 /// |-----------------|---------------|---------------|
@@ -900,6 +911,7 @@ impl FilterPrimitive {
 /// | `Ref`           | `value_ref`   | `Bind::Text`  |
 /// | `Num`           | `value_num`   | `Bind::Real`  |
 /// | `Date`          | `value_date`  | `Bind::Text`  |
+/// | `Bool`          | `value_bool`  | `Bind::Int`   |
 ///
 /// `Eq`/`Ne` and the `Lt`/`Gt`/`Lte`/`Gte` comparisons share this mapping;
 /// only the surrounding `EXISTS`/`NOT EXISTS` wrapper + the SQL operator
@@ -909,6 +921,7 @@ fn property_value_column(value: &PropertyValue) -> (&'static str, Bind) {
         PropertyValue::Text { value } => ("value_text", Bind::Text(value.clone())),
         PropertyValue::Ref { value } => ("value_ref", Bind::Text(value.clone())),
         PropertyValue::Num { value } => ("value_num", Bind::Real(*value)),
+        PropertyValue::Bool { value } => ("value_bool", Bind::Int(i64::from(*value))),
         PropertyValue::Date { value } | PropertyValue::DatetimeDay(LocalDay { day: value, .. }) => {
             ("value_date", Bind::Text(value.clone()))
         }
@@ -1011,6 +1024,9 @@ fn compile_property_compare(
     if let PropertyValue::DatetimeDay(day) = value {
         return compile_property_day(key, day, op, "EXISTS", alias);
     }
+    if matches!(value, PropertyValue::Bool { .. }) {
+        return WhereClause::new("1=0", Vec::new());
+    }
     let (col, bind) = property_value_column(value);
     let item = any_list_item(
         "value_list",
@@ -1024,6 +1040,48 @@ fn compile_property_compare(
                AND (({col} IS NOT NULL AND {col} {op} ?) OR {item}))"
         ),
         vec![Bind::Text(key.to_string()), bind.clone(), bind],
+    )
+}
+
+/// Compile `Between`: the scalar, or one item of the list, is at or after
+/// `from` and at or before `to`. Ends of two kinds have nothing between them.
+pub(crate) fn compile_property_between(
+    key: &str,
+    from: &PropertyValue,
+    to: &PropertyValue,
+    alias: &str,
+) -> WhereClause {
+    let (col, _) = property_value_column(from);
+    if col != property_value_column(to).0 || col == "value_bool" {
+        return WhereClause::new("1=0", Vec::new());
+    }
+    let mut binds = vec![Bind::Text(key.to_string())];
+    let mut within = |held: &str| {
+        [(from, ">="), (to, "<=")]
+            .map(|(end, op)| {
+                if let PropertyValue::DatetimeDay(day) = end {
+                    return day.test(held, op, &mut |value: &str| {
+                        binds.push(Bind::Text(value.to_owned()));
+                        "?".to_owned()
+                    });
+                }
+                binds.push(property_value_column(end).1);
+                format!("{held} {op} ?")
+            })
+            .join(" AND ")
+    };
+    let scalar = within(col);
+    let item = any_list_item_where(
+        "value_list",
+        matches!(from, PropertyValue::Num { .. }),
+        &within("li.value"),
+    );
+    WhereClause::new(
+        format!(
+            "EXISTS (SELECT 1 FROM block_properties \
+             WHERE block_id = {alias}.id AND key = ? AND (({scalar}) OR {item}))"
+        ),
+        binds,
     )
 }
 
@@ -1042,7 +1100,7 @@ fn compile_property_like(
         PropertyValue::Text { value } => ("value_text", value.clone()),
         PropertyValue::Ref { value } => ("value_ref", value.clone()),
         PropertyValue::Date { value } => ("value_date", value.clone()),
-        PropertyValue::Num { .. } | PropertyValue::DatetimeDay(_) => {
+        PropertyValue::Num { .. } | PropertyValue::Bool { .. } | PropertyValue::DatetimeDay(_) => {
             return WhereClause::new("1=0", Vec::new());
         }
     };
@@ -1077,6 +1135,7 @@ pub(crate) fn column_text(value: &PropertyValue) -> String {
         | PropertyValue::Date { value }
         | PropertyValue::DatetimeDay(LocalDay { day: value, .. }) => value.clone(),
         PropertyValue::Num { value } => value.to_string(),
+        PropertyValue::Bool { value } => value.to_string(),
     }
 }
 
@@ -1112,6 +1171,10 @@ pub(crate) fn compile_column_property(column: &str, predicate: &PropertyPredicat
         PropertyPredicate::Gte { value } => compare(">=", value),
         PropertyPredicate::Contains { value } => like(format!("%{}%", escaped(value))),
         PropertyPredicate::StartsWith { value } => like(format!("{}%", escaped(value))),
+        PropertyPredicate::Between { from, to } => WhereClause::new(
+            format!("{column} BETWEEN ? AND ?"),
+            vec![Bind::Text(column_text(from)), Bind::Text(column_text(to))],
+        ),
     }
 }
 
@@ -1414,6 +1477,9 @@ impl Projection for PagesProjection {
             PropertyPredicate::Contains { value } => compile_property_like(key, value, true, alias),
             PropertyPredicate::StartsWith { value } => {
                 compile_property_like(key, value, false, alias)
+            }
+            PropertyPredicate::Between { from, to } => {
+                compile_property_between(key, from, to, alias)
             }
         }
     }

@@ -13,7 +13,12 @@ import type { TableColumn } from '@/components/query/QueryResultTable'
 import type { BlockRow } from '@/lib/bindings'
 import { CUSTOM_COLUMN_PREFIX } from '@/lib/column-sort'
 import { formatPropertyName } from '@/lib/property-utils'
-import { queryMatches, readQueryColumns, writeQueryColumns } from '@/lib/query-result-columns'
+import {
+  queryMatches,
+  readQueryColumns,
+  readQueryFilters,
+  writeQueryColumns,
+} from '@/lib/query-result-columns'
 
 /** The task fields that can be columns, in their order, each with its heading's i18n key. */
 const KNOWN_PROPERTY_KEYS: { key: keyof BlockRow; labelKey: string }[] = [
@@ -71,7 +76,12 @@ export function useQueryTableColumns({
     keys: new Set(),
   })
   const same = seen.matches === matches
-  const next = new Set([...(same ? seen.keys : []), ...heldKeys(results, customProps)])
+  const next = new Set([
+    ...(same ? seen.keys : []),
+    ...heldKeys(results, customProps),
+    // Asked to be empty, it is held by no row, and its heading still offers the rest.
+    ...readQueryFilters(expression).map(({ column }) => column),
+  ])
   if (!same || next.size > seen.keys.size) setSeen({ matches, keys: next })
   const columns = useMemo(
     () => [

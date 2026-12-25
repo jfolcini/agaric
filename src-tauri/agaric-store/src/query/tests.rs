@@ -3838,6 +3838,52 @@ async fn has_property_compares_each_list_item_6741() {
             },
             vec![B2],
         ),
+        // One item in the range; 3 and 7.5 lie on either side of 4 to 6.
+        (
+            "num between",
+            "points",
+            P::Between {
+                from: num(3.0),
+                to: num(7.0),
+            },
+            vec![B1],
+        ),
+        (
+            "num between its items",
+            "points",
+            P::Between {
+                from: num(4.0),
+                to: num(6.0),
+            },
+            vec![],
+        ),
+        (
+            "between, a scalar too",
+            "authors",
+            P::Between {
+                from: text("Ann"),
+                to: text("Ann"),
+            },
+            vec![B1, B3],
+        ),
+        // A checkbox is equal or not; SQLite would order it below any text.
+        (
+            "checkbox order",
+            "authors",
+            P::Gt {
+                value: V::Bool { value: false },
+            },
+            vec![],
+        ),
+        (
+            "between two kinds",
+            "points",
+            P::Between {
+                from: num(0.0),
+                to: text("z"),
+            },
+            vec![],
+        ),
     ];
     for (label, key, predicate, expected) in cases {
         let filter = leaf(FilterPrimitive::HasProperty {

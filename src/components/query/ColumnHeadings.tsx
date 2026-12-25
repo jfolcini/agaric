@@ -25,6 +25,7 @@ import {
   ArrowUp,
   ChevronDown,
   EyeOff,
+  Filter,
   ListPlus,
   X,
 } from 'lucide-react'
@@ -33,6 +34,7 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { reorderAccessibility, usePointerDragSensor } from '@/components/layout/reorder-dnd'
+import { ColumnFilterForm } from '@/components/query/ColumnFilterForm'
 import type { TableColumn } from '@/components/query/QueryResultTable'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
@@ -41,6 +43,7 @@ import { Separator } from '@/components/ui/separator'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { announce } from '@/lib/announcer'
 import type { SortKey } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
 import { pressHeading, sortDirection, sortPlace } from '@/lib/column-sort'
 import { cn } from '@/lib/utils'
 
@@ -53,6 +56,7 @@ interface HeadingProps {
   sort: readonly SortKey[]
   onSort?: ((sort: SortKey[]) => void) | undefined
   onColumns?: ((keys: string[]) => void) | undefined
+  onFilter?: ((filter: ColumnFilter) => void) | undefined
 }
 
 /** `keys` with the one at `from` put where the one at `to` stands. */
@@ -132,7 +136,16 @@ export function ColumnHeadings({
   const keys = rest.map(columnKey)
   return (
     <>
-      {title && <Heading col={title} {...props} onColumns={undefined} keys={keys} index={-1} />}
+      {title && (
+        <Heading
+          col={title}
+          {...props}
+          onColumns={undefined}
+          onFilter={undefined}
+          keys={keys}
+          index={-1}
+        />
+      )}
       {rest.map((col, index) => (
         <Heading key={col.key} col={col} {...props} keys={keys} index={index} />
       ))}
@@ -150,7 +163,7 @@ interface OneHeadingProps extends HeadingProps {
 
 function Heading(props: OneHeadingProps): React.ReactElement {
   const { t } = useTranslation()
-  const { col, sort, onSort, onColumns, index } = props
+  const { col, sort, onSort, onColumns, onFilter, index } = props
   const isTouch = useIsTouch()
   const [menuOpen, setMenuOpen] = useState(false)
   const id = useId()
@@ -179,7 +192,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
       {nth !== null && <span className="tabular-nums">{nth}</span>}
     </>
   )
-  const hasMenu = onSort !== undefined || onColumns !== undefined
+  const hasMenu = onSort !== undefined || onColumns !== undefined || onFilter !== undefined
   const headingClass =
     'touch-target flex w-full items-center gap-1 px-3 py-1.5 text-left select-none hover:bg-muted/40 transition-colors focus-ring-visible focus-visible:-outline-offset-3'
   const press = (add: boolean) => onSort?.(pressHeading(sort, col.key, add))
@@ -284,7 +297,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
   )
 }
 
-/** The rows of a heading's menu: the sort, then the column's place. */
+/** The rows of a heading's menu, the sort, a filter, then the column's place, or the form of the filter. */
 function HeadingMenu({
   col,
   keys,
@@ -292,6 +305,7 @@ function HeadingMenu({
   sort,
   onSort,
   onColumns,
+  onFilter,
   before,
   close,
 }: OneHeadingProps & {
@@ -300,6 +314,7 @@ function HeadingMenu({
   close: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
+  const [filtering, setFiltering] = useState(false)
   const place = sortPlace(sort, col.key)
   // A hidden column takes its heading along, so the focus goes to the one before it.
   const focusNext = useRef<HTMLElement | null>(null)
@@ -314,22 +329,8 @@ function HeadingMenu({
     )
     close()
   }
-  return (
-    <MenuPopoverContent
-      align="start"
-      aria-label={t('queryResult.heading.menu', { column: col.label })}
-      // The keys and presses of a menu are not the note's it stands in.
-      onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onTouchStart={(e) => e.stopPropagation()}
-      onCloseAutoFocus={(e) => {
-        if (!focusNext.current) return
-        e.preventDefault()
-        focusNext.current.focus()
-        focusNext.current = null
-      }}
-    >
+  const rows = (
+    <>
       {onSort && (
         <>
           {[false, true].map((desc) => (
@@ -356,7 +357,13 @@ function HeadingMenu({
           )}
         </>
       )}
-      {onSort && onColumns && <Separator className="my-1" />}
+      {onFilter && (
+        <PopoverMenuItem onClick={() => setFiltering(true)}>
+          <Filter aria-hidden="true" />
+          {t('queryResult.heading.filter')}
+        </PopoverMenuItem>
+      )}
+      {(onSort || onFilter) && onColumns && <Separator className="my-1" />}
       {onColumns && (
         <>
           <PopoverMenuItem disabled={index === 0} onClick={() => move(index - 1)}>
@@ -378,6 +385,37 @@ function HeadingMenu({
             {t('queryResult.heading.hide')}
           </PopoverMenuItem>
         </>
+      )}
+    </>
+  )
+  return (
+    <MenuPopoverContent
+      align="start"
+      className={cn(filtering && 'w-72 p-3')}
+      aria-label={t('queryResult.heading.menu', { column: col.label })}
+      // The keys and presses of a menu are not the note's it stands in.
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onCloseAutoFocus={(e) => {
+        if (!focusNext.current) return
+        e.preventDefault()
+        focusNext.current.focus()
+        focusNext.current = null
+      }}
+    >
+      {filtering && onFilter ? (
+        <ColumnFilterForm
+          column={columnKey(col)}
+          label={col.label}
+          onAdd={(filter) => {
+            onFilter(filter)
+            close()
+          }}
+        />
+      ) : (
+        rows
       )}
     </MenuPopoverContent>
   )

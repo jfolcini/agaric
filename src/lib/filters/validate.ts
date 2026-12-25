@@ -69,6 +69,9 @@ function isPropertyValue(value: unknown): value is PropertyValue {
     case 'Num': {
       return value['value'] === null || isNumber(value['value'])
     }
+    case 'Bool': {
+      return typeof value['value'] === 'boolean'
+    }
     default: {
       return false
     }
@@ -91,6 +94,9 @@ function isPropertyPredicate(value: unknown): value is PropertyPredicate {
     case 'Contains':
     case 'StartsWith': {
       return isPropertyValue(value['value'])
+    }
+    case 'Between': {
+      return isPropertyValue(value['from']) && isPropertyValue(value['to'])
     }
     default: {
       return false

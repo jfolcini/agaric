@@ -4041,7 +4041,12 @@ export type PropertyPredicate =
  *  #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
  *  '\'`). Meaningless on a `Num` value → `1=0`.
  */
-{ type: "StartsWith"; value: PropertyValue };
+{ type: "StartsWith"; value: PropertyValue } | 
+/**
+ *  The value is at or between two of one kind. A list matches when one of
+ *  its items is, which a `Gte` and an `Lte` side by side do not ask.
+ */
+{ type: "Between"; from: PropertyValue; to: PropertyValue };
 
 export type PropertyRow = {
 	key: string,
@@ -4133,7 +4138,12 @@ export type PropertyValue = { type: "Text"; value: string } |
  *  [`Bind::Text`] — lexical ISO comparison, same as the backlink
  *  `PropertyDate` leaf.
  */
-{ type: "Date"; value: string };
+{ type: "Date"; value: string } | 
+/**
+ *  A checkbox, held in `value_bool`. Equal or not equal; an order or a
+ *  part of one is meaningless → `1=0`.
+ */
+{ type: "Bool"; value: boolean };
 
 /**  The column a value is stored in. */
 export type PropertyValueForm = "text" | "number" | "date" | "ref" | "boolean" | "list";

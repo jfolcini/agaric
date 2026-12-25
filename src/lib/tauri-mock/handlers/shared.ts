@@ -1418,9 +1418,10 @@ export function assertQueryFilterLeaves(expr: Record<string, unknown>): void {
 /**
  * Map a wire `PropertyValue` (`{ type, value }`) to the `block_properties`
  * column it compares against plus its comparand, mirroring the backend's
- * `property_value_column` 4-way mapping:
+ * `property_value_column` mapping:
  *   - `Text` → `value_text`, `Ref` → `value_ref` (string comparands),
- *   - `Num`  → `value_num` (numeric), `Date` → `value_date` (ISO string).
+ *   - `Num`  → `value_num` (numeric), `Date` → `value_date` (ISO string),
+ *   - `Bool` → `value_bool` (0 or 1).
  */
 export function propertyValueColumn(
   value: Record<string, unknown> | undefined,
@@ -1439,6 +1440,9 @@ export function propertyValueColumn(
     }
     case 'Date': {
       return { col: 'value_date', wanted: raw as string }
+    }
+    case 'Bool': {
+      return { col: 'value_bool', wanted: raw === true ? 1 : 0 }
     }
     default: {
       return null
@@ -1588,8 +1592,23 @@ export function propertyCompareMatches(
   value: Record<string, unknown> | undefined,
 ): boolean {
   const vc = propertyValueColumn(value)
-  if (!prop || !vc) return false
+  // A checkbox has no order.
+  if (!prop || !vc || vc.col === 'value_bool') return false
   return heldValues(prop, vc).some((held) => compareProperty(op, held, vc.wanted))
+}
+
+/** `Between`: one held value at or between both ends. */
+function propertyBetweenMatches(
+  prop: StoredProp,
+  from: Record<string, unknown> | undefined,
+  to: Record<string, unknown> | undefined,
+): boolean {
+  const low = propertyValueColumn(from)
+  const high = propertyValueColumn(to)
+  if (!prop || !low || !high || low.col !== high.col || low.col === 'value_bool') return false
+  return heldValues(prop, low).some(
+    (held) => compareProperty('Gte', held, low.wanted) && compareProperty('Lte', held, high.wanted),
+  )
 }
 
 /**
@@ -1605,7 +1624,7 @@ export function propertyLikeMatches(
   value: Record<string, unknown> | undefined,
 ): boolean {
   const vc = propertyValueColumn(value)
-  if (!prop || !vc || vc.col === 'value_num') return false
+  if (!prop || !vc || vc.col === 'value_num' || vc.col === 'value_bool') return false
   // `value_num` is excluded above, so the remaining columns, and the list
   // items a text comparand takes, are all TEXT, which is what the fold needs:
   // it is a `.replace`, not a coercion.
@@ -1691,6 +1710,15 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
     case 'Contains':
     case 'StartsWith': {
       return propertyLikeMatches(prop, ptype === 'Contains', value)
+    }
+    case 'Between': {
+      const end = (name: string) => {
+        const held = predicate?.[name] as Record<string, unknown> | undefined
+        return column === undefined || held === undefined
+          ? held
+          : { type: 'Text', value: String(held['value']) }
+      }
+      return propertyBetweenMatches(prop, end('from'), end('to'))
     }
     case undefined:
     default: {

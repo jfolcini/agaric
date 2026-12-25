@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
+import { ColumnFilterChips } from '@/components/query/ColumnFilterChips'
 import {
   QueryColumnPicker,
   type QueryColumnPickerProps,
@@ -20,8 +21,15 @@ import { useQueryExecution } from '@/hooks/useQueryExecution'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { PropertyRow, SortKey } from '@/lib/bindings'
+import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { countFilterLeaves, decodeInlineQueryPayload } from '@/lib/inline-query-spec'
-import { buildCustomPropsMap, readQuerySort, writeQuerySort } from '@/lib/query-result-columns'
+import {
+  buildCustomPropsMap,
+  readQueryFilters,
+  readQuerySort,
+  writeQueryFilters,
+  writeQuerySort,
+} from '@/lib/query-result-columns'
 import { chipTagId, isLegacyQueryText, readQueryText } from '@/lib/query-text'
 import { OPERATOR_SYMBOLS, parseQueryExpression } from '@/lib/query-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
@@ -128,8 +136,8 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
   }
 
   for (const [key, value] of Object.entries(parsed.params)) {
-    // The columns and the sort are the table's layout, not a filter.
-    if (key === 'type' || key === 'columns' || key === 'sort') continue
+    // The table's layout, and its headings' filters, which stand above it.
+    if (key === 'type' || key === 'columns' || key === 'sort' || key === 'filters') continue
     pills.push(
       <Badge key={`param-${key}`} tone="secondary">
         {key}: {value}
@@ -191,15 +199,28 @@ function ColumnPickerSlot({
   return <QueryColumnPicker {...picker} />
 }
 
-/** The sort a query names, and, when it `canSort`, its change written into the block. */
-function useTableSort(
+/**
+ * The sort and the filters a query's headings set, and, when the engine can run
+ * them (`canChange`), their change written into the block.
+ */
+function useTableView(
   expression: string,
-  canSort: boolean,
+  canChange: boolean,
   write: (next: string) => Promise<boolean>,
-): Pick<QueryResultTableProps, 'sort' | 'onSort'> {
+): {
+  headings: Pick<QueryResultTableProps, 'sort' | 'onSort' | 'onFilter'>
+  filters: ColumnFilter[]
+  setFilters: (next: ColumnFilter[]) => void
+} {
   const sort = useMemo(() => readQuerySort(expression), [expression])
+  const filters = useMemo(() => readQueryFilters(expression), [expression])
+  const setFilters = (next: ColumnFilter[]) => void write(writeQueryFilters(expression, next))
   const onSort = (next: SortKey[]) => void write(writeQuerySort(expression, next))
-  return { sort, onSort: canSort ? onSort : undefined }
+  const onFilter = (added: ColumnFilter) => setFilters(addColumnFilter(filters, added))
+  // A query the engine cannot run is not filtered either, so no chip says it is.
+  return canChange
+    ? { headings: { sort, onSort, onFilter }, filters, setFilters }
+    : { headings: { sort }, filters: [], setFilters }
 }
 
 export interface QueryResultProps {
@@ -309,7 +330,7 @@ export function QueryResult({
     writeExpression,
   })
 
-  const tableSort = useTableSort(expression, sortable, writeExpression)
+  const { headings, filters, setFilters } = useTableView(expression, sortable, writeExpression)
 
   const handleBuilderSave = useCallback(
     async (newExpression: string) => {
@@ -402,7 +423,8 @@ export function QueryResult({
 
       {/* Results */}
       {!collapsed && (
-        <div className="border-t">
+        <div className="border-t" data-filtered-table>
+          <ColumnFilterChips filters={filters} onChange={setFilters} className="px-3 py-1.5" />
           {loading && (
             <div className="px-3 py-2">
               <LoadingSkeleton count={3} height="h-8" />
@@ -442,7 +464,7 @@ export function QueryResult({
               results={results}
               columns={columns}
               pageTitles={pageTitles}
-              {...tableSort}
+              {...headings}
               onColumns={picker.onChange}
               onNavigate={onNavigate}
               resolveBlockTitle={resolveBlockTitle}

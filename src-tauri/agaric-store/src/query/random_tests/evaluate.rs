@@ -543,11 +543,13 @@ fn matches_property(row: &Row, key: &str, predicate: &PropertyPredicate) -> bool
         PropertyPredicate::Gte { value } => (Test::Order(Ordering::is_ge), value),
         PropertyPredicate::Contains { value } => (Test::Contains, value),
         PropertyPredicate::StartsWith { value } => (Test::StartsWith, value),
+        PropertyPredicate::Between { from, to } => return matches_range(row, key, from, to),
     };
     if let Some(column) = column(row, key) {
         // A key of the block itself: everything compares as text.
         let operand = match operand {
             PropertyValue::Num { value } => value.to_string(),
+            PropertyValue::Bool { value } => value.to_string(),
             PropertyValue::Text { value }
             | PropertyValue::Ref { value }
             | PropertyValue::Date { value } => value.clone(),
@@ -560,6 +562,40 @@ fn matches_property(row: &Row, key: &str, predicate: &PropertyPredicate) -> bool
     };
     let equality = matches!(predicate, PropertyPredicate::Eq { .. });
     matches_value(key, held, test, equality, operand)
+}
+
+/// Whether the value, or one item of the list, is at or between both ends,
+/// which are of one kind; on a datetime key, a day and a moment are.
+fn matches_range(row: &Row, key: &str, from: &PropertyValue, to: &PropertyValue) -> bool {
+    let after = PropertyPredicate::Gte {
+        value: from.clone(),
+    };
+    let before = PropertyPredicate::Lte { value: to.clone() };
+    if column(row, key).is_some() {
+        return matches_property(row, key, &after) && matches_property(row, key, &before);
+    }
+    let moment = |end: &PropertyValue| match end {
+        PropertyValue::Text { value } | PropertyValue::Date { value } => Moment::read(value),
+        _ => None,
+    };
+    let dated = ["starts", "slots"].contains(&key);
+    let moments = dated && moment(from).is_some() && moment(to).is_some();
+    if !moments && std::mem::discriminant(from) != std::mem::discriminant(to) {
+        return false;
+    }
+    // An end that is no moment leaves the other as the text it is.
+    let read_as = if dated && !moments { "" } else { key };
+    let within = |held: &Value| {
+        matches_value(read_as, held, Test::Order(Ordering::is_ge), false, from)
+            && matches_value(read_as, held, Test::Order(Ordering::is_le), false, to)
+    };
+    match row.props.get(key) {
+        Some(Value::List(items)) => items
+            .iter()
+            .any(|item| within(&Value::List(vec![item.clone()]))),
+        Some(held) => within(held),
+        None => false,
+    }
 }
 
 fn matches_value(
@@ -610,6 +646,8 @@ fn matches_value(
             | PropertyValue::Date { value },
             Value::List(items),
         ) => any_text(items, |held| test_text(held, test, value)),
+        // One is checked or not; it has no order.
+        (PropertyValue::Bool { value }, Value::Bool(held)) => equality && held == value,
         (PropertyValue::DatetimeDay(_), _) => unreachable!("no request holds one"),
         _ => false,
     }

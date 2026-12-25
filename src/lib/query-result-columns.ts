@@ -1,5 +1,5 @@
 /**
- * The values, the saved column choice and the saved sort of an inline query's table.
+ * The values of an inline query's table, and its saved columns, sort and filters.
  *
  * The four reserved block fields (`todo_state`, `priority`, `due_date`,
  * `scheduled_date`) are read straight off `BlockRow`. Arbitrary *custom*
@@ -10,10 +10,12 @@
 
 import type { PropertyRow, SortKey } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import { type ColumnFilter, filterWord, parseFilterWord } from '@/lib/column-filter'
 import { parseSortWord, sortWord } from '@/lib/column-sort'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { APP_MANAGED_BUILTIN_KEYS } from '@/lib/property-save-utils'
+import { unescapeQueryText } from '@/lib/query-text'
 
 /** Keys never surfaced as a custom column: the reserved block fields (columns
  * of their own), the app's bookkeeping keys, and the space
@@ -101,7 +103,27 @@ export function writeQuerySort(expression: string, sort: SortKey[]): string {
   return sort.length > 0 ? `${text} sort:${sortWord(sort)}` : text
 }
 
-/** `expression` without its table's columns and sort: what it matches. */
+/** What a text query's headings filter by, beside its columns. */
+const TEXT_FILTERS_PARAM = /(?:^|\s)filters:(\S*)/
+
+export function readQueryFilters(expression: string): ColumnFilter[] {
+  const structured = decodeInlineQueryPayload(expression)
+  if (structured) return structured.filters ?? []
+  const word = TEXT_FILTERS_PARAM.exec(unescapeQueryText(expression))?.[1]
+  return word ? parseFilterWord(word) : []
+}
+
+export function writeQueryFilters(expression: string, filters: ColumnFilter[]): string {
+  const structured = decodeInlineQueryPayload(expression)
+  if (structured) {
+    const { filters: _, ...rest } = structured
+    return encodeInlineQueryPayload(filters.length > 0 ? { ...rest, filters } : rest)
+  }
+  const text = expression.replace(TEXT_FILTERS_PARAM, '').trim()
+  return filters.length > 0 ? `${text} filters:${filterWord(filters)}` : text
+}
+
+/** `expression` without its table's columns, sort and filters: what the query itself asks for. */
 export function queryMatches(expression: string): string {
-  return writeQueryColumns(writeQuerySort(expression, []), null)
+  return writeQueryColumns(writeQuerySort(writeQueryFilters(expression, []), []), null)
 }

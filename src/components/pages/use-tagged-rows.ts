@@ -12,6 +12,7 @@ import type {
   SortKey,
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { type ColumnFilter, withColumnFilters } from '@/lib/column-filter'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
@@ -32,12 +33,13 @@ const NOTHING: AdvancedQueryResponse = {
 /**
  * Which of a tag's rows: its pages, its blocks, or, for a tag with fields
  * (`keys`), its table (the pages, and the blocks with a value in a field), in
- * its own order when `sort` gives one, and the blocks that leaves.
+ * its own order when `sort` gives one and only those `filters` keep, and the
+ * blocks with no value in a field.
  */
 export type TaggedPart =
   | { kind: 'page' | 'content' }
   | { kind: 'rest'; keys: readonly string[] }
-  | { kind: 'table'; keys: readonly string[]; sort: SortKey[] }
+  | { kind: 'table'; keys: readonly string[]; sort: SortKey[]; filters: ColumnFilter[] }
 
 type TaggedPage = AdvancedQueryResponse & {
   properties: Record<string, PropertyRow[]>
@@ -90,13 +92,16 @@ export function useTaggedRows(tagId: string, part: TaggedPart) {
           const response = unwrap(
             await commands.runAdvancedQuery({
               spaceId: currentSpaceId,
-              filter: {
-                type: 'And',
-                children: [
-                  { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } },
-                  ...partFilter(part),
-                ],
-              },
+              filter: withColumnFilters(
+                {
+                  type: 'And',
+                  children: [
+                    { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } },
+                    ...partFilter(part),
+                  ],
+                },
+                'filters' in part ? part.filters : [],
+              ),
               sort: 'sort' in part && part.sort.length > 0 ? part.sort : NEWEST_FIRST,
               cursor: pageParam ?? null,
               limit: PAGINATION_LIMIT,

@@ -16,6 +16,7 @@ import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow, SortKey } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
@@ -48,6 +49,8 @@ export interface QueryResultTableProps {
    * Absent, they stay as they are.
    */
   onColumns?: ((keys: string[]) => void) | undefined
+  /** Told the filter a heading's menu made. Absent, the headings do not filter. */
+  onFilter?: ((filter: ColumnFilter) => void) | undefined
   /** Navigate to a block's parent page. */
   onNavigate?: ((pageId: string) => void) | undefined
   /** Resolve block title by ID. */
@@ -98,6 +101,7 @@ export function QueryResultTable({
   sort,
   onSort,
   onColumns,
+  onFilter,
   onNavigate,
   resolveBlockTitle,
   customProps,
@@ -140,7 +144,13 @@ export function QueryResultTable({
         <table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
           <thead>
             <tr className="whitespace-nowrap border-b border-muted-foreground/20">
-              <ColumnHeadings columns={columns} sort={sort} onSort={onSort} onColumns={onColumns} />
+              <ColumnHeadings
+                columns={columns}
+                sort={sort}
+                onSort={onSort}
+                onColumns={onColumns}
+                onFilter={onFilter}
+              />
               {showPage && (
                 <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">
                   {t('query.column.page')}

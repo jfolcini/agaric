@@ -1329,19 +1329,19 @@ fn tool_desc_query() -> ToolDescription {
                                     {type: Leaf, primitive}. Primitives: Tag {tag} (the tag or one nested under it, \
                                     attached or inline), TagOrRef {tag} (that one tag), TagUnder {tag} \
                                     (the tag or one nested under it, attached, inline or inherited), HasProperty {key, \
-                                    predicate}, State {values}, Priority {values}, BlockType \
-                                    {values, exclude}, DueDate {predicate}, Scheduled \
-                                    {predicate}, Created {after?, before?}, LastEdited {spec}, \
+                                    predicate}, State {values}, Priority {values}, BlockType {values, exclude}, DueDate \
+                                    {predicate}, Scheduled {predicate}, Created {after?, before?}, LastEdited {spec}, \
                                     LinksTo {target}, LinkedFrom {source} (a page: links held \
                                     by any block on it), ChildOf {parent}, HasParentMatching \
                                     {matcher: <where>}, PathGlob {pattern, exclude} (blocks on a \
                                     page whose title matches the glob in any case; one with no \
                                     wildcard matches anywhere in it). Property predicate: Exists, \
-                                    NotExists, or Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
-                                    {value: {type: Text|Num|Date|Ref, value}}. Date predicate: \
-                                    IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, \
-                                    Between {from, to}. LastEdited spec: Rolling {days}, OlderThan \
-                                    {days}, Range {start, end}. Ids are ULIDs, dates YYYY-MM-DD.",
+                                    NotExists, Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
+                                    {value: {type: Text|Num|Date|Ref|Bool, value}}, or Between \
+                                    {from: {type, value}, to: {type, value}}. Date predicate: \
+                                    IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, Between {from, to}. \
+                                    LastEdited spec: Rolling {days}, OlderThan {days}, Range {start, end}. Ids are \
+                                    ULIDs, dates YYYY-MM-DD.",
                 },
                 "sort": {
                     "type": "array",

@@ -6,9 +6,12 @@
  * BLOCK_MTG_2 context=@remote, project=beta.
  */
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activePopover,
   carryOver,
   centerOf,
+  chooseSelectOption,
   expect,
   expectNoHorizontalOverflow,
   focusBlock,
@@ -96,6 +99,67 @@ test('a heading sorts every match, not the first page of them, and the block kee
 
   await reopenPage(page, 'Longest runs')
   await expect(first).toContainText('Run 60')
+})
+
+test('a heading filters every match, not the first page of them, and the block keeps it @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'splits',
+    valueType: 'number',
+    options: null,
+    multiple: true,
+  })
+  const { ids } = await seedPage(
+    page,
+    'Runs',
+    Array.from({ length: 60 }, (_, n): [number, string] => [0, `Run ${n + 1}`]),
+  )
+  for (const [n, id] of ids.entries()) {
+    const none = { value_text: null, value_num: null, value_date: null, value_ref: null }
+    // Every run has an item on each side of 40, and only one a split at it.
+    await ipc(page, 'set_property', {
+      blockId: id,
+      key: 'splits',
+      value: { ...none, value_bool: null, value_list: n === 0 ? [1, 40, 99] : [1, 99] },
+    })
+  }
+  await seedPage(page, 'Even runs', [[0, '{{query type:property key:splits table:true}}']])
+  await openPageByTitle(page, 'Even runs')
+  const result = page.getByTestId('query-result')
+  const rows = result.locator('tbody tr')
+  await expect(rows).toHaveCount(50)
+  // The oldest run is past the first page.
+  await expect(rows.filter({ hasText: /^Run 1\D/ })).toHaveCount(0)
+
+  const heading = result.getByRole('button', { name: 'Options for Splits' })
+  const form = page.getByTestId('column-filter-form')
+  const range = async (from: string, to: string) => {
+    await heading.press('Enter')
+    await activePopover(page).getByRole('button', { name: 'Filter…' }).press('Enter')
+    await chooseSelectOption(page, 'What to ask', 'is between')
+    await form.getByRole('spinbutton', { name: 'From' }).fill(from)
+    await form.getByRole('spinbutton', { name: 'To' }).fill(to)
+    await page.keyboard.press('Enter')
+  }
+  // One split has to be in the range: not one above its start and another below its end.
+  await range('45', '30')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Run 1')
+  const chip = result.getByRole('group', { name: 'Filter: Splits is between 30 and 45' })
+  await expect(chip).toBeVisible()
+
+  await reopenPage(page, 'Even runs')
+  await expect(rows).toHaveCount(1)
+  await range('50', '60')
+  await expect(rows).toHaveCount(0)
+  await result.getByRole('button', { name: 'Remove filter Splits is between 50 and 60' }).click()
+  await expect(rows).toHaveCount(1)
+  await chip.getByRole('button').press('Delete')
+  await expect(rows).toHaveCount(50)
+  await expect(result.getByRole('group', { name: /^Filter:/ })).toHaveCount(0)
 })
 
 test('a heading dragged in a query block moves its column, and not the block @search @editor', async ({
