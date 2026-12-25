@@ -117,6 +117,33 @@ async fn split_block_keeps_before_and_creates_after_as_the_next_sibling() {
     );
 }
 
+/// A peer's edit that arrived while the block was open is on the part it was
+/// made in, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn split_block_keeps_an_edit_the_editor_had_not_seen_on_either_side() {
+    for (now, before, after) in [
+        ("buy ripe milk and bread", "buy ripe milk", " and bread"),
+        ("buy milk and rye bread", "buy milk", " and rye bread"),
+    ] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let block = create_block_inner(&pool, DEV, &mat, "content".into(), now.into(), None, None)
+            .await
+            .unwrap();
+        let mut request = split(&block.id, "buy milk", " and bread", NEW_ID);
+        request.base_text = Some("buy milk and bread".into());
+
+        split_block_inner(&pool, DEV, &mat, request).await.unwrap();
+
+        assert_eq!(
+            text(&pool, block.id.as_str()).await.as_deref(),
+            Some(before)
+        );
+        assert_eq!(text(&pool, NEW_ID).await.as_deref(), Some(after));
+        mat.shutdown();
+    }
+}
+
 /// The create has been applied, engine included, when the edit is refused.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn split_block_refused_at_its_edit_leaves_nothing_of_the_create() {
