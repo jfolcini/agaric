@@ -808,38 +808,24 @@ impl LoroEngineRegistry {
         self.probe_engines(|engine| Some(engine.version_vector()))
     }
 
-    /// The docs a move took `block_id` out of, each with the last time one
-    /// did. The caller must hold no engine guard.
-    pub fn docs_left_by(&self, block_id: &str) -> Vec<(SpaceId, i64)> {
-        let asked = [block_id].into_iter().collect();
-        self.probe_engines(|engine| {
-            let traces = engine.node_traces(&asked);
-            let left = |trace: &crate::loro::engine::NodeTrace| trace.purged.as_ref()?.1;
-            traces.iter().filter_map(left).max()
-        })
-    }
-
-    /// The seeds of each of `block_ids` this device made in any doc, and
-    /// whether a device which had `saw` of them had seen each. The caller must
-    /// hold no engine guard.
-    pub fn own_seeds(
+    /// The last node this device's own moves gave each of `block_ids`, in
+    /// whichever doc, where the block has left that for another space. The caller
+    /// must hold no engine guard.
+    pub fn last_seeds_taken(
         &self,
         block_ids: &std::collections::HashSet<&str>,
-        saw: &crate::loro::engine::MoveSaw,
-    ) -> Result<crate::loro::engine::OwnSeeds, AppError> {
-        let mut seeds = crate::loro::engine::OwnSeeds::new();
-        let spaces: Vec<SpaceId> = self.inner.lock().keys().cloned().collect();
-        for space_id in spaces {
-            let Some(shared) = self.inner.lock().get(&space_id).map(Arc::clone) else {
-                continue;
-            };
-            let saw = saw.get(space_id.as_str()).map(Vec::as_slice);
-            let here = shared.lock().seeds_seen_with(block_ids, saw)?;
-            for (block_id, at, seen) in here {
-                seeds.entry(block_id).or_default().push((at, seen));
+    ) -> Vec<(SpaceId, crate::loro::engine::LastSeed)> {
+        let mut last = std::collections::BTreeMap::new();
+        for (space_id, seeds) in self.probe_engines(|e| Some(e.last_seeds_taken(block_ids))) {
+            for seed in seeds {
+                let known: Option<&(SpaceId, crate::loro::engine::LastSeed)> =
+                    last.get(&seed.block_id);
+                if known.is_none_or(|(_, known)| known.at < seed.at) {
+                    last.insert(seed.block_id.clone(), (space_id.clone(), seed));
+                }
             }
         }
-        Ok(seeds)
+        last.into_values().collect()
     }
 
     /// The last time a move took `block_id` out of a doc or put it in one.
