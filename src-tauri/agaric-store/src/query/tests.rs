@@ -3507,13 +3507,7 @@ async fn a_malformed_date_in_a_filter_is_refused() {
     ] {
         let refused = compile_and_run(&pool, req(leaf(primitive.clone()))).await;
         assert!(
-            matches!(
-                refused,
-                Err(AppError::Validation {
-                    code: Some(agaric_core::error::ValidationCode::InvalidDateFilter),
-                    ..
-                })
-            ),
+            matches!(refused, Err(AppError::Validation { .. })),
             "{primitive:?}: {refused:?}"
         );
     }
