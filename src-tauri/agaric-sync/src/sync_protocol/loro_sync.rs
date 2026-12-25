@@ -45,6 +45,8 @@ use sqlx::SqlitePool;
 
 use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use agaric_core::error::AppError;
+use agaric_engine::apply::awaiting_move::{LeftWith, note_what_left_with};
+use agaric_engine::loro::engine::MoveSaw;
 use agaric_engine::loro::registry::{InboundSync, LoroEngineRegistry};
 use agaric_store::space::SpaceId;
 use loro::{Counter, PeerID, VersionVector};
@@ -1485,9 +1487,10 @@ async fn project_pass_c(
 /// rows.
 async fn project_pass_d(
     tx: &mut sqlx::SqliteConnection,
-    registry: &LoroEngineRegistry,
+    (registry, space_id): (&LoroEngineRegistry, &SpaceId),
     purged_blocks: &[agaric_core::ulid::BlockId],
     tombstone_purged: &[agaric_core::ulid::BlockId],
+    had: &VersionVector,
 ) -> Result<(), AppError> {
     let mut unheld: Vec<&str> = purged_blocks
         .iter()
@@ -1497,7 +1500,12 @@ async fn project_pass_d(
     unheld.sort_unstable();
     unheld.dedup();
     unheld.retain(|id| registry.spaces_containing(id).is_empty());
-    defer_to_the_sweep(tx, &unheld).await
+    defer_to_the_sweep(tx, &unheld).await?;
+    let left = LeftWith {
+        space_id: space_id.as_str().to_owned(),
+        had: had.encode(),
+    };
+    note_what_left_with(tx, &unheld, &left).await
 }
 
 /// Record `block_ids` in `sync_deferred_purges`, for the sweep that ends the
@@ -1626,6 +1634,9 @@ pub(super) async fn keep_latest_moves(
             under_losing.push((child.clone(), *id, before));
         }
     }
+    // Before a block goes with the page above it: what is seeded below is read
+    // from its rows.
+    let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
@@ -1634,7 +1645,6 @@ pub(super) async fn keep_latest_moves(
                 .await?;
         }
     }
-    let mut changed = reproject_rows(tx, engines, device_id, kept).await?;
     // A block only a losing copy held: written or moved under it by a
     // device that had not seen the later move. It goes with the kept copy,
     // behind the block it was behind.
@@ -1643,11 +1653,16 @@ pub(super) async fn keep_latest_moves(
         if registry.spaces_containing(block.as_str()).is_empty()
             && seed_block_under(&mut *tx, engines, device_id, &block, parent).await?
         {
+            let saw = registry.docs_that_had(block.as_str()).into_iter();
+            let saw: MoveSaw = saw.map(|(id, vv)| (id.as_str().to_owned(), vv)).collect();
             for space_id in registry.spaces_containing(block.as_str()) {
                 let order = {
                     let mut guard = registry.for_space_recording(&space_id, device_id, revert)?;
                     let engine = guard.engine_mut();
                     engine.place_after(block.as_str(), parent, &before)?;
+                    for id in engine.subtree_ids(block.as_str()) {
+                        engine.note_what_the_copy_saw(&id, saw.clone())?;
+                    }
                     engine.children_ordered_block_ids(Some(parent))?
                 };
                 agaric_engine::loro::projection::reproject_dense_positions(&mut *tx, &order)
@@ -3106,7 +3121,14 @@ async fn import_and_project_saving(
 
     restamp_kept_pages(&mut tx, &kept).await?;
 
-    project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
+    project_pass_d(
+        &mut tx,
+        (registry, space_id),
+        &purged_blocks,
+        tombstone_purged,
+        &had,
+    )
+    .await?;
 
     let written_on = left.iter().chain(tombstone_purged);
     let mut written =

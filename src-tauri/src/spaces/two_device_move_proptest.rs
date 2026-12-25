@@ -190,6 +190,14 @@ impl Notes {
             }
             notes.pages.push(page);
         }
+        // What no device writes again must stay too.
+        for block in &notes.blocks {
+            a.set(block, KEYS[0], "as met").await;
+            a.add_tag(block, &notes.tag).await;
+            let (set, tag) = ("as met".to_owned(), notes.tag.to_string());
+            notes.written.insert((block.clone(), KEYS[0]), Some(set));
+            notes.written.insert((block.clone(), "tag"), Some(tag));
+        }
         notes
     }
 
@@ -269,6 +277,8 @@ impl Notes {
                 let (under, to) = &targets[under % targets.len()];
                 if from == to {
                     dev.try_drag(block, under, slot).await;
+                    // Dragged to where it is, it changes no row.
+                    self.left_at.remove(block.as_str());
                 }
             }
             Op::Edit { block } => {
@@ -716,15 +726,21 @@ impl Notes {
     /// What an op of `dev` changed of the places it had `before`.
     async fn note_places(&mut self, dev: &Device, before: &[(String, String, Option<i64>)]) {
         for row in self.own_blocks(dev).await {
-            if !before.contains(&row) {
+            if !before.contains(&row) || !self.left_at.contains_key(&row.1) {
                 let (parent, id, deleted_at) = row;
                 self.left_at.insert(id, (parent, deleted_at.is_some()));
             }
         }
     }
 
+    /// A block between the halves of a pull can show one that was deleted: what
+    /// is written under it then goes to the Trash with it.
     async fn assert_places(&self, dev: &Device) {
+        let deleted = |id: &str| self.left_at.get(id).is_some_and(|(_, deleted)| *deleted);
         for (parent, id, deleted_at) in self.own_blocks(dev).await {
+            if deleted_at.is_some() && deleted(&parent) {
+                continue;
+            }
             if let Some(left) = self.left_at.get(&id) {
                 assert_eq!(
                     &(parent, deleted_at.is_some()),

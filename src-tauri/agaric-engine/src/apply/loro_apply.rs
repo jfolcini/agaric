@@ -474,6 +474,11 @@ async fn move_into_space_doc(
     let engines = (&state.registry, &state.revert);
     let block = p.block_id.as_str();
     let copies = state.registry.copies_of(block);
+    // It is there. A block of its rows that waits has left for another page,
+    // and an older copy goes when the pull that brought the newest one ends.
+    if crate::loro::registry::latest_move(&copies) == Some(new_space) {
+        return Ok(());
+    }
     // No doc holds a page another device moved until the new one lands.
     let waits = copies.is_empty()
         && sqlx::query_scalar!(
@@ -482,6 +487,7 @@ async fn move_into_space_doc(
         )
         .fetch_one(&mut *conn)
         .await?;
+    let had = super::awaiting_move::what_waiting_blocks_had(conn, &state.registry, block).await?;
     let mut moved = None;
     if waits || copies.iter().any(|(old, _)| old != new_space) {
         // Later than the move it follows whatever this device's clock
@@ -503,20 +509,9 @@ async fn move_into_space_doc(
                 .await?;
         }
     }
-    // A block cannot hang under a block of another space's doc: it enters
-    // the new one at the root, as the nested pages it leaves behind stay in
-    // the old one.
-    let space = new_space.as_str();
-    let rerooted = sqlx::query!(
-        "UPDATE blocks SET parent_id = NULL \
-         WHERE id = ?1 AND parent_id IN (SELECT id FROM blocks WHERE space_id IS NOT ?2)",
-        block,
-        space,
-    )
-    .execute(&mut *conn)
-    .await?
-    .rows_affected()
-        == 1;
+    let rerooted = reroot(conn, block, new_space.as_str()).await?;
+    let recorded =
+        super::awaiting_move::writes_on_waiting_blocks(conn, &state.registry, block).await?;
     let unheld = if waits {
         unheld_of_page(conn, &state.registry, block).await?
     } else {
@@ -540,8 +535,52 @@ async fn move_into_space_doc(
     }
     if let Some((at, docs)) = moved {
         stamp_move(engines, device_id, block, new_space, at, docs)?;
+        note_what_waited(engines, device_id, new_space, recorded, had)?;
     }
     Ok(())
+}
+
+/// Note on the copies in `space_id`'s doc of blocks that waited what this
+/// device had written on them and how much of the docs they left it had.
+fn note_what_waited(
+    (registry, revert): EngineWrite<'_>,
+    device_id: &str,
+    space_id: &agaric_store::space::SpaceId,
+    recorded: Vec<(String, Vec<crate::loro::engine::BlockWrite>)>,
+    had: Vec<(String, crate::loro::engine::MoveSaw)>,
+) -> Result<(), AppError> {
+    let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
+    let engine = guard.engine_mut();
+    for (waiting, writes) in recorded {
+        if engine.contains_block(&waiting) {
+            engine.note_writes_in_the_seed(&waiting, &writes)?;
+        }
+    }
+    for (waiting, had) in had {
+        if engine.contains_block(&waiting) {
+            engine.note_what_the_copy_saw(&waiting, had)?;
+        }
+    }
+    Ok(())
+}
+
+/// A block cannot hang under a block of another space's doc: it enters
+/// `space`'s at the root, as the nested pages it leaves behind stay in the old
+/// one. Returns whether `block` hung under one.
+async fn reroot(
+    conn: &mut sqlx::SqliteConnection,
+    block: &str,
+    space: &str,
+) -> Result<bool, AppError> {
+    let rerooted = sqlx::query!(
+        "UPDATE blocks SET parent_id = NULL \
+         WHERE id = ?1 AND parent_id IN (SELECT id FROM blocks WHERE space_id IS NOT ?2)",
+        block,
+        space,
+    )
+    .execute(conn)
+    .await?;
+    Ok(rerooted.rows_affected() == 1)
 }
 
 /// Drop the writes on record for `seeded`: the rows the seed read have them.

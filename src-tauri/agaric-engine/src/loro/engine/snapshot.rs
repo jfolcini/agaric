@@ -454,6 +454,8 @@ impl LoroEngine {
         // tree node, so `self.index` is already current and nothing was purged —
         // take the truly-O(changed) fast path and skip all of it.
         if !cap.has_tree_diff && !cap.fallback && !migrated {
+            // On blocks the diff names already.
+            self.bring_back_taken_maps(&cap.unmarked, &had)?;
             // No tree diff ⇒ `affected_parents` is empty ⇒ `rank_only` is too.
             let (changed, rank_only) = self.resolve_changed_blocks(&cap);
             let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
@@ -480,6 +482,7 @@ impl LoroEngine {
             kept,
             merged,
         } = self.reindex_purged_and_kept(&had)?;
+        let merged = self.bring_back_taken_maps(&cap.unmarked, &had)? || merged;
 
         if cap.fallback || migrated || merged || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
@@ -1074,6 +1077,9 @@ struct DiffCapture {
     node_ids: std::collections::HashSet<TreeID>,
     /// Block ids touched via the `block_properties` / `block_tags` / `page_aliases` roots.
     block_id_keys: std::collections::HashSet<String>,
+    /// Subset of `block_id_keys` that lost its map under one of those roots: a
+    /// purge took it.
+    unmarked: std::collections::HashSet<String>,
     /// Subset of `block_id_keys` whose `block_tags` changed (drives tag scope).
     tag_changed: std::collections::HashSet<String>,
     /// Keys the `property_definitions` root's diff touched.
@@ -1180,12 +1186,14 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
             }
         }
         BLOCK_PROPERTIES_ROOT | PAGE_ALIASES_ROOT | BLOCK_ATTACHMENTS_ROOT => {
+            note_unmarked(cd, root, cap);
             collect_block_id_keys(cd, &mut cap.block_id_keys, &mut cap.fallback);
         }
         PROPERTY_DEFINITIONS_ROOT => {
             collect_block_id_keys(cd, &mut cap.def_keys, &mut cap.fallback);
         }
         BLOCK_TAGS_ROOT => {
+            note_unmarked(cd, root, cap);
             let mut ids = std::collections::HashSet::new();
             collect_block_id_keys(cd, &mut ids, &mut cap.fallback);
             for id in ids {
@@ -1195,6 +1203,13 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         }
         // LEGACY_BLOCKS_ROOT (rejected upstream) or any unknown root.
         _ => cap.fallback = true,
+    }
+}
+
+fn note_unmarked(cd: &loro::event::ContainerDiff, root: &loro::ContainerID, cap: &mut DiffCapture) {
+    if let (true, loro::event::Diff::Map(map)) = (cd.target == root, &cd.diff) {
+        let gone = map.updated.iter().filter(|(_, value)| value.is_none());
+        cap.unmarked.extend(gone.map(|(key, _)| key.to_string()));
     }
 }
 

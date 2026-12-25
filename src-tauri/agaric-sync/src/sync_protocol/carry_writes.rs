@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_engine::apply::awaiting_move::{
-    RecordedWrite, record_what_the_moves_lacked, record_writes,
+    RecordedWrite, record_what_the_moves_lacked, record_writes, recorded_writes,
 };
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
@@ -195,7 +195,7 @@ async fn deferred_blocks(tx: &mut SqliteConnection) -> Result<Vec<Deferred>, App
     .await?;
     let mut deferred = Vec::with_capacity(rows.len());
     for row in rows {
-        let mut writes: Vec<RecordedWrite> = serde_json::from_str(&row.writes)?;
+        let mut writes = recorded_writes(&row.writes)?;
         writes.sort_by_key(|write| write.came_at);
         deferred.push(Deferred {
             id: row.block_id,
@@ -235,8 +235,12 @@ pub(super) async fn settle_what_moved(
     changed.retain(|block| known.insert(block.clone()));
     rederive_under(tx, &changed).await?;
 
-    deferred.retain(|block| registry.spaces_containing(&block.id).is_empty());
-    let waiting = waiting_blocks(tx, registry, &deferred, &fates).await?;
+    let (deferred, held): (Vec<Deferred>, Vec<Deferred>) = deferred
+        .into_iter()
+        .partition(|block| registry.spaces_containing(&block.id).is_empty());
+    let mut waiting = waiting_blocks(tx, registry, &deferred, &fates).await?;
+    let to_come = keep_places_to_come(tx, &held, &waiting).await?;
+    waiting.extend(to_come);
     let mut settled = Settled {
         changed,
         waiting,
@@ -257,6 +261,34 @@ pub(super) async fn settle_what_moved(
     settled.edited.sort_unstable();
     settled.purged.sort_unstable();
     Ok(settled)
+}
+
+/// Keep on record, alone, where this device put each of `held` that it put under
+/// a block that is `waiting`. Returns those.
+async fn keep_places_to_come(
+    tx: &mut SqliteConnection,
+    held: &[Deferred],
+    waiting: &HashSet<String>,
+) -> Result<Vec<String>, AppError> {
+    let mut kept = Vec::new();
+    for block in held {
+        let mut writes = block.writes.iter().rev();
+        let Some(place) = writes.find(|recorded| {
+            matches!(&recorded.write, BlockWrite::Place { parent, .. } if waiting.contains(parent))
+        }) else {
+            continue;
+        };
+        let place = serde_json::to_string(&[place])?;
+        sqlx::query!(
+            "UPDATE sync_deferred_purges SET writes = ? WHERE block_id = ?",
+            place,
+            block.id,
+        )
+        .execute(&mut *tx)
+        .await?;
+        kept.push(block.id.clone());
+    }
+    Ok(kept)
 }
 
 /// Seed each of `deferred` that this device put under a block of a page that
@@ -324,7 +356,12 @@ async fn apply_writes(
     let mut deletes = Vec::new();
     for (space_id, block) in in_order(deferred, &held) {
         let id = block.id.as_str();
-        let writes = writes_to_apply(tx, block, space_id).await?;
+        let mut writes = writes_to_apply(tx, block, space_id).await?;
+        // Under a page to come: [`keep_places_to_come`].
+        writes.retain(|write| {
+            !matches!(write, BlockWrite::Place { parent, .. }
+                if registry.spaces_containing(parent).is_empty())
+        });
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));

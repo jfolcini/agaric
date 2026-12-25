@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE sync_deferred_purges SET writes = json_insert(writes, '$[#]', json(?2)) WHERE block_id IN (SELECT value FROM json_each(?1))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "4518a8bddb136be1c3c5ab5473e8d8ae01c62bc18e4a54671dd132427973caab"
+}

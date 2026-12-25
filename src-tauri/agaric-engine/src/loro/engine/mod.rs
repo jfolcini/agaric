@@ -262,6 +262,15 @@ const FIELD_LEFT_AT: &str = "left_at";
 /// On the block a space move took along, where it went: what the moving device
 /// had of each doc the block was in. See [`LoroEngine::note_what_the_move_saw`].
 const FIELD_MOVE_SAW: &str = "move_saw";
+/// On a block that a space move's own [`FIELD_MOVE_SAW`] does not tell of: how
+/// much of each doc its copy is from. See [`LoroEngine::note_what_the_copy_saw`].
+const FIELD_COPY_SAW: &str = "copy_saw";
+/// On a block a space move took along while no doc held it: what this device had
+/// written on it, as JSON. See [`LoroEngine::note_writes_in_the_seed`].
+const FIELD_SEED_WROTE: &str = "seed_wrote";
+/// On a block that a merge put under the node kept for its parent, right after
+/// the op that did. See [`LoroEngine::merge_twin_nodes`].
+const FIELD_FOLLOWED: &str = "followed";
 /// On a node merged into another one of its block and then deleted. See
 /// [`LoroEngine::merge_twin_nodes`].
 const FIELD_MERGED: &str = "merged";

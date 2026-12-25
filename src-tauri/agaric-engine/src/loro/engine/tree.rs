@@ -439,9 +439,11 @@ impl LoroEngine {
     /// `import` (remote ops may have created nodes the incremental index
     /// never saw). O(N_live); cold path.
     ///
-    /// Returns the twins: each live node that carries the block id of a node
-    /// with a smaller `TreeID`. The index takes the smallest, so every device
-    /// that holds the same doc reads the same node.
+    /// Returns the twins: each live node beside a better one of its block. The
+    /// index takes the one the last space move put here, and of those the
+    /// smallest `TreeID`, so every device that holds the same doc reads the
+    /// same node. A device that heard of a page's earlier move alone can purge
+    /// the node that one made.
     pub(super) fn rebuild_index(&mut self) -> Vec<(TreeID, String)> {
         let mut index: HashMap<String, TreeID> = HashMap::new();
         let mut twins = Vec::new();
@@ -451,8 +453,11 @@ impl LoroEngine {
                     index.insert(bid, node);
                 }
                 Some(indexed) => {
-                    twins.push((node.max(*indexed), bid));
-                    *indexed = node.min(*indexed);
+                    let rank = |node: TreeID| (std::cmp::Reverse(self.came_at(node)), node);
+                    let kept = std::cmp::min_by_key(node, *indexed, |node| rank(*node));
+                    let twin = if kept == node { *indexed } else { node };
+                    twins.push((twin, bid));
+                    *indexed = kept;
                 }
             }
         }
@@ -469,16 +474,18 @@ impl LoroEngine {
     pub(super) fn merge_twin_nodes(&mut self, twins: &[(TreeID, String)]) {
         let tree = self.tree();
         for (twin, block_id) in twins {
-            let Some(kept) = self.node_for(block_id) else {
+            if self.node_for(block_id).is_none() {
                 continue;
-            };
+            }
             let children = self.child_ids(&tree, *twin);
-            self.move_children(*twin, block_id, kept, children);
+            self.move_children(*twin, block_id, children);
             // A block that is gone for good has no such mark.
             let mark = |meta: LoroMap| meta.insert(FIELD_MERGED, true);
             if let Err(e) = tree.get_meta(*twin).and_then(mark) {
                 tracing::warn!(block_id, error = %e, "a twin node could not be marked");
             }
+        }
+        for (twin, block_id) in twins {
             if let Err(e) = tree.delete(*twin) {
                 tracing::warn!(block_id, error = %e, "a twin node could not be deleted");
             }
@@ -493,14 +500,13 @@ impl LoroEngine {
             .filter_map(|child| Some((child, self.block_id_of(child)?)))
             .collect()
     }
-    /// Put the children of `from`, a node of `block_id` that is merged into
-    /// `kept`, under that one, each behind the sibling before it in `children`.
+    /// Put the children of `from`, a node of `block_id` that is merged into the
+    /// one the index has, under that one, each behind the sibling before it in `children`.
     /// Returns whether it moved any.
     fn move_children(
         &mut self,
         from: TreeID,
         block_id: &str,
-        kept: TreeID,
         children: Vec<(TreeID, String)>,
     ) -> bool {
         let tree = self.tree();
@@ -511,24 +517,33 @@ impl LoroEngine {
                 after.insert(0, id);
                 continue;
             }
-            let placed = if self.node_for(&id) == Some(child) || !self.index.contains_key(&id) {
-                self.index.insert(id.clone(), child);
-                self.place_after(&id, block_id, &after)
-            } else {
-                // A twin too, deleted in its turn.
-                tree.mov(child, TreeParentId::Node(kept))
-                    .map_err(|e| AppError::validation(e.to_string()))
-            };
-            match placed {
-                Ok(()) => moved = true,
-                Err(error) => {
-                    tracing::warn!(block_id, %error, "a twin's child stayed under it");
+            // One that is not the node of its block is a twin too, and deleted.
+            if *self.index.entry(id.clone()).or_insert(child) == child {
+                let placed = self.place_after(&id, block_id, &after);
+                match placed.and_then(|()| self.note_followed(&id)) {
+                    Ok(()) => moved = true,
+                    Err(error) => {
+                        tracing::warn!(block_id, %error, "a twin's child stayed under it");
+                    }
                 }
             }
             after.insert(0, id);
         }
         moved
     }
+
+    /// The op that just placed `block_id` took it along with its parent: this
+    /// device did not put it there.
+    fn note_followed(&mut self, block_id: &str) -> Result<(), AppError> {
+        let failed = |e| AppError::validation(format!("loro: mark followed on {block_id}: {e}"));
+        let at = i64::from(self.own_ops());
+        self.get_block_map(block_id, "mark followed")?
+            .insert(FIELD_FOLLOWED, at)
+            .map_err(failed)?;
+        self.doc.commit();
+        Ok(())
+    }
+
     /// Another device merged a node and had not seen what this one put under it:
     /// each such block of `before`, the index of the doc when it `had` this
     /// much, goes under the node kept for its parent. Returns whether one did,
@@ -564,11 +579,11 @@ impl LoroEngine {
             let Some(block_id) = self.block_id_of(parent) else {
                 continue;
             };
-            let Some(kept) = self.node_for(&block_id) else {
+            if self.node_for(&block_id).is_none() {
                 continue;
-            };
+            }
             let children = self.child_ids(&then, parent);
-            moved |= self.move_children(parent, &block_id, kept, children);
+            moved |= self.move_children(parent, &block_id, children);
         }
         if moved {
             self.doc.commit();

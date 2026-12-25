@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT EXISTS(SELECT 1 FROM sync_deferred_purges\n                         WHERE block_id = ? AND writes != '[]') AS \"any!: bool\"",
+  "query": "SELECT EXISTS(SELECT 1 FROM sync_deferred_purges d, json_each(d.writes) w\n                         WHERE d.block_id = ? AND w.value ->> '$.write' IS NOT NULL) AS \"any!: bool\"",
   "describe": {
     "columns": [
       {
@@ -17,5 +17,5 @@
       false
     ]
   },
-  "hash": "0d3a099cea9cdd664ab9f8cf045e31aece1321bebb617e90b2e7e172f52c90ab"
+  "hash": "1eec8bb9e564306f9dd8200e9a4d1616b537ba4f047dfc2f44c0dacd61dce2b2"
 }

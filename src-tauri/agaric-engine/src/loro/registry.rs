@@ -81,7 +81,7 @@ use loro::{ExportMode, LoroDoc};
 use parking_lot::lock_api::ArcMutexGuard;
 use parking_lot::{Mutex, RawMutex};
 
-use crate::loro::engine::{LoroEngine, MoveSaw, PropertyValue, Unseen};
+use crate::loro::engine::{Brought, LoroEngine, MoveSaw, PropertyValue, Unseen};
 use agaric_core::error::AppError;
 use agaric_store::space::SpaceId;
 
@@ -812,9 +812,9 @@ impl LoroEngineRegistry {
     }
 
     /// Another doc holds a copy of `block_id` that a later move put there, and
-    /// that move had not seen this one, which made its node with `made` in
-    /// `space_id`'s doc at `at`: they are no two steps of one page. The caller
-    /// must hold no engine guard.
+    /// neither that move nor one it followed had seen this one, which made its
+    /// node with `made` in `space_id`'s doc at `at`: they are no two steps of
+    /// one page. The caller must hold no engine guard.
     pub fn outdone_unseen(
         &self,
         block_id: &str,
@@ -825,21 +825,43 @@ impl LoroEngineRegistry {
         let Some(newest) = latest_move(&copies).filter(|newest| *newest != space_id) else {
             return false;
         };
-        let later = copies
-            .iter()
-            .any(|(id, moved_at)| id == newest && *moved_at > Some(at));
-        let shared = { self.inner.lock().get(newest).map(Arc::clone) };
-        let Some(shared) = shared.filter(|_| later) else {
+        let last = copies.iter().find(|(id, _)| id == newest);
+        let Some(last) = last.and_then(|(_, moved_at)| *moved_at).filter(|t| *t > at) else {
             return false;
         };
-        let engine = shared.lock();
         let asked = std::iter::once(block_id).collect();
-        let moves = engine.brought_by_moves(&asked, &engine.oplog_vv());
-        !moves.iter().any(|brought| {
-            let saw = brought.saw.get(space_id.as_str());
+        let nothing = loro::VersionVector::default();
+        let moves = self.probe_engines(|engine| Some(engine.brought_by_moves(&asked, &nothing)));
+        let moves: Vec<(&SpaceId, &Brought)> = moves
+            .iter()
+            .flat_map(|(doc, moves)| moves.iter().map(move |brought| (doc, brought)))
+            .collect();
+        let saw = |later: &Brought, doc: &SpaceId, op: loro::ID| {
+            let saw = later.saw.get(doc.as_str());
             let saw = saw.and_then(|saw| loro::VersionVector::decode(saw).ok());
-            saw.is_some_and(|saw| saw.includes_id(made))
-        })
+            saw.is_some_and(|saw| saw.includes_id(op))
+        };
+        let mut followed: Vec<&Brought> = moves
+            .iter()
+            .filter(|(doc, brought)| *doc == newest && brought.at == last)
+            .map(|(_, brought)| *brought)
+            .collect();
+        let mut next = 0;
+        while let Some(later) = followed.get(next).copied() {
+            if saw(later, space_id, made) {
+                return false;
+            }
+            for (doc, brought) in &moves {
+                if brought.at < later.at
+                    && !followed.iter().any(|known| std::ptr::eq(*known, *brought))
+                    && brought.blocks.iter().any(|(_, op)| saw(later, doc, *op))
+                {
+                    followed.push(brought);
+                }
+            }
+            next += 1;
+        }
+        true
     }
 
     /// [`LoroEngine::writes_unseen_with`] in each doc, for a move that had

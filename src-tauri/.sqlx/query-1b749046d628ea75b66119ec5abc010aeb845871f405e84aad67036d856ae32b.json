@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.block_id, d.writes FROM sync_deferred_purges d JOIN blocks b ON b.id = d.block_id WHERE b.id = ?1 OR b.page_id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "block_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_deferred_purges",
+            "name": "block_id"
+          }
+        }
+      },
+      {
+        "name": "writes",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_deferred_purges",
+            "name": "writes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1b749046d628ea75b66119ec5abc010aeb845871f405e84aad67036d856ae32b"
+}

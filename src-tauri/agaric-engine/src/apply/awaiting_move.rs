@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 use std::collections::HashSet;
 
-use crate::loro::engine::{AttachmentFields, BlockWrite, Brought, PropertyValue, Unseen};
+use crate::loro::engine::{AttachmentFields, BlockWrite, Brought, MoveSaw, PropertyValue, Unseen};
 use crate::loro::registry::LoroEngineRegistry;
 
 /// One entry of `sync_deferred_purges.writes`.
@@ -29,6 +29,95 @@ pub struct RecordedWrite {
     /// recorded as it was made.
     pub came_at: i64,
     pub write: BlockWrite,
+}
+
+/// The other entry there: how much of `space_id`'s doc this device had when the
+/// block left it. The rows of a block that waits show no more than that.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LeftWith {
+    pub space_id: String,
+    pub had: Vec<u8>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Write(RecordedWrite),
+    Left(LeftWith),
+}
+
+/// The writes among the entries of `sync_deferred_purges.writes`.
+pub fn recorded_writes(entries: &str) -> Result<Vec<RecordedWrite>, AppError> {
+    let entries: Vec<Entry> = serde_json::from_str(entries)?;
+    let write = |entry| match entry {
+        Entry::Write(write) => Some(write),
+        Entry::Left(_) => None,
+    };
+    Ok(entries.into_iter().filter_map(write).collect())
+}
+
+/// What the rows of the blocks of `page` that wait have of the docs those
+/// left, by block.
+pub(super) async fn what_waiting_blocks_had(
+    conn: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
+    page: &str,
+) -> Result<Vec<(String, MoveSaw)>, AppError> {
+    let mut waiting = Vec::new();
+    for (block_id, entries) in entries_of_waiting_blocks(conn, registry, page).await? {
+        let mut had = MoveSaw::new();
+        for entry in serde_json::from_str::<Vec<Entry>>(&entries)? {
+            if let Entry::Left(left) = entry {
+                had.insert(left.space_id, left.had);
+            }
+        }
+        if !had.is_empty() {
+            waiting.push((block_id, had));
+        }
+    }
+    Ok(waiting)
+}
+
+/// The last write of each slot on record for the blocks of `page` that wait, by
+/// block.
+pub(super) async fn writes_on_waiting_blocks(
+    conn: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
+    page: &str,
+) -> Result<Vec<(String, Vec<BlockWrite>)>, AppError> {
+    let mut waiting = Vec::new();
+    for (block_id, entries) in entries_of_waiting_blocks(conn, registry, page).await? {
+        let mut writes = recorded_writes(&entries)?;
+        writes.sort_by_key(|write| write.came_at);
+        let mut last: Vec<BlockWrite> = Vec::new();
+        for RecordedWrite { write, .. } in writes {
+            last.retain(|earlier| !earlier.same_slot(&write));
+            last.push(write);
+        }
+        if !last.is_empty() {
+            waiting.push((block_id, last));
+        }
+    }
+    Ok(waiting)
+}
+
+/// `sync_deferred_purges.writes` of the blocks of `page` that no doc holds.
+async fn entries_of_waiting_blocks(
+    conn: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
+    page: &str,
+) -> Result<Vec<(String, String)>, AppError> {
+    let rows = sqlx::query!(
+        "SELECT d.block_id, d.writes FROM sync_deferred_purges d \
+         JOIN blocks b ON b.id = d.block_id WHERE b.id = ?1 OR b.page_id = ?1",
+        page,
+    )
+    .fetch_all(conn)
+    .await?;
+    let waiting = rows.into_iter().map(|row| (row.block_id, row.writes));
+    Ok(waiting
+        .filter(|(id, _)| registry.spaces_containing(id).is_empty())
+        .collect())
 }
 
 /// Add `writes` to the row of `block_id`, which it gets if it has none.
@@ -51,6 +140,26 @@ pub async fn record_writes(
         block_id,
         edited,
         writes,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// Note on each of `block_ids`, which wait, what this device had of the doc
+/// they `left`.
+pub async fn note_what_left_with(
+    conn: &mut SqliteConnection,
+    block_ids: &[&str],
+    left: &LeftWith,
+) -> Result<(), AppError> {
+    let block_ids = serde_json::to_string(block_ids)?;
+    let left = serde_json::to_string(left)?;
+    sqlx::query!(
+        "UPDATE sync_deferred_purges SET writes = json_insert(writes, '$[#]', json(?2)) \
+         WHERE block_id IN (SELECT value FROM json_each(?1))",
+        block_ids,
+        left,
     )
     .execute(conn)
     .await?;
@@ -495,8 +604,8 @@ async fn has_writes_on_record(
     block_id: &str,
 ) -> Result<bool, AppError> {
     Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS(SELECT 1 FROM sync_deferred_purges
-                         WHERE block_id = ? AND writes != '[]') AS "any!: bool""#,
+        r#"SELECT EXISTS(SELECT 1 FROM sync_deferred_purges d, json_each(d.writes) w
+                         WHERE d.block_id = ? AND w.value ->> '$.write' IS NOT NULL) AS "any!: bool""#,
         block_id,
     )
     .fetch_one(conn)
