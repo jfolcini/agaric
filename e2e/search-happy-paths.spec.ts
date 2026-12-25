@@ -16,6 +16,7 @@ import {
   navigateToView,
   openPage,
   openSearchView,
+  reopenPage,
   searchResultIds,
   seedSearchBlocks,
   submitSearch,
@@ -174,6 +175,11 @@ test('clicking a result that is the first block of a page last left scrolled dow
   await main.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   )
+  await expect(row).toBeInViewport()
+
+  // Left there, it opens there.
+  await reopenPage(page, 'Projects')
+  await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
   await expect(row).toBeInViewport()
 })
 

@@ -14,6 +14,8 @@ The same happened when the block was the page's first: it was on screen already,
 
 **Enter in a picker took a row of the previous query.** The old rows stay listed while the next ones load, so `[[Quick` and Enter linked *Getting Started*. Enter and Tab now wait for the results of what was typed, and go to the editor when there are none. With answers 300 ms late, 3 of 3 before and none after.
 
+**Erased text came back.** A pause of 0.7 s sends the text. Taken back before the answer, it read as unchanged when the block was left, so nothing was sent, and the text on its way won. Leaving a block now compares with that text too. With the first save held, 7 of 7 ways to leave lose the correction before and none of 21 runs after.
+
 **An emoji went nowhere.** *Insert emoji…* on a block not being edited opens the picker and the editor together; when the picker came first, the editor never had the focus that makes it the active one, and the pick was dropped with only a log line. The picker now writes to the editor it was opened for. The spec failed 15 of 25 runs on `main` at normal speed, 13 of them this way.
 
 **What opened late took the focus from what the user had opened.** Today's editor took the New page window's keys, and an empty page's first block closed a menu opened meanwhile.

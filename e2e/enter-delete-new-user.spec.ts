@@ -88,6 +88,8 @@ test.describe('Escape from a block @editor @journal', () => {
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await expect(rows(page)).toHaveText(['task', 'parent', 'child'])
+    // Tab's answer moves the child under its parent.
+    await expect(rows(page).last().getByTestId('indent-guide')).toBeAttached()
     await expect(selectedCheckboxes(page)).toHaveCount(0)
   })
 

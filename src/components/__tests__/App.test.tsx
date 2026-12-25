@@ -2019,6 +2019,28 @@ describe('App', () => {
       expect(main?.getAttribute('tabindex')).toBe('-1')
     })
 
+    it.each([
+      { opens: 'a block', land: () => useNavigationStore.setState({ selectedBlockId: 'B1' }) },
+      { opens: 'a day', land: () => useJournalStore.setState({ scrollToDate: '2026-01-02' }) },
+    ])(
+      'starts the journal, last left scrolled down, at the top as it opens on $opens',
+      async ({ land }) => {
+        render(<App />)
+        await screen.findByRole('combobox', { name: /Switch space/ })
+        const main = document.querySelector('#main-content') as HTMLElement
+        act(() => {
+          main.scrollTop = 300
+          main.dispatchEvent(new Event('scroll'))
+          useNavigationStore.getState().setView('tags')
+        })
+        act(() => {
+          useNavigationStore.getState().setView('journal')
+          land()
+        })
+        expect(main.scrollTop).toBe(0)
+      },
+    )
+
     it('leaves the focus with what a new view has given it to by the next frame', async () => {
       render(<App />)
       await screen.findByRole('combobox', { name: /Switch space/ })

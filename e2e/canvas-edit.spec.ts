@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionPopup,
   axeViolations,
+  caretSettled,
   expect,
   holdFrames,
   ipc,
@@ -111,7 +112,7 @@ async function zoomTo(page: Page, target: number): Promise<void> {
  */
 async function editing(page: Page): Promise<void> {
   await expect(editor(page)).toBeFocused()
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  await caretSettled(page)
 }
 
 /** Where `within`, the open editor unless given, draws the gap before character `offset` of its text, on screen. */

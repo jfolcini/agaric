@@ -369,6 +369,11 @@ describe('useScrollRestore', () => {
       vi.advanceTimersByTime(64)
     })
     expect(el.scrollTop).toBe(0)
+
+    // The top is where it was left from now on.
+    rerender({ viewKey: 'search', landing: false })
+    rerender({ viewKey: 'page', landing: false })
+    expect(el.scrollTop).toBe(0)
     el.remove()
   })
 })

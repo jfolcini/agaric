@@ -48,6 +48,32 @@ async function refuseEdits(page: Page): Promise<void> {
   })
 }
 
+/** The first `edit_block` waits, as behind a sync that is writing, until `release`, which awaits its answer. */
+async function holdFirstEdit(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as RefusingWindow & { __held?: () => Promise<void> }
+    const { invoke } = w.__TAURI_INTERNALS__
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
+      if (cmd !== 'edit_block' || w.__held) return invoke(cmd, args, opts)
+      let go = () => {}
+      const held = new Promise<void>((resolve) => {
+        go = resolve
+      })
+      const answer = held.then(() => invoke(cmd, args, opts))
+      w.__held = async () => {
+        go()
+        await answer
+      }
+      return answer
+    }
+  })
+  return {
+    sent: () => page.waitForFunction(() => '__held' in window),
+    release: () =>
+      page.evaluate(() => (window as unknown as { __held: () => Promise<void> }).__held()),
+  }
+}
+
 const answerEdits = (page: Page) =>
   page.evaluate(() => {
     ;(window as unknown as RefusingWindow).__editsAnswer = true
@@ -100,6 +126,8 @@ async function expectSavedOnLeave(page: Page, seeded: SeededPage, id: string): P
   await openPage(page, TITLE)
   await expect(row(page, id)).toContainText(TYPED)
   await expect(page.getByTestId('block-not-saved')).toHaveCount(0)
+  // One refused before then may have been logged since.
+  expectOnlyRefusedSaves(page)
 }
 
 /** Ways of leaving a block that leave it on screen. */
@@ -159,6 +187,28 @@ test.describe('typed text a save could not write is kept @editor @pages', () => 
       await expectDrafted(page, seeded, id)
       await expectKeptInBlock(page, id)
       await expectSavedOnLeave(page, seeded, id)
+    })
+  }
+
+  for (const [way, leave] of [
+    ...IN_PLACE,
+    ['changing view', (page: Page) => navigateToView(page, 'Tags')],
+  ] as const) {
+    test(`text taken back while its save waits stays taken back after ${way}`, async ({ page }) => {
+      await openPage(page, TITLE)
+      await focusBlockById(page, id)
+      await page.keyboard.press('Control+End')
+      const answer = await holdFirstEdit(page)
+      await page.keyboard.type('!')
+      await answer.sent()
+      await page.keyboard.press('Backspace')
+
+      await leave(page, seeded)
+      await answer.release()
+
+      await expect.poll(() => backendText(page, seeded, id)).toBe('beta')
+      await openPage(page, TITLE)
+      await expect(row(page, id)).toHaveText('beta')
     })
   }
 

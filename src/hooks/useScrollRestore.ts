@@ -54,7 +54,9 @@ export function useScrollRestore(
     if (!container) return undefined
     if (prevViewRef.current === viewKey) return undefined
     prevViewRef.current = viewKey
-    const target = landing ? 0 : (scrollPositions.current.get(viewKey) ?? 0)
+    // Kept too: a view that then scrolls nothing is left at the top.
+    if (landing) scrollPositions.current.set(viewKey, 0)
+    const target = scrollPositions.current.get(viewKey) ?? 0
     let reached = 0
     let frames = 0
     let rafId = 0

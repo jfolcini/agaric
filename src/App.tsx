@@ -702,7 +702,7 @@ function App() {
   useScrollRestore(
     mainContentEl,
     inAgenda ? 'agenda' : viewKey,
-    currentView === 'journal' ? landsInJournal : landsOnBlock,
+    landsOnBlock || (currentView === 'journal' && landsInJournal),
   )
 
   // ── View change fade ─────────────────────────────────────────────
