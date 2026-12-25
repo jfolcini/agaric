@@ -1048,7 +1048,7 @@ struct AggTerm {
 ///   only where it is the key's own column, under an undeclared or text-like
 ///   type: under a type with a column of its own (the built-in definition's,
 ///   else the row's space's) it holds the strings that type does not take,
-///   which the guard can pass (`"2026-02-30"`).
+///   which the guard can pass (`"7"`).
 fn agg_target_expr(target: &AggregateTarget, pos: usize) -> (String, Option<Bind>) {
     match target {
         AggregateTarget::Column { name } => {
@@ -1070,8 +1070,8 @@ fn agg_target_expr(target: &AggregateTarget, pos: usize) -> (String, Option<Bind
             );
             // An undeclared key's NULL type is not IN the list, so it folds.
             let coalesced = format!(
-                "COALESCE(value_num, CASE WHEN {declared} IN ('number', 'date', 'boolean', 'ref') \
-                 THEN NULL ELSE {} END)",
+                "COALESCE(value_num, CASE WHEN {declared} IN \
+                 ('number', 'date', 'datetime', 'boolean', 'ref') THEN NULL ELSE {} END)",
                 numeric_coerce("value_text")
             );
             let lookup = format!(

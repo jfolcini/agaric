@@ -2409,17 +2409,19 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
     declare(&pool, SPACE, "when", "date").await;
     declare(&pool, SPACE, "flag", "boolean").await;
     declare(&pool, SPACE, "link", "ref").await;
+    declare(&pool, SPACE, "starts", "datetime").await;
     declare(&pool, SPACE, "note", "text").await;
     declare(&pool, OTHER_SPACE, "misc", "number").await;
     let (b1, b2) = ("01B1000000000000000000000", "01B2000000000000000000000");
     set_property_num(&pool, b1, "hours", 3.0).await;
-    set_property(&pool, b2, "hours", "2026-02-30").await;
+    set_property(&pool, b2, "hours", "7").await;
     set_property_date(&pool, b1, "when", "2026-01-05").await;
     set_property(&pool, b2, "when", "7").await;
     set_property(&pool, b2, "flag", "1").await;
     set_property(&pool, b2, "link", "7").await;
+    set_property(&pool, b2, "starts", "7").await;
     set_property_num(&pool, b1, "repeat-seq", 2.0).await;
-    set_property(&pool, b2, "repeat-seq", "2026-02-30").await;
+    set_property(&pool, b2, "repeat-seq", "7").await;
     set_property(&pool, b1, "note", "4").await;
     set_property(&pool, b1, "misc", "5").await;
 
@@ -2433,6 +2435,7 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
         agg_prop(AggOp::Sum, "misc"),
         agg_prop(AggOp::Sum, "flag"),
         agg_prop(AggOp::Sum, "link"),
+        agg_prop(AggOp::Sum, "starts"),
     ];
     let resp = compile_and_run(&pool, request).await.unwrap();
 
@@ -2464,6 +2467,7 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
         None,
         "a ref folds nothing: {resp:?}"
     );
+    assert_eq!(agg_at(&resp, 8).value, None, "a datetime folds nothing");
 }
 
 /// A date, a range and a version held as text are not numbers.
