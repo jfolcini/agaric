@@ -1,16 +1,20 @@
-//! Hand-over: a scratch probe, to be made into the project's random test. Not to be merged as it is.
-//!
-//! Random histories in which every device may write, and (by mode) move pages
-//! between spaces. After a settle, every slot must show the value of a write
-//! that no later write had seen: the usual definition of "nothing was lost".
-//! A failing history is replayed with fewer and fewer steps until none can go.
+//! Scratch: the everyday probe with time, kills, the exchange of op logs and the upgrade.
+//! Lives on this branch only; what proves useful moves into the project's test.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 
-use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+
+use super::bootstrap::SPACE_PERSONAL_ULID;
 use super::tests::shared_rows;
-use super::two_device_move_tests::Device;
+use crate::commands as c;
+use crate::materializer::Materializer;
 use agaric_core::error::AppError;
-use agaric_core::ulid::BlockId;
+use agaric_core::ulid::{ActiveBlockId, BlockId};
+use agaric_store::space::{SpaceId, SpaceScope};
 
 struct Rng(u64);
 impl Rng {
@@ -26,7 +30,7 @@ impl Rng {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 struct Row {
     parent: Option<String>,
     text: String,
@@ -37,48 +41,427 @@ struct Row {
     tag: bool,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct Write {
     block: String,
-    slot: &'static str,
+    #[serde(serialize_with = "ser_slot", deserialize_with = "de_slot")]
+    slot: Slot,
     value: String,
     /// The earlier writes on this slot that the writer had seen.
     over: HashSet<usize>,
+    by: usize,
+}
+type Slot = &'static str;
+fn slot_of(s: &str) -> &'static str {
+    [
+        "kind", "stage", "parent", "space", "todo", "tag", "trash", "+", "-",
+    ]
+    .into_iter()
+    .find(|x| *x == s)
+    .unwrap()
+}
+fn ser_slot<S: serde::Serializer>(s: &&'static str, to: S) -> Result<S::Ok, S::Error> {
+    to.serialize_str(s)
+}
+fn de_slot<'de, D: serde::Deserializer<'de>>(from: D) -> Result<&'static str, D::Error> {
+    Ok(slot_of(&String::deserialize(from)?))
 }
 
 const IDS: [&str; 3] = ["device-A", "device-B", "device-C"];
 const KEYS: [&str; 2] = ["kind", "stage"];
+const DAY: i64 = 86_400_000;
 
+struct Device {
+    pool: SqlitePool,
+    mat: Materializer,
+    id: &'static str,
+    dir: PathBuf,
+    /// Commits this process may still make before it is killed.
+    left: Arc<AtomicI64>,
+    died: Arc<tokio::sync::Notify>,
+    clock: agaric_store::db::DeviceClock,
+}
+
+/// What a person does on one device, with all it needs.
+enum Cmd {
+    Edit(BlockId, String, String),
+    Set(BlockId, &'static str, String),
+    Unset(BlockId, &'static str),
+    Todo(BlockId, String),
+    Tag(BlockId, BlockId),
+    Untag(BlockId, BlockId),
+    Add(BlockId, String),
+    Trash(BlockId),
+    Restore(BlockId, i64),
+    Drag(BlockId, BlockId, i64),
+    Purge(BlockId),
+    Undo(Vec<agaric_store::op::OpRef>),
+    Back(BlockId, i64),
+    Draft(BlockId, String, String),
+    Compact,
+    Save,
+}
+
+fn active(b: &BlockId) -> ActiveBlockId {
+    ActiveBlockId::from(b.to_string())
+}
+
+async fn open_pool(
+    path: &Path,
+    left: &Arc<AtomicI64>,
+    died: &Arc<tokio::sync::Notify>,
+) -> SqlitePool {
+    compat::before_open(path).await;
+    let pool = crate::db::init_pool(&path.join("notes.db")).await.unwrap();
+    let mut all = Vec::new();
+    for _ in 0..pool.options().get_max_connections() {
+        all.push(pool.acquire().await.unwrap());
+    }
+    for conn in &mut all {
+        let (left, died) = (left.clone(), died.clone());
+        conn.lock_handle().await.unwrap().set_commit_hook(move || {
+            let alive = left.fetch_sub(1, Ordering::SeqCst) > 0;
+            if !alive {
+                died.notify_one();
+            }
+            alive
+        });
+    }
+    pool
+}
+
+/// The app's boot over `pool`.
+async fn boot(pool: &SqlitePool, id: &str) -> Result<Materializer, AppError> {
+    use agaric_engine::loro::{peer_epoch::load_peer_epoch, snapshot};
+    let mat = Materializer::new(pool.clone());
+    let registry = &mat.loro_state().registry;
+    registry.set_peer_epoch(load_peer_epoch(pool).await?);
+    snapshot::rehydrate_registry(pool, registry, id).await?;
+    crate::recovery::reset_recovery_guard();
+    let report = crate::recovery::recover_at_boot(pool, id, &mat, registry).await?;
+    if report.replay_failed() {
+        return Err(AppError::InvalidOperation(format!(
+            "replay failed: {:?}",
+            report.replay_errors
+        )));
+    }
+    super::bootstrap::bootstrap_spaces(pool, id, &mat).await?;
+    crate::repair::repair_unreachable_content_at_boot(pool, pool, id, &mat).await;
+    crate::boot_cache_gating(pool.clone(), pool.clone(), mat.clone()).await;
+    if !report.drafts_recovered.is_empty() {
+        crate::recovery::refresh_caches_for_recovered_drafts(pool, &mat, &report.drafts_recovered)
+            .await?;
+    }
+    mat.flush_background().await?;
+    Ok(mat)
+}
+
+/// Run `f` until it ends or its process dies. `None` when it died.
+async fn unless_killed<T>(
+    died: &Arc<tokio::sync::Notify>,
+    f: impl std::future::Future<Output = T>,
+) -> Option<T> {
+    tokio::select! {
+        biased;
+        () = died.notified() => None,
+        t = f => Some(t),
+    }
+}
+
+impl Device {
+    async fn open(id: &'static str, dir: PathBuf) -> Self {
+        std::fs::create_dir_all(&dir).unwrap();
+        let left = Arc::new(AtomicI64::new(i64::MAX));
+        let died = Arc::new(tokio::sync::Notify::new());
+        let pool = open_pool(&dir, &left, &died).await;
+        let mat = boot(&pool, id)
+            .await
+            .unwrap_or_else(|e| panic!("{id} does not start: {e}"));
+        Self {
+            pool,
+            mat,
+            id,
+            dir,
+            left,
+            died,
+            clock: agaric_store::db::DeviceClock {
+                last_now: 1,
+                ..Default::default()
+            },
+        }
+    }
+
+    /// The process is gone; what it had committed is on disk. A new one starts,
+    /// killed itself after `cut` commits when given, and then one more.
+    async fn die_and_start(&mut self, cut: Option<i64>) {
+        self.left.store(0, Ordering::SeqCst);
+        self.mat.shutdown();
+        self.pool.close().await;
+        self.clock = agaric_store::db::swap_device_clock(self.clock);
+        self.clock.last_delete = 0;
+        agaric_store::db::swap_device_clock(self.clock);
+        if let Some(cut) = cut {
+            let left = Arc::new(AtomicI64::new(i64::MAX));
+            let died = Arc::new(tokio::sync::Notify::new());
+            let pool = open_pool(&self.dir, &left, &died).await;
+            left.store(cut, Ordering::SeqCst);
+            let started = unless_killed(&died, boot(&pool, self.id)).await;
+            if let Some(Ok(mat)) = started {
+                mat.shutdown();
+            }
+            left.store(0, Ordering::SeqCst);
+            pool.close().await;
+        }
+        self.left = Arc::new(AtomicI64::new(i64::MAX));
+        self.died = Arc::new(tokio::sync::Notify::new());
+        self.pool = open_pool(&self.dir, &self.left, &self.died).await;
+        self.mat = boot(&self.pool, self.id)
+            .await
+            .unwrap_or_else(|e| panic!("{} does not start: {e}", self.id));
+    }
+
+    async fn cmd(&self, cmd: Cmd) -> Result<Option<BlockId>, AppError> {
+        let (pool, me, mat) = (&self.pool, self.id, &self.mat);
+        let mut made = None;
+        match cmd {
+            Cmd::Edit(b, base, text) => {
+                c::edit_block_inner_with_base(pool, me, mat, b, text, Some(base))
+                    .await
+                    .map(drop)?;
+            }
+            Cmd::Set(b, key, v) => {
+                c::set_property_inner(
+                    pool,
+                    me,
+                    mat,
+                    active(&b),
+                    key.into(),
+                    Some(v),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                .await
+                .map(drop)?;
+            }
+            Cmd::Unset(b, key) => {
+                c::delete_property_inner(pool, me, mat, active(&b), key.into())
+                    .await
+                    .map(drop)?;
+            }
+            Cmd::Todo(b, s) => {
+                c::set_todo_state_inner(pool, me, mat, active(&b), Some(s))
+                    .await
+                    .map(drop)?;
+            }
+            Cmd::Tag(b, t) => c::add_tag_inner(pool, me, mat, b, t).await.map(drop)?,
+            Cmd::Untag(b, t) => c::remove_tag_inner(pool, me, mat, b, t).await.map(drop)?,
+            Cmd::Add(under, text) => {
+                made = Some(
+                    c::create_block_inner(pool, me, mat, "content".into(), text, Some(under), None)
+                        .await?
+                        .id,
+                );
+            }
+            Cmd::Trash(b) => c::delete_block_inner(pool, me, mat, b).await.map(drop)?,
+            Cmd::Restore(b, at) => {
+                c::restore_block_inner(pool, me, mat, b, at)
+                    .await
+                    .map(drop)?;
+            }
+            Cmd::Drag(b, to, slot) => {
+                c::move_block_inner(pool, me, mat, b, Some(to), slot)
+                    .await
+                    .map(drop)?;
+            }
+            Cmd::Purge(b) => c::purge_block_inner(pool, me, mat, b).await.map(drop)?,
+            Cmd::Undo(ops) => c::undo_ops_inner(pool, me, mat, ops).await.map(drop)?,
+            Cmd::Back(page, seq) => {
+                c::restore_page_to_op_inner(pool, me, mat, page.to_string(), me.into(), seq)
+                    .await
+                    .map(drop)?;
+            }
+            Cmd::Draft(b, base, text) => compat::save_draft(pool, me, &b, &text, &base).await?,
+            Cmd::Compact => compat::compact(pool, mat).await?,
+            Cmd::Save => {
+                agaric_engine::loro::snapshot::save_engines_and_advance_cursor(pool, mat).await;
+            }
+        }
+        mat.flush_background().await?;
+        Ok(made)
+    }
+
+    async fn space(&self, name: &str) -> BlockId {
+        let s = c::create_space_inner(&self.pool, self.id, &self.mat, name.to_owned(), None)
+            .await
+            .unwrap();
+        self.mat.flush_background().await.unwrap();
+        s
+    }
+    async fn page(&self, title: &str, space: &str) -> BlockId {
+        let p = c::create_page_in_space_inner(
+            &self.pool,
+            self.id,
+            &self.mat,
+            None,
+            title.to_owned(),
+            space.to_owned(),
+        )
+        .await
+        .unwrap();
+        self.mat.flush_background().await.unwrap();
+        p
+    }
+    async fn tag_block(&self, name: &str, space: &str) -> BlockId {
+        let tag = c::create_block_inner_with_space(
+            &self.pool,
+            self.id,
+            &self.mat,
+            "tag".into(),
+            name.to_owned(),
+            None,
+            None,
+            &SpaceScope::Active(SpaceId::from_trusted(space)),
+            None,
+        )
+        .await
+        .unwrap();
+        self.mat.flush_background().await.unwrap();
+        tag.id
+    }
+    fn holders(&self, block: &BlockId) -> Vec<String> {
+        self.mat
+            .loro_state()
+            .registry
+            .spaces_containing(block.as_str())
+            .into_iter()
+            .map(|s| s.as_str().to_owned())
+            .collect()
+    }
+    fn engine_view(&self, space: &str) -> Vec<String> {
+        let mut guard = self
+            .mat
+            .loro_state()
+            .registry
+            .for_space(&SpaceId::from_trusted(space), self.id)
+            .unwrap();
+        let engine = guard.engine_mut();
+        let mut live = engine.live_block_ids().unwrap();
+        live.sort_unstable();
+        live.iter()
+            .map(|id| format!("{:?}", engine.read_block(id).unwrap()))
+            .collect()
+    }
+}
+
+/// One sync session in which `to` calls `from` and takes its news. It breaks off
+/// after `cut` messages when given. Answers whether it completed.
+async fn session(to: &Device, from: &Device, cut: Option<usize>) -> Result<bool, AppError> {
+    use agaric_sync::sync_protocol::{SyncOrchestrator, SyncState};
+    let make = |me: &Device, other: &Device| {
+        SyncOrchestrator::new(me.pool.clone(), me.id.into(), Arc::new(me.mat.clone()))
+            .with_expected_remote_id(other.id.into())
+    };
+    let (mut init, mut resp) = (make(to, from), make(from, to));
+    let mut to_resp = std::collections::VecDeque::from([init.start().await?]);
+    let mut to_init = std::collections::VecDeque::new();
+    let mut got = 0;
+    loop {
+        let mut quiet = true;
+        while let Some(m) = to_resp.pop_front() {
+            quiet = false;
+            to_init.extend(resp.handle_message(m).await?);
+            while let Some(m) = resp.next_message() {
+                to_init.push_back(m);
+            }
+        }
+        while let Some(m) = to_init.pop_front() {
+            if cut.is_some_and(|c| got >= c) {
+                drop(init);
+                to.mat.flush_inbound_rebuilds().await?;
+                to.mat.flush_background().await?;
+                return Ok(false);
+            }
+            got += 1;
+            quiet = false;
+            to_resp.extend(init.handle_message(m).await?);
+            while let Some(m) = init.next_message() {
+                to_resp.push_back(m);
+            }
+        }
+        if quiet {
+            break;
+        }
+    }
+    let ends = (init.session().state.clone(), resp.session().state.clone());
+    drop(init);
+    drop(resp);
+    match ends {
+        (SyncState::Complete, SyncState::Complete) => {}
+        (SyncState::ResetRequired, _) | (_, SyncState::ResetRequired) => {
+            CATCHUPS.fetch_add(1, Ordering::Relaxed);
+            compat::catch_up(to, from).await?;
+        }
+        other => return Err(AppError::InvalidOperation(format!("sync ended {other:?}"))),
+    }
+    to.mat.flush_inbound_rebuilds().await?;
+    to.mat.flush_background().await?;
+    Ok(true)
+}
+static CATCHUPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A daily snapshot a device took, and what the book said then.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Backup {
+    day: chrono::NaiveDate,
+    seen: HashSet<usize>,
+}
+
+#[derive(Serialize, Deserialize)]
 struct World {
+    #[serde(skip)]
     devs: Vec<Device>,
+    #[serde(skip)]
+    _tmp: Option<tempfile::TempDir>,
     spaces: Vec<String>,
     tag: BlockId,
     pages: Vec<BlockId>,
-    /// `None` where the step that adds the block was left out.
     blocks: Vec<Option<BlockId>>,
     writes: Vec<Write>,
     seen: Vec<HashSet<usize>>,
     toks: HashMap<String, BTreeSet<char>>,
     erased: BTreeSet<char>,
-    /// Blocks some device deleted for good, and what it saw of them.
     purged: HashSet<String>,
     thrown: BTreeSet<char>,
-    thrown_values: HashSet<(String, &'static str, String)>,
-    /// Tokens an undo brought back: two devices can each decide otherwise.
+    thrown_values: HashSet<(String, String, String)>,
     either: BTreeSet<char>,
-    /// Per device, the op numbers of each step it can take back.
     did: Vec<Vec<(i64, i64)>>,
     done_to: Vec<i64>,
-    /// Blocks some trash ever took, by itself or with a parent.
     covered: HashSet<String>,
-    /// A shortened history that converts before every device has the moves:
-    /// outside what the conversion promises.
-    void: bool,
+    /// Writes a device gave up by going back to a backup, which no other device had.
+    rewound: HashSet<usize>,
+    /// Blocks given up in that way.
+    gone: HashSet<String>,
+    backups: Vec<Vec<Backup>>,
+    /// The block and token of a draft the editor has not saved yet.
+    drafts: Vec<Option<(String, char)>>,
     n: usize,
+    /// Beside each entry of `did`, the rows before it, while nothing has come in since.
+    #[serde(skip)]
+    was: Vec<Vec<Option<BTreeMap<String, Row>>>>,
+    #[serde(skip)]
+    not_undone: BTreeMap<String, String>,
+    /// Devices killed inside a command of their own, whose derived views the app
+    /// does not promise (crdt-and-recovery.md § What's intentionally NOT crash-safe).
+    #[serde(skip)]
+    unindexed: BTreeSet<usize>,
 }
 
 /// One step of a history, by index, so that a history can be replayed with
 /// steps left out: a step that no longer applies is skipped.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 enum Step {
     Insert {
         d: usize,
@@ -105,13 +488,12 @@ enum Step {
     Todo {
         d: usize,
         b: usize,
-        state: &'static str,
+        state: String,
     },
     Tag {
         d: usize,
         b: usize,
     },
-    /// `new` is the index the block gets.
     Add {
         d: usize,
         under: Target,
@@ -122,7 +504,6 @@ enum Step {
         d: usize,
         what: Target,
     },
-    /// The `nth` latest of what the Trash lists: the root of each deletion.
     Restore {
         d: usize,
         nth: usize,
@@ -133,33 +514,73 @@ enum Step {
         page: usize,
         slot: i64,
     },
-    Move {
+    Undo {
+        d: usize,
+    },
+    Purge {
+        d: usize,
+    },
+    /// Restore a page to how it was `nth` own steps ago.
+    Back {
         d: usize,
         page: usize,
-        space: usize,
+        nth: usize,
+    },
+    /// Typed, stored as a draft, not saved.
+    Draft {
+        d: usize,
+        b: usize,
+        tok: char,
+    },
+    /// Every op older than `keep` of the newest is past the retention window.
+    Compact {
+        d: usize,
+        keep: i64,
+    },
+    Save {
+        d: usize,
+    },
+    Clock {
+        d: usize,
+        ms: i64,
+    },
+    Backup {
+        d: usize,
+    },
+    Rewind {
+        d: usize,
+        nth: usize,
     },
     Pull {
         to: usize,
         from: usize,
-        order: Vec<usize>,
-        cut: bool,
+        cut: Option<usize>,
+    },
+    /// The app is killed after `after` commits of the step, or after its end; the
+    /// start that follows is killed after `boot` commits when given.
+    Kill {
+        step: Box<Step>,
+        after: i64,
+        boot: Option<i64>,
+    },
+    /// `step` is taken while `to` syncs.
+    While {
+        to: usize,
+        from: usize,
+        step: Box<Step>,
     },
     Restart {
         d: usize,
-        save: bool,
+        boot: Option<i64>,
     },
-    /// Every device joins its documents into one, without hearing of the others.
-    Convert,
-    /// The device takes back what it did last.
-    Undo {
-        d: usize,
-    },
-    /// What was deleted last is deleted for good.
-    Purge {
-        d: usize,
+    /// Every device syncs with every other until all are level.
+    Level,
+    /// Every device is killed under the last release and starts under this build.
+    Upgrade {
+        kills: Vec<Option<i64>>,
     },
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 enum Target {
     Page(usize),
     Block(usize),
@@ -168,8 +589,25 @@ enum Target {
 fn refused(e: &AppError) -> bool {
     matches!(
         e,
-        AppError::Validation { .. } | AppError::InvalidOperation(_) | AppError::NotFound(_)
+        AppError::Validation { .. }
+            | AppError::InvalidOperation(_)
+            | AppError::NotFound(_)
+            | AppError::NonReversible { .. }
     )
+}
+
+/// What the book needs to note a step once it is done.
+enum Note {
+    Insert(String, char),
+    Erase(String, char),
+    Slot(String, &'static str, String),
+    Add(usize, char, String),
+    Trash(String),
+    Restore,
+    Diff,
+    Purge,
+    Draft(String, char),
+    Nothing,
 }
 
 impl World {
@@ -238,9 +676,9 @@ impl World {
             slot,
             value,
             over,
+            by: i,
         });
     }
-
     fn name(&self, id: &str) -> String {
         if let Some(n) = self.pages.iter().position(|p| p.as_str() == id) {
             return format!("page{n}");
@@ -265,7 +703,6 @@ impl World {
         }
     }
 
-    /// A step a person could take on what device `i` shows.
     async fn choose(&mut self, i: usize, mode: &str, rng: &mut Rng) -> Option<Step> {
         let rows = self.rows(i).await;
         let live = |id: &BlockId| rows.get(id.as_str()).is_some_and(|r| r.trashed.is_none());
@@ -280,15 +717,27 @@ impl World {
         }
         self.n += 1;
         let n = self.n;
+        let d = i;
         let tok = char::from_u32(0x4E00 + n as u32).unwrap();
         let b = blocks[rng.below(blocks.len())];
         let row = &rows[self.blocks[b].as_ref().unwrap().as_str()];
         let page = pages[rng.below(pages.len())];
-        let only_moves = mode.starts_with("one") && i == 0;
-        let kinds = if mode.starts_with("all") { 19 } else { 15 };
-        Some(match if only_moves { 15 } else { rng.below(kinds) } {
+        if mode.contains("back") && rng.below(14) == 0 {
+            return Some(Step::Back {
+                d,
+                page,
+                nth: 1 + rng.below(5),
+            });
+        }
+        if mode.contains("draft") && rng.below(10) == 0 {
+            return Some(Step::Draft { d, b, tok });
+        }
+        if mode.contains("undo") && rng.below(6) == 0 {
+            return Some(Step::Undo { d });
+        }
+        Some(match rng.below(15) {
             0..=2 => Step::Insert {
-                d: i,
+                d,
                 b,
                 at: rng.below(row.text.chars().count() + 1),
                 tok,
@@ -299,28 +748,28 @@ impl World {
                     return None;
                 }
                 Step::Erase {
-                    d: i,
+                    d,
                     b,
                     tok: text[rng.below(text.len())],
                 }
             }
             4 | 5 => Step::Set {
-                d: i,
+                d,
                 b,
                 key: rng.below(2),
                 v: format!("v{n}"),
             },
             6 => Step::Unset {
-                d: i,
+                d,
                 b,
                 key: rng.below(2),
             },
             7 => Step::Todo {
-                d: i,
+                d,
                 b,
-                state: ["TODO", "DONE", "DOING"][rng.below(3)],
+                state: ["TODO", "DONE", "DOING"][rng.below(3)].into(),
             },
-            8 => Step::Tag { d: i, b },
+            8 => Step::Tag { d, b },
             9 => {
                 let under = if rng.below(2) == 0 {
                     Target::Page(page)
@@ -328,94 +777,36 @@ impl World {
                     Target::Block(b)
                 };
                 Step::Add {
-                    d: i,
+                    d,
                     under,
                     new: self.blocks.len(),
                     tok,
                 }
             }
             10 if mode.contains("pages") && rng.below(3) == 0 => Step::Trash {
-                d: i,
+                d,
                 what: Target::Page(page),
             },
             10 => Step::Trash {
-                d: i,
+                d,
                 what: Target::Block(b),
             },
-            11 | 12 if mode.contains("purge") && rng.below(2) == 0 => Step::Purge { d: i },
+            11 | 12 if mode.contains("purge") && rng.below(2) == 0 => Step::Purge { d },
             11 | 12 => Step::Restore {
-                d: i,
+                d,
                 nth: rng.below(3) / 2,
             },
-            13 | 14 => Step::Drag {
-                d: i,
+            _ => Step::Drag {
+                d,
                 b,
                 page,
                 slot: rng.below(3) as i64,
             },
-            _ => Step::Move {
-                d: i,
-                page,
-                space: rng.below(self.spaces.len()),
-            },
         })
     }
 
-    /// Run `step` where it applies. `false` when it did nothing.
-    async fn run(&mut self, step: &Step) -> bool {
-        let d = match step {
-            Step::Pull {
-                to,
-                from,
-                order,
-                cut,
-            } => {
-                let order: Vec<String> = order.iter().map(|s| self.spaces[*s].clone()).collect();
-                for s in &order {
-                    import(&self.devs[*to], &self.devs[*from], s).await;
-                }
-                if !*cut {
-                    self.devs[*to].end_session().await;
-                }
-                // One document arrives whole or not at all.
-                if !*cut || agaric_engine::loro::one_doc::one_doc() {
-                    let news = self.seen[*from].clone();
-                    self.seen[*to].extend(news);
-                }
-                return true;
-            }
-            Step::Restart { d, save } => {
-                restart(&mut self.devs[*d], *save).await;
-                return true;
-            }
-            Step::Convert => {
-                let moves: HashSet<usize> = (0..self.writes.len())
-                    .filter(|w| self.writes[*w].slot == "space")
-                    .collect();
-                self.void |= self.seen.iter().any(|seen| !moves.is_subset(seen));
-                let shown: Vec<_> = {
-                    let mut v = Vec::new();
-                    for d in 0..self.devs.len() {
-                        v.push(shared_rows(&self.devs[d].pool).await);
-                    }
-                    v
-                };
-                for d in 0..self.devs.len() {
-                    agaric_engine::loro::one_doc::set_one_doc(false);
-                    let j = convert(&mut self.devs[d], 7000 + d as u64).await;
-                    WRITTEN_OVER.fetch_add(j.written_over, std::sync::atomic::Ordering::Relaxed);
-                    JOINED_BLOCKS.fetch_add(j.blocks, std::sync::atomic::Ordering::Relaxed);
-                    assert_eq!(
-                        shared_rows(&self.devs[d].pool).await,
-                        shown[d],
-                        "the conversion changed the rows"
-                    );
-                    rank_roots(&self.devs[d]).await;
-                }
-                return true;
-            }
-            Step::Undo { d } => return self.undo(*d).await,
-            Step::Purge { d } => return self.purge(*d).await,
+    fn device_of(step: &Step) -> usize {
+        match step {
             Step::Insert { d, .. }
             | Step::Erase { d, .. }
             | Step::Set { d, .. }
@@ -426,131 +817,380 @@ impl World {
             | Step::Trash { d, .. }
             | Step::Restore { d, .. }
             | Step::Drag { d, .. }
-            | Step::Move { d, .. } => *d,
-        };
-        // The block or page the step is about, live on this device.
-        let target = match step {
-            Step::Insert { b, .. }
-            | Step::Erase { b, .. }
-            | Step::Set { b, .. }
-            | Step::Unset { b, .. }
-            | Step::Todo { b, .. }
-            | Step::Tag { b, .. }
-            | Step::Drag { b, .. } => Target::Block(*b),
-            Step::Add { under, .. } => *under,
-            Step::Trash { what, .. } => *what,
-            Step::Move { page, .. } => Target::Page(*page),
-            _ => Target::Page(0),
-        };
+            | Step::Undo { d }
+            | Step::Purge { d }
+            | Step::Back { d, .. }
+            | Step::Draft { d, .. }
+            | Step::Compact { d, .. }
+            | Step::Save { d }
+            | Step::Clock { d, .. }
+            | Step::Backup { d }
+            | Step::Rewind { d, .. }
+            | Step::Restart { d, .. } => *d,
+            Step::Pull { to, .. } | Step::While { to, .. } => *to,
+            Step::Kill { step, .. } => Self::device_of(step),
+            Step::Upgrade { .. } | Step::Level => 0,
+        }
+    }
+
+    /// From here on the clock is `d`'s.
+    fn on(&mut self, d: usize) {
+        agaric_store::db::swap_device_clock(self.devs[d].clock);
+    }
+    fn off(&mut self, d: usize) {
+        self.devs[d].clock = agaric_store::db::swap_device_clock(self.devs[d].clock);
+        // `swap` put the old one back; it is replaced by the next `on`.
+    }
+
+    /// Run `step` where it applies. `false` when it did nothing.
+    async fn run(&mut self, step: &Step) -> bool {
+        if matches!(step, Step::Level) {
+            for _ in 0..2 {
+                for to in 0..self.devs.len() {
+                    for from in (0..self.devs.len()).filter(|f| *f != to) {
+                        Box::pin(self.run(&Step::Pull {
+                            to,
+                            from,
+                            cut: None,
+                        }))
+                        .await;
+                    }
+                }
+            }
+            return true;
+        }
+        let d = Self::device_of(step);
+        self.on(d);
+        let did = self.run_on(d, step).await;
+        if !matches!(step, Step::Clock { .. }) {
+            self.off(d);
+        }
+        did
+    }
+
+    async fn run_on(&mut self, d: usize, step: &Step) -> bool {
+        match step {
+            Step::Pull { to, from, cut } => {
+                let whole = session(&self.devs[*to], &self.devs[*from], *cut)
+                    .await
+                    .unwrap_or_else(|e| panic!("sync fails: {e}"));
+                self.was[*to].fill(None);
+                if whole {
+                    let news = self.seen[*from].clone();
+                    self.seen[*to].extend(news);
+                }
+                true
+            }
+            Step::Clock { d, ms } => {
+                self.devs[*d].clock.offset_ms = *ms;
+                self.devs[*d].clock.last_now = 1;
+                true
+            }
+            Step::Restart { d, boot } => {
+                self.restart(*d, *boot).await;
+                true
+            }
+            Step::Backup { d } => {
+                let dev = &self.devs[*d];
+                agaric_engine::loro::snapshot::compact_when_due(&dev.pool, &dev.mat).await;
+                let day = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()
+                    + chrono::Days::new(self.backups[*d].len() as u64);
+                assert!(
+                    crate::db::daily_snapshot::take_daily_snapshot(&dev.dir.join("notes.db"), day)
+                        .await
+                        .unwrap()
+                );
+                let seen = self.seen[*d].clone();
+                self.backups[*d].push(Backup { day, seen });
+                true
+            }
+            Step::Rewind { d, nth } => self.rewind(*d, *nth).await,
+            Step::Kill { step, after, boot } => {
+                if let Step::Pull { to, from, cut } = &**step {
+                    let dev = &self.devs[*to];
+                    dev.left.store(*after, Ordering::SeqCst);
+                    let ended =
+                        unless_killed(&dev.died, session(dev, &self.devs[*from], *cut)).await;
+                    // A session that ended is one the device knows of.
+                    if let Some(Ok(true)) = ended {
+                        let news = self.seen[*from].clone();
+                        self.seen[*to].extend(news);
+                    }
+                    self.was[*to].fill(None);
+                    self.restart(*to, *boot).await;
+                    return true;
+                }
+                self.command(d, step, Some((*after, *boot)), None).await
+            }
+            Step::While { from, step, .. } => self.command(d, step, None, Some(*from)).await,
+            Step::Upgrade { .. } => false,
+            _ => self.command(d, step, None, None).await,
+        }
+    }
+
+    async fn restart(&mut self, d: usize, boot: Option<i64>) {
+        self.devs[d].die_and_start(boot).await;
+        self.settle_draft(d).await;
+        self.done_to[d] = self.last_op(d).await;
+    }
+
+    /// The start wrote the draft back, or its block is in the Trash or gone.
+    async fn settle_draft(&mut self, d: usize) {
+        if let Some((b, tok)) = self.drafts[d].take() {
+            let row = self.row(d, &b).await;
+            if row.is_none_or(|r| r.trashed.is_some()) {
+                self.either.insert(tok);
+            } else {
+                self.wrote(d, &b, "+", tok.to_string());
+            }
+        }
+    }
+
+    /// Put `d`'s vault back to a backup, as Settings does.
+    async fn rewind(&mut self, d: usize, nth: usize) -> bool {
+        if self.backups[d].is_empty() {
+            return false;
+        }
+        let at = self.backups[d].len() - 1 - nth.min(self.backups[d].len() - 1);
+        let backup = self.backups[d][at].clone();
+        let db = self.devs[d].dir.join("notes.db");
+        crate::db::snapshot_restore::request_restore(&db, backup.day).unwrap();
+        if let Some((_, tok)) = self.drafts[d].take() {
+            self.either.insert(tok);
+        }
+        self.devs[d].die_and_start(None).await;
+        let elsewhere: HashSet<usize> = (0..self.devs.len())
+            .filter(|o| *o != d)
+            .flat_map(|o| self.seen[o].iter().copied())
+            .collect();
+        let lost: Vec<usize> = (0..self.writes.len())
+            .filter(|w| {
+                self.seen[d].contains(w) && !backup.seen.contains(w) && !elsewhere.contains(w)
+            })
+            .collect();
+        for w in lost {
+            let write = &self.writes[w];
+            if matches!(write.slot, "+" | "-") {
+                self.either.extend(write.value.chars());
+            }
+            if write.slot == "parent" && write.over.is_empty() {
+                self.gone.insert(write.block.clone());
+            }
+            self.rewound.insert(w);
+        }
+        self.seen[d] = backup.seen;
+        self.did[d].clear();
+        self.was[d].clear();
+        self.done_to[d] = self.last_op(d).await;
+        true
+    }
+
+    /// A person's own step on `d`. With `kill`, the app is killed during or after
+    /// it; with `during`, the device syncs from that one at the same time.
+    async fn command(
+        &mut self,
+        d: usize,
+        step: &Step,
+        kill: Option<(i64, Option<i64>)>,
+        during: Option<usize>,
+    ) -> bool {
         if let Step::Add { new, .. } = step {
             while self.blocks.len() <= *new {
                 self.blocks.push(None);
             }
         }
-        let Some(id) = self.target(target) else {
+        if kill.is_some() {
+            self.unindexed.insert(d);
+        }
+        let before = self.rows(d).await;
+        self.was[d].resize(self.did[d].len(), None);
+        let then = match step {
+            Step::Undo { .. } => self.was[d].last().cloned().flatten().map(|r| (r, None)),
+            Step::Back { page, nth, .. } => self.did[d]
+                .len()
+                .checked_sub(*nth)
+                .and_then(|at| self.was[d][at].clone())
+                .map(|r| (r, Some(self.pages[*page].to_string()))),
+            _ => None,
+        };
+        let Some((cmd, note)) = self.plan(d, step, &before).await else {
             return false;
         };
-        let restore = matches!(step, Step::Restore { .. });
-        let row = self.row(d, id.as_str()).await;
-        if !restore && row.as_ref().is_none_or(|r| r.trashed.is_some()) {
-            return false;
+        if during.is_some() {
+            self.was[d].fill(None);
         }
-        let me = self.devs[d].id;
-        let pool = self.devs[d].pool.clone();
-        let block = id.to_string();
-        let done: Result<(), AppError> = match step {
-            Step::Insert { at, tok, .. } => {
-                let mut text: Vec<char> = row.unwrap().text.chars().collect();
+        // A save of the block takes the draft's place.
+        if let (Some((b, tok)), Note::Insert(x, _) | Note::Erase(x, _)) = (&self.drafts[d], &note)
+            && b == x
+        {
+            self.either.insert(*tok);
+        }
+        if matches!(note, Note::Diff | Note::Purge | Note::Draft(..))
+            && let Some((_, tok)) = &self.drafts[d]
+        {
+            self.either.insert(*tok);
+        }
+        let dev = &self.devs[d];
+        let before_op = self.done_to[d];
+        let mut made = None;
+        let ok;
+        if let Some((after, boot)) = kill {
+            dev.left.store(after, Ordering::SeqCst);
+            let ended = unless_killed(&dev.died, dev.cmd(cmd)).await;
+            if let Some(Ok(m)) = ended {
+                made = m;
+            }
+            dev.left.store(0, Ordering::SeqCst);
+            let on_disk = self.rows(d).await;
+            let stored = self.has_draft(d).await;
+            let committed = self.last_op(d).await > before_op;
+            if let Note::Draft(b, tok) = &note {
+                if stored {
+                    self.toks.entry(b.clone()).or_default().insert(*tok);
+                    self.drafts[d] = Some((b.clone(), *tok));
+                }
+            }
+            let had_draft = self.drafts[d].is_some();
+            self.restart(d, boot).await;
+            let booted = self.rows(d).await;
+            if !had_draft {
+                assert_eq!(on_disk, booted, "the start after a kill changed the rows");
+            }
+            if let Note::Draft(..) = note {
+                return stored;
+            }
+            ok = committed;
+        } else {
+            let r = if let Some(from) = during {
+                let (r, s) = tokio::join!(dev.cmd(cmd), session(dev, &self.devs[from], None));
+                match s {
+                    Ok(true) => {}
+                    other => panic!("sync during a step: {other:?}"),
+                }
+                r
+            } else {
+                dev.cmd(cmd).await
+            };
+            match r {
+                Ok(m) => {
+                    made = m;
+                    ok = true;
+                }
+                Err(e) => {
+                    assert!(refused(&e), "{}: {step:?}: {e}", self.devs[d].id);
+                    ok = false;
+                }
+            }
+        }
+        let last = self.last_op(d).await;
+        if ok {
+            let after = self.rows(d).await;
+            if let Some((then, page)) = then
+                && kill.is_none()
+            {
+                self.compare_undone(d, &then, &before, &after, page.as_deref());
+            }
+            self.note(d, note, made, &before, &after).await;
+        }
+        if let Some(from) = during {
+            let news = self.seen[from].clone();
+            self.seen[d].extend(news);
+        }
+        if ok && last > before_op && !matches!(step, Step::Undo { .. } | Step::Purge { .. }) {
+            self.did[d].push((before_op + 1, last));
+            let was = during.is_none().then(|| before.clone());
+            self.was[d].resize(self.did[d].len() - 1, None);
+            self.was[d].push(was);
+        }
+        self.done_to[d] = last;
+        ok
+    }
+
+    async fn has_draft(&self, d: usize) -> bool {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM block_drafts)")
+            .fetch_one(&self.devs[d].pool)
+            .await
+            .unwrap()
+    }
+
+    /// What `step` asks of the app, given what the device shows.
+    async fn plan(
+        &mut self,
+        d: usize,
+        step: &Step,
+        rows: &BTreeMap<String, Row>,
+    ) -> Option<(Cmd, Note)> {
+        let live = |t: Target| {
+            let id = self.target(t)?;
+            let row = rows.get(id.as_str()).filter(|r| r.trashed.is_none())?;
+            Some((id, row.clone()))
+        };
+        Some(match step {
+            Step::Insert { b, at, tok, .. } => {
+                let (id, row) = live(Target::Block(*b))?;
+                let mut text: Vec<char> = row.text.chars().collect();
                 text.insert((*at).min(text.len()), *tok);
-                let r = crate::commands::edit_block_inner(
-                    &pool,
-                    me,
-                    &self.devs[d].mat,
-                    id,
-                    text.into_iter().collect(),
-                )
-                .await;
-                if r.is_ok() {
-                    self.toks.entry(block).or_default().insert(*tok);
+                let note = Note::Insert(id.to_string(), *tok);
+                (Cmd::Edit(id, row.text, text.into_iter().collect()), note)
+            }
+            Step::Draft { b, tok, .. } => {
+                let (id, row) = live(Target::Block(*b))?;
+                if self.drafts[d].is_some() {
+                    return None;
                 }
-                r.map(|_| ())
+                let text = format!("{}{tok}", row.text);
+                let note = Note::Draft(id.to_string(), *tok);
+                (Cmd::Draft(id, row.text, text), note)
             }
-            Step::Erase { tok, .. } => {
-                let text = row.unwrap().text;
-                if !text.contains(*tok) {
-                    return false;
+            Step::Erase { b, tok, .. } => {
+                let (id, row) = live(Target::Block(*b))?;
+                if !row.text.contains(*tok) {
+                    return None;
                 }
-                let r = crate::commands::edit_block_inner(
-                    &pool,
-                    me,
-                    &self.devs[d].mat,
-                    id,
-                    text.replace(*tok, ""),
-                )
-                .await;
-                if r.is_ok() {
-                    self.erased.insert(*tok);
-                }
-                r.map(|_| ())
+                let text = row.text.replace(*tok, "");
+                let note = Note::Erase(id.to_string(), *tok);
+                (Cmd::Edit(id, row.text, text), note)
             }
-            Step::Set { key, v, .. } => {
-                self.devs[d].set(&id, KEYS[*key], v).await;
-                self.wrote(d, &block, KEYS[*key], v.clone());
-                Ok(())
+            Step::Set { b, key, v, .. } => {
+                let (id, _) = live(Target::Block(*b))?;
+                let note = Note::Slot(id.to_string(), KEYS[*key], v.clone());
+                (Cmd::Set(id, KEYS[*key], v.clone()), note)
             }
-            Step::Unset { key, .. } => {
-                if !row.unwrap().props.contains_key(KEYS[*key]) {
-                    return false;
-                }
-                self.devs[d].unset(&id, KEYS[*key]).await;
-                self.wrote(d, &block, KEYS[*key], String::new());
-                Ok(())
+            Step::Unset { b, key, .. } => {
+                let (id, row) = live(Target::Block(*b))?;
+                row.props.get(KEYS[*key])?;
+                let note = Note::Slot(id.to_string(), KEYS[*key], String::new());
+                (Cmd::Unset(id, KEYS[*key]), note)
             }
-            Step::Todo { state, .. } => {
-                self.devs[d].task(&id, state).await;
-                self.wrote(d, &block, "todo", (*state).into());
-                Ok(())
+            Step::Todo { b, state, .. } => {
+                let (id, _) = live(Target::Block(*b))?;
+                let note = Note::Slot(id.to_string(), "todo", state.clone());
+                (Cmd::Todo(id, state.clone()), note)
             }
-            Step::Tag { .. } => {
-                let row = row.unwrap();
+            Step::Tag { b, .. } => {
+                let (id, row) = live(Target::Block(*b))?;
+                let note = Note::Slot(id.to_string(), "tag", (!row.tag).to_string());
+                let tag = self.tag.clone();
+                self.row(d, tag.as_str()).await?;
                 if row.tag {
-                    self.devs[d].untag(&id, &self.tag).await;
-                    self.wrote(d, &block, "tag", "false".into());
-                } else if row.space.as_deref() == Some(SPACE_PERSONAL_ULID) {
-                    self.devs[d].add_tag(&id, &self.tag).await;
-                    self.wrote(d, &block, "tag", "true".into());
+                    (Cmd::Untag(id, tag), note)
                 } else {
-                    return false;
+                    (Cmd::Tag(id, tag), note)
                 }
-                Ok(())
             }
-            Step::Add { new, tok, .. } => {
-                let made = self.devs[d].block(&id, &tok.to_string()).await;
-                self.toks.entry(made.to_string()).or_default().insert(*tok);
-                self.wrote(d, made.as_str(), "parent", block);
-                self.blocks[*new] = Some(made);
-                Ok(())
+            Step::Add {
+                under, new, tok, ..
+            } => {
+                let (id, _) = live(*under)?;
+                let note = Note::Add(*new, *tok, id.to_string());
+                (Cmd::Add(id, tok.to_string()), note)
             }
-            Step::Trash { .. } => {
-                let rows = self.rows(d).await;
-                self.devs[d].trash(&id).await;
-                let mut took = vec![block.clone()];
-                let mut at = 0;
-                while at < took.len() {
-                    let below: Vec<String> = rows
-                        .iter()
-                        .filter(|(_, r)| r.parent.as_deref() == Some(took[at].as_str()))
-                        .map(|x| x.0.clone())
-                        .collect();
-                    took.extend(below);
-                    at += 1;
-                }
-                self.covered.extend(took);
-                self.wrote(d, &block, "trash", "trashed".into());
-                Ok(())
+            Step::Trash { what, .. } => {
+                let (id, _) = live(*what)?;
+                let note = Note::Trash(id.to_string());
+                (Cmd::Trash(id), note)
             }
             Step::Restore { nth, .. } => {
-                let rows = self.rows(d).await;
                 let mut listed: Vec<(i64, &String)> = rows
                     .iter()
                     .filter_map(|(b, r)| {
@@ -563,155 +1203,198 @@ impl World {
                     })
                     .collect();
                 listed.sort_unstable();
-                if listed.is_empty() {
-                    return false;
+                let last = listed.len().checked_sub(1)?;
+                let (at, b) = listed[last - (*nth).min(last)];
+                (Cmd::Restore(BlockId::from_trusted(b), at), Note::Restore)
+            }
+            Step::Drag { b, page, slot, .. } => {
+                let (id, row) = live(Target::Block(*b))?;
+                let (to, there) = live(Target::Page(*page))?;
+                if there.space != row.space || row.parent.as_deref() == Some(to.as_str()) {
+                    return None;
                 }
-                let (at, b) = listed[listed.len() - 1 - (*nth).min(listed.len() - 1)];
-                self.devs[d].restore(&BlockId::from_trusted(b), at).await;
-                let after = self.rows(d).await;
-                for (b, r) in &rows {
+                let note = Note::Slot(id.to_string(), "parent", to.to_string());
+                (Cmd::Drag(id, to, *slot), note)
+            }
+            Step::Purge { .. } => {
+                let root = rows
+                    .iter()
+                    .filter(|(_, r)| {
+                        let above = r.parent.as_ref().and_then(|p| rows.get(p));
+                        r.trashed.is_some() && above.is_none_or(|a| a.trashed.is_none())
+                    })
+                    .max_by_key(|(_, r)| r.trashed)?
+                    .0;
+                (Cmd::Purge(BlockId::from_trusted(root)), Note::Purge)
+            }
+            Step::Undo { .. } => {
+                let (from, to) = self.did[d].pop()?;
+                let ops = (from..=to)
+                    .map(|seq| agaric_store::op::OpRef {
+                        device_id: self.devs[d].id.into(),
+                        seq,
+                    })
+                    .collect();
+                (Cmd::Undo(ops), Note::Diff)
+            }
+            Step::Back { page, nth, .. } => {
+                let (id, _) = live(Target::Page(*page))?;
+                let at = self.did[d].len().checked_sub(*nth)?;
+                (Cmd::Back(id, self.did[d][at].0 - 1), Note::Diff)
+            }
+            Step::Compact { keep, .. } => {
+                compat::age_ops(&self.devs[d].pool, *keep).await;
+                (Cmd::Compact, Note::Nothing)
+            }
+            Step::Save { .. } => (Cmd::Save, Note::Nothing),
+            _ => return None,
+        })
+    }
+
+    /// Enter into the book what a step that took effect wrote.
+    async fn note(
+        &mut self,
+        d: usize,
+        note: Note,
+        made: Option<BlockId>,
+        before: &BTreeMap<String, Row>,
+        after: &BTreeMap<String, Row>,
+    ) {
+        match note {
+            Note::Nothing => {}
+            Note::Insert(b, tok) => {
+                self.toks.entry(b.clone()).or_default().insert(tok);
+                self.wrote(d, &b, "+", tok.to_string());
+            }
+            Note::Draft(b, tok) => {
+                self.toks.entry(b.clone()).or_default().insert(tok);
+                self.drafts[d] = Some((b, tok));
+            }
+            Note::Erase(b, tok) => {
+                self.erased.insert(tok);
+                self.wrote(d, &b, "-", tok.to_string());
+            }
+            Note::Slot(b, slot, v) => self.wrote(d, &b, slot, v),
+            Note::Add(new, tok, under) => {
+                let made = match made {
+                    Some(made) => made,
+                    // The app was killed before it could answer.
+                    None => BlockId::from_trusted(
+                        &sqlx::query_scalar::<_, String>("SELECT id FROM blocks WHERE content = ?")
+                            .bind(tok.to_string())
+                            .fetch_one(&self.devs[d].pool)
+                            .await
+                            .unwrap(),
+                    ),
+                };
+                self.toks.entry(made.to_string()).or_default().insert(tok);
+                self.wrote(d, made.as_str(), "parent", under);
+                self.wrote(d, made.as_str(), "+", tok.to_string());
+                self.blocks[new] = Some(made);
+            }
+            Note::Trash(b) => {
+                let mut took = vec![b.clone()];
+                let mut at = 0;
+                while at < took.len() {
+                    let below: Vec<String> = before
+                        .iter()
+                        .filter(|(_, r)| r.parent.as_deref() == Some(took[at].as_str()))
+                        .map(|x| x.0.clone())
+                        .collect();
+                    took.extend(below);
+                    at += 1;
+                }
+                self.covered.extend(took);
+                self.wrote(d, &b, "trash", "trashed".into());
+            }
+            Note::Restore => {
+                for (b, r) in before {
                     if r.trashed.is_some() && after.get(b).is_some_and(|r| r.trashed.is_none()) {
                         self.wrote(d, b, "trash", "live".into());
                     }
                 }
-                Ok(())
             }
-            Step::Drag { page, slot, .. } => {
-                let row = row.unwrap();
-                let to = self.pages[*page].clone();
-                let there = self.row(d, to.as_str()).await;
-                if there.is_none_or(|t| t.trashed.is_some() || t.space != row.space)
-                    || row.parent.as_deref() == Some(to.as_str())
-                {
-                    return false;
+            Note::Purge => {
+                for (b, r) in before.iter().filter(|(b, _)| !after.contains_key(*b)) {
+                    self.purged.insert(b.clone());
+                    self.thrown.extend(r.text.chars());
+                    let mut shown = vec![
+                        ("parent", r.parent.clone().unwrap_or_default()),
+                        ("todo", r.todo.clone().unwrap_or_default()),
+                        ("tag", r.tag.to_string()),
+                    ];
+                    shown.extend(KEYS.map(|k| (k, r.props.get(k).cloned().unwrap_or_default())));
+                    self.thrown_values
+                        .extend(shown.into_iter().map(|(s, v)| (b.clone(), s.to_owned(), v)));
                 }
-                let r = crate::commands::move_block_inner(
-                    &pool,
-                    me,
-                    &self.devs[d].mat,
-                    id,
-                    Some(to.clone()),
-                    *slot,
-                )
-                .await;
-                if r.is_ok() {
-                    self.wrote(d, &block, "parent", to.to_string());
-                }
-                r.map(|_| ())
             }
-            Step::Move { space, .. } => {
-                let to = self.spaces[*space].clone();
-                if row.unwrap().space.as_ref() == Some(&to) {
-                    return false;
-                }
-                self.devs[d].move_page(&id, &to).await;
-                self.wrote(d, &block, "space", to);
-                Ok(())
+            Note::Diff => self.note_diff(d, before, after),
+        }
+    }
+
+    /// After an undo of the last step, or a page put back, the rows are those of then.
+    fn compare_undone(
+        &mut self,
+        d: usize,
+        then: &BTreeMap<String, Row>,
+        before: &BTreeMap<String, Row>,
+        after: &BTreeMap<String, Row>,
+        page: Option<&str>,
+    ) {
+        let root = |rows: &BTreeMap<String, Row>, b: &str| {
+            let mut at = b.to_owned();
+            while let Some(p) = rows.get(&at).and_then(|r| r.parent.clone()) {
+                at = p;
             }
-            Step::Pull { .. }
-            | Step::Convert
-            | Step::Restart { .. }
-            | Step::Undo { .. }
-            | Step::Purge { .. } => unreachable!(),
+            at
         };
-        if let Err(e) = &done {
-            assert!(refused(e), "{me}: {e}");
+        for (b, old) in then {
+            let Some(new) = after.get(b) else { continue };
+            if page.is_some_and(|p| root(then, b) != p || root(before, b) != p) {
+                continue;
+            }
+            let plain = |r: &Row| Row {
+                trashed: r.trashed.map(|_| 0),
+                ..r.clone()
+            };
+            if plain(old) != plain(new) {
+                self.not_undone.insert(
+                    if page.is_some() {
+                        "page not put back"
+                    } else {
+                        "not undone"
+                    }
+                    .into(),
+                    format!(
+                        "{} on {}: {:?} not {:?}",
+                        self.name(b),
+                        self.devs[d].id,
+                        new,
+                        old
+                    ),
+                );
+            }
         }
-        self.devs[d].mat.flush_background().await.unwrap();
-        let last = self.last_op(d).await;
-        if done.is_ok() && last > self.done_to[d] {
-            self.did[d].push((self.done_to[d] + 1, last));
-        }
-        self.done_to[d] = last;
-        done.is_ok()
     }
 
-    async fn last_op(&self, d: usize) -> i64 {
-        sqlx::query_scalar("SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?")
-            .bind(self.devs[d].id)
-            .fetch_one(&self.devs[d].pool)
-            .await
-            .unwrap()
-    }
-
-    /// Delete for good what is in the Trash since last. What the device shows
-    /// of it goes knowingly; what another device wrote on it unseen does not.
-    async fn purge(&mut self, d: usize) -> bool {
-        let before = self.rows(d).await;
-        let root = before
-            .iter()
-            .filter(|(_, r)| {
-                let above = r.parent.as_ref().and_then(|p| before.get(p));
-                r.trashed.is_some() && above.is_none_or(|a| a.trashed.is_none())
-            })
-            .max_by_key(|(_, r)| r.trashed)
-            .map(|x| x.0.clone());
-        let Some(root) = root else { return false };
-        let me = self.devs[d].id;
-        let pool = self.devs[d].pool.clone();
-        let id = BlockId::from_trusted(&root);
-        let r = crate::commands::purge_block_inner(&pool, me, &self.devs[d].mat, id).await;
-        if let Err(e) = r {
-            assert!(refused(&e), "{me}: purge: {e}");
-            return false;
-        }
-        self.devs[d].mat.flush_background().await.unwrap();
-        self.done_to[d] = self.last_op(d).await;
-        let after = self.rows(d).await;
-        for (b, r) in before.iter().filter(|(b, _)| !after.contains_key(*b)) {
-            self.purged.insert(b.clone());
-            self.thrown.extend(r.text.chars());
-            let mut shown = vec![
-                ("parent", r.parent.clone().unwrap_or_default()),
-                ("todo", r.todo.clone().unwrap_or_default()),
-                ("tag", r.tag.to_string()),
-            ];
-            shown.extend(KEYS.map(|k| (k, r.props.get(k).cloned().unwrap_or_default())));
-            self.thrown_values
-                .extend(shown.into_iter().map(|(s, v)| (b.clone(), s, v)));
-        }
-        true
-    }
-
-    /// Take back this device's last step. What changes on its screen is what it
-    /// wrote, knowing what it saw.
-    async fn undo(&mut self, d: usize) -> bool {
-        let Some((from, to)) = self.did[d].pop() else {
-            return false;
-        };
-        let before = self.rows(d).await;
-        let me = self.devs[d].id;
-        let ops = (from..=to)
-            .map(|seq| agaric_store::op::OpRef {
-                device_id: me.into(),
-                seq,
-            })
-            .collect();
-        let pool = self.devs[d].pool.clone();
-        let r = crate::commands::undo_ops_inner(&pool, me, &self.devs[d].mat, ops).await;
-        if let Err(e) = r {
-            assert!(
-                refused(&e) || matches!(e, AppError::NonReversible { .. }),
-                "{me}: undo: {e}"
-            );
-            return false;
-        }
-        self.devs[d].mat.flush_background().await.unwrap();
-        self.done_to[d] = self.last_op(d).await;
-        let after = self.rows(d).await;
-        for (b, new) in &after {
+    /// What changed on the screen of `d` is what it wrote, knowing what it saw.
+    fn note_diff(
+        &mut self,
+        d: usize,
+        before: &BTreeMap<String, Row>,
+        after: &BTreeMap<String, Row>,
+    ) {
+        for (b, new) in after {
             let Some(old) = before.get(b) else { continue };
             for t in old.text.chars().filter(|t| !new.text.contains(*t)) {
                 self.erased.insert(t);
+                self.wrote(d, b, "-", t.to_string());
             }
             for t in new.text.chars().filter(|t| !old.text.contains(*t)) {
                 self.either.insert(t);
             }
             if old.parent != new.parent {
                 self.wrote(d, b, "parent", new.parent.clone().unwrap_or_default());
-            }
-            if old.space != new.space && self.pages.iter().any(|p| p.as_str() == b) {
-                self.wrote(d, b, "space", new.space.clone().unwrap_or_default());
             }
             if old.todo != new.todo {
                 self.wrote(d, b, "todo", new.todo.clone().unwrap_or_default());
@@ -740,12 +1423,19 @@ impl World {
                 _ => {}
             }
         }
-        true
+    }
+
+    async fn last_op(&self, d: usize) -> i64 {
+        sqlx::query_scalar("SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?")
+            .bind(self.devs[d].id)
+            .fetch_one(&self.devs[d].pool)
+            .await
+            .unwrap()
     }
 
     /// What was lost, and for each loss what is shown instead.
     async fn verdict(&self) -> BTreeMap<String, String> {
-        let mut bad = BTreeMap::new();
+        let mut bad = self.not_undone.clone();
         let rows = self.rows(0).await;
         let mine = shared_rows(&self.devs[0].pool).await;
         for d in &self.devs[1..] {
@@ -783,6 +1473,9 @@ impl World {
                 }
                 continue;
             }
+            if !rows.contains_key(b.as_str()) && self.gone.contains(b.as_str()) {
+                continue;
+            }
             if !rows.contains_key(b.as_str()) {
                 bad.insert("block lost".into(), self.name(b.as_str()));
             }
@@ -791,6 +1484,9 @@ impl World {
             }
         }
         for (b, toks) in &self.toks {
+            if !rows.contains_key(b) && self.gone.contains(b) {
+                continue;
+            }
             let Some(r) = rows.get(b) else {
                 let kept = |t: &&char| {
                     !self.erased.contains(t) && !self.either.contains(t) && !self.thrown.contains(t)
@@ -829,20 +1525,29 @@ impl World {
         let over: HashSet<usize> = self
             .writes
             .iter()
-            .flat_map(|w| w.over.iter().copied())
+            .enumerate()
+            .filter(|(n, _)| !self.rewound.contains(n))
+            .flat_map(|(_, w)| w.over.iter().copied())
             .collect();
         let mut top: BTreeMap<(&str, &'static str), BTreeSet<&str>> = BTreeMap::new();
+        let mut firm: HashSet<(&str, &'static str)> = HashSet::new();
         for (n, w) in self.writes.iter().enumerate() {
             if !over.contains(&n) {
+                if !self.rewound.contains(&n) {
+                    firm.insert((&w.block, w.slot));
+                }
                 top.entry((&w.block, w.slot)).or_default().insert(&w.value);
             }
         }
         for ((b, slot), ok) in top {
+            if slot == "+" || slot == "-" || !firm.contains(&(b, slot)) {
+                continue;
+            }
             let Some(r) = rows.get(b) else {
                 let unseen = ok.iter().any(|v| {
                     !self
                         .thrown_values
-                        .contains(&(b.to_owned(), slot, (*v).to_owned()))
+                        .contains(&(b.to_owned(), slot.to_owned(), (*v).to_owned()))
                 });
                 if unseen && !matches!(slot, "trash" | "space") {
                     bad.insert(
@@ -901,157 +1606,98 @@ impl World {
     }
 }
 
-/// Import what `from` holds of `space` and `to` lacks, as a session does.
-async fn import(to: &Device, from: &Device, space: &str) {
-    use agaric_sync::sync_protocol::loro_sync::{
-        ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-    };
-    let space = agaric_store::space::SpaceId::from_trusted(space);
-    let registry = &to.mat.loro_state().registry;
-    let vv = registry.loro_vv(&space);
-    let theirs = &from.mat.loro_state().registry;
-    let msg = prepare_outgoing_for_pool(&from.pool, theirs, &space, from.id, vv.as_deref())
-        .await
-        .unwrap()
-        .expect("the export is not refused");
-    let outcome = apply_remote(&to.pool, registry, to.id, msg).await.unwrap();
-    let ApplyOutcome::Imported { changed_blocks, .. } = outcome else {
-        panic!("not imported: {outcome:?}");
-    };
-    to.mat
-        .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
-        .await
-        .unwrap();
-    to.mat.flush_inbound_rebuilds().await.unwrap();
-}
-
-/// The process is killed and started again: only what is on disk is left.
-/// `save` writes the documents first, as the periodic save does. The app's orderly
-/// exit also moves the apply cursor (`advance_cursor_once_drained`), which this does
-/// not: for the start that follows, both kinds are a kill.
-async fn restart(dev: &mut Device, save: bool) {
-    use agaric_engine::loro::{
-        delta::boots_from_saved_rows, peer_epoch::load_peer_epoch, snapshot,
-    };
-    if save {
-        let _ = snapshot::save_all_engines(&dev.pool, &dev.mat.loro_state().registry).await;
-    }
-    dev.mat.shutdown();
-    let mat = crate::materializer::Materializer::new(dev.pool.clone());
-    let registry = &mat.loro_state().registry;
-    registry.set_peer_epoch(load_peer_epoch(&dev.pool).await.unwrap());
-    snapshot::rehydrate_registry(&dev.pool, registry, dev.id)
-        .await
-        .unwrap();
-    crate::recovery::reset_recovery_guard();
-    let report = crate::recovery::recover_at_boot(&dev.pool, dev.id, &mat, registry)
-        .await
-        .unwrap();
-    assert!(
-        !report.replay_failed(),
-        "replay failed: {:?}",
-        report.replay_errors
-    );
-    super::bootstrap::bootstrap_spaces(&dev.pool, dev.id, &mat)
-        .await
-        .unwrap();
-    crate::repair::repair_unreachable_content_at_boot(&dev.pool, &dev.pool, dev.id, &mat).await;
-    mat.flush_background().await.unwrap();
-    assert!(
-        boots_from_saved_rows(&dev.pool).await.unwrap(),
-        "the next start is a replay"
-    );
-    dev.mat = mat;
-}
-
-/// The first start of a version with one document: the saved documents of all
-/// spaces are joined, saved as one, and the app starts from that.
-async fn convert(dev: &mut Device, epoch: u64) -> agaric_engine::loro::one_doc::Joined {
-    use agaric_engine::loro::one_doc::{join, set_one_doc};
-    let (one, joined) = {
-        set_one_doc(false);
-        let (one, joined) = join(&dev.mat.loro_state().registry, dev.id, epoch).unwrap();
-        (one.export_snapshot().unwrap(), joined)
-    };
-    let seq: i64 =
-        sqlx::query_scalar("SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?")
-            .bind(dev.id)
-            .fetch_one(&dev.pool)
-            .await
-            .unwrap();
-    for sql in ["DELETE FROM loro_doc_state", "DELETE FROM loro_doc_delta"] {
-        sqlx::query(sql).execute(&dev.pool).await.unwrap();
-    }
-    sqlx::query(
-        "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count, applied_through_seq) \
-         VALUES (?, ?, 1, 0, ?)",
-    )
-    .bind(SPACE_PERSONAL_ULID)
-    .bind(one)
-    .bind(seq)
-    .execute(&dev.pool)
-    .await
-    .unwrap();
-    sqlx::query("INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ('loro.peer_id_epoch', ?, 1)")
-        .bind(epoch.to_string())
-        .execute(&dev.pool)
-        .await
-        .unwrap();
-    set_one_doc(true);
-    restart(dev, false).await;
-    joined
-}
-
-/// Pages of all spaces are siblings in the one document: write their rank there.
-async fn rank_roots(dev: &Device) {
-    let doc = agaric_store::space::SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-    let ranks: Vec<(String, i64)> = dev
-        .mat
-        .loro_state()
-        .registry
-        .with_engine(&doc, dev.id, |e| {
-            e.live_blocks_preorder()
-                .into_iter()
-                .filter(|id| e.read_parent(id.as_str()).unwrap().is_none())
-                .map(|id| {
-                    let at = e.read_position(id.as_str()).unwrap();
-                    (id.into_string(), at)
-                })
-                .collect()
-        })
-        .unwrap();
-    for (id, at) in ranks {
-        sqlx::query("UPDATE blocks SET position = ? WHERE id = ?")
-            .bind(at)
-            .bind(id)
-            .execute(&dev.pool)
+/// What differs between this build and the release the upgrade starts from.
+mod compat {
+    use super::*;
+    pub(super) async fn before_open(path: &Path) {
+        crate::db::snapshot_restore::restore_pending(&path.join("notes.db"))
             .await
             .unwrap();
     }
+    pub(super) async fn save_draft(
+        pool: &SqlitePool,
+        me: &str,
+        b: &BlockId,
+        text: &str,
+        base: &str,
+    ) -> Result<(), AppError> {
+        agaric_engine::draft::save_draft(pool, me, b.as_str(), text, Some(base)).await
+    }
+    pub(super) async fn compact(pool: &SqlitePool, mat: &Materializer) -> Result<(), AppError> {
+        c::compaction::save_engines_then_compact(pool, mat, 90)
+            .await
+            .map(drop)
+    }
+    /// Every op but the newest `keep` was written 400 days ago.
+    pub(super) async fn age_ops(pool: &SqlitePool, keep: i64) {
+        let mut tx = pool.begin().await.unwrap();
+        agaric_store::op_log::enable_op_log_mutation_bypass(&mut tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE op_log SET created_at = created_at - ?1 WHERE created_at > ?2 AND rowid NOT IN \
+             (SELECT rowid FROM op_log ORDER BY created_at DESC, seq DESC LIMIT ?3)",
+        )
+        .bind(400 * DAY)
+        .bind(chrono::Utc::now().timestamp_millis() - 200 * DAY)
+        .bind(keep)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        agaric_store::op_log::disable_op_log_mutation_bypass(&mut tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+    }
+    pub(super) async fn catch_up(to: &Device, from: &Device) -> Result<(), AppError> {
+        use agaric_sync::sync_protocol::loro_sync::{
+            ApplyOutcome, apply_remote, prepare_outgoing_for_pool, sweep_deferred_purges_if_last,
+        };
+        let (mine, theirs) = (
+            &to.mat.loro_state().registry,
+            &from.mat.loro_state().registry,
+        );
+        for space in theirs.space_ids() {
+            let Some(msg) =
+                prepare_outgoing_for_pool(&from.pool, theirs, &space, from.id, None).await?
+            else {
+                continue;
+            };
+            match apply_remote(&to.pool, mine, to.id, msg).await? {
+                ApplyOutcome::Imported { changed_blocks, .. } => {
+                    to.mat
+                        .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
+                        .await?;
+                }
+                other => return Err(AppError::InvalidOperation(format!("catch-up: {other:?}"))),
+            }
+        }
+        let swept = sweep_deferred_purges_if_last(&to.pool, mine, to.id, None).await?;
+        to.mat
+            .enqueue_inbound_sync_rebuilds(&swept.changed, &swept.purged)
+            .await
+    }
 }
 
-static LOST_BEFORE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static WRITTEN_OVER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static JOINED_BLOCKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-async fn world(devices: usize) -> World {
-    if std::env::var_os("ONE_DOC").is_none() {
-        agaric_engine::loro::one_doc::set_one_doc(false);
-    }
+async fn world(devices: usize, mode: &str, root: Option<PathBuf>) -> World {
+    let tmp = root.is_none().then(|| tempfile::TempDir::new().unwrap());
+    let root = root.unwrap_or_else(|| tmp.as_ref().unwrap().path().to_owned());
     let mut devs = Vec::new();
     for id in &IDS[..devices] {
-        let mut dev = Device::new(id).await;
-        // The first start marks the vault as one that starts from its saved rows.
-        restart(&mut dev, false).await;
-        devs.push(dev);
+        agaric_store::db::swap_device_clock(agaric_store::db::DeviceClock {
+            last_now: 1,
+            ..Default::default()
+        });
+        devs.push(Device::open(id, root.join(id)).await);
     }
     let third = devs[0].space("Third").await;
     let tag = devs[0].tag_block("tag", SPACE_PERSONAL_ULID).await;
     let mut w = World {
         devs,
+        _tmp: tmp,
         spaces: vec![
             SPACE_PERSONAL_ULID.into(),
-            SPACE_WORK_ULID.into(),
+            super::bootstrap::SPACE_WORK_ULID.into(),
             third.to_string(),
         ],
         tag,
@@ -1068,8 +1714,14 @@ async fn world(devices: usize) -> World {
         did: vec![vec![]; devices],
         done_to: vec![0; devices],
         covered: HashSet::new(),
-        void: false,
+        rewound: HashSet::new(),
+        gone: HashSet::new(),
+        backups: vec![vec![]; devices],
+        drafts: vec![None; devices],
         n: 0,
+        was: vec![vec![]; devices],
+        not_undone: BTreeMap::new(),
+        unindexed: BTreeSet::new(),
     };
     for p in 0..2 {
         let page = w.devs[0]
@@ -1080,22 +1732,32 @@ async fn world(devices: usize) -> World {
         for _ in 0..2 {
             w.n += 1;
             let tok = char::from_u32(0x4E00 + w.n as u32).unwrap();
-            let b = w.devs[0].block(&page, &tok.to_string()).await;
+            let b = w.devs[0]
+                .cmd(Cmd::Add(page.clone(), tok.to_string()))
+                .await
+                .unwrap()
+                .unwrap();
             w.toks.entry(b.to_string()).or_default().insert(tok);
             w.blocks.push(Some(b.clone()));
             w.wrote(0, b.as_str(), "parent", page.to_string());
+            w.wrote(0, b.as_str(), "+", tok.to_string());
         }
     }
     for i in 0..devices {
         w.done_to[i] = w.last_op(i).await;
     }
-    for i in 1..devices {
+    // With `late` the third device is paired only when it first syncs.
+    let early = if mode.contains("late") {
+        devices - 1
+    } else {
+        devices
+    };
+    for i in 1..early {
         for (to, from) in [(i, 0), (0, i)] {
             w.run(&Step::Pull {
                 to,
                 from,
-                order: vec![0, 1, 2],
-                cut: false,
+                cut: None,
             })
             .await;
         }
@@ -1103,96 +1765,71 @@ async fn world(devices: usize) -> World {
     w
 }
 
-async fn finish(mut w: World) -> BTreeMap<String, String> {
-    if w.void {
-        for d in &w.devs {
-            d.mat.shutdown();
-        }
-        return BTreeMap::new();
+/// What the app gets to in its own time: the owed rows of the retry queue, the daily
+/// page-id backstop, and for `all` every rebuild there is.
+async fn owed_work(dev: &Device, all: bool) {
+    dev.mat.flush_background().await.unwrap();
+    if all {
+        sqlx::query("DELETE FROM app_settings WHERE key LIKE 'derivation.%'")
+            .execute(&dev.pool)
+            .await
+            .unwrap();
+        crate::boot_cache_gating(dev.pool.clone(), dev.pool.clone(), dev.mat.clone()).await;
+        dev.mat
+            .try_enqueue_background(crate::materializer::MaterializeTask::RebuildPagesCache)
+            .unwrap();
     }
+    crate::maintenance::enqueue_rebuild_page_ids(&dev.mat).unwrap();
+    dev.mat.flush_background().await.unwrap();
+    for _ in 0..3 {
+        sqlx::query("UPDATE materializer_retry_queue SET next_attempt_at = 0")
+            .execute(&dev.pool)
+            .await
+            .unwrap();
+        crate::materializer::retry_queue::sweep_once(&dev.pool, &dev.pool, &dev.mat)
+            .await
+            .unwrap();
+        dev.mat.flush_background().await.unwrap();
+    }
+    if all {
+        dev.mat
+            .try_enqueue_background(crate::materializer::MaterializeTask::RebuildPagesCacheCounts)
+            .unwrap();
+        dev.mat.flush_background().await.unwrap();
+    }
+}
+
+async fn finish(mut w: World) -> BTreeMap<String, String> {
     let devices = w.devs.len();
+    for d in 0..devices {
+        if w.drafts[d].is_some() {
+            w.run(&Step::Restart { d, boot: None }).await;
+        }
+    }
     for _ in 0..4 {
         for to in 0..devices {
             for from in (0..devices).filter(|f| *f != to) {
                 w.run(&Step::Pull {
                     to,
                     from,
-                    order: vec![0, 1, 2],
-                    cut: false,
+                    cut: None,
                 })
                 .await;
             }
         }
     }
-    let mut bad = w.verdict().await;
-    // Top-level pages are ranked within their space. In one document they are all
-    // siblings, so the app's own check compares too many: compare per space here.
-    if agaric_engine::loro::one_doc::one_doc() {
-        let doc = agaric_store::space::SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        for d in &w.devs {
-            let rows: Vec<(String, Option<String>)> = sqlx::query_as(
-                "SELECT id, space_id FROM blocks WHERE parent_id IS NULL ORDER BY position, id",
-            )
-            .fetch_all(&d.pool)
-            .await
-            .unwrap();
-            let held = d
-                .mat
-                .loro_state()
-                .registry
-                .with_engine(&doc, d.id, |e| e.children_ordered_block_ids(None).unwrap())
-                .unwrap();
-            let space_of: HashMap<&str, Option<&str>> = rows
-                .iter()
-                .map(|(id, s)| (id.as_str(), s.as_deref()))
-                .collect();
-            for space in w.spaces.iter().map(|s| Some(s.as_str())).chain([None]) {
-                let a: Vec<&str> = rows
-                    .iter()
-                    .filter(|r| r.1.as_deref() == space)
-                    .map(|r| r.0.as_str())
-                    .collect();
-                let b: Vec<&str> = held
-                    .iter()
-                    .map(|id| -> &str { id })
-                    .filter(|id| space_of.get(id).is_some_and(|s| *s == space))
-                    .collect();
-                if a != b {
-                    let told =
-                        |x: &[&str]| x.iter().map(|id| w.name(id)).collect::<Vec<_>>().join(" ");
-                    bad.insert(
-                        "check: engine.order of a space's pages".into(),
-                        format!("{}: rows {} document {}", d.id, told(&a), told(&b)),
-                    );
-                }
-            }
-        }
+    for (d, dev) in w.devs.iter().enumerate() {
+        owed_work(dev, w.unindexed.contains(&d)).await;
     }
+    let mut bad = w.verdict().await;
     let today = chrono::Local::now().date_naive();
     for d in &w.devs {
-        let report = crate::commands::reconciliation::settled_reconciliation_report(
-            &d.pool, &d.mat, None, today,
-        )
-        .await
-        .unwrap();
+        let report = c::reconciliation::settled_reconciliation_report(&d.pool, &d.mat, None, today)
+            .await
+            .unwrap();
         for s in report.samples.unwrap_or_default() {
             if s.artefact == "pages_cache.last_edited_ms" {
                 continue;
-            }
-            if s.artefact == "engine.blocks.position" && agaric_engine::loro::one_doc::one_doc() {
-                let id = s.key.rsplit(" / ").next().unwrap_or_default();
-                if w.devs[0].holders(&BlockId::from_trusted(id)).is_empty()
-                    || sqlx::query_scalar::<_, i64>(
-                        "SELECT 1 FROM blocks WHERE id = ? AND parent_id IS NULL",
-                    )
-                    .bind(id)
-                    .fetch_optional(&d.pool)
-                    .await
-                    .unwrap()
-                    .is_some()
-                {
-                    continue;
-                }
             }
             let what = format!(
                 "{} on {}: {} is {}, not {}",
@@ -1210,120 +1847,6 @@ async fn finish(mut w: World) -> BTreeMap<String, String> {
     }
     bad
 }
-
-/// `<before>-convert` runs a life under the old design, all devices level
-/// at its end, then writes without a sync, converts each device alone, and goes
-/// on under the new design.
-async fn history(seed: u64, devices: usize, mode: &str) -> (BTreeMap<String, String>, Vec<Step>) {
-    let mut rng = Rng(seed);
-    let mut w = world(devices).await;
-    let mut steps = Vec::new();
-    if mode.contains("convert") {
-        some(
-            &mut w,
-            &mut steps,
-            &mut rng,
-            devices,
-            &format!("{}-whole", mode.replace("-convert", "")),
-        )
-        .await;
-        for _ in 0..2 {
-            for to in 0..devices {
-                for from in (0..devices).filter(|f| *f != to) {
-                    let step = Step::Pull {
-                        to,
-                        from,
-                        order: vec![0, 1, 2],
-                        cut: false,
-                    };
-                    w.run(&step).await;
-                    steps.push(step);
-                }
-            }
-        }
-        if !w.verdict().await.is_empty() {
-            LOST_BEFORE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            for d in &w.devs {
-                d.mat.shutdown();
-            }
-            return (BTreeMap::new(), steps);
-        }
-        for i in 0..devices {
-            for _ in 0..rng.below(4) {
-                if let Some(step) = w.choose(i, "none", &mut rng).await
-                    && w.run(&step).await
-                {
-                    steps.push(step);
-                }
-            }
-        }
-        w.run(&Step::Convert).await;
-        steps.push(Step::Convert);
-    }
-    some(&mut w, &mut steps, &mut rng, devices, mode).await;
-    (finish(w).await, steps)
-}
-
-async fn some(w: &mut World, steps: &mut Vec<Step>, rng: &mut Rng, devices: usize, mode: &str) {
-    let mut rng = rng;
-    for _ in 0..1 + rng.below(4) {
-        for i in 0..devices {
-            for _ in 0..rng.below(4) {
-                if let Some(step) = w.choose(i, mode, &mut rng).await
-                    && w.run(&step).await
-                {
-                    steps.push(step);
-                }
-                if mode.contains("restart") && rng.below(6) == 0 {
-                    let step = Step::Restart {
-                        d: i,
-                        save: rng.below(2) == 0,
-                    };
-                    w.run(&step).await;
-                    steps.push(step);
-                }
-                if mode.contains("undo") && rng.below(4) == 0 {
-                    let step = Step::Undo { d: i };
-                    if w.run(&step).await {
-                        steps.push(step);
-                    }
-                }
-            }
-        }
-        for _ in 0..rng.below(3) {
-            let to = rng.below(devices);
-            let from = (to + 1 + rng.below(devices - 1)) % devices;
-            let mut order: Vec<usize> = (0..w.spaces.len()).collect();
-            for k in (1..order.len()).rev() {
-                order.swap(k, rng.below(k + 1));
-            }
-            let cut = !mode.contains("whole") && rng.below(3) == 0;
-            if cut {
-                order.truncate(1 + rng.below(w.spaces.len() - 1));
-            }
-            let step = Step::Pull {
-                to,
-                from,
-                order,
-                cut,
-            };
-            w.run(&step).await;
-            steps.push(step);
-        }
-    }
-}
-
-async fn replay(devices: usize, steps: &[Step]) -> (BTreeMap<String, String>, Vec<Step>) {
-    let mut w = world(devices).await;
-    let mut ran = Vec::new();
-    for s in steps {
-        if w.run(s).await {
-            ran.push(s.clone());
-        }
-    }
-    (finish(w).await, ran)
-}
-
 fn block_on<T>(f: impl Future<Output = T>) -> T {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -1376,10 +1899,15 @@ fn told(steps: &[Step]) -> String {
         Target::Page(p) => format!("page{p}"),
         Target::Block(b) => format!("block{b}"),
     };
+    let start = |b: &Option<i64>| match b {
+        Some(n) => format!(", that start is killed after {n} commits, started again"),
+        None => ", started again".to_owned(),
+    };
     steps
         .iter()
         .map(|s| match s {
             Step::Insert { d, b, tok, .. } => format!("{} types {tok} in block{b}", dev(d)),
+            Step::Draft { d, b, tok } => format!("{} types {tok} in block{b}, not saved", dev(d)),
             Step::Erase { d, b, tok } => format!("{} erases {tok} in block{b}", dev(d)),
             Step::Set { d, b, key, v } => format!("{} sets {}={v} on block{b}", dev(d), KEYS[*key]),
             Step::Unset { d, b, key } => format!("{} removes {} from block{b}", dev(d), KEYS[*key]),
@@ -1389,47 +1917,370 @@ fn told(steps: &[Step]) -> String {
                 format!("{} adds block{new} under {}", dev(d), t(under))
             }
             Step::Trash { d, what } => format!("{} deletes {}", dev(d), t(what)),
-            Step::Restore { d, nth: 0 } => format!("{} restores the last deleted", dev(d)),
-            Step::Restore { d, .. } => {
-                format!("{} restores the one deleted before the last", dev(d))
-            }
+            Step::Restore { d, nth } => format!("{} restores deletion {nth} from last", dev(d)),
             Step::Drag { d, b, page, .. } => format!("{} drags block{b} to page{page}", dev(d)),
-            Step::Move { d, page, space } => format!("{} moves page{page} to space{space}", dev(d)),
+            Step::Undo { d } => format!("{} undoes its last step", dev(d)),
+            Step::Purge { d } => format!("{} deletes the last deleted for good", dev(d)),
+            Step::Back { d, page, nth } => {
+                format!("{} puts page{page} back to {nth} steps ago", dev(d))
+            }
+            Step::Compact { d, keep } => format!("{} compacts all but {keep} ops", dev(d)),
+            Step::Save { d } => format!("{} saves its documents", dev(d)),
+            Step::Clock { d, ms } => format!("{}'s clock is {}s off", dev(d), ms / 1000),
+            Step::Backup { d } => format!("{} takes a backup", dev(d)),
+            Step::Rewind { d, nth } => format!("{} goes back to backup {nth} from last", dev(d)),
             Step::Pull {
                 to,
                 from,
-                order,
-                cut,
-            } if *cut => format!(
-                "{} syncs from {} but only spaces {order:?} arrive",
+                cut: None,
+            } => format!("{} syncs from {}", dev(to), dev(from)),
+            Step::Pull {
+                to,
+                from,
+                cut: Some(n),
+            } => {
+                format!(
+                    "{} syncs from {}, broken off after {n} messages",
+                    dev(to),
+                    dev(from)
+                )
+            }
+            Step::Kill { step, after, boot } => format!(
+                "[{}], killed after {after} commits{}",
+                told(std::slice::from_ref(step)),
+                start(boot)
+            ),
+            Step::While { to, from, step } => format!(
+                "[{}] while {} syncs from {}",
+                told(std::slice::from_ref(step)),
                 dev(to),
                 dev(from)
             ),
-            Step::Pull { to, from, .. } => format!("{} syncs from {}", dev(to), dev(from)),
-            Step::Restart { d, save } => format!(
-                "{} is {}",
-                dev(d),
-                if *save {
-                    "saved and restarted"
-                } else {
-                    "killed and started again"
-                }
-            ),
-            Step::Convert => "ALL DEVICES CONVERT".into(),
-            Step::Undo { d } => format!("{} undoes its last step", dev(d)),
-            Step::Purge { d } => format!("{} deletes the last deleted for good", dev(d)),
+            Step::Restart { d, boot } => format!("{} is killed{}", dev(d), start(boot)),
+            Step::Level => "all sync".into(),
+            Step::Upgrade { kills } => format!("ALL UPGRADE {kills:?}"),
         })
         .collect::<Vec<_>>()
         .join("; ")
 }
 
+async fn history(seed: u64, devices: usize, mode: &str) -> (BTreeMap<String, String>, Vec<Step>) {
+    let mut rng = Rng(seed);
+    let mut steps = Vec::new();
+    LAST.lock().unwrap().clear();
+    let mut w = if mode.contains("upgrade") {
+        let kills = (0..devices).map(|_| boot_kill(&mut rng)).collect();
+        let Some((w, old)) = upgraded(devices, mode, Err(seed), &kills).await else {
+            VOID.fetch_add(1, Ordering::Relaxed);
+            return (BTreeMap::new(), steps);
+        };
+        steps = old;
+        steps.push(Step::Upgrade { kills });
+        LAST.lock().unwrap().clone_from(&steps);
+        w
+    } else {
+        world(devices, mode, None).await
+    };
+    some(&mut w, &mut steps, &mut rng, devices, mode).await;
+    (finish(w).await, steps)
+}
+
+static VOID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Devices the last release's build (`PROBE_OLD`) wrote and left, started under this
+/// one. `None` when that build had lost something before the devices were level.
+async fn upgraded(
+    devices: usize,
+    mode: &str,
+    from: Result<&[Step], u64>,
+    kills: &Vec<Option<i64>>,
+) -> Option<(World, Vec<Step>)> {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let mut old = std::process::Command::new(std::env::var_os("PROBE_OLD").unwrap());
+    old.args([
+        "--ignored",
+        "--exact",
+        "spaces::everyday_probe::everyday_old",
+        "--test-threads=1",
+    ])
+    .env("OLD_OUT", tmp.path())
+    .env(
+        "OLD_WORLD",
+        serde_json::to_string(&(devices, mode)).unwrap(),
+    );
+    match from {
+        Ok(steps) => old.env("OLD_STEPS", serde_json::to_string(steps).unwrap()),
+        Err(seed) => old.env("OLD_SEED", seed.to_string()),
+    };
+    let out = old.output().unwrap();
+    assert!(
+        out.status.success(),
+        "OLD BUILD: {}",
+        String::from_utf8_lossy(&out.stdout)
+            .chars()
+            .take(1500)
+            .collect::<String>()
+    );
+    let json = std::fs::read_to_string(tmp.path().join("world.json")).ok()?;
+    let mut w: World = serde_json::from_str(&json).unwrap();
+    let steps =
+        serde_json::from_str(&std::fs::read_to_string(tmp.path().join("steps.json")).unwrap())
+            .unwrap();
+    w.was = vec![vec![]; devices];
+    for (d, kill) in kills.iter().enumerate() {
+        agaric_store::db::swap_device_clock(agaric_store::db::DeviceClock {
+            last_now: 1,
+            ..Default::default()
+        });
+        let dir = tmp.path().join(IDS[d]);
+        if let Some(kill) = kill {
+            first_start_killed(IDS[d], &dir, *kill).await;
+        }
+        w.devs.push(Device::open(IDS[d], dir).await);
+        w.settle_draft(d).await;
+        w.done_to[d] = w.last_op(d).await;
+    }
+    w._tmp = Some(tmp);
+    Some((w, steps))
+}
+
+/// Killed after `after` commits of the first start, migrations not counted.
+async fn first_start_killed(id: &str, dir: &Path, after: i64) {
+    let left = Arc::new(AtomicI64::new(i64::MAX));
+    let died = Arc::new(tokio::sync::Notify::new());
+    let pool = open_pool(dir, &left, &died).await;
+    left.store(after, Ordering::SeqCst);
+    if let Some(Ok(mat)) = unless_killed(&died, boot(&pool, id)).await {
+        mat.shutdown();
+    }
+    left.store(0, Ordering::SeqCst);
+    pool.close().await;
+}
+
+/// The part of an upgrade history the last release's build lives: `OLD_SEED` or
+/// `OLD_STEPS`. Leaves the devices' folders, the book and the steps in `OLD_OUT`.
+#[test]
+#[ignore = "scratch probe"]
+fn everyday_old() {
+    let out = PathBuf::from(std::env::var_os("OLD_OUT").unwrap());
+    let (devices, mode): (usize, String) =
+        serde_json::from_str(&std::env::var("OLD_WORLD").unwrap()).unwrap();
+    let mode = mode
+        .replace("backup", "")
+        .replace("back", "")
+        .replace("late", "");
+    block_on(async {
+        let mut w = world(devices, &mode, Some(out.clone())).await;
+        let mut steps = Vec::new();
+        let level = async |w: &mut World| {
+            w.run(&Step::Level).await;
+            w.verdict().await.is_empty()
+        };
+        if let Ok(json) = std::env::var("OLD_STEPS") {
+            let given: Vec<Step> = serde_json::from_str(&json).unwrap();
+            for s in given {
+                if matches!(s, Step::Level) {
+                    if !level(&mut w).await {
+                        return;
+                    }
+                    steps.push(s);
+                } else if w.run(&s).await {
+                    steps.push(s);
+                }
+            }
+            if !steps.iter().any(|s| matches!(s, Step::Level)) {
+                return;
+            }
+        } else {
+            let mut rng = Rng(std::env::var("OLD_SEED").unwrap().parse::<u64>().unwrap() ^ 0xA5A5);
+            some(
+                &mut w,
+                &mut steps,
+                &mut rng,
+                devices,
+                &format!("{mode}-whole"),
+            )
+            .await;
+            if !level(&mut w).await {
+                return;
+            }
+            steps.push(Step::Level);
+            // What the last release wrote and did not sync.
+            for d in 0..devices {
+                for _ in 0..rng.below(6) {
+                    if let Some(s) = w.choose(d, &mode, &mut rng).await {
+                        take(&mut w, &mut steps, s).await;
+                    }
+                    if rng.below(6) == 0 {
+                        take(&mut w, &mut steps, Step::Save { d }).await;
+                    }
+                }
+            }
+        }
+        for d in &w.devs {
+            d.left.store(0, Ordering::SeqCst);
+            d.mat.shutdown();
+            d.pool.close().await;
+        }
+        std::fs::write(
+            out.join("steps.json"),
+            serde_json::to_string(&steps).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(out.join("world.json"), serde_json::to_string(&w).unwrap()).unwrap();
+    });
+}
+
+/// The steps taken so far, for a history that ends in a panic.
+static LAST: std::sync::Mutex<Vec<Step>> = std::sync::Mutex::new(Vec::new());
+
+async fn take(w: &mut World, steps: &mut Vec<Step>, step: Step) {
+    LAST.lock().unwrap().push(step.clone());
+    if w.run(&step).await {
+        steps.push(step);
+    } else {
+        LAST.lock().unwrap().pop();
+    }
+}
+
+fn boot_kill(rng: &mut Rng) -> Option<i64> {
+    (rng.below(3) == 0).then(|| rng.below(9) as i64)
+}
+
+async fn some(w: &mut World, steps: &mut Vec<Step>, rng: &mut Rng, devices: usize, mode: &str) {
+    let has = |m: &str| mode.contains(m);
+    for _ in 0..1 + rng.below(4) {
+        for i in 0..devices {
+            for _ in 0..rng.below(4) {
+                if has("clock") && rng.below(5) == 0 {
+                    let hour = 3_600_000;
+                    let ms = [
+                        0,
+                        60_000,
+                        -60_000,
+                        hour,
+                        -hour,
+                        DAY,
+                        -DAY,
+                        5 * hour,
+                        -3 * DAY,
+                    ][rng.below(9)];
+                    take(w, steps, Step::Clock { d: i, ms }).await;
+                }
+                if let Some(mut step) = w.choose(i, mode, rng).await {
+                    if has("kill") && rng.below(4) == 0 {
+                        step = Step::Kill {
+                            step: Box::new(step),
+                            after: rng.below(10) as i64,
+                            boot: boot_kill(rng),
+                        };
+                    } else if has("while")
+                        && rng.below(4) == 0
+                        && !matches!(
+                            step,
+                            Step::Draft { .. } | Step::Back { .. } | Step::Undo { .. }
+                        )
+                    {
+                        let from = (i + 1 + rng.below(devices - 1)) % devices;
+                        step = Step::While {
+                            to: i,
+                            from,
+                            step: Box::new(step),
+                        };
+                    }
+                    take(w, steps, step).await;
+                }
+                if has("restart") && rng.below(6) == 0 {
+                    if rng.below(2) == 0 {
+                        take(w, steps, Step::Save { d: i }).await;
+                    }
+                    let boot = if has("kill") { boot_kill(rng) } else { None };
+                    take(w, steps, Step::Restart { d: i, boot }).await;
+                }
+                if has("compact") && rng.below(6) == 0 {
+                    take(
+                        w,
+                        steps,
+                        Step::Compact {
+                            d: i,
+                            keep: rng.below(6) as i64,
+                        },
+                    )
+                    .await;
+                }
+                if has("backup") && rng.below(6) == 0 {
+                    take(w, steps, Step::Backup { d: i }).await;
+                }
+                if has("backup") && rng.below(8) == 0 {
+                    take(
+                        w,
+                        steps,
+                        Step::Rewind {
+                            d: i,
+                            nth: rng.below(2),
+                        },
+                    )
+                    .await;
+                }
+            }
+        }
+        for _ in 0..rng.below(3) {
+            let to = rng.below(devices);
+            let from = (to + 1 + rng.below(devices - 1)) % devices;
+            let cut = (!has("whole") && rng.below(3) == 0).then(|| rng.below(5));
+            let mut step = Step::Pull { to, from, cut };
+            if has("kill") && rng.below(3) == 0 {
+                step = Step::Kill {
+                    step: Box::new(step),
+                    after: rng.below(24) as i64,
+                    boot: boot_kill(rng),
+                };
+            }
+            take(w, steps, step).await;
+        }
+    }
+}
+
+async fn replay(
+    devices: usize,
+    mode: &str,
+    steps: &[Step],
+) -> (BTreeMap<String, String>, Vec<Step>) {
+    let at = steps.iter().position(|s| matches!(s, Step::Upgrade { .. }));
+    let mut ran = Vec::new();
+    let mut w = match at {
+        Some(at) => {
+            let Step::Upgrade { kills } = &steps[at] else {
+                unreachable!()
+            };
+            let Some((w, _)) = upgraded(devices, mode, Ok(&steps[..at]), kills).await else {
+                return (BTreeMap::new(), ran);
+            };
+            ran.extend_from_slice(&steps[..=at]);
+            w
+        }
+        // A history shortened to one that never upgrades is another one.
+        None if mode.contains("upgrade") => return (BTreeMap::new(), ran),
+        None => world(devices, mode, None).await,
+    };
+    for s in &steps[at.map_or(0, |a| a + 1)..] {
+        if w.run(s).await {
+            ran.push(s.clone());
+        }
+    }
+    (finish(w).await, ran)
+}
+
 /// Leave out steps while the history still loses something.
-fn shrink(devices: usize, mut steps: Vec<Step>) -> (BTreeMap<String, String>, Vec<Step>) {
-    let mut last = caught(|| block_on(replay(devices, &steps))).0;
+fn shrink(
+    devices: usize,
+    mode: &str,
+    mut steps: Vec<Step>,
+) -> (BTreeMap<String, String>, Vec<Step>) {
+    let mut last = caught(|| block_on(replay(devices, mode, &steps))).0;
     if last.is_empty() {
         return (last, steps);
     }
-    // Keep to the fault found, or the shortening wanders to another one.
     let level = worst(&last);
     let kinds: BTreeSet<String> = last.keys().filter(|k| class(k) == level).cloned().collect();
     loop {
@@ -1439,9 +2290,32 @@ fn shrink(devices: usize, mut steps: Vec<Step>) -> (BTreeMap<String, String>, Ve
             i -= 1;
             let mut fewer = steps.clone();
             fewer.remove(i);
-            let bad = caught(|| block_on(replay(devices, &fewer))).0;
+            let bad = caught(|| block_on(replay(devices, mode, &fewer))).0;
             if bad.keys().any(|k| kinds.contains(k)) {
                 (last, steps) = (bad, fewer);
+            }
+        }
+        // A kill or a break that need not be there.
+        for i in 0..steps.len() {
+            let plain = match &steps[i] {
+                Step::Kill { step, .. } | Step::While { step, .. } => Some((**step).clone()),
+                Step::Pull {
+                    to,
+                    from,
+                    cut: Some(_),
+                } => Some(Step::Pull {
+                    to: *to,
+                    from: *from,
+                    cut: None,
+                }),
+                _ => None,
+            };
+            let Some(plain) = plain else { continue };
+            let mut simpler = steps.clone();
+            simpler[i] = plain;
+            let bad = caught(|| block_on(replay(devices, mode, &simpler))).0;
+            if bad.keys().any(|k| kinds.contains(k)) {
+                (last, steps) = (bad, simpler);
             }
         }
         if steps.len() == before {
@@ -1450,12 +2324,29 @@ fn shrink(devices: usize, mut steps: Vec<Step>) -> (BTreeMap<String, String>, Ve
     }
 }
 
-/// PROBE="<devices> <mode> <histories> <first seed>"; mode: none | one | all,
-/// with `-whole` (no pull is cut off), `-pages` (pages go to the Trash too) and
-/// `-restart`. PROBE_SHRINK=n shrinks the first n failures.
+/// PROBE="<devices> <mode> <histories> <first seed>", PROBE_SHRINK=n shortens the
+/// first n failures. Modes: -pages -purge -restart -undo -whole as before; -kill, -clock,
+/// -compact, -backup, -draft, -back, -while, -late.
 #[test]
 #[ignore = "scratch probe"]
 fn everyday_probe() {
+    if std::env::var_os("PROBE_LOG").is_some() {
+        let _ = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::WARN)
+            .with_ansi(false)
+            .try_init();
+    }
+    if let Ok(json) = std::env::var("PROBE_STEPS") {
+        let (devices, mode): (usize, String) =
+            serde_json::from_str(&std::env::var("PROBE_WORLD").unwrap()).unwrap();
+        let steps: Vec<Step> = serde_json::from_str(&json).unwrap();
+        println!(
+            "REPLAY {} => {:#?}",
+            told(&steps),
+            block_on(replay(devices, &mode, &steps)).0
+        );
+        return;
+    }
     let cfg = std::env::var("PROBE").unwrap();
     let a: Vec<&str> = cfg.split(' ').collect();
     let (devices, mode, n, first): (usize, &str, u64, u64) = (
@@ -1465,16 +2356,19 @@ fn everyday_probe() {
         a[3].parse().unwrap(),
     );
     let to_shrink: usize = std::env::var("PROBE_SHRINK").map_or(0, |x| x.parse().unwrap());
-    crate::db::distinct_now_ms();
+    std::panic::set_hook(Box::new(|_| {}));
     let (mut kinds, mut seeds) = (BTreeMap::<String, usize>::new(), Vec::new());
     let mut classes = [0_usize; 4];
     let only: usize = std::env::var("PROBE_CLASS").map_or(2, |x| x.parse().unwrap());
     let t = std::time::Instant::now();
     for seed in first..first + n {
-        let (bad, steps) = caught(|| block_on(history(seed, devices, mode)));
+        let (bad, mut steps) = caught(|| block_on(history(seed, devices, mode)));
         classes[worst(&bad)] += 1;
         if bad.is_empty() {
             continue;
+        }
+        if steps.is_empty() {
+            steps.clone_from(&LAST.lock().unwrap());
         }
         let level = worst(&bad);
         println!(
@@ -1491,458 +2385,26 @@ fn everyday_probe() {
             *kinds.entry(k.clone()).or_default() += 1;
         }
         if seeds.len() <= to_shrink {
-            let (bad, steps) = shrink(devices, steps);
+            let (bad, steps) = shrink(devices, mode, steps);
             println!(
                 "SHRUNK seed {seed} to {} steps: {}. => {bad:?}",
                 steps.len(),
                 told(&steps)
             );
+            println!("STEPS {}", serde_json::to_string(&steps).unwrap());
         }
     }
-    let docs = if agaric_engine::loro::one_doc::one_doc() {
-        "one document"
-    } else {
-        "a document per space"
-    };
-    let docs = std::env::var("PROBE_LABEL").unwrap_or_else(|_| docs.to_owned());
     println!(
-        "PROBE {docs}, devices={devices} mode={mode} histories={n} from={first}: something lost or unequal {} ({:.1}%), only a derived table stale {}, only a value on a purged block {}, {:.0}s",
+        "PROBE void {} devices={devices} mode={mode} histories={n} from={first}: something lost or unequal {}, only a derived table stale {}, only a value on a purged block {}, catch-ups {}, {:.0}s",
+        VOID.load(Ordering::Relaxed),
         classes[0],
-        classes[0] as f64 * 100.0 / n as f64,
         classes[1],
         classes[2],
+        CATCHUPS.load(Ordering::Relaxed),
         t.elapsed().as_secs_f64()
     );
-    let get = |x: &std::sync::atomic::AtomicUsize| x.load(std::sync::atomic::Ordering::Relaxed);
-    if get(&JOINED_BLOCKS) > 0 {
-        println!(
-            "   blocks joined {} blocks that read otherwise after the join {}; left out, had lost something before: {}",
-            get(&JOINED_BLOCKS),
-            get(&WRITTEN_OVER),
-            get(&LOST_BEFORE)
-        );
-    }
     for (k, v) in kinds {
         println!("   {k}: {v}");
     }
     println!("   failing seeds: {:?}", &seeds[..seeds.len().min(40)]);
-}
-
-/// Single stories, told step by step.
-#[test]
-#[ignore = "scratch probe"]
-fn everyday_story() {
-    let _ = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::WARN)
-        .with_ansi(false)
-        .try_init();
-    async fn told(w: &World, when: &str) {
-        for d in 0..w.devs.len() {
-            println!("STORY {when} on {}:", w.devs[d].id);
-            let rows: Vec<(
-                String,
-                Option<String>,
-                Option<String>,
-                Option<i64>,
-                Option<String>,
-            )> = sqlx::query_as(
-                "SELECT id, content, parent_id, deleted_at, space_id FROM blocks ORDER BY id",
-            )
-            .fetch_all(&w.devs[d].pool)
-            .await
-            .unwrap();
-            for (id, text, parent, gone, space) in rows {
-                let known = w
-                    .pages
-                    .iter()
-                    .chain(w.blocks.iter().flatten())
-                    .any(|b| b.as_str() == id);
-                if !known && gone.is_none() {
-                    continue;
-                }
-                let found: i64 =
-                    sqlx::query_scalar("SELECT COUNT(*) FROM fts_blocks WHERE block_id = ?")
-                        .bind(&id)
-                        .fetch_one(&w.devs[d].pool)
-                        .await
-                        .unwrap();
-                println!(
-                    "STORY    {} {text:?} under {} {} space {} documents {} search {found}",
-                    w.name(&id),
-                    parent.map(|p| w.name(&p)).unwrap_or_default(),
-                    if gone.is_some() { "TRASHED" } else { "live" },
-                    space.map(|p| w.name(&p)).unwrap_or_else(|| "-".into()),
-                    w.devs[d].holders(&BlockId::from_trusted(&id)).len()
-                );
-            }
-        }
-    }
-    let all = |to, from| Step::Pull {
-        to,
-        from,
-        order: vec![0, 1, 2],
-        cut: false,
-    };
-    let stories: Vec<(&str, Vec<Step>)> = vec![
-        (
-            "tag against purge",
-            vec![
-                Step::Tag { d: 0, b: 3 },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                all(0, 1),
-                Step::Purge { d: 1 },
-            ],
-        ),
-        (
-            "text against purge",
-            vec![
-                Step::Insert {
-                    d: 0,
-                    b: 3,
-                    at: 0,
-                    tok: 'X',
-                },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                all(0, 1),
-                Step::Purge { d: 1 },
-            ],
-        ),
-        (
-            "text on two blocks against purge",
-            vec![
-                Step::Insert {
-                    d: 0,
-                    b: 2,
-                    at: 0,
-                    tok: 'X',
-                },
-                Step::Insert {
-                    d: 0,
-                    b: 3,
-                    at: 0,
-                    tok: 'Y',
-                },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                all(0, 1),
-                Step::Purge { d: 1 },
-            ],
-        ),
-        (
-            "block added against purge",
-            vec![
-                Step::Add {
-                    d: 0,
-                    under: Target::Page(1),
-                    new: 4,
-                    tok: 'X',
-                },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                all(0, 1),
-                Step::Purge { d: 1 },
-            ],
-        ),
-        (
-            "text on one trashed block against purge",
-            vec![
-                Step::Insert {
-                    d: 0,
-                    b: 3,
-                    at: 0,
-                    tok: 'X',
-                },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Block(3),
-                },
-                all(0, 1),
-                Step::Purge { d: 1 },
-            ],
-        ),
-        (
-            "dragged out of a deleted page",
-            vec![
-                Step::Drag {
-                    d: 0,
-                    b: 3,
-                    page: 0,
-                    slot: 0,
-                },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(0),
-                },
-                all(1, 0),
-                Step::Drag {
-                    d: 0,
-                    b: 3,
-                    page: 1,
-                    slot: 0,
-                },
-            ],
-        ),
-        (
-            "added block undone after its page was deleted",
-            vec![
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                Step::Add {
-                    d: 0,
-                    under: Target::Page(1),
-                    new: 4,
-                    tok: 'X',
-                },
-                all(0, 1),
-                Step::Undo { d: 0 },
-            ],
-        ),
-        (
-            "tag, then page deleted, against purge of the block",
-            vec![
-                Step::Tag { d: 0, b: 0 },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Block(0),
-                },
-                Step::Purge { d: 1 },
-                Step::Trash {
-                    d: 0,
-                    what: Target::Page(0),
-                },
-            ],
-        ),
-        (
-            "drag onto a purged page",
-            vec![
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                Step::Purge { d: 1 },
-                Step::Drag {
-                    d: 0,
-                    b: 1,
-                    page: 1,
-                    slot: 0,
-                },
-            ],
-        ),
-        (
-            "drag onto a purged page undone",
-            vec![
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                Step::Drag {
-                    d: 0,
-                    b: 1,
-                    page: 1,
-                    slot: 0,
-                },
-                Step::Purge { d: 1 },
-                all(0, 1),
-                Step::Undo { d: 0 },
-            ],
-        ),
-        (
-            "then restored and written on",
-            vec![
-                Step::Tag { d: 0, b: 3 },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                all(0, 1),
-                Step::Purge { d: 1 },
-                all(0, 1),
-                Step::Restart { d: 0, save: true },
-                Step::Restore { d: 0, nth: 0 },
-                Step::Insert {
-                    d: 0,
-                    b: 3,
-                    at: 0,
-                    tok: 'X',
-                },
-                Step::Restart { d: 0, save: true },
-            ],
-        ),
-        (
-            "restored on the other device",
-            vec![
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(0),
-                },
-                all(0, 1),
-                Step::Restore { d: 0, nth: 0 },
-                all(1, 0),
-                Step::Restart { d: 1, save: false },
-            ],
-        ),
-        (
-            "new: drag undone",
-            vec![
-                Step::Drag {
-                    d: 0,
-                    b: 1,
-                    page: 1,
-                    slot: 0,
-                },
-                Step::Undo { d: 0 },
-            ],
-        ),
-        (
-            "new: block added to a deleted page",
-            vec![
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-                Step::Add {
-                    d: 0,
-                    under: Target::Page(1),
-                    new: 4,
-                    tok: 'X',
-                },
-            ],
-        ),
-        (
-            "new: block added below a tagged one on a deleted page",
-            vec![
-                Step::Tag { d: 0, b: 3 },
-                Step::Add {
-                    d: 0,
-                    under: Target::Block(3),
-                    new: 4,
-                    tok: 'X',
-                },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(1),
-                },
-            ],
-        ),
-        (
-            "new: page deleted, restored, app killed",
-            vec![
-                Step::Trash {
-                    d: 0,
-                    what: Target::Page(0),
-                },
-                Step::Restore { d: 0, nth: 0 },
-                Step::Restart { d: 0, save: false },
-            ],
-        ),
-        (
-            "new: page deleted, restored, documents saved, app killed",
-            vec![
-                Step::Trash {
-                    d: 0,
-                    what: Target::Page(0),
-                },
-                Step::Restore { d: 0, nth: 0 },
-                Step::Restart { d: 0, save: true },
-            ],
-        ),
-        (
-            "new: two deletions, restore the older, documents saved, app killed",
-            vec![
-                Step::Trash {
-                    d: 0,
-                    what: Target::Block(0),
-                },
-                Step::Trash {
-                    d: 0,
-                    what: Target::Page(0),
-                },
-                Step::Restore { d: 0, nth: 1 },
-                Step::Restart { d: 0, save: true },
-            ],
-        ),
-        (
-            "new: restored on the other device, documents saved, app killed",
-            vec![
-                Step::Trash {
-                    d: 1,
-                    what: Target::Page(0),
-                },
-                all(0, 1),
-                Step::Restore { d: 0, nth: 0 },
-                all(1, 0),
-                Step::Restart { d: 1, save: true },
-            ],
-        ),
-        (
-            "two deletions, restore the older",
-            vec![
-                Step::Trash {
-                    d: 0,
-                    what: Target::Block(0),
-                },
-                Step::Trash {
-                    d: 0,
-                    what: Target::Page(0),
-                },
-                Step::Restore { d: 0, nth: 1 },
-                Step::Restart { d: 0, save: false },
-            ],
-        ),
-        (
-            "restored elsewhere",
-            vec![
-                Step::Trash {
-                    d: 0,
-                    what: Target::Block(1),
-                },
-                Step::Undo { d: 0 },
-                Step::Trash {
-                    d: 1,
-                    what: Target::Block(1),
-                },
-                all(1, 0),
-                Step::Restart { d: 1, save: false },
-            ],
-        ),
-    ];
-    let which = std::env::var("STORY").unwrap_or_default();
-    crate::db::distinct_now_ms();
-    block_on(async {
-        for (name, steps) in stories.into_iter().filter(|s| s.0.contains(&which)) {
-            println!("STORY ==== {name}: {}", super::everyday_probe::told(&steps));
-            let mut w = world(2).await;
-            told(&w, "start").await;
-            for s in &steps {
-                if !w.run(s).await {
-                    println!("STORY    nothing done");
-                }
-                told(
-                    &w,
-                    &format!(
-                        "after {}",
-                        super::everyday_probe::told(std::slice::from_ref(s))
-                    ),
-                )
-                .await;
-            }
-            for (to, from) in [(0, 1), (1, 0), (0, 1), (1, 0)] {
-                w.run(&all(to, from)).await;
-                told(&w, &format!("{} synced from {}", IDS[to], IDS[from])).await;
-            }
-            println!("STORY verdict {:#?}", finish(w).await);
-        }
-    });
 }

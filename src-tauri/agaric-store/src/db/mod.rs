@@ -87,6 +87,8 @@ pub const MAX_SQL_PARAMS: usize = 999;
 pub fn now_ms() -> i64 {
     let wall = chrono::Utc::now().timestamp_millis();
     #[cfg(any(test, feature = "test-util"))]
+    let wall = wall + CLOCK_OFFSET_MS.load(std::sync::atomic::Ordering::SeqCst);
+    #[cfg(any(test, feature = "test-util"))]
     if let Ok(last) = DISTINCT_NOW_MS.try_update(
         std::sync::atomic::Ordering::SeqCst,
         std::sync::atomic::Ordering::SeqCst,
@@ -115,6 +117,34 @@ pub fn distinct_now_ms() {
         std::sync::atomic::Ordering::SeqCst,
     );
 }
+
+/// How far this process's clock is off, for a test in which each device has its own.
+#[cfg(any(test, feature = "test-util"))]
+static CLOCK_OFFSET_MS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// One device's clock: its offset, and the last stamps its process handed out.
+#[cfg(any(test, feature = "test-util"))]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DeviceClock {
+    pub offset_ms: i64,
+    pub last_now: i64,
+    pub last_delete: i64,
+}
+
+/// Test seam: run on `to` from now on, and answer the clock that ran until now.
+#[cfg(any(test, feature = "test-util"))]
+pub fn swap_device_clock(to: DeviceClock) -> DeviceClock {
+    use std::sync::atomic::Ordering::SeqCst;
+    DeviceClock {
+        offset_ms: CLOCK_OFFSET_MS.swap(to.offset_ms, SeqCst),
+        last_now: DISTINCT_NOW_MS.swap(to.last_now, SeqCst),
+        last_delete: DELETE_CLOCK.swap(to.last_delete, SeqCst),
+    }
+}
+
+/// High-water mark of the last delete timestamp handed out, per process.
+/// `0` means "never seeded".
+static DELETE_CLOCK: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
 /// Process-global monotonic source for the **delete timestamp** that a
 /// soft-delete stamps into `blocks.deleted_at` (and the matching
@@ -146,13 +176,7 @@ pub fn distinct_now_ms() {
 /// (op `created_at` ordering relies on the composite `(created_at, seq)` key,
 /// staleness windows, display, etc.).
 pub fn next_delete_ms() -> i64 {
-    use std::sync::atomic::{AtomicI64, Ordering};
-
-    /// High-water mark of the last delete timestamp handed out, per process.
-    /// `0` means "never seeded" — the first call below seeds it from
-    /// [`now_ms`] (epoch-ms is always far above 0, so `0` is an unambiguous
-    /// sentinel).
-    static DELETE_CLOCK: AtomicI64 = AtomicI64::new(0);
+    use std::sync::atomic::Ordering;
 
     let mut last = DELETE_CLOCK.load(Ordering::Relaxed);
     loop {
