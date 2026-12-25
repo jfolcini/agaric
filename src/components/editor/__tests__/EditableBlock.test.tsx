@@ -240,7 +240,9 @@ function makeRovingEditor(
     // A non-empty editor by default (`isEmpty: false`) so a fired update
     // signal arms the draft debounce; tests that exercise emptiness override it.
     editor:
-      'editor' in overrides ? overrides.editor : { fake: true, isEmpty: false, state: { doc: {} } },
+      'editor' in overrides
+        ? overrides.editor
+        : { fake: true, isEmpty: false, state: { doc: {} }, view: { hasFocus: () => true } },
     mount: overrides.mount ?? vi.fn(),
     updateListMarker: vi.fn(),
     unmount: overrides.unmount ?? vi.fn(() => null),
@@ -962,6 +964,27 @@ describe('EditableBlock', () => {
   })
 
   // ── Auto-mount flushes previous editor ──────────────────────
+
+  it('gives the editor the focus as the block takes it, before the next frame', () => {
+    const focus = vi.fn()
+    const view = { hasFocus: () => false, focus }
+    const rovingEditor = makeRovingEditor({
+      editor: { fake: true, isEmpty: false, state: { doc: {} }, view },
+      activeBlockId: 'B1',
+    })
+    const block = (isFocused: boolean) => (
+      <EditableBlock
+        blockId="B1"
+        content="Hello"
+        isFocused={isFocused}
+        rovingEditor={rovingEditor as never}
+      />
+    )
+    const { rerender } = render(block(false))
+    expect(focus).not.toHaveBeenCalled()
+    rerender(block(true))
+    expect(focus).toHaveBeenCalledTimes(1)
+  })
 
   describe('auto-mount flush', () => {
     it('unmounts and saves previous block on external focus change', () => {
@@ -2518,7 +2541,7 @@ describe('EditableBlock', () => {
         insertImage,
         run: vi.fn(() => true),
       }
-      const editor = { chain: vi.fn(() => chain) }
+      const editor = { chain: vi.fn(() => chain), view: { hasFocus: () => true } }
       return { editor, insertImage }
     }
 

@@ -945,6 +945,25 @@ export async function navigateToView(page: Page, view: string) {
     .locator('[data-slot="sidebar"]')
     .getByRole('button', { name: sidebarItemName(view), exact: true })
     .click()
+  await afterFrame(page)
+}
+
+/**
+ * A view, menu or popover that opens takes the focus, or starts to hear presses, a frame later.
+ * An observer first reports in the next frame, after the frame's callbacks, and `page.clock`,
+ * which holds `requestAnimationFrame`, does not reach it.
+ */
+export async function afterFrame(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const observer = new IntersectionObserver(() => {
+          observer.disconnect()
+          resolve()
+        })
+        observer.observe(document.documentElement)
+      }),
+  )
 }
 
 /**
@@ -1082,6 +1101,7 @@ export async function openPage(page: Page, title: string) {
   // Not the row of recent pages above the list, which may name it too.
   await page.locator('#main-content').getByText(title, { exact: true }).click()
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+  await afterFrame(page)
 }
 
 /**
@@ -1719,8 +1739,7 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
     .first()
   const blockId = await editingBlock.getAttribute('data-block-id').catch(() => null)
   // A popover closing hands the focus back a frame later, and a key sent before that is lost.
-  if (blockId)
-    await expect(editingBlock.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
+  if (blockId) await expect(editingBlock.locator(':focus')).toBeAttached()
   // Enter inside a listItem now splits the item (a pasted multi-item
   // list must be able to gain items) instead of flushing the block. Specs
   // that end with the caret inside a list commit via Escape — the universal

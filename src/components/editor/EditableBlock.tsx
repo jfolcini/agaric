@@ -367,6 +367,14 @@ function EditableBlockInner({
     }
   }, [isFocused, blockId, rootParentId])
 
+  // The commit moves the editor into this row, which drops its focus until `mount()`'s
+  // next-frame one: a key typed sooner hits the page.
+  useEffect(() => {
+    const { editor, activeBlockId } = rovingEditorRef.current
+    if (isFocused && editor && activeBlockId === blockId && !editor.view.hasFocus())
+      editor.view.focus()
+  }, [isFocused, blockId, rovingEditor.editor])
+
   // While this block is focused, keep the in-editor list marker in sync
   // with its listStyle + computed ordinal (from ListMarkerContext), so the
   // marker matches the read-only StaticBlock across focus and updates live when

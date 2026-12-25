@@ -579,9 +579,13 @@ function App() {
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
       if (isOverlayOpen()) return
+      // What was pressed, or a new page's editor, has it by now.
+      const main = mainContentRef.current
+      const focused = document.activeElement
+      if (focused !== main && main?.contains(focused)) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
-        mainContentRef.current?.focus({ preventScroll: true, focusVisible: false })
+        main?.focus({ preventScroll: true, focusVisible: false })
       }
     })
     return () => cancelAnimationFrame(id)

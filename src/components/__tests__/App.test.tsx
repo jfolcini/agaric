@@ -2019,6 +2019,23 @@ describe('App', () => {
       expect(main?.getAttribute('tabindex')).toBe('-1')
     })
 
+    it('leaves the focus with what a new view has given it to by the next frame', async () => {
+      render(<App />)
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      act(() => useNavigationStore.getState().setView('trash'))
+      const main = document.getElementById('main-content') as HTMLElement
+      const inView = document.createElement('button')
+      main.append(inView)
+      inView.focus()
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+      expect(inView).toHaveFocus()
+
+      inView.remove()
+      act(() => useNavigationStore.getState().setView('tags'))
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+      expect(main).toContainElement(document.activeElement as HTMLElement)
+    })
+
     // The main content scroller re-applies the bottom safe-area
     // inset so the last block of a long scroll doesn't sit under the
     // iPhone home indicator / Android gesture bar. Body-level padding is
