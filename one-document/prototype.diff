@@ -1,0 +1,739 @@
+diff -ru -x target -x '*.orig' a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
+--- a/src-tauri/Cargo.lock
++++ b/src-tauri/Cargo.lock
+@@ -173,6 +173,7 @@
+  "chrono",
+  "insta",
+  "loro",
++ "loro-common",
+  "parking_lot 0.13.0",
+  "proptest",
+  "regex",
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/Cargo.toml b/src-tauri/agaric-engine/Cargo.toml
+--- a/src-tauri/agaric-engine/Cargo.toml
++++ b/src-tauri/agaric-engine/Cargo.toml
+@@ -47,6 +47,7 @@
+ # depend on it); agaric-sync mirrors it. Not part of any coupled
+ # dep stack per AGENTS.md §"Coupled Dependency Updates".
+ loro = "1.19.1"
++loro-common = "=1.21.2"
+ # `loro/engine/mod.rs` derives peer ids + block-content hashes via `xxh3_64`.
+ # Version/features mirror the app crate exactly.
+ xxhash-rust = { version = "0.8", features = ["xxh3"] }
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/apply/loro_apply.rs b/src-tauri/agaric-engine/src/apply/loro_apply.rs
+--- a/src-tauri/agaric-engine/src/apply/loro_apply.rs
++++ b/src-tauri/agaric-engine/src/apply/loro_apply.rs
+@@ -371,6 +371,28 @@
+     if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
+         projection::project_set_property_to_sql(conn, p).await?;
+         if let Some(new_space) = resolve_op_space(&mut *conn, &p.block_id, true).await? {
++            if crate::loro::one_doc::one_doc() {
++                let doc = crate::loro::one_doc::doc_of(&new_space);
++                if state.registry.spaces_containing(p.block_id.as_str()).is_empty() {
++                    hydrate_page_subtree_into_engine(
++                        conn,
++                        (&state.registry, &state.revert),
++                        device_id,
++                        &p.block_id,
++                        &doc,
++                        SeedRank::Stamp,
++                        replayed_at,
++                    )
++                    .await?;
++                }
++                let mut guard = state.registry.for_space_recording(&doc, device_id, &state.revert)?;
++                guard.engine_mut().apply_set_property(
++                    p.block_id.as_str(),
++                    "space",
++                    Some(new_space.as_str()),
++                )?;
++                return Ok(());
++            }
+             // A GENUINE reassignment — the block was already a member of a
+             // DIFFERENT registered space — must PRUNE its whole subtree from the
+             // OLD space's per-space LoroDoc before hydrating into the new one.
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/aliases.rs b/src-tauri/agaric-engine/src/loro/engine/aliases.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/aliases.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/aliases.rs
+@@ -29,8 +29,7 @@
+             )));
+         }
+         let page_map = self
+-            .doc
+-            .get_map(PAGE_ALIASES_ROOT)
++            .root_of(PAGE_ALIASES_ROOT, page_id)
+             .ensure_mergeable_map(page_id)
+             .map_err(|e| {
+                 AppError::validation(format!("loro: add_page_alias page {page_id}: {e}"))
+@@ -93,9 +92,8 @@
+     /// that reads this runs inside the user's commit.
+     pub fn page_alias_claims(&self) -> Vec<(String, String)> {
+         let mut pages = Vec::new();
+-        self.doc
+-            .get_map(PAGE_ALIASES_ROOT)
+-            .for_each(|page_id, _| pages.push(page_id.to_owned()));
++        self
++            .for_each_slot(PAGE_ALIASES_ROOT, |page_id, _| pages.push(page_id.to_owned()));
+         let mut claims = Vec::new();
+         for page_id in pages {
+             match self.read_page_aliases(&page_id) {
+@@ -115,7 +113,7 @@
+ 
+     /// The alias map `page_id` holds, if any.
+     fn page_alias_map(&self, page_id: &str) -> Result<Option<LoroMap>, AppError> {
+-        let Some(voc) = self.doc.get_map(PAGE_ALIASES_ROOT).get(page_id) else {
++        let Some(voc) = self.root_of(PAGE_ALIASES_ROOT, page_id).get(page_id) else {
+             return Ok(None);
+         };
+         voc.into_container()
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/apply.rs b/src-tauri/agaric-engine/src/loro/engine/apply.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/apply.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/apply.rs
+@@ -596,7 +596,7 @@
+         key: &str,
+         value: &PropertyValue,
+     ) -> Result<(), AppError> {
+-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
++        let props_root: LoroMap = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
+         // Read first: a doc written before #7838 holds a regular container
+         // here, which `ensure_mergeable_map` refuses.
+         let block_props: LoroMap = match props_root.get(block_id) {
+@@ -657,7 +657,7 @@
+     /// [`Self::apply_delete_property`] without the commit; `false` when there
+     /// was nothing to remove.
+     pub(super) fn remove_property(&mut self, block_id: &str, key: &str) -> Result<bool, AppError> {
+-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
++        let props_root: LoroMap = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
+         let Some(voc) = props_root.get(block_id) else {
+             // No props ever written for this block — idempotent no-op.
+             return Ok(false);
+@@ -700,7 +700,7 @@
+     /// also **convergent**: two peers concurrently adding the same tag
+     /// write the same key and merge to one entry via per-key LWW.
+     pub fn apply_add_tag(&mut self, block_id: &str, tag_id: &str) -> Result<(), AppError> {
+-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
++        let tags_root: LoroMap = self.root_of(BLOCK_TAGS_ROOT, block_id);
+         match tags_slot(&tags_root, block_id, "add_tag")? {
+             Some(TagsSlot::Map(tag_map)) => {
+                 // Rename-aware re-key. A tag renamed after it was
+@@ -871,7 +871,7 @@
+     /// element a concurrent add left behind. Matching by value
+     /// also means no name resolution is needed here at all.
+     pub fn apply_remove_tag(&mut self, block_id: &str, tag_id: &str) -> Result<(), AppError> {
+-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
++        let tags_root: LoroMap = self.root_of(BLOCK_TAGS_ROOT, block_id);
+         let mut removed_any = false;
+         match tags_slot(&tags_root, block_id, "remove_tag")? {
+             // No tag container for this block — idempotent no-op.
+@@ -925,7 +925,7 @@
+         block_id: &str,
+         tag_ids: &[&str],
+     ) -> Result<(), AppError> {
+-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
++        let tags_root: LoroMap = self.root_of(BLOCK_TAGS_ROOT, block_id);
+         let list = tags_root
+             .insert_container(block_id, LoroList::new())
+             .map_err(|e| {
+@@ -1015,6 +1015,7 @@
+                 AppError::validation(format!("loro: purge block {block_id}: tree.delete: {e}"))
+             })?;
+             for bid in &subtree_ids {
++                let _ = self.root_of(BLOCK_PROPERTIES_ROOT, bid);
+                 self.index.remove(bid);
+                 self.pending_parent.remove(bid);
+             }
+@@ -1023,16 +1024,14 @@
+             // Already absent: the seed's map entries are still cleaned up (idempotency).
+             vec![block_id.to_string()]
+         };
+-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
+-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
+-        let aliases_root: LoroMap = self.doc.get_map(PAGE_ALIASES_ROOT);
+-        let attachments_root: LoroMap = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
+         // Deleting a block's key only hides its maps, and the next write
+         // under the key brings them back whole: a page that moves out of
+         // this doc and returns would get back what it held when it left. So
+         // the entries go first.
+         let now = agaric_store::db::now_ms();
+         for id in &purge_ids {
++            let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, id);
++            let tags_root = self.root_of(BLOCK_TAGS_ROOT, id);
+             for entry in self.read_attachments(id)?.unwrap_or_default() {
+                 if entry.deleted_at.is_none() {
+                     self.apply_delete_attachment(id, &entry.attachment_id, now)?;
+@@ -1052,6 +1051,10 @@
+             }
+         }
+         for id in &purge_ids {
++            let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, id);
++            let tags_root = self.root_of(BLOCK_TAGS_ROOT, id);
++            let aliases_root = self.root_of(PAGE_ALIASES_ROOT, id);
++            let attachments_root = self.root_of(BLOCK_ATTACHMENTS_ROOT, id);
+             if attachments_root.get(id).is_some() {
+                 attachments_root.delete(id).map_err(|e| {
+                     AppError::validation(format!(
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/attachments.rs b/src-tauri/agaric-engine/src/loro/engine/attachments.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/attachments.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/attachments.rs
+@@ -74,8 +74,7 @@
+     ) -> Result<(), AppError> {
+         let ctx = || format!("loro: add_attachment {attachment_id} on block {block_id}");
+         let entry = self
+-            .doc
+-            .get_map(BLOCK_ATTACHMENTS_ROOT)
++            .root_of(BLOCK_ATTACHMENTS_ROOT, block_id)
+             .ensure_mergeable_map(block_id)
+             .and_then(|block| block.ensure_mergeable_map(attachment_id))
+             .map_err(|e| AppError::validation(format!("{}: {e}", ctx())))?;
+@@ -113,8 +112,7 @@
+         deleted_at: i64,
+     ) -> Result<(), AppError> {
+         let entry = self
+-            .doc
+-            .get_map(BLOCK_ATTACHMENTS_ROOT)
++            .root_of(BLOCK_ATTACHMENTS_ROOT, block_id)
+             .ensure_mergeable_map(block_id)
+             .and_then(|block| block.ensure_mergeable_map(attachment_id))
+             .and_then(|entry| {
+@@ -175,9 +173,8 @@
+ 
+     /// The block whose map holds `attachment_id`, if any.
+     pub fn attachment_block(&self, attachment_id: &str) -> Option<String> {
+-        let root = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
+         let mut found = None;
+-        root.for_each(|block_id, voc| {
++        self.for_each_slot(BLOCK_ATTACHMENTS_ROOT, |block_id, voc| {
+             if found.is_none()
+                 && let Some(block) = voc.into_container().ok().and_then(|c| c.into_map().ok())
+                 && block.get(attachment_id).is_some()
+@@ -190,7 +187,7 @@
+ 
+     /// The attachment map `block_id` holds, if any.
+     fn attachment_block_map(&self, block_id: &str) -> Result<Option<LoroMap>, AppError> {
+-        let Some(voc) = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT).get(block_id) else {
++        let Some(voc) = self.root_of(BLOCK_ATTACHMENTS_ROOT, block_id).get(block_id) else {
+             return Ok(None);
+         };
+         voc.into_container()
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/property_defs.rs b/src-tauri/agaric-engine/src/loro/engine/property_defs.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/property_defs.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/property_defs.rs
+@@ -197,9 +197,8 @@
+     ) -> Result<Vec<(LoroMap, LoroValue)>, AppError> {
+         let mut movable = Vec::new();
+         let mut err = None;
+-        self.doc
+-            .get_map(BLOCK_PROPERTIES_ROOT)
+-            .for_each(|block_id, voc| {
++        self
++            .for_each_slot(BLOCK_PROPERTIES_ROOT, |block_id, voc| {
+                 if err.is_some() {
+                     return;
+                 }
+@@ -279,9 +278,8 @@
+     ) -> Result<Vec<(LoroMap, PropertyValue)>, AppError> {
+         let mut holding = Vec::new();
+         let mut err = None;
+-        self.doc
+-            .get_map(BLOCK_PROPERTIES_ROOT)
+-            .for_each(|block_id, voc| {
++        self
++            .for_each_slot(BLOCK_PROPERTIES_ROOT, |block_id, voc| {
+                 if err.is_some() {
+                     return;
+                 }
+@@ -379,9 +377,8 @@
+     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
+         let mut holders = Vec::new();
+         let mut err = None;
+-        self.doc
+-            .get_map(BLOCK_PROPERTIES_ROOT)
+-            .for_each(|block_id, voc| {
++        self
++            .for_each_slot(BLOCK_PROPERTIES_ROOT, |block_id, voc| {
+                 if err.is_some() {
+                     return;
+                 }
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/reads.rs b/src-tauri/agaric-engine/src/loro/engine/reads.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/reads.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/reads.rs
+@@ -62,6 +62,10 @@
+     pub fn contains_block(&self, block_id: &str) -> bool {
+         self.node_for(block_id).is_some()
+     }
++    /// The writer that made `block_id`'s node.
++    pub fn creator(&self, block_id: &str) -> Option<u64> {
++        self.node_for(block_id).map(|node| node.peer)
++    }
+     /// Whether this doc's own peer minted `block_id`'s node, i.e. this device
+     /// created the block: a node's `TreeID` carries the peer that made
+     /// it, and every engine on the write path is built with this device's peer
+@@ -182,7 +186,7 @@
+         &self,
+         block_id: &str,
+     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
+-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
++        let props_root: LoroMap = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
+         let Some(voc) = props_root.get(block_id) else {
+             return Ok(Vec::new());
+         };
+@@ -239,7 +243,7 @@
+         block_id: &str,
+         key: &str,
+     ) -> Result<Option<PropertyValue>, AppError> {
+-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
++        let props_root: LoroMap = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
+         let Some(voc) = props_root.get(block_id) else {
+             return Ok(None);
+         };
+@@ -302,7 +306,7 @@
+     /// used by the sync-pull projection, engine unit tests and
+     /// parity-check paths.
+     pub fn read_tags(&self, block_id: &str) -> Result<Vec<String>, AppError> {
+-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
++        let tags_root: LoroMap = self.root_of(BLOCK_TAGS_ROOT, block_id);
+         let mut out: Vec<String> = Vec::new();
+         let mut err: Option<AppError> = None;
+         let mut push_unique = |tag_id: String| {
+@@ -368,7 +372,7 @@
+     /// import projection and the reconciliation oracle read them.
+     pub fn read_tag_edges(&self) -> Result<Vec<(String, String)>, AppError> {
+         let mut blocks = Vec::new();
+-        self.doc.get_map(BLOCK_TAGS_ROOT).for_each(|block_id, _| {
++        self.for_each_slot(BLOCK_TAGS_ROOT, |block_id, _| {
+             if self.contains_block(block_id) {
+                 blocks.push(block_id.to_owned());
+             }
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/seeded.rs b/src-tauri/agaric-engine/src/loro/engine/seeded.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/seeded.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/seeded.rs
+@@ -61,7 +61,23 @@
+         if self.contains_block(genesis.block_id) {
+             return Ok(false);
+         }
+-        self.import(genesis.bytes)?;
++        if crate::loro::one_doc::one_doc() && genesis.block_id == SPACE_WORK_ULID {
++            let own = LoroDoc::new();
++            let failed = |e: String| AppError::validation(format!("loro: seed: {e}"));
++            own.import(genesis.bytes).map_err(|e| failed(e.to_string()))?;
++            let mut json = own
++                .export_json_updates(&loro::VersionVector::default(), &own.oplog_vv())
++                .map_err(|e| failed(e.to_string()))?;
++            for peer in json.peers.as_mut().expect("compressed") {
++                *peer += 1;
++            }
++            let other = LoroDoc::new();
++            other.import_json_updates(json).map_err(|e| failed(e.to_string()))?;
++            let bytes = other.export(ExportMode::all_updates()).map_err(|e| failed(e.to_string()))?;
++            self.import(&bytes)?;
++        } else {
++            self.import(genesis.bytes)?;
++        }
+         if name != genesis.name {
+             let meta = self.get_block_map(genesis.block_id, "seed name")?;
+             let text: LoroText = meta
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/snapshot.rs b/src-tauri/agaric-engine/src/loro/engine/snapshot.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/snapshot.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/snapshot.rs
+@@ -1119,7 +1119,7 @@
+         cap.fallback = true;
+         return;
+     };
+-    match name.to_string().as_str() {
++    match name.to_string().split('@').next().unwrap_or_default() {
+         // Engine metadata (format-version stamp, sibling-order marker) is not a
+         // block — ignore.
+         ENGINE_META_ROOT => {}
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/engine/tree.rs b/src-tauri/agaric-engine/src/loro/engine/tree.rs
+--- a/src-tauri/agaric-engine/src/loro/engine/tree.rs
++++ b/src-tauri/agaric-engine/src/loro/engine/tree.rs
+@@ -261,6 +261,22 @@
+         self.doc.get_tree(BLOCKS_TREE_ROOT)
+     }
+     /// Resolve a `block_id` to its `TreeID` via the in-memory index.
++    /// The root map that holds `base` for `block_id`.
++    pub(super) fn root_of(&self, base: &str, block_id: &str) -> LoroMap {
++        let creator = self.node_for(block_id).map(|node| node.peer);
++        self.doc.get_map(crate::loro::one_doc::root_name(base, block_id, creator))
++    }
++    /// Each block's slot under root map `base`, whatever document it came from.
++    pub(super) fn for_each_slot(&self, base: &str, mut f: impl FnMut(&str, loro::ValueOrContainer)) {
++        for name in crate::loro::one_doc::root_names(base) {
++            self.doc.get_map(name.as_str()).for_each(|block_id, voc| {
++                let creator = self.node_for(block_id).map(|node| node.peer);
++                if crate::loro::one_doc::root_name(base, block_id, creator) == name {
++                    f(block_id, voc);
++                }
++            });
++        }
++    }
+     pub(super) fn node_for(&self, block_id: &str) -> Option<TreeID> {
+         self.index.get(block_id).copied()
+     }
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/mod.rs b/src-tauri/agaric-engine/src/loro/mod.rs
+--- a/src-tauri/agaric-engine/src/loro/mod.rs
++++ b/src-tauri/agaric-engine/src/loro/mod.rs
+@@ -36,6 +36,7 @@
+ // mirroring the engine's view.
+ pub mod projection;
+ 
++pub mod one_doc;
+ pub mod registry;
+ 
+ // Rollback-safe engine-apply wiring: the per-tx revert log + RAII scope
+Only in b/src-tauri/agaric-engine/src/loro: one_doc.rs
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/projection.rs b/src-tauri/agaric-engine/src/loro/projection.rs
+--- a/src-tauri/agaric-engine/src/loro/projection.rs
++++ b/src-tauri/agaric-engine/src/loro/projection.rs
+@@ -1502,6 +1502,27 @@
+         // branch must NOT clobber a non-page block's already-resolved
+         // `page_id`, so it only overwrites for pages (`page_id = id`).
+         let page_id = (snap.block_type == "page").then_some(snap.block_id.as_str());
++        if crate::loro::one_doc::one_doc() {
++            // `one_doc::derive_spaces` writes the space.
++            sqlx::query(
++                "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) \
++                 VALUES (?, ?, ?, ?, ?, ?) \
++                 ON CONFLICT(id) DO UPDATE SET \
++                     block_type = excluded.block_type, content = excluded.content, \
++                     parent_id = excluded.parent_id, position = excluded.position, \
++                     page_id = CASE WHEN excluded.block_type = 'page' \
++                                    THEN excluded.id ELSE blocks.page_id END",
++            )
++            .bind(&snap.block_id)
++            .bind(&snap.block_type)
++            .bind(&snap.content)
++            .bind(parent_id)
++            .bind(snap.position)
++            .bind(page_id)
++            .execute(&mut *conn)
++            .await?;
++            return Ok(());
++        }
+         // `parent_id` is bound RAW — deliberately. It is a self-FK to
+         // `blocks(id)`, and the `(SELECT id FROM spaces WHERE id = ?)` guard
+         // used for `space_id` one line down must NOT be copied onto it: a
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/loro/registry.rs b/src-tauri/agaric-engine/src/loro/registry.rs
+--- a/src-tauri/agaric-engine/src/loro/registry.rs
++++ b/src-tauri/agaric-engine/src/loro/registry.rs
+@@ -490,6 +490,7 @@
+     /// Mark `space_id` dirty ([`DirtySpaces::mark`]). Called with no
+     /// map or engine lock held.
+     pub(crate) fn mark_dirty(&self, space_id: &SpaceId) {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         self.dirty.mark(space_id);
+     }
+ 
+@@ -535,6 +536,7 @@
+     /// rejects the `device_id` — see that function's docs for the
+     /// (extremely unlikely) Loro-internal failure mode.
+     pub fn for_space(&self, space_id: &SpaceId, device_id: &str) -> Result<EngineGuard, AppError> {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         // Block on the PER-SPACE lock only. `lock_arc` returns an
+         // owned guard that keeps the engine alive even if the map entry is
+         // concurrently removed (`clear`) or replaced (`install_engine`) —
+@@ -567,6 +569,7 @@
+         device_id: &str,
+         revert: &crate::loro::revert::RevertLog,
+     ) -> Result<EngineGuard, AppError> {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         let shared = self.engine_for(space_id, device_id)?;
+         let guard = shared.lock_arc();
+         // Only pay the `oplog_frontiers()` capture when a rollback scope is
+@@ -613,6 +616,7 @@
+         device_id: &str,
+         f: impl FnOnce(&mut LoroEngine) -> T,
+     ) -> Result<T, AppError> {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         let shared = self.engine_for(space_id, device_id)?;
+         let (out, moved) = {
+             let mut engine = shared.lock();
+@@ -630,6 +634,7 @@
+     /// outer map lock already released, so the caller takes only the
+     /// per-space engine lock.
+     fn engine_for(&self, space_id: &SpaceId, device_id: &str) -> Result<SharedEngine, AppError> {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         #[cfg(any(test, feature = "test-util"))]
+         self.acquisitions.fetch_add(1, Ordering::Relaxed);
+         let shared: SharedEngine = {
+@@ -671,6 +676,7 @@
+     /// lock (with the map lock already released), so it waits only on
+     /// in-flight work for THIS space, never on other spaces'.
+     pub fn loro_vv(&self, space_id: &SpaceId) -> Option<Vec<u8>> {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         let shared = { self.inner.lock().get(space_id).map(Arc::clone) }?;
+         Some(shared.lock().version_vector())
+     }
+@@ -684,6 +690,7 @@
+         space_id: &SpaceId,
+         key: &str,
+     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         let shared = { self.inner.lock().get(space_id).map(Arc::clone) };
+         shared.map_or_else(
+             || Ok(Vec::new()),
+@@ -696,6 +703,7 @@
+     /// read as [`Self::loro_vv`] reads: without creating an engine or marking
+     /// the space dirty. The caller must hold no engine guard.
+     pub fn created_here(&self, space_id: &SpaceId, block_id: &str) -> bool {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         let shared = { self.inner.lock().get(space_id).map(Arc::clone) };
+         shared.is_some_and(|shared| shared.lock().created_here(block_id))
+     }
+@@ -709,6 +717,7 @@
+         space_id: &SpaceId,
+         parent: Option<&str>,
+     ) -> Result<Vec<String>, AppError> {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         let shared = { self.inner.lock().get(space_id).map(Arc::clone) };
+         shared.map_or_else(
+             || Ok(Vec::new()),
+@@ -719,6 +728,7 @@
+     /// Whether `engine` is the engine registered for `space_id`: false once
+     /// [`Self::evict_space`] or [`Self::install_engine`] has replaced it.
+     pub(crate) fn holds(&self, space_id: &SpaceId, engine: &SharedEngine) -> bool {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         self.inner
+             .lock()
+             .get(space_id)
+@@ -729,6 +739,7 @@
+     /// ([`LoroEngine::holds_ops_of`]), read as [`Self::loro_vv`] reads. The
+     /// caller must hold no engine guard.
+     pub(crate) fn holds_ops_of(&self, space_id: &SpaceId, blob: &[u8]) -> bool {
++        let space_id = &crate::loro::one_doc::doc_of(space_id);
+         let shared = { self.inner.lock().get(space_id).map(Arc::clone) };
+         shared.is_some_and(|shared| shared.lock().holds_ops_of(blob))
+     }
+@@ -932,7 +943,7 @@
+     /// Every registered engine's document, for the `loro_doc_delta` test
+     /// oracle ([`crate::loro::delta::saved_engine_divergences`]).
+     #[cfg(any(test, feature = "test-util"))]
+-    pub(crate) fn doc_handles(&self) -> Vec<(SpaceId, LoroDoc)> {
++    pub fn doc_handles(&self) -> Vec<(SpaceId, LoroDoc)> {
+         self.probe_engines(|engine| Some(engine.doc_handle()))
+     }
+ 
+@@ -978,6 +989,7 @@
+     /// then drops), exactly as if it had finished before this call under
+     /// a whole-map mutex. See "Detached engines" in the module docs.
+     pub fn install_engine(&self, space_id: SpaceId, engine: LoroEngine) {
++        let space_id = crate::loro::one_doc::doc_of(&space_id);
+         self.inner
+             .lock()
+             .insert(space_id, Arc::new(Mutex::new(engine)));
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-engine/src/materializer/handlers/task_handlers.rs b/src-tauri/agaric-engine/src/materializer/handlers/task_handlers.rs
+--- a/src-tauri/agaric-engine/src/materializer/handlers/task_handlers.rs
++++ b/src-tauri/agaric-engine/src/materializer/handlers/task_handlers.rs
+@@ -950,6 +950,9 @@
+             fts::reindex_fts_references(pool, block_id).await
+         }
+         MaterializeTask::RemoveFtsBlock { block_id } => {
++            if std::env::var("EVERYDAY_FIX").is_ok() {
++                return fts::update_fts_for_block(pool, block_id).await;
++            }
+             fts::remove_fts_for_block(pool, block_id).await
+         }
+         MaterializeTask::RebuildFtsIndex => {
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-sync/src/sync_protocol/deferred_keep.rs b/src-tauri/agaric-sync/src/sync_protocol/deferred_keep.rs
+--- a/src-tauri/agaric-sync/src/sync_protocol/deferred_keep.rs
++++ b/src-tauri/agaric-sync/src/sync_protocol/deferred_keep.rs
+@@ -345,10 +345,20 @@
+     origin: &str,
+     roots: &[&str],
+ ) -> Result<(KeptLocalText, SpaceId), AppError> {
++    let mut space_of_origin =
++        agaric_store::space::resolve_block_space(&mut *tx, &BlockId::from_trusted(origin)).await?;
++    if space_of_origin.is_none() && std::env::var("EVERYDAY_FIX").is_ok() {
++        space_of_origin = agaric_store::space::resolve_soft_deleted_block_space(
++            &mut *tx,
++            &BlockId::from_trusted(origin),
++        )
++        .await?;
++    }
+     let space_id =
+-        agaric_store::space::resolve_block_space(&mut *tx, &BlockId::from_trusted(origin))
+-            .await?
+-            .filter(|space_id| registry.space_ids().contains(space_id))
++        space_of_origin
++            .filter(|space_id| {
++                registry.space_ids().contains(&agaric_engine::loro::one_doc::doc_of(space_id))
++            })
+             .ok_or_else(|| {
+                 AppError::validation(format!("no engine holds the space of purged {origin}"))
+             })?;
+@@ -464,5 +474,17 @@
+         )
+         .await?;
+     }
++    if agaric_engine::loro::one_doc::one_doc() {
++        let (registry, revert) = engines;
++        {
++            let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
++            guard.engine_mut().apply_set_property(page_id, "space", Some(space_id.as_str()))?;
++        }
++        sqlx::query("UPDATE blocks SET space_id = ?1 WHERE id = ?2 OR page_id = ?2")
++            .bind(space_id.as_str())
++            .bind(page_id)
++            .execute(&mut *tx)
++            .await?;
++    }
+     Ok(())
+ }
+diff -ru -x target -x '*.orig' a/src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs b/src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs
+--- a/src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs
++++ b/src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs
+@@ -314,6 +314,7 @@
+     peer_vv: Option<&[u8]>,
+     sql_deleted: &std::collections::HashSet<String>,
+ ) -> Result<Option<LoroSyncMessage>, AppError> {
++    let space_id = &agaric_engine::loro::one_doc::doc_of(space_id);
+     // Freshness gate. Snapshot the engine-live block id set under
+     // the guard, then drop the guard BEFORE the SQL round-trip (the guard
+     // is not `Send` across an `.await`, and the read is a pure snapshot — a
+@@ -1417,6 +1418,22 @@
+     changed_blocks: &[agaric_core::ulid::BlockId],
+     block_states: &[ProjectedBlockState],
+ ) -> Result<Vec<String>, AppError> {
++    let swept = project_pass_c_inner(&mut *tx, engine, changed_blocks, block_states).await?;
++    if !swept.is_empty() && std::env::var("EVERYDAY_FIX").is_ok() {
++        sqlx::query("DELETE FROM fts_blocks WHERE block_id IN (SELECT value FROM json_each(?))")
++            .bind(serde_json::to_string(&swept)?)
++            .execute(&mut *tx)
++            .await?;
++    }
++    Ok(swept)
++}
++
++async fn project_pass_c_inner(
++    tx: &mut sqlx::SqliteConnection,
++    engine: (&LoroEngineRegistry, &str, &SpaceId),
++    changed_blocks: &[agaric_core::ulid::BlockId],
++    block_states: &[ProjectedBlockState],
++) -> Result<Vec<String>, AppError> {
+     use agaric_engine::loro::projection::reproject_block_deleted_at_from_engine;
+ 
+     let mut swept_tombstones: Vec<String> = Vec::new();
+@@ -3115,6 +3132,9 @@
+ 
+     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
+     written.extend(healed);
++    written.extend(
++        agaric_engine::loro::one_doc::derive_spaces(&mut tx, registry, device_id, space_id).await?,
++    );
+ 
+     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved_delta.as_deref()).await?;
+ 
+Only in b/src-tauri/gen: schemas
+diff -ru -x target -x '*.orig' a/src-tauri/src/commands/history.rs b/src-tauri/src/commands/history.rs
+--- a/src-tauri/src/commands/history.rs
++++ b/src-tauri/src/commands/history.rs
+@@ -1813,6 +1813,9 @@
+         compute_reverses_newest_first(tx, &ops, skip_non_reversible).await?;
+     let plan = plan_reverse_apply_order(&reverses, moves_recorded_priors);
+ 
++    let mut recount = std::collections::HashSet::new();
++    pages_of(tx, &reverses, &mut recount).await?;
++
+     // Phase 2: Apply all reverses inside the caller's IMMEDIATE transaction.
+     // Collected in APPLICATION order tagged with the original op's `created_at`,
+     // then re-sorted newest-first to preserve the returned-order contract.
+@@ -1827,6 +1830,13 @@
+     )
+     .await?;
+ 
++    pages_of(tx, &reverses, &mut recount).await?;
++    if std::env::var("EVERYDAY_FIX").is_ok() {
++        let pages: Vec<String> = recount.into_iter().collect();
++        agaric_engine::apply::pages_cache::recompute_pages_cache_counts_for_pages(tx, &pages)
++            .await?;
++    }
++
+     // Re-sort results newest-first (created_at DESC, seq DESC, device_id DESC) —
+     // the returned-order contract, independent of the application order above.
+     results_tagged.sort_by(|a, b| {
+@@ -1839,6 +1849,24 @@
+     Ok((results, computed_skipped + applied_skipped, cohort_fanout))
+ }
+ 
++/// The pages the blocks of `reverses` are on now.
++async fn pages_of(
++    conn: &mut sqlx::SqliteConnection,
++    reverses: &[PendingReverse],
++    pages: &mut std::collections::HashSet<String>,
++) -> Result<(), AppError> {
++    let ids: Vec<&str> = reverses.iter().filter_map(|r| r.1.block_id()).collect();
++    let on: Vec<String> = sqlx::query_scalar(
++        "SELECT DISTINCT page_id FROM blocks \
++         WHERE page_id IS NOT NULL AND id IN (SELECT value FROM json_each(?))",
++    )
++    .bind(serde_json::to_string(&ids)?)
++    .fetch_all(conn)
++    .await?;
++    pages.extend(on);
++    Ok(())
++}
++
+ /// A reverse computed for one op of a batch, awaiting application:
+ /// `(op_ref, reverse_payload, reversed_op_created_at, reversed_op_type)`.
+ type PendingReverse = (OpRef, OpPayload, i64, String);
+Only in b/src-tauri/src/spaces: arch_probe.rs
+diff -ru -x target -x '*.orig' a/src-tauri/src/spaces/mod.rs b/src-tauri/src/spaces/mod.rs
+--- a/src-tauri/src/spaces/mod.rs
++++ b/src-tauri/src/spaces/mod.rs
+@@ -16,6 +16,8 @@
+ 
+ pub mod bootstrap;
+ pub mod placement;
++#[cfg(test)]
++mod arch_probe;
+ 
+ pub use bootstrap::{
+     SPACE_PERSONAL_DEFAULT_ACCENT, SPACE_PERSONAL_ULID, SPACE_WORK_DEFAULT_ACCENT, SPACE_WORK_ULID,
+diff -ru -x target -x '*.orig' a/src-tauri/src/spaces/two_device_move_tests.rs b/src-tauri/src/spaces/two_device_move_tests.rs
+--- a/src-tauri/src/spaces/two_device_move_tests.rs
++++ b/src-tauri/src/spaces/two_device_move_tests.rs
+@@ -205,6 +205,9 @@
+ 
+     /// How many live nodes of `space`'s doc carry `block`.
+     pub(super) fn nodes(&self, space: &str, block: &BlockId) -> usize {
++        if agaric_engine::loro::one_doc::one_doc() && !self.holders(block).iter().any(|s| s == space) {
++            return 0;
++        }
+         self.registry()
+             .with_engine(&SpaceId::from_trusted(space), self.id, |e| {
+                 e.live_blocks_preorder()
+@@ -217,6 +220,11 @@
+ 
+     /// The spaces whose doc holds `block`, sorted.
+     pub(super) fn holders(&self, block: &BlockId) -> Vec<String> {
++        if agaric_engine::loro::one_doc::one_doc() {
++            return agaric_engine::loro::one_doc::space_in_doc(self.registry(), self.id, block.as_str())
++                .into_iter()
++                .collect();
++        }
+         let mut spaces: Vec<String> = self
+             .registry()
+             .spaces_containing(block.as_str())
+@@ -238,12 +246,22 @@
+ 
+     /// Each live block of `space`'s doc, by id.
+     pub(super) fn engine_view(&self, space: &str) -> Vec<String> {
++        let here = |id: &String| {
++            !agaric_engine::loro::one_doc::one_doc()
++                || agaric_engine::loro::one_doc::space_in_doc(self.registry(), self.id, id).as_deref() == Some(space)
++        };
++        let ids: Vec<String> = {
++            let mut guard = self.registry().for_space(&SpaceId::from_trusted(space), self.id).unwrap();
++            guard.engine_mut().live_block_ids().unwrap()
++        };
++        let ids: std::collections::HashSet<String> = ids.into_iter().filter(here).collect();
+         let mut guard = self
+             .registry()
+             .for_space(&SpaceId::from_trusted(space), self.id)
+             .unwrap();
+         let engine = guard.engine_mut();
+         let mut live = engine.live_block_ids().unwrap();
++        live.retain(|id| ids.contains(id));
+         live.sort_unstable();
+         live.iter()
+             .map(|id| format!("{:?}", engine.read_block(id).unwrap()))

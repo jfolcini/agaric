@@ -1,0 +1,48 @@
+The work on `claude/moved-pages-drags` is finished and pushed at **`f28712acd7ebedf314bc3798094aa7407c5362a6`**. #7894 is a draft with your line on top, and it is not merged. Five histories are still red, and I found no loss that happens without a page changing space.
+
+
+## Still red
+All five are in `carried_to_the_new_space_tests.rs`, each with `#[ignore = "…"]` and its reason. **All five are red on `main` too.** Names end in `_7775`.
+
+| Case | What the user sees | History |
+|---|---|---|
+| `a_delete_before_two_moves_of_the_page_stays` | A deleted block is back | A trashes a block and moves the page to Work. B moves the page to Third, receives only Personal, then moves it to Work. |
+| `a_drag_off_a_page_moved_three_times_is_kept` | A drag is lost | A moves Plan to Third; B drags a block from Plan to Other. A pulls B and moves Plan to Work. B receives only Work and moves Plan to Personal. |
+| `the_later_of_two_drags_outlives_two_more_moves` | The older of two drags wins | A moves Other to Work; B drags blocks 2 and 3 to Plan. B receives Personal and Work, then drags 3 under 2. A moves Other to Third, then to Personal. |
+| `two_letters_typed_on_a_page_a_third_device_moved_do_not_double_the_text` | Typed letters stand there twice | A moves the page; B and C each type a letter in the same block. |
+| `a_ring_of_drags_by_three_devices_takes_no_page_away` | A whole page is gone on all three devices | A moves One. B edits a block of Zero and drags a block of One under it. C puts Zero inside that block. B and A sync first. |
+
+**The doubled text is not a regression of this branch.** It depends on who syncs first: when A pulls from B and then from C, `main` gives `…textBCBC` as well. Only the typed letters double here, not the whole text you described, so your three runs may have used another order.
+
+## Which cases hold in any design
+The branch adds 66 named cases: 57 are red on `main` (these five included) and 9 pass there.
+
+- **What a user must see:** all 66 check that after the syncs.
+- **Usable once the test helpers are adapted:** 42 of them only use whole syncs. `assert_same_notes` also compares the document of each space, so that helper must change for one document.
+- **Need rewriting as a cut-off sync:** the other 24 deliver one space at a time with `.import(`, a step that one document no longer has.
+- **Drop one line that checks the mechanism** (`deferred_purges` is empty):
+  - `blocks_in_a_ring_on_a_moved_page_are_kept`
+  - `a_block_deleted_for_good_stays_gone_when_the_one_above_was_dragged_off`
+  - `a_drag_onto_a_block_that_is_on_its_way_waits_for_it`
+- **Drop the check made halfway through a sync:**
+  - `what_was_written_on_a_waiting_page_goes_with_it_to_a_third_space`
+  - `what_a_dragged_block_had_when_its_page_left_goes_with_it`
+  - `an_older_copy_does_not_come_back_when_the_newer_one_leaves`
+- **Only test the mechanism:** the 13 new unit tests in `unseen.rs` and `awaiting_move.rs`.
+
+`a_drag_onto_a_copy_that_a_move_drops_is_kept` also passes without the f98 fix, so it does not prove that fix. The original f98 history was red before the fix and green after.
+
+## Without a page changing space (for 1.1.0)
+- **Drag rings:** I ran the ring above without A's move on `main`, plus a ring of two blocks. With two and three devices and every device order, nothing was lost and all devices agreed. One of the two drags is given up, and no rule says which.
+- **Two letters typed in one block:** without the move, both letters are kept once in all 12 pull orders. I ran this on the branch only.
+- **Limit:** the random test here is built around moves, so this is not a broad check of everyday use.
+
+## Checks
+- **Passed:** 2,726 engine and sync tests, 329 `spaces::` tests (random test left out), and clippy on the `agaric` crate.
+- **Not run:** the whole workspace suite and `prek run --all-files`. CI was red at `57106e9`, and I did not look into why.
+- **Slower than `main`:** receiving a moved page of 300 blocks takes about 0.2–0.6 s instead of 0.02 s in an unoptimised build, once per move.
+
+## Questions the five rules leave open
+1. When one device puts a page inside a page that another device moved to another space, should the inner page follow it? Today it follows; nothing is lost and the devices agree. The alternative is that it stays in its own space at the top level, as when you move the page yourself.
+2. When two drags make a ring, which one should be given up? Today it is not defined. 
+

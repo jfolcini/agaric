@@ -1,0 +1,41 @@
+My part is finished, and nothing is running. The branch `claude/moved-pages-back` ends at `baeb202`. PR #7895 is a draft with your line at the top. CI on that last push, which only adds two tests, hadn't been awaited; it was green on the commit before.
+
+## What the named cases are worth
+They are in `carried_to_the_new_space_tests.rs`. I sorted them from their names and what I know of them, not by re-reading each one.
+
+**True in any design (most of them).** They check what both devices show after syncing:
+- Text, properties, task states, tags, files, aliases, new blocks, drags, order, deletes and restores all follow a page that moved once, twice, back, or on both devices.
+- What was removed stays removed, and what was deleted for good stays gone.
+- The best ones to start with from this branch:
+  - `a_task_state_outlives_moves_through_three_spaces_7775`
+  - `what_was_removed_between_two_moves_is_gone_7775`
+  - `two_blocks_dragged_under_each_other_beside_a_move_are_kept_7775`
+  - `a_file_removed_before_the_move_is_gone_on_both_devices_7775`
+  - `the_later_text_of_a_page_moved_away_and_back_is_kept_7775`
+  - `a_rename_after_a_cut_off_pull_is_kept_7775`
+
+**True in any design, but the setup must change.** Cases with "cut off", "between two docs", "waiting" or "yet to arrive" in the name import one space's document and not the other. With one document that gap no longer exists. The final assertion still holds, but the sync has to break off somewhere else. Checks on `holders` or `deferred_purges` should be dropped.
+
+**Only about the carry mechanism:**
+- `a_drop_in_a_doc_this_device_never_wrote_in_carries_nothing_7775`
+- `what_was_carried_once_is_not_carried_again_7775`
+- `what_was_carried_is_not_carried_from_the_same_copy_again_7775`
+- `a_file_the_doc_was_never_given_outlives_the_sweep_7775`
+- `what_a_block_has_outlives_a_purge_of_its_older_copy_7775`
+- `a_block_only_the_dropped_copy_had_keeps_its_slot_7775`
+- `what_is_put_on_a_copy_that_was_merged…` (two cases)
+- `a_block_dragged_under_a_new_one_that_waits_is_in_one_doc_7775`
+- The two `…an_older_build_moved…` cases matter only for upgrading from an older version.
+
+## Still red
+`what_a_third_device_removed_after_two_devices_moved_stays_removed_7775` is in the file, marked as ignored. A and B both move a page to one space, A moves it back, and C removes a value; the value returns on all three devices.
+
+Session log 5291 also records an older known loss: a property set by B is lost if A moves the page back and B then drags the block off it. The merged branch has a case with a similar name that passes, but I didn't check that it is the same history.
+
+## Questions the five rules leave open
+1. If a page passes through a space that doesn't define a property, should its value return when the page reaches a space that does?
+2. When two devices drag two blocks under each other, which drag should win? The tests accept either.
+
+## Faults without a move, for 1.1.0
+I have none to report. I tested one suspicion on `main`: an alias added to a page that the other device deletes for good, while another page takes that alias. All 16 orders passed. I didn't search property definitions or files without a move, so this doesn't clear them. 
+

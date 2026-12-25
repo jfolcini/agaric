@@ -1,0 +1,16 @@
+Cut-off syncs and three devices. Branch claude/moved-pages-cutoff at 5a370cf, pushed, no pull request.
+239 named cases: 236 pass, 3 red (#[ignore] with reasons). Full engine/sync suites not run on the last commit (latest_move_tests not re-run after its edit).
+FAULTS WITHOUT A PAGE MOVE (for 1.1.0; all three are in #7896, not reproduced on main by this session):
+ - Both devices delete the same block, B pulls A, B empties its Trash: block stays in the Trash. Case a_block_both_devices_deleted_goes_when_the_trash_is_emptied
+ - Delete, restore, undo the restore, then undo the delete as a separate step: block does not come back. Case a_delete_is_undone_after_the_restore_of_it_was
+ - B adds a block, sync, A deletes it, sync, B undoes the add: Trash time changes. Case an_undone_add_of_a_block_in_the_trash_keeps_its_trash_time
+RED:
+ 1. A's change to what B wrote is undone (both moved to the same space, B writes, A pulls and changes it, B's next sync puts B's back): what_a_made_of_what_b_wrote_after_both_moved_stays, a_change_of_what_was_written_after_both_moved_the_page_is_kept
+ 2. A drag is lost (B puts a page inside a block and moves that page away, A drags the block onto the page): a_block_dragged_onto_a_page_that_was_in_it_is_kept_there
+CASES (carried_to_the_new_space_tests.rs, names end in _7775): nearly all are true in any design (they compare what both devices show). Helpers ends_as, assert_shown, Three::end_as also check which doc holds the page or that nothing waits: drop those lines. About 25 look inside through holders, deferred_purges, trashed_in_doc: edit bodies.
+ Mechanism only: blocks_left_behind_wait_for_a_page_that_moved_on; a_block_dragged_under_a_new_one_that_waits_is_in_one_doc; a_file_the_doc_was_never_given_outlives_the_sweep; the two ...an_older_build_moved... cases (reading old data).
+ Random tests two_device_move_proptest.rs and three_device_move_proptest.rs carry over except assert_settled.
+NOT REACHED: three-device loss test has no file/alias/undo steps; batched operations and catching up from a snapshot not covered.
+OPEN RULE QUESTIONS (for one document):
+ 1. B drags a page's first block behind its second; C pulls that and adds a block at the end; A, having seen neither, moves the page. All agree, but C's block ends up first, not last. Acceptable? (no repair of places needed in one document: should not arise)
+ 2. A block is deleted, shown again halfway through a broken-off sync, something is written under it; the new text then goes to the Trash with the block. Stay visible instead?
