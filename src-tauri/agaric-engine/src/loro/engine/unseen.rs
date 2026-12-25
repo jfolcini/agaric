@@ -136,9 +136,11 @@ pub struct DroppedCopy {
     pub left_at: i64,
     /// What the move that made the newer copy had seen.
     pub saw: MoveSaw,
-    /// Merged into the newer one, in this doc: this device's ops from this
-    /// one on, its move's seed, are on the kept nodes already.
+    /// This device's ops from this one on came after.
     pub until: Option<Counter>,
+    /// Merged into the newer one, in this doc: what this device wrote here is on
+    /// the kept nodes already.
+    pub carried: bool,
 }
 
 /// What an import that merged the copies two devices' moves put here left to
@@ -222,8 +224,8 @@ struct Merged {
 #[derive(Default)]
 struct Touched {
     keys: HashMap<ContainerID, BTreeMap<String, Counter>>,
-    /// The keys the first of the ops deleted: they had a value before.
-    deleted_first: HashSet<(ContainerID, String)>,
+    /// The ops that put a value in a key.
+    inserts: HashMap<(ContainerID, String), Vec<Counter>>,
     texts: HashMap<ContainerID, Counter>,
     places: HashMap<TreeID, Counter>,
 }
@@ -305,6 +307,7 @@ impl LoroEngine {
                     saw,
                     // The import can have merged two copies: that came after.
                     until: had.get(&self.doc.peer_id()).copied(),
+                    carried: false,
                 };
                 dropped.insert(top, copy);
             }
@@ -573,6 +576,7 @@ impl LoroEngine {
             }
             let seen = ops.start;
             let mut reader = OwnWrites::since(self, ops, Some(Frontiers::from_id(cut)));
+            unseen.extend(self.given_up(&mut reader, &purged)?);
             for (block_id, purge, left_at) in purged {
                 let created = purge.node.peer == own && purge.node.counter >= seen;
                 let (writes, as_seeded) = if created {
@@ -593,6 +597,50 @@ impl LoroEngine {
         }
         unseen.sort_by(|a, b| (&a.block_id, a.left_at).cmp(&(&b.block_id, b.left_at)));
         Ok(unseen)
+    }
+
+    /// The drags `reader` has onto a block of `purged` that the tree gave up,
+    /// as another device had put that one under the dragged one: with the page
+    /// gone from here the two make no ring.
+    fn given_up(
+        &self,
+        reader: &mut OwnWrites<'_>,
+        purged: &[(String, Purge, Option<i64>)],
+    ) -> Result<Vec<UnseenWrites>, AppError> {
+        let tree = self.tree();
+        let mut found = Vec::new();
+        let dragged: Vec<(TreeID, Counter)> = reader
+            .touched
+            .places
+            .iter()
+            .map(|(n, op)| (*n, *op))
+            .collect();
+        for (node, op) in dragged {
+            let Some(block_id) = self.block_id_of(node) else {
+                continue;
+            };
+            let op = ID::new(self.doc.peer_id(), op);
+            let stands = tree.get_last_move_id(&node);
+            if self.node_for(&block_id) != Some(node)
+                || stands.and_then(|last| self.lamport_of(last)) >= self.lamport_of(op)
+            {
+                continue;
+            }
+            let then = reader.own_doc()?.get_tree(super::BLOCKS_TREE_ROOT);
+            let Some(BlockWrite::Place { parent, after }) = self.own_place_in(&then, node) else {
+                continue;
+            };
+            if let Some((_, _, left_at)) = purged.iter().find(|(id, ..)| *id == parent) {
+                found.push(UnseenWrites {
+                    block_id,
+                    left_at: *left_at,
+                    created: false,
+                    as_seeded: false,
+                    writes: vec![BlockWrite::Place { parent, after }],
+                });
+            }
+        }
+        Ok(found)
     }
 
     /// What `reader` tells of `node`, which this device created and the purge had
@@ -908,16 +956,15 @@ impl LoroEngine {
                 continue;
             };
             let moved_here = old.peer == self.doc.peer_id() && self.moved_here_at(*old).is_some();
-            let until = Some(if moved_here { old.counter } else { until });
             if let Some(copy) = copies.get_mut(&(at, moved_here)) {
                 copy.nodes.push((block_id.clone(), *old));
-                copy.until = copy.until.min(until);
             } else if let Some(saw) = self.what_the_move_saw(at) {
                 let copy = DroppedCopy {
                     nodes: vec![(block_id.clone(), *old)],
                     left_at: at,
                     saw,
-                    until,
+                    until: Some(until),
+                    carried: moved_here,
                 };
                 copies.insert((at, moved_here), copy);
             }
@@ -1445,9 +1492,9 @@ impl<'a> OwnWrites<'a> {
                     JsonOpContent::Map(
                         JsonMapOp::Insert { key, .. } | JsonMapOp::Delete { key },
                     ) => {
-                        if deleted && touched.key(&op.container, &key).is_none() {
-                            let first = (op.container.clone(), key.clone());
-                            touched.deleted_first.insert(first);
+                        if !deleted {
+                            let of = (op.container.clone(), key.clone());
+                            touched.inserts.entry(of).or_default().push(op.counter);
                         }
                         let keys = touched.keys.entry(op.container).or_default();
                         keys.insert(key, op.counter);
@@ -1581,7 +1628,7 @@ impl<'a> OwnWrites<'a> {
             }
         }
         if let Some((map, keys)) = self.touched_map(BLOCK_TAGS_ROOT, block_id, from)? {
-            writes.extend(self.tags(block_id, &map, keys)?);
+            writes.extend(self.tags((block_id, &map), keys, from)?);
         }
         if let Some((map, keys)) = self.touched_map(PAGE_ALIASES_ROOT, block_id, from)? {
             for key in keys {
@@ -1599,21 +1646,27 @@ impl<'a> OwnWrites<'a> {
     fn place(&self, tree: &LoroTree, node: TreeID, since: Counter) -> Option<BlockWrite> {
         let placed = self.touched.places.get(&node);
         placed.filter(|op| **op >= since)?;
-        self.engine.own_place_in(tree, node)
+        // A drag that would make a ring is given up: an earlier place stands,
+        // which is no later one than what is on record.
+        let since = if self.standing { *placed? } else { since };
+        let stands = tree.get_last_move_id(&node)?;
+        self.engine
+            .own_place_in(tree, node)
+            .filter(|_| stands.counter >= since)
     }
 
     /// What `keys` of `block_id`'s tag map hold now.
     fn tags(
         &mut self,
-        block_id: &str,
-        map: &LoroMap,
+        (block_id, map): (&str, &LoroMap),
         keys: BTreeSet<String>,
+        from: Counter,
     ) -> Result<Vec<BlockWrite>, AppError> {
         let (mut off, mut on) = (Vec::new(), Vec::new());
         for key in keys {
             if let Ok(id) = read_string(map, &key) {
                 on.push(BlockWrite::Tag { id, on: true });
-            } else if let Some(id) = self.tag_then(block_id, map, &key)? {
+            } else if let Some(id) = self.tag_then((block_id, map), &key, from)? {
                 off.push(BlockWrite::Tag { id, on: false });
             }
         }
@@ -1692,12 +1745,12 @@ impl<'a> OwnWrites<'a> {
     }
 
     /// The tag `key` of `map`, `block_id`'s, named before this device took it
-    /// off.
+    /// off, where it was there at the op `from`.
     fn tag_then(
         &mut self,
-        block_id: &str,
-        map: &LoroMap,
+        (block_id, map): (&str, &LoroMap),
         key: &str,
+        from: Counter,
     ) -> Result<Option<String>, AppError> {
         if !self.standing
             && self.then_doc.is_none()
@@ -1712,10 +1765,12 @@ impl<'a> OwnWrites<'a> {
         if let Some(tag) = had.and_then(|map| read_string(&map, key).ok()) {
             return Ok(Some(tag));
         }
-        // An earlier move than the one that saw `then` can have taken the map.
-        let had = (map.id(), key.to_owned());
-        let named = self.standing || self.touched.deleted_first.contains(&had);
-        let taken_off = self.touched.key(&map.id(), key).filter(|_| named);
+        // An earlier move than the one that saw `then` can have taken the map. One
+        // put on since is no news to anyone.
+        let put_on = self.touched.inserts.get(&(map.id(), key.to_owned()));
+        let brief = put_on.is_some_and(|ops| ops.iter().any(|op| *op >= from));
+        let taken_off = self.touched.key(&map.id(), key);
+        let taken_off = taken_off.filter(|_| self.standing || !brief);
         taken_off.map_or(Ok(None), |op| self.tag_before(op, block_id, key))
     }
 
@@ -2344,6 +2399,7 @@ mod tests {
             left_at: 5,
             saw,
             until: had.get(&b.doc.peer_id()).copied(),
+            carried: false,
         };
         assert_eq!(b.dropped_copies(&ids(&["OLD"]), &had), [dropped]);
         assert_eq!(unseen_since(&b, &["OLD"], &had), []);
