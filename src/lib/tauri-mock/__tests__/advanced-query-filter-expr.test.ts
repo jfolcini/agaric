@@ -307,6 +307,18 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     expect(runIds(leaf({ type: 'HasParentMatching', matcher: leaf(template) }))).toContain(PARENT)
   })
 
+  it('a journal template hides its tasks and keeps its notes', () => {
+    properties.set(PAGE, new Map([['journal-template', { value_text: 'true' }]]))
+    const found = runIds(leaf({ type: 'ChildOf', parent: PAGE }))
+    expect(found).toEqual([LINKER, DATED].toSorted())
+  })
+
+  it('asking for blocks with no template property leaves the templates out', () => {
+    properties.set(PAGE, new Map([['template', { value_text: 'true' }]]))
+    const none = { type: 'HasProperty', key: 'template', predicate: { type: 'NotExists' } }
+    expect(runIds(leaf(none))).toEqual([])
+  })
+
   it('a page saved as a view is in neither query command', () => {
     properties.set(PAGE, new Map([['saved_view', { value_text: '{}' }]]))
     const everything = { type: 'And', children: [] }
