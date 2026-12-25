@@ -130,7 +130,7 @@ jobs:
         run: bash scripts/pins.sh github-output
 
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
 
@@ -318,7 +318,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
 
