@@ -1,4 +1,4 @@
-# Session 5302 — links to a page that, and a property that names one
+# Session 5312 — links to a page that, and a property that names one
 
 Step 3 of #7858. Three more relations for the filter of step 2: `links-to:(…)`, `linked-from:(…)` and `prop:author:(…)`, so "books whose author is from Spain" is `block-type:content prop:author:(prop:country=Spain)`.
 
