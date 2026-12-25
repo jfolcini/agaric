@@ -254,7 +254,7 @@ The block keeps the text as typed, so it syncs, exports and shows in *Edit as Ma
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
 A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error.
-*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
+*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative date, `this-page`, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
 A table takes its columns from what the loaded rows hold, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.

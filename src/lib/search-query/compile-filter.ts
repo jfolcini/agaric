@@ -178,9 +178,11 @@ function propertyPredicate(
   pages: PageIds,
 ): PropertyPredicate | null {
   const { op, quoted } = token
+  if (op === '~=' || op === '^=') {
+    return { type: PROP_OPS[op], value: { type: 'Text', value: token.value } }
+  }
   const value = (!quoted && readToday(token.value)?.(iso(today))) || token.value
   const text: PropertyValue = { type: 'Text', value }
-  if (op === '~=' || op === '^=') return { type: PROP_OPS[op], value: text }
   if (op !== undefined) return { type: PROP_OPS[op], value: readOrdered(value) ?? text }
   if (quoted) return { type: 'Eq', value: text }
   if (value === '') return { type: 'Exists' }

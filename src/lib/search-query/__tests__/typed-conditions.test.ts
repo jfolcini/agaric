@@ -308,6 +308,8 @@ describe('today and this-page', () => {
       { type: 'Between', from: day('2026-01-15'), to: day('2026-02-01') },
     ],
     ['prop:rating="today"', { type: 'Eq', value: { type: 'Text', value: 'today' } }],
+    ['prop:rating~=today', { type: 'Contains', value: { type: 'Text', value: 'today' } }],
+    ['prop:rating^=today', { type: 'StartsWith', value: { type: 'Text', value: 'today' } }],
     ['prop:rating="this-page"', { type: 'Eq', value: { type: 'Text', value: 'this-page' } }],
   ])('%s', (text, predicate) => {
     expect(compiled(text)).toEqual(and(property(predicate)))

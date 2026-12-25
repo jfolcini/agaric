@@ -760,8 +760,13 @@ describe('QueryBuilderModal', () => {
       expect(screen.getByRole('button', { name: /update query/i })).toBeDisabled()
     })
 
-    it('does not open a text query it cannot hold, and cannot overwrite it', async () => {
-      render(<QueryBuilderModal {...defaultProps} initialExpression="state:TODO due:today" />)
+    it.each([
+      'state:TODO due:today',
+      'prop:finished=today',
+      'links-to:this-page',
+      'prop:client=this-page',
+    ])('does not open %s, which it cannot hold, and cannot overwrite it', async (text) => {
+      render(<QueryBuilderModal {...defaultProps} initialExpression={text} />)
 
       expect(await screen.findByText(/can only be edited as text/i)).toBeInTheDocument()
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument()

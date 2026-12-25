@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'react'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useToday } from '@/hooks/useToday'
 import { isValidation, unwrap } from '@/lib/app-error'
 import type { BlockRow, FilterExpr, PropertyFilter as WirePropertyFilter } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -340,6 +341,7 @@ interface QueryPage {
 export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryExecutionResult {
   const { expression, pageId = null } = options
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  const today = useToday()
 
   // A tick, an edit or a peer's write elsewhere changes what the query matches
   // while its block stays mounted. Both refresh axes invalidate this
@@ -368,7 +370,8 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     refetch,
   } = useInfiniteQuery(
     {
-      queryKey: ['queryExecution', currentSpaceId, expression, pageId],
+      // `today` in the text is another day after midnight.
+      queryKey: ['queryExecution', currentSpaceId, expression, pageId, today],
       // Resolve the execution path:
       //   1. A structured (`v2:`) payload runs through the rich engine.
       //   2. Search-syntax text is compiled and runs there too.

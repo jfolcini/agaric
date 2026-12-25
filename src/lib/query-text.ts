@@ -103,8 +103,8 @@ export interface QueryTextProblem {
  * What to run, or why not: the tokens the block cannot run, none when it holds
  * nothing to run at all. `fulltext` is the text outside every filter, empty for
  * none. `textOnly` marks what the builder's form has no control for (free text,
- * `under:`, a property's range, an `edited:` date, and `today`, `this-page` and
- * the like, which the form would save as what they mean now).
+ * `under:`, a property's range, an `edited:` date, and `today`
+ * and the like, which the form would save as the days they are now).
  */
 export type CompiledQueryText =
   | { ok: true; filter: FilterExpr; fulltext: string; textOnly: boolean }
@@ -138,14 +138,11 @@ function tokenProblem(token: FilterToken): string | null {
 function isTextOnly(token: FilterToken): boolean {
   if (token.kind === 'under') return true
   if (token.kind === 'prop' || token.kind === 'notProp') {
-    if (token.quoted) return false
+    if (token.quoted || token.op === '~=' || token.op === '^=') return false
     return (
-      readToday(token.value) !== null ||
-      pageNameOf(token) === '' ||
-      (token.op === undefined && readRange(token.value) !== null)
+      readToday(token.value) !== null || (token.op === undefined && readRange(token.value) !== null)
     )
   }
-  if (token.kind === 'linksTo' || token.kind === 'linkedFrom') return pageNameOf(token) === ''
   if (token.kind === 'edited') return token.value.type === 'Range'
   return (
     (token.kind === 'due' || token.kind === 'scheduled') &&
