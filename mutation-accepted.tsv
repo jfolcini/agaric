@@ -902,3 +902,5 @@ frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ObjectLiteral	5
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	13	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	30	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
+# #7855 query engine: the second count placeholder then names the first one's slot, and both are bound to the cursor's count; the statement selects the same groups.
+rust	agaric-store/src/query/engine.rs	replace + with * in fetch_group_buckets	let p_count2 = next_pos + 1;
