@@ -413,7 +413,7 @@ impl LoroEngine {
         let before_frontiers = self.doc.oplog_frontiers();
 
         let had = self.doc.oplog_vv();
-        let (cap, status) = self.import_payload_capturing_diff(payload);
+        let (mut cap, status) = self.import_payload_capturing_diff(payload);
         let (pending, failed) = match status {
             Ok(pending) => (pending, None),
             // A failed import keeps what it did import, a batch what its other
@@ -453,7 +453,11 @@ impl LoroEngine {
         // when we are falling back. A content / property / tag edit touches no
         // tree node, so `self.index` is already current and nothing was purged —
         // take the truly-O(changed) fast path and skip all of it.
-        if !cap.has_tree_diff && !cap.fallback && !migrated {
+        if !cap.has_tree_diff
+            && !cap.fallback
+            && !migrated
+            && !self.purges_fall_otherwise(&had, &cap.purges)
+        {
             // No tree diff ⇒ `affected_parents` is empty ⇒ `rank_only` is too.
             let (changed, rank_only) = self.resolve_changed_blocks(&cap);
             let tag_scope = TagScope::Subtrees(self.resolve_tag_scope(&cap));
@@ -465,17 +469,20 @@ impl LoroEngine {
                 tag_scope,
                 def_keys: sorted(cap.def_keys),
                 pending,
-                kept: Vec::new(),
+                kept: self.kept_for_local_text(&cap.purges),
                 failed,
             });
         }
 
-        // Structural / fallback path. The kept blocks and the merged twins are
-        // moved by ops this import's diff does not hold, so either takes the
-        // brute-force path below, as `migrated` does.
-        let (purged, kept, merged) = self.reindex_purged_and_kept()?;
+        let gone_before = self.gone.clone();
+        // Structural / fallback path. The merged twins are moved by ops this
+        // import's diff does not hold, so they take the brute-force path below,
+        // as `migrated` does.
+        let (purged, mut kept, merged) = self.reindex_and_purged(&had, &cap.cleared)?;
+        self.note_purges(&gone_before, &mut cap);
+        kept.extend(self.kept_for_local_text(&cap.purges));
 
-        if cap.fallback || migrated || merged || !kept.is_empty() {
+        if cap.fallback || migrated || merged {
             // Brute-force: reproject the whole live tree + globally rebuild the
             // inherited-tag cache. No
             // rank-only hint here — the fallback exists precisely because we
@@ -508,37 +515,42 @@ impl LoroEngine {
             tag_scope,
             def_keys: sorted(cap.def_keys),
             pending,
-            kept: Vec::new(),
+            kept,
             failed,
         })
     }
 
     /// Rebuilds the index after a structural import. Returns the blocks the
-    /// import purged (ids live before it and gone after the rebuild), the Trash
-    /// pages of the local blocks kept from that purge, and whether it merged any
-    /// twin.
-    fn reindex_purged_and_kept(
+    /// import purged (ids live before it and gone after the rebuild), what it
+    /// would have removed and this device had written on, and whether anything
+    /// was moved here for its sake.
+    fn reindex_and_purged(
         &mut self,
-    ) -> Result<
-        (
-            Vec<agaric_core::ulid::BlockId>,
-            Vec<super::KeptLocalText>,
-            bool,
-        ),
-        AppError,
-    > {
+        had: &VersionVector,
+        cleared: &std::collections::HashSet<String>,
+    ) -> Result<ReindexedAfterImport, AppError> {
         let before = self.index.clone();
-        let merged = self.merge_twins()?;
-        let kept = self.keep_unseen_local_blocks(&before)?;
-        if !kept.is_empty() {
-            self.rebuild_index();
+        let mut moved = self.merge_twins()?;
+        let mut kept = Vec::new();
+        if let Some(back) = self.take_out_of_removals(&before, had, cleared)? {
+            moved = true;
+            kept = back;
+            // What comes back can be, or have below it, a copy of a page that
+            // has another one.
+            self.merge_twins()?;
         }
+        let kept = self
+            .index
+            .iter()
+            .filter(|(_, node)| kept.contains(node))
+            .filter_map(|(id, node)| self.kept_text(*node, id))
+            .collect();
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))
             .map(|s| agaric_core::ulid::BlockId::from_trusted(s))
             .collect();
-        Ok((purged, kept, merged))
+        Ok((purged, kept, moved))
     }
 
     /// Imports `payload` and returns the two things the caller needs from it:
@@ -633,7 +645,7 @@ impl LoroEngine {
     fn enumerate_live_preorder(&self) -> Vec<agaric_core::ulid::BlockId> {
         let tree = self.tree();
         let mut out: Vec<agaric_core::ulid::BlockId> = Vec::with_capacity(self.index.len());
-        let mut stack: Vec<TreeID> = tree.roots();
+        let mut stack = self.children_of(TreeParentId::Root).unwrap_or_default();
         stack.reverse();
         while let Some(node) = stack.pop() {
             if let Ok(meta) = tree.get_meta(node)
@@ -641,7 +653,7 @@ impl LoroEngine {
             {
                 out.push(agaric_core::ulid::BlockId::from_trusted(&bid));
             }
-            if let Some(mut children) = tree.children(TreeParentId::Node(node)) {
+            if let Some(mut children) = self.children_of(TreeParentId::Node(node)) {
                 children.reverse();
                 stack.extend(children);
             }
@@ -927,6 +939,13 @@ impl LoroEngine {
     }
 }
 
+/// See [`LoroEngine::reindex_and_purged`].
+type ReindexedAfterImport = (
+    Vec<agaric_core::ulid::BlockId>,
+    Vec<super::KeptLocalText>,
+    bool,
+);
+
 /// What to feed the shared import driver: one blob, or a batch that
 /// must be imported as a single diff-producing unit.
 ///
@@ -987,8 +1006,8 @@ pub struct ImportDelta {
     /// not read `Ok` as "the whole payload committed" and delete the durable
     /// record that was its only copy.
     pub pending: Vec<(PeerID, Counter, Counter)>,
-    /// The Trash pages this import created for blocks its purge would
-    /// have taken (`keep.rs`). Their blocks are in `changed`, not in `purged`.
+    /// The purged blocks that stay in the Trash for what this device wrote on
+    /// them. They are in `changed`, not in `purged`.
     pub kept: Vec<super::KeptLocalText>,
     /// The import failed after part of it landed, and the rest of the delta
     /// describes that part. The caller projects it and reports this error.
@@ -1027,22 +1046,22 @@ pub enum TagScope {
 /// Owned, post-import-resolvable summary of a Loro import diff, accumulated by
 /// [`classify_import_diff`] inside the `subscribe_root` callback.
 #[derive(Default)]
-struct DiffCapture {
+pub(super) struct DiffCapture {
     /// Any diff whose shape the resolver does not recognise sets this, forcing
     /// the brute-force fallback.
     fallback: bool,
     /// Tree nodes whose meta-map / content changed (from `Index::Node` in the
     /// diff path) — resolved to block_ids after import.
-    node_ids: std::collections::HashSet<TreeID>,
+    pub(super) node_ids: std::collections::HashSet<TreeID>,
     /// Block ids touched via the `block_properties` / `block_tags` / `page_aliases` roots.
-    block_id_keys: std::collections::HashSet<String>,
+    pub(super) block_id_keys: std::collections::HashSet<String>,
     /// Subset of `block_id_keys` whose `block_tags` changed (drives tag scope).
     tag_changed: std::collections::HashSet<String>,
     /// Keys the `property_definitions` root's diff touched.
     def_keys: std::collections::HashSet<String>,
     /// Created, moved and restored nodes (drive tag-inheritance subtree
     /// roots).
-    struct_roots: std::collections::HashSet<TreeID>,
+    pub(super) struct_roots: std::collections::HashSet<TreeID>,
     /// Parents whose child sibling-group ranks shifted (create/move/delete),
     /// each mapped to the LOWEST child index this import touched in that
     /// parent.
@@ -1071,6 +1090,10 @@ struct DiffCapture {
     /// no tree nodes), so the O(N_live) `rebuild_index` + purged-delta clones can
     /// be skipped entirely.
     has_tree_diff: bool,
+    /// The blocks a per-block root holds nothing for any more.
+    cleared: std::collections::HashSet<String>,
+    /// The blocks whose purges changed.
+    pub(super) purges: std::collections::HashSet<String>,
 }
 
 /// Classify a single [`loro::event::ContainerDiff`] from an import into
@@ -1088,6 +1111,7 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         cap.fallback = true;
         return;
     };
+    note_cleared(cd, name, cap);
     match filed::root_base(name) {
         // Engine metadata (format-version stamp, sibling-order marker) is not a
         // block — ignore.
@@ -1155,9 +1179,18 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
                 cap.block_id_keys.insert(id);
             }
         }
+        purged::PURGED_ROOT => classify_purges(cd, cap),
         // LEGACY_BLOCKS_ROOT (rejected upstream) or any unknown root.
         _ => cap.fallback = true,
     }
+}
+
+/// A key of the purge marks starts with the block.
+fn classify_purges(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) {
+    let mut keys = std::collections::HashSet::new();
+    collect_block_id_keys(cd, &mut keys, &mut cap.fallback);
+    let blocks = keys.iter().filter_map(|key| key.split_once('/'));
+    cap.purges.extend(blocks.map(|(block, _)| block.to_owned()));
 }
 
 fn clears_deleted_at(diff: &loro::event::Diff<'_>) -> bool {
@@ -1181,11 +1214,22 @@ fn sorted(keys: std::collections::HashSet<String>) -> Vec<String> {
 /// LOWEST index seen for that parent. See
 /// [`DiffCapture::affected_parents`] for why the minimum is the correct — and
 /// safe — summary of a whole ordered diff sequence.
-fn note_sibling_shift(cap: &mut DiffCapture, parent: TreeParentId, index: usize) {
+pub(super) fn note_sibling_shift(cap: &mut DiffCapture, parent: TreeParentId, index: usize) {
     cap.affected_parents
         .entry(parent)
         .and_modify(|lowest| *lowest = (*lowest).min(index))
         .or_insert(index);
+}
+
+/// Note the blocks whose slot in the per-block root `name` went.
+fn note_cleared(cd: &loro::event::ContainerDiff, name: &str, cap: &mut DiffCapture) {
+    if let loro::event::Diff::Map(slots) = &cd.diff
+        && cd.path.len() == 1
+        && PER_BLOCK_ROOTS.contains(&filed::root_base(name))
+    {
+        let gone = slots.updated.iter().filter(|(_, slot)| slot.is_none());
+        cap.cleared.extend(gone.map(|(id, _)| id.to_string()));
+    }
 }
 
 /// Extract the block_id(s) a per-block root's diff touches: the

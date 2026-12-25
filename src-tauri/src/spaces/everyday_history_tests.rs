@@ -465,7 +465,11 @@ impl World {
                 if *killed {
                     pull_and_die(&mut self.devs, *to, *from).await;
                 } else {
+                    let held = self.devs[*to]
+                        .registry()
+                        .loro_vv(&agaric_engine::loro::doc_key::DocKey::vault());
                     self.devs[*to].pull_news(&self.devs[*from]).await.unwrap();
+                    self.devs[*to].tell(&self.devs[*from], held).await;
                 }
                 let news = self.seen[*from].clone();
                 self.seen[*to].extend(news);
@@ -967,6 +971,10 @@ pub(super) async fn restart(dev: &mut Device, save: bool) {
         delta::boots_from_saved_rows, peer_epoch::load_peer_epoch, snapshot,
     };
     if save {
+        // The daily job, which carries out the purges every device has.
+        crate::maintenance::op_log_compact(&dev.pool, &dev.mat)
+            .await
+            .unwrap();
         snapshot::save_all_engines(&dev.pool, &dev.mat.loro_state().registry).await;
     }
     dev.mat.shutdown();
@@ -1057,6 +1065,13 @@ async fn start(devices: usize) -> Start {
     }
     for d in &devs[1..] {
         super::two_device_move_tests::met(a, d).await;
+    }
+    for one in &devs {
+        for other in devs.iter().filter(|other| other.id != one.id) {
+            agaric_store::peer_refs::upsert_peer_ref(&one.pool, other.id)
+                .await
+                .unwrap();
+        }
     }
     let dir = tempfile::TempDir::new().unwrap();
     for d in &mut devs {

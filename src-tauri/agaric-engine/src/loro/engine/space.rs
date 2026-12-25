@@ -71,7 +71,7 @@ impl LoroEngine {
         if let Some(placed) = self.own_placement(node) {
             return Some(placed.space);
         }
-        let own = self.node_string(node, FIELD_BLOCK_ID)?;
+        let own = read_string(&self.tree().get_meta(node).ok()?, FIELD_BLOCK_ID).ok()?;
         let is_space = self.read_property_typed(&own, "is_space").ok()??;
         (is_space == PropertyValue::Str("true".to_owned())).then_some(own)
     }

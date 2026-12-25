@@ -207,11 +207,17 @@ pub async fn wal_checkpoint_truncate(write_pool: &SqlitePool) -> Result<(), AppE
 }
 
 /// Issue #157 sub-item C — periodic op-log compaction, 24 h cadence,
-/// idle predicate.
+/// idle predicate. What was deleted for good and every paired device has goes
+/// first.
 pub async fn op_log_compact(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
 ) -> Result<(), AppError> {
+    agaric_sync::sync_protocol::settle_purges::settle_purges(
+        write_pool,
+        &materializer.loro_state().registry,
+    )
+    .await?;
     let result =
         crate::commands::compaction::save_engines_then_compact(write_pool, materializer, 90)
             .await?;

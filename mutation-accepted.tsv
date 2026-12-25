@@ -919,3 +919,18 @@ rust	src/db/recovery/engine.rs	replace || with && in reproject_blocks_from_engin
 # #7901 recovery/engine: the count of blocks goes only into a log line
 rust	src/db/recovery/engine.rs	replace + with * in reproject_engine	let total = own.len() + rest.len();
 rust	src/db/recovery/engine.rs	replace - with + in reproject_blocks_from_engine	let blocks_reprojected = blocks - skipped_blocks;
+# #7901 purged: `true` sends an import down the path that works the index out anew, which comes to the same; the shortcut only saves its cost
+rust	agaric-engine/src/loro/engine/purged.rs	replace LoroEngine::purges_fall_otherwise -> bool with true	if purges.is_empty() && !self.wrote_on_what_is_gone(had) {
+rust	agaric-engine/src/loro/engine/purged.rs	replace LoroEngine::wrote_on_what_is_gone -> bool with true	if self.gone.is_empty() {
+# #7901 removals: the node a text is brought over to came with the same import, whose diff names it, so the block is reported either way
+rust	agaric-engine/src/loro/engine/removals.rs	replace |= with &= in LoroEngine::carry_own	changed |= self.carry_text(*old, id, &removal.seen, &seen, own)?;
+# #7901 apply: what takes the block back takes back all above it, so the two are never both true
+rust	agaric-engine/src/loro/engine/apply.rs	replace | with ^ in LoroEngine::create_block_impl	let was_gone = block_was_gone | parent_id.is_some_and(|parent| self.take_back(parent));
+# #7901 filed: the parts of the id share no bit, and the id of the device that is now has the mark's bit clear
+rust	agaric-engine/src/loro/engine/filed.rs	replace | with ^ in converted_peer	CONVERTED | u64::from(space_tag(space)) << WRITER_BITS | writer
+rust	agaric-engine/src/loro/engine/filed.rs	replace | with ^ in own_before	spaces.flat_map(|space| [peer, peer | CONVERTED].map(|peer| converted_peer(peer, space)));
+# #7901 tree: the rank ends in the node's own id, so no two are equal
+rust	agaric-engine/src/loro/engine/tree.rs	replace < with <= in LoroEngine::rebuild_index	let (kept, twin) = if rank(node) < rank(*indexed) {
+# #7901 join: how large a piece is changes the memory it takes, not what comes out
+rust	agaric-engine/src/loro/engine/join.rs	replace < with <= in LoroEngine::join_space	while ops < OPS_AT_ONCE
+rust	agaric-engine/src/loro/engine/join.rs	replace += with *= in LoroEngine::join_space	ops += change.ops.len();

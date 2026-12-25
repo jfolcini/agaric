@@ -972,14 +972,15 @@ mod tests {
     }
 
     /// The same failed batch, where the blob that did import purges a page this
-    /// device holds. The purge reaches SQL, and a block written here that the
-    /// purging device never received is kept in the Trash, as when the
-    /// purge arrives alone.
+    /// device holds, and one with a block written here that the purging device
+    /// never received. The first goes from SQL and the second to the Trash, as
+    /// when the purge arrives alone.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_that_fails_after_importing_a_purge_purges_and_keeps() {
         let (pool, _dir) = test_pool().await;
         let space = DocKey::vault();
         let (page, old, new) = (block_id_for(1), block_id_for(2), block_id_for(3));
+        let (other, below) = (block_id_for(4), block_id_for(5));
         let registry = LoroEngineRegistry::new();
         let mat = Materializer::new(pool.clone());
 
@@ -988,6 +989,10 @@ mod tests {
             .expect("create page");
         peer.apply_create_block(&old, "content", "both have this", Some(&page), 0)
             .expect("create block");
+        peer.apply_create_block(&other, "page", "Other", None, 1)
+            .expect("create the other page");
+        peer.apply_create_block(&below, "content", "on it", Some(&other), 0)
+            .expect("create its block");
         seed_inbox(
             &pool,
             space.as_str(),
@@ -1017,7 +1022,10 @@ mod tests {
         .expect("seed the local block's row");
 
         let before_purge = peer.version_vector();
-        peer.apply_purge_block(&page).expect("purge");
+        for id in [&page, &other] {
+            peer.apply_delete_block(id, "100").expect("delete");
+            peer.apply_purge_block(id).expect("purge");
+        }
         let purge = peer.export_update_since(&before_purge).expect("export");
         // A second delivery of the purge with a byte of the header's checksum
         // flipped. Its metadata still decodes, and declares a frontier the
@@ -1038,43 +1046,21 @@ mod tests {
             .expect("survivors");
         assert_eq!(survivors, [poison], "only the poison slot is left");
 
-        let purged_rows: Vec<String> =
-            sqlx::query_scalar("SELECT id FROM blocks WHERE id IN (?, ?) ORDER BY id")
-                .bind(&page)
-                .bind(&old)
-                .fetch_all(&pool)
-                .await
-                .expect("purged rows");
+        let rows: Vec<(String, bool)> = sqlx::query_as(
+            "SELECT id, deleted_at IS NOT NULL FROM blocks WHERE id IN (?, ?, ?, ?, ?) ORDER BY id",
+        )
+        .bind(&page)
+        .bind(&old)
+        .bind(&new)
+        .bind(&other)
+        .bind(&below)
+        .fetch_all(&pool)
+        .await
+        .expect("rows");
         assert_eq!(
-            purged_rows,
-            Vec::<String>::new(),
-            "what the peer purged has no row"
-        );
-
-        let (kept_page, in_trash) = {
-            let mut guard = registry.for_doc(&space, "device-B").expect("engine");
-            let engine = guard.engine_mut();
-            let kept_page = engine
-                .read_parent(&new)
-                .expect("the local block is still in the engine")
-                .expect("under a page");
-            let in_trash = engine
-                .read_deleted_at(&kept_page)
-                .expect("read deleted_at")
-                .is_some();
-            (kept_page, in_trash)
-        };
-        assert!(in_trash, "that page is in the Trash");
-        let row: (Option<String>, String) =
-            sqlx::query_as("SELECT parent_id, content FROM blocks WHERE id = ?")
-                .bind(&new)
-                .fetch_one(&pool)
-                .await
-                .expect("the local block's row");
-        assert_eq!(
-            row,
-            (Some(kept_page), "written on B".to_owned()),
-            "and its row sits under that page"
+            rows,
+            [(page, true), (old, true), (new, true)],
+            "the page written on is in the Trash, the other one has no row"
         );
     }
 

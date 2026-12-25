@@ -74,7 +74,7 @@ impl LoroEngine {
     ) -> Result<(), AppError> {
         let ctx = || format!("loro: add_attachment {attachment_id} on block {block_id}");
         let entry = self
-            .root_of(BLOCK_ATTACHMENTS_ROOT, block_id)
+            .root_to_write(BLOCK_ATTACHMENTS_ROOT, block_id)
             .ensure_mergeable_map(block_id)
             .and_then(|block| block.ensure_mergeable_map(attachment_id))
             .map_err(|e| AppError::validation(format!("{}: {e}", ctx())))?;
@@ -112,7 +112,7 @@ impl LoroEngine {
         deleted_at: i64,
     ) -> Result<(), AppError> {
         let entry = self
-            .root_of(BLOCK_ATTACHMENTS_ROOT, block_id)
+            .root_to_write(BLOCK_ATTACHMENTS_ROOT, block_id)
             .ensure_mergeable_map(block_id)
             .and_then(|block| block.ensure_mergeable_map(attachment_id))
             .and_then(|entry| {

@@ -2352,9 +2352,8 @@ async fn title_of(pool: &SqlitePool, page: &BlockId) -> String {
 }
 
 /// A deletes the page and empties its Trash while B, out of contact,
-/// writes a block under that page. After B pulls, the page is gone on B and
-/// the block B wrote is in B's Trash under a page of the same title, from
-/// which *Restore* brings it back.
+/// writes a block under that page. After B pulls, the page is in B's Trash
+/// with all that was on it, from which *Restore* brings it back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561() {
     let fx = move_fixture().await;
@@ -2381,15 +2380,11 @@ async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561(
         reloaded.contains_block(written.as_str()),
         "the import saved the kept block before anything could export it"
     );
-    assert_eq!(
-        trash_row(&fx.pool_b, fx.page.as_str()).await,
-        None,
-        "the purged page is gone on B"
-    );
     let trash = trash_of_old_space(&fx, &fx.pool_b).await;
     let [(kept_page, kind, kept_title)] = trash.as_slice() else {
         panic!("B's Trash holds exactly the kept page, got {trash:?}");
     };
+    assert_eq!(kept_page, fx.page.as_str(), "the page as itself");
     assert_eq!((kind.as_str(), kept_title), ("page", &title));
     let (parent, space, deleted_at) = trash_row(&fx.pool_b, written.as_str())
         .await
@@ -2430,8 +2425,9 @@ async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561(
 }
 
 /// The kept page reaches A as ordinary changes. A's Trash shows it,
-/// both devices hold the same rows and docs, and further rounds in either
-/// direction keep nothing more. A purging it then purges it on B for good.
+/// further rounds in either direction keep nothing more, and once it is
+/// restored both devices hold the same rows and docs, the links to it
+/// included. A purging it then purges it on B for good.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_kept_block_converges_on_both_devices_and_a_later_purge_is_final_6561() {
     let fx = move_fixture().await;
@@ -2461,14 +2457,23 @@ async fn a_kept_block_converges_on_both_devices_and_a_later_purge_is_final_6561(
         );
         assert_eq!(fx.push().await, Vec::<String>::new());
         assert_eq!(trash_of_old_space(&fx, &fx.pool_b).await, trash_b);
-        fx.assert_b_matches_a(round).await;
     }
 
-    let kept_page = BlockId::from_trusted(&trash_b[0].0);
-    crate::commands::purge_block_inner(&fx.pool_a, "device-A", &fx.mat_a, kept_page)
-        .await
-        .unwrap();
+    let (.., deleted_at) = trash_row(&fx.pool_a, fx.page.as_str()).await.unwrap();
+    crate::commands::restore_block_inner(
+        &fx.pool_a,
+        "device-A",
+        &fx.mat_a,
+        fx.page.clone(),
+        deleted_at.expect("in the Trash"),
+    )
+    .await
+    .unwrap();
     fx.mat_a.flush_background().await.unwrap();
+    fx.pull().await;
+    fx.assert_b_matches_a("restored").await;
+
+    fx.purge_on_a(&fx.page).await;
     assert_eq!(
         fx.pull().await,
         Vec::<String>::new(),
@@ -3696,7 +3701,7 @@ async fn a_synced_edit_of_a_block_ref_target_re_strips_the_ref_6277() {
     }
 
     // A purged target has no first line, so the note loses it: on A
-    // through the purge command, on B through the pull.
+    // through the purge command, on B through the import.
     crate::commands::purge_block_inner(&fx.pool_a, "device-A", &fx.mat_a, target)
         .await
         .unwrap();

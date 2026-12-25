@@ -106,14 +106,22 @@ impl LoroEngine {
             .get_map(filed_root(base, self.filed_under(block_id)))
     }
 
+    /// [`Self::root_of`] for a write on the block, which brings back one that is
+    /// gone ([`Self::take_back`]).
+    pub(super) fn root_to_write(&mut self, base: &str, block_id: &str) -> LoroMap {
+        self.take_back(block_id);
+        self.root_of(base, block_id)
+    }
+
     fn filed_under(&self, block_id: &str) -> Option<u32> {
-        let node = self.node_for(block_id).filter(|_| !self.one_space)?;
+        let node = self.node_in_tree(block_id).filter(|_| !self.one_space)?;
         converted_from(node.peer)
     }
 
     /// Call `f` for each block's slot under `base`, whichever root holds it.
     /// What a block has under another root than its own is a leftover of a
-    /// space it has left, and is passed over.
+    /// space it has left, and is passed over. A block that is gone is not, so
+    /// the callers ask the index.
     pub(super) fn for_each_slot(
         &self,
         base: &str,

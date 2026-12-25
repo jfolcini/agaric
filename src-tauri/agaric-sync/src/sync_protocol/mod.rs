@@ -26,6 +26,7 @@ pub mod audit_ingest_metrics;
 
 mod operations;
 mod session_state_machine;
+pub mod settle_purges;
 pub mod types;
 
 // Property tests for the crate's pure decision functions (the two

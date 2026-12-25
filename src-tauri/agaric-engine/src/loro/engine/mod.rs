@@ -545,6 +545,11 @@ pub struct LoroEngine {
     one_space: bool,
     /// [`Self::find_converted_spaces`]
     converted_spaces: HashMap<u32, String>,
+    /// The top node of each subtree that is deleted for good and still in the
+    /// tree ([`purged`]). Neither it nor what is below it is in `index`.
+    gone: std::collections::HashSet<TreeID>,
+    /// The ids of those blocks and of all below them.
+    gone_ids: HashMap<String, TreeID>,
 }
 
 impl LoroEngine {
@@ -561,6 +566,8 @@ impl LoroEngine {
             pending_parent: HashMap::new(),
             one_space: false,
             converted_spaces: HashMap::new(),
+            gone: std::collections::HashSet::new(),
+            gone_ids: HashMap::new(),
         }
     }
 
@@ -602,6 +609,8 @@ impl LoroEngine {
             pending_parent: HashMap::new(),
             one_space: false,
             converted_spaces: HashMap::new(),
+            gone: std::collections::HashSet::new(),
+            gone_ids: HashMap::new(),
         })
     }
 
@@ -656,9 +665,10 @@ mod reads;
 mod space;
 pub use space::Placed;
 
-/// What a remote purge must not take.
-mod keep;
-pub use keep::KeptLocalText;
+mod purged;
+
+mod removals;
+pub use purged::KeptLocalText;
 
 /// The seeded spaces' blocks, imported from one fixed change on every device.
 mod seeded;
@@ -2869,7 +2879,7 @@ mod op_coverage_tests {
         tagger
             .import(&purger.export_snapshot().expect("export"))
             .expect("the tagger sees both blocks");
-        purger.apply_purge_block(BLOCK_A).expect("purge A");
+        purger.remove_block(BLOCK_A);
         tagger.apply_add_tag(BLOCK_A, TAG_X).expect("tag A");
         purger
             .import(&tagger.export_snapshot().expect("export"))

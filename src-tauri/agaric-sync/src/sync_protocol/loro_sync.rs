@@ -161,8 +161,8 @@ pub enum ApplyOutcome {
         /// cross-doc ordering) — the frontend falls back to a full reload
         /// when the set is empty.
         changed_page_ids: Vec<String>,
-        /// The Trash pages this import created for blocks its purge
-        /// would have taken.
+        /// The blocks another device deleted for good that stay in the Trash
+        /// for what this device wrote on them.
         kept: Vec<agaric_engine::loro::engine::KeptLocalText>,
         /// How many of the space's property definitions the import changed.
         /// No block id names one, so a count is all there is to hand on.
@@ -548,8 +548,8 @@ fn is_noop_diff(
         && matches!(tag_scope, agaric_engine::loro::engine::TagScope::Subtrees(roots) if roots.is_empty())
 }
 
-/// The notice for the Trash pages an import or a sweep made to hold what this
-/// device wrote on a page another device purged, `None` when there is none.
+/// The notice for the blocks another device deleted for good that an import left
+/// in the Trash for what this device wrote on them, `None` when there is none.
 pub fn local_text_kept_report(
     kept: &[agaric_engine::loro::engine::KeptLocalText],
 ) -> Option<crate::sync_events::SyncEvent> {
@@ -2024,7 +2024,7 @@ type ImportedWithDelta = (
 /// here, under the engine lock, and not taken from the inbound bytes: an
 /// import can append ops of this device's own (the one-time sibling-order
 /// migration), and can leave part of a blob pending.
-fn import_payload_into_engine(
+pub(super) fn import_payload_into_engine(
     registry: &LoroEngineRegistry,
     device_id: &str,
     doc_key: &DocKey,
@@ -2032,6 +2032,7 @@ fn import_payload_into_engine(
 ) -> Result<ImportedWithDelta, AppError> {
     cpu_block_in_place(|| {
         registry.with_engine(doc_key, device_id, |engine| {
+            let own = engine.own_op_count();
             let (imported, delta) = engine.capturing_delta(|engine| match payload {
                 agaric_engine::loro::engine::ImportPayload::Single(bytes) => {
                     engine.import_with_changed_purged_tagscope(bytes)
@@ -2046,8 +2047,8 @@ fn import_payload_into_engine(
                     engine.import_batch_with_changed_purged_tagscope(blobs)
                 }
             })?;
-            let kept = imported.as_ref().is_ok_and(|d| !d.kept.is_empty());
-            Ok((imported, delta, kept.then(|| registry.hold_exports())))
+            let wrote = engine.own_op_count() != own;
+            Ok((imported, delta, wrote.then(|| registry.hold_exports())))
         })
     })?
 }
@@ -2218,8 +2219,8 @@ pub(crate) struct Projected {
 struct Unsaved {
     delta: Option<Vec<u8>>,
     purged: Vec<agaric_core::ulid::BlockId>,
-    /// Held while the import's own ops (a block kept from a purge) are in no
-    /// saved row: a peer must not have them before this device is sure to.
+    /// Held while the import's own ops (what it took out of a removal) are in
+    /// no saved row: a peer must not have them before this device is sure to.
     _exports: Option<agaric_engine::loro::registry::ExportHold>,
 }
 
@@ -2362,7 +2363,12 @@ async fn import_and_project_saving(
             clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
             tx.commit().await?;
             *unsaved = Unsaved::default();
-            return failed.map_or(Ok(Projected::default()), Err);
+            // A purge that changed no row still kept what this device wrote.
+            let projected = Projected {
+                kept,
+                ..Projected::default()
+            };
+            return failed.map_or(Ok(projected), Err);
         }
         healing_fallback_delta(registry, device_id, doc_key)?
     } else {

@@ -151,7 +151,7 @@ impl LoroEngine {
             let parent = tree.parent(node).unwrap_or(TreeParentId::Root);
             let ranks = rank_by_parent.entry(parent).or_insert_with(|| {
                 let mut m = HashMap::new();
-                if let Some(children) = tree.children(parent) {
+                if let Some(children) = self.children_of(parent) {
                     for (idx, child) in children.iter().enumerate() {
                         // 1-based rank, saturating exactly as `child_rank_position`.
                         let rank = i64::try_from(idx).unwrap_or(i64::MAX).saturating_add(1);
@@ -448,7 +448,10 @@ impl LoroEngine {
         let tree = self.tree();
         let mut out = Vec::new();
         while let Some((node, at)) = nodes.pop() {
-            for child in tree.children(TreeParentId::Node(node)).unwrap_or_default() {
+            for child in self
+                .children_of(TreeParentId::Node(node))
+                .unwrap_or_default()
+            {
                 let own = self.delete_mark(child)?;
                 nodes.push((child, own.or_else(|| at.clone())));
             }
@@ -476,7 +479,7 @@ impl LoroEngine {
             return Ok(Vec::new());
         }
         let tree = self.tree();
-        let Some(children) = tree.children(TreeParentId::Node(parent_node)) else {
+        let Some(children) = self.children_of(TreeParentId::Node(parent_node)) else {
             return Ok(Vec::new());
         };
         let mut out = Vec::with_capacity(children.len());
@@ -499,7 +502,7 @@ impl LoroEngine {
     /// The blocks that are in the doc and not in the Trash.
     pub fn live_block_ids(&self) -> Result<Vec<String>, AppError> {
         let mut roots = Vec::new();
-        for root in self.tree().roots() {
+        for root in self.children_of(TreeParentId::Root).unwrap_or_default() {
             roots.push((root, self.delete_mark(root)?));
         }
         let mut blocks = self.deleted_at_from(roots)?;
