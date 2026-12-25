@@ -72,7 +72,6 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   On Android the toast links the releases page when the phone is the one to update.
 - **Per-peer progress** in the device's row during a sync this device started: messages sent and received, then attachment files and bytes with a progress bar.
 - **Undo survives a sync**: `Ctrl+Z` still takes back your own last change.
-  What another device typed elsewhere in the same block meanwhile stays, on a redo too; where it wrote over your change, the undo brings back the text from before both.
 - **Background sync is quiet**.
   Changes from another device land in the open page with no toast.
   A press on Sync is answered: *Sync complete* once every device synced, or why it failed.
