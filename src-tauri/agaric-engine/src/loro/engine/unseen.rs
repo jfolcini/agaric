@@ -6,6 +6,7 @@
 //! ([`LoroEngine::mark_left_at`]). The node stays readable, and the purge's
 //! own version vector tells which of this device's ops it had not seen.
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 
@@ -473,7 +474,8 @@ impl LoroEngine {
         had: &VersionVector,
     ) -> Result<Vec<UnseenWrites>, AppError> {
         let own = self.doc.peer_id();
-        let mut by_cut: BTreeMap<ID, Vec<(String, TreeID, bool)>> = BTreeMap::new();
+        let mut by_cut: BTreeMap<(ID, ID), Vec<(String, TreeID, bool)>> = BTreeMap::new();
+        let mut at_cut = BTreeMap::new();
         for (block_id, purges) in self.purges(block_ids) {
             let Some(last) = purges.last() else { continue };
             let gone = self.left_at(last.top).is_none();
@@ -490,15 +492,17 @@ impl LoroEngine {
                     purge.op
                 };
                 let purged = (block_id.clone(), purge.node, left);
-                by_cut.entry(cut).or_default().push(purged);
+                let took = self.took_it_before(cut, purge.node, &mut at_cut)?;
+                let cuts = (cut, took.unwrap_or(cut));
+                by_cut.entry(cuts).or_default().push(purged);
             }
         }
         let mut unseen = Vec::new();
-        for (cut, purged) in by_cut {
+        for ((cut, took), purged) in by_cut {
             // The import itself writes, to merge twins.
             let until = self.own_ops_before(cut);
             let until = until.min(had.get(&own).copied().unwrap_or(0));
-            let seen = self.own_ops_seen_by(cut);
+            let seen = self.own_ops_seen_by(took);
             if seen >= until {
                 continue;
             }
@@ -580,7 +584,7 @@ impl LoroEngine {
         let mut at_purge: BTreeMap<ID, LoroDoc> = BTreeMap::new();
         let purges = self.purges(block_ids);
         for purge in purges.values().filter_map(|purges| purges.last()) {
-            if let std::collections::btree_map::Entry::Vacant(entry) = at_purge.entry(purge.op) {
+            if let Entry::Vacant(entry) = at_purge.entry(purge.op) {
                 entry.insert(fork_at(&self.doc, &Frontiers::from_id(purge.op))?);
             }
             let theirs = at_purge[&purge.op].get_tree(super::BLOCKS_TREE_ROOT);
@@ -1192,6 +1196,38 @@ impl LoroEngine {
         purges
     }
 
+    /// The delete that had taken `node` when the device made the later one at
+    /// `cut`: a drag it had not seen put the block under what that one took. It
+    /// had seen what was written on the block since, but on none of its pages.
+    fn took_it_before(
+        &self,
+        cut: ID,
+        node: TreeID,
+        at_cut: &mut BTreeMap<ID, LoroDoc>,
+    ) -> Result<Option<ID>, AppError> {
+        let tree = self.tree();
+        let Some(had) = self.doc.frontiers_to_vv(&Frontiers::from_id(cut)) else {
+            return Ok(None);
+        };
+        let unseen = |node| {
+            tree.get_last_move_id(&node)
+                .is_some_and(|op| !had.includes_id(op))
+        };
+        if !chain_in(&tree, node).any(unseen) {
+            return Ok(None);
+        }
+        let then = match at_cut.entry(cut) {
+            Entry::Occupied(then) => then.into_mut(),
+            Entry::Vacant(then) => then.insert(fork_at(&self.doc, &Frontiers::from_id(cut))?),
+        };
+        let then = then.get_tree(super::BLOCKS_TREE_ROOT);
+        if !matches!(then.is_node_deleted(&node), Ok(true)) {
+            return Ok(None);
+        }
+        let top = chain_in(&then, node).last().unwrap_or(node);
+        Ok(then.get_last_move_id(&top))
+    }
+
     pub(super) fn was_merged(&self, node: TreeID) -> bool {
         let meta = self.tree().get_meta(node);
         meta.is_ok_and(|meta| meta.get(FIELD_MERGED).is_some())
@@ -1675,7 +1711,10 @@ mod tests {
     }
 
     fn unseen(engine: &LoroEngine, ids: &[&str]) -> Vec<UnseenWrites> {
-        unseen_since(engine, ids, &VersionVector::default())
+        // Its own ops alone: every purge of another device came since.
+        let mut had = VersionVector::default();
+        had.insert(engine.doc.peer_id(), engine.own_ops());
+        unseen_since(engine, ids, &had)
     }
 
     fn unseen_since(engine: &LoroEngine, ids: &[&str], had: &VersionVector) -> Vec<UnseenWrites> {

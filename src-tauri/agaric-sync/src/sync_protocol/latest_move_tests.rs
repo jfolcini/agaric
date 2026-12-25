@@ -112,8 +112,8 @@ async fn the_end_of_a_pull_keeps_the_copy_moved_last_7586() {
     pull(&pool, &b, &a, LATER).await;
     assert_eq!(
         deferred(&pool).await,
-        Vec::<String>::new(),
-        "one doc holds each block: nothing waits"
+        vec![KID, PAGE],
+        "what a move brought waits for the end of the pull"
     );
     // The losing doc lands last, and the rows stay those of the copy kept.
     pull(&pool, &b, &a, EARLIER).await;

@@ -305,10 +305,32 @@ impl Notes {
                 self.written.insert(slot, now);
             }
         }
+        for (slot, parent) in &written {
+            if let ((block, "under"), Some(parent)) = (slot, parent) {
+                self.forget_the_drag_around(block, parent);
+            }
+        }
         self.written.extend(written);
         for block in &self.blocks {
             if dev.row(block).await.is_none() {
                 self.replaced.purged.insert(block.clone());
+            }
+        }
+    }
+
+    /// `block` went under `parent`, which a drag this device did not show just
+    /// then had put under `block`: the two would be a ring, and the later stands.
+    fn forget_the_drag_around(&mut self, block: &BlockId, parent: &str) {
+        let mut above = parent.to_owned();
+        for _ in 0..self.blocks.len() {
+            let slot = (BlockId::from_trusted(&above), "under");
+            match self.written.get(&slot).cloned().flatten() {
+                Some(next) if next == block.as_str() => {
+                    self.written.remove(&slot);
+                    return;
+                }
+                Some(next) => above = next,
+                None => return,
             }
         }
     }
