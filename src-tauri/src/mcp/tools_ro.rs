@@ -2363,7 +2363,11 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
             cursor: args.cursor,
             limit,
             fulltext: None,
-            group_by: args.group_by.map(|key| GroupSpec { key }),
+            group_by: args.group_by.map(|key| GroupSpec {
+                key,
+                inner: None,
+                sort: None,
+            }),
             aggregates: args.aggregate,
         },
     )
