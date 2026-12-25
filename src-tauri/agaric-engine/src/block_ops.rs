@@ -2136,3 +2136,63 @@ mod validate_property_value_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod tag_key_tests {
+    use super::*;
+
+    fn payload(
+        key: &str,
+        text: Option<&str>,
+        list: Option<Vec<PropertyListItem>>,
+    ) -> SetPropertyPayload {
+        SetPropertyPayload {
+            block_id: BlockId::test_id("01TAG"),
+            key: key.into(),
+            value_text: text.map(Into::into),
+            value_num: None,
+            value_date: None,
+            value_ref: None,
+            value_bool: None,
+            value_list: list.map(PropertyList),
+            prior: None,
+        }
+    }
+
+    /// The keys a tag's lists and defaults refuse: a built-in, one the app
+    /// keeps for itself and one no property can have.
+    const NOT_A_USERS: [&str; 3] = ["due_date", "tag_properties", "not a key"];
+
+    #[test]
+    fn a_tags_key_list_takes_user_keys_alone_7857() {
+        let takes = |text: Option<&str>, keys: Option<&[&str]>| {
+            let items = keys.map(|keys| {
+                let text = |key: &&str| PropertyListItem::Text((*key).into());
+                keys.iter().map(text).collect()
+            });
+            validate_list_value(&payload(TAG_PROPERTIES_KEY, text, items), None).is_ok()
+        };
+        assert!(takes(None, Some(&["stage", "author"])));
+        assert!(!takes(Some("stage"), None), "a text");
+        for key in NOT_A_USERS {
+            assert!(!takes(None, Some(&["stage", key])), "{key}");
+        }
+        let number = Some(vec![PropertyListItem::Num(3.0)]);
+        let refused = validate_list_value(&payload(TAG_PROPERTIES_KEY, None, number), None);
+        assert!(refused.is_err(), "a number");
+    }
+
+    #[test]
+    fn a_tags_defaults_take_a_text_per_user_key_7857() {
+        let takes = |text: &str| {
+            validate_list_value(&payload(TAG_DEFAULTS_KEY, Some(text), None), None).is_ok()
+        };
+        assert!(takes(r#"{"stage":"draft","begun":"today"}"#));
+        assert!(!takes("draft"), "no object");
+        assert!(!takes(r#"{"stage":""}"#), "an empty default");
+        assert!(!takes(r#"{"stage":1}"#), "a number");
+        for key in NOT_A_USERS {
+            assert!(!takes(&format!(r#"{{"{key}":"a"}}"#)), "{key}");
+        }
+    }
+}

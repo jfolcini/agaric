@@ -155,6 +155,8 @@ impl ChangeFeed {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::{ChangeDomain, ChangeFeed};
 
     #[test]
@@ -231,5 +233,24 @@ mod tests {
         let feed = ChangeFeed::default();
         feed.record([]);
         assert_eq!(feed.writes(), 0, "nothing to wake the emitter for");
+    }
+
+    #[test]
+    fn defaults_a_commit_gave_are_a_change_of_their_own_7857() {
+        let feed = ChangeFeed::default();
+        feed.record_defaults(BTreeSet::new());
+        assert!(feed.is_idle(), "no block was given one");
+
+        let before = feed.writes();
+        feed.record_defaults(BTreeSet::from(["A".to_owned()]));
+        assert!(!feed.is_idle(), "nothing but the defaults is pending");
+        assert_eq!(feed.take_if_quiet(before), None, "a write since");
+        feed.record_defaults(BTreeSet::from(["B".to_owned()]));
+
+        let taken = feed.take_if_quiet(feed.writes()).expect("no commit since");
+        assert_eq!(
+            taken.defaults_given,
+            BTreeSet::from(["A".to_owned(), "B".to_owned()])
+        );
     }
 }

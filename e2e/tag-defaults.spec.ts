@@ -76,8 +76,8 @@ async function openFields(page: Page): Promise<Locator> {
   await page.getByTestId('tag-item-book').click()
   await expect(pageTitle(page)).toHaveText('book')
   const section = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
-  const expand = section.getByRole('button', { name: 'Expand Fields and bulk edit', exact: true })
-  if (await expand.isVisible()) await expand.click()
+  const header = section.getByRole('button', { name: /^(Expand|Collapse) Fields and bulk edit$/ })
+  if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
   await expect(section.getByRole('group', { name: 'Default for stage' })).toBeVisible()
   return section
 }
