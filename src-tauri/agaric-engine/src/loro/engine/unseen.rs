@@ -113,6 +113,9 @@ pub struct DroppedCopy {
     pub saw: MoveSaw,
     /// This device's own move had put it here.
     pub moved_here: bool,
+    /// This device's first op the merge of the copies made, if it merged them:
+    /// that one and the later ones are no writes on it.
+    pub until: Option<Counter>,
 }
 
 /// One node a block has or had in a doc.
@@ -144,6 +147,8 @@ struct Purge {
 struct Touched {
     keys: HashMap<ContainerID, BTreeMap<String, Counter>>,
     texts: HashMap<ContainerID, Counter>,
+    /// The moves that brought a twin's blocks under the node it was merged into.
+    by_merges: HashSet<Counter>,
 }
 
 impl Touched {
@@ -215,6 +220,7 @@ impl LoroEngine {
                     left_at,
                     saw,
                     moved_here: top.peer == self.doc.peer_id(),
+                    until: None,
                 };
                 dropped.insert(*top, copy);
             }
@@ -228,17 +234,19 @@ impl LoroEngine {
     /// by itself, as of just before that purge, which empties the block's maps,
     /// and answers with the time the block left. What a move of this device
     /// seeded is no write, and it holds what was written before it in the stay.
+    /// This device's op number `until` and later ones are left out.
     pub fn writes_unseen_with(
         &self,
         block_ids: &HashSet<&str>,
         saw: Option<&[u8]>,
+        until: Option<Counter>,
     ) -> Result<Vec<UnseenWrites>, AppError> {
         let saw = saw.map(VersionVector::decode).transpose();
         let saw = saw.map_err(|e| AppError::validation(format!("loro: move_saw: {e}")))?;
         let saw = saw.unwrap_or_default();
         let seen = saw.get(&self.doc.peer_id()).copied().unwrap_or(0);
         let then = (saw <= self.doc.oplog_vv()).then(|| self.doc.vv_to_frontiers(&saw));
-        let ops = seen..self.own_ops();
+        let ops = seen..until.unwrap_or_else(|| self.own_ops());
         if ops.is_empty() {
             return Ok(Vec::new());
         }
@@ -526,6 +534,7 @@ impl LoroEngine {
                     left_at,
                     saw: self.what_the_move_saw(at).unwrap_or_default(),
                     moved_here,
+                    until: Some(had.get(&self.doc.peer_id()).copied().unwrap_or(0)),
                 });
             copy.blocks.push(block_id);
         }
@@ -965,17 +974,24 @@ impl<'a> OwnWrites<'a> {
         let own = engine.doc.peer_id();
         let mut touched = Touched::default();
         let span = IdSpan::new(own, ops.start, ops.end);
+        // A merge marks the twin, moves what is under it, and deletes it.
+        let mut merging = false;
         for change in engine.doc.export_json_in_id_span(span) {
             for op in change.ops {
                 match op.content {
                     JsonOpContent::Map(
                         JsonMapOp::Insert { key, .. } | JsonMapOp::Delete { key },
                     ) => {
+                        merging |= key == FIELD_MERGED;
                         let keys = touched.keys.entry(op.container).or_default();
                         keys.insert(key, op.counter);
                     }
                     JsonOpContent::Text(_) => {
                         touched.texts.insert(op.container, op.counter);
+                    }
+                    JsonOpContent::Tree(JsonTreeOp::Delete { .. }) => merging = false,
+                    JsonOpContent::Tree(JsonTreeOp::Move { .. }) if merging => {
+                        touched.by_merges.insert(op.counter);
                     }
                     _ => {}
                 }
@@ -1087,7 +1103,12 @@ impl<'a> OwnWrites<'a> {
             _ => false,
         };
         let placed = if alone { self.ops.start } else { from };
-        writes.extend(self.engine.own_place_in(&tree, node, placed));
+        let by_merge = tree
+            .get_last_move_id(&node)
+            .is_some_and(|op| self.touched.by_merges.contains(&op.counter));
+        if !by_merge {
+            writes.extend(self.engine.own_place_in(&tree, node, placed));
+        }
         let since = |op: Option<Counter>| op.is_some_and(|op| op >= from);
         let text = meta
             .get(FIELD_CONTENT)
@@ -1487,7 +1508,7 @@ mod tests {
         let own = b.own_writes(&["OLD"]).unwrap().remove("OLD").unwrap();
         assert_eq!(own, [tag("T-BRIEF", false), tag("T-OLD", false)]);
         let unseen = b
-            .writes_unseen_with(&["OLD"].into_iter().collect(), Some(&saw))
+            .writes_unseen_with(&["OLD"].into_iter().collect(), Some(&saw), None)
             .unwrap();
         let gone = vec![tag("T-OLD", false)];
         assert_eq!(unseen, [wrote("OLD", None, gone)]);
@@ -1753,7 +1774,7 @@ mod tests {
             };
             assert!(copy.moved_here);
             assert_eq!((copy.left_at, copy.blocks.len()), (11, 2));
-            let mut named = engine.writes_unseen_with(&ids, None).unwrap();
+            let mut named = engine.writes_unseen_with(&ids, None, None).unwrap();
             // Once for each of the two nodes that share the block's maps.
             named.iter_mut().for_each(|block| block.writes.dedup());
             named
@@ -1927,7 +1948,7 @@ mod tests {
         leave(&mut b, 5);
 
         assert_eq!(
-            b.writes_unseen_with(&ALL.into_iter().collect(), None)
+            b.writes_unseen_with(&ALL.into_iter().collect(), None, None)
                 .unwrap(),
             [
                 wrote("APART", None, vec![tag("T", true)]),

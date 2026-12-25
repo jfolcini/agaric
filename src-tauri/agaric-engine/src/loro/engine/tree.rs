@@ -472,15 +472,16 @@ impl LoroEngine {
             let Some(kept) = self.node_for(block_id) else {
                 continue;
             };
+            // A block that is gone for good has no such mark. It comes first: the moves after
+            // it are none of the user's.
+            let mark = |meta: LoroMap| meta.insert(FIELD_MERGED, true);
+            if let Err(e) = tree.get_meta(*twin).and_then(mark) {
+                tracing::warn!(block_id, error = %e, "a twin node could not be marked");
+            }
             for child in tree.children(TreeParentId::Node(*twin)).unwrap_or_default() {
                 if let Err(e) = tree.mov(child, TreeParentId::Node(kept)) {
                     tracing::warn!(block_id, error = %e, "a twin's child stayed under it");
                 }
-            }
-            // A block that is gone for good has no such mark.
-            let mark = |meta: LoroMap| meta.insert(FIELD_MERGED, true);
-            if let Err(e) = tree.get_meta(*twin).and_then(mark) {
-                tracing::warn!(block_id, error = %e, "a twin node could not be marked");
             }
             if let Err(e) = tree.delete(*twin) {
                 tracing::warn!(block_id, error = %e, "a twin node could not be deleted");

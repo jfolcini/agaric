@@ -459,7 +459,7 @@ pub(super) async fn seed_kept_page(
             device_id,
             &BlockId::from_trusted(&page),
             space_id,
-            SeedRank::Stamp,
+            SeedRank::Stamp { leave_out: &[] },
             None,
         )
         .await?;

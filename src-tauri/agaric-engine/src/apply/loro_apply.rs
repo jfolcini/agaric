@@ -482,6 +482,11 @@ async fn move_into_space_doc(
         )
         .fetch_one(&mut *conn)
         .await?;
+    let taken_off = if waits {
+        Vec::new()
+    } else {
+        waiting_on_page(conn, &state.registry, block).await?
+    };
     let mut moved = None;
     if waits || copies.iter().any(|(old, _)| old != new_space) {
         // Later than the move it follows whatever this device's clock
@@ -528,7 +533,9 @@ async fn move_into_space_doc(
         device_id,
         &p.block_id,
         new_space,
-        SeedRank::Stamp,
+        SeedRank::Stamp {
+            leave_out: &taken_off,
+        },
         replayed_at,
     )
     .await?;
@@ -560,6 +567,24 @@ async fn forget_writes(
     .execute(conn)
     .await?;
     Ok(())
+}
+
+/// The blocks no doc holds that the rows have on `page`, which one does:
+/// another device took them off it, and where to is yet to come.
+async fn waiting_on_page(
+    conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    page: &str,
+) -> Result<Vec<String>, AppError> {
+    let mut waiting = sqlx::query_scalar!(
+        "SELECT p.block_id FROM sync_deferred_purges p \
+         JOIN blocks b ON b.id = p.block_id WHERE b.page_id = ?",
+        page,
+    )
+    .fetch_all(conn)
+    .await?;
+    waiting.retain(|id| registry.spaces_containing(id).is_empty());
+    Ok(waiting)
 }
 
 /// `page` and those of its blocks that no doc holds.
@@ -687,7 +712,7 @@ pub async fn seed_block_under(
         device_id,
         block_id,
         &to,
-        SeedRank::Stamp,
+        SeedRank::Stamp { leave_out: &[] },
         None,
     )
     .await?;
@@ -956,7 +981,7 @@ pub async fn hydrate_space_block_into_own_engine(
         device_id,
         &block_id,
         space_id,
-        SeedRank::Stamp,
+        SeedRank::Stamp { leave_out: &[] },
         None,
     )
     .await
@@ -1144,8 +1169,9 @@ pub enum SeedRank<'a> {
     /// space assignment. Not by SQL there: a page's seed renumbers its group
     /// without the nested pages it stops at, so a nested page seeded
     /// later would tie the sibling renumbered into its rank. A top-level
-    /// block is not ranked at all: it goes after the last root.
-    Stamp,
+    /// block is not ranked at all: it goes after the last root. The blocks in
+    /// `leave_out` are not seeded, nor is what is under them.
+    Stamp { leave_out: &'a [String] },
     /// By their SQL `position`: a repair seeds among siblings whose
     /// stamps a later move left stale. It seeds the blocks in `only`, and
     /// each only under a parent the engine holds.
@@ -1393,6 +1419,11 @@ pub async fn hydrate_page_subtree_into_engine(
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
+    let leave_out = match rank {
+        SeedRank::Stamp { leave_out } => leave_out,
+        SeedRank::Sql { .. } => &[],
+    };
+    let leave_out = serde_json::to_string(leave_out)?;
     // 1. Read the whole owning-page group, trashed rows included,
     //    parent-before-child (depth-ordered recursive descent from the page).
     //    `tombstone` is a trashed row's `deleted_at`, NULL for a row tombstoned
@@ -1413,6 +1444,7 @@ pub async fn hydrate_page_subtree_into_engine(
              SELECT b.id, d.depth + 1 FROM blocks b \
              INNER JOIN descendants d ON b.parent_id = d.id \
              WHERE d.depth < 100 AND b.block_type != 'page' \
+               AND b.id NOT IN (SELECT value FROM json_each(?3)) \
          ) \
          SELECT b.id, b.block_type, b.content, b.parent_id, b.position, \
                 b.todo_state, b.priority, b.due_date, b.scheduled_date, \
@@ -1424,6 +1456,7 @@ pub async fn hydrate_page_subtree_into_engine(
     )
     .bind(page_id.as_str())
     .bind(admit_deleted_since)
+    .bind(leave_out)
     .fetch_all(&mut *conn)
     .await?;
 
@@ -1435,7 +1468,7 @@ pub async fn hydrate_page_subtree_into_engine(
         nodes.push(read_seed_node(conn, row).await?);
     }
     let (sql_ranks, only) = match rank {
-        SeedRank::Stamp => (None, None),
+        SeedRank::Stamp { .. } => (None, None),
         SeedRank::Sql { only } => (Some(sql_sibling_ranks(conn, &nodes).await?), Some(only)),
     };
 
@@ -1458,7 +1491,7 @@ pub async fn hydrate_page_subtree_into_engine(
     //    at space assignment moved only the ranks from its first block on. A
     //    replayed one finds SQL ahead of the engine, and a repair seeds among
     //    siblings SQL may rank apart from the engine, so both write the group.
-    let seeded_in_step = matches!(rank, SeedRank::Stamp) && admit_deleted_since.is_none();
+    let seeded_in_step = matches!(rank, SeedRank::Stamp { .. }) && admit_deleted_since.is_none();
     for group in &touched {
         if seeded_in_step
             && projection::reproject_dense_tail(

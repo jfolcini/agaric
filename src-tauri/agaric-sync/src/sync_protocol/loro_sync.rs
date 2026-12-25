@@ -1633,7 +1633,13 @@ pub(super) async fn keep_latest_moves(
         }
     }
     let mut under_losing: Vec<(String, &str)> = Vec::new();
+    // Read before a page that loses too takes the kept copy of one along.
+    let mut saw = std::collections::HashMap::new();
     for (id, space_id) in &losing {
+        saw.insert(
+            *id,
+            what_put_it_there(registry, device_id, id, &winners[id])?,
+        );
         let children = registry.with_engine(space_id, device_id, |engine| {
             engine.children_ordered_block_ids(Some(id))
         })??;
@@ -1642,8 +1648,8 @@ pub(super) async fn keep_latest_moves(
     for (id, space_id) in &losing {
         // A block above it may have taken it along already.
         if registry.spaces_containing(id).contains(space_id) {
-            let saw = what_put_it_there(registry, device_id, id, &winners[id])?;
-            let left_at = moved_at[id].map(|at| (at, saw.map(|(_, saw)| saw)));
+            let saw = saw[id].clone().map(|(_, saw)| saw);
+            let left_at = moved_at[id].map(|at| (at, saw));
             prune_subtree_from_space_doc(&mut *tx, engines, device_id, id, space_id, left_at)
                 .await?;
         }

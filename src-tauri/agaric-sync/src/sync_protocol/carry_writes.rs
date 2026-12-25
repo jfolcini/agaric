@@ -327,14 +327,27 @@ async fn apply_writes(
     let (deleted, left) = write_in_place(tx, engines, device_id, &last, seeded).await?;
     changed.extend(deleted);
     groups.extend(left);
+    changed.extend(rank_groups(tx, registry, device_id, &groups).await?);
+    Ok(changed)
+}
+
+/// Write the positions of the blocks under each parent of `groups`. Returns
+/// those blocks.
+async fn rank_groups(
+    tx: &mut SqliteConnection,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    groups: &BTreeSet<(SpaceId, String)>,
+) -> Result<Vec<BlockId>, AppError> {
+    let mut ranked = Vec::new();
     for (space_id, parent) in groups {
-        let order = registry.with_engine(&space_id, device_id, |engine| {
-            engine.children_ordered_block_ids(Some(&parent))
+        let order = registry.with_engine(space_id, device_id, |engine| {
+            engine.children_ordered_block_ids(Some(parent))
         })??;
         agaric_engine::loro::projection::reproject_dense_positions(tx, &order).await?;
-        changed.extend(order.iter().map(|id| BlockId::from_trusted(id)));
+        ranked.extend(order.iter().map(|id| BlockId::from_trusted(id)));
     }
-    Ok(changed)
+    Ok(ranked)
 }
 
 /// Take from the rows of `deferred` the files and aliases the doc a move
@@ -416,6 +429,10 @@ async fn write_in_place(
         }
     }
     let mut changed = reproject_rows(tx, engines, device_id, written).await?;
+    if !across.is_empty() {
+        // One that goes takes the blocks under it along as the rows rank them.
+        rank_groups(tx, registry, device_id, &groups).await?;
+    }
     for (id, parent, after) in &across {
         if let Some((from, to)) = move_across(tx, engines, device_id, id, (parent, after)).await? {
             groups.extend(from);
@@ -510,7 +527,9 @@ fn in_order<'a>(
 }
 
 /// The last write of each slot in `block`'s record that still counts in
-/// `space_id`'s doc, where this device has written `since` the block came.
+/// `space_id`'s doc, where this device has written `since` the block came. One
+/// recorded after that is what it wrote last: all it writes on a block with
+/// writes on record is recorded too.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
@@ -527,27 +546,17 @@ async fn writes_to_apply(
         return Ok(Vec::new());
     }
     let id = block.id.as_str();
-    let parent = registry.with_engine(space_id, device_id, |engine| engine.read_parent(id))??;
-    let parent_in_rows = sqlx::query_scalar!("SELECT parent_id FROM blocks WHERE id = ?", id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .flatten();
+    let came = registry.with_engine(space_id, device_id, |engine| engine.moved_at(id))?;
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
+        left_at,
         write,
-        ..
     } in last
     {
-        let superseded = since.iter().any(|later| later.same_slot(write));
+        let superseded =
+            *left_at <= came.unwrap_or(0) && since.iter().any(|later| later.same_slot(write));
         let applies = match write {
-            // Dragged under a waiting block, which no doc heard of: only the
-            // row has it there.
-            BlockWrite::Place { parent: under, .. }
-                if parent_in_rows.as_ref() == Some(under) && parent.as_ref() != Some(under) =>
-            {
-                true
-            }
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?
             }

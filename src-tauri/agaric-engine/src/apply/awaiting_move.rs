@@ -78,6 +78,7 @@ pub async fn record_what_the_newest_copy_lacks(
         left_at: at,
         saw,
         moved_here,
+        until: None,
     };
     record_what_a_drop_lost(conn, registry, device_id, (stale, &copy)).await
 }
@@ -105,16 +106,17 @@ pub async fn record_what_a_drop_lost(
     (space_id, copy): (&SpaceId, &DroppedCopy),
 ) -> Result<(), AppError> {
     let ids: std::collections::HashSet<&str> = copy.blocks.iter().map(String::as_str).collect();
-    let mut docs = vec![(space_id.clone(), copy.left_at)];
+    let mut docs = vec![(space_id.clone(), copy.left_at, copy.until)];
     if copy.moved_here {
         // Its seed holds what this device wrote before it moved the block.
         let earlier = registry.docs_left_by(&ids).into_iter();
-        docs.extend(earlier.filter(|(earlier, _)| earlier != space_id));
+        let earlier = earlier.filter(|(earlier, _)| earlier != space_id);
+        docs.extend(earlier.map(|(space_id, left_at)| (space_id, left_at, None)));
     }
-    for (space_id, left_at) in docs {
+    for (space_id, left_at, until) in docs {
         let saw = copy.saw.get(space_id.as_str()).map(Vec::as_slice);
         let unseen = registry.with_engine(&space_id, device_id, |engine| {
-            engine.writes_unseen_with(&ids, saw)
+            engine.writes_unseen_with(&ids, saw, until)
         })??;
         for block in unseen {
             let left_at = block.left_at.unwrap_or(left_at);
@@ -243,14 +245,9 @@ pub(super) async fn write_on_a_waiting_block(
     };
     let copies = registry.copies_of(block_id.as_str());
     if !out_of_reach && !waits(conn, registry, block_id.as_str()).await? {
-        // The rows still show a file and an alias that only the older copy
-        // has: what is done to one can leave no trace in the newer.
-        let shown_from_both = copies.len() > 1
-            && matches!(
-                write,
-                Write::This(BlockWrite::File { .. } | BlockWrite::Alias { .. })
-            );
-        if !shown_from_both && !has_writes_on_record(conn, block_id.as_str()).await? {
+        // What is done to a block two docs have can leave no trace in the newer:
+        // it may have the block so already, or not what the rows still show.
+        if copies.len() < 2 && !has_writes_on_record(conn, block_id.as_str()).await? {
             return Ok(None);
         }
         if matches!(write, Write::Slot(_)) {

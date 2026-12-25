@@ -18,6 +18,13 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 - A drag the sweep had carried to another space, once the other device moved the page again. A block seeded alone, not with its page, is where this device dragged it, so its place is a write (`a_drag_carried_to_another_space…`).
 - A block added offline under one that another device's drag had taken away: this device's own later write was taken for the drag that did it (`a_block_added_under_one_that_was_carried_away…`).
 
+- A drag onto a page that then moved, once this device moved the page it still showed the block on: the seed took the waiting block along (`a_drag_outlives_a_move_of_the_page_it_left…`). A block in no doc, on a page one does hold, stays out of it.
+- A carried drag whose copy the import merged away: what this device wrote was read as of after the merge (`a_carried_drag_outlives_a_move_its_own_device_hears_of_first…`).
+- A drag overridden by what a merge moved: the merge marks the twin before it moves what is under it, and those moves are no writes (`a_drag_outlives_the_merge…`).
+- A second drag onto a block yet to arrive, and one back between two docs (`a_second_drag_onto…`, `a_drag_back_between_two_docs…`). A write recorded after the copy came is the last one: that replaced a special case that read the rows.
+- A drag off a page both devices moved: the drop of the older copy forgot what the winning move had seen, as the page had taken that copy along (`a_drag_off_a_page_both_devices_move…`).
+- The order of blocks under one that is carried (`blocks_under_one_that_is_carried…`).
+
 **What came back after it was removed:**
 
 - A file or an alias removed before the same device moved the page. The new doc says nothing of either, and silence was read as "not backfilled yet" (`a_file_removed_before_the_move…`).
