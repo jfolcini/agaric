@@ -325,6 +325,11 @@ pub async fn prepare_outgoing(
     let stale: Vec<String> = live_block_ids
         .into_iter()
         .filter(|id| sql_deleted.contains(id))
+        // The rows of a block in several docs are those of the copy moved last.
+        .filter(|id| {
+            let copies = registry.copies_of(id);
+            agaric_engine::loro::registry::latest_move(&copies).is_none_or(|last| last == space_id)
+        })
         .collect();
     if !stale.is_empty() {
         let settled =
