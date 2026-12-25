@@ -1,4 +1,4 @@
-# Session 5310 — A default a tag gives its blocks
+# Session 5317 — A default a tag gives its blocks
 
 Step 1 of #7857 (tags as classes): a tag gives a default under each key it lists, written when a block gets the tag.
 
