@@ -93,6 +93,7 @@ import { pageFootnotes } from '@/editor/footnotes'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-block-keyboard'
 import { useEditorEventDispatch } from '@/editor/use-editor-event-dispatch'
+import { useFocusOnMount } from '@/editor/use-focus-on-mount'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
 import { BatchPropertiesProvider, type BatchPropertiesPeek } from '@/hooks/useBatchPropertyRows'
@@ -650,6 +651,8 @@ export function BlockTree({
       if (getActiveEditor() === editor) setActiveEditor(null)
     }
   }, [rovingEditor.editor])
+
+  useFocusOnMount(rovingEditor)
 
   const viewport = useViewportObserver()
 

@@ -924,6 +924,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect.poll(async () => (await shown(page))[1]?.text).toBe('two typed')
     // The block's first page-mode edit writes over what page mode opened on.
     await expect.poll(() => cursor(page)).toEqual({ index: 1, offset: 'two typed'.length })
+    await expect(page.locator(EDITOR)).toBeFocused()
     await page.keyboard.type(' x')
     await expect.poll(async () => (await backend(page, pageId))[1]?.text).toBe('two typed x')
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.

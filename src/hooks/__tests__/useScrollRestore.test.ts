@@ -314,4 +314,33 @@ describe('useScrollRestore', () => {
     expect(el.scrollTop).toBe(0)
     el.remove()
   })
+
+  it.each([
+    { left: 0, to: 'a new view', by: 'before its first frame' },
+    { left: 600, to: 'a view left scrolled elsewhere', by: 'once its content arrives' },
+  ])('leaves $to where it scrolls itself $by', ({ left }) => {
+    let max = 2000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(el, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    act(() => {
+      el.scrollTop = left
+      el.dispatchEvent(new Event('scroll'))
+    })
+    rerender({ viewKey: 'pages' })
+    act(() => {
+      vi.advanceTimersByTime(16)
+    })
+
+    max = 0
+    rerender({ viewKey: 'page' })
+    max = 2000
+    el.scrollTop = 1500
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    expect(el.scrollTop).toBe(1500)
+    el.remove()
+  })
 })

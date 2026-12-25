@@ -948,6 +948,30 @@ export async function navigateToView(page: Page, view: string) {
   await afterFrame(page)
 }
 
+/** Have the mock answer every command `ms` late. */
+export function setMockLatency(page: Page, ms: number): Promise<void> {
+  return page.evaluate((delay) => {
+    ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(delay)
+  }, ms)
+}
+
+/** Run no animation frame until the returned function is called: what a slow device does to a quick user. */
+export async function holdFrames(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const draw = window.requestAnimationFrame
+    const held: FrameRequestCallback[] = []
+    window.requestAnimationFrame = (callback) => held.push(callback)
+    Object.assign(window, {
+      __drawFrames: () => {
+        window.requestAnimationFrame = draw
+        for (const callback of held) draw(callback)
+      },
+    })
+  })
+  return () =>
+    page.evaluate(() => (window as unknown as { __drawFrames: () => void }).__drawFrames())
+}
+
 /**
  * A view, menu or popover that opens takes the focus, or starts to hear presses, a frame later.
  * An observer first reports in the next frame, after the frame's callbacks, and `page.clock`,
@@ -1752,12 +1776,9 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
         `[data-testid="sortable-block"][data-block-id="${blockId}"] [data-testid="block-static"]`,
       ),
     ).toBeVisible()
-  } else {
-    // Editor wasn't identifiable pre-save (e.g. already blurred). Give the
-    // DOM one microtask to settle and return — callers typically assert
-    // their own post-save state immediately after.
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))))
   }
+  // The block Enter opens takes the focus a frame later, from a menu opened before that too.
+  await afterFrame(page)
 }
 
 // ---------------------------------------------------------------------------

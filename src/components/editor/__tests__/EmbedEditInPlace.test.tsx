@@ -179,7 +179,7 @@ beforeEach(() => {
  */
 function makeHandle(): RovingEditorHandle & { mount: ReturnType<typeof vi.fn> } {
   const handle = {
-    editor: { fake: true, isEmpty: false, view: { hasFocus: () => true } },
+    editor: { fake: true, isEmpty: false },
     activeBlockId: null as string | null,
     originalMarkdown: '',
     mount: vi.fn((blockId: string, markdown: string) => {

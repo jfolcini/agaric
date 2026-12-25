@@ -51,6 +51,7 @@ import {
   INERT_BLOCK_KEYBOARD_CALLBACKS,
   useBlockKeyboard,
 } from '@/editor/use-block-keyboard'
+import { useFocusOnMount } from '@/editor/use-focus-on-mount'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -169,6 +170,7 @@ export function useCardEditor(
       if (getActiveEditor() === editor) setActiveEditor(null)
     }
   }, [editor])
+  useFocusOnMount(rovingEditor)
 
   useEffect(() => {
     if (editor === null) return

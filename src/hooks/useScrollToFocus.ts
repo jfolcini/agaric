@@ -29,6 +29,9 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { shouldReduceMotion } from '@/lib/preferences'
 
+/** About three seconds at 60 Hz: the longest a scroll follows its target. */
+const FOLLOW_FRAMES = 180
+
 export interface UseScrollToFocusOptions {
   /**
    * Forwarded to `scrollIntoView`. Omit to inherit the browser default
@@ -64,26 +67,57 @@ export function useScrollToFocus(
     optionsRef.current = options
   })
 
+  const stopFollowing = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopFollowing.current?.(), [])
+
   useEffect(() => {
     if (targetId == null) return
     const id = targetId
     const rafId = requestAnimationFrame(() => {
       const opts = optionsRef.current
-      const el = opts?.resolveElement ? opts.resolveElement(id) : document.getElementById(id)
-      if (el) {
-        const scrollOptions: ScrollIntoViewOptions = {}
-        if (opts?.block !== undefined) scrollOptions.block = opts.block
-        if (opts?.inline !== undefined) scrollOptions.inline = opts.inline
-        if (opts?.behavior !== undefined) {
-          // Global CSS forces `scroll-behavior: auto` under reduced motion,
-          // but `scrollIntoView({ behavior: 'smooth' })` overrides that —
-          // the JS option needs to be downgraded explicitly.
-          scrollOptions.behavior = shouldReduceMotion() ? 'auto' : opts.behavior
-        }
-        el.scrollIntoView(scrollOptions)
+      const find = () =>
+        opts?.resolveElement ? opts.resolveElement(id) : document.getElementById(id)
+      const scrollOptions: ScrollIntoViewOptions = {}
+      if (opts?.block !== undefined) scrollOptions.block = opts.block
+      if (opts?.inline !== undefined) scrollOptions.inline = opts.inline
+      if (opts?.behavior !== undefined) {
+        // Global CSS forces `scroll-behavior: auto` under reduced motion,
+        // but `scrollIntoView({ behavior: 'smooth' })` overrides that —
+        // the JS option needs to be downgraded explicitly.
+        scrollOptions.behavior = shouldReduceMotion() ? 'auto' : opts.behavior
       }
+      stopFollowing.current?.()
+      stopFollowing.current = follow(find, scrollOptions)
       opts?.onComplete?.(id)
     })
     return () => cancelAnimationFrame(rafId)
   }, [targetId])
+}
+
+/**
+ * Scroll to what `find` returns, and again whenever content that loads later moves it or makes the
+ * room to reach it, for FOLLOW_FRAMES or until the user acts. Returns what stops it.
+ */
+function follow(find: () => Element | null, options: ScrollIntoViewOptions): () => void {
+  let frames = 0
+  let place = ''
+  let rafId = 0
+  const step = () => {
+    const el = find()
+    const scroller = el?.closest('[data-slot="scroll-area-viewport"]')
+    const top = Math.round((el?.getBoundingClientRect().top ?? 0) + (scroller?.scrollTop ?? 0))
+    const now = `${top}/${scroller?.scrollHeight}`
+    if (el && now !== place) el.scrollIntoView(options)
+    if (el) place = now
+    if (++frames < FOLLOW_FRAMES) rafId = requestAnimationFrame(step)
+    else stop()
+  }
+  const acts = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+  const stop = () => {
+    cancelAnimationFrame(rafId)
+    for (const act of acts) window.removeEventListener(act, stop, true)
+  }
+  for (const act of acts) window.addEventListener(act, stop, { capture: true, passive: true })
+  step()
+  return stop
 }

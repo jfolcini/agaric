@@ -160,6 +160,7 @@ test('a canvas card takes the emoji where it was right-clicked @canvas', async (
   await pickRocket(page)
   const editor = card('morning').locator('.ProseMirror')
   await expect(editor).toHaveText(WITH_ROCKET)
+  await expect(editor).toBeFocused()
   await page.keyboard.press('Control+z')
   await expect(editor).toHaveText(TEXT)
   await page.keyboard.press('Escape')
