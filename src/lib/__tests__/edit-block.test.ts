@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { editBlock, type EditFrom } from '@/lib/edit-block'
+import { editBlock, editFrom, type EditFrom } from '@/lib/edit-block'
 
 it.each<[EditFrom, string | null]>([
   [{ base: 'old' }, 'old'],
@@ -32,4 +32,10 @@ it('hands on the refusal of the command', async () => {
   await expect(editBlock('A', 'new', { replaceAll: true })).resolves.toMatchObject({
     status: 'error',
   })
+})
+
+it('takes a text to start from as the base, the empty one too, and none as a whole new text', () => {
+  expect(editFrom('old')).toEqual({ base: 'old' })
+  expect(editFrom('')).toEqual({ base: '' })
+  expect(editFrom(null)).toEqual({ replaceAll: true })
 })

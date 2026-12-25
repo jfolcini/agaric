@@ -1200,4 +1200,62 @@ mod tests {
 
         assert!(result.is_err(), "got {result:?}");
     }
+
+    /// An op on a block with writes on record joins them, for the pull that
+    /// settles it. A replayed one first ran before there were any.
+    #[tokio::test]
+    async fn an_op_on_a_block_with_writes_on_record_joins_them_unless_replayed() {
+        const BLOCK: &str = "01HZ0000000000000000WAMT01";
+        let block_id = || agaric_core::ulid::BlockId::from_trusted(BLOCK);
+        let restore = agaric_store::op::OpPayload::RestoreBlock(RestoreBlockPayload {
+            block_id: block_id(),
+            deleted_at_ref: 7,
+        });
+        let edit = agaric_store::op::OpPayload::EditBlock(EditBlockPayload {
+            block_id: block_id(),
+            to_text: "new".into(),
+            prev_edit: None,
+            prior_text: None,
+        });
+        let restored = serde_json::json!({ "deleted": null });
+        let edited = serde_json::json!({ "text": "new" });
+        for (op, deleted_at, mode, joins) in [
+            (&restore, Some(7), ApplyMode::Normal, vec![restored]),
+            (&restore, Some(7), ApplyMode::ReplayRouted, vec![]),
+            (&edit, None, ApplyMode::Normal, vec![edited]),
+            (&edit, None, ApplyMode::ReplayRouted, vec![]),
+        ] {
+            let (pool, _dir) = agaric_store::test_support::test_pool().await;
+            agaric_store::test_support::insert_block(&pool, BLOCK, "content", "old", None, None)
+                .await;
+            sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id = ?")
+                .bind(deleted_at)
+                .bind(BLOCK)
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO sync_deferred_purges (block_id, writes) VALUES (?, '[1]')")
+                .bind(BLOCK)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let record = agaric_store::op_log::append_local_op_at(&pool, "dev", op.clone(), 9)
+                .await
+                .unwrap();
+            let state = crate::loro::shared::LoroState::new();
+            let mut conn = pool.acquire().await.unwrap();
+
+            apply_op_tx_with_mode(&mut conn, &record, None, &state, mode)
+                .await
+                .unwrap();
+
+            let writes: String = sqlx::query_scalar("SELECT writes FROM sync_deferred_purges")
+                .fetch_one(&mut *conn)
+                .await
+                .unwrap();
+            let writes: Vec<serde_json::Value> = serde_json::from_str(&writes).unwrap();
+            let joined: Vec<_> = writes[1..].iter().map(|w| w["write"].clone()).collect();
+            assert_eq!(joined, joins, "{} with {deleted_at:?}", record.op_type);
+        }
+    }
 }

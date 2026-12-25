@@ -2530,10 +2530,10 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
 
 /// A date, a range and a version held as text are not numbers.
 #[tokio::test]
-async fn a_text_that_only_starts_with_a_number_is_not_summed() {
+async fn a_text_that_only_looks_like_a_number_is_not_summed() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
-    for (block, value) in [(B1, "-2.5"), (B2, "2026-01-05"), (B3, "1.2.3"), (B4, "1-2")] {
+    for (block, value) in [(B1, "-2.5"), (B2, "2026-01-05"), (B3, "1.2.3"), (B4, "-")] {
         set_property(&pool, block, "misc", value).await;
     }
     let mut request = req(default_filter());
@@ -3544,6 +3544,34 @@ async fn malformed_last_edited_range_is_rejected_before_compile_4638() {
             assert!(message.contains("range start"), "got: {message}");
         }
         other => panic!("expected Err(Validation), got {other:?}"),
+    }
+}
+
+/// The compiler compares a due or scheduled date as text and drops a creation
+/// bound it cannot read, so a malformed one would change the answer in silence.
+#[tokio::test]
+async fn a_malformed_date_in_a_filter_is_refused() {
+    use crate::filters::primitive::DatePredicate;
+    let (pool, _dir) = test_pool().await;
+    let typo = || "2026-13-01".to_owned();
+    let on = || DatePredicate::On { date: typo() };
+    for primitive in [
+        FilterPrimitive::DueDate { predicate: on() },
+        FilterPrimitive::Scheduled { predicate: on() },
+        FilterPrimitive::Created {
+            after: Some(typo()),
+            before: None,
+        },
+        FilterPrimitive::Created {
+            after: None,
+            before: Some(typo()),
+        },
+    ] {
+        let refused = compile_and_run(&pool, req(leaf(primitive.clone()))).await;
+        assert!(
+            matches!(refused, Err(AppError::Validation { .. })),
+            "{primitive:?}: {refused:?}"
+        );
     }
 }
 

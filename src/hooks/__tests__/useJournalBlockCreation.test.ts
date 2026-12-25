@@ -21,12 +21,14 @@
 
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
+import type { Editor } from '@tiptap/core'
 import { createElement } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock, makeBlockRow, withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import { setActiveEditor } from '@/editor/active-editor'
 import { templateCaretBlock, useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { unwrap } from '@/lib/app-error'
 import type { WithOps } from '@/lib/bindings'
@@ -754,6 +756,57 @@ describe('useJournalBlockCreation — blank last block', () => {
     })
     expect(blocks()).toHaveLength(3)
     expect(useBlockStore.getState().focusedBlockId).toBe(blocks().at(-1)?.id)
+  })
+
+  it.each([
+    { holds: 'spaces', content: '  ', adds: false },
+    { holds: 'nothing yet', content: null, adds: false },
+    { holds: 'text', content: 'second', adds: true },
+  ])('a second press beside a block being added that holds $holds: $adds', async (example) => {
+    stubInvoke({ create_block: () => new Promise(() => undefined) })
+    mountDay([
+      { ...blank, id: 'FIRST', content: 'one' },
+      { ...blank, content: example.adds ? '' : 'two' },
+    ])
+    useBlockStore.getState().setFocused('BLANK')
+    const { result } = setup(new Map([['2025-06-15', 'PEXIST']]))
+    const store = getPageStore('PEXIST')
+    const blocks = () => store?.getState().blocks ?? []
+    await act(async () => {
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    expect(blocks()).toHaveLength(3)
+
+    await act(async () => {
+      store?.setState({
+        blocks: [
+          ...blocks().slice(0, 2),
+          { ...blank, id: blocks()[2]?.id as string, content: example.content },
+        ],
+      })
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    expect(blocks()).toHaveLength(example.adds ? 4 : 3)
+  })
+
+  it('reads the block being added in the editor open on it', async () => {
+    stubInvoke({ create_block: () => new Promise(() => undefined) })
+    mountDay([{ ...blank, content: 'words' }])
+    const { result } = setup(new Map([['2025-06-15', 'PEXIST']]))
+    const blocks = () => getPageStore('PEXIST')?.getState().blocks ?? []
+    await act(async () => {
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    const editor = { isDestroyed: false, on: vi.fn(), off: vi.fn() } as unknown as Editor
+    setActiveEditor(editor, {
+      activeBlockId: addedBlockId('BLANK') as string,
+      getMarkdown: () => 'typed',
+    } as unknown as Parameters<typeof setActiveEditor>[1])
+    await act(async () => {
+      void result.current.handleAddBlock('2025-06-15')
+    })
+    setActiveEditor(null)
+    expect(blocks()).toHaveLength(3)
   })
 
   it('returns focus to the block being edited when the create fails', async () => {

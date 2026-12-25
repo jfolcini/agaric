@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { LOADING_FRAMES, useScrollRestore } from '@/hooks/useScrollRestore'
 
 /**
  * Create a container element with a writable `scrollTop` property.
@@ -374,6 +374,57 @@ describe('useScrollRestore', () => {
     rerender({ viewKey: 'search', landing: false })
     rerender({ viewKey: 'page', landing: false })
     expect(el.scrollTop).toBe(0)
+    el.remove()
+  })
+
+  /** A page left at 600 and opened again while it holds nothing, with a way to fill it. */
+  function reopened() {
+    let max = 1000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(el, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    el.scrollTop = 600
+    el.dispatchEvent(new Event('scroll'))
+    rerender({ viewKey: 'pages' })
+    max = 0
+    rerender({ viewKey: 'page' })
+    return { el, load: () => (max = 1000) }
+  }
+
+  function frames(count: number) {
+    for (let frame = 0; frame < count; frame++) vi.advanceTimersToNextFrame()
+  }
+
+  it.each([
+    { waited: LOADING_FRAMES - 2, result: 'restores what loads just before', top: 600 },
+    { waited: LOADING_FRAMES - 1, result: 'leaves what loads after', top: 0 },
+  ])('waits LOADING_FRAMES: $result', ({ waited, top }) => {
+    const { el, load } = reopened()
+    frames(waited)
+    load()
+    frames(3)
+    expect(el.scrollTop).toBe(top)
+    el.remove()
+  })
+
+  it('leaves the view where it scrolls itself above the place it was left at', () => {
+    const { el, load } = reopened()
+    load()
+    el.scrollTop = 300
+    frames(3)
+    expect(el.scrollTop).toBe(300)
+    el.remove()
+  })
+
+  it('is done once the place holds: dragging the scrollbar up then stays', () => {
+    const { el, load } = reopened()
+    load()
+    frames(3)
+    expect(el.scrollTop).toBe(600)
+    el.scrollTop = 200
+    frames(3)
+    expect(el.scrollTop).toBe(200)
     el.remove()
   })
 })

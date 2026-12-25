@@ -2209,6 +2209,24 @@ describe('PagePropertyTable refetch on property changes made elsewhere (#5287)',
     expect(screen.queryByLabelText(valueLabel('context'))).not.toBeInTheDocument()
   })
 
+  it('does not take the next page’s row of the same key for that draft', async () => {
+    const OTHER = SEED_IDS.PAGE_PROJECTS
+    properties.set(OTHER, new Map([['context', makeProp('context', { value_text: 'kept' })]]))
+    const user = userEvent.setup()
+    const { rerender } = render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await openAddPicker()
+    await user.click(await screen.findByText('Context'))
+    expect(await screen.findByLabelText(valueLabel('context'))).toHaveValue('')
+
+    rerender(<PagePropertyTable pageId={OTHER} open onOpenChange={noop} />)
+    await waitFor(() => expect(screen.getByLabelText(valueLabel('context'))).toHaveValue('kept'))
+    mockedInvoke.mockClear()
+    await user.click(screen.getByLabelText(valueLabel('context')))
+    await user.tab()
+    await act(async () => {})
+    expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
+  })
+
   it('drops an unsaved draft row when returning to a page whose properties are cached', async () => {
     const OTHER = SEED_IDS.PAGE_PROJECTS
     properties.set(OTHER, new Map([['reviewer', makeProp('reviewer', { value_text: 'x' })]]))
@@ -2564,6 +2582,30 @@ describe('PagePropertyTable list property against the real tauri-mock', () => {
       multiple: true,
     })
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+  })
+
+  it('shows the list a tag suggests once it has an item, beside a draft row', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) =>
+      cmd === 'list_suggested_properties'
+        ? [{ key: 'when', tag_id: 'TAG_1', tag_name: 'trip' }]
+        : dispatch(cmd, args),
+    )
+    render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
+    await openAddPicker()
+    await user.click(await screen.findByText('Context'))
+    const draft = () => screen.getByLabelText(t('pageProperty.valueLabel', { key: 'context' }))
+    expect(draft()).toBeInTheDocument()
+
+    await typeDate(user, addItem(), '2026-03-01')
+
+    expect(
+      await screen.findByRole('button', {
+        name: t('property.removeListItem', { item: '2026-03-01' }),
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(t('property.suggestedFrom', { tag: 'trip' }))).not.toBeInTheDocument()
+    expect(draft()).toBeInTheDocument()
   })
 
   it('adds a date list as a draft, then writes its items and removes one', async () => {
