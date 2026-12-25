@@ -84,7 +84,6 @@ where
 /// Tauri command: the GitHub and GitLab hosts configured in Settings ›
 /// Integrations, without their tokens.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_integrations<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
 ) -> Result<Vec<Integration>, AppError> {
@@ -95,7 +94,6 @@ pub async fn list_integrations<R: tauri::Runtime>(
 /// Tauri command: add or replace a host's integration after probing the
 /// provider with the token.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_integration<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     write_pool: State<'_, WritePool>,
@@ -118,7 +116,6 @@ pub async fn set_integration<R: tauri::Runtime>(
 
 /// Tauri command: forget a host's integration and its token.
 #[tauri::command]
-#[specta::specta]
 pub async fn remove_integration<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     host: String,
@@ -132,7 +129,6 @@ pub async fn remove_integration<R: tauri::Runtime>(
 /// Tauri command: the state of each issue, pull-request or merge-request
 /// URL on a configured host, batched per host.
 #[tauri::command]
-#[specta::specta]
 pub async fn fetch_issue_statuses<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     read_pool: State<'_, ReadPool>,

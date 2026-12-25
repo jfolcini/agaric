@@ -13,6 +13,7 @@ function shape(ast: SearchQueryAST, node: FilterNode | undefined = ast.expr): un
     if (f === undefined) throw new Error(`no filter at ${node.index}`)
     return f.kind === 'invalid' ? `!${f.source}` : tokenSource(f)
   }
+  if (node.kind === 'not') return { not: shape(ast, node.child) }
   return { [node.kind]: node.children.map((c) => shape(ast, c)) }
 }
 
@@ -83,9 +84,9 @@ describe('the OR grammar (#6742)', () => {
     expect(errorOf(grouped, '(meeting tag:#a OR tag:#b)')).toBe(message)
   })
 
-  it('flags NOT before a filter or group, keeping NOT between words', () => {
-    const ast = parse('NOT (tag:#a OR tag:#b)')
-    expect(errorOf(ast, 'NOT')).toBe(i18n.t('searchQuery.notBeforeFilter'))
+  it('flags NOT before a group of words, keeping NOT between words', () => {
+    const ast = parse('NOT (cats OR dogs) state:TODO')
+    expect(errorOf(ast, 'NOT')).toBe(i18n.t('searchQuery.notBeforeWords'))
     expect(parse('(cats NOT dogs) (tag:#a OR tag:#b)').freeText).toBe('cats NOT dogs')
   })
 

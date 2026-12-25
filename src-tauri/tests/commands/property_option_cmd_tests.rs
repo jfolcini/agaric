@@ -104,7 +104,7 @@ fn doc_value(mat: &Materializer, block: &str, key: &str) -> Option<PropertyValue
         .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders(key)
+        .read_property_holders(TEST_SPACE_ID, key)
         .unwrap()
         .into_iter()
         .find(|(id, _)| id == block)
@@ -117,7 +117,7 @@ fn doc_options(mat: &Materializer, key: &str) -> Option<String> {
         .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_def(key)
+        .read_property_def(TEST_SPACE_ID, key)
         .unwrap()
         .and_then(|def| def.options)
 }

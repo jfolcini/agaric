@@ -62,12 +62,8 @@ use agaric_store::db::now_ms;
 ///
 /// An op's engine writes, its cascade over its cohort included, commit with
 /// the op, so an export taken after this read holds every op at or below it.
-/// Two engine writes land after the commit instead:
-///
-/// * an op parked in `materializer_retry_queue`, durable on its own.
-/// * draft recovery (`recovery::draft_recovery`), which runs only at boot and
-///   awaits its engine write before the periodic pass is spawned, so no pass
-///   reads a head between its commit and that write.
+/// The one engine write that lands after the commit instead is that of an op
+/// parked in `materializer_retry_queue`, durable on its own.
 ///
 /// Replicated rows never reach an engine through the op log. A read error
 /// fails the pass: a row stamped below what it holds is an op a replay boot

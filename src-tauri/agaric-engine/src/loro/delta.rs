@@ -222,8 +222,7 @@ const BOOTS_FROM_SAVED_ROWS_KEY: &str = "loro.boots_from_saved_rows";
 /// builds the engines from the rows alone.
 ///
 /// Absent on a vault no boot of this build has finished recovering; while an
-/// op's own engine write is in no engine (during a replay boot, and while boot
-/// writes back a draft, whose op commits before its engine apply); and after a
+/// op's own engine write is in no engine (during a replay boot); and after a
 /// rollback rewound an engine past a sync import, until the full pass that
 /// follows ([`LoroEngineRegistry::owe_full_pass`]). It does not cover the
 /// engine write that follows a commit: a kill between a

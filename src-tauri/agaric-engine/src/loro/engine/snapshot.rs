@@ -523,8 +523,8 @@ impl LoroEngine {
 
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), those a page brought back on another node, the
-    /// Trash pages of the local blocks kept from that purge, and whether it
+    /// gone after the rebuild), those live on another node, the Trash
+    /// pages of the local blocks kept from that purge, and whether it
     /// merged any twin.
     fn reindex_purged_and_kept(&mut self) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
@@ -546,10 +546,7 @@ impl LoroEngine {
             .collect();
         let replaced = before
             .iter()
-            .filter(|(id, node)| {
-                self.index.get(*id).is_some_and(|now| now != *node)
-                    && self.left_for_another_space(**node)
-            })
+            .filter(|(id, node)| self.index.get(*id).is_some_and(|now| now != *node))
             .map(|(id, _)| agaric_core::ulid::BlockId::from_trusted(id))
             .collect();
         Ok(Reindexed {
@@ -996,8 +993,8 @@ pub struct ImportDelta {
     pub rank_only: Vec<agaric_core::ulid::BlockId>,
     /// Blocks hard-purged by this import (caller's Pass D).
     pub purged: Vec<agaric_core::ulid::BlockId>,
-    /// Blocks whose page this import took to another space and back: the node
-    /// they had is purged, and they are live on another.
+    /// Blocks live on another node than before: the page went to another space
+    /// and back, or another device kept them from a purge.
     pub replaced: Vec<agaric_core::ulid::BlockId>,
     /// What the doc held before this import.
     pub had: VersionVector,

@@ -1012,15 +1012,6 @@ mod tests {
 
     const ALL: [&str; 6] = ["P", "OLD", "OTHER", "Q", "APART", "NEW"];
 
-    fn wrote(block_id: &str, left_at: Option<i64>, writes: Vec<BlockWrite>) -> UnseenWrites {
-        UnseenWrites {
-            block_id: block_id.to_owned(),
-            left_at,
-            created: false,
-            writes,
-        }
-    }
-
     fn file(name: &str) -> AttachmentFields {
         AttachmentFields {
             filename: name.to_owned(),
@@ -1048,18 +1039,6 @@ mod tests {
             id: id.to_owned(),
             fields: file(name),
             deleted_at,
-        }
-    }
-
-    fn alias(alias: &str, on: bool) -> BlockWrite {
-        let alias = alias.to_owned();
-        BlockWrite::Alias { alias, on }
-    }
-
-    fn place(parent: &str, after: &[&str]) -> BlockWrite {
-        BlockWrite::Place {
-            parent: parent.to_owned(),
-            after: after.iter().map(|id| (*id).to_owned()).collect(),
         }
     }
 

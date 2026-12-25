@@ -318,7 +318,7 @@ async fn seed_property_def(
         .expect("seed def engine");
     guard
         .engine_mut()
-        .apply_set_property_def(key, Some(&def))
+        .apply_set_property_def(TEST_SPACE_ID, key, Some(&def))
         .expect("seed def root");
 }
 
@@ -342,7 +342,11 @@ fn seed_block_into_engine(state: &agaric_engine::loro::shared::LoroState, b: &Va
     state
         .registry
         .seed(&doc_of(&space), DEV, |engine| {
-            engine.apply_create_block(&id, block_type, content, parent_id.as_deref(), position)
+            engine.apply_create_block(&id, block_type, content, parent_id.as_deref(), position)?;
+            if parent_id.is_none() {
+                engine.place_in_space(&id, TEST_SPACE_ID, 0)?;
+            }
+            Ok::<_, agaric_core::error::AppError>(())
         })
         .expect("seed apply_create_block into engine");
 }

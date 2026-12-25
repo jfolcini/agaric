@@ -306,6 +306,23 @@ describe('paste', () => {
     paste(ed, '[[Plan]]')
     expect(text(ed)).toBe('- see [[Plan]] now')
   })
+
+  it.each(['((', '[['])(
+    'a copied reference after a typed %s takes it, but not in a fence',
+    (open) => {
+      const ed = build(`see ${open}`)
+      caret(ed, `see ${open}`.length)
+      paste(ed, `((${REF}))`)
+      expect(text(ed)).toBe(`see ((${REF}))`)
+      ed.destroy()
+
+      const fenced = build(`\`\`\`\nf${open}\n\`\`\``)
+      // Two positions lie between lines, so the line break counts twice.
+      caret(fenced, `\`\`\`\n\nf${open}`.length)
+      paste(fenced, `((${REF}))`)
+      expect(text(fenced)).toBe(`\`\`\`\nf${open}((${REF}))\n\`\`\``)
+    },
+  )
 })
 
 describe('the title hint', () => {

@@ -577,7 +577,7 @@ async fn undo_after_later_writes_rereads_them_under_the_old_type_5841() {
         .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders("hours")
+        .read_property_holders(TEST_SPACE_ID, "hours")
         .unwrap()
         .into_iter()
         .any(|(id, _)| id == z);

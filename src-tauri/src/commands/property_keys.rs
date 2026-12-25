@@ -408,7 +408,6 @@ pub async fn merge_property_key_inner(
 /// Tauri command: rename a space's property key. Delegates to
 /// [`rename_property_key_inner`]; the response carries the op ref.
 #[tauri::command]
-#[specta::specta]
 pub async fn rename_property_key(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -431,7 +430,6 @@ pub async fn rename_property_key(
 /// Tauri command: what merging one of a space's property keys into another
 /// would move and drop. Delegates to [`preview_property_merge_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn preview_property_merge(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,
@@ -447,7 +445,6 @@ pub async fn preview_property_merge(
 /// Tauri command: merge one of a space's property keys into another.
 /// Delegates to [`merge_property_key_inner`]; the response carries the op ref.
 #[tauri::command]
-#[specta::specta]
 pub async fn merge_property_key(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,

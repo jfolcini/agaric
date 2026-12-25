@@ -22,14 +22,6 @@ async fn fresh_pool() -> (SqlitePool, TempDir) {
     (pool, dir)
 }
 
-/// The ids `sync_deferred_purges` holds, sorted.
-async fn deferred_purge_ids(pool: &SqlitePool) -> Vec<String> {
-    sqlx::query_scalar("SELECT block_id FROM sync_deferred_purges ORDER BY block_id")
-        .fetch_all(pool)
-        .await
-        .expect("read sync_deferred_purges")
-}
-
 /// How many `blocks` rows each of `ids` has.
 async fn block_counts(pool: &SqlitePool, ids: &[&str]) -> Vec<i64> {
     let mut counts = Vec::with_capacity(ids.len());
@@ -867,9 +859,16 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
     apply_remote(&pool1, &registry1, "device-1", msg_2_to_1)
         .await
         .expect("device-1 imports the move");
-    apply_remote(&pool2, &registry2, "device-2", msg_1_to_2)
+    let outcome = apply_remote(&pool2, &registry2, "device-2", msg_1_to_2)
         .await
         .expect("device-2 imports the delete");
+    let ApplyOutcome::Imported { changed_blocks, .. } = outcome else {
+        panic!("the delete imports, got {outcome:?}");
+    };
+    assert!(
+        changed_blocks.iter().any(|id| id.as_str() == BLOCK_C),
+        "X owes the search index its removal, though the doc did not change it"
+    );
 
     // ── Convergence: identical SQL deleted_at on both peers ──────────
     for id in [BLOCK_A, BLOCK_B, BLOCK_C] {

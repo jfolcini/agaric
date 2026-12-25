@@ -64,7 +64,7 @@ fn in_doc(mat: &Materializer, key: &str) -> Option<String> {
         .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_def(key)
+        .read_property_def(TEST_SPACE_ID, key)
         .unwrap()
         .expect("the doc declares the key")
         .description

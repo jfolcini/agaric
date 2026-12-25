@@ -362,6 +362,9 @@ fn holders_engine(device: &str, n: usize) -> LoroEngine {
         engine
             .apply_create_block(&page, "page", "Retype", None, p as i64)
             .expect("page");
+        engine
+            .place_in_space(&page, RETYPE_SPACE, 0)
+            .expect("space");
         for i in p * RETYPE_PAGE_BLOCKS..((p + 1) * RETYPE_PAGE_BLOCKS).min(n) {
             let id = holder_id(i);
             engine
@@ -478,7 +481,7 @@ async fn undeclare(pool: &SqlitePool, registry: &LoroEngineRegistry) {
         .for_doc(&doc_of(&SpaceId::from_trusted(RETYPE_SPACE)), BENCH_DEVICE)
         .unwrap()
         .engine_mut()
-        .apply_set_property_def(RETYPE_KEY, None)
+        .apply_set_property_def(RETYPE_SPACE, RETYPE_KEY, None)
         .unwrap();
 }
 
@@ -506,7 +509,7 @@ fn bench_create_property_def_over_held_values(c: &mut Criterion) {
                 .for_doc(&doc_of(&SpaceId::from_trusted(RETYPE_SPACE)), BENCH_DEVICE)
                 .unwrap()
                 .engine_mut()
-                .read_property_holders(RETYPE_KEY)
+                .read_property_holders(RETYPE_SPACE, RETYPE_KEY)
                 .unwrap()
                 .len();
             assert_eq!(held, n, "the doc holds the values to re-type");
@@ -609,7 +612,7 @@ fn bench_import_property_def_change(c: &mut Criterion) {
         let mut b = LoroEngine::with_peer_id(BENCH_DEVICE).unwrap();
         b.import(&peer.export_snapshot().unwrap()).unwrap();
         let from_vv = b.version_vector();
-        peer.apply_set_property_def(RETYPE_KEY, Some(&date_def()))
+        peer.apply_set_property_def(RETYPE_SPACE, RETYPE_KEY, Some(&date_def()))
             .unwrap();
         let update = peer.export_update_since(&from_vv).unwrap();
         println!(
@@ -918,12 +921,12 @@ fn bench_import_rename_property_key(c: &mut Criterion) {
             description: None,
         };
         let mut peer = holders_engine(PEER_DEVICE, n);
-        peer.apply_set_property_def(RETYPE_KEY, Some(&text))
+        peer.apply_set_property_def(RETYPE_SPACE, RETYPE_KEY, Some(&text))
             .unwrap();
         let mut b = LoroEngine::with_peer_id(BENCH_DEVICE).unwrap();
         b.import(&peer.export_snapshot().unwrap()).unwrap();
         let from_vv = b.version_vector();
-        peer.apply_rename_property_key(RETYPE_KEY, TARGET_KEY)
+        peer.apply_rename_property_key(RETYPE_SPACE, RETYPE_KEY, TARGET_KEY)
             .unwrap();
         let update = peer.export_update_since(&from_vv).unwrap();
         println!(

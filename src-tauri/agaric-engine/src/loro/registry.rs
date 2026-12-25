@@ -425,9 +425,8 @@ impl LoroEngineRegistry {
     }
 
     /// Boot recovery left a local op in the op log and in no engine: its
-    /// replay or a draft write-back failed. Until the next boot no snapshot
-    /// pass records coverage of the op log (`snapshot::write_pass`), and
-    /// the op log is not pruned.
+    /// replay failed. Until the next boot no snapshot pass records coverage of
+    /// the op log (`snapshot::write_pass`), and the op log is not pruned.
     pub fn boot_left_ops_out(&self) {
         self.boot_left_ops_out.store(true, Ordering::Release);
     }
@@ -1439,19 +1438,6 @@ mod tests {
             r.docs_containing("BLOCK_NOWHERE").is_empty(),
             "no engine holds an unknown block"
         );
-    }
-
-    fn land(r: &LoroEngineRegistry, space: &str, ids: &[&str], at: i64) {
-        r.with_engine(&DocKey::from_stored(space), "device-A", |engine| {
-            for id in ids {
-                let parent = (*id != "P").then_some("P");
-                engine
-                    .apply_create_block(id, "content", id, parent, 0)
-                    .unwrap();
-                engine.stamp_moved_at(id, at).unwrap();
-            }
-        })
-        .unwrap();
     }
 
     /// The doc and the block of an attachment whose SQL row is gone, which is

@@ -41,6 +41,7 @@ export const properties: Record<string, string> = {
   // {{name}} = the tag name typed.
   'query.text.problem': '{{token}} (column {{column}}): {{message}}',
   'query.text.unknownTag': "no tag named '{{name}}' in this space",
+  'query.text.unknownPage': "no page titled '{{name}}' in this space",
 
   // Translators: Query block header: number of results. The "Partial" forms are used while more
   // results remain unloaded, so the count is only what has loaded so far.
@@ -108,12 +109,19 @@ export const properties: Record<string, string> = {
   'advancedQuery.sort.relevance': 'Relevance',
 
   // Translators: Advanced Query view, options of the sort field dropdown. "Created" / "Last
-  // edited" = dates; "Position" = the block's place in its page outline.
+  // edited" = dates; "Position" = the block's place in its page outline; "Page title" = the
+  // page a block is on; "Text" = the block's own words. Choosing "Property" shows a drop-down of properties
+  // (screen-reader label).
   'advancedQuery.sort.column.created': 'Created',
   'advancedQuery.sort.column.lastEdited': 'Last edited',
   'advancedQuery.sort.column.position': 'Position',
   'advancedQuery.sort.column.priority': 'Priority',
   'advancedQuery.sort.column.title': 'Page title',
+  'advancedQuery.sort.column.content': 'Text',
+  'advancedQuery.sort.column.taskState': 'State',
+  'advancedQuery.sort.column.dueDate': 'Due date',
+  'advancedQuery.sort.column.scheduledDate': 'Scheduled',
+  'advancedQuery.sort.propertyKeyLabel': 'Property to sort by',
 
   // Translators: Advanced Query view, "Group by" dropdown and its options. "None" = no grouping;
   // "State" = task state; "Block type" = page, tag or ordinary block. Choosing "Property" shows
@@ -866,8 +874,15 @@ export const properties: Record<string, string> = {
   'tagProperties.section': 'Fields and bulk edit',
   'tagProperties.title': 'Properties for tagged blocks',
   'tagProperties.description':
-    'Blocks tagged with this tag are offered these properties as empty rows.',
+    'Blocks tagged with this tag are offered these properties as empty rows. A default is written on a block when it gets the tag and has no value; blocks already tagged stay as they are.',
   'tagProperties.removeKey': 'Remove {{key}}',
+  'tagProperties.default': 'Default',
+  'tagProperties.defaultLabel': 'Default for {{key}}',
+  'tagProperties.defaultToday': 'Day tagged',
+  'tagProperties.noDefault': 'No default: pages and lists take none',
+  'tagProperties.removeDefault': 'Remove the default for {{key}}',
+  'tagProperties.defaultSaved': 'Blocks that get this tag now get the default for {{key}}',
+  'tagProperties.defaultRemoved': 'Blocks that get this tag no longer get a default for {{key}}',
   'tagProperties.keyAdded': 'Blocks tagged with this tag are now offered {{key}}',
   'tagProperties.keyRemoved': 'Blocks tagged with this tag are no longer offered {{key}}',
   'tagProperties.loadFailed': 'Failed to load the properties for tagged blocks',

@@ -1247,13 +1247,6 @@ mod per_block_map_tests {
             .collect()
     }
 
-    fn write_first(a: &mut LoroEngine, b: &mut LoroEngine) {
-        a.apply_set_property(BLOCK, "kind", Some("book")).unwrap();
-        b.apply_set_property(BLOCK, "stage", Some("draft")).unwrap();
-        a.apply_add_tag(BLOCK, RED).unwrap();
-        b.apply_add_tag(BLOCK, BLUE).unwrap();
-    }
-
     #[test]
     fn a_map_in_the_older_form_reads_writes_and_merges_7838() {
         let (mut a, mut b) = pair(older_form);

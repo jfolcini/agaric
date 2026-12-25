@@ -618,9 +618,8 @@ async fn cache_title(pool: &SqlitePool, page: &str, title: &str) {
 
 #[tokio::test]
 async fn sort_by_title_ascending_with_keyset_pagination() {
-    // Guards the correlated-subquery → LEFT JOIN materialisation for the Title
-    // sort: the sort key (`pages_cache.title_sort_key`) must drive the
-    // ORDER BY and the keyset WHERE identically across page boundaries.
+    // The sort key must drive the ORDER BY and the keyset WHERE identically
+    // across page boundaries.
     let (pool, _d) = test_pool().await;
 
     // Register the space (blocks.space_id REFERENCES spaces(id)).
@@ -648,10 +647,11 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
     ];
     for (id, title) in pages {
         sqlx::query(
-            "INSERT INTO blocks (id, block_type, page_id, space_id) VALUES (?, 'page', ?, ?)",
+            "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
+             VALUES (?1, 'page', ?2, ?1, ?3)",
         )
         .bind(id)
-        .bind(id)
+        .bind(title)
         .bind(SPACE)
         .execute(&pool)
         .await
@@ -1232,6 +1232,33 @@ async fn fulltext_pagination_under_relevance_equals_one_big_page() {
         collected.len(),
         "no duplicate rows across pages"
     );
+}
+
+/// A rank read again can come back a hair off the one the page ended on.
+#[tokio::test]
+async fn a_relevance_page_goes_on_after_its_last_row_when_the_rank_is_a_hair_off() {
+    use base64::Engine as _;
+    let base64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let (pool, _d) = test_pool().await;
+    seed_ft(&pool).await;
+    let page = |cursor: Option<String>| {
+        let mut req = ft_req("alpha");
+        req.limit = Some(1);
+        req.cursor = cursor;
+        compile_and_run(&pool, req)
+    };
+    let cursor = page(None).await.unwrap().next_cursor.unwrap();
+    let next = page(Some(cursor.clone())).await.unwrap().rows;
+
+    let mut held: serde_json::Value =
+        serde_json::from_slice(&base64.decode(&cursor).unwrap()).unwrap();
+    let rank = held["values"][0]["v"].as_f64().unwrap();
+    for off in [1.0 - 1e-12, 1.0 + 1e-12] {
+        held["values"][0]["v"] = (rank * off).into();
+        let moved = base64.encode(held.to_string());
+        let rows = page(Some(moved)).await.unwrap().rows;
+        assert_eq!(rows[0].block.id, next[0].block.id, "{off}");
+    }
 }
 
 /// A word most blocks hold ranks near -1e-6, and blocks differing by one
@@ -3333,7 +3360,7 @@ async fn has_parent_matching_depth_exceeded_is_rejected() {
 /// reverted in the grouped path (`grouped_date_bucket_key_is_correlated_index_seek_2269`).
 ///
 /// This pins the flat statement's shape against the REAL correlated expression
-/// the engine now emits (see `resolve_sort` / `SortJoins` in `engine.rs`): a
+/// the engine now emits (see `LAST_EDITED_EXPR` in `engine.rs`): a
 /// correlated `SEARCH` on the composite index, and NO `MATERIALIZE` node nor a
 /// standalone full `SCAN op_log`.
 #[tokio::test]
@@ -4071,4 +4098,113 @@ async fn leaving_out_a_page_name_keeps_blocks_on_no_page() {
         .unwrap();
         assert_eq!(ids(&resp), everywhere_else, "{pattern}");
     }
+}
+
+/// `true` and `false` find a checkbox as well as the text, and a day the same
+/// day held as text.
+#[tokio::test]
+async fn a_property_equals_a_checkbox_and_a_day_held_as_text() {
+    use crate::filters::primitive::{PropertyPredicate, PropertyValue};
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let ids_of = ["01B1", "01B2", "01B3", "01B4"].map(|id| format!("{id}{}", "0".repeat(21)));
+    set_property_bool(&pool, &ids_of[0], "done", true).await;
+    set_property_bool(&pool, &ids_of[1], "done", false).await;
+    for (id, value) in [(&ids_of[2], "true"), (&ids_of[3], "2026-03-01")] {
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'done', ?)",
+        )
+        .bind(id)
+        .bind(value)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let run = async |value: PropertyValue| {
+        let request = req(leaf(FilterPrimitive::HasProperty {
+            key: "done".to_owned(),
+            predicate: PropertyPredicate::Eq { value },
+        }));
+        ids(&compile_and_run(&pool, request).await.unwrap())
+    };
+    let text = |value: &str| PropertyValue::Text {
+        value: value.to_owned(),
+    };
+    assert_eq!(run(text("true")).await, set(&[&ids_of[0], &ids_of[2]]));
+    assert_eq!(run(text("false")).await, set(&[&ids_of[1]]));
+    let day = PropertyValue::Date {
+        value: "2026-03-01".to_owned(),
+    };
+    assert_eq!(run(day).await, set(&[&ids_of[3]]));
+}
+
+/// A range holds for one value the property has: the scalar, one item of the
+/// list, or the `blocks` column of a key kept there. A list with an item on
+/// each side of the range has none in it.
+#[tokio::test]
+async fn a_property_range_holds_for_one_value() {
+    use crate::filters::primitive::{PropertyPredicate, PropertyValue};
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let ids_of = ["01B1", "01B2", "01B3", "01B4"].map(|id| format!("{id}{}", "0".repeat(21)));
+    for (id, column, value) in [
+        (&ids_of[0], "value_num", "3"),
+        (&ids_of[1], "value_num", "5"),
+        (&ids_of[2], "value_list", "[0, 9]"),
+        (&ids_of[3], "value_list", "[0, 4]"),
+    ] {
+        let value_sql = if column == "value_num" {
+            "CAST(? AS REAL)"
+        } else {
+            "?"
+        };
+        // dynamic-sql: the column under test, from the literals above
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO block_properties (block_id, key, {column}) \
+             VALUES (?, 'stars', {value_sql})"
+        )))
+        .bind(id)
+        .bind(value)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query("UPDATE blocks SET due_date = '2026-03-01' WHERE id = ?")
+        .bind(&ids_of[0])
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let num = |value: f64| PropertyValue::Num { value };
+    let date = |value: &str| PropertyValue::Date {
+        value: value.to_owned(),
+    };
+    let between = |key: &str, from: PropertyValue, to: PropertyValue| {
+        req(leaf(FilterPrimitive::HasProperty {
+            key: key.to_owned(),
+            predicate: PropertyPredicate::Between { from, to },
+        }))
+    };
+    let run = async |request| ids(&compile_and_run(&pool, request).await.unwrap());
+
+    assert_eq!(
+        run(between("stars", num(3.0), num(5.0))).await,
+        set(&[&ids_of[0], &ids_of[1], &ids_of[3]])
+    );
+    assert_eq!(
+        run(between("stars", num(3.5), num(4.5))).await,
+        set(&[&ids_of[3]])
+    );
+    assert_eq!(
+        run(between("due_date", date("2026-03-01"), date("2026-03-01"))).await,
+        set(&[&ids_of[0]])
+    );
+    assert_eq!(
+        run(between("due_date", date("2026-03-02"), date("2026-03-02"))).await,
+        set(&[])
+    );
+    assert_eq!(
+        run(between("stars", num(0.0), date("2026-12-31"))).await,
+        set(&[])
+    );
 }

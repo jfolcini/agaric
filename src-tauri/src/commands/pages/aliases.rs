@@ -341,7 +341,6 @@ pub async fn list_page_aliases_by_prefix_inner(
 /// Tauri command: set page aliases. Delegates to [`set_page_aliases_inner`];
 /// the response carries the op refs it appended, for the undo stack (#2468).
 #[tauri::command]
-#[specta::specta]
 pub async fn set_page_aliases(
     ctx: State<'_, WriteCtx>,
     page_id: PageId,
@@ -364,7 +363,6 @@ pub async fn set_page_aliases(
 
 /// Tauri command: get page aliases. Delegates to [`get_page_aliases_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_page_aliases(
     read_pool: State<'_, ReadPool>,
     page_id: PageId,
@@ -376,7 +374,6 @@ pub async fn get_page_aliases(
 
 /// Tauri command: resolve a page by alias. Delegates to [`resolve_page_by_alias_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn resolve_page_by_alias(
     read_pool: State<'_, ReadPool>,
     alias: String,
@@ -390,7 +387,6 @@ pub async fn resolve_page_by_alias(
 /// Tauri command: list page aliases by prefix.
 /// Delegates to [`list_page_aliases_by_prefix_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_page_aliases_by_prefix(
     read_pool: State<'_, ReadPool>,
     prefix: String,

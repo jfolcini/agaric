@@ -54,12 +54,34 @@ describe('QueryResult in the search syntax', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('runs a NOT and shows it before what it negates', async () => {
+    const { container } = render(
+      <QueryResult expression="tag:#work NOT (state:TODO OR priority:2) NOT priority:1" />,
+    )
+
+    // Of the four `work` blocks, one is TODO and one has priority 2.
+    await waitFor(() => expect(header()).toHaveTextContent(t('query.resultCount', { count: 2 })))
+    expect(header()).toHaveTextContent(
+      /tag:#work\s*NOT\s*\(state:TODO\s*OR\s*priority:2\)\s*NOT\s*priority:1/,
+    )
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
   it('shows a tag chip as its tag name', async () => {
     useResolveStore.getState().batchSet([{ id: SEED_IDS.TAG_WORK, title: 'work', deleted: false }])
     render(<QueryResult expression={`#[${SEED_IDS.TAG_WORK}]`} />)
 
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(4))
     expect(within(header()).getByText('tag:#work')).toBeInTheDocument()
+  })
+
+  it('shows a page chip as its title', async () => {
+    const id = SEED_IDS.PAGE_QUICK_NOTES
+    useResolveStore.getState().batchSet([{ id, title: 'Quick Notes', deleted: false }])
+    render(<QueryResult expression={`links-to:[[${id}]] NOT prop:author=[[${id}]]`} />)
+
+    await waitFor(() => expect(header()).toHaveTextContent('links-to:[[Quick Notes]]'))
+    expect(within(header()).getByText('prop:author=[[Quick Notes]]')).toBeInTheDocument()
   })
 
   it('names each token it cannot run in the error state, and runs nothing', async () => {

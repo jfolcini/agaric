@@ -77,6 +77,7 @@ pub mod release_check;
 pub mod spaces;
 pub mod speech;
 pub mod sync_cmds;
+pub(crate) mod tag_defaults;
 pub mod tag_pages;
 pub mod tag_properties;
 pub mod tags;
@@ -364,7 +365,7 @@ pub struct DateRange {
 ///
 /// This is the intentional, semantic IPC boundary type for `list_blocks`:
 /// one explicit `*Request` DTO per command as the IPC boundary type — the
-/// grouping reflects the request, NOT the `tauri-specta` 10-arg limit. A
+/// grouping reflects the request, NOT the `tauri-specta` argument limit. A
 /// new `list_blocks` filter is added as a field here, never as a fresh
 /// top-level command argument. This replaces the older arg-count-driven
 /// `AgendaQuery` overflow bundle, whose only job was to keep the command
@@ -414,7 +415,7 @@ pub struct ListBlocksRequest {
 /// This is the intentional, semantic IPC boundary type for
 /// `query_by_property`: one explicit `*Request` DTO per command as the IPC
 /// boundary type — the grouping reflects the request, NOT the
-/// `tauri-specta` 10-arg limit. A new `query_by_property` filter is added
+/// `tauri-specta` argument limit. A new `query_by_property` filter is added
 /// as a field here, never as a fresh top-level command argument. This
 /// replaces the older arg-count-driven `ExtraQueryFilters` overflow
 /// bundle, which split params arbitrarily (some top-level, some bundled)
@@ -746,12 +747,9 @@ pub struct PropertyRow {
 }
 
 /// Input bundle for the `set_property` Tauri command — collects all
-/// possible typed values into a single struct so the IPC handler stays
-/// Under specta's 10-positional-argument limit (added a 5th
-/// `value_bool` slot which would have made the flat signature exceed
-/// the cap). Exactly one field should be `Some` for non-reserved keys
-/// (the inner validator enforces this); reserved-key clears may pass
-/// all-None.
+/// possible typed values into a single struct. Exactly one field should be
+/// `Some` for non-reserved keys (the inner validator enforces this);
+/// reserved-key clears may pass all-None.
 #[derive(Debug, Clone, Default, Serialize, serde::Deserialize, Type)]
 pub struct SetPropertyArgs {
     #[serde(default)]
@@ -1460,7 +1458,6 @@ mod sanitize_internal_error_tests {
 
 /// Tauri command: list op-log history for a block. Delegates to [`get_block_history_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_block_history(
     pool: State<'_, ReadPool>,
     block_id: String,
@@ -1492,7 +1489,6 @@ pub async fn get_block_history(
 /// button. Infallible, but returns `Result<bool, AppError>` to match this
 /// module's command convention (see module doc comment).
 #[tauri::command]
-#[specta::specta]
 pub fn self_update_disabled() -> Result<bool, AppError> {
     Ok(crate::self_update_disabled())
 }

@@ -39,8 +39,8 @@ use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{
     BuiltinPropertyDef, CreateBlockPayload, OpPayload, PropertyList, PropertyListItem,
-    PropertyValueFields, SPACE_PROPERTY_KEY, SetPropertyPayload, TAG_PROPERTIES_KEY,
-    builtin_property_def, is_reserved_property_key, validate_set_property,
+    PropertyValueFields, SPACE_PROPERTY_KEY, SetPropertyPayload, TAG_DEFAULTS_KEY,
+    TAG_PROPERTIES_KEY, builtin_property_def, is_reserved_property_key, validate_set_property,
 };
 use agaric_store::op_log;
 use agaric_store::pagination::BlockRow;
@@ -681,7 +681,8 @@ pub async fn load_value_types(
 /// undeclared key, which takes any shape, but one the app keeps for itself
 /// ([`agaric_store::op::is_internal_property_key`]) other than
 /// [`TAG_PROPERTIES_KEY`], which takes only a list of user keys
-/// ([`validate_tag_properties`]). Under a definition each
+/// ([`validate_tag_properties`]). [`TAG_DEFAULTS_KEY`] takes no list but the
+/// text [`validate_tag_defaults`] reads. Under a definition each
 /// item is then held to its type as a single value is: a number under
 /// `number`, a string otherwise, which is a `YYYY-MM-DD` date under `date`, a
 /// stored datetime under `datetime`, a block id under `ref` and one of the
@@ -693,6 +694,9 @@ fn validate_list_value(
     let key = &payload.key;
     if key == TAG_PROPERTIES_KEY {
         return validate_tag_properties(payload.value_list.as_ref());
+    }
+    if key == TAG_DEFAULTS_KEY {
+        return validate_tag_defaults(payload.value_text.as_deref());
     }
     let list_decl = declaration.filter(|decl| decl.multiple);
     let Some(list) = &payload.value_list else {
@@ -746,10 +750,7 @@ fn validate_tag_properties(list: Option<&PropertyList>) -> Result<(), AppError> 
         )));
     };
     for item in &list.0 {
-        let fits = matches!(item, PropertyListItem::Text(k)
-            if agaric_store::op::is_valid_property_key(k)
-                && !agaric_store::op::is_builtin_property_key(k)
-                && !agaric_store::op::is_internal_property_key(k));
+        let fits = matches!(item, PropertyListItem::Text(k) if is_user_property_key(k));
         if !fits {
             return Err(AppError::validation(format!(
                 "Property '{TAG_PROPERTIES_KEY}' lists property keys a user can set, \
@@ -758,6 +759,35 @@ fn validate_tag_properties(list: Option<&PropertyList>) -> Result<(), AppError> 
         }
     }
     Ok(())
+}
+
+/// Whether `key` is one a user can set: neither a built-in nor one the app
+/// keeps for itself.
+fn is_user_property_key(key: &str) -> bool {
+    agaric_store::op::is_valid_property_key(key)
+        && !agaric_store::op::is_builtin_property_key(key)
+        && !agaric_store::op::is_internal_property_key(key)
+}
+
+/// A tag's [`TAG_DEFAULTS_KEY`]: a JSON object of user keys to texts. A text
+/// is not held to its key's type here, which may change after: one that does
+/// not fit is left out when a block gets the tag.
+fn validate_tag_defaults(text: Option<&str>) -> Result<(), AppError> {
+    let defaults = text.and_then(|text| {
+        serde_json::from_str::<std::collections::BTreeMap<String, String>>(text).ok()
+    });
+    let fits = defaults.is_some_and(|defaults| {
+        defaults
+            .iter()
+            .all(|(key, value)| is_user_property_key(key) && !value.is_empty())
+    });
+    if fits {
+        return Ok(());
+    }
+    Err(AppError::validation(format!(
+        "Property '{TAG_DEFAULTS_KEY}' holds the JSON object of a default text \
+         for each property key a user can set."
+    )))
 }
 
 /// Step 4 of [`validate_property_value`]: the payload's populated field must
@@ -2104,5 +2134,65 @@ mod validate_property_value_tests {
             check_property_value("starts", &read("2026-11-14"), Some(&decl("datetime", None)))
                 .is_err()
         );
+    }
+}
+
+#[cfg(test)]
+mod tag_key_tests {
+    use super::*;
+
+    fn payload(
+        key: &str,
+        text: Option<&str>,
+        list: Option<Vec<PropertyListItem>>,
+    ) -> SetPropertyPayload {
+        SetPropertyPayload {
+            block_id: BlockId::test_id("01TAG"),
+            key: key.into(),
+            value_text: text.map(Into::into),
+            value_num: None,
+            value_date: None,
+            value_ref: None,
+            value_bool: None,
+            value_list: list.map(PropertyList),
+            prior: None,
+        }
+    }
+
+    /// The keys a tag's lists and defaults refuse: a built-in, one the app
+    /// keeps for itself and one no property can have.
+    const NOT_A_USERS: [&str; 3] = ["due_date", "tag_properties", "not a key"];
+
+    #[test]
+    fn a_tags_key_list_takes_user_keys_alone_7857() {
+        let takes = |text: Option<&str>, keys: Option<&[&str]>| {
+            let items = keys.map(|keys| {
+                let text = |key: &&str| PropertyListItem::Text((*key).into());
+                keys.iter().map(text).collect()
+            });
+            validate_list_value(&payload(TAG_PROPERTIES_KEY, text, items), None).is_ok()
+        };
+        assert!(takes(None, Some(&["stage", "author"])));
+        assert!(!takes(Some("stage"), None), "a text");
+        for key in NOT_A_USERS {
+            assert!(!takes(None, Some(&["stage", key])), "{key}");
+        }
+        let number = Some(vec![PropertyListItem::Num(3.0)]);
+        let refused = validate_list_value(&payload(TAG_PROPERTIES_KEY, None, number), None);
+        assert!(refused.is_err(), "a number");
+    }
+
+    #[test]
+    fn a_tags_defaults_take_a_text_per_user_key_7857() {
+        let takes = |text: &str| {
+            validate_list_value(&payload(TAG_DEFAULTS_KEY, Some(text), None), None).is_ok()
+        };
+        assert!(takes(r#"{"stage":"draft","begun":"today"}"#));
+        assert!(!takes("draft"), "no object");
+        assert!(!takes(r#"{"stage":""}"#), "an empty default");
+        assert!(!takes(r#"{"stage":1}"#), "a number");
+        for key in NOT_A_USERS {
+            assert!(!takes(&format!(r#"{{"{key}":"a"}}"#)), "{key}");
+        }
     }
 }

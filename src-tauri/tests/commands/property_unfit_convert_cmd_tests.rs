@@ -78,7 +78,7 @@ pub(super) fn engine_values(mat: &Materializer, key: &str) -> Vec<(String, Prope
         .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders(key)
+        .read_property_holders(TEST_SPACE_ID, key)
         .unwrap();
     held.sort_by(|a, b| a.0.cmp(&b.0));
     held

@@ -685,12 +685,18 @@ describe('QueryBuilderModal', () => {
       expect(onSave).toHaveBeenCalledWith(text)
     })
 
-    it('saves a Not as a v2 payload, and says it is not text', async () => {
+    it('saves a condition on the parent as a v2 payload, and says it is not text', async () => {
       const user = userEvent.setup()
       const onSave = vi.fn()
       const filter = {
         type: 'And' as const,
-        children: [{ type: 'Not' as const, child: todo }, tagged],
+        children: [
+          {
+            type: 'Leaf' as const,
+            primitive: { type: 'HasParentMatching' as const, matcher: todo },
+          },
+          tagged,
+        ],
       }
       const payload = encodeInlineQueryPayload({ filter, table: false })
       render(<QueryBuilderModal {...defaultProps} onSave={onSave} initialExpression={payload} />)

@@ -29,7 +29,6 @@
 //! Not reached: clocks that disagree, a command killed half way, the order of
 //! blocks, and files, links, aliases and templates.
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
@@ -96,12 +95,17 @@ struct World {
     seen: Vec<HashSet<usize>>,
     /// Per block, the characters somebody typed into it, each typed once.
     typed: HashMap<String, BTreeSet<char>>,
-    erased: BTreeSet<char>,
+    /// Per character, the device and the number of the op that typed it.
+    typed_by: HashMap<char, (usize, i64)>,
+    /// Per character, the devices that erased it.
+    erased: BTreeMap<char, BTreeSet<usize>>,
     /// Blocks some device deleted for good, and what it saw of them.
     purged: HashSet<String>,
     purged_chars: BTreeSet<char>,
     purged_tagged: HashSet<String>,
-    /// Characters an undo put back: another device can have erased them meanwhile.
+    /// What a device that deleted something for good saw of every other block.
+    on_screen: HashMap<String, (BTreeSet<char>, bool)>,
+    /// Characters an undo put back that another device erased too.
     brought_back: BTreeSet<char>,
     /// Per device, the op numbers of each step it can take back.
     undoable: Vec<Vec<(i64, i64)>>,
@@ -446,11 +450,11 @@ impl World {
         })
     }
 
-    /// [`Self::run`], with `step` in `steps` unless it did nothing.
-    async fn run_noted(&mut self, step: Step, steps: &RefCell<Vec<Step>>) {
-        steps.borrow_mut().push(step.clone());
+    /// Run `step`, and keep it in `steps` when it did something.
+    async fn take(&mut self, step: Step, steps: &mut Vec<Step>) {
+        steps.push(step.clone());
         if !self.run(&step).await {
-            steps.borrow_mut().pop();
+            steps.pop();
         }
     }
 
@@ -505,13 +509,14 @@ impl World {
                 let text: String = text.into_iter().collect();
                 self.devs[d].edit(&id, &text).await;
                 self.typed.entry(block).or_default().insert(*tok);
+                self.typed_by.insert(*tok, (d, self.last_op(d).await));
             }
             Step::Erase { tok, .. } => {
                 if !row.text.contains(*tok) {
                     return false;
                 }
                 self.devs[d].edit(&id, &row.text.replace(*tok, "")).await;
-                self.erased.insert(*tok);
+                self.erased.entry(*tok).or_default().insert(d);
             }
             Step::Set { key, v, .. } => {
                 self.devs[d].set(&id, KEYS[*key], v).await;
@@ -606,7 +611,7 @@ impl World {
             })
             .collect();
         listed.sort_unstable();
-        let Some((at, b)) = listed.iter().rev().nth(nth).or(listed.first()) else {
+        let Some((at, b)) = listed.iter().rev().nth(nth) else {
             return false;
         };
         self.devs[d].restore(&BlockId::from_trusted(b), *at).await;
@@ -653,12 +658,24 @@ impl World {
         self.devs[d].mat.flush_background().await.unwrap();
         self.last_seq[d] = self.last_op(d).await;
         let after = self.rows(d).await;
+        let goes = |b: &String| {
+            let mut above = std::iter::successors(Some(b), |b| before.get(*b)?.parent.as_ref());
+            above.any(|b| *b == root)
+        };
         for (b, r) in before.iter().filter(|(b, _)| !after.contains_key(*b)) {
+            if !goes(b) {
+                continue;
+            }
             self.purged.insert(b.clone());
             self.purged_chars.extend(r.text.chars());
             if r.tag {
                 self.purged_tagged.insert(b.clone());
             }
+        }
+        for (b, r) in &after {
+            let known = self.on_screen.entry(b.clone()).or_default();
+            known.0.extend(r.text.chars());
+            known.1 |= r.tag;
         }
         true
     }
@@ -692,10 +709,21 @@ impl World {
         for (b, new) in &after {
             let Some(old) = before.get(b) else { continue };
             for t in old.text.chars().filter(|t| !new.text.contains(*t)) {
-                self.erased.insert(t);
+                // What another step or device typed is not this step's to take.
+                let typed = self.typed_by.get(&t);
+                if typed.is_some_and(|(by, seq)| *by == d && (from..=to).contains(seq)) {
+                    self.erased.entry(t).or_default().insert(d);
+                }
             }
             for t in new.text.chars().filter(|t| !old.text.contains(*t)) {
-                self.brought_back.insert(t);
+                if let Some(by) = self.erased.get_mut(&t) {
+                    by.remove(&d);
+                    if by.is_empty() {
+                        self.erased.remove(&t);
+                    } else {
+                        self.brought_back.insert(t);
+                    }
+                }
             }
             if old.parent != new.parent {
                 self.wrote(d, b, "parent", new.parent.clone().unwrap_or_default());
@@ -741,6 +769,15 @@ impl World {
         let mut bad = Faults::new();
         let rows = self.rows(0).await;
         let mine = shared_rows(&self.devs[0].pool).await;
+        for i in 1..self.devs.len() {
+            let theirs = self.rows(i).await;
+            for (b, r) in &rows {
+                let values = |r: &Row| (r.props.clone(), r.todo.clone(), r.tag);
+                if theirs.get(b).is_some_and(|t| values(t) != values(r)) {
+                    bad.insert("devices differ in values".into(), self.name(b));
+                }
+            }
+        }
         for d in &self.devs[1..] {
             let theirs = shared_rows(&d.pool).await;
             if theirs != mine {
@@ -767,8 +804,44 @@ impl World {
                 bad.insert("documents differ".into(), d.id.into());
             }
         }
+        // The writes nobody replaced knowingly, per slot.
+        let over: HashSet<usize> = self
+            .writes
+            .iter()
+            .flat_map(|w| w.over.iter().copied())
+            .collect();
+        let mut top: BTreeMap<(&str, &'static str), BTreeSet<&str>> = BTreeMap::new();
+        for (n, w) in self.writes.iter().enumerate() {
+            if !over.contains(&n) {
+                top.entry((&w.block, w.slot)).or_default().insert(&w.value);
+            }
+        }
+        // A purge takes a block dragged onto the page meanwhile, and what is under it
+        // (`a_block_only_moved_under_the_purged_page_is_purged_6561`).
+        let mut purged: HashSet<&str> = self.purged.iter().map(String::as_str).collect();
+        loop {
+            let before = purged.len();
+            for (&(b, _), under) in top.iter().filter(|((_, slot), _)| *slot == "parent") {
+                let mut gone = under.iter().map(|page| purged.contains(page));
+                let took = if rows.contains_key(b) {
+                    gone.all(|gone| gone)
+                } else {
+                    gone.any(|gone| gone)
+                };
+                if took {
+                    purged.insert(b);
+                }
+            }
+            if purged.len() == before {
+                break;
+            }
+        }
+        let tag_known = |b: &str| {
+            self.purged_tagged.contains(b)
+                || !self.purged.contains(b) && self.on_screen.get(b).is_some_and(|known| known.1)
+        };
         for b in self.pages.iter().chain(self.blocks.iter().flatten()) {
-            if !rows.contains_key(b.as_str()) && self.purged.contains(b.as_str()) {
+            if !rows.contains_key(b.as_str()) && purged.contains(b.as_str()) {
                 if self.devs[0].space_of(b).is_some() {
                     bad.insert("purged in the rows only".into(), self.name(b.as_str()));
                 }
@@ -784,9 +857,14 @@ impl World {
         for (b, toks) in &self.typed {
             let Some(r) = rows.get(b) else {
                 let kept = |t: &&char| {
-                    !self.erased.contains(t)
+                    !self.erased.contains_key(t)
                         && !self.brought_back.contains(t)
                         && !self.purged_chars.contains(t)
+                        && !(purged.contains(b.as_str())
+                            && self
+                                .on_screen
+                                .get(b)
+                                .is_some_and(|known| known.0.contains(t)))
                 };
                 if let Some(t) = toks.iter().find(kept) {
                     bad.insert(
@@ -802,7 +880,7 @@ impl World {
                     continue;
                 }
                 match (
-                    self.erased.contains(t),
+                    self.erased.contains_key(t),
                     r.text.chars().filter(|c| c == t).count(),
                 ) {
                     (false, 0) => {
@@ -818,23 +896,11 @@ impl World {
                 }
             }
         }
-        // The writes nobody replaced knowingly, per slot.
-        let over: HashSet<usize> = self
-            .writes
-            .iter()
-            .flat_map(|w| w.over.iter().copied())
-            .collect();
-        let mut top: BTreeMap<(&str, &'static str), BTreeSet<&str>> = BTreeMap::new();
-        for (n, w) in self.writes.iter().enumerate() {
-            if !over.contains(&n) {
-                top.entry((&w.block, w.slot)).or_default().insert(&w.value);
-            }
-        }
         for (&(b, slot), ok) in &top {
             // On a block another device deleted for good, text or a tag it had not seen
             // keeps the block. Every other value goes with it.
-            let kept_by = slot == "tag" && ok.contains("true") && !self.purged_tagged.contains(b);
-            if self.purged.contains(b) && !kept_by {
+            let kept_by = slot == "tag" && ok.contains("true") && !tag_known(b);
+            if purged.contains(b) && !kept_by {
                 continue;
             }
             let Some(r) = rows.get(b) else {
@@ -1029,11 +1095,13 @@ async fn world(start: &Start) -> World {
         writes: vec![],
         seen: vec![HashSet::new(); devices],
         typed: HashMap::new(),
-        erased: BTreeSet::new(),
+        typed_by: HashMap::new(),
+        erased: BTreeMap::new(),
         brought_back: BTreeSet::new(),
         purged: HashSet::new(),
         purged_chars: BTreeSet::new(),
         purged_tagged: HashSet::new(),
+        on_screen: HashMap::new(),
         undoable: vec![vec![]; devices],
         last_seq: vec![0; devices],
         n: start.blocks.len(),
@@ -1102,9 +1170,8 @@ async fn finish(mut w: World) -> Faults {
     bad
 }
 
-/// Runs the history of `seed`, and leaves in `steps` what it ran, also when a
-/// step panics.
-async fn history(start: &Start, seed: u64, moves: bool, steps: &RefCell<Vec<Step>>) -> Faults {
+/// Run a random history. What ran is in `steps`, also when it panics.
+async fn history(start: &Start, seed: u64, moves: bool, steps: &mut Vec<Step>) -> Faults {
     let mut rng = Rng(seed);
     let mut w = world(start).await;
     let devices = start.devices;
@@ -1112,14 +1179,14 @@ async fn history(start: &Start, seed: u64, moves: bool, steps: &RefCell<Vec<Step
         for d in 0..devices {
             for _ in 0..rng.below(4) {
                 if let Some(step) = w.choose(d, moves, &mut rng).await {
-                    w.run_noted(step, steps).await;
+                    w.take(step, steps).await;
                 }
                 if rng.below(6) == 0 {
                     let save = rng.below(2) == 0;
-                    w.run_noted(Step::Restart { d, save }, steps).await;
+                    w.take(Step::Restart { d, save }, steps).await;
                 }
                 if rng.below(4) == 0 {
-                    w.run_noted(Step::Undo { d }, steps).await;
+                    w.take(Step::Undo { d }, steps).await;
                 }
             }
         }
@@ -1127,7 +1194,7 @@ async fn history(start: &Start, seed: u64, moves: bool, steps: &RefCell<Vec<Step
             let to = rng.below(devices);
             let from = (to + 1 + rng.below(devices - 1)) % devices;
             let killed = rng.below(3) == 0;
-            w.run_noted(Step::Pull { to, from, killed }, steps).await;
+            w.take(Step::Pull { to, from, killed }, steps).await;
         }
     }
     finish(w).await
@@ -1187,21 +1254,22 @@ fn shortened(start: &Start, mut steps: Vec<Step>, mut bad: Faults) -> (Faults, V
     }
 }
 
-/// Run `histories` of `devices` devices, and panic with each that fails: its
-/// seed, its shortest form and its faults. Only the first few are shortened.
-fn check(devices: usize, first_seed: u64, histories: u64, moves: bool) {
+/// Run the history of each of `seeds` on `devices` devices, and panic with each
+/// that fails: its seed, its shortest form and its faults. Only the first few
+/// are shortened.
+fn check(devices: usize, seeds: impl Iterator<Item = u64>, moves: bool) {
     const SHORTENED: usize = 5;
     crate::db::distinct_now_ms();
     let start = block_on(start(devices));
-    let mut failed = Vec::new();
-    for seed in first_seed..first_seed + histories {
-        let steps = RefCell::default();
-        let mut bad = caught(history(&start, seed, moves, &steps));
-        let mut steps = steps.into_inner();
+    let (mut ran, mut failed) = (0, Vec::new());
+    for seed in seeds {
+        ran += 1;
+        let mut steps = Vec::new();
+        let mut bad = caught(history(&start, seed, moves, &mut steps));
         if bad.is_empty() {
             continue;
         }
-        if failed.len() < SHORTENED && !steps.is_empty() {
+        if failed.len() < SHORTENED {
             (bad, steps) = shortened(&start, steps, bad);
         }
         let story: Vec<String> = steps.iter().map(ToString::to_string).collect();
@@ -1212,7 +1280,7 @@ fn check(devices: usize, first_seed: u64, histories: u64, moves: bool) {
     }
     assert!(
         failed.is_empty(),
-        "{} of {histories} histories of {devices} devices from seed {first_seed} fail:\n{}",
+        "{} of {ran} histories of {devices} devices fail:\n{}",
         failed.len(),
         failed.join("\n")
     );
@@ -1220,12 +1288,13 @@ fn check(devices: usize, first_seed: u64, histories: u64, moves: bool) {
 
 #[test]
 fn two_devices_lose_nothing_in_everyday_use() {
-    check(2, 1, 10, false);
+    // 188 adds a block under one that is deleted for good elsewhere.
+    check(2, (1..10).chain([188]), false);
 }
 
 #[test]
 fn three_devices_lose_nothing_in_everyday_use() {
-    check(3, 1000, 6, false);
+    check(3, 1..9, false);
 }
 
 #[test]
@@ -1237,10 +1306,10 @@ fn search_random_histories() {
                 .unwrap_or_else(|_| panic!("{name}={v} is no number"))
         })
     };
+    let first = number("EVERYDAY_FIRST_SEED", 1000);
     check(
         usize::try_from(number("EVERYDAY_DEVICES", 2)).unwrap(),
-        number("EVERYDAY_FIRST_SEED", 1000),
-        number("EVERYDAY_HISTORIES", 20),
+        first..first + number("EVERYDAY_HISTORIES", 20),
         number("EVERYDAY_MOVES", 0) != 0,
     );
 }

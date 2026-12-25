@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 import { groupResultsByPage, type SearchResultGroup } from '@/components/search/SearchResultGroups'
 import type { SearchToggleState } from '@/components/search/SearchToggleRow'
 import { astFilterParams, treeFilterParams } from '@/components/SearchPanel/searchFilterParams'
+import { usePageRefs } from '@/components/SearchPanel/usePageRefs'
 import { useTagResolution } from '@/components/SearchPanel/useTagResolution'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -46,6 +47,7 @@ import { INTERACTIONS, traceInteraction } from '@/lib/observability'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { astToFilterProjection, type SearchQueryAST } from '@/lib/search-query'
+import { pageTitleOf, searchTree } from '@/lib/search-query/compile-filter'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 import {
   type RecentPage,
@@ -132,20 +134,27 @@ export function useSearchResults({
   // resolves would flash the blocks it drops.
   const excluded = useTagResolution(debouncedProjection.excludedTagNames, currentSpaceId)
   const { tagIds, tagAnyOf, byName } = included
-  const tagResolutionPending = included.pending || excluded.pending
+  const pageTitlesNamed = useMemo(
+    () => [...new Set(debouncedAst.filters.map(pageTitleOf).filter((title) => title !== null))],
+    [debouncedAst],
+  )
+  const pageRefs = usePageRefs(pageTitlesNamed, currentSpaceId)
+  const namesPending = included.pending || excluded.pending || pageRefs.pending
 
   // The two search modes are symmetric. In BOTH modes the
   // structural filters are projected and applied as SQL filters server-side;
   // the only difference is the `isRegex` flag and how the backend interprets
   // the free-text remainder.
-  // A query whose `OR` joins filters sends them as one tree instead.
+  // A query with an `OR` or `NOT` over filters, or a filter no field holds,
+  // sends them as one tree instead.
   const filterParams = useMemo(() => {
-    const { expr } = debouncedAst
-    if (expr)
-      return treeFilterParams({ ...debouncedAst, expr }, new Map([...byName, ...excluded.byName]))
+    const tree = searchTree(debouncedAst)
+    if (tree) {
+      return treeFilterParams(tree, new Map([...byName, ...excluded.byName]), pageRefs.pages)
+    }
     const excludedTagIds = [...excluded.tagIds, ...excluded.tagAnyOf.flat()]
     return astFilterParams(debouncedProjection, tagIds, tagAnyOf, excludedTagIds)
-  }, [debouncedAst, debouncedProjection, tagIds, tagAnyOf, byName, excluded])
+  }, [debouncedAst, debouncedProjection, tagIds, tagAnyOf, byName, excluded, pageRefs.pages])
   // The query key carries every input of the fetch (space / free text / the
   // projected `filterParams` bundle / the three toggles), so a real input change
   // is a fresh query: a late load-more response for a superseded query lands in
@@ -204,7 +213,7 @@ export function useSearchResults({
   const queryEnabled =
     spaceIsReady &&
     currentSpaceId != null &&
-    !tagResolutionPending &&
+    !namesPending &&
     (debouncedAst.freeText.length > 0 || debouncedAst.filters.length > 0)
 
   const {
@@ -299,12 +308,12 @@ export function useSearchResults({
   // the skeleton and the LoadMoreButton busy state alike (`isLoading` would be
   // false during load-more).
   //
-  // It is OR'd with `tagResolutionPending` to keep the busy state continuous
+  // It is OR'd with `namesPending` to keep the busy state continuous
   // across the tag-resolution→search handoff. The query is HELD (disabled) until
   // tag name→id resolution settles, so `isFetching` alone is false in that window
   // and would surface a transient "No results" frame that flickers back to
   // "Searching…" the instant the query enables.
-  const searchLoading = tagResolutionPending || isFetching
+  const searchLoading = namesPending || isFetching
 
   // CAPPED at `MAX_ITEMS`: `loadMore` / `hasMore` are GATED on
   // `candidates.length < MAX_ITEMS`, so once the set reaches the cap with more

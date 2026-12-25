@@ -1684,3 +1684,101 @@ async fn a_page_moved_after_the_move_arrived_leaves_the_block_dragged_off_it_who
     }
     assert_same_notes(&a, &b).await;
 }
+
+// The Trash.
+
+/// Both deleted the block, and the Trash of B has it under A's time. Emptied
+/// there, it is gone on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_both_devices_deleted_goes_when_the_trash_is_emptied_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    b.trash(&one).await;
+    a.trash(&one).await;
+    b.pull(&a).await;
+
+    let emptied = crate::commands::purge_all_deleted_inner(&b.pool, b.id, &b.mat).await;
+    assert_eq!(emptied.unwrap().affected_count, 1);
+    b.mat.flush_background().await.unwrap();
+
+    settle(&a, &b).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&one).await, None, "{}", device.id);
+        assert_eq!(device.space_of(&one), None, "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b).await;
+}
+
+/// Deleted, restored from the Trash, and both undone one after the other: the
+/// block is back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_is_undone_after_the_restore_of_it_was_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let at = b.delete(&one).await;
+    b.restore(&one, at).await;
+    b.undo_last("restore_block").await;
+    assert_eq!(b.outline(&page).await, ["2"]);
+
+    b.undo_last("delete_block").await;
+    assert_eq!(b.outline(&page).await, ["1", "2"]);
+    settle(&a, &b).await;
+    assert_eq!(a.outline(&page).await, ["1", "2"]);
+    assert_same_notes(&a, &b).await;
+}
+
+/// B adds a block, A deletes it, and B undoes the add: the block keeps the time
+/// it went to the Trash on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undone_add_of_a_block_in_the_trash_keeps_its_trash_time_7775() {
+    let (a, b, page, [_]) = plan().await;
+    let new = b.block(&page, "added on B").await;
+    settle(&a, &b).await;
+    let at = a.delete(&new).await;
+    settle(&a, &b).await;
+
+    b.undo_last("create_block").await;
+    settle(&a, &b).await;
+    for device in [&a, &b] {
+        let times = device.trash_times().await;
+        assert_eq!(times.get("added on B"), Some(&at), "{}", device.id);
+    }
+    assert_same_notes(&a, &b).await;
+}
+
+/// A's delete was restored on B, who deleted the block again. A restores it and
+/// reverts its own delete and restore in one go: the block is there as before
+/// both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_and_a_restore_are_reverted_together_after_another_delete_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let at = a.delete(&one).await;
+    settle(&a, &b).await;
+    b.restore(&one, at).await;
+    let again = b.delete(&one).await;
+    settle(&a, &b).await;
+    a.restore(&one, again).await;
+
+    let own: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT device_id, seq FROM op_log WHERE block_id = ? AND device_id = ? \
+         AND op_type IN ('delete_block', 'restore_block')",
+    )
+    .bind(one.as_str())
+    .bind(a.id)
+    .fetch_all(&a.pool)
+    .await
+    .unwrap();
+    assert_eq!(own.len(), 2);
+    let own = own
+        .into_iter()
+        .map(|(device_id, seq)| agaric_store::op::OpRef { device_id, seq })
+        .collect();
+    crate::commands::revert_ops_inner(&a.pool, a.id, &a.mat, own)
+        .await
+        .unwrap();
+
+    settle(&a, &b).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1", "2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b).await;
+}

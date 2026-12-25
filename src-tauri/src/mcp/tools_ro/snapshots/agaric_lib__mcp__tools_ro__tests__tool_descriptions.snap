@@ -456,13 +456,13 @@ expression: wire
         minimum: 1
         type: integer
       sort:
-        description: "[{source: {type: Column, name: created|lastEdited|position|priority|title}, desc?}]. Default: newest first."
+        description: "[{source: {type: Column, name: created|lastEdited|position|priority|title|content|taskState|dueDate|scheduledDate} or {type: Property, key}, desc?}]. A block without the value is last either way. Default: newest first."
         type: array
       space_id:
         description: ULID of the space to query.
         type: string
       where:
-        description: "{type: And|Or, children: [...]}, {type: Not, child} or {type: Leaf, primitive}. Primitives: Tag {tag} (the tag or one nested under it, attached or inline), TagOrRef {tag} (that one tag), TagUnder {tag} (the tag or one nested under it, attached, inline or inherited), HasProperty {key, predicate}, State {values}, Priority {values}, BlockType {values, exclude}, DueDate {predicate}, Scheduled {predicate}, Created {after?, before?}, LastEdited {spec}, LinksTo {target}, LinkedFrom {source} (a page: links held by any block on it), ChildOf {parent}, HasParentMatching {matcher: <where>}, PathGlob {pattern, exclude} (blocks on a page whose title matches the glob in any case; one with no wildcard matches anywhere in it). Property predicate: Exists, NotExists, or Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith {value: {type: Text|Num|Date|Ref, value}}. Date predicate: IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, Between {from, to}. LastEdited spec: Rolling {days}, OlderThan {days}, Range {start, end}. Ids are ULIDs, dates YYYY-MM-DD."
+        description: "{type: And|Or, children: [...]}, {type: Not, child} or {type: Leaf, primitive}. Primitives: Tag {tag} (the tag or one nested under it, attached or inline), TagOrRef {tag} (that one tag), TagUnder {tag} (the tag or one nested under it, attached, inline or inherited), HasProperty {key, predicate}, State {values}, Priority {values}, BlockType {values, exclude}, DueDate {predicate}, Scheduled {predicate}, Created {after?, before?}, LastEdited {spec}, LinksTo {target}, LinkedFrom {source} (a page: links held by any block on it), ChildOf {parent}, HasParentMatching {matcher: <where>}, PathGlob {pattern, exclude} (blocks on a page whose title matches the glob in any case; one with no wildcard matches anywhere in it). Property predicate: Exists, NotExists, or Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith {value: {type: Text|Num|Date|Ref, value}}, or Between {from, to} (both such values, both included). Date predicate: IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, Between {from, to}. LastEdited spec: Rolling {days}, OlderThan {days}, Range {start, end}. Ids are ULIDs, dates YYYY-MM-DD."
         type: object
     required:
       - space_id

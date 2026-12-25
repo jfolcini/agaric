@@ -9732,7 +9732,7 @@ fn root_def(mat: &Materializer, key: &str) -> Option<agaric_store::op::PropertyD
         .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_def(key)
+        .read_property_def(TEST_SPACE_ID, key)
         .unwrap()
 }
 
@@ -10200,7 +10200,7 @@ async fn a_new_spaces_doc_holds_the_default_definitions_5841() {
         .for_doc(&doc_of(&SpaceId::from_trusted(space.as_str())), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_defs()
+        .read_property_defs(space.as_str())
         .unwrap()
         .into_iter()
         .map(|(key, _)| key)

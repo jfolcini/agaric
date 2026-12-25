@@ -51,7 +51,10 @@ other groups are surface specialties.
   query share the leaf. A block carries a tag attached (`block_tags`) or written
   inline (`block_tag_refs`), except a query block's inline tags, which name what
   it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
-  matches the one tag, carried the same two ways.
+  matches the one tag, carried the same two ways, a query block's inline tags
+  included, as the Tags list counts it.
+- **`State`, `Priority`** with no value and no `is_null` filter nothing. A
+  **`BlockType`** with no value finds nothing, and with `exclude` everything.
 - **`PathGlob`** takes the pattern as typed. Every surface reads it with
   `prepare_globs`: ASCII case folded, anywhere in the title when it holds no
   wildcard, `a, b` and `{a,b}` as either. The compilers take the prepared
@@ -62,13 +65,15 @@ other groups are surface specialties.
   unrepresentable. The vocabulary is `Exists` / `NotExists` /
   `Eq { value }` / `Ne { value }` and the ordered + substring
   comparators `Lt` / `Gt` / `Lte` / `Gte` / `Contains` / `StartsWith` (each
-  carrying a `PropertyValue`).
+  carrying a `PropertyValue`), and `Between { from, to }`, which one value has to
+  satisfy at both ends: two comparisons would let two items of a list each meet one.
 - **`PropertyValue`** — `Text { value }` / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no
   definition holds a day; a day asked of a `datetime` key does not find a day
-  the key kept as text, which does not fit it). `Contains` / `StartsWith` over a `Num` are meaningless and
+  the key kept as text, which does not fit it). The texts `true` and `false`
+  under `Eq` / `Ne` also read `value_bool`. `Contains` / `StartsWith` over a `Num` are meaningless and
   compile to `1=0`, except on a column-backed key (below).
 - A `HasProperty` key migration 0088 keeps out of `block_properties` reads its
   `blocks` column instead (`todo_state`, `priority`, `due_date`,
@@ -146,7 +151,8 @@ defence-in-depth.
   keys on `b.id` (the Pages list on `pc.page_id`, through
   `PagesProjection::compile_path_glob_on`) and Search on `b.page_id`; Pages also
   bounds a pattern's literal head on `idx_pages_cache_title_nocase`.
-  A search whose `OR` joins filters sends them as one
+  A search whose `OR` or `NOT` applies to filters, or that has a condition with no
+  `SearchFilter` field of its own (a comparison, a page, a block type), sends them as one
   `SearchFilter.filter_expr`, compiled by `compile_expr`; `prepare_metadata`
   accepts only the leaves the search syntax writes.
 - **`BacklinkProjection`** ([`backlink/projection.rs`](../../src-tauri/agaric-store/src/backlink/projection.rs))
@@ -160,8 +166,8 @@ defence-in-depth.
   the advanced query's SQL is byte-shape-identical to the Pages surface. The
   exceptions delegate to `SearchProjection`, whose rows are blocks too:
   `last-edited` (Pages reads the page-wide `pages_cache` column), `path` (Pages
-  matches the page row) and `tag-under`. It compiles the relational leaves
-  (`links-to`, `linked-from`, `has-parent-matching`) itself. Pages-only
+  matches the page row), `tag-under`, `links-to` and `linked-from`. It compiles
+  `has-parent-matching` itself. Pages-only
   physical leaves and Search-only leaves fall through to `unsupported()`.
 
 ## Per-surface allow-list gate
@@ -173,7 +179,8 @@ with `AppError::Validation`:
 - `PAGES_ALLOWED_KEYS` — the shared keys plus `orphan` / `stub` /
   `has-no-inbound-links`.
 - `SEARCH_ALLOWED_KEYS` — the shared keys plus `regex` / `case-sensitive` /
-  `whole-word` / `snippet`.
+  `whole-word` / `snippet` and, for the search syntax, `created` / `links-to` /
+  `linked-from`.
 - `BACKLINK_ALLOWED_KEYS` — `has-property` / `priority` plus the metadata
   keys (`state` / `block-type` / `due-date` / `scheduled` / `created`).
 - `QUERY_ALLOWED_KEYS` — the shared keys plus the metadata keys and the
@@ -272,10 +279,17 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    relevance sort source. An FTS5 parse error surfaces as `AppError::Validation`,
    not `Database`.
 6. **Sort + keyset** — `SortSource::Column { name: SortColumn }` maps each key
-   to a *literal* column (the `SortColumn` enum is closed —
-   `Created` / `LastEdited` / `Position` / `Priority` / `Title` — so a sort key
-   can never be a user string spliced into SQL, and `Title` is the title of the
-   page the block is on); `SortSource::Relevance` sorts
+   to a *literal* column (the `SortColumn` enum is closed, so a sort key
+   can never be a user string spliced into SQL); `Title` is the title of the
+   page the block is on, then `b.page_id`, so pages whose titles sort the same
+   keep their blocks apart; `Content` is the block's own text.
+   `SortSource::Property { key }`
+   binds its key and joins that property's one row (and the page a `ref`
+   names), in the order of its type: numbers by size (a checkbox is 0 or 1),
+   dates by time, a select by its option's place, a page by its title, a list by
+   its first item. Under one key numbers come before text, and a missing value is
+   last in both directions. Text sorts in the `TEXT_ORDER` collation
+   (`db::TEXT_ORDER`), the order of `title_sort_key`. `SortSource::Relevance` sorts
    on `fts.rank` and is **rejected unless** a `fulltext` term is present. Every
    sort terminates in the `b.id` tiebreaker so the keyset is total; the default
    is `b.id DESC` (newest-first), or relevance-first when full-text is present.
@@ -294,7 +308,7 @@ hybrid stage lands non-breaking — **none of this is implemented today**:
 - `QueryResultRow::score` is a generic ranking channel. Today it carries the
   full-text `bm25` rank (or `None` for purely structural queries); a future
   vector pass could fill the same channel.
-- `SortSource` is a tagged enum with only `Column` and `Relevance` built. Its
+- `SortSource` is a tagged enum with only `Column`, `Property` and `Relevance` built. Its
   doc reserves `Aggregate` and `VectorScore` (vector similarity) variants,
   intentionally **not** added. Grouped queries run through the separate
   `run_grouped` path rather than a `SortSource::Aggregate`, and there is no

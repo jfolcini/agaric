@@ -634,6 +634,7 @@ export function SearchPanel(): React.ReactElement {
 
   const chipProps = {
     filters: ast.filters,
+    expr: ast.expr,
     onRemove: handleRemoveFilter,
     onClearAll: handleClearAllFilters,
   }

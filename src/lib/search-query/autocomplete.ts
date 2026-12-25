@@ -22,8 +22,10 @@
  * token the user is currently editing.
  */
 
+import { readOrdered, readsAsTyped } from '@/lib/search-query/property-value'
 import { quoteValueIfNeeded } from '@/lib/search-query/serialize'
 import { isWhitespace, tokenize } from '@/lib/search-query/tokenize'
+import { PROP_OPERATOR } from '@/lib/search-query/types'
 
 export type AutocompleteAnchor =
   | { active: 'tag'; query: string; anchor: number }
@@ -190,8 +192,8 @@ export function detectAutocompleteAnchor(input: string, caret: number): Autocomp
 /**
  * `prop:` / `not-prop:` two-step autocomplete.
  *
- * Before the user has typed `=`, the popover lists known property
- * keys. After `=`, the popover lists known values for the
+ * Before the user has typed a comparison, the popover lists known property
+ * keys. After it, the popover lists known values for the
  * already-typed key. The anchor follows the section the user is
  * editing so caret-position-relative popovers don't drift on
  * key→value transition.
@@ -202,21 +204,20 @@ function propAutocomplete(
   prefix: 'prop:' | 'not-prop:',
 ): AutocompleteAnchor {
   const tail = slice.slice(prefix.length)
-  const eq = tail.indexOf('=')
-  if (eq < 0) {
+  const operator = PROP_OPERATOR.exec(tail)
+  if (!operator) {
     return {
       active: 'propKey',
       query: tail,
       anchor: start + prefix.length,
     }
   }
-  const key = tail.slice(0, eq)
-  const valuePartStart = start + prefix.length + eq + 1
+  const valueStart = operator.index + operator[0].length
   return {
     active: 'propValue',
-    key,
-    query: tail.slice(eq + 1),
-    anchor: valuePartStart,
+    key: tail.slice(0, operator.index),
+    query: tail.slice(valueStart),
+    anchor: start + prefix.length + valueStart,
   }
 }
 
@@ -293,7 +294,9 @@ function tokenEndForCaret(input: string, caret: number): number {
  * value, or a `"` that would stay unclosed), so picking a spaced glob from the path-history
  * popover yields a query that re-parses to one chip instead of
  * fragmenting at the space. Sharing the predicate keeps this door from
- * drifting against `tokenSource`.
+ * drifting against `tokenSource`. A `prop:` value is quoted too when bare it
+ * would be read as a page or a range, since the list offers stored text; a
+ * number or a date stays bare, as its property may hold one.
  */
 export function applyAutocompleteReplacement(
   input: string,
@@ -303,8 +306,13 @@ export function applyAutocompleteReplacement(
 ): { nextValue: string; nextCaret: number } {
   if (anchor == null) return { nextValue: input, nextCaret: caret }
   const quoted =
-    anchor.active === 'tag' || anchor.active === 'pathInclude' || anchor.active === 'pathExclude'
-  const value = quoted ? quoteValueIfNeeded(replacement) : replacement
+    anchor.active === 'tag' ||
+    anchor.active === 'pathInclude' ||
+    anchor.active === 'pathExclude' ||
+    anchor.active === 'propValue'
+  const asText =
+    anchor.active === 'propValue' && readsAsTyped(replacement) && readOrdered(replacement) === null
+  const value = asText ? `"${replacement}"` : quoted ? quoteValueIfNeeded(replacement) : replacement
   const c = Math.max(0, Math.min(caret, input.length))
   const before = input.slice(0, anchor.anchor)
   // Extend the replaced region forward from the caret to the end of the

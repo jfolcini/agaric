@@ -29,8 +29,8 @@
 //!    only such terms has no MATCH and keeps the plain FROM.
 //! 5. **Sort + keyset** — the default keyset is `b.id DESC` (or, with a
 //!    `fulltext` term, `fts.rank ASC` relevance-first) terminating in
-//!    `b.id`; each requested [`SortKey`] maps to a literal column / the
-//!    `bm25` rank and always terminates in `b.id`. The cursor encodes the
+//!    `b.id`; each requested [`SortKey`] maps to a literal column, a joined property
+//!    value or the `bm25` rank and always terminates in `b.id`. The cursor encodes the
 //!    full sort tuple of the last row.
 //! 6. **Count** — the FIRST page (no cursor) computes `total_count` via a
 //!    `COUNT(*)` over the same predicate + binds; cursor pages skip it.
@@ -38,6 +38,7 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use crate::db::reserved_key_blocks_column;
@@ -78,78 +79,41 @@ const CURSOR_VERSION: u8 = 1;
 // Sort exprs
 // ───────────────────────────────────────────────────────────────────────────
 
-/// The `LastEdited` sort key and `__last_edited` column. `0` covers a non-ULID
-/// id with no op, because `EngineRow::last_edited` is a non-NULL `i64`.
+/// The `LastEdited` sort key: a correlated seek on `op_log(block_id,
+/// created_at)` per candidate, never a pre-aggregated join, which would
+/// materialise the whole op_log however selective the WHERE is. `0` covers a
+/// non-ULID id with no op.
 static LAST_EDITED_EXPR: LazyLock<String> =
     LazyLock::new(|| format!("COALESCE({}, 0)", last_edited_ms_sql("b.id")));
 
-/// A resolved sort term: the literal SQL expression to ORDER BY, its
-/// direction, and how to read its value off a fetched row for the cursor.
+/// A resolved sort term: the SQL expression to ORDER BY and its direction.
 struct SortTerm {
-    /// The literal SQL expression (NEVER a user string).
-    expr: &'static str,
+    /// The SQL expression, its only user input a bound `?N`.
+    expr: String,
     /// `true` for DESC.
     desc: bool,
-    /// Which column this term sorts on (drives cursor value extraction).
-    column: CursorKind,
+    /// The `bm25` relevance, whose cursor value is compared within a band.
+    is_rank: bool,
 }
 
-/// Which LEFT JOINs the resolved sort terms require so a correlated sort key
-/// is materialised exactly once per candidate row and then reused — in the
-/// SELECT projection, the ORDER BY, and the keyset WHERE — instead of being
-/// re-evaluated as a correlated subquery in each of those positions.
-///
-/// The remaining join is 1:1 with `blocks b` (`pages_cache.page_id` is the
-/// PRIMARY KEY), so it never fans out rows and preserves the exact match
-/// cardinality.
-///
-/// The `LastEdited` sort key is deliberately NOT expressed as a join. It uses
-/// the correlated form [`LAST_EDITED_EXPR`] in all three positions instead. The former
-/// pre-aggregated `LEFT JOIN (SELECT block_id, MAX(created_at) … GROUP BY
-/// block_id)` MATERIALIZEs the WHOLE op_log (all ~500k rows) once per
-/// statement regardless of how selective the candidate WHERE is (~100ms vs
-/// ~0.3ms for a 100-block candidate set) — the same cliff #2269 reverted in
-/// the grouped path (`commands/pages/metadata.rs`). The correlated subquery
-/// instead seeks the `op_log(block_id, created_at)` composite index
-/// (`idx_op_log_block_created`) once per candidate.
-#[derive(Default, Clone, Copy)]
-struct SortJoins {
-    /// The page each block is on, for a Title sort. Exposes
-    /// `pc.title_sort_key`, the Pages view's Alphabetical key; NULL for a
-    /// block on no page, such as a tag.
-    title: bool,
+/// The ORDER BY terms with the joins and binds they read through.
+struct ResolvedSort {
+    terms: Vec<SortTerm>,
+    /// `LEFT JOIN`s for the FROM clause, each at most one row per block, with a
+    /// leading space.
+    joins: String,
+    /// The binds of `joins` and the term expressions, numbered from the
+    /// `next_pos` the sort was resolved at.
+    binds: Vec<Bind>,
 }
 
-impl SortJoins {
-    /// The `LEFT JOIN` fragments to append to the FROM clause (a leading
-    /// space included so it concatenates straight onto `from_clause`). Empty
-    /// when no correlated sort key is in play.
-    fn sql(self) -> String {
-        let mut out = String::new();
-        if self.title {
-            out.push_str(" LEFT JOIN pages_cache pc ON pc.page_id = b.page_id");
-        }
-        out
-    }
-}
-
-/// How a [`SortTerm`]'s cursor value is typed / extracted.
-#[derive(Clone, Copy)]
-enum CursorKind {
-    /// `b.id` — a TEXT ULID.
-    Id,
-    /// `last_edited` epoch-ms (always non-NULL after COALESCE).
-    LastEditedMs,
-    /// `b.position` — nullable INTEGER.
-    Position,
-    /// `b.priority` — nullable TEXT.
-    Priority,
-    /// page title — nullable TEXT.
-    Title,
-    /// `fts.rank` — the `bm25` relevance score (a REAL). Only present on the
-    /// full-text path; lower is a better match. Carried as a float cursor
-    /// value (reusing the existing float handling + `b.id` tiebreak).
-    Rank,
+/// How a property's values are ordered: its declared type and options, or
+/// neither for a key the space does not define.
+#[derive(Default)]
+struct SortDefinition {
+    value_type: Option<String>,
+    /// A `select`'s options, as the JSON array the definition stores; no other type has any.
+    options: Option<String>,
 }
 
 /// One component of an encoded keyset cursor.
@@ -163,6 +127,10 @@ enum CursorValue {
     /// between the serialised cursor rank and SQLite's recomputation does
     /// not skip or duplicate a row at the page boundary.
     Real(f64),
+    /// A REAL sort value as its bits, so it reads back exactly: `serde_json`
+    /// parses a decimal a unit off at times, which would end a page inside a
+    /// run of ties.
+    Num(u64),
     Null,
 }
 
@@ -208,8 +176,133 @@ impl QueryCursor {
     }
 }
 
+/// The definitions of the property keys `sort` names, the built-in ones first.
+async fn read_sort_definitions(
+    pool: &SqlitePool,
+    space_id: &str,
+    sort: &[SortKey],
+) -> Result<HashMap<String, SortDefinition>, AppError> {
+    let mut defs = HashMap::new();
+    for key in sort {
+        let SortSource::Property { key } = &key.source else {
+            continue;
+        };
+        let def = match crate::op::builtin_property_def(key) {
+            Some(def) => SortDefinition {
+                value_type: Some(def.value_type.to_string()),
+                options: def.options_json(),
+            },
+            None => sqlx::query_as!(
+                SortDefinition,
+                r#"SELECT value_type AS "value_type: Option<String>", options
+                   FROM property_definitions WHERE space_id = ? AND key = ?"#,
+                space_id,
+                key
+            )
+            .fetch_optional(pool)
+            .await?
+            .unwrap_or_default(),
+        };
+        defs.insert(key.clone(), def);
+    }
+    Ok(defs)
+}
+
+/// The place of `value` in the options array bound at `?{pos}`, and any other
+/// value as it is: a number sorts before text, so the options come first.
+fn option_rank(value: &str, pos: usize) -> String {
+    format!("COALESCE((SELECT o.key FROM json_each(?{pos}) o WHERE o.value = {value}), {value})")
+}
+
+/// Text in [`TEXT_ORDER`](crate::db::TEXT_ORDER); a value that is not text is
+/// compared as before.
+fn in_text_order(value: &str) -> String {
+    format!("{value} COLLATE {}", crate::db::TEXT_ORDER)
+}
+
+/// The sort expression of property `key`, its joins appended to `sort`.
+///
+/// One row of `block_properties` holds one value column, so the COALESCE is
+/// whichever is set; a page is its title, a list its first item. The storage
+/// class orders values of different kinds: numbers (a checkbox is 0 or 1)
+/// before text.
+fn property_sort_expr(
+    key: &str,
+    def: &SortDefinition,
+    sort: &mut ResolvedSort,
+    first: usize,
+) -> String {
+    let bind = |binds: &mut Vec<Bind>, value: &str| {
+        binds.push(Bind::Text(value.to_string()));
+        first + binds.len() - 1
+    };
+    // Named by the bind's place, which no other property of this sort shares.
+    let n = bind(&mut sort.binds, key);
+    let item = format!("json_extract(sp{n}.value_list, '$[0]')");
+    let page = if def.value_type.as_deref() == Some("ref") {
+        format!("COALESCE(sp{n}.value_ref, {item})")
+    } else {
+        format!("sp{n}.value_ref")
+    };
+    sort.joins.push_str(&format!(
+        " LEFT JOIN block_properties sp{n} ON sp{n}.block_id = b.id AND sp{n}.key = ?{n} \
+          LEFT JOIN blocks sr{n} ON sr{n}.id = {page}"
+    ));
+    let value = format!(
+        "COALESCE(sp{n}.value_num, sp{n}.value_bool, sp{n}.value_date, \
+         NULLIF(sp{n}.value_text, ''), sr{n}.content, {item})"
+    );
+    let ranked = match &def.options {
+        Some(options) => option_rank(&value, bind(&mut sort.binds, options)),
+        None => value,
+    };
+    in_text_order(&ranked)
+}
+
+/// The sort expression of a block column. A closed map to literals, so a sort
+/// column is never a user string.
+fn column_sort_expr(name: SortColumn, sort: &mut ResolvedSort, first: usize) -> String {
+    match name {
+        // ULID id == creation order.
+        SortColumn::Created => "b.id".to_string(),
+        SortColumn::LastEdited => LAST_EDITED_EXPR.clone(),
+        SortColumn::Position => "b.position".to_string(),
+        SortColumn::Priority => "b.priority".to_string(),
+        SortColumn::Title => {
+            // Named by the term's place: a sort may name the title twice.
+            let n = sort.terms.len();
+            sort.joins.push_str(&format!(
+                " LEFT JOIN pages_cache pc{n} ON pc{n}.page_id = b.page_id"
+            ));
+            format!("pc{n}.title_sort_key")
+        }
+        SortColumn::Content => in_text_order("NULLIF(b.content, '')"),
+        SortColumn::DueDate => "b.due_date".to_string(),
+        SortColumn::ScheduledDate => "b.scheduled_date".to_string(),
+        SortColumn::TaskState => {
+            let options = crate::op::builtin_property_def("todo_state")
+                .and_then(crate::op::BuiltinPropertyDef::options_json)
+                .expect("todo_state is a built-in select");
+            sort.binds.push(Bind::Text(options));
+            option_rank("b.todo_state", first + sort.binds.len() - 1)
+        }
+    }
+}
+
+/// The column of a property a block keeps in one, and never in `block_properties`.
+fn property_column(key: &str) -> Option<SortColumn> {
+    match key {
+        "todo_state" => Some(SortColumn::TaskState),
+        "priority" => Some(SortColumn::Priority),
+        "due_date" => Some(SortColumn::DueDate),
+        "scheduled_date" => Some(SortColumn::ScheduledDate),
+        _ => None,
+    }
+}
+
 /// Resolve the request's [`SortKey`]s into ordered [`SortTerm`]s, ALWAYS
-/// terminating in the `b.id` tiebreaker so the keyset is total.
+/// terminating in the `b.id` tiebreaker so the keyset is total. Binds are
+/// numbered from `first`.
 ///
 /// Defaults:
 /// * `sort` empty + `has_fulltext` → relevance-first (`fts.rank ASC`,
@@ -221,120 +314,131 @@ impl QueryCursor {
 fn resolve_sort(
     sort: &[SortKey],
     has_fulltext: bool,
-) -> Result<(Vec<SortTerm>, SortJoins), AppError> {
-    let mut terms: Vec<SortTerm> = Vec::with_capacity(sort.len() + 1);
-    let mut joins = SortJoins::default();
-    let mut has_id = false;
+    defs: &HashMap<String, SortDefinition>,
+    first: usize,
+) -> Result<ResolvedSort, AppError> {
+    let mut resolved = ResolvedSort {
+        terms: Vec::with_capacity(sort.len() + 1),
+        joins: String::new(),
+        binds: Vec::new(),
+    };
+    let relevance = |desc| SortTerm {
+        // bm25: lower is a better match, so ascending means best-first.
+        expr: "fts.rank".to_string(),
+        desc,
+        is_rank: true,
+    };
     for key in sort {
-        let (expr, desc, column) = match &key.source {
-            SortSource::Column { name } => {
-                let (expr, column) = match name {
-                    // ULID id == creation order.
-                    SortColumn::Created => ("b.id", CursorKind::Id),
-                    // Correlated per-candidate seek on the composite
-                    // `op_log(block_id, created_at)` index — the SAME
-                    // expression in the SELECT projection, ORDER BY, and keyset
-                    // WHERE. NOT a pre-aggregated derived-table join: that form
-                    // MATERIALIZEs the whole op_log per statement regardless of
-                    // candidate selectivity (~100ms vs ~0.3ms on a 100-block
-                    // set), the cliff reverted in the grouped path.
-                    SortColumn::LastEdited => (LAST_EDITED_EXPR.as_str(), CursorKind::LastEditedMs),
-                    SortColumn::Position => ("b.position", CursorKind::Position),
-                    SortColumn::Priority => ("b.priority", CursorKind::Priority),
-                    SortColumn::Title => {
-                        joins.title = true;
-                        ("pc.title_sort_key", CursorKind::Title)
-                    }
-                };
-                (expr, key.desc, column)
+        let expr = match &key.source {
+            SortSource::Column { name } => column_sort_expr(*name, &mut resolved, first),
+            SortSource::Property { key } => {
+                if let Some(name) = property_column(key) {
+                    column_sort_expr(name, &mut resolved, first)
+                } else {
+                    let undeclared = SortDefinition::default();
+                    let def = defs.get(key).unwrap_or(&undeclared);
+                    property_sort_expr(key, def, &mut resolved, first)
+                }
+            }
+            SortSource::Relevance if has_fulltext => {
+                resolved.terms.push(relevance(key.desc));
+                continue;
             }
             SortSource::Relevance => {
-                if !has_fulltext {
-                    return Err(AppError::validation(
-                        "InvalidSort: `Relevance` requires a `fulltext` term to rank on"
-                            .to_string(),
-                    ));
-                }
-                // bm25: lower is a better match, so the user-facing default
-                // (`desc = false`) means best-first. `desc` still inverts.
-                ("fts.rank", key.desc, CursorKind::Rank)
+                return Err(AppError::validation(
+                    "InvalidSort: `Relevance` requires a `fulltext` term to rank on".to_string(),
+                ));
             }
         };
-        if matches!(column, CursorKind::Id) {
-            has_id = true;
+        resolved.terms.push(SortTerm {
+            expr,
+            desc: key.desc,
+            is_rank: false,
+        });
+        if matches!(
+            key.source,
+            SortSource::Column {
+                name: SortColumn::Title
+            }
+        ) {
+            // Titles that differ only in case or accents share a key: each
+            // page keeps its blocks together, whatever the next term is.
+            resolved.terms.push(SortTerm {
+                expr: "b.page_id".to_string(),
+                desc: true,
+                is_rank: false,
+            });
         }
-        terms.push(SortTerm { expr, desc, column });
     }
-    // Default sort when the request gave none.
-    if terms.is_empty() && has_fulltext {
-        // Relevance-first (lower bm25 = better → ASC), tiebroken by `b.id`.
-        terms.push(SortTerm {
-            expr: "fts.rank",
-            desc: false,
-            column: CursorKind::Rank,
-        });
+    if resolved.terms.is_empty() && has_fulltext {
+        resolved.terms.push(relevance(false));
     }
-    if !has_id {
-        // Final tiebreaker. DESC by default so the bare "no sort" case is
-        // newest-first (ULID order); a relevance default appends an ASC-less
-        // `b.id` that just needs to be deterministic.
-        terms.push(SortTerm {
-            expr: "b.id",
+    if !resolved.terms.iter().any(|term| term.expr == "b.id") {
+        // Final tiebreaker. DESC so the bare "no sort" case is newest-first
+        // (ULID order).
+        resolved.terms.push(SortTerm {
+            expr: "b.id".to_string(),
             desc: true,
-            column: CursorKind::Id,
+            is_rank: false,
         });
     }
-    Ok((terms, joins))
+    Ok(resolved)
 }
 
 // ───────────────────────────────────────────────────────────────────────────
 // Row fetch
 // ───────────────────────────────────────────────────────────────────────────
 
-/// Fetched row: the [`ActiveBlockRow`] plus the two sort exprs that are NOT
-/// `ActiveBlockRow` fields (`last_edited`, `title`), selected as fixed
-/// trailing columns so the cursor can read any sort term's value without a
-/// dynamic column count.
-#[derive(sqlx::FromRow)]
+/// Fetched row: the [`ActiveBlockRow`], its relevance, and its value for each
+/// sort term, which the cursor encodes.
 struct EngineRow {
-    #[sqlx(flatten)]
     block: ActiveBlockRow,
-    #[sqlx(rename = "__last_edited")]
-    last_edited: i64,
-    #[sqlx(rename = "__title")]
-    title: Option<String>,
     /// `fts.rank` (`bm25`) on the full-text path; `NULL` (→ `None`) on the
-    /// structural path. Drives both the relevance keyset cursor value and
-    /// the per-row [`QueryResultRow::score`].
-    #[sqlx(rename = "__rank")]
+    /// structural path: the per-row [`QueryResultRow::score`].
     rank: Option<f64>,
+    sort_values: Vec<CursorValue>,
+}
+
+/// The column a sort term's value is selected under.
+fn sort_alias(i: usize) -> String {
+    format!("__s{i}")
 }
 
 impl EngineRow {
-    /// Read this row's value for `term` as a [`CursorValue`].
-    fn cursor_value(&self, term: &SortTerm) -> CursorValue {
-        match term.column {
-            CursorKind::Id => CursorValue::Text(self.block.id.as_str().to_string()),
-            CursorKind::LastEditedMs => CursorValue::Int(self.last_edited),
-            CursorKind::Position => self
-                .block
-                .position
-                .map_or(CursorValue::Null, CursorValue::Int),
-            CursorKind::Priority => self
-                .block
-                .priority
-                .clone()
-                .map_or(CursorValue::Null, CursorValue::Text),
-            CursorKind::Title => self
-                .title
-                .clone()
-                .map_or(CursorValue::Null, CursorValue::Text),
-            // `fts.rank` is non-NULL on every full-text row (the MATCH is
-            // always present when a Rank term is in play); guard with `None`
-            // → `Null` for total safety.
-            CursorKind::Rank => self.rank.map_or(CursorValue::Null, CursorValue::Real),
-        }
+    fn read(row: &sqlx::sqlite::SqliteRow, terms: &[SortTerm]) -> Result<Self, AppError> {
+        use sqlx::{FromRow as _, Row as _};
+        let sort_values = terms
+            .iter()
+            .enumerate()
+            .map(|(i, term)| cursor_value(row, sort_alias(i).as_str(), term.is_rank))
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            block: ActiveBlockRow::from_row(row)?,
+            rank: row.try_get("__rank")?,
+            sort_values,
+        })
     }
+}
+
+/// `row`'s value under `alias` in the storage class it has, for one property's
+/// values can be of several.
+fn cursor_value(
+    row: &sqlx::sqlite::SqliteRow,
+    alias: &str,
+    is_rank: bool,
+) -> Result<CursorValue, sqlx::Error> {
+    use sqlx::{Row as _, TypeInfo as _, ValueRef as _};
+    let raw = row.try_get_raw(alias)?;
+    if raw.is_null() {
+        return Ok(CursorValue::Null);
+    }
+    let class = raw.type_info().name().to_string();
+    Ok(match class.as_str() {
+        "INTEGER" => CursorValue::Int(row.try_get(alias)?),
+        "REAL" if is_rank => CursorValue::Real(row.try_get(alias)?),
+        "REAL" => CursorValue::Num(row.try_get::<f64, _>(alias)?.to_bits()),
+        _ => CursorValue::Text(row.try_get(alias)?),
+    })
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -358,16 +462,7 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
             // reject it here like the Pages and Search surfaces do.
             // The compiler drops a malformed `created` bound, widening the
             // match, and compares due/scheduled dates lexically.
-            match primitive {
-                FilterPrimitive::LastEdited { spec } => spec.validate()?,
-                FilterPrimitive::DueDate { predicate }
-                | FilterPrimitive::Scheduled { predicate } => predicate.validate()?,
-                FilterPrimitive::Created { after, before } => {
-                    crate::backlink::filters::resolve_range_bound(after.as_ref())?;
-                    crate::backlink::filters::resolve_range_bound(before.as_ref())?;
-                }
-                _ => {}
-            }
+            primitive.validate_dates()?;
             // `has-parent-matching` carries a nested FilterExpr (the
             // parent matcher); its leaves must be gated too, or an unsupported
             // key could slip in via the sub-expression.
@@ -445,13 +540,13 @@ fn keyset_predicate(
         // Equality prefix for terms 0..i.
         for (j, term) in terms.iter().enumerate().take(i) {
             let val = &cursor.values[j];
-            and_clauses.push(eq_clause(term.expr, val, next_pos, &mut binds));
+            and_clauses.push(eq_clause(&term.expr, val, next_pos, &mut binds));
         }
         // Strict comparison on term i.
         let term = &terms[i];
         let val = &cursor.values[i];
         and_clauses.push(strict_clause(
-            term.expr, term.desc, val, next_pos, &mut binds,
+            &term.expr, term.desc, val, next_pos, &mut binds,
         ));
         ors.push(format!("({})", and_clauses.join(" AND ")));
     }
@@ -470,23 +565,15 @@ fn keyset_predicate(
 fn eq_clause(expr: &str, val: &CursorValue, next_pos: &mut usize, binds: &mut Vec<Bind>) -> String {
     match val {
         CursorValue::Null => format!("{expr} IS NULL"),
-        CursorValue::Text(s) => {
-            let p = *next_pos;
-            *next_pos += 1;
-            binds.push(Bind::Text(s.clone()));
-            format!("{expr} IS ?{p}")
-        }
-        CursorValue::Int(i) => {
-            let p = *next_pos;
-            *next_pos += 1;
-            binds.push(Bind::Int(*i));
-            format!("{expr} IS ?{p}")
-        }
         CursorValue::Real(r) => {
             let p = *next_pos;
             *next_pos += 1;
             binds.push(Bind::Real(*r));
             format!("ABS({expr} - ?{p}) <= {RANK_EPSILON:e} * ABS(?{p})")
+        }
+        v => {
+            let p = push_bind(v, next_pos, binds);
+            format!("{expr} IS ?{p}")
         }
     }
 }
@@ -542,6 +629,7 @@ fn push_bind(val: &CursorValue, next_pos: &mut usize, binds: &mut Vec<Bind>) -> 
     match val {
         CursorValue::Text(s) => binds.push(Bind::Text(s.clone())),
         CursorValue::Int(i) => binds.push(Bind::Int(*i)),
+        CursorValue::Num(bits) => binds.push(Bind::Real(f64::from_bits(*bits))),
         // Real (the bm25 rank) is bound inline by `strict_clause`/`eq_clause`
         // because it needs the epsilon band, so it never reaches here.
         CursorValue::Real(_) => unreachable!("push_bind called with Real"),
@@ -660,9 +748,10 @@ pub async fn compile_and_run(
         .filter(|key| !(unranked && matches!(key.source, SortSource::Relevance)))
         .cloned()
         .collect();
-    let (terms, sort_joins) = resolve_sort(&sort, ctx.has_fulltext())?;
+    let defs = read_sort_definitions(pool, &request.space_id, &sort).await?;
+    let sort = resolve_sort(&sort, ctx.has_fulltext(), &defs, ctx.next_pos)?;
     if let Some(c) = cursor.as_ref()
-        && c.values.len() != terms.len()
+        && c.values.len() != sort.terms.len()
     {
         return Err(AppError::validation(
             "cursor: sort-key count does not match this request's sort".to_string(),
@@ -671,8 +760,8 @@ pub async fn compile_and_run(
 
     let (total_count, aggregates) =
         first_page_scalars(pool, &ctx, &request.aggregates, cursor.as_ref()).await?;
-    let rows = fetch_flat_page(pool, &ctx, &terms, &sort_joins, cursor.as_ref(), limit).await?;
-    flat_page_response(rows, &terms, limit, total_count, aggregates)
+    let rows = fetch_flat_page(pool, &ctx, &sort, cursor.as_ref(), limit).await?;
+    flat_page_response(rows, limit, total_count, aggregates)
 }
 
 /// Validate the requested page size, mirroring `PageRequest::new`'s policy:
@@ -880,47 +969,40 @@ async fn match_set_count(pool: &SqlitePool, ctx: &QueryCtx) -> Result<i64, AppEr
 async fn fetch_flat_page(
     pool: &SqlitePool,
     ctx: &QueryCtx,
-    terms: &[SortTerm],
-    sort_joins: &SortJoins,
+    sort: &ResolvedSort,
     cursor: Option<&QueryCursor>,
     limit: i64,
 ) -> Result<Vec<EngineRow>, AppError> {
-    // The keyset binds and the LIMIT bind share ONE counter, and the order is
+    // The sort's binds, numbered from `ctx.next_pos`, come first. The keyset
+    // binds and the LIMIT bind share ONE counter, and the order is
     // load-bearing: `limit_pos` is whatever slot is free AFTER
     // `keyset_predicate` has claimed its own. Read it before that call and
     // every cursor page binds its limit into the first keyset slot instead.
-    let mut next_pos = ctx.next_pos;
+    let mut next_pos = ctx.next_pos + sort.binds.len();
     let (keyset_sql, keyset_binds) = match cursor {
         Some(c) => {
-            let (sql, binds) = keyset_predicate(terms, c, &mut next_pos);
+            let (sql, binds) = keyset_predicate(&sort.terms, c, &mut next_pos);
             (format!(" AND {sql}"), binds)
         }
         None => (String::new(), Vec::new()),
     };
     let limit_pos = next_pos; // LIMIT ?N
-    let fetch_from = format!("{}{}", ctx.from_clause, sort_joins.sql());
+    let fetch_from = format!("{}{}", ctx.from_clause, sort.joins);
+    let sort_select: String = sort
+        .terms
+        .iter()
+        .enumerate()
+        .map(|(i, term)| format!(", {} AS {}", term.expr, sort_alias(i)))
+        .collect();
 
     let fetch_sql = format!(
         "SELECT {cols}, \
-           {last_edited_select} AS __last_edited, \
-           {title_select} AS __title, \
-           {rank_select} AS __rank \
+           {rank_select} AS __rank{sort_select} \
          FROM {fetch_from} \
          WHERE {predicate}{keyset_sql} \
          ORDER BY {order_by} \
          LIMIT ?{limit_pos}",
         cols = crate::pagination::block_row_columns::BLOCK_ROW_RUNTIME_SELECT_WITH_B_ALIAS,
-        // `last_edited` is always the correlated per-candidate seek on
-        // `op_log(block_id, created_at)` — the SAME expression the `LastEdited`
-        // sort emits in ORDER BY and the keyset WHERE (see `SortJoins`). The
-        // pre-aggregated derived-table join was removed: it MATERIALIZEd
-        // the whole op_log per statement regardless of candidate selectivity.
-        last_edited_select = LAST_EDITED_EXPR.as_str(),
-        title_select = if sort_joins.title {
-            "pc.title_sort_key"
-        } else {
-            "NULL"
-        },
         // `__rank` carries `fts.rank` (bm25) on the full-text path and `NULL`
         // on the structural path — selected unconditionally so `EngineRow` has
         // a stable column count. `CAST(NULL AS REAL)` keeps the column's
@@ -931,31 +1013,36 @@ async fn fetch_flat_page(
             "CAST(NULL AS REAL)"
         },
         predicate = ctx.predicate,
-        order_by = order_by_clause(terms),
+        order_by = order_by_clause(&sort.terms),
     );
 
     // dynamic-sql: keyset body varies with the runtime sort mode + compiled FilterExpr tree + optional FTS5 MATCH (macro form cannot express it); all values are bound params.
-    let mut q = sqlx::query_as::<_, EngineRow>(sqlx::AssertSqlSafe(fetch_sql.as_str()));
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(fetch_sql.as_str()));
     if let Some(m) = ctx.match_sanitized.as_ref() {
         q = q.bind(m.clone()); // ?1 = MATCH
     }
     q = q.bind(&ctx.space_id); // ?space_pos
-    for b in &ctx.filter_binds {
-        q = bind_as(q, b);
-    }
-    for b in &keyset_binds {
-        q = bind_as(q, b);
+    for b in ctx
+        .filter_binds
+        .iter()
+        .chain(&sort.binds)
+        .chain(&keyset_binds)
+    {
+        q = bind_raw(q, b);
     }
     q = q.bind(limit + 1); // probe-for-more
 
     // On the full-text path an FTS5 MATCH-syntax error must surface as
     // Validation, not Database. (On the first page the COUNT above already
     // catches it, but cursor pages skip the COUNT, so map here too.)
-    if ctx.has_fulltext() {
-        q.fetch_all(pool).await.map_err(map_fts_error)
+    let rows = if ctx.has_fulltext() {
+        q.fetch_all(pool).await.map_err(map_fts_error)?
     } else {
-        Ok(q.fetch_all(pool).await?)
-    }
+        q.fetch_all(pool).await?
+    };
+    rows.iter()
+        .map(|row| EngineRow::read(row, &sort.terms))
+        .collect()
 }
 
 /// `NULLS LAST` in both directions so the ORDER BY matches the keyset
@@ -979,7 +1066,6 @@ fn order_by_clause(terms: &[SortTerm]) -> String {
 /// row's sort tuple, and fold the rest into the response.
 fn flat_page_response(
     mut rows: Vec<EngineRow>,
-    terms: &[SortTerm],
     limit: i64,
     total_count: Option<i64>,
     aggregates: Vec<AggregateResult>,
@@ -990,8 +1076,8 @@ fn flat_page_response(
         rows.truncate(limit_usize);
     }
     let next_cursor = if has_more {
-        let last = rows.last().expect("has_more implies non-empty");
-        let values = terms.iter().map(|t| last.cursor_value(t)).collect();
+        let last = rows.last_mut().expect("has_more implies non-empty");
+        let values = std::mem::take(&mut last.sort_values);
         Some(
             QueryCursor {
                 version: CURSOR_VERSION,
@@ -1488,9 +1574,8 @@ struct GroupBucketRow {
 ///
 /// A LEANER shape than the flat path's [`EngineRow`]: the grouped cursor keys
 /// on `(gcount, gkey)` and only ever reads each member's block + relevance
-/// score, so the preview projection omits `__last_edited` / `__title` (the two
-/// correlated sort-key subqueries [`EngineRow`] carries for the flat keyset).
-/// Not selecting them saves two correlated lookups per previewed row.
+/// score, so the preview projection omits the sort values [`EngineRow`] carries
+/// for the flat keyset.
 #[derive(sqlx::FromRow)]
 struct GroupMemberRow {
     #[sqlx(flatten)]
@@ -1740,22 +1825,10 @@ async fn fetch_group_buckets(
 /// The `ORDER BY` the preview window ranks each bucket's members by:
 /// relevance-first on the full-text path, else the recency keyset (`b.id DESC`).
 ///
-/// The empty sort means no correlated-key LEFT JOIN is ever required, so
-/// `resolve_sort`'s `SortJoins` is discarded — the grouped preview never orders
-/// by Title or LastEdited.
+/// The empty sort needs no join and no bind.
 fn preview_order_clause(has_fulltext: bool) -> Result<String, AppError> {
-    let (terms, _joins) = resolve_sort(&[], has_fulltext)?;
-    Ok(terms
-        .iter()
-        .map(|t| {
-            format!(
-                "{} {} NULLS LAST",
-                t.expr,
-                if t.desc { "DESC" } else { "ASC" }
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(", "))
+    let sort = resolve_sort(&[], has_fulltext, &HashMap::new(), 0)?;
+    Ok(order_by_clause(&sort.terms))
 }
 
 /// The first `GROUP_MEMBER_PREVIEW` members of each bucket on this page, keyed

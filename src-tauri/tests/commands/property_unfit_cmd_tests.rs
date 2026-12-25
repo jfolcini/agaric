@@ -233,7 +233,7 @@ pub(super) fn engine_holders(mat: &Materializer, key: &str) -> Vec<String> {
         .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders(key)
+        .read_property_holders(TEST_SPACE_ID, key)
         .unwrap()
         .into_iter()
         .map(|(id, _)| id)

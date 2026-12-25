@@ -225,6 +225,7 @@ async fn run(
     let mut tx = CommandTx::begin_immediate(pool, repair.label()).await?;
     tx.arm_engine_rollback(state);
 
+    let mut restored = Vec::new();
     let (ops, summary) = match repair {
         Repair::Orphans => {
             let r = repair_orphans(&mut tx, state, device_id).await?;
@@ -240,6 +241,7 @@ async fn run(
                 "dates_merged = {}, pages_merged = {}, children_moved = {}",
                 r.dates_merged, r.pages_merged, r.children_moved
             );
+            restored = r.restored;
             (r.ops, summary)
         }
         Repair::CompletedAt => {
@@ -266,12 +268,15 @@ async fn run(
         match op {
             RepairOp::Plain(record) => tx.enqueue_background(record),
             RepairOp::Move(record) => tx.enqueue_move_background(record, false),
-            RepairOp::Delete { record, block_type } => {
+            RepairOp::Lifecycle { record, block_type } => {
                 tx.enqueue_lifecycle_background(record, block_type);
             }
         }
     }
     tx.commit_and_dispatch(materializer).await?;
+    // As a restore from the Trash does after its commit.
+    crate::materializer::reindex_restored_cohort_links(pool, &restored, &[]).await;
+    crate::materializer::reindex_restored_cohort_fts(pool, &restored).await;
 
     tracing::info!(repair = repair.label(), %summary, "content repair complete");
     Ok(())

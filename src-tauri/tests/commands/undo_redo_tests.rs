@@ -998,6 +998,76 @@ async fn restore_page_to_op_reverts_ops_after_target() {
     );
 }
 
+/// The device's clock was three days ahead for some of its steps. A page still
+/// goes back to exactly the step chosen: what came before stays, what came
+/// after is undone, last first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn restore_page_to_op_goes_by_the_steps_not_the_clock() {
+    // The steps: 0 adds the page, 1 adds a block, 2-4 edit it to its own number.
+    for scope in ["page", "all"] {
+        for (ahead, back_to) in [(1..=2, 2), (1..=2, 3), (3..=3, 2)] {
+            let (pool, _dir) = test_pool().await;
+            let mat = Materializer::new(pool.clone());
+            let add = async |kind: &str, text: &str, parent| {
+                create_block_inner(&pool, DEV, &mat, kind.into(), text.into(), parent, None)
+                    .await
+                    .unwrap()
+                    .id
+            };
+            let page = add("page", "Page", None).await;
+            let block = add("content", "1", Some(page.clone())).await;
+            for text in ["2", "3", "4"] {
+                edit_block_inner(&pool, DEV, &mat, block.clone(), text.into())
+                    .await
+                    .unwrap();
+            }
+            let steps = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
+                .await
+                .unwrap();
+            assert_eq!(steps.len(), 5, "one op per step");
+            let mut tx = pool.begin().await.unwrap();
+            op_log::enable_op_log_mutation_bypass(&mut tx)
+                .await
+                .unwrap();
+            for step in ahead.clone() {
+                sqlx::query("UPDATE op_log SET created_at = created_at + 259200000 WHERE seq = ?")
+                    .bind(steps[step].seq)
+                    .execute(&mut *tx)
+                    .await
+                    .unwrap();
+            }
+            op_log::disable_op_log_mutation_bypass(&mut tx)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+
+            let result = restore_page_to_op_inner(
+                &pool,
+                DEV,
+                &mat,
+                if scope == "all" {
+                    "__all__".into()
+                } else {
+                    page.to_string()
+                },
+                DEV.into(),
+                steps[back_to].seq,
+            )
+            .await
+            .unwrap();
+            let undone: Vec<i64> = result.results.iter().map(|r| r.reversed_op.seq).collect();
+            let later: Vec<i64> = steps[back_to + 1..].iter().rev().map(|o| o.seq).collect();
+            assert_eq!(undone, later, "{scope}, {ahead:?} ahead, back to {back_to}");
+            assert_eq!(
+                get_block_inner(&pool, block).await.unwrap().content,
+                Some(back_to.to_string()),
+                "{scope}, {ahead:?} ahead, back to {back_to}"
+            );
+            mat.shutdown();
+        }
+    }
+}
+
 /// Verify that ops belonging to a purged block are not discovered by the
 /// page-subtree walk used inside `restore_page_to_op_inner` (#2201: the
 /// materialized `collect_subtree_ids_unbounded` walk, previously an inline
@@ -4275,8 +4345,8 @@ async fn apply_reverse_delete_attachment_on_nonexistent_is_idempotent() {
 ///    `blocks` column (pre-fix: INSERT into block_properties → CHECK abort);
 /// 2. reverse `DeleteProperty` of a reserved key → NULL the column
 ///    (pre-fix: 0-row DELETE no-op left the column stale);
-/// 3. reverse `SetProperty`/`DeleteProperty` of `space` → stamp/clear
-///    `blocks.space_id` for the whole owning-page group.
+/// 3. reverse `SetProperty` of `space` → stamp `blocks.space_id` for the whole
+///    owning-page group; its reverse `DeleteProperty` leaves it.
 #[tokio::test]
 async fn apply_reverse_routes_column_backed_keys_to_blocks_columns_604() {
     let (pool, _dir) = test_pool().await;
@@ -4430,7 +4500,7 @@ async fn apply_reverse_routes_column_backed_keys_to_blocks_columns_604() {
     }
 
     // 5. Reverse DeleteProperty(space) — undo of a first space assignment
-    //    clears space_id for the whole page group.
+    //    leaves the space: the undo of the page's create finds its doc by it.
     let mut tx = pool.begin().await.unwrap();
     apply_reverse_in_tx(
         &mut tx,
@@ -4455,8 +4525,9 @@ async fn apply_reverse_routes_column_backed_keys_to_blocks_columns_604() {
             .await
             .unwrap();
         assert_eq!(
-            space, None,
-            "reverse DeleteProperty(space) must clear space_id for the whole page group ({id})"
+            space.as_deref(),
+            Some(TEST_SPACE_ID),
+            "reverse DeleteProperty(space) must leave the page group in its space ({id})"
         );
     }
 
@@ -11991,6 +12062,66 @@ async fn a_restore_skips_an_edit_and_a_move_of_a_block_a_peer_deleted() {
             text_of(&pool, &kept).await.as_deref(),
             Some("before"),
             "{what}: the other block's edit is reverted"
+        );
+        mat.shutdown();
+    }
+}
+
+/// A block that was in the Trash at the target goes back there, also when the
+/// clock was set back between its delete and the target.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_puts_a_block_back_in_the_trash_after_the_clock_was_set_back() {
+    for scope in ["page", "all"] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = space_page(&pool, &mat).await;
+        let block = append_child(&pool, &mat, &page, "in the Trash").await;
+        let deleted_at = delete_block_inner(&pool, DEV, &mat, block.clone())
+            .await
+            .unwrap()
+            .deleted_at;
+        let other = append_child(&pool, &mat, &page, "other").await;
+        let target = newest_op_ref(&pool, "create_block", other.as_str()).await;
+        restore_block_inner(&pool, DEV, &mat, block.clone(), deleted_at)
+            .await
+            .unwrap();
+        settle(&mat).await;
+        let mut tx = pool.begin().await.unwrap();
+        op_log::enable_op_log_mutation_bypass(&mut tx)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE op_log SET created_at = created_at - 259200000 WHERE seq >= ?")
+            .bind(target.seq)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        op_log::disable_op_log_mutation_bypass(&mut tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+
+        restore_page_to_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            if scope == "all" {
+                "__all__".into()
+            } else {
+                page.to_string()
+            },
+            target.device_id,
+            target.seq,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+        assert!(
+            get_block_inner(&pool, block)
+                .await
+                .unwrap()
+                .deleted_at
+                .is_some(),
+            "{scope}"
         );
         mat.shutdown();
     }

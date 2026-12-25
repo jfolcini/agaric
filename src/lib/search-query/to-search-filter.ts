@@ -34,6 +34,9 @@ import type {
   SearchQueryAST,
 } from '@/lib/search-query/types'
 
+/** A date the flat fields hold; a range goes out in the tree (`searchTree`). */
+type FlatDate = Exclude<DateFilterValue, { kind: 'range' }>
+
 export interface AstFilterProjection {
   tagNames: string[]
   /** An `under:` token is present: every tag name also matches inline and inherited tags. */
@@ -50,12 +53,16 @@ export interface AstFilterProjection {
   // `(col IS NULL OR col NOT IN (...))` inversion.
   excludedStateFilter: string[]
   excludedPriorityFilter: string[]
-  dueFilter: DateFilterValue | null
-  scheduledFilter: DateFilterValue | null
+  dueFilter: FlatDate | null
+  scheduledFilter: FlatDate | null
   lastEdited: LastEditedSpec | null
   propertyFilters: SearchPropertyFilter[]
   excludedPropertyFilters: SearchPropertyFilter[]
 }
+
+/** A range has no flat field: `searchTree` sends its query as a tree. */
+const flatDate = (value: DateFilterValue): FlatDate | null =>
+  value.kind === 'range' ? null : value
 
 export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection {
   const tagNames: string[] = []
@@ -67,8 +74,8 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
   const priorityFilter: string[] = []
   const excludedStateFilter: string[] = []
   const excludedPriorityFilter: string[] = []
-  let dueFilter: DateFilterValue | null = null
-  let scheduledFilter: DateFilterValue | null = null
+  let dueFilter: FlatDate | null = null
+  let scheduledFilter: FlatDate | null = null
   let lastEdited: LastEditedSpec | null = null
   const propertyFilters: SearchPropertyFilter[] = []
   const excludedPropertyFilters: SearchPropertyFilter[] = []
@@ -126,11 +133,11 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
       case 'due': {
         // Last `due:` token wins (a future revision can collapse to a
         // composite predicate). Documented in docs/SEARCH.md.
-        dueFilter = f.value
+        dueFilter = flatDate(f.value)
         break
       }
       case 'scheduled': {
-        scheduledFilter = f.value
+        scheduledFilter = flatDate(f.value)
         break
       }
       case 'edited': {
@@ -143,6 +150,14 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
       }
       case 'notProp': {
         excludedPropertyFilters.push({ key: f.key, value: f.value })
+        break
+      }
+      case 'created':
+      case 'blockType':
+      case 'notBlockType':
+      case 'linksTo':
+      case 'linkedFrom': {
+        // No flat field holds them: `searchTree` sends the query as a tree.
         break
       }
       case 'invalid': {

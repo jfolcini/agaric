@@ -1,3 +1,4 @@
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 use agaric_core::error::ValidationCode;
 use agaric_engine::loro::doc_key::{DocKey, doc_of};
@@ -121,7 +122,7 @@ pub async fn create_block_inner_with_id(
     )
     .await?;
     tx.enqueue_background(op_record);
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(block)
 }
 
@@ -484,7 +485,7 @@ pub async fn edit_block_inner_with_base(
         base_text.as_deref(),
     )
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(row)
 }
 
@@ -595,6 +596,7 @@ async fn write_edit_in_tx(
         reject_spaced_tag_name(&to_text)?;
     }
     reject_duplicate_name(tx, &existing.block_type, &block_id, &to_text).await?;
+    tx.note_text_before(&block_id, existing.content.as_deref());
     let block_type = existing.block_type;
     let parent_id = existing.parent_id;
     let position = existing.position;
@@ -1534,7 +1536,6 @@ pub async fn delete_blocks_by_ids_inner(
 /// evict the nested pages the cascade swept out of the `[[` picker's cache),
 /// and the op refs, one per root in the order given, for the undo stack.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -1691,7 +1692,6 @@ pub async fn move_blocks_to_space_inner(
 /// blocks actually moved. `acknowledged_loss` is what `preview_space_move`
 /// listed and the user confirmed; `None` when it listed nothing.
 #[tauri::command]
-#[specta::specta]
 pub async fn move_blocks_to_space(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -1929,8 +1929,7 @@ struct TrashCascadeRoot {
     block_type: String,
 }
 
-/// C9 — derive cascade roots from the op-log when one exists,
-/// falling back to the structural heuristic only for op-less tombstones.
+/// C9 — derive cascade roots from the op log, and from the tree.
 ///
 /// Production deletes go through `delete_block_inner`, which appends one
 /// `DeleteBlock` op per root with `op.created_at == blocks.deleted_at`
@@ -1951,12 +1950,10 @@ struct TrashCascadeRoot {
 /// monotonic across pool connections, so a pure structural test could
 /// never be made collision-safe; the op id is authoritative.
 ///
-/// The structural fallback (the `OR NOT EXISTS(delete_block op)` branch)
-/// is retained ONLY for tombstones with no `delete_block` op at all —
-/// op-less soft-deletes from recovery, legacy data, or the low-level
-/// `cascade_soft_delete` primitive (which does not append to `op_log`).
-/// For those there is no op id to key on, so the original parent-vs-self
-/// `deleted_at` comparison remains the best available signal.
+/// The structural test beside it is the one `list_trash` shows entries by. It
+/// names the tombstones no op here has the time of: another device's delete,
+/// whether or not this one deleted the block too, and op-less ones from
+/// recovery or legacy data.
 /// #2037 pt2: select `block_type` so each per-root dispatch can narrow
 /// the rebuild fan-out for a CONTENT root.
 async fn select_trash_cascade_roots_in_tx(
@@ -1973,18 +1970,10 @@ async fn select_trash_cascade_roots_in_tx(
                AND o.block_id = b.id \
                AND o.created_at = b.deleted_at \
            ) \
-           OR ( \
-             NOT EXISTS ( \
-               SELECT 1 FROM op_log o \
-               WHERE o.op_type = 'delete_block' AND o.block_id = b.id \
-             ) \
-             AND ( \
-               b.parent_id IS NULL \
-               OR NOT EXISTS ( \
-                 SELECT 1 FROM blocks p \
-                 WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
-               ) \
-             ) \
+           OR b.parent_id IS NULL \
+           OR NOT EXISTS ( \
+             SELECT 1 FROM blocks p \
+             WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
            ) \
          )"
     )
@@ -2001,10 +1990,8 @@ async fn select_trash_cascade_roots_in_tx(
 /// # Cascade-root derivation (C9, #345 — fixed)
 ///
 /// Cascade roots are derived from the `delete_block` op-log entries
-/// (`op.created_at = blocks.deleted_at`) when one exists, falling back to
-/// the structural `deleted_at`-equality heuristic only for op-less
-/// tombstones (recovery / legacy / the low-level `cascade_soft_delete`
-/// primitive, which does not append to `op_log`). This closes the prior
+/// (`op.created_at = blocks.deleted_at`) when one exists, and from the tree
+/// beside them (`select_trash_cascade_roots_in_tx`). This closes the prior
 /// same-millisecond collision window where two distinct cascade-delete
 /// events whose roots shared a timestamp were conflated into a single root,
 /// emitting one fewer `RestoreBlock` op than performed and leaving a peer's
@@ -2143,8 +2130,8 @@ pub async fn restore_all_deleted_inner(
 ///
 /// Same as `restore_all_deleted_inner`: cascade roots are derived from the
 /// `delete_block` op-log entries (`op.created_at = blocks.deleted_at`) when
-/// one exists, falling back to the structural heuristic only for op-less
-/// tombstones. This closes the prior same-millisecond collision window where
+/// one exists, and from the tree beside them.
+/// This closes the prior same-millisecond collision window where
 /// two delete events sharing a timestamp emitted a single `PurgeBlock` op
 /// instead of two, leaving a peer with one subtree intact after replay.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
@@ -2944,7 +2931,6 @@ pub(crate) async fn delete_property_in_tx(
 /// flattened, strict superset of the previous `BlockRow` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
-#[specta::specta]
 pub async fn create_block(
     ctx: State<'_, WriteCtx>,
     block_type: String,
@@ -2978,7 +2964,6 @@ pub async fn create_block(
 /// `to_text` when the edit was rebased.
 /// #2468: the response carries the produced op ref(s) — see [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn edit_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3003,7 +2988,6 @@ pub async fn edit_block(
 /// — the frontend cannot see the cascade, so it cannot evict the nested pages
 /// the cascade swept out of the `[[` picker's cache without being told.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3022,7 +3006,6 @@ pub async fn delete_block(
 /// The response carries the produced op ref, so the restore is an undo step of
 /// its own, as for [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3041,7 +3024,6 @@ pub async fn restore_block(
 
 /// Tauri command: permanently purge a soft-deleted block. Delegates to [`purge_block_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn purge_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3054,7 +3036,6 @@ pub async fn purge_block(
 /// Restore a list of soft-deleted blocks in one IPC.
 /// Delegates to [`restore_blocks_by_ids_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -3067,7 +3048,6 @@ pub async fn restore_blocks_by_ids(
 /// Permanently purge a list of soft-deleted blocks in one IPC.
 /// Delegates to [`purge_blocks_by_ids_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn purge_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -3207,7 +3187,7 @@ pub async fn create_blocks_batch_inner(
         created.push(block.await?);
     }
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
 
     Ok(created)
 }
@@ -3321,7 +3301,6 @@ async fn create_spec_in_tx(
 /// appended op in append order) so the frontend undo stack can address the
 /// batch by exact ref, as for [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn create_blocks_batch(
     ctx: State<'_, WriteCtx>,
     specs: Vec<CreateBlockSpec>,
