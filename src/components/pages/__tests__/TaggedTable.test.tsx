@@ -100,6 +100,41 @@ describe('a tag with fields', () => {
     expect(headings()).toEqual(['Title', 'Project', 'Context', 'Location', 'Effort', ''])
   })
 
+  it('is shown with its Page column, not widened by it under the pointer', async () => {
+    const block = (await dispatch('create_block', {
+      blockType: 'content',
+      content: 'Lent from the library',
+      parentId: await createPage('Reading notes'),
+      index: null,
+      scope: { kind: 'active', space_id: SPACE },
+      blockId: null,
+    })) as BlockRow
+    await dispatch('add_tag', { blockId: block.id, tagId: book })
+    await dispatch('set_property', {
+      blockId: block.id,
+      key: 'effort',
+      value: { value_text: '1h' },
+    })
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const answer = mockedInvoke.getMockImplementation()
+    mockedInvoke.mockImplementation(async (cmd, args, options) => {
+      if (cmd === 'batch_resolve') await held
+      return await answer?.(cmd, args, options)
+    })
+    show()
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('batch_resolve', expect.anything()),
+    )
+    expect(screen.queryByTestId('tagged-table')).not.toBeInTheDocument()
+
+    release()
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Effort', 'Context', 'Page', ''])
+  })
+
   it('shows its own fields, and says so, when those of its parents cannot be read', async () => {
     const id = await createTag('book/novel', ['project'])
     refuseInvoke(mockedInvoke, ['list_all_tags_in_space'])
