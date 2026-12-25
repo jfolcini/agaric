@@ -1709,6 +1709,73 @@ mod tests {
         assert_eq!(a.merged_copies(&ALL.into_iter().collect(), &now), []);
     }
 
+    /// A took `P` away while B took it away and back: A's purge empties the
+    /// maps B's new copy shares. Whichever hears of the other first puts back
+    /// what is gone, once, and what A takes off then stays off.
+    #[test]
+    fn a_purge_that_had_not_seen_a_copy_leaves_it_whole_7775() {
+        let on = |engine: &LoroEngine| {
+            let props = engine.read_all_properties_typed("OLD").unwrap();
+            let files = engine.read_attachments("OLD").unwrap().unwrap_or_default();
+            let live = |f: &&EngineAttachment| f.deleted_at.is_none();
+            let files = files.iter().filter(live);
+            (
+                props.into_iter().map(|(key, _)| key).collect::<Vec<_>>(),
+                engine.read_tags("OLD").unwrap(),
+                files.map(|f| f.fields.filename.clone()).collect::<Vec<_>>(),
+                engine.read_page_aliases("P").unwrap().unwrap_or_default(),
+            )
+        };
+        let whole = || {
+            let one = |text: &str| vec![text.to_owned()];
+            (one("kind"), one("T"), one("f.png"), one("Alias"))
+        };
+        for a_first in [true, false] {
+            let (mut a, mut b) = pair();
+            let fill = |engine: &mut LoroEngine| {
+                let value = PropertyValue::Str("value".to_owned());
+                engine
+                    .apply_set_property_typed("OLD", "kind", &value)
+                    .unwrap();
+                engine.apply_add_tag("OLD", "T").unwrap();
+                engine
+                    .apply_add_attachment("OLD", "F", &file("f.png"))
+                    .unwrap();
+                engine.apply_add_page_alias("P", "Alias").unwrap();
+            };
+            fill(&mut a);
+            pull(&a, &mut b);
+            for n in 0..9 {
+                // A's clock is ahead: its purge outranks what B writes.
+                a.apply_edit_via_diff_splice("APART", &n.to_string())
+                    .unwrap();
+            }
+            leave(&mut a, 5);
+            leave(&mut b, 6);
+            for (id, kind, parent) in [("P", "page", None), ("OLD", "content", Some("P"))] {
+                b.apply_create_block(id, kind, "again", parent, 0).unwrap();
+            }
+            fill(&mut b);
+            b.stamp_moved_at("P", 7).unwrap();
+
+            if a_first {
+                pull(&b, &mut a);
+                assert_eq!(on(&a), whole(), "A, which purged it");
+            }
+            pull(&a, &mut b);
+            assert_eq!(on(&b), whole(), "B, A first: {a_first}");
+            pull(&b, &mut a);
+            assert_eq!(on(&a), whole(), "A, A first: {a_first}");
+
+            a.apply_delete_property("OLD", "kind").unwrap();
+            a.apply_remove_tag("OLD", "T").unwrap();
+            a.apply_delete_attachment("OLD", "F", 9).unwrap();
+            a.apply_remove_page_alias("P", "Alias").unwrap();
+            pull(&a, &mut b);
+            assert_eq!(on(&b), Default::default(), "A first: {a_first}");
+        }
+    }
+
     /// B dragged a block off `P` before it heard that `P` had left with it, so
     /// the purge left B's node alone.
     #[test]

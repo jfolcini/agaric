@@ -12,6 +12,9 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 - What was written before two moves to one space. The copies merge, and no purge names what the other one lacks (`what_was_written_before_two_moves_to_one_space…`, `merged_copies`). This also replaces `carry_text_to_replacing_nodes`, which did it for text written after the move.
 - A value the older of two moves left behind for want of a definition, on a page the newer one took to a space that has it: the drop read as a removal by the user (`a_value_left_behind…`).
 
+- What was changed on a page the other device moved away and back, once the page was moved again. Two stays of a page in one doc share the block's maps, and the other device took the copy its own move had made for something its user wrote. That was the third fix in one function, so the function was rewritten: each stay is read by itself (`a_page_moved_where_the_other_device_had_it_for_a_while…`, `a_property_carried_and_then_taken_off…`).
+- Every value of a page moved to a space the other device had just moved it out of: that purge empties the maps the new copy shares (`put_back_what_a_purge_hid`). The mistake above had hidden this one.
+
 **What came back after it was removed:**
 
 - A file or an alias removed before the same device moved the page. The new doc says nothing of either, and silence was read as "not backfilled yet" (`a_file_removed_before_the_move…`).
@@ -20,7 +23,7 @@ Issue #7775, second round: pages moved through several spaces, back, or by both 
 
 **Traps**
 
-- A move's seed is not a write. Where two copies merge, the block's maps are shared and hold both seeds, so "after its own seed" counts for every node of the pair, not only for the one it seeded.
+- A move's seed is not a write. Where two copies merge, the block's maps are shared and hold both seeds, so "after its own seed" counts for every node of the block in that stay, not only for the one it seeded.
 - A key rename beside a move loses nothing: the value stays under the old key, as it does without a move.
 
 **The random test** has a third arrangement, `OfBoth`: both devices move pages and the tag, and write beside each other, so all of it has to be there in the end. It knows files, aliases, places, repeating tasks and a property one of the three spaces does not define.
