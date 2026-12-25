@@ -2265,13 +2265,9 @@ async fn apply_reverses_in_order(
             stays_as_it_is = is_live_block(tx, &p.block_id).await? != Some(true);
             move_out_what_other_devices_placed(tx, state, device_id, p.block_id.as_str()).await?;
         }
-        let mut reverse_payload = with_recorded_prior_in_tx(
-            tx,
-            reverse_payload,
-            (*created_at, op_ref),
-            skip_non_reversible,
-        )
-        .await?;
+        let at = (*created_at, op_ref);
+        let mut reverse_payload =
+            with_recorded_prior_in_tx(tx, reverse_payload, at, skip_non_reversible).await?;
         if let OpPayload::RestoreBlock(p) = &mut reverse_payload {
             p.deleted_at_ref = stamp_to_restore(tx, p, &mut trashed_at).await?;
         }
