@@ -1111,11 +1111,6 @@ async fn apply_reverse_delete_block(
     p: &agaric_store::op::DeleteBlockPayload,
     op_created_at: i64,
 ) -> Result<Vec<String>, AppError> {
-    // The walk below takes its seed whatever its state, and a block in the
-    // Trash keeps the time it went there.
-    if is_live_block(tx, &p.block_id).await? != Some(true) {
-        return Ok(Vec::new());
-    }
     let now = op_created_at;
     let cohort = agaric_store::block_descendants::collect_subtree_ids_unbounded(
         tx,
@@ -2156,6 +2151,9 @@ async fn apply_reverses_in_order(
     let mut results_tagged: Vec<(usize, UndoResult)> = Vec::with_capacity(reverses.len());
     // Merged across the batch — see [`ReverseCohortFanout`].
     let mut cohort_fanout = ReverseCohortFanout::default();
+    // The stamp each block this batch trashed carries now. The restore it took
+    // back can be of another delete than the one the batch takes back next.
+    let mut trashed_at: std::collections::HashMap<BlockId, i64> = std::collections::HashMap::new();
 
     for &idx in &plan.apply_order {
         let (op_ref, reverse_payload, created_at, reversed_op_type) = &reverses[idx];
@@ -2174,15 +2172,22 @@ async fn apply_reverses_in_order(
             }
             return Err(e);
         }
+        // A block whose add is undone while it is in the Trash keeps the time it
+        // went there.
+        let mut stays_as_it_is = false;
         if let OpPayload::DeleteBlock(p) = reverse_payload
             && is_a_create_or_its_redo(tx, op_ref).await?
         {
+            stays_as_it_is = is_live_block(tx, &p.block_id).await? != Some(true);
             move_out_what_other_devices_placed(tx, state, device_id, p.block_id.as_str()).await?;
         }
         let mut reverse_payload =
             with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
         if let OpPayload::RestoreBlock(p) = &mut reverse_payload {
-            p.deleted_at_ref = stamp_of_the_delete(tx, p).await?;
+            p.deleted_at_ref = match trashed_at.remove(&p.block_id) {
+                Some(stamp) => stamp,
+                None => stamp_of_the_delete(tx, p).await?,
+            };
         }
         let reverse_payload = &reverse_payload;
 
@@ -2203,6 +2208,9 @@ async fn apply_reverses_in_order(
         // produced by EVERY path (batch revert, group undo, ref undo,
         // restore), not just `undo_op`/`undo_ops` themselves.
         let op_ts = reverse_op_timestamp(reverse_payload);
+        if let OpPayload::DeleteBlock(p) = reverse_payload {
+            trashed_at.insert(p.block_id.clone(), op_ts);
+        }
         let op_record = op_log::append_local_undo_op_in_tx(
             tx,
             device_id,
@@ -2234,7 +2242,7 @@ async fn apply_reverses_in_order(
             // This branch bypasses `apply_reverse_in_tx`, so it owes
             // the same inherited-tag recompute for the moved subtree.
             agaric_store::tag_inheritance::apply_op_tag_inheritance(tx, reverse_payload).await?;
-        } else {
+        } else if !stays_as_it_is {
             // Fold this op's cascade lists into the batch's fan-out —
             // one repair over the union after the commit, not one per op.
             cohort_fanout.merge(
