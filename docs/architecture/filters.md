@@ -51,10 +51,7 @@ other groups are surface specialties.
   query share the leaf. A block carries a tag attached (`block_tags`) or written
   inline (`block_tag_refs`), except a query block's inline tags, which name what
   it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
-  matches the one tag, carried the same two ways, a query block's inline tags
-  included, as the Tags list counts it.
-- **`State`, `Priority`** with no value and no `is_null` filter nothing. A
-  **`BlockType`** with no value finds nothing, and with `exclude` everything.
+  matches the one tag, carried the same two ways.
 - **`PathGlob`** takes the pattern as typed. Every surface reads it with
   `prepare_globs`: ASCII case folded, anywhere in the title when it holds no
   wildcard, `a, b` and `{a,b}` as either. The compilers take the prepared
@@ -72,8 +69,7 @@ other groups are surface specialties.
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no
   definition holds a day; a day asked of a `datetime` key does not find a day
-  the key kept as text, which does not fit it). The texts `true` and `false`
-  under `Eq` / `Ne` also read `value_bool`. `Contains` / `StartsWith` over a `Num` are meaningless and
+  the key kept as text, which does not fit it). `Contains` / `StartsWith` over a `Num` are meaningless and
   compile to `1=0`, except on a column-backed key (below).
 - A `HasProperty` key migration 0088 keeps out of `block_properties` reads its
   `blocks` column instead (`todo_state`, `priority`, `due_date`,
