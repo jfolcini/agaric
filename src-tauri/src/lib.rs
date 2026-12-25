@@ -3555,6 +3555,9 @@ pub fn run() {
     use db::WritePool;
     use tauri_specta::Builder;
 
+    #[cfg(target_os = "linux")]
+    skip_library_teardown::skip_library_teardown();
+
     // In a snap, before anything opens a window, the database or a
     // socket: become the one instance or hand this launch to it and exit.
     #[cfg(target_os = "linux")]
@@ -3632,8 +3635,6 @@ pub fn run() {
                     );
                     tracing::info!(saved, "loro: compaction check on exit");
                 }
-                #[cfg(target_os = "linux")]
-                skip_library_teardown::skip_library_teardown();
             }
         });
 }

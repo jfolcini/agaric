@@ -46,6 +46,6 @@ src/android_jni.rs
 src/mcp/mod.rs
 
 # Linux: ends the process before the C libraries' destructors, which crash an X11
-# thread that `tao` leaves running. `atexit` and `_exit` have no safe wrapper in
+# thread that `tao` leaves running. `on_exit` and `_exit` have no safe wrapper in
 # the crates we use.
 src/skip_library_teardown.rs
