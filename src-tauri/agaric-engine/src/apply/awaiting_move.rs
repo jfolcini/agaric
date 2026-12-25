@@ -25,6 +25,10 @@ use crate::loro::engine::{
 };
 use crate::loro::registry::LoroEngineRegistry;
 
+/// The [`RecordedWrite::left_at`] of a local write on a block with a list. Every
+/// later one joins the list too, so no write in a doc is newer.
+pub const WHILE_WAITING: i64 = i64::MAX;
+
 /// One entry of `sync_deferred_purges.writes`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordedWrite {
@@ -32,7 +36,7 @@ pub struct RecordedWrite {
     pub space_id: String,
     /// When the block's page left that doc: a write in a doc the page reached
     /// by a later move is the later one.
-    /// `i64::MAX` for a write recorded as it was made.
+    /// [`WHILE_WAITING`] for a write recorded as it was made.
     pub left_at: i64,
     pub write: BlockWrite,
 }
@@ -672,7 +676,7 @@ async fn record_as_last(
 ) -> Result<(), AppError> {
     let write = RecordedWrite {
         space_id: space_id.to_owned(),
-        left_at: i64::MAX,
+        left_at: WHILE_WAITING,
         write,
     };
     record_writes(conn, block_id, edited, &[write]).await

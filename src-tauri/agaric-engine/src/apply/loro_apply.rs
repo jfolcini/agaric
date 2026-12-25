@@ -1441,7 +1441,20 @@ pub async fn hydrate_page_subtree_into_engine(
     //    engine guard — the per-space guard is `!Send` and cannot cross an
     //    `.await`, so all SQL reads must complete before the sync seed scope.
     let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
+    let mut elsewhere: std::collections::HashSet<String> = std::collections::HashSet::new();
     for row in rows {
+        // Dragged under a block that waits for its doc: the drag is on record,
+        // and takes it, with what is under it, out of the doc it is in.
+        let docs = engines.0.spaces_containing(&row.id);
+        if docs.iter().any(|doc| doc != space_id)
+            || row
+                .parent_id
+                .as_ref()
+                .is_some_and(|parent| elsewhere.contains(parent))
+        {
+            elsewhere.insert(row.id);
+            continue;
+        }
         nodes.push(read_seed_node(conn, row).await?);
     }
     let (sql_ranks, only) = match rank {

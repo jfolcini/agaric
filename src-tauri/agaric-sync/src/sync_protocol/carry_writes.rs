@@ -20,7 +20,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::awaiting_move::{RecordedWrite, record_what_a_drop_lost, record_writes};
+use agaric_engine::apply::awaiting_move::{
+    RecordedWrite, WHILE_WAITING, record_what_a_drop_lost, record_writes,
+};
 use agaric_engine::apply::loro_apply::{
     EngineWrite, move_time_after, prune_subtree_from_space_doc, seed_block_under, stamp_move,
 };
@@ -313,7 +315,7 @@ async fn apply_writes(
         } else {
             own_writes.get(id).map_or(&[][..], Vec::as_slice)
         };
-        let writes = writes_to_apply(tx, registry, device_id, (block, space_id), since).await?;
+        let writes = writes_to_apply(tx, (block, space_id), since).await?;
         let (gone, writes): (Vec<BlockWrite>, Vec<BlockWrite>) = writes
             .into_iter()
             .partition(|write| matches!(write, BlockWrite::Deleted(Some(_))));
@@ -480,8 +482,6 @@ fn in_order<'a>(
 /// `space_id`'s doc, where this device has written `since` the block came.
 async fn writes_to_apply(
     tx: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
-    device_id: &str,
     (block, space_id): (&Deferred, &SpaceId),
     since: &[BlockWrite],
 ) -> Result<Vec<BlockWrite>, AppError> {
@@ -490,31 +490,16 @@ async fn writes_to_apply(
         last.retain(|earlier| !earlier.write.same_slot(&write.write));
         last.push(write);
     }
-    if last.is_empty() {
-        return Ok(Vec::new());
-    }
-    let id = block.id.as_str();
-    let parent = registry.with_engine(space_id, device_id, |engine| engine.read_parent(id))??;
-    let parent_in_rows = sqlx::query_scalar!("SELECT parent_id FROM blocks WHERE id = ?", id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .flatten();
     let mut writes = Vec::new();
     for RecordedWrite {
         space_id: from,
+        left_at,
         write,
-        ..
     } in last
     {
-        let superseded = since.iter().any(|later| later.same_slot(write));
+        let superseded =
+            *left_at != WHILE_WAITING && since.iter().any(|later| later.same_slot(write));
         let applies = match write {
-            // Dragged under a waiting block, which no doc heard of: only the
-            // row has it there.
-            BlockWrite::Place { parent: under, .. }
-                if parent_in_rows.as_ref() == Some(under) && parent.as_ref() != Some(under) =>
-            {
-                true
-            }
             BlockWrite::Property { key, .. } => {
                 !superseded && defined_alike(tx, from, space_id.as_str(), key).await?
             }
