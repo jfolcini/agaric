@@ -3650,6 +3650,9 @@ async fn a_drag_onto_a_copy_that_a_move_drops_is_kept_7775() {
     let one = a.block(&page, "1").await;
     let two = a.block(&other, "2").await;
     met(&a, &b, &spaces).await;
+    b.move_page(&other, WORK).await;
+    b.move_page(&page, WORK).await;
+    a.pull(&b, &spaces).await;
 
     a.move_page(&other, third.as_str()).await;
     a.move_page(&page, PERSONAL).await;
@@ -3666,4 +3669,161 @@ async fn a_drag_onto_a_copy_that_a_move_drops_is_kept_7775() {
         assert_eq!(device.outline(&page).await, kept, "{}", device.id);
     }
     assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// A put a block in the Trash and moved its page; B had moved the page twice,
+/// the second time with only the space it first left up to date.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "the deleted block is back: the doc of the space in between comes last"]
+async fn a_delete_before_two_moves_of_the_page_stays_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    let page = a.page("Plan", PERSONAL).await;
+    let one = a.block(&page, "1").await;
+    a.block(&page, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.trash(&one).await;
+    b.move_page(&page, third.as_str()).await;
+    a.move_page(&page, WORK).await;
+    b.import(&a, PERSONAL).await;
+    b.move_page(&page, WORK).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B dragged a block off a page A had moved. A had that when it moved the page
+/// on, and B moved the page back between two halves of a sync.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "the drag is lost: B cannot tell yet that A never showed it"]
+async fn a_drag_off_a_page_moved_three_times_is_kept_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    a.block(&page, "1").await;
+    let two = a.block(&page, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, third.as_str()).await;
+    b.drag(&two, &other, 0).await;
+    a.pull(&b, &spaces).await;
+    a.move_page(&page, WORK).await;
+    b.import(&a, WORK).await;
+    b.move_page(&page, PERSONAL).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
+        assert_eq!(device.outline(&other).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// B dragged two blocks off a page, then, between two halves of a sync that
+/// showed them back on it, one under the other. A moved the page twice more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "the older drag wins: both are on record, by the time of A's moves"]
+async fn the_later_of_two_drags_outlives_two_more_moves_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    a.block(&page, "1").await;
+    let two = a.block(&other, "2").await;
+    let three = a.block(&other, "3").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&other, WORK).await;
+    b.drag(&two, &page, 1).await;
+    b.drag(&three, &page, 2).await;
+    b.import(&a, PERSONAL).await;
+    b.import(&a, WORK).await;
+    b.drag(&three, &two, 0).await;
+    a.move_page(&other, third.as_str()).await;
+    a.move_page(&other, PERSONAL).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+        let kept = ["1", "2", "  3"];
+        assert_eq!(device.outline(&page).await, kept, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
+
+/// A moved a page while B and C each typed a letter in one block of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "the letters are there twice when A pulls from B first"]
+async fn two_letters_typed_on_a_page_a_third_device_moved_do_not_double_the_text_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let c = Device::new("device-C").await;
+    let devices = [&a, &b, &c];
+    let page = a.page("Plan", PERSONAL).await;
+    let one = a.block(&page, "a long line of text").await;
+    all_settle(&devices, &BOTH).await;
+
+    a.move_page(&page, WORK).await;
+    b.edit(&one, "a long line of textB").await;
+    c.edit(&one, "a long line of textC").await;
+
+    all_settle(&devices, &BOTH).await;
+    let shown = a.outline(&page).await;
+    for device in devices {
+        assert_eq!(device.outline(&page).await, shown, "{}", device.id);
+    }
+    let [text] = shown.as_slice() else {
+        panic!("one block, got {shown:?}");
+    };
+    assert_eq!(text.matches("a long line of text").count(), 1, "{text}");
+    for letter in ['B', 'C'] {
+        assert!(text.matches(letter).count() <= 1, "{letter} twice: {text}");
+    }
+}
+
+/// B put a block of a page A moved under one of another page, and C that page
+/// inside the block: a ring, of which one drag is given up. No text goes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "the page Zero is gone on all three, as on main"]
+async fn a_ring_of_drags_by_three_devices_takes_no_page_away_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let c = Device::new("device-C").await;
+    let devices = [&a, &b, &c];
+    let zero = a.page("Zero", PERSONAL).await;
+    let one = a.page("One", PERSONAL).await;
+    let in_zero = a.block(&zero, "in zero").await;
+    let in_one = a.block(&one, "in one").await;
+    all_settle(&devices, &BOTH).await;
+
+    a.move_page(&one, WORK).await;
+    b.edit(&in_zero, "edited").await;
+    b.drag(&in_one, &in_zero, 0).await;
+    c.drag(&zero, &in_one, 0).await;
+    b.pull(&a, &BOTH).await;
+    a.pull(&b, &BOTH).await;
+
+    all_settle(&devices, &BOTH).await;
+    for device in devices {
+        for (block, text) in [(&zero, "Zero"), (&in_zero, "edited"), (&in_one, "in one")] {
+            let shown: Option<String> = sqlx::query_scalar(
+                "SELECT content FROM blocks WHERE id = ? AND deleted_at IS NULL",
+            )
+            .bind(block.as_str())
+            .fetch_optional(&device.pool)
+            .await
+            .unwrap();
+            assert_eq!(shown.as_deref(), Some(text), "{}", device.id);
+        }
+    }
 }
