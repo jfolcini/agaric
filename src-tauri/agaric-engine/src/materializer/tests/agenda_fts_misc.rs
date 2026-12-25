@@ -1393,6 +1393,41 @@ async fn subtree_fixture(pool: &SqlitePool) {
         .expect("seed the index the way boot does");
 }
 
+/// [`subtree_fixture`] in a space, with its blocks in the space's engine.
+async fn subtree_fixture_in_the_engine(pool: &SqlitePool, mat: &Materializer) {
+    const SPACE: &str = "01HZ00000000000000000FTSSP";
+    subtree_fixture(pool).await;
+    insert_block_direct(pool, SPACE, "page", "space").await;
+    for sql in [
+        "INSERT INTO spaces (id) VALUES (?)",
+        "UPDATE blocks SET space_id = ? WHERE id LIKE 'FTS-COHORT-%'",
+    ] {
+        sqlx::query(sql).bind(SPACE).execute(pool).await.unwrap();
+    }
+    sqlx::query("DELETE FROM fts_blocks WHERE block_id = ?")
+        .bind(SPACE)
+        .execute(pool)
+        .await
+        .unwrap();
+    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    mat.loro_state().registry.seed(
+        &crate::loro::doc_key::doc_of(&space),
+        "test-device",
+        |engine| {
+            for (id, parent) in [
+                ("FTS-COHORT-P", None),
+                ("FTS-COHORT-C", Some("FTS-COHORT-P")),
+                ("FTS-COHORT-G", Some("FTS-COHORT-C")),
+                ("FTS-COHORT-X", None),
+            ] {
+                engine
+                    .apply_create_block(id, "content", "body", parent, 0)
+                    .expect("seed the engine");
+            }
+        },
+    );
+}
+
 /// **#4733, the removal half.** Deleting a parent tombstones two nested
 /// descendants, and every one of them must leave `fts_blocks`.
 ///
@@ -1451,20 +1486,13 @@ async fn delete_of_a_subtree_de_indexes_every_descendant_4733() {
 /// un-delete a subtree without any `RestoreBlock` op existing, and its rows
 /// have to come back with it.
 ///
-/// The merge #4204/#4188/#4390 exist for: device A deletes P (cascading to C
-/// and G) while device B moves C under a live root. Replaying both,
-/// `unsweep_inherited_cohort_after_move` clears C's and G's INHERITED
-/// tombstone — they are live and visible in the tree again. But the
-/// `OpType::MoveBlock` arm of `invalidations_for_op` enqueues no FTS task at
-/// all, deliberately: before #4733 the rule was "a tombstoned block may keep
-/// its row, search filters `deleted_at` at read time", so there was nothing to
-/// repair. Once the delete started REMOVING those rows, that same silence left
-/// C and G live and unfindable until the next boot rebuild.
+/// Device A deletes P (and C and G with it) while device B moves C under a live
+/// root: C and G are live there (#4204), and the search finds them again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_un_sweeping_move_re_indexes_the_subtree_it_revived_4733() {
+async fn a_move_out_of_a_deleted_parent_re_indexes_the_subtree_4733() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    subtree_fixture(&pool).await;
+    subtree_fixture_in_the_engine(&pool, &mat).await;
 
     let del = make_op_record(
         &pool,
@@ -1483,7 +1511,7 @@ async fn an_un_sweeping_move_re_indexes_the_subtree_it_revived_4733() {
     );
 
     // Device B's move, replayed after A's delete: C leaves the tombstoned
-    // chain for a live root, so the tail un-sweeps C and G.
+    // chain for a live root, and G with it.
     let mv = make_op_record(
         &pool,
         OpPayload::MoveBlock(MoveBlockPayload {
@@ -1499,11 +1527,11 @@ async fn an_un_sweeping_move_re_indexes_the_subtree_it_revived_4733() {
     mat.flush_foreground().await.unwrap();
     mat.flush_background().await.unwrap();
 
-    // The un-sweep really ran: without this the row assertion could pass on a
+    // It really came back: without this the row assertion could pass on a
     // move that never crossed the live/tombstoned line at all.
     assert!(
         tombstone_of(&pool, "FTS-COHORT-G").await.is_none(),
-        "the un-sweep must have revived the grandchild too"
+        "the grandchild is live again too"
     );
     assert_eq!(
         fts_indexed_ids(&pool).await,
@@ -1518,16 +1546,15 @@ async fn an_un_sweeping_move_re_indexes_the_subtree_it_revived_4733() {
 }
 
 /// **#4733, the `MoveBlock` tail's other direction.** The mirror of the test
-/// above, and the reason one list covers both: `sweep_move_under_tombstoned_ancestor`
-/// tombstones a LIVE subtree moved under a tombstoned ancestor, so its rows
-/// must GO — the same op type, the same silence from `invalidations_for_op`,
+/// above, and the reason one list covers both: a live subtree
+/// moved under a deleted ancestor is deleted with it, so its rows must GO — the same op type, the same silence from `invalidations_for_op`,
 /// the opposite obligation. `reindex_fts_for_ids` re-derives membership per id
 /// rather than assuming a direction, which is what lets one pass serve both.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_sweeping_move_de_indexes_the_subtree_it_buried_4733() {
+async fn a_move_under_a_deleted_block_de_indexes_the_subtree_4733() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    subtree_fixture(&pool).await;
+    subtree_fixture_in_the_engine(&pool, &mat).await;
 
     let del = make_op_record(
         &pool,
@@ -1559,7 +1586,7 @@ async fn a_sweeping_move_de_indexes_the_subtree_it_buried_4733() {
 
     assert!(
         tombstone_of(&pool, "FTS-COHORT-X").await.is_some(),
-        "the sweep must have tombstoned the moved block"
+        "the moved block must be deleted"
     );
     assert_eq!(
         fts_indexed_ids(&pool).await,

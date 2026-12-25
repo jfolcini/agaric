@@ -1124,7 +1124,7 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
         move_blocks_to_space_inner,
     };
     use crate::materializer::Materializer;
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing};
 
     const DEV_A: &str = "device-A";
     const DEV_B: &str = "device-B";
@@ -1180,7 +1180,7 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
 
     // The catch-up export of the doc, exactly as
     // `snapshot_transfer::try_offer_loro_snapshot_catchup` builds it.
-    let msg = prepare_outgoing_for_pool(
+    let msg = prepare_outgoing(
         &pool_a,
         &mat_a.loro_state().registry,
         &DocKey::vault(),
@@ -1188,8 +1188,7 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     mat_a.shutdown();
 
     // Device B: a freshly bootstrapped vault that has never seen the space.
@@ -1264,10 +1263,8 @@ async fn sync_a_to_b(
     pool_b: &SqlitePool,
     mat_b: &crate::materializer::Materializer,
 ) -> Vec<BlockId> {
-    use agaric_sync::sync_protocol::loro_sync::{
-        ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-    };
-    let msg = prepare_outgoing_for_pool(
+    use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
+    let msg = prepare_outgoing(
         pool_a,
         &mat_a.loro_state().registry,
         &DocKey::vault(),
@@ -1275,8 +1272,7 @@ async fn sync_a_to_b(
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     let outcome = apply_remote(pool_b, &mat_b.loro_state().registry, "device-B", msg)
         .await
         .unwrap();
@@ -1999,14 +1995,11 @@ type SyncedDevice<'a> = (
 /// `to` pulls `from`'s doc, with the fan-out a session runs. Returns the titles
 /// the import kept local text under.
 async fn import_from(from: SyncedDevice<'_>, to: SyncedDevice<'_>) -> Vec<String> {
-    use agaric_sync::sync_protocol::loro_sync::{
-        ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-    };
+    use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
     let registry = &from.1.loro_state().registry;
-    let msg = prepare_outgoing_for_pool(from.0, registry, &DocKey::vault(), from.2, None)
+    let msg = prepare_outgoing(from.0, registry, &DocKey::vault(), from.2, None)
         .await
-        .unwrap()
-        .expect("#1257 freshness gate must not refuse a consistent engine");
+        .unwrap();
     let outcome = apply_remote(to.0, &to.1.loro_state().registry, to.2, msg)
         .await
         .unwrap();

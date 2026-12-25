@@ -1,10 +1,6 @@
 // ---------------------------------------------------------------------------
-// RestoreBlock cascade fanout tests.
-//
-// Verifies the materializer's restore-cascade fans out `RestoreBlock`
-// engine calls to every descendant in the SQL cohort, not just the
-// seed block. Without this fanout a 10-descendant subtree restore
-// would leave 9 blocks marked `deleted_at != Null` in the Loro doc.
+// A restore reaches every block of the deletion, in the engine and in SQL, and
+// owes each of them its search and link repair.
 // ---------------------------------------------------------------------------
 use super::*;
 use crate::loro::doc_key::doc_of;
@@ -100,16 +96,6 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
         .unwrap();
 }
 
-/// Returns a fresh, per-test `LoroState`. #2249: an ordinary value, not a
-/// process-global — the ENGINE STATE itself is per-instance and cannot
-/// leak between tests. HOWEVER,
-/// `dispatch_restored_parse_failure_bumps_divergence_metric`
-/// below asserts an exact delta on `descendant_fanout_dropped`, a
-/// process-global counter that `apply.rs` bumps from several sites
-/// reachable by the other tests in this binary. For why that read is
-/// still sound under `cargo nextest run` and NOT under concurrent plain
-/// `cargo test`, see `crate::loro::shared`'s module docs (the canonical
-/// statement); this file does not restate the mechanism.
 fn fresh_loro_state() -> LoroState {
     // Per-test isolated state (no process global).
     LoroState::new()
@@ -144,7 +130,7 @@ fn seed_engine_with_deleted_subtree(state: &LoroState) {
     // SQL "all four deleted at the same ref" shape).
     for id in [PAGE_ID, CHILD_1, CHILD_2, CHILD_3] {
         engine
-            .apply_delete_block(id, "2025-01-15T12:00:00Z")
+            .apply_delete_block(id, &DELETED_AT.to_string())
             .unwrap();
     }
 }
@@ -168,14 +154,9 @@ fn engine_block_deleted(state: &LoroState, block_id: &str) -> Option<bool> {
     Some(engine.read_deleted(block_id).expect("read_deleted"))
 }
 
-/// Drives the materializer's `apply_op` path for a `RestoreBlock`
-/// op against a 4-block subtree, then asserts that the per-space
-/// `LoroEngine` has `deleted_at = Null` on EVERY block — the seed
-/// AND its three descendants.  Without the day-9 fanout the
-/// engine-side state would still report `deleted_at != Null` on
-/// the three descendants.
+/// A restore of a deleted page brings back the page and what lies below it.
 #[tokio::test]
-async fn restore_block_dispatches_to_loro_for_each_descendant() {
+async fn a_restore_brings_the_whole_deletion_back_in_the_engine() {
     let (pool, _dir) = fresh_pool().await;
     seed_deleted_subtree(&pool).await;
     let state = fresh_loro_state();
@@ -204,121 +185,17 @@ async fn restore_block_dispatches_to_loro_for_each_descendant() {
             .expect("append op_log"),
     );
 
-    // Drive the materializer's apply path (which fans out the
-    // engine cohort dispatch).
     super::apply_op(&pool, &record, &state)
         .await
         .expect("apply_op");
 
-    // Every block in the cohort — root + three descendants — must
-    // now be alive in the engine.  This is the load-bearing
-    // assertion: the day-9 fanout is what makes the descendants
-    // alive.  Without it CHILD_1, CHILD_2, CHILD_3 would still
-    // report deleted_at != Null.
     for id in [PAGE_ID, CHILD_1, CHILD_2, CHILD_3] {
         assert_eq!(
             engine_block_deleted(&state, id),
             Some(false),
-            "{id} must be restored after RestoreBlock cascade fanout",
+            "{id} is live again",
         );
     }
-}
-
-/// Direct-helper test — exercises `dispatch_restored`
-/// in isolation, bypassing the full `apply_op` path.  Asserts the
-/// helper's empty-input fast path AND the per-descendant fanout
-/// shape.
-#[tokio::test]
-async fn dispatch_restored_empty_list_is_noop() {
-    let (pool, _dir) = fresh_pool().await;
-    seed_deleted_subtree(&pool).await;
-    let state = fresh_loro_state();
-    seed_engine_with_deleted_subtree(&state);
-
-    // Build a synthetic root record (we don't actually run the SQL
-    // restore here — only the empty-list fanout path).
-    let payload = serde_json::to_string(&serde_json::json!({
-        "block_id": PAGE_ID,
-        "deleted_at_ref": DELETED_AT,
-    }))
-    .unwrap();
-    let root = OpRecord {
-        device_id: DEVICE_ID.into(),
-        seq: 1,
-        parent_seqs: None,
-        hash: "0000".into(),
-        op_type: "restore_block".into(),
-        payload,
-        created_at: DELETED_AT,
-        block_id: Some(PAGE_ID.into()),
-    };
-
-    // Empty descendant list — no engine mutations expected.
-    super::dispatch_restored(&root, &[], &[], &state);
-
-    // Engine state unchanged: every block is still deleted (we
-    // seeded them deleted in seed_engine_with_deleted_subtree).
-    for id in [PAGE_ID, CHILD_1, CHILD_2, CHILD_3] {
-        assert_eq!(
-            engine_block_deleted(&state, id),
-            Some(true),
-            "{id} must remain deleted on empty-fanout path",
-        );
-    }
-}
-
-/// A malformed root payload makes `dispatch_restored`
-/// abort the fan-out (warn + early-return), leaving the engine
-/// divergent from the SQL restore. The
-/// `descendant_fanout_dropped` counter must bump exactly once on that
-/// skip so the divergence is observable instead of healing only on boot
-/// replay.
-///
-/// Drives the parse-failure skip path: a real `&LoroState` is passed (#2249
-/// — `dispatch_restored` takes it as a required parameter, so
-/// there is no "engine not installed" early-return to avoid), and the
-/// cohort is non-empty (so the empty-list fast path is not taken), but the
-/// root record's payload is not valid JSON — so the
-/// `serde_json::from_str::<RestoreBlockPayload>` parse fails and the
-/// helper bumps the counter and returns.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn dispatch_restored_parse_failure_bumps_divergence_metric() {
-    let (pool, _dir) = fresh_pool().await;
-    seed_deleted_subtree(&pool).await;
-    // A real `&LoroState` is always passed (#2249: required parameter,
-    // not an optional process-global) — we want to reach the payload parse.
-    let state = fresh_loro_state();
-
-    // Root record with an UNPARSEABLE payload (not valid JSON, and in
-    // particular not a `RestoreBlockPayload`).
-    let root = OpRecord {
-        device_id: DEVICE_ID.into(),
-        seq: 7,
-        parent_seqs: None,
-        hash: "0000".into(),
-        op_type: "restore_block".into(),
-        payload: "this is not json".into(),
-        created_at: DELETED_AT,
-        block_id: Some(PAGE_ID.into()),
-    };
-
-    // Non-empty cohort so the empty-list fast path is not taken.
-    let cohort = [PAGE_ID, CHILD_1].map(str::to_owned);
-
-    // Sample the process-global counter as a delta rather than an absolute:
-    // it is monotonic, and under plain `cargo test` (one process, tests on
-    // threads) other tests bump it from `apply.rs`. Under `cargo nextest
-    // run` this test owns its process, so nothing else can move the counter
-    // between the two reads.
-    let before = super::descendant_fanout_dropped::count();
-    super::dispatch_restored(&root, &cohort, &[], &state);
-    let after = super::descendant_fanout_dropped::count();
-
-    assert_eq!(
-        after - before,
-        1,
-        "malformed root payload must bump descendant_fanout_dropped exactly once",
-    );
 }
 
 /// The search and link repair a restore owes each block it un-deleted, as

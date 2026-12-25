@@ -912,8 +912,7 @@ mod tests {
     }
 
     /// A block the engine holds deleted and SQL shows live is reported. A
-    /// delete, a restore under its seed, and a register on the delete seed
-    /// alone, as an import leaves it before its cascade is mirrored, are not.
+    /// delete, and a restore under the block it deleted, are not.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_block_deleted_in_the_engine_and_live_in_sql_is_reported() {
         use crate::commands::blocks::crud::{delete_block_inner, restore_block_inner};
@@ -950,49 +949,24 @@ mod tests {
         restore_block_inner(&pool, DEV, &mat, id(first), deleted.deleted_at)
             .await
             .expect("restore a block under the seed");
-        restore_block_inner(&pool, DEV, &mat, id(third), deleted.deleted_at)
-            .await
-            .expect("restore another, with its child");
         mat.flush_background().await.expect("flush_background");
         assert_eq!(
             liveness_drift(&pool, &mat).await,
             Vec::new(),
-            "the restored blocks and the page are live, the rest of the cohort deleted, on both sides"
+            "all that the delete took is live on both sides"
         );
-
-        // The delete seed's register alone, then its SQL cascade.
-        {
-            let space_id = agaric_store::space::SpaceId::from_trusted(space);
-            let mut guard = mat
-                .loro_state()
-                .registry
-                .for_doc(&doc_of(&space_id), DEV)
-                .expect("the space's engine");
-            guard
-                .engine_mut()
-                .apply_delete_block(third, "77")
-                .expect("delete the seed in the engine");
-        }
-        let mut conn = pool.acquire().await.expect("acquire");
-        agaric_engine::loro::projection::reproject_block_deleted_at_from_engine(
-            &mut conn,
-            &id(third),
-            Some("77"),
-        )
-        .await
-        .expect("the import's cascade");
-        drop(conn);
-        let at = |id: &str| format!("{space} / {id}");
-        assert_eq!(
-            liveness_drift(&pool, &mat).await,
-            vec![(at(&grandchild), LIVE.to_owned())],
-            "the seed is deleted on both sides, and only its unmirrored child differs"
-        );
+        delete_block_inner(&pool, DEV, &mat, id(second))
+            .await
+            .expect("delete one block");
+        mat.flush_background().await.expect("flush_background");
 
         write_behind_the_engine(
             &pool,
             &[
-                ("UPDATE blocks SET deleted_at = NULL WHERE id = ?", &[third]),
+                (
+                    "UPDATE blocks SET deleted_at = 77 WHERE id = ?",
+                    &[&grandchild],
+                ),
                 (
                     "UPDATE blocks SET deleted_at = NULL WHERE id = ?",
                     &[second],
@@ -1000,16 +974,16 @@ mod tests {
             ],
         )
         .await;
+        let at = |id: &str| format!("{space} / {id}");
         let mut want = vec![
             (at(second), DELETED.to_owned()),
-            (at(third), DELETED.to_owned()),
             (at(&grandchild), LIVE.to_owned()),
         ];
         want.sort();
         assert_eq!(
             liveness_drift(&pool, &mat).await,
             want,
-            "a cohort member and a seed SQL shows live while the engine holds them deleted"
+            "each block SQL and the engine disagree about, and none below or above it"
         );
         mat.shutdown();
     }

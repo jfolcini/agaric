@@ -289,7 +289,6 @@ mod tests {
     fn noop_counters() -> MaterializerCounters {
         MaterializerCounters {
             sql_only_fallback: || 0,
-            descendant_fanout_dropped: || 0,
         }
     }
 

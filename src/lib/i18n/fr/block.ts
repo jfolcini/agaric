@@ -180,8 +180,6 @@ export const block: Record<string, string> = {
     'Nombre total de tâches de cache en arrière-plan terminées depuis le démarrage de l’application.',
   'status.sqlOnlyFallbackInfo':
     'Modifications enregistrées dans la base de données, mais pas dans le moteur de synchronisation, depuis le démarrage de l’application\u00A0: elles n’atteignent donc pas vos autres appareils. Ce nombre devrait rester à zéro\u00A0; sinon, lancez la vérification d’intégrité.',
-  'status.fanoutDroppedInfo':
-    'Suppressions ou restaurations de blocs imbriqués que le moteur de synchronisation n’a pas suivies depuis le démarrage de l’application. Ce nombre devrait rester à zéro\u00A0; sinon, lancez la vérification d’intégrité.',
   'status.peerCountInfo': 'Nombre d’appareils associés',
   'status.lastSyncedInfo': 'Temps écoulé depuis la dernière synchronisation réussie',
   'status.importedMessage': '{{totalBlocks}} blocs importés depuis {{fileCount}} fichier(s)',
@@ -200,7 +198,6 @@ export const block: Record<string, string> = {
   'status.opsDispatchedLabel': 'Opérations traitées',
   'status.backgroundDispatchedLabel': 'Tâches d’arrière-plan exécutées',
   'status.sqlOnlyFallbackLabel': 'Écritures manquées par le moteur de synchronisation',
-  'status.fanoutDroppedLabel': 'Cascades manquées par le moteur de synchronisation',
   'status.loadFailed': 'Impossible de charger l’état',
   'status.foregroundErrorsMessage_one': '{{count}} erreur de premier plan',
   'status.foregroundErrorsMessage_other': '{{count}} erreurs de premier plan',
@@ -214,10 +211,6 @@ export const block: Record<string, string> = {
     '{{count}} reconstructions du cache en arrière-plan en attente — la recherche, l’agenda et les compteurs peuvent être brièvement obsolètes.',
   'status.bgStaleHint':
     'Le contenu des notes n’est jamais affecté. Les résultats se mettent à jour automatiquement en moins d’une heure\u00A0; redémarrez l’application pour réessayer plus tôt.',
-  'status.exportRefusedMessage':
-    'Vos modifications n’atteignent pas vos autres appareils\u00A0: les données de synchronisation et la base de données de cet appareil ne concordent pas au sujet d’un bloc supprimé.',
-  'status.exportRefusedHint':
-    'Agaric répare ce problème à la prochaine synchronisation lorsque c’est possible. Si ce message persiste, redémarrez Agaric. S’il est toujours là ensuite, signalez un bug depuis l’Aide.',
   'status.syncStatusTitle': 'État de la synchronisation',
   'status.syncIdle': 'Inactif',
   'status.syncSyncing': 'Synchronisation...',

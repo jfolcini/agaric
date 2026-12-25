@@ -94,25 +94,10 @@ pub async fn try_offer_loro_snapshot_catchup(
     let vault = agaric_engine::loro::doc_key::DocKey::vault();
 
     // `None` peer-vv forces `ExportMode::Snapshot` (engine truth) rather than an
-    // incremental delta. The freshness gate may refuse a document that is stale
-    // vs SQL; it is reported then, never shipped as a half-truth.
+    // incremental delta.
     let mut message = None;
-    let mut refused = false;
     if registry.doc_keys().contains(&vault) {
-        let sql_deleted = loro_sync::read_sql_soft_deleted_ids(pool).await?;
-        message =
-            loro_sync::prepare_outgoing(pool, registry, &vault, device_id, None, &sql_deleted)
-                .await?;
-        refused = message.is_none();
-        if refused {
-            tracing::warn!(
-                peer_id = %remote_device_id,
-                "loro-snapshot catch-up: freshness gate refused the export"
-            );
-        }
-    }
-    if let Some(report) = loro_sync::export_refusal_report(refused) {
-        event_sink.on_sync_event(report);
+        message = Some(loro_sync::prepare_outgoing(pool, registry, &vault, device_id, None).await?);
     }
 
     let Some(msg) = message else {

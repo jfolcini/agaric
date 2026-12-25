@@ -321,7 +321,7 @@ impl Vaults {
     /// B imports A's doc, with the fan-out a session runs after it.
     async fn import(&self) -> Result<(), agaric_core::error::AppError> {
         use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote};
-        let msg = agaric_sync::sync_protocol::loro_sync::prepare_outgoing_for_pool(
+        let msg = agaric_sync::sync_protocol::loro_sync::prepare_outgoing(
             &self.pool_a,
             &self.mat_a.loro_state().registry,
             &DocKey::vault(),
@@ -329,8 +329,7 @@ impl Vaults {
             None,
         )
         .await
-        .unwrap()
-        .expect("#1257 freshness gate must not refuse a consistent engine");
+        .unwrap();
         let outcome = apply_remote(
             &self.pool_b,
             &self.mat_b.loro_state().registry,

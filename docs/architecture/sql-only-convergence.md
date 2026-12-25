@@ -46,10 +46,8 @@ writes a provisional rank, `index + 1`. The integrity check reports the gap, and
 
 `sql_only_fallback::record(op)` bumps a process-global monotonic `AtomicU64` and
 emits a `warn!` with the op type, which reaches the log at the default level.
-The cascade of a delete, a restore or a move out of the Trash records each
-member the engine lacks (`known_absent_from_engine`). It counts decisions, not
-blocks: a delete of a block the engine lacks records once from its own apply
-and once from its cascade.
+A delete, a restore or a move records once, for the block it names, whatever
+lies below it.
 
 A test that means to cover the engine asserts a zero delta on
 `sql_only_fallback::count()`. Without it, a fixture that never seeded the engine

@@ -9,12 +9,9 @@
 //! `apply_*_via_loro`), so there is no per-op post-commit re-dispatch
 //! (the old `dispatch_for_record` re-apply ignored the
 //! new-scheme `index`/`new_index` routing and converged engine sibling
-//! order toward ULID order). `engine_apply` remains the shared
-//! dispatcher for the Restore/Delete/Purge descendant-cohort fanout
-//! (`dispatch_restored` / `dispatch_delete_descendants` in
-//! `materializer::handlers`), which runs in the op's transaction too
-//! and synthesises per-descendant payloads the engine applies
-//! one block id at a time.
+//! order toward ULID order). `engine_apply` remains the dispatcher of a purge,
+//! whose transaction purges the root and then each descendant one block id at a
+//! time.
 
 mod apply;
 pub(crate) mod divergence;

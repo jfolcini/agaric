@@ -252,8 +252,7 @@ async fn apply_records_in_tx(
 }
 
 /// The link and FTS repair an applied batch's cascades owe once it has
-/// committed. Their engine half ran in the batch's transaction, each with its
-/// op (`dispatch_cohorts`).
+/// committed.
 async fn dispatch_committed_cohorts(pool: &SqlitePool, per_record_effects: &[ApplyEffects]) {
     for effects in per_record_effects {
         // Repair the LINK edges of everything this record's
@@ -261,12 +260,7 @@ async fn dispatch_committed_cohorts(pool: &SqlitePool, per_record_effects: &[App
         // Mirrors `apply_op`'s single-op call; a batch of remote ops
         // is exactly where a restore arrives without ever passing
         // through `invalidations_for_op`.
-        super::apply::reindex_restored_cohort_links(
-            pool,
-            &effects.restored_cohort,
-            &effects.restored_ancestors,
-        )
-        .await;
+        super::apply::reindex_restored_cohort_links(pool, &effects.restored_cohort).await;
     }
 
     // The FTS half of the same cohorts, ONCE over the batch.
@@ -285,7 +279,6 @@ async fn dispatch_committed_cohorts(pool: &SqlitePool, per_record_effects: &[App
         .flat_map(|e| {
             e.restored_cohort
                 .iter()
-                .chain(e.restored_ancestors.iter())
                 // The `MoveBlock` tail's cohort rides the same
                 // pass — `reindex_fts_for_ids` re-derives membership
                 // per id, so a swept id loses its row and an un-swept
@@ -1623,12 +1616,12 @@ mod tests {
             "ReindexBlockLinksBatch must leave what one ReindexBlockLinks per block leaves"
         );
 
-        // The restore fan-out, with a repeated seed and an ancestor list.
+        // The restore fan-out, with a repeated seed.
         let (restored, _dir) = test_pool().await;
         seed_links_awaiting_repair(&restored).await;
-        let mut cohort = members[..5].to_vec();
+        let mut cohort = members.clone();
         cohort.push(members[0].clone());
-        super::super::apply::reindex_restored_cohort_links(&restored, &cohort, &members[5..]).await;
+        super::super::apply::reindex_restored_cohort_links(&restored, &cohort).await;
         assert_eq!(
             link_state(&restored).await,
             expected,
@@ -1685,7 +1678,7 @@ mod tests {
                 .unwrap()
         };
 
-        super::super::apply::reindex_restored_cohort_links(&pool, &members, &[]).await;
+        super::super::apply::reindex_restored_cohort_links(&pool, &members).await;
         assert_eq!(
             rollup_writes().await,
             1,

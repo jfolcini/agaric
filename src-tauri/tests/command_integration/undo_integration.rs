@@ -967,18 +967,15 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
 //
 // The undo/redo/revert family applied reverse ops via bespoke reverse SQL only
 // (`apply_reverse_in_tx`) and never told the engine (what sync
-// exports), so the engine went stale after an undo. The worst case: an
-// undo-of-create tombstoned the row in SQL but left the engine node LIVE, which
-// trips the sync-export freshness gate. These tests drive
+// exports), so the engine went stale after an undo: an
+// undo-of-create deleted the row in SQL and left the engine node LIVE. These tests drive
 // create/edit/delete/property undo+redo through the production engine pipeline
 // and assert the engine converges with SQL.
 
 /// #2655 CORE REGRESSION. Undo-of-create must tombstone the block in the engine
-/// too. The engine is read directly: since #6565 the export gate repairs an
-/// engine-live, SQL-deleted block, so an export that succeeds proves nothing
-/// about what the undo wrote.
+/// too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
+async fn undo_of_create_deletes_the_block_in_the_engine_2655() {
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{CreateBlockPayload, OpPayload};
 

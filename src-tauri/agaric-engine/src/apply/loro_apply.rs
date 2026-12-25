@@ -797,7 +797,10 @@ fn seed_nodes_into_engine(
             engine.apply_add_page_alias(&n.id, alias)?;
         }
         seed_attachments(engine, n)?;
-        if let Some(deleted_at) = n.tombstone {
+        // A doc holds no mark for what is deleted for lying below a deleted
+        // block; SQL has the same time on both.
+        let above = engine.deleted_at_ms(&n.id)?;
+        if let Some(deleted_at) = n.tombstone.filter(|at| Some(*at) != above) {
             engine.apply_delete_block(&n.id, &deleted_at.to_string())?;
         }
         seeded.insert(&n.id);
@@ -1082,25 +1085,35 @@ async fn sql_sibling_ranks(
     .collect())
 }
 
-/// Apply DeleteBlock through the engine then project to SQL.
+/// `DeleteBlock` in the engine, and what it says is in the Trash since then in
+/// SQL. Returns the blocks that went there. The engine marks `p.block_id`
+/// alone; what is below it is in the Trash for lying there.
 ///
-/// The engine marks the seed here with the time SQL stamps; the kernel's
-/// `dispatch_delete_descendants` marks the rest of the cohort next.
+/// A block no engine holds is deleted in SQL alone.
 pub async fn apply_delete_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
     state: &LoroState,
     device_id: &str,
     p: &DeleteBlockPayload,
     now: i64,
-) -> Result<(), AppError> {
-    let block = p.block_id.as_str();
-    on_engine_block(state, device_id, "delete_block", block, |engine| {
-        engine.apply_delete_block(block, &now.to_string())
+    replay: bool,
+) -> Result<Vec<String>, AppError> {
+    use crate::loro::projection;
+
+    let id = p.block_id.as_str();
+    let states = on_engine_block(state, device_id, "delete_block", id, |engine| {
+        engine.apply_delete_block(id, &now.to_string())?;
+        engine.deleted_at_below(id)
     })?;
-    crate::loro::projection::project_delete_block_to_sql(conn, block, now).await?;
-    // Sweep inherited tag rows for the deleted subtree.
-    tag_inheritance::remove_subtree_inherited(&mut *conn, block).await?;
-    Ok(())
+    let deleted = match states {
+        Some(states) => projection::project_deleted_at(conn, &states).await?,
+        None => projection::project_delete_block_to_sql(conn, id, now).await?,
+    };
+    // A replayed op finds SQL past it, the derived rows included.
+    if !replay {
+        tag_inheritance::remove_subtree_inherited(&mut *conn, id).await?;
+    }
+    Ok(deleted)
 }
 
 /// `(snapshot, old_parent, old_parent_siblings, new_parent_siblings)` from
@@ -1114,6 +1127,7 @@ pub type MoveEngineResult = (
     Option<String>,
     Vec<String>,
     Vec<String>,
+    Vec<(String, Option<i64>)>,
 );
 
 /// The engine scope of [`apply_move_block_via_loro`] and of the undo of a
@@ -1167,67 +1181,33 @@ pub fn move_block_in_engine(
     } else {
         engine.children_ordered_block_ids(snap.parent_id.as_deref())?
     };
+    let states = engine.deleted_at_below(p.block_id.as_str())?;
     drop(guard);
-    Ok(Some((snap, old_parent, old_siblings, new_siblings)))
+    Ok(Some((snap, old_parent, old_siblings, new_siblings, states)))
 }
 
-/// [`apply_move_block_via_loro`]'s tombstoned-ancestor arm: mark the swept
-/// cohort in the engine in this op's own revert scope. Left out, the engine
-/// would keep the subtree alive while SQL says deleted, and the next import
-/// would bring the rows back.
-fn mirror_swept_cohort_into_engine(
-    state: &LoroState,
-    device_id: &str,
-    cohort_ts: i64,
-    cohort: &[String],
-) -> Result<(), AppError> {
-    let mut guard = state
-        .registry
-        .for_doc_recording(&DocKey::vault(), device_id, &state.revert)?;
-    let engine = guard.engine_mut();
-    let marker = cohort_ts.to_string();
-    for id in cohort {
-        if engine.contains_block(id) {
-            engine.apply_delete_block(id, &marker)?;
-        }
-    }
-    Ok(())
-}
-
-/// Apply MoveBlock through the engine then project to SQL, and re-rank the
-/// sibling groups it changed.
+/// `MoveBlock` in the engine, then the block's place in SQL, the ranks of the
+/// groups it left and joined, and what is in the Trash now: a block that is
+/// moved under a deleted one is deleted with it, and one that was deleted for
+/// lying there is live again once it is moved out. Returns the blocks that
+/// went to the Trash or came back.
 ///
-/// A live block moved under a tombstoned one joins that one's cohort
-/// (`super::sql_only::sweep_move_under_tombstoned_ancestor`), and one that was
-/// in the Trash only because its old parent was comes back
-/// (`super::sql_only::unsweep_inherited_cohort_after_move`, #4204). Neither
-/// runs on boot replay: SQL already holds the ops after this one, so the
-/// tombstone may be a later op's.
-///
-/// Returns the ids the un-sweep cleared, for the caller to mirror into the
-/// engine. `replay_dirty` leaves the re-rank to the end of boot replay.
+/// A block no engine holds is moved in SQL alone.
 pub async fn apply_move_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
     state: &LoroState,
     device_id: &str,
     p: &MoveBlockPayload,
-    replay: bool,
     replay_dirty: Option<&super::ReplayDirtyParents>,
 ) -> Result<Vec<String>, AppError> {
     use crate::loro::projection;
 
     let block = p.block_id.as_str();
-    let Some((snapshot, old_parent, old_siblings, new_siblings)) =
+    let Some((snapshot, old_parent, old_siblings, new_siblings, states)) =
         move_block_in_engine(state, device_id, p)?
     else {
         super::sql_only_fallback::record("move_block");
         return apply_move_block_sql_only(conn, p.clone()).await;
-    };
-
-    let inherited = if replay {
-        None
-    } else {
-        inherited_cohort_before_move(&mut *conn, block).await?
     };
     projection::project_move_block_to_sql(conn, &snapshot).await?;
     // The source group always; the target group only when the parent changed.
@@ -1242,48 +1222,47 @@ pub async fn apply_move_block_via_loro(
             projection::reproject_dense_positions(conn, &new_siblings).await?;
         }
     }
-    let unswept = match inherited {
-        Some(at) => unsweep_inherited_cohort_after_move(&mut *conn, block, at).await?,
-        None => Vec::new(),
-    };
-    let swept = if replay {
-        None
+    let moved_in_or_out = projection::project_deleted_at(conn, &states).await?;
+    let trashed = states.first().is_some_and(|(_, at)| at.is_some());
+    if trashed {
+        tag_inheritance::remove_subtree_inherited(&mut *conn, block).await?;
     } else {
-        sweep_move_under_tombstoned_ancestor(&mut *conn, block).await?
-    };
-    match swept {
-        None => tag_inheritance::recompute_subtree_inheritance(&mut *conn, block).await?,
-        Some((cohort_ts, cohort)) => {
-            mirror_swept_cohort_into_engine(state, device_id, cohort_ts, &cohort)?;
-        }
+        tag_inheritance::recompute_subtree_inheritance(&mut *conn, block).await?;
     }
-    agaric_store::cache::insert_missing_pages_cache_rows(&mut *conn, &unswept).await?;
-    Ok(unswept)
+    Ok(moved_in_or_out)
 }
 
-/// Apply RestoreBlock through the engine then project to SQL.
+/// `RestoreBlock` in the engine, and what it says is in the Trash since then
+/// in SQL. Returns the blocks that came back: the block, what went to the
+/// Trash with it, and the blocks above it that were there.
 ///
-/// The engine restores the seed here; the kernel's `dispatch_restored` restores
-/// the rest of the cohort next. Returns the contiguous tombstoned ancestors
-/// above the block that the projection brought back too, for the same fan-out.
+/// A block no engine holds is restored in SQL alone.
 pub async fn apply_restore_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
     state: &LoroState,
     device_id: &str,
     p: &RestoreBlockPayload,
+    replay: bool,
 ) -> Result<Vec<String>, AppError> {
-    let block = p.block_id.as_str();
-    on_engine_block(state, device_id, "restore_block", block, |engine| {
-        engine.apply_restore_block(block)
+    use crate::loro::projection;
+
+    let id = p.block_id.as_str();
+    let states = on_engine_block(state, device_id, "restore_block", id, |engine| {
+        let top = engine.top_of_the_deleted(id)?;
+        engine.apply_restore_from(id, p.deleted_at_ref)?;
+        engine.deleted_at_below(top.as_deref().unwrap_or(id))
     })?;
-    let restored_ancestors =
-        crate::loro::projection::project_restore_block_to_sql(conn, block, p.deleted_at_ref)
-            .await?;
-    // From the topmost now-live ancestor, so the whole reconnected subtree is
-    // refreshed.
-    let inheritance_root = topmost_live_ancestor(&mut *conn, block).await?;
-    tag_inheritance::recompute_subtree_inheritance(&mut *conn, &inheritance_root).await?;
-    Ok(restored_ancestors)
+    let restored = match states {
+        Some(states) => projection::project_deleted_at(conn, &states).await?,
+        None => projection::project_restore_block_to_sql(conn, id, p.deleted_at_ref).await?,
+    };
+    if !replay {
+        // From the topmost block that is live again, for what is below it
+        // inherits from there.
+        let inheritance_root = topmost_live_ancestor(&mut *conn, id).await?;
+        tag_inheritance::recompute_subtree_inheritance(&mut *conn, &inheritance_root).await?;
+    }
+    Ok(restored)
 }
 
 /// Id of the highest LIVE ancestor reachable by walking `parent_id`

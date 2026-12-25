@@ -1246,11 +1246,11 @@ async fn a_restore_gives_the_page_back_its_swept_row_5371() {
 }
 
 /// A `MoveBlock` that carries a nested page out of its deleted parent
-/// (the concurrent delete-vs-move merge) un-sweeps it, and the page
-/// gets back the cache row the rebuild swept, in the op's own transaction.
+/// (the concurrent delete-vs-move merge) brings the page back, and with it the
+/// cache row the rebuild swept, in the op's own transaction.
 /// The parent it left stays trashed and off the list.
 #[tokio::test]
-async fn an_un_sweeping_move_gives_the_page_back_its_swept_row_5371() {
+async fn a_move_out_of_a_deleted_parent_gives_the_page_back_its_swept_row_5371() {
     const PARENT: &str = "01HZ00000000000000000Q5371";
     let (pool, _dir) = test_pool().await;
     for (id, title, parent) in [(PARENT, "Parent", None), (SP_PAGE, "Émile", Some(PARENT))] {
@@ -1268,6 +1268,36 @@ async fn an_un_sweeping_move_gives_the_page_back_its_swept_row_5371() {
         .unwrap();
     }
 
+    sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, 'page', 'space')")
+        .bind(SP_SPACE_A)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for sql in [
+        "INSERT INTO spaces (id) VALUES (?)",
+        "UPDATE blocks SET space_id = ? WHERE deleted_at IS NOT NULL",
+    ] {
+        sqlx::query(sql)
+            .bind(SP_SPACE_A)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let state = LoroState::new();
+    let space = agaric_store::space::SpaceId::from_trusted(SP_SPACE_A);
+    state
+        .registry
+        .seed(
+            &crate::loro::doc_key::doc_of(&space),
+            "test-device",
+            |engine| {
+                engine.apply_create_block(PARENT, "page", "Parent", None, 0)?;
+                engine.apply_create_block(SP_PAGE, "page", "Émile", Some(PARENT), 0)?;
+                engine.apply_delete_block(PARENT, &FIXED_TS.to_string())
+            },
+        )
+        .expect("seed the engine");
+
     let mv = OpPayload::MoveBlock(MoveBlockPayload {
         block_id: BlockId::from_trusted(SP_PAGE),
         new_parent_id: None,
@@ -1279,7 +1309,7 @@ async fn an_un_sweeping_move_gives_the_page_back_its_swept_row_5371() {
     handle_foreground_task(
         &pool,
         &MaterializeTask::ApplyOp(StdArc::new(record)),
-        &LoroState::new(),
+        &state,
     )
     .await
     .unwrap();

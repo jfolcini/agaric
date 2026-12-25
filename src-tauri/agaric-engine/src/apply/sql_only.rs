@@ -142,14 +142,6 @@ pub async fn apply_edit_block_sql_only(
 /// cannot drift. The rejection still differs by design: the command path errs,
 /// this sync-replay fallback no-op-warns (aborting would wedge inbound sync;
 /// dropping a self-evidently invalid move is recoverable).
-/// Returns the ids `unsweep_inherited_cohort_after_move` cleared, so
-/// the caller can mirror the re-derivation onto the engine after the
-/// transaction commits. Empty on every path that did not un-sweep, which is
-/// every path but the tombstoned-INHERITED subject: the cycle skip, a live
-/// subject, and an INTRINSIC tombstone all return `vec![]`. This arm has no
-/// engine by construction — off boot replay, that is what
-/// `resolve_block_space`'s `deleted_at IS NULL` filter routes here — so
-/// threading the ids out is the only way the clear can reach one.
 pub async fn apply_move_block_sql_only(
     conn: &mut sqlx::SqliteConnection,
     p: MoveBlockPayload,
@@ -175,11 +167,6 @@ pub async fn apply_move_block_sql_only(
         return Ok(Vec::new());
     }
 
-    // Classify the subject's tombstone BEFORE the reparent — inheritance
-    // is a fact about the OLD parent, and one `UPDATE … SET parent_id` from now
-    // that parent is unrecoverable. See `inherited_cohort_before_move`.
-    let inherited = inherited_cohort_before_move(&mut *conn, block_id_str).await?;
-
     // Prefer the new-scheme 0-based `new_index` (as a 1-based position)
     // on this engine-less (test-only) path; else the legacy `new_position`.
     let position = p.new_index.map_or(
@@ -198,386 +185,36 @@ pub async fn apply_move_block_sql_only(
         space: None,
     };
     crate::loro::projection::project_move_block_to_sql(conn, &snapshot).await?;
-    // An INHERITED tombstone is positional, so the reparent above
-    // invalidated it. Clear it and let the sweep below re-derive the cohort
-    // from the new position. This arm has no engine to mirror the clear onto,
-    // and off boot replay it is the arm that RUNS for a tombstoned subject —
-    // so the cleared ids are threaded OUT to an engine mirror instead. See
-    // `unsweep_inherited_cohort_after_move`'s "Why it returns the cleared ids".
-    // The cleared ids are threaded back out to `apply_op_tx`, which
-    // reads their FINAL `deleted_at` (the sweep below may re-stamp them) into
-    // `ApplyEffects::unswept_cohort` for the engine mirror.
-    let unswept = match inherited {
-        Some(inherited_ts) => {
-            unsweep_inherited_cohort_after_move(&mut *conn, block_id_str, inherited_ts).await?
-        }
-        None => Vec::new(),
-    };
-    // The moved block may now sit LIVE under a tombstone. Sweep it into
-    // the tombstone's cohort — the SAME rule the sync-import path applies —
-    // and let the sweep own the tag maintenance when it fires (a fully
-    // tombstoned subtree wants `remove_subtree_inherited`'s unfiltered wipe,
-    // not a recompute whose `subtree_active` walk can no longer see past the
-    // root it just tombstoned — `sweep_converges_the_inherited_tag_cache_with_the_arbiter_4112`
-    // reddens on that substitution).
-    //
-    // The engine arm runs the SAME sweep and mirrors the cohort; this arm has
-    // no block in the engine to mirror to.
-    if sweep_move_under_tombstoned_ancestor(&mut *conn, block_id_str)
-        .await?
-        .is_none()
-    {
+    let trashed = sweep_move_under_tombstoned_ancestor(&mut *conn, block_id_str).await?;
+    if trashed.is_empty() {
         tag_inheritance::recompute_subtree_inheritance(&mut *conn, p.block_id.as_str()).await?;
     }
-    // The rebuild swept a trashed page's `pages_cache` row, and the
-    // Pages list reads its rows from there. After the sweep, so a page it
-    // re-stamped stays off the list.
-    agaric_store::cache::insert_missing_pages_cache_rows(&mut *conn, &unswept).await?;
-    Ok(unswept)
+    Ok(trashed)
 }
 
-/// The pre-`MoveBlock` half of the shared tail: is the subject's
-/// tombstone **INHERITED** (it is a cascade member of its parent's cohort) or
-/// **INTRINSIC** (it is a cohort ROOT — something deleted this block itself)?
-///
-/// ## The rule this classification serves
-///
-/// > `deleted_at` is a function of the CONVERGED TREE, not of replay order.
-/// > A cohort ROOT keeps its own stamp. Every other block's `deleted_at` is
-/// > the nearest tombstoned ancestor's `deleted_at` in the tree it is in NOW,
-/// > and NULL when that whole chain is live.
-///
-/// [`sweep_move_under_tombstoned_ancestor`] is the second clause read
-/// downwards (live block, tombstoned chain → inherit). This helper opens the
-/// same clause read upwards (inherited tombstone, chain that no longer implies
-/// it → re-derive). A `MoveBlock` is precisely the event that changes "the tree
-/// it is in NOW", so it is where the re-derivation belongs.
-///
-/// Order-independence: after every op has been applied, `parent_id` is
-/// converged (engine per-key LWW) and the cohort roots with their stamps are
-/// converged (a root's stamp
-/// is its `DeleteBlock` record's `created_at`, an immutable op field). The rule
-/// makes every other `deleted_at` a pure function of those two converged
-/// inputs, so it cannot depend on the order the ops arrived in.
-///
-/// ## Why the test is structural
-///
-/// Cohort identity in this codebase is `(seed, deleted_at)`-STRUCTURAL, not an
-/// explicit stored cohort id: a cohort is a *contiguous* chain
-/// of equal `deleted_at`, which is what
-/// [`agaric_store::block_descendants::DescendantWalkFilter::Cohort`] walks and
-/// what `restore_deleted_ancestor_chain` climbs. So "my parent carries
-/// the same non-NULL `deleted_at`" IS this codebase's existing definition of
-/// "I am not the top of my own cohort", and reusing it keeps this arm from
-/// introducing a second, competing notion of cohort membership.
-///
-/// It is not free of the limitation that comes with a structural
-/// cohort. `{Delete(P)@t1, Delete(B)@t3}` on a nested `P > B` resolves
-/// order-dependently (delete-P-first leaves `B` at `t1` because the
-/// second cascade's `deleted_at IS NULL` filter skips it; delete-B-first leaves
-/// it at `t3` because the outer cascade's active walk stops at it), so the ROOT
-/// SET itself is not converged for that shape — and any rule keyed on
-/// root-ness inherits that. It is out of scope here (neither shape below
-/// deletes the same block twice), and only an explicit cohort id — a schema
-/// change — dissolves it.
-///
-/// ## Why not the engine's `deleted_at` register instead
-///
-/// [`crate::loro::projection::reproject_block_deleted_at_from_engine`]'s docs
-/// say the engine holds `deleted_at` on the delete SEED only, which would make
-/// the register an authoritative root marker. That is true of the import path
-/// and FALSE of the op path: `apply_op_projected` fans
-/// `ApplyEffects::deleted_cohort` — seed *plus* descendants — onto the engine
-/// through `dispatch_delete_descendants`, so a cascade member's register is set
-/// too. The register therefore cannot distinguish root from member here, which
-/// is why the classification is structural.
-///
-/// It is also why the SQL clear this helper opens is NOT durable across a
-/// snapshot import on its own — see [`unsweep_inherited_cohort_after_move`]'s
-/// "Why it returns the cleared ids".
-///
-/// Returns `Some(ts)` when the subject is an inherited cascade member (its
-/// tombstone is positional), `None` when it is live, parentless, a cohort root,
-/// or has no row.
-pub(crate) async fn inherited_cohort_before_move(
+/// Put a live block that was moved under a deleted one in the Trash with it.
+/// Returns what went there.
+async fn sweep_move_under_tombstoned_ancestor(
     conn: &mut sqlx::SqliteConnection,
     block_id: &str,
-) -> Result<Option<i64>, AppError> {
-    let inherited: Option<i64> = sqlx::query_scalar!(
-        "SELECT b.deleted_at FROM blocks b \
-           JOIN blocks parent ON parent.id = b.parent_id \
-          WHERE b.id = ? \
-            AND b.deleted_at IS NOT NULL \
-            AND parent.deleted_at IS NOT NULL \
-            AND parent.deleted_at = b.deleted_at",
+) -> Result<Vec<String>, AppError> {
+    let live = sqlx::query_scalar!(
+        r#"SELECT 1 AS "one!: i64" FROM blocks WHERE id = ? AND deleted_at IS NULL"#,
         block_id
     )
     .fetch_optional(&mut *conn)
-    .await?
-    .flatten();
-    Ok(inherited)
-}
-
-/// The post-`MoveBlock` half: re-derive an INHERITED tombstone
-/// from the subject's NEW position by clearing it, leaving
-/// [`sweep_move_under_tombstoned_ancestor`] (which the caller runs next) to
-/// stamp whatever the new ancestor chain implies.
-///
-/// `inherited_ts` is [`inherited_cohort_before_move`]'s answer, captured before
-/// the reparent.
-///
-/// ## The short-circuit is load-bearing, not an optimisation
-///
-/// When the new position's nearest tombstoned ancestor already carries
-/// `inherited_ts` the clear is skipped entirely. That covers the same-parent
-/// reorder, the move WITHIN one cohort, and — the case with teeth — the
-/// idempotent REPLAY of a move that this very tail swept on its first pass
-/// (`replayed_move_into_a_tombstone_is_idempotent_4112`): on the second pass
-/// the subject looks exactly like a cascade member of its new parent's cohort,
-/// because it now is one. Clearing and re-stamping would land on the same
-/// value, but it would churn the engine register through a restore/delete pair
-/// for no state change.
-///
-/// ## The two outcomes
-///
-/// * The new chain has a DIFFERENT tombstoned ancestor (the both-deleted shape, both
-///   endpoints deleted): cleared here, re-stamped at the new ancestor's cohort
-///   by the sweep. The block stays trashed; only its restore cohort moves —
-///   to the one its new position implies.
-/// * The new chain is entirely LIVE (the move-out shape, a move OUT of a deleted
-///   parent onto a live one): cleared here, and the sweep finds nothing, so the
-///   block stays live. This is a genuine resurrection on the device that
-///   replayed the delete first, and it is the only implementable convergent
-///   answer: `DeleteBlockPayload` carries only `block_id`, so a device that
-///   replayed the MOVE first has no record the subject was ever the deleted
-///   parent's child and no "delete wins" rule can recover one. It is also not a
-///   new semantic — the sweep's mirror image already ships it on the
-///   snapshot-import path, as
-///   `reproject_block_deleted_at_from_engine`'s `(Some(deleted_at_ref), None)`
-///   arm: SQL-tombstoned, engine-live, live ancestor chain → restore the
-///   cohort. What is new is the op path agreeing with it.
-///
-/// Only a CONCURRENT authoring can reach either outcome: `validate_move_in_tx`
-/// refuses to move a trashed block, so no device that had already seen the
-/// delete could have authored this move.
-///
-/// ## Why it returns the cleared ids
-///
-/// The clear is SQL-only, and on its own that is not durable. On the device
-/// that replayed the delete first, the subject's engine `deleted_at`
-/// register still holds the OLD cohort's timestamp, because
-/// `apply_op_projected` fans a delete's whole `deleted_cohort` — seed plus
-/// descendants — onto the engine (`dispatch_delete_descendants`). The next
-/// [`crate::loro::projection::reproject_block_deleted_at_from_engine`] would
-/// take its `Some(ts)` branch and re-trash the subtree, so without a mirror
-/// the convergence this helper produces would survive op replay and boot
-/// recovery but NOT a snapshot import.
-///
-/// So this helper returns the ids it cleared, `apply_op_tx` re-reads their
-/// FINAL `deleted_at` into `ApplyEffects::unswept_cohort`, and
-/// `materializer::handlers::apply::dispatch_unswept_cohort` mirrors that state
-/// into the engine.
-///
-/// FINAL state, not "restore them all": the tail's other half
-/// ([`sweep_move_under_tombstoned_ancestor`], which the caller runs next) may
-/// re-stamp the very rows this one cleared, at the cohort the NEW position
-/// implies. That is the both-deleted shape, and mirroring a blanket restore
-/// there would leave the engine holding `NULL` while SQL holds `t2` — trading
-/// one divergence for the other. Reading the committed SQL value per id is the
-/// only form that answers both.
-///
-/// The resurrection this propagates to the DELETING peer is SETTLED, and this
-/// docstring is the canonical record of that. The maintainer's ruling adopts
-/// the converged-tree rule —
-/// <https://github.com/jfolcini/agaric/issues/4204#issuecomment-5420988056> —
-/// "a block moved out of a deleted parent onto a live one stays live — a real
-/// resurrection, accepted deliberately", on three grounds: it is the only rule
-/// that converges BOTH shapes ("re-stamp, never resurrect" still diverges on
-/// the order `D(P1), M, D(P2)`); it
-/// makes the op path AGREE with the import path, which already ships that
-/// answer as its `(Some(sql), None)` cell, so it removes a disagreement
-/// rather than adding a second rule; and cohort membership is positional, so
-/// an explicit move out of a trashed subtree wins over an inherited stamp the
-/// block never carried intrinsically.
-///
-/// Three other sites bear on the mechanism and CROSS-REFERENCE here rather
-/// than restating it — keep the argument in one place:
-/// [`crate::loro::projection::reproject_block_deleted_at_from_engine`] (the
-/// branch that would undo the clear), `apply_move_block_via_loro` (why the
-/// mirror cannot be bolted on there), and
-/// `unsweep_reaches_the_engine_register_4204_4390` (the measurement).
-///
-/// Returns the ids the clear touched — empty when the short-circuit fired, so
-/// "nothing was cleared" and "nothing needs mirroring" are the same value.
-pub(crate) async fn unsweep_inherited_cohort_after_move(
-    conn: &mut sqlx::SqliteConnection,
-    block_id: &str,
-    inherited_ts: i64,
-) -> Result<Vec<String>, AppError> {
-    let new_ancestor =
-        agaric_store::block_descendants::nearest_tombstoned_ancestor(&mut *conn, block_id).await?;
-    if let Some((_, ancestor_ts)) = new_ancestor
-        && ancestor_ts == inherited_ts
-    {
+    .await?;
+    if live.is_none() {
         return Ok(Vec::new());
     }
-
-    // Loud for the same reason the sweep is: a cross-device reconciliation, not
-    // a user action.
-    tracing::warn!(
-        block_id = %block_id,
-        inherited_cohort_ts = inherited_ts,
-        new_ancestor_cohort_ts = new_ancestor.as_ref().map(|(_, ts)| *ts),
-        "MoveBlock carried an INHERITED tombstone to a position that no longer \
-         implies it (concurrent delete-vs-move-out merge, #4204/#4188); \
-         clearing the inherited cohort so the sweep can re-derive it",
-    );
-    // DOWNWARD only. The block has already been reparented, so
-    // `project_restore_block_to_sql`'s upward `restore_deleted_ancestor_chain`
-    // half would climb the block's NEW ancestors and resurrect the target
-    // subtree — a cohort nobody asked to restore.
-    crate::loro::projection::clear_cohort_deleted_at_downward(&mut *conn, block_id, inherited_ts)
-        .await
-}
-
-/// The shared post-`MoveBlock` repair for the one tree shape a remote
-/// move can create and no local command can: a **LIVE block under a
-/// TOMBSTONED ancestor**.
-///
-/// ## What the local path does, and why the replay path cannot copy it
-///
-/// `commands::blocks::move_ops::validate_move_in_tx` probes
-/// `SELECT 1 FROM blocks WHERE id = ? AND deleted_at IS NULL` for BOTH the
-/// subject and the target parent and returns [`AppError::NotFound`] — so a
-/// user-driven move into the trash never becomes an op at all. The replay path
-/// is structurally different in the way that matters: by the time it runs, the
-/// op EXISTS. It was authored on a peer against a state where the parent was
-/// still live, and refusing it here is not "validation", it is **dropping a
-/// peer's op on one device only** — the divergence that is strictly worse than
-/// the state it would prevent. Concretely, for the op set
-/// `{Delete(P), Move(B → P)}`:
-///
-/// * replayed `Delete` first, a refusing guard leaves `B` live under its OLD
-///   parent;
-/// * replayed `Move` first, `Delete`'s cascade tombstones `B` under `P`.
-///
-/// Two devices, same ops, different states. Applying the move unguarded
-/// diverges the same way — `B` live under a tombstone
-/// versus `B` trashed. The sweep is the only one of the candidate behaviours
-/// that converges: BOTH orders end with `B` under `P`, tombstoned at `P`'s
-/// `deleted_at`, because the sweep computes exactly the cascade the
-/// delete-last order computes.
-///
-/// ## This is not a new semantics — it is the import path's, applied on the op path
-///
-/// [`crate::loro::projection::reproject_block_deleted_at_from_engine`] already
-/// resolves this exact merge on the SNAPSHOT-import path, and already names it:
-/// *"LIVE in both engine and SQL but sitting under a tombstoned ancestor — the
-/// concurrent delete-vs-move-in merge. Inherit the nearest tombstoned
-/// ancestor's cohort."* So a live block under a tombstoned parent is not
-/// legal in this codebase, and this enforces that where blocks arrive as
-/// replayed `MoveBlock` ops as well as where they arrive as an imported CRDT
-/// snapshot. This
-/// helper reuses the same ancestor probe
-/// ([`agaric_store::block_descendants::nearest_tombstoned_ancestor`]), the same
-/// cohort source ([`crate::loro::projection::project_delete_block_to_sql`]) and
-/// the same cohort timestamp, so the two entry points cannot drift.
-///
-/// ## What it deliberately does NOT do
-///
-/// A move whose SUBJECT is already tombstoned is applied unchanged — and its
-/// COHORT is kept unchanged too whenever
-/// that tombstone is INTRINSIC (the subject is a cohort root: `Delete` was
-/// aimed at the subject itself, so its parent is live or in a different
-/// cohort). A tombstoned block under a live parent is the ordinary trash shape
-/// (that is exactly what `delete_block` produces), it is what the import path's
-/// `(Some(_), Some(_))`
-/// resurrection-guard arm preserves, and applying the move is what CONVERGES:
-/// `Delete(B)` then `Move(B → Q)` and `Move(B → Q)` then `Delete(B)` both end
-/// with `B` under `Q`, tombstoned. `validate_move_in_tx` rejects that case too,
-/// but as a UI affordance (do not let a user drag a trashed block), not as a
-/// state invariant — so it is the half of the local guard that must NOT be
-/// mirrored here. Pinned by
-/// `move_of_a_tombstoned_block_is_applied_not_dropped_4112`, which reddens
-/// when the local path's subject probe IS mirrored onto this arm.
-///
-/// That choice alone leaves two shapes order-dependent, both of them the case
-/// where the subject arrives at the move ALREADY tombstoned by a cascade
-/// rather than by a delete aimed at it. Both-deleted: with BOTH endpoints
-/// deleted (`{Delete(P1)@t1, Delete(P2)@t2, Move(B: P1 → P2)}`) whichever
-/// cascade caught `B` first would own its cohort, so three of the six orders
-/// would answer `t1` and three `t2`. Move-out: with only the OLD parent
-/// deleted and the target LIVE (`{Delete(P1), Move(C1A: P1 → P2)}`) the
-/// delete-first order would carry `C1A` under `P2` still TRASHED while the
-/// move-first order — where `collect_subtree_ids_unbounded(P1)` never reaches
-/// it — leaves it LIVE.
-///
-/// The pre-move half of this tail ([`inherited_cohort_before_move`] +
-/// [`unsweep_inherited_cohort_after_move`]) closes both: it re-derives an
-/// INHERITED tombstone from the subject's new position and leaves this sweep
-/// to supply the second clause. This sweep only ever fires on a subject whose
-/// own row is live — which after an un-sweep it is.
-///
-/// This list is the set of shapes that have been WALKED, not a proof of
-/// exhaustiveness. It covers what the sweep's own choices imply; a new op
-/// combination that resolves `deleted_at` by replay order belongs here (and in
-/// an issue) rather than being assumed absent because it is unlisted.
-///
-/// Returns `Some((cohort_ts, cohort))` when it swept — the ids it stamped,
-/// for the caller's engine fan-out — and `None` when the block is healthy
-/// (the overwhelmingly common case). The healthy path costs one PK lookup
-/// PLUS one depth-bounded `parent_id` climb
-/// ([`agaric_store::block_descendants::nearest_tombstoned_ancestor`]) — the
-/// climb is what decides "healthy", so it cannot be skipped on a block whose
-/// own row is live. It is not skipped on a same-parent reorder either: the
-/// helper doubles as a repair pass for a subtree that was ALREADY an invisible
-/// orphan (an older vault, or a `sql_only`-fallback move), and a reorder is
-/// a legitimate occasion to notice.
-pub(crate) async fn sweep_move_under_tombstoned_ancestor(
-    conn: &mut sqlx::SqliteConnection,
-    block_id: &str,
-) -> Result<Option<(i64, Vec<String>)>, AppError> {
-    // Only a LIVE block can be an invisible orphan. `Some(None)` = the row
-    // exists and `deleted_at IS NULL`; `Some(Some(_))` = ordinary trash (see
-    // the "deliberately does NOT" note above); `None` = no row, nothing to
-    // sweep.
-    let own_deleted_at: Option<Option<i64>> =
-        sqlx::query_scalar!("SELECT deleted_at FROM blocks WHERE id = ?", block_id)
-            .fetch_optional(&mut *conn)
-            .await?;
-    if !matches!(own_deleted_at, Some(None)) {
-        return Ok(None);
-    }
-
-    let Some((ancestor_id, ancestor_ts)) =
+    let Some((_, ancestor_ts)) =
         agaric_store::block_descendants::nearest_tombstoned_ancestor(&mut *conn, block_id).await?
     else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
-
-    // Loud: this is a cross-device reconciliation, not a user action — the
-    // same reason the import sweep warns.
-    tracing::warn!(
-        block_id = %block_id,
-        ancestor_id = %ancestor_id,
-        cohort_ts = ancestor_ts,
-        "MoveBlock landed a live block under a tombstoned ancestor \
-         (concurrent delete-vs-move merge, #4112); sweeping it into the \
-         ancestor's trash cohort",
-    );
-    // Same cohort source and same timestamp as the import sweep, so a device that
-    // learns of this move by op replay and one that learns of it by snapshot
-    // import stamp the identical rows at the identical `deleted_at` — which is
-    // also what makes the cohort restorable as one unit (`RestoreBlock` keys on
-    // the shared `deleted_at`).
-    let cohort =
+    let trashed =
         crate::loro::projection::project_delete_block_to_sql(&mut *conn, block_id, ancestor_ts)
             .await?;
-    // Mirror `apply_delete_block_via_loro`'s tag maintenance for a newly
-    // tombstoned subtree: `remove_subtree_inherited` walks UNFILTERED, so it
-    // still reaches the descendants the cascade just tombstoned, which
-    // `recompute_subtree_inheritance` (whose `subtree_active` walk stops at
-    // them) cannot.
     tag_inheritance::remove_subtree_inherited(&mut *conn, block_id).await?;
-    Ok(Some((ancestor_ts, cohort)))
+    Ok(trashed)
 }

@@ -532,10 +532,7 @@ async fn apply_op_tx_move_block_engine_path() {
 
 /// RestoreBlock engine-path: seed via engine, soft-delete, then
 /// restore. Verifies SQL `deleted_at` is cleared for the seed AND
-/// that the engine's `read_deleted` returns `false`. The
-/// descendant cohort fan-out lives in
-/// `dispatch_restored` (post-
-/// commit) — we inspect engine state for the seed only here.
+/// that the engine's `read_deleted` returns `false`.
 #[tokio::test]
 async fn apply_op_tx_restore_block_engine_path() {
     let (pool, _dir) = fresh_pool_with_page().await;
@@ -1026,11 +1023,10 @@ async fn apply_op_tx_delete_property_engine_path() {
 ///
 /// Before #2017 the upward restore was SQL-only: B1 was alive in SQL but
 /// still tombstoned in the engine. This test drives the restore
-/// through the FULL `apply_op` path (which runs the post-commit ancestor
-/// fan-out) and asserts:
+/// through the FULL `apply_op` path and asserts:
 ///   (a) B1 is alive IN THE ENGINE (`read_deleted` false),
 ///   (b) feeding the engine's `read_deleted_at(B1)` back through
-///       `reproject_block_deleted_at_from_engine` does NOT re-delete B1 in
+///       `project_deleted_at` does NOT re-delete B1 in
 ///       SQL (the self-perpetuating-divergence guard — the crux of #2017),
 ///   (c) PAGE_ID's `pages_cache.child_block_count` counts B1 + B2 again.
 #[tokio::test]
@@ -1191,13 +1187,10 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
     // divergence on every reproject.
     {
         let mut tx = pool.begin().await.expect("begin reproject");
-        crate::loro::projection::reproject_block_deleted_at_from_engine(
-            &mut tx,
-            &BlockId::from_trusted(B1),
-            engine_b1_deleted_at.as_deref(),
-        )
-        .await
-        .expect("reproject b1");
+        let engine_b1 = engine_b1_deleted_at.map(|_| b2_ref);
+        crate::loro::projection::project_deleted_at(&mut tx, &[(B1.to_owned(), engine_b1)])
+            .await
+            .expect("reproject b1");
         tx.commit().await.expect("commit reproject");
     }
     let b1_after_reproject: Option<i64> =

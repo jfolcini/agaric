@@ -1,9 +1,7 @@
 //! Batch-vs-fold equivalence for the block lifecycle bulk paths.
 //!
-//! * [`delete_blocks_by_ids_inner`] vs a loop of [`delete_block_inner`]: a
-//!   genuine fork. The bulk path stamps the UNION of its per-root cohorts in
-//!   one `write_cohort_deleted_at_json` call instead of routing each root
-//!   through the apply projection, a documented, permanent exception.
+//! * [`delete_blocks_by_ids_inner`] vs a loop of [`delete_block_inner`]: N
+//!   roots in one transaction, each through the apply projection.
 //! * [`restore_blocks_by_ids_inner`] and [`purge_blocks_by_ids_inner`] vs a
 //!   loop of their single-id siblings, which are the same body run with one
 //!   id. These pin that N roots in one transaction leave what N one-root runs
@@ -569,7 +567,7 @@ async fn sql_deleted_at(pool: &SqlitePool, label: &str) -> Option<i64> {
 /// where.
 ///
 /// Note what is NOT the point: the block being live in SQL. SQL was always
-/// right — the cohort UPDATE and `restore_deleted_ancestor_chain` cleared it
+/// right — the restore cleared it
 /// in-tx, before and after either fix — so a test that stopped there would be
 /// vacuous. It is asserted only as the precondition that makes the engine
 /// assertions meaningful (with no SQL restore there would be no divergence to
@@ -583,18 +581,6 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
 
     // THE CORE: the block is alive IN THE ENGINE, not just in SQL.
     //
-    // #3834 (ancestor): nothing in either local command reached the engine for
-    // the chain — the `apply_op` → `dispatch_restored` arm the code
-    // cited runs for a locally authored op only if boot replays it (the
-    // snapshot pass moves the cursor past LOCAL ops), and by then the
-    // chain is already live in SQL and the projection returns an empty chain).
-    //
-    // #3856 (seed + descendant cohort): `restore_block_inner` and
-    // `restore_all_deleted_inner` performed NO engine work of their own at all —
-    // they never route through `apply_op_projected` the way `delete_block_inner`
-    // does — so after #3834 the ancestor came back in the CRDT while the seed
-    // and its descendants stayed tombstoned: a tombstoned CHILD under a live
-    // PARENT, the inverse of the live-orphan.
     let (engine_deleted, engine_deleted_at) = engine_deleted_state(env, label);
     assert!(
         !engine_deleted,
@@ -644,7 +630,7 @@ fn assert_subtree_tombstoned_in_engine(env: &ArmEnv) {
 }
 
 /// #3834 + #3856, the by-ids restore and its single-id wrapper. The restore
-/// once kept `restore_deleted_ancestor_chain`'s `chain` off the engine
+/// once kept the blocks above the seed off the engine
 /// and, on the single path, did no engine work at all, so the seed and its
 /// descendant cohort stayed tombstoned in the CRDT.
 ///

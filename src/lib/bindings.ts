@@ -5259,23 +5259,8 @@ export type StatusInfo = {
 	 */
 	retry_persist_capped: number,
 	/**
-	 *  #1326 / #1057: process-global count of SQL-only fallback DECISIONS. TWO recorder classes, not one: the
-	 *  in-transaction `apply_*_via_loro` handlers that fall back to the
-	 *  SQL-only projection, and — since #4472 — the post-commit engine
-	 *  fan-outs (`dispatch_delete_descendants` / `dispatch_unswept_cohort`)
-	 *  that skip a cohort member absent from the engine. Both
-	 *  mean "this block is not represented in the engine", which
-	 *  is why they share a counter; the two are
-	 *  still separable at triage by the `op` field — the in-tx recorders
-	 *  carry the op's own name (`delete_block`, `move_block`, …), and each
-	 *  fan-out carries a name unique to its site (`delete_block_cohort` for
-	 *  `dispatch_delete_descendants`, `move_block_unswept` for
-	 *  `dispatch_unswept_cohort`). It counts DECISIONS, not distinct blocks,
-	 *  and the two classes are not disjoint per block: a `DeleteBlock` whose
-	 *  SEED is absent records once in-tx and once again from the fan-out,
-	 *  whose cohort deliberately includes the seed — two increments, one
-	 *  transaction apart, for one block's one decision. Read it as "how often
-	 *  did we take this route", never as a population of blocks. Monotonic,
+	 *  #1326 / #1057: process-global count of the ops SQL took without the
+	 *  engine, recorded by the in-transaction `apply_*_via_loro` handlers. Monotonic,
 	 *  never reset. **In production every arm is unreachable on a
 	 *  well-formed, fully-reconciled op log**, so a non-zero value signals an
 	 *  engine-membership miss that warrants investigation; the
@@ -5283,22 +5268,6 @@ export type StatusInfo = {
 	 *  [`super::handlers::sql_only_fallback::count`].
 	 */
 	sql_only_fallback_count: number,
-	/**
-	 *  #2031: process-global count of descendant fan-out
-	 *  skips that left the Loro engine potentially divergent from SQL.
-	 *  Bumped whenever `super::handlers::apply::dispatch_restored`,
-	 *  `super::handlers::apply::dispatch_delete_descendants` or — since
-	 *  #4390 — `super::handlers::apply::dispatch_unswept_cohort` aborts at a
-	 *  divergence-leaving early-return: a malformed root payload.
-	 *  Monotonic, never reset. Mirrors `fg_apply_dropped`'s "silent
-	 *  divergence" signal for the fan-out paths, which otherwise heal only
-	 *  on full boot replay. A non-zero value means SQL
-	 *  deleted/restored/re-derived a cohort the engine did not mirror on
-	 *  this run — pair with the `restore fanout` / `delete-cascade
-	 *  fanout` / `un-sweep fanout` warn/trace lines for triage. Sourced from
-	 *  [`super::handlers::descendant_fanout_dropped::count`].
-	 */
-	descendant_fanout_dropped: number,
 	/**
 	 *  #1319: process-global, cross-session count of sync snapshot-fallbacks
 	 *  taken because a peer advertised a `from_vv` unreachable from our local
@@ -5559,12 +5528,6 @@ blocked: boolean;
  *  has no text to name.
  */
 reason_key: string | null } | 
-/**
- *  Whether this round refused to send this device's changes, because engine
- *  and SQL disagree about a deleted block (#6523). Each report replaces the
- *  last one.
- */
-{ type: "export_refused"; refused: boolean } | 
 /**
  *  A purge that arrived by sync would have taken blocks written on this
  *  device that the purging device had never received (#6561). They are in

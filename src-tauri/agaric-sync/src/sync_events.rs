@@ -213,10 +213,6 @@ pub enum SyncEvent {
         /// has no text to name.
         reason_key: Option<String>,
     },
-    /// Whether this round refused to send this device's changes, because engine
-    /// and SQL disagree about a deleted block (#6523). Each report replaces the
-    /// last one.
-    ExportRefused { refused: bool },
     /// A purge that arrived by sync would have taken blocks written on this
     /// device that the purging device had never received (#6561). They are in
     /// the Trash instead, under one page per title here.
@@ -314,8 +310,6 @@ pub const EVENT_SYNC_ENDPOINT_BINDING: &str = "sync:endpoint_binding";
 /// Emitted when the OS starts or stops blocking this app's network traffic.
 /// Payload is [`SyncEvent::NetworkBlockedByOs`].
 pub const EVENT_SYNC_NETWORK_BLOCKED: &str = "sync:network_blocked";
-/// Payload is [`SyncEvent::ExportRefused`].
-pub const EVENT_SYNC_EXPORT_REFUSED: &str = "sync:export_refused";
 /// Payload is [`SyncEvent::LocalTextKept`]. In `bindings.ts`, like the payload.
 pub const EVENT_SYNC_LOCAL_TEXT_KEPT: &str = "sync:local_text_kept";
 /// Payload is [`SyncEvent::Paired`]. In `bindings.ts`, like the payload.
@@ -967,19 +961,6 @@ mod tests {
         // only thing keeping the listener attached to the emitter is that this
         // string does not change.
         assert_eq!(EVENT_SYNC_NETWORK_BLOCKED, "sync:network_blocked");
-        // Mirrored by `SYNC_EXPORT_REFUSED_EVENT` in
-        // `src/hooks/useSyncExportRefused.ts`.
-        assert_eq!(EVENT_SYNC_EXPORT_REFUSED, "sync:export_refused");
-    }
-
-    /// `useSyncExportRefused.ts` reads `refused` off this payload by name.
-    #[test]
-    fn export_refused_serializes_its_answer_6523() {
-        let event = SyncEvent::ExportRefused { refused: true };
-        assert_eq!(
-            serde_json::to_value(&event).expect("serialize ExportRefused"),
-            serde_json::json!({ "type": "export_refused", "refused": true }),
-        );
     }
 
     // ── NetworkBlockedByOs variant ─────────────────────────

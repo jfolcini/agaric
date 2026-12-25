@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE blocks SET deleted_at = je.value ->> 1\n             FROM json_each(?) AS je\n            WHERE blocks.id = je.value ->> 0\n              AND blocks.deleted_at IS NOT (je.value ->> 1)\n        RETURNING blocks.id AS \"id!: String\", blocks.deleted_at AS \"deleted_at: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "deleted_at: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "3dc21c1df5c7c2bff836c4fd3376815400677afe075d038571622ae35d44fdf6"
+}

@@ -251,91 +251,13 @@ pub fn classify_from_vv_reachability(
 /// registry uses it to lazy-instantiate the engine if this is the
 /// first call for `doc_key` since process boot.  Production callers
 /// pass the process-stable UUID-v4 from `crate::device`.
-///
-/// # Sync-export freshness gate
-///
-/// Returns `Ok(None)` when the engine is **stale** relative to SQL, the one repair below did not settle it, and the round MUST
-/// emit no payload (the caller sends nothing and reports it).
-/// `Ok(Some(msg))` is the happy path.
-///
-/// ## Why per-block `deleted_at` reconciliation, not a vv freshness gate
-///
-/// The engine tombstones rather than removes on delete
-/// ([`LoroEngine::apply_delete_block`](agaric_engine::loro::engine::LoroEngine::apply_delete_block)
-/// sets the
-/// `deleted_at` meta but the node survives in the `LoroDoc` and is still
-/// exported). The hazard a future eager-local-apply introduces is a
-/// *divergence* where SQL has soft-deleted a block but the engine still
-/// holds it as live — so `prepare_outgoing` would export a block SQL
-/// considers gone.
-///
-/// An op-log-head vv gate cannot detect this. `version_vector()` /
-/// `oplog_vv()` are Loro `(PeerID, Counter)` coordinates — the SAME
-/// coordinate system the receive-side `classify_from_vv_reachability`
-/// uses, so a vv gate would *type-check*. But the divergence is not
-/// expressible in vv terms: a block soft-deleted in SQL *only* (the
-/// eager-apply gap) produces NO change to the engine's `oplog_vv` — the
-/// engine never observed a delete op for it. The engine frontier and the
-/// committed op-log head stay byte-identical while SQL and the engine
-/// disagree about that block's liveness. The vv gate is therefore
-/// structurally blind to exactly the hazard we must catch.
-///
-/// So the gate reconciles per-block: take the set of blocks the engine
-/// would export as LIVE (`live_block_ids()`) and ask SQL which of them are
-/// soft-deleted (`deleted_at IS NOT NULL`). If ANY engine-live block is
-/// SQL-deleted, the engine is stale: mirror SQL's tombstones
-/// onto it once (`mirror_sql_tombstones_onto_engine`). A document that
-/// does not settle is refused (return `Ok(None)`, log).
-///
-/// Sender-side helper.
-///
-/// `sql_deleted` is the vault's set of SQL-soft-deleted block ids
-/// ([`read_sql_soft_deleted_ids`]).
 pub async fn prepare_outgoing(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     doc_key: &DocKey,
     device_id: &str,
     peer_vv: Option<&[u8]>,
-    sql_deleted: &std::collections::HashSet<String>,
-) -> Result<Option<LoroSyncMessage>, AppError> {
-    // Freshness gate. Snapshot the engine-live block id set under
-    // the guard, then drop the guard BEFORE the SQL round-trip (the guard
-    // is not `Send` across an `.await`, and the read is a pure snapshot — a
-    // local write landing during the SQL round-trip is not seen until the
-    // next export). Every engine access here goes through `with_engine`, so
-    // an export that changes nothing leaves the space clean.
-    let live_block_ids: Vec<String> =
-        registry.with_engine(doc_key, device_id, |engine| engine.live_block_ids())??;
-    let stale: Vec<String> = live_block_ids
-        .into_iter()
-        .filter(|id| sql_deleted.contains(id))
-        .collect();
-    if !stale.is_empty() {
-        let settled = mirror_sql_tombstones_onto_engine(pool, registry, doc_key, device_id, &stale)
-            .await
-            .unwrap_or_else(|error| {
-                tracing::warn!(
-                    space_id = %doc_key.as_str(),
-                    %error,
-                    "loro_sync: could not mirror SQL's tombstones onto the engine"
-                );
-                false
-            });
-        if !settled {
-            // Emit NO payload this round.
-            tracing::warn!(
-                space_id = %doc_key.as_str(),
-                device_id = %device_id,
-                stale_blocks = stale.len(),
-                "loro_sync: #1257 freshness gate REFUSED export — engine holds a \
-                 block SQL has soft-deleted (engine stale vs SQL) and mirroring \
-                 SQL's tombstone did not settle it; emitting no sync payload this round"
-            );
-            return Ok(None);
-        }
-    }
-
+) -> Result<LoroSyncMessage, AppError> {
     match peer_vv {
         None => {
             // Initial sync — full snapshot. `export_snapshot` may stamp the
@@ -351,8 +273,7 @@ pub async fn prepare_outgoing(
                     agaric_engine::loro::delta::save_held_delta(pool, registry, doc_key, stamp)
                         .await
             {
-                // As a swept-tombstone fan-out's write stands without its row:
-                // the pass that saves its engine whole is owed.
+                // The write stands without its row: the pass that saves its engine whole is owed.
                 tracing::warn!(
                     space_id = %doc_key.as_str(),
                     %error,
@@ -360,11 +281,11 @@ pub async fn prepare_outgoing(
                 );
             }
             let bytes = bytes?;
-            Ok(Some(LoroSyncMessage::Snapshot {
+            Ok(LoroSyncMessage::Snapshot {
                 protocol_version: LORO_SYNC_PROTOCOL_VERSION,
                 space_id: doc_key.clone(),
                 bytes,
-            }))
+            })
         }
         Some(vv) => {
             // Incremental — export only ops since `vv`.
@@ -372,194 +293,14 @@ pub async fn prepare_outgoing(
                 engine.export_update_since(vv)
             })
             .await??;
-            Ok(Some(LoroSyncMessage::Update {
+            Ok(LoroSyncMessage::Update {
                 protocol_version: LORO_SYNC_PROTOCOL_VERSION,
                 space_id: doc_key.clone(),
                 from_vv: vv.to_vec(),
                 bytes,
-            }))
+            })
         }
     }
-}
-
-/// Those of `ids` in SQL's Trash, each with its time there.
-async fn sql_tombstones(
-    conn: &mut sqlx::SqliteConnection,
-    ids: &[String],
-) -> Result<Vec<(String, i64)>, AppError> {
-    let ids = serde_json::to_string(ids)?;
-    let rows = sqlx::query!(
-        r#"SELECT id AS "id!", deleted_at AS "deleted_at!: i64" FROM blocks
-           WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?))"#,
-        ids,
-    )
-    .fetch_all(conn)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|row| (row.id, row.deleted_at))
-        .collect())
-}
-
-/// Delete each of `tombstones` that `engine` holds live. An import that
-/// finished during a wait for the lock can have purged or tombstoned one.
-fn tombstone_live(
-    engine: &mut agaric_engine::loro::engine::LoroEngine,
-    tombstones: &[(String, i64)],
-) -> Result<(), AppError> {
-    let live: std::collections::HashSet<String> = engine.live_block_ids()?.into_iter().collect();
-    for (id, deleted_at) in tombstones.iter().filter(|(id, _)| live.contains(id)) {
-        engine.apply_delete_block(id, &deleted_at.to_string())?;
-    }
-    Ok(())
-}
-
-/// Under `tx`'s write lock, write onto the engine the tombstone SQL holds now
-/// for each of `ids` the engine holds live, and save the delta of what was
-/// written in `tx`. A block SQL holds live now is left alone: `ids` predates
-/// the wait for the lock, and the user can have restored one since.
-///
-/// Returns the engine writes' own result and whether they wrote anything. The
-/// delta is saved for what was written even when a later tombstone failed.
-async fn write_sql_tombstones_onto_engine(
-    tx: &mut agaric_store::db::WriteTx,
-    registry: &LoroEngineRegistry,
-    doc_key: &DocKey,
-    device_id: &str,
-    ids: &[String],
-) -> Result<(Result<(), AppError>, bool), AppError> {
-    let tombstones = sql_tombstones(tx, ids).await?;
-    let (written, delta) = registry.with_engine(doc_key, device_id, |engine| {
-        engine.capturing_delta(|engine| tombstone_live(engine, &tombstones))
-    })??;
-    if let Some(delta) = &delta {
-        agaric_engine::loro::delta::insert_delta(tx, doc_key, delta).await?;
-    }
-    Ok((written, delta.is_some()))
-}
-
-/// Write SQL's tombstone onto the engine for each of `stale_ids`, the
-/// blocks the engine holds live and the round's soft-deleted set names, so
-/// the delete the user made reaches the other device. `Ok(true)` when the
-/// engine then agrees with SQL about every one of them.
-///
-/// A tombstone written for a block the user still has would trash it on every
-/// device, so three things must hold before one is written:
-///
-/// * **No SQL write is in flight.** The repair holds the write lock from its
-///   reads to its engine write.
-/// * **SQL holds the block deleted now.** `deleted_at` is re-read under the
-///   lock: the round's set was read before it, and a block restored
-///   since is left alone.
-/// * **No inbound change is unprojected.** An import writes its
-///   `loro_sync_inbox` row before it touches the engine, and the row goes
-///   with the projection, or to `loro_sync_quarantine` once boot replay gives
-///   up on projecting it. While the inbox holds a row, or the quarantine one
-///   whose ops the engine holds, the engine may hold a peer's restore that
-///   SQL has yet to see, where SQL is the stale side, so nothing is written
-///   and the export stays refused. The next start projects such a quarantined
-///   row; one the engine holds nothing of put no restore there.
-///
-/// The tombstones are in no op log, so the space is saved before the caller
-/// exports them: after a crash the engine would otherwise mint its next op
-/// under an id the peer already holds, and the peer would drop that op. A
-/// failed save refuses this round only. The space stays dirty for the
-/// periodic save, and a later round exports whether or not that has run.
-pub(super) async fn mirror_sql_tombstones_onto_engine(
-    pool: &SqlitePool,
-    registry: &LoroEngineRegistry,
-    doc_key: &DocKey,
-    device_id: &str,
-    stale_ids: &[String],
-) -> Result<bool, AppError> {
-    let mut tx = agaric_store::db::begin_immediate_logged(pool, "sync_export_repair").await?;
-    let space = doc_key.as_str();
-    let awaits_projection = sqlx::query_scalar!(
-        r#"SELECT EXISTS(SELECT 1 FROM loro_sync_inbox WHERE space_id = ?) AS "waiting!: bool""#,
-        space,
-    )
-    .fetch_one(&mut **tx)
-    .await?;
-    let quarantined = sqlx::query_scalar!(
-        "SELECT declared_end_vv FROM loro_sync_quarantine WHERE space_id = ?",
-        space,
-    )
-    .fetch_all(&mut **tx)
-    .await?;
-    let inbound_unprojected = awaits_projection
-        || (!quarantined.is_empty()
-            && registry.with_engine(doc_key, device_id, |engine| {
-                quarantined
-                    .iter()
-                    .any(|end_vv| super::loro_sync_quarantine::engine_holds(engine, end_vv))
-            })?);
-    if inbound_unprojected {
-        return Ok(false);
-    }
-    let (mirrored, wrote) =
-        write_sql_tombstones_onto_engine(&mut tx, registry, doc_key, device_id, stale_ids).await?;
-    tx.commit().await?;
-    mirrored?;
-    if wrote
-        && agaric_engine::loro::snapshot::save_all_engines(pool, registry)
-            .await
-            .persisted_through
-            .is_none()
-    {
-        return Err(AppError::Snapshot(
-            "the mirrored tombstones were not saved".to_owned(),
-        ));
-    }
-    Ok(true)
-}
-
-/// Single-space convenience wrapper around [`prepare_outgoing`] that
-/// reads the SQL-soft-deleted set itself (via [`read_sql_soft_deleted_ids`])
-/// before delegating.
-///
-/// For callers with no set at hand: tests and the snapshot catch-up.
-pub async fn prepare_outgoing_for_pool(
-    pool: &SqlitePool,
-    registry: &LoroEngineRegistry,
-    doc_key: &DocKey,
-    device_id: &str,
-    peer_vv: Option<&[u8]>,
-) -> Result<Option<LoroSyncMessage>, AppError> {
-    let sql_deleted = read_sql_soft_deleted_ids(pool).await?;
-    prepare_outgoing(pool, registry, doc_key, device_id, peer_vv, &sql_deleted).await
-}
-
-/// Every SQL-soft-deleted block id (`deleted_at IS NOT NULL`), which
-/// [`prepare_outgoing`] holds against the engine.
-pub async fn read_sql_soft_deleted_ids(
-    pool: &SqlitePool,
-) -> Result<std::collections::HashSet<String>, AppError> {
-    let sql_deleted: std::collections::HashSet<String> =
-        sqlx::query_scalar!("SELECT id FROM blocks WHERE deleted_at IS NOT NULL")
-            .fetch_all(pool)
-            .await
-            .map_err(|e| {
-                AppError::validation(format!(
-                    "loro_sync: #1257 freshness gate: read SQL soft-deleted ids: {e}"
-                ))
-            })?
-            .into_iter()
-            .collect();
-    Ok(sql_deleted)
-}
-
-/// Whether the last export round reported a refusal. One device per
-/// process, so one flag.
-static EXPORT_REFUSAL_REPORTED: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-/// The report an export round owes the frontend for the freshness gate's
-/// answer: one on every round it refused, and one on the first round after
-/// that it let through.
-pub fn export_refusal_report(refused: bool) -> Option<crate::sync_events::SyncEvent> {
-    let reported_before =
-        EXPORT_REFUSAL_REPORTED.swap(refused, std::sync::atomic::Ordering::Relaxed);
-    (reported_before || refused).then_some(crate::sync_events::SyncEvent::ExportRefused { refused })
 }
 
 /// Validate the protocol version and extract `(space_id, bytes)`.  For
@@ -1375,74 +1116,66 @@ async fn begin_projection_tx(pool: &SqlitePool) -> Result<agaric_store::db::Writ
     Ok(tx)
 }
 
-/// Pass C — soft-delete state. Mirrors remote
-/// DeleteBlock / RestoreBlock changes into `blocks.deleted_at`.  Runs
-/// AFTER Pass A so every changed block's `parent_id` row exists — the
-/// helper's descendant-cascade / ancestor-guard CTE walks depend on
-/// it.  The engine stores `deleted_at` on the delete seed only, so the
-/// helper re-derives the SQL cascade from the seed timestamp (an
-/// ancestor check prevents a snapshot re-import from resurrecting a
-/// soft-deleted subtree, and a live block whose post-merge
-/// parent chain crosses a tombstoned ancestor is swept into that
-/// ancestor's cohort, converging the concurrent delete-vs-move-in
-/// merge to the same SQL on every peer). Every id the pass stamps is
-/// collected for the post-commit engine fan-out below.
+/// Pass C — which blocks are in the Trash. Runs after Pass A, which writes the
+/// rows. A changed block is written with what the engine says of it, and where
+/// that is news to its row, so is every block below it: the doc holds a mark
+/// for the deleted block alone, and an import names only what it changed.
+/// Returns the blocks that went to the Trash or came back.
 async fn project_pass_c(
     tx: &mut sqlx::SqliteConnection,
-    engine: (&LoroEngineRegistry, &str, &DocKey),
+    (registry, device_id, doc_key): (&LoroEngineRegistry, &str, &DocKey),
     changed_blocks: &[agaric_core::ulid::BlockId],
     block_states: &[ProjectedBlockState],
-) -> Result<Vec<String>, AppError> {
-    use agaric_engine::loro::projection::reproject_block_deleted_at_from_engine;
+) -> Result<Vec<agaric_core::ulid::BlockId>, AppError> {
+    use agaric_engine::loro::projection::project_deleted_at;
 
-    let mut swept_tombstones: Vec<String> = Vec::new();
-    let mut restored: Vec<String> = Vec::new();
-    // Rank-only siblings are skipped. Their own engine `deleted_at`
-    // seed is unchanged by this import (a delete / restore is a meta change,
-    // which would have put them in the set through `node_ids`), and their
-    // ancestor chain is unchanged (they did not move — a move makes a block a
-    // `struct_root`, never rank-only). So the two cases this helper exists for
-    // cannot apply to them: the descendant cascade and the sweep are both
-    // driven by an ANCESTOR whose own state changed, and that ancestor is a
-    // full-projection member of `changed_blocks` whose call here cascades over
-    // its whole subtree — these siblings included.
-    for (block_id, (_, full_state)) in changed_blocks.iter().zip(block_states) {
-        let Some((_, _, engine_deleted_at, _, _)) = full_state else {
-            continue;
-        };
-        let reprojected = reproject_block_deleted_at_from_engine(
-            &mut *tx,
-            block_id,
-            engine_deleted_at.as_deref(),
-        )
-        .await?;
-        swept_tombstones.extend(reprojected.stamped.into_iter().map(|(id, _)| id));
-        restored.extend(reprojected.restored);
+    // A sibling that only took another rank has no full state, and neither it
+    // nor a block above it was deleted or restored.
+    let named: Vec<(String, Option<i64>)> = changed_blocks
+        .iter()
+        .zip(block_states)
+        .filter_map(|(id, (_, full_state))| Some((id.as_str().to_owned(), full_state.as_ref()?.2)))
+        .collect();
+    let mut changed = project_deleted_at(&mut *tx, &named).await?;
+    if changed.is_empty() {
+        return Ok(Vec::new());
     }
-    if restored.is_empty() {
-        return Ok(swept_tombstones);
-    }
-    // A restore clears the seed's whole cohort, but a member can still carry
-    // its own mark: the peer restored a block under the seed, which brings the
-    // seed back as an ancestor and leaves the seed's other descendants in its
-    // Trash. Their marks did not change, so they are not in `changed_blocks`.
-    let (registry, device_id, doc_key) = engine;
-    let marks = registry.with_engine(doc_key, device_id, |engine| {
-        restored
-            .iter()
-            .map(|id| engine.read_deleted_at(id))
-            .collect::<Result<Vec<_>, _>>()
-    })??;
-    for (id, mark) in restored.iter().zip(marks) {
-        if mark.is_some() {
-            let block_id = agaric_core::ulid::BlockId::from_trusted(id);
-            let reprojected =
-                reproject_block_deleted_at_from_engine(&mut *tx, &block_id, mark.as_deref())
-                    .await?;
-            swept_tombstones.extend(reprojected.stamped.into_iter().map(|(id, _)| id));
+    let below = registry.with_engine(doc_key, device_id, |engine| {
+        let mut below = std::collections::HashMap::new();
+        for id in &changed {
+            if !below.contains_key(id) {
+                below.extend(engine.deleted_at_below(id)?);
+            }
         }
-    }
-    Ok(swept_tombstones)
+        Ok::<_, AppError>(below)
+    })??;
+    changed.extend(project_deleted_at(&mut *tx, &below.into_iter().collect::<Vec<_>>()).await?);
+    drop_inherited_tags_of_deleted(tx, &changed).await?;
+    Ok(changed
+        .iter()
+        .map(|id| agaric_core::ulid::BlockId::from_trusted(id))
+        .collect())
+}
+
+/// A block in the Trash inherits no tag and hands none down. The refresh after
+/// the import walks live blocks only.
+async fn drop_inherited_tags_of_deleted(
+    tx: &mut sqlx::SqliteConnection,
+    changed: &[String],
+) -> Result<(), AppError> {
+    let changed = serde_json::to_string(changed)?;
+    sqlx::query!(
+        "WITH gone AS (
+             SELECT b.id FROM json_each(?) AS je JOIN blocks b ON b.id = je.value
+              WHERE b.deleted_at IS NOT NULL
+         )
+         DELETE FROM block_tag_inherited
+          WHERE block_id IN (SELECT id FROM gone) OR inherited_from IN (SELECT id FROM gone)",
+        changed,
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
 }
 
 /// Give each block outside `purged` whose `page_id` names one of them the page
@@ -1574,24 +1307,17 @@ async fn project_pass_dropped(
 }
 
 /// `changed_blocks` plus each block it lacks that a definition `retyped`,
-/// whose rows a later pass `rewrote`, or that was `trashed` with a block above
-/// it: those owe the cache fan-out the caller runs over the changed set.
+/// or whose rows a later pass `rewrote`: those owe the cache fan-out the caller runs over the changed set.
 fn with_reprojected(
     mut changed_blocks: Vec<agaric_core::ulid::BlockId>,
     retyped: Vec<agaric_core::ulid::BlockId>,
     rewrote: Vec<agaric_core::ulid::BlockId>,
-    trashed: &[String],
 ) -> Vec<agaric_core::ulid::BlockId> {
     let mut projected: std::collections::HashSet<_> = changed_blocks.iter().cloned().collect();
     changed_blocks.extend(
         retyped
             .into_iter()
             .chain(rewrote)
-            .chain(
-                trashed
-                    .iter()
-                    .map(|id| agaric_core::ulid::BlockId::from_trusted(id)),
-            )
             .filter(|b| projected.insert(b.clone())),
     );
     changed_blocks
@@ -1696,54 +1422,6 @@ async fn commit_projection(
         return Err(err.into());
     }
     Ok(())
-}
-
-/// Fan the Pass-C tombstones out to the ENGINE for every stamped
-/// block whose engine meta still says "live". The SQL cascade/sweep can
-/// legally reach blocks no peer ever wrote a delete op for (a block
-/// concurrently moved INTO the deleted subtree), and an engine-live /
-/// SQL-deleted block trips the outbound freshness gate, which then
-/// has to repair it before it can export. This mirrors the local delete path's
-/// `dispatch_delete_descendants` fan-out (same cohort timestamp,
-/// idempotent per-block engine writes), and is deterministic across
-/// peers — each peer derives the identical set from the identical
-/// converged CRDT state. A local command can take the write lock between the
-/// projection's commit and this, so the tombstones written are the ones SQL
-/// holds under the lock: a block restored in that gap gets none. Runs AFTER
-/// the committed projection and is best-effort: a failure must NOT turn the
-/// committed projection into
-/// an `Err` (same policy as the tag rebuild below); the next export
-/// mirrors the tombstones it missed ([`mirror_sql_tombstones_onto_engine`]),
-/// and the integrity check reports any block left live in the engine.
-pub(super) async fn fan_out_swept_tombstones(
-    pool: &SqlitePool,
-    registry: &LoroEngineRegistry,
-    device_id: &str,
-    doc_key: &DocKey,
-    swept: &[String],
-) {
-    if swept.is_empty() {
-        return;
-    }
-    let fanned_out: Result<(), AppError> = async {
-        let mut tx =
-            agaric_store::db::begin_immediate_logged(pool, "sync_swept_tombstones").await?;
-        let (written, _) =
-            write_sql_tombstones_onto_engine(&mut tx, registry, doc_key, device_id, swept).await?;
-        tx.commit().await?;
-        written
-    }
-    .await;
-    if let Err(err) = fanned_out {
-        // A tombstone written whose delta was not saved is in no row.
-        registry.owe_full_pass();
-        tracing::warn!(
-            error = %err,
-            "engine tombstone fan-out failed AFTER the projection \
-             committed; the committed SQL state stands, and the next \
-             export mirrors the tombstones onto the engine"
-        );
-    }
 }
 
 /// What an import's refresh of `block_tag_inherited` covers, and the marker of
@@ -1953,7 +1631,7 @@ type ProjectionStates = (
 );
 
 /// One block's engine state for the projection passes: the core snapshot, plus
-/// the typed properties, tags, soft-delete seed, page aliases and attachment
+/// the typed properties, tags, when it went to the Trash, page aliases and attachment
 /// entries (each `None` for a block that never held one) that every block
 /// except a rank-only sibling needs.
 type ProjectedBlockState = (
@@ -1961,7 +1639,7 @@ type ProjectedBlockState = (
     Option<(
         Vec<(String, agaric_engine::loro::engine::PropertyValue)>,
         Vec<String>,
-        Option<String>,
+        Option<i64>,
         Option<Vec<String>>,
         Option<Vec<agaric_engine::loro::engine::EngineAttachment>>,
     )>,
@@ -2083,16 +1761,14 @@ fn read_projection_states_from(
         // import brought no property, tag, content or soft-delete change
         // for it (the resolver excludes anything it saw through another
         // channel), so skip the per-block engine reads AND their
-        // Pass-A-properties / B / C SQL below. That drops the recursive-CTE
-        // `reproject_block_deleted_at_from_engine` for exactly the blocks
-        // that provably cannot need it.
+        // Pass-A-properties / B / C SQL below.
         let full_state = if rank_only.contains(block_id.as_str()) {
             None
         } else {
             Some((
                 engine.read_all_properties_typed(block_id.as_str())?,
                 engine.read_tags(block_id.as_str())?,
-                engine.read_deleted_at(block_id.as_str())?,
+                engine.deleted_at_ms(block_id.as_str())?,
                 engine.read_page_aliases(block_id.as_str())?,
                 engine.read_attachments(block_id.as_str())?,
             ))
@@ -2118,7 +1794,7 @@ fn read_projection_states_from(
         let full_state = Some((
             engine.read_all_properties_typed(block_id)?,
             engine.read_tags(block_id)?,
-            engine.read_deleted_at(block_id)?,
+            engine.deleted_at_ms(block_id)?,
             engine.read_page_aliases(block_id)?,
             engine.read_attachments(block_id)?,
         ));
@@ -2703,7 +2379,7 @@ async fn import_and_project_saving(
 
     let mut also_changed = project_pass_a(&mut tx, engine, &changed_blocks, &block_states).await?;
     project_pass_b(&mut tx, registry, &changed_blocks, &block_states).await?;
-    let swept_tombstones = project_pass_c(&mut tx, engine, &changed_blocks, &block_states).await?;
+    also_changed.extend(project_pass_c(&mut tx, engine, &changed_blocks, &block_states).await?);
 
     let (purged, fts_referrers) =
         project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
@@ -2714,11 +2390,10 @@ async fn import_and_project_saving(
 
     clear_inbox_slots(&mut tx, engine, &clearable_ids, unsaved.delta.as_deref()).await?;
 
-    let changed = with_reprojected(changed_blocks, retyped, also_changed, &swept_tombstones);
+    let changed = with_reprojected(changed_blocks, retyped, also_changed);
     commit_projection(tx, pool, doc_key, &block_states, &changed, &purged).await?;
     *unsaved = Unsaved::default();
 
-    fan_out_swept_tombstones(pool, registry, device_id, doc_key, &swept_tombstones).await;
     // A `((ref))` to a purged block no longer shows its text.
     agaric_engine::materializer::reindex_purge_referrers_fts(pool, &fts_referrers).await;
 

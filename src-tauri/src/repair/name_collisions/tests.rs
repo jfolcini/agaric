@@ -20,9 +20,7 @@ use crate::mcp::view_notify::RecordingViewChangeEmitter;
 use crate::spaces::{SPACE_WORK_ULID, SpacePlacementSink};
 use agaric_store::space::SpaceScope;
 use agaric_sync::sync_events::{RecordingEventSink, SyncEvent, SyncEventSink};
-use agaric_sync::sync_protocol::loro_sync::{
-    ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-};
+use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
 use agaric_sync::sync_protocol::{collect_ops_for_peer, get_local_heads, insert_replicated_op};
 
 struct Device {
@@ -208,7 +206,7 @@ impl Device {
 /// as a session does.
 async fn sync(from: &Device, to: &Device, space: &str) {
     from.mat.flush_background().await.unwrap();
-    let message = prepare_outgoing_for_pool(
+    let message = prepare_outgoing(
         &from.pool,
         &from.mat.loro_state().registry,
         &doc_of(&SpaceId::from_trusted(space)),
@@ -216,8 +214,7 @@ async fn sync(from: &Device, to: &Device, space: &str) {
         None,
     )
     .await
-    .unwrap()
-    .expect("the freshness gate must not refuse a consistent engine");
+    .unwrap();
     let outcome = apply_remote(&to.pool, &to.mat.loro_state().registry, to.id, message)
         .await
         .unwrap();

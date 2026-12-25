@@ -146,14 +146,10 @@ impl Device {
     }
 
     async fn pull_past(&self, from: &Device, has: Option<&[u8]>) -> Result<(), AppError> {
-        use agaric_sync::sync_protocol::loro_sync::{
-            ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-        };
-        let msg =
-            prepare_outgoing_for_pool(&from.pool, from.registry(), &DocKey::vault(), from.id, has)
-                .await
-                .unwrap()
-                .expect("#1257 freshness gate must not refuse a consistent engine");
+        use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
+        let msg = prepare_outgoing(&from.pool, from.registry(), &DocKey::vault(), from.id, has)
+            .await
+            .unwrap();
         let outcome = apply_remote(&self.pool, self.registry(), self.id, msg).await?;
         let ApplyOutcome::Imported {
             changed_blocks,

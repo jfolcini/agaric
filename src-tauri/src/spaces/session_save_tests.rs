@@ -22,9 +22,7 @@ use agaric_core::ulid::BlockId;
 use agaric_engine::loro::engine::{LoroEngine, PropertyValue};
 use agaric_store::space::SpaceId;
 use agaric_sync::sync_events::{RecordingEventSink, SyncEvent, SyncEventSink};
-use agaric_sync::sync_protocol::loro_sync::{
-    ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-};
+use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
 use agaric_sync::sync_protocol::{collect_ops_for_peer, get_local_heads, insert_replicated_op};
 
 use super::SpacePlacementSink;
@@ -132,7 +130,7 @@ impl Device {
     async fn pull(&self, from: &Device, space: &SpaceId) -> usize {
         from.mat.flush_background().await.unwrap();
         let vv = self.mat.loro_state().registry.loro_vv(&doc_of(space));
-        let msg = prepare_outgoing_for_pool(
+        let msg = prepare_outgoing(
             &from.pool,
             &from.mat.loro_state().registry,
             &doc_of(space),
@@ -140,8 +138,7 @@ impl Device {
             vv.as_deref(),
         )
         .await
-        .unwrap()
-        .expect("the freshness gate passes a consistent engine");
+        .unwrap();
         let outcome = apply_remote(&self.pool, &self.mat.loro_state().registry, self.id, msg)
             .await
             .unwrap();
@@ -1359,14 +1356,11 @@ async fn a_restart_keeps_a_peers_property_write_made_after_this_devices_last_op_
 }
 under_both_boots!(a_restart_keeps_a_peers_property_write_made_after_this_devices_last_op_6521);
 
-/// A trashes D, then its parent X, which takes X's other child Y along. A
-/// then restores D: X comes back as D's ancestor and Y stays in the Trash. B,
-/// which imported the deletes before the restore, must leave Y there too. Its
-/// import of X's restore clears X's whole cohort, and Y, whose own delete mark
-/// the restore did not touch, is not among the blocks the import reports: it
-/// came back live on B with no `fts_blocks` or `block_links` row.
+/// A trashes D, then Y beside it, then their parent X. A then restores D: X
+/// comes back with it, and Y, which was deleted on its own, stays in the
+/// Trash, on B as well, which imported the deletes before the restore.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_imported_restore_leaves_a_sibling_the_restoring_device_kept_in_the_trash() {
+async fn an_imported_restore_leaves_a_sibling_deleted_on_its_own_in_the_trash() {
     let (a, b, space, _page, x) = paired(Boot::SavedRows).await;
     let pull = async || {
         b.pull(&a, &space).await;
@@ -1400,6 +1394,9 @@ async fn an_imported_restore_leaves_a_sibling_the_restoring_device_kept_in_the_t
         .await
         .unwrap();
     let d_deleted_at = deleted_at(&a, &d).await.unwrap();
+    delete_block_inner(&a.pool, DEV_A, &a.mat, y.clone())
+        .await
+        .unwrap();
     delete_block_inner(&a.pool, DEV_A, &a.mat, x.clone())
         .await
         .unwrap();

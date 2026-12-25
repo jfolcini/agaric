@@ -1,10 +1,10 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", deleted_at AS \"deleted_at!: i64\" FROM blocks\n           WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?))",
+  "query": "SELECT id, parent_id FROM blocks WHERE id IN (SELECT value FROM json_each(?))",
   "describe": {
     "columns": [
       {
-        "name": "id!",
+        "name": "id",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
@@ -15,13 +15,13 @@
         }
       },
       {
-        "name": "deleted_at!: i64",
+        "name": "parent_id",
         "ordinal": 1,
-        "type_info": "Integer",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "blocks",
-            "name": "deleted_at"
+            "name": "parent_id"
           }
         }
       }
@@ -34,5 +34,5 @@
       true
     ]
   },
-  "hash": "ae4f4be680c2b5928247aebcc740eccc1ca6efd81752453f2cf4c0538185227f"
+  "hash": "1997eea5a2fdbaa4869031f8c502cf01fefdc108cdabaf1eddf4797cf9646000"
 }

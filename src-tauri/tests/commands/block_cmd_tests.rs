@@ -2231,10 +2231,7 @@ async fn delete_block_normalises_lowercase_block_id() {
 /// `delete_blocks_by_ids_reports_cascaded_nested_pages_4480` further down this
 /// file), so this command must hand back the page ids it swept too.
 ///
-/// `collect_delete_cohort` walks `parent_id` via
-/// `collect_subtree_ids_unbounded(.., Active)`, whose recursive arm filters
-/// only on `deleted_at IS NULL` and depth — there is no `block_type != 'page'`
-/// stop. A deleted page's nested PAGE children are therefore tombstoned along
+/// A deleted page's nested PAGE children are therefore tombstoned along
 /// with it, and until #4523 the reply carried only a COUNT, so
 /// `usePageDeleteAction` could evict nothing but the one id it had sent. The
 /// `[[` picker went on offering the cascaded nested pages — rows now sitting
@@ -4298,7 +4295,7 @@ async fn purge_blocks_by_ids_empty_input_returns_validation_error() {
 // `op_log` row and no `deleted_at` write has happened yet for ANY root,
 // deletable or not. There is no inducible point where one root's soft-delete
 // is committed to the tx and a LATER root then aborts the same tx (the only
-// post-`begin_immediate` per-root steps — `collect_delete_cohort`,
+// post-`begin_immediate` per-root steps —
 // `resolve_block_space`, the cascade CTE, the tag/pages-cache recompute — are
 // all read-only or bounded SQL that cannot fail for valid rows). Engineering a
 // "written-then-reverted" delete would require reordering the guard, i.e. a
@@ -8154,10 +8151,7 @@ async fn delete_blocks_by_ids_cascades_descendants() {
 /// `move_blocks_to_space`, pinned not to further up this file), so the command
 /// must hand back the page ids it swept.
 ///
-/// `collect_delete_cohort` walks `parent_id` via
-/// `collect_subtree_ids_unbounded(.., Active)`, whose recursive arm filters
-/// only on `deleted_at IS NULL` and depth — there is no `block_type != 'page'`
-/// stop. A selected page's nested PAGE children are therefore tombstoned along
+/// A selected page's nested PAGE children are therefore tombstoned along
 /// with it, and until #4480 the reply was a bare COUNT, so
 /// `PageBrowserBatchToolbar.handleTrash` could only evict the roots it had
 /// sent. The `[[` picker went on offering the cascaded nested pages — rows now

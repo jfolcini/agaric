@@ -746,6 +746,16 @@ fn read_text(map: &LoroMap, key: &str) -> Result<String, AppError> {
     Ok(text.to_string())
 }
 
+/// The epoch-ms a `deleted_at` slot holds. It is written in decimal; an old doc
+/// can hold an RFC-3339 text.
+pub fn deleted_at_ms(slot: &str) -> Result<i64, AppError> {
+    slot.parse().or_else(|_| {
+        chrono::DateTime::parse_from_rfc3339(slot)
+            .map(|at| at.timestamp_millis())
+            .map_err(|e| AppError::validation(format!("loro: deleted_at {slot:?} is no time: {e}")))
+    })
+}
+
 /// Read a node-meta `deleted_at` slot: `None` for an absent slot or an
 /// explicit `Null` (alive), `Some(ts)` for a soft-delete timestamp.
 fn read_deleted_at_meta(meta: &LoroMap, block_id: &str) -> Result<Option<String>, AppError> {
@@ -920,6 +930,8 @@ pub(crate) mod test_log_capture {
     }
 }
 
+#[cfg(test)]
+mod trash_tests;
 #[cfg(test)]
 mod tests {
     use super::peer_id_from_device_id;
@@ -2137,7 +2149,7 @@ mod tests {
             .doc
             .export(ExportMode::Snapshot)
             .expect("equal export");
-        other.apply_restore_block("X").expect("one meta op");
+        other.apply_delete_block("X", "1").expect("one meta op");
         let beyond = other
             .doc
             .export(ExportMode::Snapshot)

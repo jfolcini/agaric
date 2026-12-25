@@ -275,7 +275,7 @@ async fn run(
     }
     tx.commit_and_dispatch(materializer).await?;
     // As a restore from the Trash does after its commit.
-    crate::materializer::reindex_restored_cohort_links(pool, &restored, &[]).await;
+    crate::materializer::reindex_restored_cohort_links(pool, &restored).await;
     crate::materializer::reindex_restored_cohort_fts(pool, &restored).await;
 
     tracing::info!(repair = repair.label(), %summary, "content repair complete");

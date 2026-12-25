@@ -2272,11 +2272,9 @@ mod tests {
         space: &str,
         to: (&SqlitePool, &crate::materializer::Materializer, &str),
     ) {
-        use agaric_sync::sync_protocol::loro_sync::{
-            ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-        };
+        use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
         let space_id = agaric_store::space::SpaceId::from_trusted(space);
-        let msg = prepare_outgoing_for_pool(
+        let msg = prepare_outgoing(
             from.0,
             &from.1.loro_state().registry,
             &doc_of(&space_id),
@@ -2284,8 +2282,7 @@ mod tests {
             None,
         )
         .await
-        .unwrap()
-        .expect("the freshness gate must not refuse a consistent engine");
+        .unwrap();
         let outcome = apply_remote(to.0, &to.1.loro_state().registry, to.2, msg)
             .await
             .unwrap();

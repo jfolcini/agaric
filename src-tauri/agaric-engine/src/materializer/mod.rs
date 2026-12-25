@@ -17,14 +17,10 @@ use dedup::dedup_tasks;
 // Test-only: lets the inbound-purge parity test build a local-purge oracle DB.
 #[cfg(any(test, feature = "test-util"))]
 pub use handlers::purge_block_sql_cascade;
-// Cohort collectors and the descendant fan-out for the LOCAL delete / restore
-// command paths (see `handlers`): capture the cohort and space before the SQL
-// soft-delete, drive them onto the engine before commit, and repair the
-// restored cohort's link edges and FTS rows themselves because
-// `invalidations_for_op` sees only the seed's id.
-pub(crate) use handlers::dispatch_cohorts;
+// The LOCAL delete / restore command paths repair the link edges and FTS rows
+// of every block they touched, because `invalidations_for_op` sees only the
+// seed's id.
 pub use handlers::{
-    collect_delete_cohort, collect_restore_cohort, dispatch_delete_descendants, dispatch_restored,
     reindex_purge_referrers_fts, reindex_restored_cohort_fts, reindex_restored_cohort_links,
     remove_deleted_cohort_fts, seed_restored_cohort_repairs_tx,
 };
@@ -63,7 +59,6 @@ pub use handlers::cleanup_orphaned_attachments;
 pub use handlers::DELETED_ATTACHMENT_RETENTION_MS;
 // Getters over monotonic process-global `AtomicU64` counters, for the OTel
 // metrics pipeline (`observability::metrics`).
-pub use handlers::descendant_fanout_dropped_count;
 pub use handlers::sql_only_fallback_count;
 pub use metrics::{QueueMetrics, StatusInfo, SyncStatus};
 // Test-only: the app crate's `materializer_app_tests` reach the queue handlers
