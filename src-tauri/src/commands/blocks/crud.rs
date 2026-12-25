@@ -1540,7 +1540,6 @@ pub async fn delete_blocks_by_ids_inner(
 /// evict the nested pages the cascade swept out of the `[[` picker's cache),
 /// and the op refs, one per root in the order given, for the undo stack.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -1697,7 +1696,6 @@ pub async fn move_blocks_to_space_inner(
 /// blocks actually moved. `acknowledged_loss` is what `preview_space_move`
 /// listed and the user confirmed; `None` when it listed nothing.
 #[tauri::command]
-#[specta::specta]
 pub async fn move_blocks_to_space(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -2963,7 +2961,6 @@ pub(crate) async fn delete_property_in_tx(
 /// flattened, strict superset of the previous `BlockRow` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
-#[specta::specta]
 pub async fn create_block(
     ctx: State<'_, WriteCtx>,
     block_type: String,
@@ -2997,7 +2994,6 @@ pub async fn create_block(
 /// `to_text` when the edit was rebased.
 /// #2468: the response carries the produced op ref(s) — see [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn edit_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3022,7 +3018,6 @@ pub async fn edit_block(
 /// — the frontend cannot see the cascade, so it cannot evict the nested pages
 /// the cascade swept out of the `[[` picker's cache without being told.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3041,7 +3036,6 @@ pub async fn delete_block(
 /// The response carries the produced op ref, so the restore is an undo step of
 /// its own, as for [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3060,7 +3054,6 @@ pub async fn restore_block(
 
 /// Tauri command: permanently purge a soft-deleted block. Delegates to [`purge_block_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn purge_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3073,7 +3066,6 @@ pub async fn purge_block(
 /// Restore a list of soft-deleted blocks in one IPC.
 /// Delegates to [`restore_blocks_by_ids_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -3086,7 +3078,6 @@ pub async fn restore_blocks_by_ids(
 /// Permanently purge a list of soft-deleted blocks in one IPC.
 /// Delegates to [`purge_blocks_by_ids_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn purge_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -3340,7 +3331,6 @@ async fn create_spec_in_tx(
 /// appended op in append order) so the frontend undo stack can address the
 /// batch by exact ref, as for [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn create_blocks_batch(
     ctx: State<'_, WriteCtx>,
     specs: Vec<CreateBlockSpec>,

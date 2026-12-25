@@ -1244,7 +1244,6 @@ async fn delete_dropped(
 /// Tauri command: save a page edited as its buffer. Delegates to
 /// [`apply_page_source_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn apply_page_source(
     ctx: State<'_, WriteCtx>,
     page_id: PageId,

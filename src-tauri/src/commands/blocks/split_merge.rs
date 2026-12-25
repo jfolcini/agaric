@@ -186,7 +186,6 @@ pub async fn merge_blocks_inner(
 /// Tauri command: Enter inside a block's text. Delegates to [`split_block_inner`];
 /// the response carries the refs of the create and the edit, in that order.
 #[tauri::command]
-#[specta::specta]
 pub async fn split_block(
     ctx: State<'_, WriteCtx>,
     request: SplitBlockRequest,
@@ -205,7 +204,6 @@ pub async fn split_block(
 /// [`merge_blocks_inner`]; the response carries the refs of the edit, each
 /// move and the delete, in that order.
 #[tauri::command]
-#[specta::specta]
 pub async fn merge_blocks(
     ctx: State<'_, WriteCtx>,
     request: MergeBlocksRequest,

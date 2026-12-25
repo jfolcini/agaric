@@ -330,7 +330,6 @@ pub async fn list_import_merges_inner(
 /// Tauri command: the pages an import of `filenames` merges into. Delegates to
 /// [`list_import_merges_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_import_merges(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,

@@ -283,7 +283,6 @@ pub async fn flush_all_drafts_inner(
 /// Tauri command: save a draft for a block, with the text its editor started
 /// from. Delegates to [`draft::save_draft`].
 #[tauri::command]
-#[specta::specta]
 pub async fn save_draft(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -306,7 +305,6 @@ pub async fn save_draft(
 /// Tauri command: flush a draft (write edit_block op + delete draft row).
 /// Delegates to [`flush_draft_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn flush_draft(ctx: State<'_, WriteCtx>, block_id: BlockId) -> Result<(), AppError> {
     flush_draft_inner(ctx.pool(), ctx.device_id(), block_id, ctx.materializer())
         .await
@@ -317,7 +315,6 @@ pub async fn flush_draft(ctx: State<'_, WriteCtx>, block_id: BlockId) -> Result<
 /// Delegates to [`flush_all_drafts_inner`]. See that function's doc
 /// comment for the skip-the-offender failure contract.
 #[tauri::command]
-#[specta::specta]
 pub async fn flush_all_drafts(ctx: State<'_, WriteCtx>) -> Result<FlushAllDraftsResult, AppError> {
     flush_all_drafts_inner(ctx.pool(), ctx.device_id(), ctx.materializer())
         .await
@@ -326,7 +323,6 @@ pub async fn flush_all_drafts(ctx: State<'_, WriteCtx>) -> Result<FlushAllDrafts
 
 /// Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`].
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_draft(pool: State<'_, WritePool>, block_id: BlockId) -> Result<(), AppError> {
     draft::delete_draft(&pool.0, block_id.as_str())
         .await
@@ -335,7 +331,6 @@ pub async fn delete_draft(pool: State<'_, WritePool>, block_id: BlockId) -> Resu
 
 /// Tauri command: list all drafts. Delegates to [`draft::get_all_drafts`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_drafts(pool: State<'_, ReadPool>) -> Result<Vec<draft::Draft>, AppError> {
     draft::get_all_drafts(&pool.0)
         .await

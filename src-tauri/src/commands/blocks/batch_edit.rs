@@ -105,7 +105,6 @@ pub async fn edit_blocks_batch_inner(
 /// Tauri command: edit many blocks in one transaction. Delegates to
 /// [`edit_blocks_batch_inner`]; the response carries the appended op refs.
 #[tauri::command]
-#[specta::specta]
 pub async fn edit_blocks_batch(
     ctx: State<'_, WriteCtx>,
     edits: Vec<BlockEdit>,

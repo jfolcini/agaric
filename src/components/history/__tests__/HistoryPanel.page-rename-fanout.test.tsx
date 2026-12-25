@@ -139,9 +139,10 @@ describe('HistoryPanel page-title revert fans out through renamePage (#4056)', (
         total_count: null,
       }),
       get_block: () => makeBlockRow({ id: 'PAGE001', block_type: 'page', content: 'Old Title' }),
-      edit_block: () =>
-        withOps(makeBlockRow({ id: 'PAGE001', block_type: 'page', content: 'Reverted Title' })),
-      undo_ops: () => [],
+      edit_block: (args) =>
+        withOps(
+          makeBlockRow({ id: 'PAGE001', block_type: 'page', content: String(args['toText']) }),
+        ),
     })
     const { invoke } = await import('@tauri-apps/api/core')
     vi.mocked(invoke).mockImplementation(mockedInvoke)

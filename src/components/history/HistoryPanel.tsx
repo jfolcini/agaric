@@ -30,6 +30,7 @@ import { unwrap } from '@/lib/app-error'
 import type { HistoryEntry, OpRef, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { editBlock } from '@/lib/edit-block'
 import { parsePayloadObject } from '@/lib/history-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -217,6 +218,9 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
   // separate step every other rename surface performs via `renamePage`
   // (`@/stores/page-rename`), which does no IPC of its own.
   //
+  // `restoredContent` is what the restore wrote, so what was written to the
+  // block after it stays.
+  //
   // `spaceId` is the space `handleRestore` captured when it restored
   // `targetBlockId`, not a read at the Undo click: it must describe the space
   // the block lives in even if the user switched spaces in between.
@@ -225,20 +229,27 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
       targetBlockId: string,
       opRefs: OpRef[],
       previousContent: string,
+      restoredContent: string,
       isPage: boolean,
       spaceId: string | null,
     ) => {
       try {
-        // The restore's own ops: a tag it brought back came with its defaults.
-        unwrap(await commands.undoOps(opRefs.toReversed()))
-        // The page's stack holds the restore that is gone, so it starts over.
-        applyRestoredContentToStore(
-          targetBlockId,
-          previousContent,
-          useUndoStore.getState().reanchorAfterRemoteOps,
+        const resp = unwrap(
+          await editBlock(targetBlockId, previousContent, { base: restoredContent }),
         )
-        if (isPage) renamePage(targetBlockId, previousContent, spaceId)
-        dispatchPropertyChange({ block_id: targetBlockId, changed_keys: [] })
+        const written = resp.content ?? previousContent
+        // Past its text, a write's ops are the defaults of the tags it gave.
+        const defaults = [...opRefs.slice(1), ...resp.op_refs.slice(1)]
+        if (defaults.length > 0) {
+          unwrap(await commands.undoOps(defaults.toReversed()))
+          dispatchPropertyChange({ block_id: targetBlockId, changed_keys: [] })
+        }
+        const { onNewAction, reanchorAfterRemoteOps } = useUndoStore.getState()
+        applyRestoredContentToStore(targetBlockId, written, (pageId) =>
+          // The page's stack holds the defaults that are gone, so it starts over.
+          defaults.length > 0 ? reanchorAfterRemoteOps(pageId) : onNewAction(pageId, resp.op_refs),
+        )
+        if (isPage) renamePage(targetBlockId, written, spaceId)
         notify.success(t('history.restoreUndone'))
       } catch (err) {
         logger.error('HistoryPanel', 'Failed to undo restore', { blockId: targetBlockId }, err)
@@ -289,7 +300,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
           )
         }
 
-        const resp = unwrap(await commands.editBlock(blockId, toText, null))
+        const resp = unwrap(await editBlock(blockId, toText, { replaceAll: true }))
         applyRestoredContentToStore(blockId, toText, (pageId) =>
           useUndoStore.getState().onNewAction(pageId, resp.op_refs),
         )
@@ -307,7 +318,7 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
             action: {
               label: t('action.undo'),
               onClick: () => {
-                void handleUndoRestore(blockId, resp.op_refs, captured, isPage, spaceId)
+                void handleUndoRestore(blockId, resp.op_refs, captured, toText, isPage, spaceId)
               },
             },
           })

@@ -52,7 +52,6 @@ pub async fn record_page_open_inner(pool: &SqlitePool, page_id: BlockId) -> Resu
 /// Tauri command: stamp a page as opened on this device, for the Pages
 /// view's "Last opened" sort. Delegates to [`record_page_open_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn record_page_open(
     pool: State<'_, WritePool>,
     page_id: BlockId,

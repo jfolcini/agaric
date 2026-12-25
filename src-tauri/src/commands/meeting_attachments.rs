@@ -170,7 +170,6 @@ impl AddMeetingInput {
 /// [`add_meeting_inner`], and returns the ops it wrote so one Undo reverts
 /// the whole meeting.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_meeting<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: tauri::State<'_, crate::db::WriteCtx>,

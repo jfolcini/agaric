@@ -942,7 +942,6 @@ pub async fn link_import_anchors_inner(
 
 /// Tauri command: export a page as Markdown. Delegates to [`export_page_markdown_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn export_page_markdown(
     read_pool: State<'_, ReadPool>,
     page_id: PageId,
@@ -955,7 +954,6 @@ pub async fn export_page_markdown(
 /// Tauri command: a page's buffer with each block's id beside its text.
 /// Delegates to [`get_page_buffer_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_page_buffer(
     read_pool: State<'_, ReadPool>,
     page_id: PageId,
@@ -968,7 +966,6 @@ pub async fn get_page_buffer(
 /// Tauri command: render blocks as clipboard markdown. Delegates to
 /// [`get_blocks_source_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_blocks_source(
     read_pool: State<'_, ReadPool>,
     block_ids: Vec<BlockId>,
@@ -982,7 +979,6 @@ pub async fn get_blocks_source(
 /// Tauri command: duplicate a block and its content subtree right after the
 /// original. Delegates to [`duplicate_block_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn duplicate_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -1000,7 +996,6 @@ pub async fn duplicate_block(
 /// anchor block, or into its text with a `splice`. Delegates to
 /// [`paste_blocks_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn paste_blocks(
     ctx: State<'_, WriteCtx>,
     anchor_block_id: BlockId,
@@ -1048,7 +1043,6 @@ pub struct VaultImport {
 /// `Channel<ImportProgressUpdate>` (mirroring `start_sync`); sends are
 /// best-effort, so a dropped channel never aborts the import.
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn import_markdown<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -1098,7 +1092,6 @@ pub async fn import_markdown<R: tauri::Runtime>(
 /// (`ImportResult::anchors`). Delegates to [`link_import_anchors_inner`];
 /// returns its warnings.
 #[tauri::command]
-#[specta::specta]
 pub async fn link_import_anchors(
     space_id: SpaceId,
     anchors: Vec<ImportAnchor>,

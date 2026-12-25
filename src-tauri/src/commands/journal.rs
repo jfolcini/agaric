@@ -623,7 +623,6 @@ pub async fn quick_capture_block_inner(
 /// Tauri command: quick-capture a single content block onto today's
 /// journal page in `space_id`. Delegates to [`quick_capture_block_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn quick_capture_block(
     ctx: State<'_, WriteCtx>,
     content: String,
@@ -831,7 +830,6 @@ pub async fn get_journal_page_by_date_inner(
 /// [`get_journal_page_by_date_inner`].
 ///
 #[tauri::command]
-#[specta::specta]
 pub async fn get_journal_page_by_date(
     pool: State<'_, ReadPool>,
     date: String,
@@ -909,7 +907,6 @@ pub async fn list_journal_pages_in_range_inner(
 /// end_date]`. Delegates to [`list_journal_pages_in_range_inner`].
 ///
 #[tauri::command]
-#[specta::specta]
 pub async fn list_journal_pages_in_range(
     pool: State<'_, ReadPool>,
     start_date: String,

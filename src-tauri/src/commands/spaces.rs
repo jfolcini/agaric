@@ -91,7 +91,6 @@ pub async fn list_spaces_inner(pool: &SqlitePool) -> Result<Vec<SpaceRow>, AppEr
 
 /// Tauri command: list every space. Delegates to [`list_spaces_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_spaces(pool: State<'_, ReadPool>) -> Result<Vec<SpaceRow>, AppError> {
     list_spaces_inner(&pool.0)
         .await
@@ -679,7 +678,6 @@ pub async fn resolve_page_title_inner(
 
 /// Tauri command wrapper around [`resolve_page_title_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn resolve_page_title(
     pool: State<'_, ReadPool>,
     title: String,
@@ -711,7 +709,6 @@ pub(crate) async fn find_live_page_by_name(
 /// FTS indexing) are dispatched inside `_inner` via `CommandTx` — the
 /// wrapper only needs to thread `materializer` through.
 #[tauri::command]
-#[specta::specta]
 pub async fn create_page_in_space(
     ctx: State<'_, WriteCtx>,
     parent_id: Option<String>,
@@ -871,7 +868,6 @@ pub async fn create_space_inner(
 /// inside `_inner` via `CommandTx`; the wrapper only threads
 /// `materializer` through.
 #[tauri::command]
-#[specta::specta]
 pub async fn create_space(
     ctx: State<'_, WriteCtx>,
     name: String,

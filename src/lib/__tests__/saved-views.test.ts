@@ -176,6 +176,11 @@ describe('renameSavedView', () => {
     const id = view?.id ?? ''
 
     expect(await renameSavedView(PERSONAL, id, 'Final')).toBe(true)
+    expect(invoke).toHaveBeenCalledWith('edit_block', {
+      blockId: id,
+      toText: 'Final',
+      baseText: null,
+    })
     expect(blocks.get(id)?.['content']).toBe('Final')
     expect(await renameSavedView(PERSONAL, id, 'Quick Notes')).toBe(false)
     expect(blocks.get(id)?.['content']).toBe('Final')
