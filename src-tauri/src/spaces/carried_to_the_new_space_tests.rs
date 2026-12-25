@@ -3096,3 +3096,33 @@ async fn a_block_dragged_onto_a_page_that_was_in_it_is_kept_there_7775() {
     }
     assert_same_notes(&a, &b, &spaces).await;
 }
+
+/// B has only the doc the page left. It puts another page inside a block of
+/// that page and hangs the blocks of both under each other, top to bottom.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn drags_that_swap_who_is_on_top_while_a_page_is_on_its_way_are_kept_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let spaces = [PERSONAL, WORK];
+    let [page, other] = [
+        a.page("Plan", PERSONAL).await,
+        a.page("Other", PERSONAL).await,
+    ];
+    let one = a.block(&page, "1").await;
+    let two = a.block(&page, "2").await;
+    let three = a.block(&other, "3").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&page, WORK).await;
+    b.import(&a, PERSONAL).await;
+    b.try_nest(&other, Some(&two)).await;
+    b.drag(&three, &one, 0).await;
+    b.drag(&two, &three, 0).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        let kept = ["1", "  3", "    2"];
+        assert_eq!(device.outline(&page).await, kept, "{}", device.id);
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
