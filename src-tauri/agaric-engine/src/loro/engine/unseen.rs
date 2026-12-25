@@ -213,6 +213,8 @@ struct Merged {
 #[derive(Default)]
 struct Touched {
     keys: HashMap<ContainerID, BTreeMap<String, Counter>>,
+    /// The keys the first of the ops deleted: they had a value before.
+    deleted_first: HashSet<(ContainerID, String)>,
     texts: HashMap<ContainerID, Counter>,
     places: HashMap<TreeID, Counter>,
 }
@@ -1405,10 +1407,15 @@ impl<'a> OwnWrites<'a> {
                     _ => {}
                 }
                 touched.places.extend(places.drain(..));
+                let deleted = matches!(op.content, JsonOpContent::Map(JsonMapOp::Delete { .. }));
                 match op.content {
                     JsonOpContent::Map(
                         JsonMapOp::Insert { key, .. } | JsonMapOp::Delete { key },
                     ) => {
+                        if deleted && touched.key(&op.container, &key).is_none() {
+                            let first = (op.container.clone(), key.clone());
+                            touched.deleted_first.insert(first);
+                        }
                         let keys = touched.keys.entry(op.container).or_default();
                         keys.insert(key, op.counter);
                     }
@@ -1677,7 +1684,9 @@ impl<'a> OwnWrites<'a> {
             return Ok(Some(tag));
         }
         // An earlier move than the one that saw `then` can have taken the map.
-        let taken_off = self.touched.key(&map.id(), key);
+        let had = (map.id(), key.to_owned());
+        let named = self.standing || self.touched.deleted_first.contains(&had);
+        let taken_off = self.touched.key(&map.id(), key).filter(|_| named);
         taken_off.map_or(Ok(None), |op| self.tag_before(op, block_id, key))
     }
 
@@ -2296,7 +2305,7 @@ mod tests {
             nodes: vec![("OLD".to_owned(), old)],
             left_at: 5,
             saw,
-            until: None,
+            until: had.get(&b.doc.peer_id()).copied(),
         };
         assert_eq!(b.dropped_copies(&ids(&["OLD"]), &had), [dropped]);
         assert_eq!(unseen_since(&b, &["OLD"], &had), []);
