@@ -8,6 +8,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem::discriminant;
 
 use agaric_core::title_sort::title_sort_key;
 
@@ -115,9 +116,12 @@ impl Vault {
                         .as_ref()
                         .is_none_or(|day| created < day_start_ms(day))
             }
-            FilterPrimitive::LinksTo { target } => row.links.iter().any(|l| id(*l) == *target),
+            FilterPrimitive::LinksTo { target } => {
+                !row.is_query && row.links.iter().any(|l| id(*l) == *target)
+            }
             FilterPrimitive::LinkedFrom { source } => self.rows.iter().any(|(other, r)| {
                 !r.trashed
+                    && !r.is_query
                     && self.page_of(*other).map(id).as_ref() == Some(source)
                     && r.links.contains(&slot)
             }),
@@ -475,6 +479,27 @@ fn matches_property(row: &Row, key: &str, predicate: &PropertyPredicate) -> bool
             };
             return !matches_property(row, key, &eq);
         }
+        // One value has to be in the range: two items of a list, one past each
+        // end of it, are not.
+        PropertyPredicate::Between { from, to } => {
+            // Ends of two types span nothing, save where both read as moments
+            // or a key of the block compares them as text.
+            if discriminant(from) != discriminant(to)
+                && !matches!(key, "starts" | "slots")
+                && column(row, key).is_none()
+            {
+                return false;
+            }
+            let ends = [
+                PropertyPredicate::Gte {
+                    value: from.clone(),
+                },
+                PropertyPredicate::Lte { value: to.clone() },
+            ];
+            return one_value_each(row, key)
+                .iter()
+                .any(|row| ends.iter().all(|end| matches_property(row, key, end)));
+        }
         PropertyPredicate::Eq { value } => (Test::Order(Ordering::is_eq), value),
         PropertyPredicate::Lt { value } => (Test::Order(Ordering::is_lt), value),
         PropertyPredicate::Gt { value } => (Test::Order(Ordering::is_gt), value),
@@ -499,6 +524,22 @@ fn matches_property(row: &Row, key: &str, predicate: &PropertyPredicate) -> bool
     };
     let equality = matches!(predicate, PropertyPredicate::Eq { .. });
     matches_value(key, held, test, equality, operand)
+}
+
+/// `row` once per item of the list it holds under `key`, or as it is.
+fn one_value_each(row: &Row, key: &str) -> Vec<Row> {
+    let Some(Value::List(items)) = row.props.get(key) else {
+        return vec![row.clone()];
+    };
+    items
+        .iter()
+        .map(|item| {
+            let mut row = row.clone();
+            row.props
+                .insert(key.to_owned(), Value::List(vec![item.clone()]));
+            row
+        })
+        .collect()
 }
 
 fn matches_value(
@@ -539,6 +580,10 @@ fn matches_value(
             }
         }
         (PropertyValue::Text { value }, Value::Text(held)) => test_text(held, test, value),
+        // The words `true` and `false` name a checkbox.
+        (PropertyValue::Text { value }, Value::Bool(held)) => {
+            equality && *value == held.to_string()
+        }
         (PropertyValue::Ref { value }, Value::Ref(held)) => test_text(&id(*held), test, value),
         (PropertyValue::Date { value }, Value::Date(held)) => test_text(held, test, value),
         // A key nobody declared keeps a day as text.

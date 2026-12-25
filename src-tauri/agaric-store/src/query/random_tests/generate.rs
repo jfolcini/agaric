@@ -410,6 +410,16 @@ fn operand(key: &'static str) -> BoxedStrategy<PropertyValue> {
     }
 }
 
+/// A range on a datetime key is from one day or moment to another.
+fn range_end(key: &'static str) -> BoxedStrategy<PropertyValue> {
+    match key {
+        "starts" | "slots" => prop_oneof![date(), string(&MOMENT_OPERANDS)]
+            .prop_map(|value| PropertyValue::Text { value })
+            .boxed(),
+        _ => operand(key),
+    }
+}
+
 fn property_filter() -> impl Strategy<Value = FilterPrimitive> {
     let key = prop_oneof![
         5 => select(&KEYS[..]),
@@ -431,6 +441,8 @@ fn property_filter() -> impl Strategy<Value = FilterPrimitive> {
             1 => Just(PropertyPredicate::Exists),
             1 => Just(PropertyPredicate::NotExists),
             8 => (select(compare.to_vec()), operand(key)).prop_map(|(op, value)| op(value)),
+            2 => (range_end(key), range_end(key))
+                .prop_map(|(from, to)| PropertyPredicate::Between { from, to }),
         ]
         .prop_map(move |predicate| FilterPrimitive::HasProperty {
             key: key.to_owned(),

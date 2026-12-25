@@ -15,7 +15,7 @@
 import { closesFence, documentFenceOpener, type FenceRun } from '@/editor/source-buffer-document'
 import { dashedTagName, tagPageTitle } from '@/lib/name-tokens'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
-import { holdsOr, parse, serialize } from '@/lib/search-query'
+import { needsTree, parse, serialize } from '@/lib/search-query'
 import type { FilterNode, FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 
 /** The info string of the code block an untranslated query is kept in. */
@@ -155,7 +155,7 @@ function propertyClause(args: Sexp[]): Node {
   const key = argument(args[0])
   const value = args.length === 1 ? '' : argument(args[1])
   const nativeKey = NATIVE_KEYS.has(key.toLowerCase().replaceAll('-', '_'))
-  // A `[[page]]` value is a ref the query cannot name, and a second value is Logseq's own list form.
+  // A `[[page]]` value can import as text, which no page reference matches, and a second value is Logseq's own list form.
   if (args.length > 2 || args[1]?.k === 'page' || nativeKey || /[\s"=]/.test(key)) {
     throw new Unsupported()
   }
@@ -194,9 +194,14 @@ function negate(node: Node): Node {
             case 'prop': {
               return { ...token, kind: 'notProp' }
             }
+            case 'blockType':
+            case 'created':
             case 'due':
             case 'edited':
             case 'invalid':
+            case 'linkedFrom':
+            case 'linksTo':
+            case 'notBlockType':
             case 'notPriority':
             case 'notProp':
             case 'notState':
@@ -320,7 +325,7 @@ function toAst(node: Node): SearchQueryAST {
       ? undefined
       : tree(rest.length === 1 ? (rest[0] as Node) : { t: 'and', children: rest })
   const ast: SearchQueryAST = { filters: list, freeText: words.join(' ') }
-  return expr !== undefined && holdsOr(expr) ? { ...ast, expr } : ast
+  return expr !== undefined && needsTree(expr) ? { ...ast, expr } : ast
 }
 
 /**

@@ -69,7 +69,7 @@ const ALL_PROPERTY_OP_KINDS = {
   StartsWith: true,
   Exists: true,
   NotExists: true,
-} satisfies Record<PropertyOpKind, true>
+} satisfies Record<Exclude<PropertyOpKind, 'Between'>, true>
 
 // PropertyPredicate variants the PAGES BROWSER surfaces — this must match
 // `PROPERTY_OPS` (asserted at runtime below). Unchanged since #1648/D24;

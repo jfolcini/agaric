@@ -162,27 +162,10 @@ impl Projection for QueryProjection {
     // invariant the engine's positional binding lines up exactly — no
     // `?N`-index collision between the outer query and these subqueries.
     fn compile_links_to(&self, target: &str, alias: &str) -> WhereClause {
-        // Outbound: this block authored a link whose target is `target`.
-        // Concrete-id form (the FilterExpr-target form is a follow-up).
-        WhereClause::new(
-            format!(
-                "EXISTS (SELECT 1 FROM block_links l \
-                 WHERE l.source_id = {alias}.id AND l.target_id = ?)"
-            ),
-            vec![Bind::Text(target.to_string())],
-        )
+        SearchProjection.compile_links_to(target, alias)
     }
     fn compile_linked_from(&self, source: &str, alias: &str) -> WhereClause {
-        // Inbound from the page `source`. A link is stored against the block
-        // that holds it, so any live block on the page counts, its title row
-        // included: the page scoping `PagesProjection::compile_orphan` uses.
-        WhereClause::new(
-            format!(
-                "EXISTS (SELECT 1 FROM block_links l JOIN blocks src ON src.id = l.source_id \
-                 WHERE l.target_id = {alias}.id AND src.page_id = ? AND src.deleted_at IS NULL)"
-            ),
-            vec![Bind::Text(source.to_string())],
-        )
+        SearchProjection.compile_linked_from(source, alias)
     }
     fn compile_has_parent_matching(&self, matcher: &FilterExpr, alias: &str) -> WhereClause {
         // `EXISTS (SELECT 1 FROM blocks p1 WHERE p1.id = <alias>.parent_id
@@ -308,7 +291,7 @@ mod assembly_equivalence {
     /// harness starts numbering at 3 to mirror the full-text layout).
     /// `LAST_EDITED` stands for `last_edited_ms_sql("b.id")`, `NESTED_TAGS_n`
     /// for `TAG_AND_NESTED_IDS_SQL` bound at `?n`.
-    const GOLDEN_NUM: &str = "(b.id IN (WITH wanted(id) AS MATERIALIZED (NESTED_TAGS_3) SELECT block_id FROM block_tags WHERE tag_id IN wanted UNION SELECT r.source_id FROM block_tag_refs r JOIN blocks q ON q.id = r.source_id WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{query *}}')) AND (EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?4 AND ((value_num IS NOT NULL AND value_num > ?5) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type IN ('integer', 'real') AND li.value > ?6)))) AND (((b.todo_state IN (?7))) OR (NOT COALESCE((b.block_type IN (?8)), 0))) AND (COALESCE(LAST_EDITED, 0) >= (CAST(strftime('%s', 'now', ?9) AS INTEGER) * 1000)) AND (EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND l.target_id = ?10)) AND (EXISTS (SELECT 1 FROM blocks p1 WHERE p1.id = b.parent_id AND ((p1.id IN (WITH wanted(id) AS MATERIALIZED (NESTED_TAGS_11) SELECT block_id FROM block_tags WHERE tag_id IN wanted UNION SELECT r.source_id FROM block_tag_refs r JOIN blocks q ON q.id = r.source_id WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{query *}}')) AND (EXISTS (SELECT 1 FROM blocks p2 WHERE p2.id = p1.parent_id AND ((p2.todo_state IS NULL OR p2.todo_state NOT IN (?12))))))))";
+    const GOLDEN_NUM: &str = "(b.id IN (WITH wanted(id) AS MATERIALIZED (NESTED_TAGS_3) SELECT block_id FROM block_tags WHERE tag_id IN wanted UNION SELECT r.source_id FROM block_tag_refs r JOIN blocks q ON q.id = r.source_id WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{query *}}')) AND (EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?4 AND ((value_num IS NOT NULL AND value_num > ?5) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type IN ('integer', 'real') AND li.value > ?6)))) AND (((b.todo_state IN (?7))) OR (NOT COALESCE((b.block_type IN (?8)), 0))) AND (COALESCE(LAST_EDITED, 0) >= (CAST(strftime('%s', 'now', ?9) AS INTEGER) * 1000)) AND (EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND l.target_id = ?10) AND b.content NOT GLOB '{{query *}}') AND (EXISTS (SELECT 1 FROM blocks p1 WHERE p1.id = b.parent_id AND ((p1.id IN (WITH wanted(id) AS MATERIALIZED (NESTED_TAGS_11) SELECT block_id FROM block_tags WHERE tag_id IN wanted UNION SELECT r.source_id FROM block_tag_refs r JOIN blocks q ON q.id = r.source_id WHERE r.tag_id IN wanted AND q.content NOT GLOB '{{query *}}')) AND (EXISTS (SELECT 1 FROM blocks p2 WHERE p2.id = p1.parent_id AND ((p2.todo_state IS NULL OR p2.todo_state NOT IN (?12))))))))";
 
     #[test]
     fn structured_assembly_is_byte_identical_to_legacy_renumber() {

@@ -337,22 +337,26 @@ pub fn prepare_metadata_with_today(
 /// Refuse a [`SearchFilter::filter_expr`] nested past [`FilterExpr::MAX_DEPTH`],
 /// one holding a leaf the search syntax never writes: `SearchProjection` would
 /// compile the toggles' and grooming leaves to placeholders that bind nothing
-/// or match the page view's columns; or a [`LastEditedSpec`] with a malformed
-/// bound, which would panic there.
+/// or match the page view's columns; or a date
+/// [`FilterPrimitive::validate_dates`] refuses.
 fn validate_search_expr(expr: &FilterExpr) -> Result<(), AppError> {
     expr.validate_depth()?;
     fn validate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
         match expr {
             FilterExpr::Leaf { primitive } => match primitive {
-                FilterPrimitive::LastEdited { spec } => spec.validate(),
                 FilterPrimitive::Tag { .. }
                 | FilterPrimitive::TagUnder { .. }
                 | FilterPrimitive::PathGlob { .. }
                 | FilterPrimitive::State { .. }
                 | FilterPrimitive::Priority { .. }
                 | FilterPrimitive::HasProperty { .. }
+                | FilterPrimitive::BlockType { .. }
+                | FilterPrimitive::LinksTo { .. }
+                | FilterPrimitive::LinkedFrom { .. }
+                | FilterPrimitive::LastEdited { .. }
                 | FilterPrimitive::DueDate { .. }
-                | FilterPrimitive::Scheduled { .. } => Ok(()),
+                | FilterPrimitive::Scheduled { .. }
+                | FilterPrimitive::Created { .. } => primitive.validate_dates(),
                 _ => Err(AppError::validation(
                     "filter_expr holds a filter search does not run".into(),
                 )),
@@ -618,6 +622,39 @@ mod tests {
                 assert_eq!(code, Some(ValidationCode::InvalidDateFilter));
             }
             other => panic!("expected Err(Validation), got {other:?}"),
+        }
+
+        for (carried, primitive) in [
+            (true, FilterPrimitive::LinksTo { target: "P".into() }),
+            (true, FilterPrimitive::LinkedFrom { source: "P".into() }),
+            (
+                true,
+                FilterPrimitive::Created {
+                    after: Some("2026-02-01".into()),
+                    before: None,
+                },
+            ),
+            // The compiler drops a bound it cannot parse, which would widen the match.
+            (
+                false,
+                FilterPrimitive::Created {
+                    after: None,
+                    before: Some("soon".into()),
+                },
+            ),
+            (
+                false,
+                FilterPrimitive::DueDate {
+                    predicate: crate::filters::primitive::DatePredicate::Between {
+                        from: "2026-02-02".into(),
+                        to: "2026-02-01".into(),
+                    },
+                },
+            ),
+        ] {
+            let expr = FilterExpr::leaf(primitive);
+            let read = prepare_metadata_with_today(&with(expr.clone()), fixed_today());
+            assert_eq!(read.is_ok(), carried, "{expr:?}");
         }
 
         let orphan = FilterExpr::Or {

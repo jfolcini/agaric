@@ -21,7 +21,7 @@ import {
   flagTagBesideUnder,
   isOrWord,
 } from '@/lib/search-query/classify-word'
-import { classifyOr } from '@/lib/search-query/or-query'
+import { classifyOr, negatesFilters } from '@/lib/search-query/or-query'
 import { ensureRegistered } from '@/lib/search-query/register'
 import { type RawToken, tokenize } from '@/lib/search-query/tokenize'
 import type { FilterToken, SearchQueryAST } from '@/lib/search-query/types'
@@ -34,10 +34,13 @@ import type { FilterToken, SearchQueryAST } from '@/lib/search-query/types'
  */
 export function parse(input: string): SearchQueryAST {
   ensureRegistered()
-  // `OR` and parentheses are grammar only in a query holding the word `OR`
-  // (any case, as FTS5 reads it); every other query parses as it always has.
+  // `OR`, `NOT` and parentheses are grammar only in a query holding the word
+  // `OR` or a `NOT` before a filter (any case, as FTS5 reads them); every other
+  // query parses as it always has.
   const grouped = tokenize(input, true)
-  if (grouped.some(isOrWord)) return classifyOr(grouped, input)
+  if (grouped.some(isOrWord) || (/\bnot\b/i.test(input) && negatesFilters(grouped, input))) {
+    return classifyOr(grouped, input)
+  }
   return classify(tokenize(input), input)
 }
 

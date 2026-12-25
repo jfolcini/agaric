@@ -172,6 +172,19 @@ describe('detectAutocompleteAnchor', () => {
     expect(a).toMatchObject({ active: 'propValue', key: 'status', query: 'don' })
   })
 
+  it.each([
+    ['prop:rating>=', '', 13],
+    ['prop:rating<4', '4', 12],
+    ['not-prop:rating~=bo', 'bo', 17],
+  ])('lists the values of the key after the comparison in %s', (input, query, anchor) => {
+    expect(detectAutocompleteAnchor(input, input.length)).toEqual({
+      active: 'propValue',
+      key: 'rating',
+      query,
+      anchor,
+    })
+  })
+
   it('opens on not-prop: (longer prefix wins)', () => {
     const a = detectAutocompleteAnchor('not-prop:archive', 16)
     expect(a).toMatchObject({ active: 'propKey', query: 'archive' })

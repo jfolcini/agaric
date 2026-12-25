@@ -63,14 +63,28 @@ function QueryTokenPill({ token }: { token: FilterToken }): React.ReactElement {
 }
 
 /** The index of a node's first filter, unique among its siblings. */
-const firstIndex = (node: FilterNode): number =>
-  node.kind === 'token' ? node.index : firstIndex(node.children[0] ?? { kind: 'token', index: -1 })
+function firstIndex(node: FilterNode): number {
+  if (node.kind === 'token') return node.index
+  return firstIndex((node.kind === 'not' ? node.child : node.children[0]) ?? NO_FILTER)
+}
 
-/** An OR tree's pills in order: `OR` between its branches, an OR inside an AND in parentheses. */
+const NO_FILTER: FilterNode = { kind: 'token', index: -1 }
+
+/** A tree's pills in order: `OR` between branches, `NOT` before what it negates, a group inside another in parentheses. */
 function treePills(filters: FilterToken[], node: FilterNode, nested = false): React.ReactNode[] {
   if (node.kind === 'token') {
     const token = filters[node.index]
     return token ? [<QueryTokenPill key={tokenKey(token)} token={token} />] : []
+  }
+  if (node.kind === 'not') {
+    const { child } = node
+    const pills = treePills(filters, child, true)
+    return [
+      <Fragment key={`not-${firstIndex(child)}`}>
+        <span className="text-xs text-muted-foreground">NOT</span>
+        {child.kind === 'and' ? <>({pills})</> : pills}
+      </Fragment>,
+    ]
   }
   const parts = node.children.flatMap((child, i) => {
     const pills = treePills(filters, child, node.kind === 'and')

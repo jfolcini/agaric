@@ -4041,7 +4041,13 @@ export type PropertyPredicate =
  *  #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
  *  '\'`). Meaningless on a `Num` value → `1=0`.
  */
-{ type: "StartsWith"; value: PropertyValue };
+{ type: "StartsWith"; value: PropertyValue } | 
+/**
+ *  Property value is from `from` to `to`, both included. For a list, one
+ *  item is: `Gte` and `Lte` AND-ed would take an item each. Two operands of
+ *  different kinds match nothing.
+ */
+{ type: "Between"; from: PropertyValue; to: PropertyValue };
 
 export type PropertyRow = {
 	key: string,

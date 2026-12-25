@@ -24,6 +24,7 @@
 
 import { quoteValueIfNeeded } from '@/lib/search-query/serialize'
 import { isWhitespace, tokenize } from '@/lib/search-query/tokenize'
+import { PROP_OPERATOR } from '@/lib/search-query/types'
 
 export type AutocompleteAnchor =
   | { active: 'tag'; query: string; anchor: number }
@@ -190,8 +191,8 @@ export function detectAutocompleteAnchor(input: string, caret: number): Autocomp
 /**
  * `prop:` / `not-prop:` two-step autocomplete.
  *
- * Before the user has typed `=`, the popover lists known property
- * keys. After `=`, the popover lists known values for the
+ * Before the user has typed a comparison, the popover lists known property
+ * keys. After it, the popover lists known values for the
  * already-typed key. The anchor follows the section the user is
  * editing so caret-position-relative popovers don't drift on
  * key→value transition.
@@ -202,21 +203,20 @@ function propAutocomplete(
   prefix: 'prop:' | 'not-prop:',
 ): AutocompleteAnchor {
   const tail = slice.slice(prefix.length)
-  const eq = tail.indexOf('=')
-  if (eq < 0) {
+  const operator = PROP_OPERATOR.exec(tail)
+  if (!operator) {
     return {
       active: 'propKey',
       query: tail,
       anchor: start + prefix.length,
     }
   }
-  const key = tail.slice(0, eq)
-  const valuePartStart = start + prefix.length + eq + 1
+  const valueStart = operator.index + operator[0].length
   return {
     active: 'propValue',
-    key,
-    query: tail.slice(eq + 1),
-    anchor: valuePartStart,
+    key: tail.slice(0, operator.index),
+    query: tail.slice(valueStart),
+    anchor: start + prefix.length + valueStart,
   }
 }
 

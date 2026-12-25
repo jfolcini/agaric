@@ -1048,7 +1048,7 @@ mod tests {
         // non-empty → Ne over the typed column
         let pf_val = SearchPropertyFilter {
             key: "archived".into(),
-            value: "true".into(),
+            value: "yes".into(),
         };
         let routed_val = projection_property_fragment(&pf_val, true);
         assert!(

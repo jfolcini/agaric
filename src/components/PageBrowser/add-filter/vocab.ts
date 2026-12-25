@@ -5,7 +5,7 @@
 
 import type { DatePredicate, PropertyPredicate, PropertyValue } from '@/lib/bindings'
 
-/** The ten predicate kinds `PropertyPredicate` defines (was 4). */
+/** The predicate kinds `PropertyPredicate` defines. */
 export type PropertyOpKind = PropertyPredicate['type']
 
 /** The four `PropertyValue` variants a `HasProperty` predicate can carry. */
@@ -14,7 +14,8 @@ export type PropertyValueKind = PropertyValue['type']
 /**
  * The declared arity of each `PropertyPredicate` operator:
  * whether the emitted predicate carries a `PropertyValue` operand
- * (`Exists`/`NotExists` never do; every comparison operator always does).
+ * (`Exists`/`NotExists` never do; every comparison operator always does;
+ * `Between`, which only a typed range writes, carries two).
  *
  * `VALUE_BEARING_OPS` below is DERIVED from this table rather than being its
  * own hand-maintained allow-list: "takes a value" is not "is Eq or Ne", since
@@ -32,12 +33,13 @@ export const PROPERTY_OP_ARITY = {
   Gte: 'unary',
   Contains: 'unary',
   StartsWith: 'unary',
+  Between: 'binary',
   // `as const satisfies` (not a plain type annotation): `satisfies` keeps the
   // compile-time exhaustiveness guard — a new `PropertyPredicate` variant fails
   // to type-check until it is classified here — while `as const` preserves the
-  // literal `'nullary'`/`'unary'` types so {@link ValueBearingOpKind} below can
+  // literal types so {@link ValueBearingOpKind} below can
   // be DERIVED from this table instead of being a second hand-kept list.
-} as const satisfies Readonly<Record<PropertyOpKind, 'nullary' | 'unary'>>
+} as const satisfies Readonly<Record<PropertyOpKind, 'nullary' | 'unary' | 'binary'>>
 
 /**
  * The operators that carry a `PropertyValue` operand, as a TYPE — the
@@ -96,12 +98,8 @@ export const PROPERTY_OP_CHIP: Readonly<
  */
 export { TASK_STATES as TODO_STATE_VALUES } from '@/lib/task-states'
 
-/**
- * The block-type values offered by the Block type editor. Mirrors the
- * `b.block_type` vocabulary. `todo` is included so the advanced query can filter the
- * task rows specifically.
- */
-export const BLOCK_TYPE_VALUES: ReadonlyArray<string> = ['content', 'page', 'tag', 'todo']
+/** The block types the Block type editor offers, those `block-type:` takes. */
+export { BLOCK_TYPES as BLOCK_TYPE_VALUES } from '@/lib/search-query/types'
 
 /** #1280 D2 — the date predicate operators the Due/Scheduled editors offer, in display order. */
 export type DateOpKind = DatePredicate['type']
@@ -116,7 +114,7 @@ export const DATE_OPS: ReadonlyArray<{ value: DateOpKind; labelKey: string }> = 
 ]
 
 /**
- * All ten `PropertyPredicate` operators the engine supports
+ * The `PropertyPredicate` operators the forms offer
  * (`src-tauri/agaric-store/src/filters/primitive.rs`), in a single fixed
  * display order. Both {@link PROPERTY_OPS} (the Pages browser's classic
  * 4-operator subset) and {@link propertyOpsForValueType} (the advanced
@@ -191,12 +189,9 @@ export function propertyOpsForValueKind(
  * The two are the same question for every type but one. A `boolean` property
  * is stored in `value_bool` and has no `PropertyValue::Bool` variant to
  * compare against ({@link propertyValueKindForType} maps it to `Text` only so
- * the emit path has something to name), so every `Text` comparison the
- * operator list could offer it — `Eq`, `Ne`, `Contains`, `StartsWith` —
- * would compile against a `value_text` that is NULL for that row and silently
- * match nothing. Offer existence only until a `Bool` variant
- * exists: `Exists`/`NotExists` test the property ROW, the one thing that is
- * true of a boolean property regardless of which column holds its value.
+ * the emit path has something to name). The engine reads the text `true` and
+ * `false` as the checkbox's two values, which a text box would leave the reader
+ * to know, and any other text matches nothing: offer existence only.
  */
 export function propertyOpsForValueType(
   valueType: string | null | undefined,
