@@ -614,6 +614,43 @@ async fn unheld_of_page(
     Ok(group.into_iter().filter(unheld).collect())
 }
 
+/// Record what this device wrote on the copies of each of `doubled` that are not
+/// the newest. Before any of them goes: it takes the blocks under it along, also
+/// those whose newest copy is in another doc than its own.
+async fn record_what_stale_copies_have(
+    conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    device_id: &str,
+    doubled: &[&str],
+) -> Result<(), AppError> {
+    let mut newest = std::collections::HashMap::new();
+    for block in doubled {
+        let copies = registry.copies_of(block);
+        let last = crate::loro::registry::latest_move(&copies).cloned();
+        newest.extend(last.map(|last| (*block, last)));
+    }
+    for block in doubled {
+        let Some(last) = newest.get(block) else {
+            continue;
+        };
+        for stale in registry.spaces_containing(block) {
+            if stale == *last {
+                continue;
+            }
+            let parent = registry.with_engine(&stale, device_id, |e| e.read_parent(block))??;
+            // The block above it answers for the ones that went with it.
+            if parent.and_then(|parent| newest.get(parent.as_str())) != Some(last) {
+                let copy = (*block, &stale, last);
+                super::awaiting_move::record_what_the_newest_copy_lacks(
+                    conn, registry, device_id, copy,
+                )
+                .await?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Leave one copy of `page` and of each block under it, in whichever of
 /// `copies` it is there: the one moved last. The user moves the page between
 /// the two halves of a pull that was cut off; what this device wrote on the
@@ -638,6 +675,7 @@ async fn drop_stale_copies(
     }
     let blocks: Vec<&str> = blocks.iter().map(String::as_str).collect();
     let doubled = registry.held_by_several(&blocks);
+    record_what_stale_copies_have(conn, registry, device_id, &doubled).await?;
     // Parents first, and each takes along what is under it.
     for block in doubled {
         let copies = registry.copies_of(block);
@@ -653,11 +691,6 @@ async fn drop_stale_copies(
             moved_at.and_then(|(_, at)| *at)
         };
         for (stale, _) in copies.iter().filter(|(space_id, _)| space_id != newest) {
-            let copy = (block, stale, newest);
-            super::awaiting_move::record_what_the_newest_copy_lacks(
-                conn, registry, device_id, copy,
-            )
-            .await?;
             let saw = super::awaiting_move::what_put_it_there(registry, device_id, block, newest)?
                 .map(|(_, saw)| saw);
             let left = left_at.map(|at| (at, saw));

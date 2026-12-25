@@ -3638,3 +3638,32 @@ async fn what_was_written_on_a_block_dragged_off_a_page_that_left_is_kept_7775()
         assert_same_notes(&a, &b, &BOTH).await;
     }
 }
+
+/// B dragged a block onto the older copy of a page, whose newer one came next,
+/// then the block's own newer one in a third space. B moved the page on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drag_onto_a_copy_that_a_move_drops_is_kept_7775() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let third = a.space("Third").await;
+    let spaces = [PERSONAL, WORK, third.as_str()];
+    let [page, other] = [a.page("Plan", WORK).await, a.page("Other", WORK).await];
+    let one = a.block(&page, "1").await;
+    let two = a.block(&other, "2").await;
+    met(&a, &b, &spaces).await;
+
+    a.move_page(&other, third.as_str()).await;
+    a.move_page(&page, PERSONAL).await;
+    b.edit(&two, "edited").await;
+    b.drag(&two, &one, 0).await;
+    b.import(&a, PERSONAL).await;
+    b.import(&a, third.as_str()).await;
+    b.move_page(&page, WORK).await;
+
+    settle(&a, &b, &spaces).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&other).await, [""; 0], "{}", device.id);
+        let kept = ["1", "  edited"];
+        assert_eq!(device.outline(&page).await, kept, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &spaces).await;
+}
