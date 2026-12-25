@@ -435,23 +435,34 @@ async fn a_tag_narrowed_to_a_nested_one_gives_no_parents_default_7857() {
     assert_eq!(f.stage(&page).await, None);
 }
 
-/// Fifty tags and a hundred defaults each are more than one undo takes back:
-/// refused whole, the tag with them.
+/// Fifty tags and 99 defaults each are as many changes as one undo takes back;
+/// a hundred each are more, and refused whole, the tag with them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_write_one_undo_cannot_take_back_is_refused_7857() {
     let f = fixture().await;
     let many: Vec<String> = (0..100).map(|n| format!("k{n}")).collect();
     let listed: Vec<&str> = many.iter().map(String::as_str).collect();
-    let defaults: BTreeMap<&str, &str> = listed.iter().map(|key| (*key, "v")).collect();
-    f.gives(&f.book, &listed, &serde_json::to_string(&defaults).unwrap())
-        .await;
     let mut ids = Vec::new();
-    for n in 0..50 {
+    for n in 0..100 {
         ids.push(append_child(&f.pool, &f.mat, &f.page, &n.to_string()).await);
     }
-    let one = ids[0].clone();
+    let refused_ids = ids.split_off(50);
+    let one = refused_ids[0].clone();
+    let give = async |keys: &[&str]| {
+        let defaults: BTreeMap<&str, &str> = keys.iter().map(|key| (*key, "v")).collect();
+        f.gives(&f.book, keys, &serde_json::to_string(&defaults).unwrap())
+            .await;
+    };
+    let tag = async |ids| add_tags_by_ids_inner(&f.pool, DEV, &f.mat, ids, f.book.clone()).await;
 
-    let refused = add_tags_by_ids_inner(&f.pool, DEV, &f.mat, ids, f.book.clone()).await;
+    give(&listed[..99]).await;
+    let last = ids[49].clone();
+    assert_eq!(tag(ids).await.unwrap(), 50);
+    settle(&f.mat).await;
+    assert_eq!(f.value(&last, "k98").await, some("v"));
+
+    give(&listed).await;
+    let refused = tag(refused_ids).await;
     assert!(
         matches!(&refused, Err(AppError::Validation { message, .. }) if message.contains("5050 changes")),
         "{refused:?}"
@@ -463,7 +474,7 @@ async fn a_write_one_undo_cannot_take_back_is_refused_7857() {
         .fetch_one(&f.pool)
         .await
         .unwrap();
-    assert_eq!(tagged, 0, "the tag is refused with its defaults");
+    assert_eq!(tagged, 50, "the tag is refused with its defaults");
 }
 
 /// A default is written under its key's type, `today` as the device's day; one
