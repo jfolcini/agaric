@@ -263,7 +263,7 @@ describe('a tag with fields', () => {
       { source: { type: 'Property', key: 'effort' }, desc: true },
       { source: { type: 'Column', name: 'content' }, desc: false },
     ]
-    await waitFor(async () => expect(await storedTable()).toEqual({ sort }))
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ sort }))
     unmount()
     queryClient.clear()
     mockedInvoke.mockClear()
@@ -272,6 +272,36 @@ describe('a tag with fields', () => {
     const again = await screen.findByRole('button', { name: 'Sort by Effort, 1 of 2' })
     expect(again.closest('th')).toHaveAttribute('aria-sort', 'descending')
     await waitFor(() => expect(askedSort()).toEqual(sort))
+  })
+
+  it('keeps its columns on the tag, which goes on offering a hidden one', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    const { unmount } = show()
+    const first = await screen.findAllByRole('columnheader')
+    const names = first.map((th) => th.textContent)
+    expect(names.length).toBeGreaterThan(2)
+    await user.click(screen.getByRole('button', { name: 'Options for Effort' }))
+    await user.click(screen.getByRole('button', { name: 'Hide' }))
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ hidden: ['effort'] }))
+    // A sort leaves the columns as they are.
+    await user.click(screen.getByRole('button', { name: 'Sort by Title' }))
+    await waitFor(async () =>
+      expect(await storedTable()).toMatchObject({ hidden: ['effort'], sort: [{ desc: false }] }),
+    )
+    unmount()
+    queryClient.clear()
+
+    show()
+    await screen.findByRole('table')
+    await waitFor(() => expect(headings()).not.toContain('Effort'))
+    const keys = (await dispatch('get_properties', { blockId: book })) as PropertyRow[]
+    expect(keys.find(({ key }) => key === 'tag_properties')?.value_list).toContain('effort')
+
+    await user.click(screen.getByRole('button', { name: 'Choose columns' }))
+    await user.click(screen.getByRole('button', { name: 'Columns as the tag lists them' }))
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ order: [], hidden: [] }))
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(names)
   })
 
   it('holds nothing on the tag once no heading sorts', async () => {
