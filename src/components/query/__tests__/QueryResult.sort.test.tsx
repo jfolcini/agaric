@@ -5,7 +5,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
 import { useState } from 'react'
@@ -194,7 +194,12 @@ it('shows a row that came while a cell was edited with its properties', async ()
   await user.click(await within(first).findByRole('button', { name: 'Edit Author: Austen' }))
   await add('Ubik', 'Dick')
   await user.type(screen.getByRole('textbox'), 'X')
-  await user.click(screen.getByRole('button', { name: 'Edit Author: Jane' }))
+  // Read before the press, so a table that let go of its rows during it would show the row.
+  await act(() => queryClient.refetchQueries({ queryKey: ['queryExecution'] }))
+  const next = screen.getByRole('button', { name: 'Edit Author: Jane' })
+  await user.pointer({ keys: '[MouseLeft>]', target: next })
+  expect(screen.queryByText('Ubik')).not.toBeInTheDocument()
+  await user.pointer({ keys: '[/MouseLeft]', target: next })
   await within(first).findByRole('button', { name: 'Edit Author: AustenX' })
   await waitFor(() => expect(queryClient.isFetching()).toBe(0))
   expect(screen.queryByText('Ubik')).not.toBeInTheDocument()
@@ -202,4 +207,29 @@ it('shows a row that came while a cell was edited with its properties', async ()
   await user.keyboard('{Escape}')
   expect(screen.getByText('Ubik')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Edit Author: Dick' })).toBeInTheDocument()
+})
+
+it('lets go of its rows once a press outside its cells is over', async () => {
+  const user = userEvent.setup()
+  await add('Emma', 'Jane')
+  render(<Block initial="prop:kind=book table:true" />)
+  await user.click(await screen.findByRole('button', { name: 'Edit Author: Jane' }))
+  await add('Ubik', 'Dick')
+  await act(() => queryClient.refetchQueries({ queryKey: ['queryExecution'] }))
+  await user.pointer({ keys: '[MouseLeft>]', target: document.body })
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  expect(screen.queryByText('Ubik')).not.toBeInTheDocument()
+  await user.pointer({ keys: '[/MouseLeft]', target: document.body })
+  expect(await screen.findByText('Ubik')).toBeInTheDocument()
+})
+
+it('lets go of its rows on a right press, whose release a context menu can take', async () => {
+  const user = userEvent.setup()
+  await add('Emma', 'Jane')
+  render(<Block initial="prop:kind=book table:true" />)
+  await user.click(await screen.findByRole('button', { name: 'Edit Author: Jane' }))
+  await add('Ubik', 'Dick')
+  await act(() => queryClient.refetchQueries({ queryKey: ['queryExecution'] }))
+  await user.pointer({ keys: '[MouseRight>]', target: document.body })
+  expect(await screen.findByText('Ubik')).toBeInTheDocument()
 })
