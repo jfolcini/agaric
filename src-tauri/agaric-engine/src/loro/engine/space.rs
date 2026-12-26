@@ -77,10 +77,18 @@ impl LoroEngine {
     }
 
     /// The latest placement `node` itself carries; of two at one time, the one
-    /// in the lower space id.
-    fn own_placement(&self, node: TreeID) -> Option<Placed> {
+    /// in the lower space id. The first of a node from before the conversion is
+    /// the space of its document, since the move that brought it there.
+    pub(super) fn own_placement(&self, node: TreeID) -> Option<Placed> {
         let meta = self.tree().get_meta(node).ok()?;
-        let mut latest: Option<Placed> = None;
+        let before = self.space_before(node);
+        // A space's own block is placed nowhere.
+        let itself = read_string(&meta, FIELD_BLOCK_ID).ok();
+        let before = before.filter(|space| itself.as_deref() != Some(space));
+        let mut latest = before.map(|space| Placed {
+            space: space.to_owned(),
+            at: self.moved_at(node).unwrap_or(0),
+        });
         meta.for_each(|key, value| {
             if !key.starts_with(FIELD_SPACE_PREFIX) {
                 return;
@@ -96,6 +104,12 @@ impl LoroEngine {
             }
         });
         latest
+    }
+
+    /// When the move that put `node` in its document before the conversion was
+    /// made.
+    pub(super) fn moved_at(&self, node: TreeID) -> Option<i64> {
+        read_i64(&self.tree().get_meta(node).ok()?, FIELD_MOVED_AT).ok()
     }
 
     /// `block_id` came out from under another block, where it was in the space

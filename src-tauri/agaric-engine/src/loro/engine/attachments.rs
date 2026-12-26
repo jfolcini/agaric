@@ -74,8 +74,7 @@ impl LoroEngine {
     ) -> Result<(), AppError> {
         let ctx = || format!("loro: add_attachment {attachment_id} on block {block_id}");
         let entry = self
-            .doc
-            .get_map(BLOCK_ATTACHMENTS_ROOT)
+            .root_of(BLOCK_ATTACHMENTS_ROOT, block_id)
             .ensure_mergeable_map(block_id)
             .and_then(|block| block.ensure_mergeable_map(attachment_id))
             .map_err(|e| AppError::validation(format!("{}: {e}", ctx())))?;
@@ -113,8 +112,7 @@ impl LoroEngine {
         deleted_at: i64,
     ) -> Result<(), AppError> {
         let entry = self
-            .doc
-            .get_map(BLOCK_ATTACHMENTS_ROOT)
+            .root_of(BLOCK_ATTACHMENTS_ROOT, block_id)
             .ensure_mergeable_map(block_id)
             .and_then(|block| block.ensure_mergeable_map(attachment_id))
             .and_then(|entry| {
@@ -175,9 +173,8 @@ impl LoroEngine {
 
     /// The block of the doc whose map holds `attachment_id`, if any.
     pub fn attachment_block(&self, attachment_id: &str) -> Option<String> {
-        let root = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT);
         let mut found = None;
-        root.for_each(|block_id, voc| {
+        self.for_each_slot(BLOCK_ATTACHMENTS_ROOT, |block_id, voc| {
             if found.is_none()
                 && self.contains_block(block_id)
                 && let Some(block) = voc.into_container().ok().and_then(|c| c.into_map().ok())
@@ -191,7 +188,7 @@ impl LoroEngine {
 
     /// The attachment map `block_id` holds, if any.
     fn attachment_block_map(&self, block_id: &str) -> Result<Option<LoroMap>, AppError> {
-        let Some(voc) = self.doc.get_map(BLOCK_ATTACHMENTS_ROOT).get(block_id) else {
+        let Some(voc) = self.root_of(BLOCK_ATTACHMENTS_ROOT, block_id).get(block_id) else {
             return Ok(None);
         };
         voc.into_container()

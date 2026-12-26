@@ -26,6 +26,10 @@
 //!   every block. One such call is one sync dispatch, so it is printed next to
 //!   `HANDSHAKE_TIMEOUT`, the dispatch limit it must fit.
 //!
+//! - `convert` — `convert_saved_docs`, the first start with one document for
+//!   the whole vault (#7901), of a vault saved in the old form. Its peak heap is
+//!   printed too.
+//!
 //! `attachment_scan` times `find_missing_attachments` over `ATTACHMENTS` live
 //! rows whose files are all present: the stat of every attachment the receive
 //! phase of every sync session pays before it requests any file.
@@ -49,6 +53,7 @@ use std::time::{Duration, Instant};
 
 use agaric_engine::loro::engine::LoroEngine;
 use agaric_engine::loro::registry::LoroEngineRegistry;
+use agaric_engine::loro::snapshot::convert::convert_saved_docs;
 use agaric_lib::db::init_pool;
 use agaric_store::space::SpaceId;
 use agaric_sync::sync_constants::HANDSHAKE_TIMEOUT;
@@ -243,6 +248,64 @@ async fn cold_vault() -> ColdVault {
     }
 }
 
+/// A vault whose space is saved in the old form, to be converted.
+async fn saved_vault(snapshot: &[u8]) -> ColdVault {
+    let vault = cold_vault().await;
+    sqlx::query("INSERT INTO loro_doc_state (space_id, snapshot, updated_at) VALUES (?, ?, 0)")
+        .bind(SPACE)
+        .bind(snapshot)
+        .execute(&vault.pool)
+        .await
+        .unwrap();
+    vault
+}
+
+async fn convert(vault: &ColdVault) {
+    let converted = convert_saved_docs(&vault.pool, &vault.registry, DEVICE_A)
+        .await
+        .expect("convert");
+    assert!(converted, "the vault holds a document to convert");
+}
+
+/// The first start of an old vault: its peak heap, printed, and its times.
+fn bench_convert(c: &mut Criterion, rt: &Runtime, scale: &str, snapshot: &[u8]) {
+    let vault = rt.block_on(saved_vault(snapshot));
+    LIVE.store(0, Ordering::Relaxed);
+    PEAK.store(0, Ordering::Relaxed);
+    TRACKING.store(true, Ordering::Relaxed);
+    rt.block_on(convert(&vault));
+    TRACKING.store(false, Ordering::Relaxed);
+    let saved = rt.block_on(saved_bytes(&vault.pool));
+    println!(
+        "{GROUP}: convert @ {scale}: peak heap {} bytes; loro_doc_state {} rows, {} bytes, of \
+         them {} before",
+        PEAK.load(Ordering::Relaxed),
+        saved.state_rows,
+        saved.state_bytes,
+        snapshot.len(),
+    );
+    let samples = Samples::default();
+    let mut group = c.benchmark_group("loro_snapshot");
+    group.sample_size(SAMPLE_SIZE);
+    group.sampling_mode(SamplingMode::Flat);
+    group.bench_function(BenchmarkId::new("convert", scale), |b| {
+        b.iter_custom(|iters| {
+            let mut total = Duration::ZERO;
+            for _ in 0..iters {
+                let vault = rt.block_on(saved_vault(snapshot));
+                let start = Instant::now();
+                rt.block_on(convert(&vault));
+                let elapsed = start.elapsed();
+                samples.record(elapsed);
+                total += elapsed;
+            }
+            total
+        });
+    });
+    group.finish();
+    report(GROUP, "convert", scale, &samples);
+}
+
 async fn cold_first_sync(vault: &ColdVault, msg: LoroSyncMessage) {
     let outcome = apply_remote(&vault.pool, &vault.registry, DEVICE_B, msg)
         .await
@@ -394,6 +457,7 @@ fn bench_case(c: &mut Criterion, rt: &Runtime, n: usize, rounds: usize) {
             HANDSHAKE_TIMEOUT.as_secs()
         );
     }
+    bench_convert(c, rt, &scale, &snapshot);
 }
 
 fn bench_loro_snapshot(c: &mut Criterion) {

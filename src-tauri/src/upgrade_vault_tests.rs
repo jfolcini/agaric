@@ -603,3 +603,101 @@ fn two_upgraded_devices_keep_the_work_the_last_release_had_not_saved() {
         }
     });
 }
+
+/// The vault's spaces become one document (#7901), and each block of it is
+/// what its row in `blocks` says. The rows were written by the release, so
+/// they are no output of the code under test.
+#[tokio::test]
+async fn the_released_vault_becomes_one_document_7901() {
+    use agaric_engine::loro::doc_key::DocKey;
+    use agaric_engine::loro::engine::LoroEngine;
+
+    #[derive(sqlx::FromRow, Debug, PartialEq)]
+    struct Row {
+        id: String,
+        block_type: String,
+        content: String,
+        parent_id: Option<String>,
+        deleted: bool,
+    }
+
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    let device_id = unpack_released_vault(dir.path());
+    let pools = crate::db::init_pools(&dir.path().join("notes.db"))
+        .await
+        .expect("head opens and migrates the vault");
+    let registry = agaric_engine::loro::registry::LoroEngineRegistry::new();
+
+    let converted = agaric_engine::loro::snapshot::convert::convert_saved_docs(
+        &pools.write,
+        &registry,
+        &device_id,
+    )
+    .await
+    .expect("the vault converts");
+
+    assert!(converted);
+    let saved: Vec<u8> =
+        sqlx::query_scalar("SELECT snapshot FROM loro_doc_state WHERE space_id = ?")
+            .bind(DocKey::vault().as_str())
+            .fetch_one(&pools.read)
+            .await
+            .expect("the document of the vault");
+    let mut engine = LoroEngine::new();
+    engine.import(&saved).expect("it opens");
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT id, block_type, COALESCE(content, '') AS content, parent_id, \
+         deleted_at IS NOT NULL AS deleted FROM blocks ORDER BY id",
+    )
+    .fetch_all(&pools.read)
+    .await
+    .unwrap();
+    assert!(!rows.is_empty(), "the vault has blocks");
+    let mut held: Vec<Row> = engine
+        .live_blocks_preorder()
+        .iter()
+        .map(|id| {
+            let block = engine.read_block(id.as_str()).unwrap().unwrap();
+            Row {
+                deleted: engine.read_deleted_at(id.as_str()).unwrap().is_some(),
+                id: block.block_id,
+                block_type: block.block_type,
+                content: block.content,
+                parent_id: block.parent_id,
+            }
+        })
+        .collect();
+    held.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut without_node = rows;
+    without_node.retain(|row| !held.contains(row));
+    assert_eq!(without_node, [], "a row the document does not hold");
+}
+
+/// The rows are rebuilt before the conversion runs, so from the documents of
+/// the spaces.
+#[tokio::test]
+async fn a_released_vault_that_lost_its_blocks_opens_with_them_7901() {
+    let dir = tempfile::tempdir().expect("throwaway app-data dir");
+    unpack_released_vault(dir.path());
+    let path = dir.path().join("notes.db");
+    let ids = "SELECT id FROM blocks ORDER BY id";
+    let pools = crate::db::init_pools(&path).await.expect("it opens");
+    let before: Vec<String> = sqlx::query_scalar(ids)
+        .fetch_all(&pools.read)
+        .await
+        .unwrap();
+    assert!(!before.is_empty(), "the vault has blocks");
+    sqlx::query("DROP TABLE blocks")
+        .execute(&pools.write)
+        .await
+        .unwrap();
+    drop(pools);
+
+    let pools = crate::db::init_pools(&path).await.expect("it opens again");
+
+    let after: Vec<String> = sqlx::query_scalar(ids)
+        .fetch_all(&pools.read)
+        .await
+        .unwrap();
+    assert_eq!(after, before);
+}

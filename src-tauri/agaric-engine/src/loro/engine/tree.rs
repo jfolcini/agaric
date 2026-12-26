@@ -447,19 +447,37 @@ impl LoroEngine {
     /// `import` (remote ops may have created nodes the incremental index
     /// never saw). O(N_live); cold path.
     ///
-    /// Should two nodes carry one block id, the index takes the one with the
-    /// smallest `TreeID`, so every device that holds the same doc reads the
-    /// same node.
-    pub(super) fn rebuild_index(&mut self) {
+    /// Returns the twins: each live node that carries the block id of another.
+    /// Only a converted vault has any ([`Self::merge_twins`]). The index takes
+    /// the node put in its space last (#7586), then the smallest `TreeID`, so
+    /// every device that holds the same doc reads the same node.
+    pub(super) fn rebuild_index(&mut self) -> Vec<(TreeID, String)> {
+        self.find_converted_spaces();
+        let mut twins = Vec::new();
         let mut index: HashMap<String, TreeID> = HashMap::new();
         for (node, bid) in self.live_nodes_with_block_id() {
-            index
-                .entry(bid)
-                .and_modify(|indexed| *indexed = node.min(*indexed))
-                .or_insert(node);
+            match index.get_mut(&bid) {
+                None => {
+                    index.insert(bid, node);
+                }
+                Some(indexed) => {
+                    let rank = |node: TreeID| {
+                        let placed = self.own_placement(node).map(|placed| placed.at);
+                        (std::cmp::Reverse(placed), node)
+                    };
+                    let (kept, twin) = if rank(node) < rank(*indexed) {
+                        (node, *indexed)
+                    } else {
+                        (*indexed, node)
+                    };
+                    *indexed = kept;
+                    twins.push((twin, bid));
+                }
+            }
         }
         self.index = index;
         self.reconcile_pending_parent();
+        twins
     }
 
     /// Drop stale [`Self::pending_parent`] intents after the index was

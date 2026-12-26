@@ -82,6 +82,8 @@ impl LoroEngine {
             // intent; `rebuild_index` below reconciles it against the forked
             // tree, so start empty rather than cloning stale intent.
             pending_parent: HashMap::new(),
+            one_space: self.one_space,
+            converted_spaces: HashMap::new(),
         };
         // Rebuild the `block_id → TreeID` index from the forked tree — the fork
         // copied the document but not `self`'s incrementally-maintained index.

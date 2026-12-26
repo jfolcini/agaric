@@ -49,6 +49,9 @@
 //! must NEVER abort the process: a pass that fails logs `tracing::warn!`,
 //! writes nothing, and leaves its documents dirty for the next one.
 
+/// The first start with one document for the whole vault.
+pub mod convert;
+
 use sqlx::SqlitePool;
 
 use crate::loro::doc_key::DocKey;
@@ -136,10 +139,12 @@ pub async fn load_snapshot(
 /// This is the single SELECT used by the boot rehydration pass.
 pub async fn load_all_space_snapshots(
     pool: &SqlitePool,
+    docs: SavedDocs,
 ) -> Result<Vec<(DocKey, Vec<u8>)>, AppError> {
     let rows: Vec<(String, Vec<u8>)> =
-        sqlx::query_as("SELECT space_id, snapshot FROM loro_doc_state WHERE space_id = ?")
+        sqlx::query_as("SELECT space_id, snapshot FROM loro_doc_state WHERE (space_id = ?) = ?")
             .bind(DocKey::vault().as_str())
+            .bind(docs == SavedDocs::Vault)
             .fetch_all(pool)
             .await?;
     Ok(rows
@@ -175,25 +180,7 @@ pub async fn rehydrate_registry(
     device_id: &str,
 ) -> Result<usize, AppError> {
     let started = std::time::Instant::now();
-    let from_saved_rows = if crate::loro::delta::boots_from_saved_rows(pool).await? {
-        import_spaces(pool, registry, device_id, true).await?
-    } else {
-        None
-    };
-    let imported = match from_saved_rows {
-        Some(imported) => imported,
-        None => {
-            // The snapshots are imported before the rows are deleted: one
-            // that will not import stops boot with nothing deleted.
-            let imported = import_spaces(pool, registry, device_id, false)
-                .await?
-                .ok_or_else(|| {
-                    AppError::Snapshot("a saved snapshot leaves changes pending".to_owned())
-                })?;
-            crate::loro::delta::start_replay_boot(pool).await?;
-            imported
-        }
-    };
+    let imported = import_saved(pool, registry, device_id, SavedDocs::Vault).await?;
     tracing::info!(
         imported_spaces = imported.len(),
         elapsed_ms = started.elapsed().as_millis(),
@@ -234,6 +221,45 @@ pub async fn rehydrate_registry(
     Ok(ok)
 }
 
+/// Every document built from its saved rows, or from its snapshot alone for a
+/// replay boot, which it then starts.
+async fn import_saved(
+    pool: &SqlitePool,
+    registry: &LoroEngineRegistry,
+    device_id: &str,
+    docs: SavedDocs,
+) -> Result<Vec<ImportedSpace>, AppError> {
+    let from_saved_rows = if crate::loro::delta::boots_from_saved_rows(pool).await? {
+        import_spaces(pool, registry, device_id, docs, true).await?
+    } else {
+        None
+    };
+    match from_saved_rows {
+        Some(imported) => Ok(imported),
+        None => {
+            // The snapshots are imported before the rows are deleted: one
+            // that will not import stops boot with nothing deleted.
+            let imported = import_spaces(pool, registry, device_id, docs, false)
+                .await?
+                .ok_or_else(|| {
+                    AppError::Snapshot("a saved snapshot leaves changes pending".to_owned())
+                })?;
+            crate::loro::delta::start_replay_boot(pool).await?;
+            Ok(imported)
+        }
+    }
+}
+
+impl SavedDocs {
+    fn engine(self, device_id: &str, epoch: u64) -> Result<LoroEngine, AppError> {
+        let engine = LoroEngine::with_peer_id_epoch(device_id, epoch)?;
+        Ok(match self {
+            Self::Vault => engine,
+            Self::Spaces => engine.of_one_space(),
+        })
+    }
+}
+
 /// One document's engine, imported and not yet indexed or installed.
 struct ImportedSpace {
     doc_key: DocKey,
@@ -254,11 +280,21 @@ pub struct SavedRows {
     pub deltas: Vec<Vec<u8>>,
 }
 
-/// Every document's snapshot, and with `with_deltas` its `loro_doc_delta` rows:
+/// Which documents a database keeps rows of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SavedDocs {
+    /// The one document of the vault.
+    Vault,
+    /// The document each space had before format 11 ([`convert`]).
+    Spaces,
+}
+
+/// Every snapshot of `docs`, and with `with_deltas` its `loro_doc_delta` rows:
 /// what [`LoroEngine::import_saved_rows`] builds the engine from, at
 /// boot and when a lost `blocks` table is rebuilt.
 pub async fn load_saved_rows(
     pool: &SqlitePool,
+    docs: SavedDocs,
     with_deltas: bool,
 ) -> Result<Vec<SavedRows>, AppError> {
     let mut deltas = if with_deltas {
@@ -266,7 +302,8 @@ pub async fn load_saved_rows(
     } else {
         std::collections::HashMap::new()
     };
-    let mut saved: Vec<SavedRows> = load_all_space_snapshots(pool)
+    deltas.retain(|doc_key, _| (*doc_key == DocKey::vault()) == (docs == SavedDocs::Vault));
+    let mut saved: Vec<SavedRows> = load_all_space_snapshots(pool, docs)
         .await?
         .into_iter()
         .map(|(doc_key, snapshot)| SavedRows {
@@ -291,9 +328,10 @@ async fn import_spaces(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
+    docs: SavedDocs,
     with_deltas: bool,
 ) -> Result<Option<Vec<ImportedSpace>>, AppError> {
-    let saved = load_saved_rows(pool, with_deltas).await?;
+    let saved = load_saved_rows(pool, docs, with_deltas).await?;
     let mut imported = Vec::with_capacity(saved.len());
     for SavedRows {
         doc_key,
@@ -304,7 +342,7 @@ async fn import_spaces(
         // Derive the engine's PeerID from the registry's current
         // peer-id epoch (installed at boot from `app_settings`) so rehydrated
         // engines and lazily-created ones agree on the device's peer id.
-        let mut engine = LoroEngine::with_peer_id_epoch(device_id, registry.peer_epoch())?;
+        let mut engine = docs.engine(device_id, registry.peer_epoch())?;
         let rows = match engine.import_saved_rows(snapshot.as_deref(), &deltas) {
             Ok(rows) => rows,
             Err(e) => return Err(unreadable_snapshot(&engine, &e)),
@@ -316,7 +354,7 @@ async fn import_spaces(
                 pool,
                 registry,
                 device_id,
-                &doc_key,
+                (docs, &doc_key),
                 snapshot.as_deref(),
                 &deltas,
                 &engine,
@@ -361,7 +399,7 @@ async fn import_with_inbound_blobs(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     device_id: &str,
-    doc_key: &DocKey,
+    (docs, doc_key): (SavedDocs, &DocKey),
     snapshot: Option<&[u8]>,
     deltas: &[Vec<u8>],
     pending: &LoroEngine,
@@ -378,7 +416,7 @@ async fn import_with_inbound_blobs(
         .map(|i| held.swap_remove(i))
         .collect();
     let rows: Vec<Vec<u8>> = deltas.iter().chain(&inbound).cloned().collect();
-    let mut engine = LoroEngine::with_peer_id_epoch(device_id, registry.peer_epoch())?;
+    let mut engine = docs.engine(device_id, registry.peer_epoch())?;
     let complete = engine
         .import_saved_rows(snapshot, &rows)
         .is_ok_and(|rows| rows.complete);
@@ -2568,7 +2606,7 @@ mod tests {
     #[tokio::test]
     async fn a_delta_row_written_by_loro_1_13_6_rehydrates() {
         let (pool, _dir) = fresh_pool().await;
-        let space = DocKey::from_stored(DOC);
+        let space = DocKey::from_stored(crate::spaces::SPACE_WORK_ULID);
         let row = include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/loro_1_13_6_delta_row.bin"
@@ -2583,6 +2621,11 @@ mod tests {
             .expect("set the marker");
 
         let booted = LoroEngineRegistry::new();
+        assert!(
+            convert::convert_saved_docs(&pool, &booted, "device-1")
+                .await
+                .expect("convert")
+        );
         let rehydrated = rehydrate_registry(&pool, &booted, "device-1")
             .await
             .expect("rehydrate");
@@ -2591,7 +2634,7 @@ mod tests {
         let id = |n: usize| format!("01HZ{n:0>22}");
         let (page, first, second) = (id(1), id(2), id(3));
         let read = booted
-            .with_engine(&space, "device-1", |engine| {
+            .with_engine(&DocKey::vault(), "device-1", |engine| {
                 let block = |id: &str| {
                     let block = engine.read_block(id).unwrap().expect("the block");
                     (block.block_type, block.content, block.parent_id)

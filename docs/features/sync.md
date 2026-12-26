@@ -70,6 +70,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   Both devices say which one to update, in the Sync & devices card, on the Sync button, and in a toast when you press Sync: *Pixel 8 runs an older version of Agaric.
   Update Agaric on Pixel 8, then sync again.*
   On Android the toast links the releases page when the phone is the one to update.
+  Update your devices in any order. What a device had not sent arrives once both run the same version.
 - **Per-peer progress** in the device's row during a sync this device started: messages sent and received, then attachment files and bytes with a progress bar.
 - **Undo survives a sync**: `Ctrl+Z` still takes back your own last change.
   What another device wrote in the same text meanwhile stays, unless you both changed the same words.

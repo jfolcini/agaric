@@ -3208,10 +3208,10 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
         assert_eq!(snap_y.content, "from-B", "{label}: Y content");
         // Positions are DENSE 1-based ranks. X (created at slot 0 on A)
         // and Y (slot 1 on B) are concurrent disjoint root creates; the CRDT
-        // merge converges to a deterministic sibling order with Y before X on
-        // both peers, so Y is rank 1 and X is rank 2.
-        assert_eq!(snap_y.position, 1, "{label}: Y position");
-        assert_eq!(snap_x.position, 2, "{label}: X position");
+        // merge converges to a deterministic sibling order with X before Y on
+        // both peers, so X is rank 1 and Y is rank 2.
+        assert_eq!(snap_x.position, 1, "{label}: X position");
+        assert_eq!(snap_y.position, 2, "{label}: Y position");
 
         // SQL projection on each side mirrors the engine state.
         let row_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id IN (?, ?)")
