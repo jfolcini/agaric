@@ -275,7 +275,7 @@ test.describe('A line break inside a block (#5160 D2) @editor @mobile @pages', (
 
     await expect(header).toHaveAttribute('aria-expanded', 'false')
     await expect.poll(() => blockContent(page, splitId)).toBe('')
-    expect(await getInvokeCalls(page, 'set_property')).toHaveLength(1)
+    await expect.poll(() => getInvokeCalls(page, 'set_property')).toHaveLength(1)
     await reopenPage(page, 'Getting Started')
     const row = page.locator(`[data-testid="sortable-block"][data-block-id="${splitId}"]`)
     await expect(row.getByTestId('property-chip').filter({ hasText: 'done' })).toBeVisible()

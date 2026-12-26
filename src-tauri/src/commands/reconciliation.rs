@@ -208,7 +208,6 @@ pub async fn settled_reconciliation_report(
 /// the live vault disagrees. Reads through the reader pool and engine exports;
 /// the only writes are the queued work it waits for.
 #[tauri::command]
-#[specta::specta]
 pub async fn compute_reconciliation_report(
     pool: State<'_, ReadPool>,
     materializer: State<'_, Materializer>,
@@ -267,7 +266,6 @@ pub async fn rebuild_derived_state_inner(
 /// Tauri command: rebuild every derived cache, then return a fresh
 /// integrity report.
 #[tauri::command]
-#[specta::specta]
 pub async fn rebuild_derived_state(
     ctx: State<'_, WriteCtx>,
     read_pool: State<'_, ReadPool>,

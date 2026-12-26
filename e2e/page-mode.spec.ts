@@ -817,10 +817,12 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
 
     // Enter picks the first item once the query's results are in: the real backend answers the
     // `((` search from its FTS index, which a block only just made can still be missing from.
+    // The rows can be an earlier key's, and what is typed before the answer drops the pick.
     const pick = async (typed: string, first: string) => {
       await page.keyboard.type(typed)
       await expect(activeSuggestionList(page).getByRole('option').first()).toContainText(first)
       await page.keyboard.press('Enter')
+      await expect(activeSuggestionPopup(page)).toBeHidden()
     }
     await pick(' [[Picked pa', 'Picked page')
     await pick(' #work', 'work')
@@ -924,6 +926,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect.poll(async () => (await shown(page))[1]?.text).toBe('two typed')
     // The block's first page-mode edit writes over what page mode opened on.
     await expect.poll(() => cursor(page)).toEqual({ index: 1, offset: 'two typed'.length })
+    await expect(page.locator(EDITOR)).toBeFocused()
     await page.keyboard.type(' x')
     await expect.poll(async () => (await backend(page, pageId))[1]?.text).toBe('two typed x')
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.

@@ -229,6 +229,19 @@ describe('pageFilterSummary', () => {
       { type: 'LastEdited', spec: { type: 'OlderThan', days: 30 } },
       'Edited long ago',
     ],
+    [
+      'HasProperty Between',
+      {
+        type: 'HasProperty',
+        key: 'start',
+        predicate: {
+          type: 'Between',
+          from: { type: 'Date', value: '2026-01-01' },
+          to: { type: 'Date', value: '2026-01-31' },
+        },
+      },
+      'start = 2026-01-01..2026-01-31',
+    ],
     // Advanced facet summaries.
     [
       'State values',

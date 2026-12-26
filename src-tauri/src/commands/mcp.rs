@@ -297,7 +297,6 @@ async fn await_accept_loop_exit(lifecycle: &McpLifecycle) {
 
 /// Tauri command: return the current MCP status for the Settings tab.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_mcp_status<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     lifecycle: tauri::State<'_, Arc<McpLifecycle>>,
@@ -360,7 +359,6 @@ pub async fn get_mcp_status<R: tauri::Runtime>(
 /// `get_mcp_status` polling loop is the right place to read the
 /// post-disconnect count, not this command.
 #[tauri::command]
-#[specta::specta]
 pub async fn mcp_disconnect_all(
     lifecycle: tauri::State<'_, Arc<McpLifecycle>>,
 ) -> Result<(), AppError> {
@@ -377,7 +375,6 @@ pub async fn mcp_disconnect_all(
 /// the calls happened) and diagnostics can inspect recent history
 /// without having been subscribed to the `mcp:activity` event stream.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_mcp_recent_activity(
     ring: tauri::State<'_, McpActivityRing>,
 ) -> Result<Vec<ActivityEntry>, AppError> {
@@ -393,7 +390,6 @@ pub async fn get_mcp_recent_activity(
 /// bound" stall. The lock is held for the full command body so a
 /// concurrent disable cannot race ahead of the spawn.
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn mcp_set_enabled<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

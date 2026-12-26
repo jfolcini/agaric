@@ -73,6 +73,12 @@ const NON_NOTE_WRITES: ReadonlySet<string> = new Set<string>([
 ])
 
 let scheduled = false
+const defaultsGiven: string[] = []
+
+/** The blocks the running command gave their tags' defaults (`ChangeFeed::record_defaults`). */
+export function recordDefaultsGiven(blockIds: readonly string[]): void {
+  defaultsGiven.push(...blockIds)
+}
 
 /** After `command` has answered: schedule the feed's event if it can have written a note. */
 export function afterCommand(command: string): void {
@@ -86,6 +92,7 @@ export function afterCommand(command: string): void {
       local_ops_appended: true,
       domains: null,
       local_command: true,
+      ...(defaultsGiven.length > 0 && { defaults_given: defaultsGiven.splice(0) }),
     } satisfies BlocksChangedEvent)
   }, 0)
 }

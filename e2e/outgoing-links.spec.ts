@@ -70,6 +70,8 @@ async function pickLink(page: Page, opener: '[[' | '((', query: string): Promise
     activeSuggestionList(page).locator('[data-testid="suggestion-item"]').first(),
   ).toBeVisible()
   await page.keyboard.press('Enter')
+  // Picked: the picker waits for the results of the last letter typed, and has the keys till then.
+  await expect(activeSuggestionList(page)).toHaveCount(0)
 }
 
 async function expand(page: Page): Promise<void> {

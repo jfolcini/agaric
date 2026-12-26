@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\" FROM blocks\n           WHERE id IN (SELECT value FROM json_each(?1))\n             AND (parent_id IS NULL OR parent_id NOT IN (SELECT value FROM json_each(?1)))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7eacda4d452858f04f2ea0b3c2f6197e7b6c9fc970d5a21bda6074c184652452"
+}

@@ -11,6 +11,7 @@ newest release's.
 | `<version>/attachments/` | The attachment's bytes, where the release stored them. |
 | `<version>/device-id` | The device the vault's ops belong to. |
 | `<version>/export-projects.txt` | The release's own Markdown export of the "Projects" page. |
+| `<version>/late/` | The same vault on two paired devices, `notes.db.gz` and `peer.db.gz`, each killed with work it had not saved or synced. |
 | `<version>/counts.txt` | The release's own counts at exit: blocks, ops left in the log. |
 
 ## How a vault is produced
@@ -48,6 +49,11 @@ nested block's edit, the attachment and the Work page are written after it.
 
 A paired device in `peer_refs`, with a name and an address.
 
+`late/` starts from that vault: a second device takes all of it by a sync, then
+both work apart and are killed before anything is saved or synced. Both edit
+one block and add one; the first adds a property, a file and a page to the
+Trash, and has text still in the editor; the second sets a due date.
+
 ## What is not written by a command
 
 - The ops' age. No command writes an old op, so the generator moves
@@ -56,5 +62,9 @@ A paired device in `peer_refs`, with a name and an address.
   calls the function the pairing handshake pins a peer with
   (`peer_refs::bind_endpoint_id`), then the device list's two commands.
 
-The vault is written through the release's command layer, not its UI, and
-holds no state from a sync session.
+- The unsaved text in `late/`. Its autosave row is inserted, because the
+  function's signature differs between releases.
+
+The vault is written through the release's command layer, not its UI. The two
+devices in `late/` sync through the release's session code in one process, not
+over a network.

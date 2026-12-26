@@ -67,6 +67,30 @@ describe('QueryResult in the search syntax', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('puts a negated AND in parentheses', async () => {
+    render(<QueryResult expression="tag:#work NOT (state:TODO priority:1)" />)
+    await waitFor(() =>
+      expect(header()).toHaveTextContent(/tag:#work\s*NOT\s*\(state:TODO\s*priority:1\)/),
+    )
+  })
+
+  it('keys each branch and each NOT by a filter of its own', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const or = 'state:TODO OR NOT priority:1 OR NOT priority:2 OR (tag:#work priority:3)'
+    render(<QueryResult expression={`${or} OR (tag:#work state:DONE)`} />)
+    render(<QueryResult expression="tag:#work NOT (state:TODO OR priority:2) NOT priority:1" />)
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId('query-result').map((block) => block.textContent)).toEqual([
+        expect.stringContaining('NOTpriority:2OR'),
+        expect.stringContaining('NOTpriority:1'),
+      ]),
+    )
+    const repeated = error.mock.calls.filter(([message]) => String(message).includes('same key'))
+    error.mockRestore()
+    expect(repeated).toEqual([])
+  })
+
   it('shows a tag chip as its tag name', async () => {
     useResolveStore.getState().batchSet([{ id: SEED_IDS.TAG_WORK, title: 'work', deleted: false }])
     render(<QueryResult expression={`#[${SEED_IDS.TAG_WORK}]`} />)

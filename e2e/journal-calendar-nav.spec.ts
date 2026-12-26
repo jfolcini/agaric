@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, navigateToView, test, waitForBoot } from './helpers'
+import { expect, ipc, navigateToView, setMockLatency, test, waitForBoot } from './helpers'
 
 /**
  * The journal's ways to another date: the date picker's standalone icon in
@@ -83,6 +83,8 @@ test.describe('journal date navigation @journal', () => {
     await navigateToView(page, 'Pages')
     await navigateToView(page, 'Journal')
     await page.getByRole('tab', { name: 'Weekly view' }).click()
+    // The day's tasks, above its references, are read after the jump.
+    await setMockLatency(page, 200)
     await page
       .locator('section[id="journal-2026-10-14"]')
       .getByRole('button', { name: '1 reference, click to view' })

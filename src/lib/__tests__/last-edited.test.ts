@@ -93,8 +93,10 @@ describe('parseEditedValue', () => {
   })
 
   it('stays inside the years the engine reads', () => {
-    expect(parseEditedValue('0000-01-01')).toEqual({ type: 'Range', start: FIRST, end: FIRST })
-    expect(parseEditedValue('>9999-12-31')).toEqual({ type: 'Range', start: LAST, end: LAST })
+    inNewYork(() => {
+      expect(parseEditedValue('0000-01-01')).toEqual({ type: 'Range', start: FIRST, end: FIRST })
+      expect(parseEditedValue('>9999-12-31')).toEqual({ type: 'Range', start: LAST, end: LAST })
+    })
   })
 
   it.each([

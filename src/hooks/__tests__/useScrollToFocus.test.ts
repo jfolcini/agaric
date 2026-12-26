@@ -18,6 +18,7 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LOADING_FRAMES } from '@/hooks/useScrollRestore'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
 
 let scrollSpy: ReturnType<typeof vi.spyOn>
@@ -197,5 +198,107 @@ describe('useScrollToFocus', () => {
     expect(onComplete).not.toHaveBeenCalled()
 
     cancelSpy.mockRestore()
+  })
+
+  it('scrolls again when content that loads later moves the target, until the user acts', async () => {
+    const el = seedElementById('late')
+    let top = 100
+    vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 10, 10))
+    renderHook(() => useScrollToFocus('late', { block: 'start' }))
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+
+    top = 400
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(2)
+
+    window.dispatchEvent(new Event('wheel'))
+    top = 700
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('scrolls with no options at all', async () => {
+    seedElementById('plain')
+    renderHook(() => useScrollToFocus('plain'))
+    await flushRaf()
+    expect(scrollSpy.mock.calls[0]?.[0]).toStrictEqual({})
+  })
+
+  it('scrolls once to a target that is drawn later', async () => {
+    renderHook(() => useScrollToFocus('drawn-later'))
+    await flushRaf()
+    seedElementById('drawn-later')
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not take its own scroll for content that moved the target', async () => {
+    const viewport = seedElementByAttr('data-slot', 'scroll-area-viewport')
+    const el = document.createElement('div')
+    el.id = 'in-viewport'
+    viewport.append(el)
+    vi.spyOn(el, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 400 - viewport.scrollTop, 10, 10),
+    )
+    scrollSpy.mockImplementation(() => {
+      viewport.scrollTop = 300
+    })
+    renderHook(() => useScrollToFocus('in-viewport'))
+    await flushRaf()
+    await flushRaf()
+    await flushRaf()
+    expect(viewport.scrollTop).toBe(300)
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops following on unmount', async () => {
+    const el = seedElementById('left')
+    let top = 100
+    vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 10, 10))
+    const { unmount } = renderHook(() => useScrollToFocus('left'))
+    await flushRaf()
+    unmount()
+    top = 400
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('follows for LOADING_FRAMES, then leaves the page alone', () => {
+    vi.useFakeTimers()
+    try {
+      const el = seedElementById('slow')
+      let top = 100
+      vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 10, 10))
+      const listen = vi.spyOn(window, 'addEventListener')
+      const cancel = vi.spyOn(window, 'cancelAnimationFrame')
+      renderHook(() => useScrollToFocus('slow'))
+      for (let frame = 1; frame < LOADING_FRAMES; frame++) vi.advanceTimersToNextFrame()
+      expect(listen).toHaveBeenCalledWith('wheel', expect.any(Function), {
+        capture: true,
+        passive: true,
+      })
+      top = 400
+      vi.advanceTimersToNextFrame()
+      expect(scrollSpy).toHaveBeenCalledTimes(2)
+
+      top = 700
+      vi.advanceTimersToNextFrame()
+      vi.advanceTimersToNextFrame()
+      expect(scrollSpy).toHaveBeenCalledTimes(2)
+
+      // It listens no longer.
+      cancel.mockClear()
+      window.dispatchEvent(new Event('wheel'))
+      expect(cancel).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
   })
 })

@@ -108,8 +108,7 @@ pub async fn recover_at_boot(
     // from its saved rows, which hold every op in the log, so no op is applied
     // and the cursor needs no heal. Without it, the engines are the snapshots
     // alone and steps 1 and 1.5 replay the op log past them.
-    let mut saved_rows_hold_every_op =
-        agaric_engine::loro::delta::boots_from_saved_rows(pool).await?;
+    let saved_rows_hold_every_op = agaric_engine::loro::delta::boots_from_saved_rows(pool).await?;
     let replay_report = if saved_rows_hold_every_op {
         fan_out_ops_past_the_cursor(pool, materializer).await
     } else {
@@ -145,16 +144,7 @@ pub async fn recover_at_boot(
     // -----------------------------------------------------------------
     // Step 2: Walk block_drafts and recover unflushed drafts
     // -----------------------------------------------------------------
-    // A draft's op commits before its engine apply, so while one is written
-    // back the saved rows do not hold every op: a kill in between must boot
-    // through the replay.
-    let drafts = get_all_drafts(pool).await?;
-    if saved_rows_hold_every_op && !drafts.is_empty() {
-        agaric_engine::loro::delta::set_boots_from_saved_rows(pool, false).await?;
-        saved_rows_hold_every_op = false;
-    }
-    let drafts = recover_drafts(pool, device_id, materializer, drafts).await?;
-    every_op_applied &= drafts.applied;
+    let drafts = recover_drafts(pool, device_id, materializer).await?;
 
     // -----------------------------------------------------------------
     // Step 3: backfill blake3 content_hash for attachment
@@ -170,15 +160,15 @@ pub async fn recover_at_boot(
     // -----------------------------------------------------------------
     run_attachment_backfills(pool, materializer).await;
 
-    // An op the replay or a draft write-back left out has no other record,
-    // so this session's snapshot passes must not record coverage past it. A
-    // parked op has its retry-queue row.
+    // An op the replay left out has no other record, so this session's snapshot
+    // passes must not record coverage past it. A parked op has its retry-queue
+    // row.
     if !every_op_applied {
         registry.boot_left_ops_out();
     }
     // From here on boot may build the engines from their saved rows,
-    // unless an op is in the log and in no engine: the replay or a draft
-    // write-back did not finish, or an op that exhausted its retries is parked.
+    // unless an op is in the log and in no engine: the replay did not finish, or
+    // an op that exhausted its retries is parked.
     every_op_applied = every_op_applied
         && !agaric_engine::materializer::retry_queue::has_parked_apply_ops(pool).await?;
     if every_op_applied != saved_rows_hold_every_op {
@@ -376,13 +366,12 @@ async fn recover_drafts(
     pool: &SqlitePool,
     device_id: &str,
     materializer: &Materializer,
-    drafts: Vec<agaric_engine::draft::Draft>,
 ) -> Result<DraftRecoveryOutcome, AppError> {
     let mut drafts_recovered: Vec<String> = Vec::new();
     let mut drafts_already_flushed: u64 = 0;
     let mut draft_errors: Vec<String> = Vec::new();
-    let mut applied = true;
 
+    let drafts = get_all_drafts(pool).await?;
     let existing_block_ids = live_draft_block_ids(pool, &drafts).await?;
 
     for draft in &drafts {
@@ -399,9 +388,6 @@ async fn recover_drafts(
                     true
                 }
                 Err(e) => {
-                    // The one failure that comes after the draft's op has
-                    // committed: its engine apply could not be enqueued.
-                    applied &= !matches!(e, AppError::Channel(_));
                     log_draft_error(&mut draft_errors, draft.block_id.as_str(), &e, "recovering");
                     false
                 }
@@ -419,26 +405,10 @@ async fn recover_drafts(
         }
     }
 
-    // Drain the foreground queue so the synthetic ApplyOps enqueued by
-    // `recover_single_draft` are fully applied (engine + cursor) before the
-    // caller proceeds — `refresh_caches_for_recovered_drafts` and the first
-    // user ops must observe a settled state. Non-fatal, same "log +
-    // continue" philosophy as the replay step.
-    if !drafts_recovered.is_empty()
-        && let Err(e) = materializer.flush_foreground().await
-    {
-        applied = false;
-        tracing::warn!(
-            error = %e,
-            "recovery: failed to drain foreground queue after draft recovery — continuing"
-        );
-    }
-
     Ok(DraftRecoveryOutcome {
         recovered: drafts_recovered,
         already_flushed: drafts_already_flushed,
         errors: draft_errors,
-        applied,
     })
 }
 
@@ -447,9 +417,6 @@ struct DraftRecoveryOutcome {
     recovered: Vec<String>,
     already_flushed: u64,
     errors: Vec<String>,
-    /// Every draft's op that committed has had its engine apply: each was
-    /// enqueued, and the foreground queue drained.
-    applied: bool,
 }
 
 /// The draft block_ids that still exist and are not soft-deleted.

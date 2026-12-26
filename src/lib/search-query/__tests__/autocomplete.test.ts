@@ -405,6 +405,18 @@ describe('applyAutocompleteReplacement', () => {
     expect(nextValue).toBe('path:"Meeting Notes/*" ')
   })
 
+  it('quotes a property value that reads as a range, and no tag named like one', () => {
+    const picked = (input: string) =>
+      applyAutocompleteReplacement(
+        input,
+        input.length,
+        detectAutocompleteAnchor(input, input.length),
+        '1..5',
+      ).nextValue
+    expect(picked('prop:a=1')).toBe('prop:a="1..5" ')
+    expect(picked('tag:#1')).toBe('tag:#1..5 ')
+  })
+
   it.each([
     ['at the end of the value', '(tag:#a OR tag:#ur|)', '(tag:#a OR tag:#urgent )'],
     ['inside the value', '(tag:#a OR tag:#u|rg)', '(tag:#a OR tag:#urgent )'],

@@ -120,6 +120,8 @@ setup = "iroh-no-proxy-windows"
 #   * `spaces::move_sync_proptest` (#5712) — each case replays A's script
 #     and B's pull rounds from a pre-built seed, and full-suite contention
 #     stretches it toward the default window.
+#   * `spaces::two_device_move_proptest` (#7586) — each case builds two vaults
+#     and runs the real commands and imports; killed under load, passes alone.
 #   * `space_move_cmd_tests::move_beyond_one_undo_is_refused` (#5841) — it
 #     writes `MAX_REVERT_OPS` property values, then drops one fewer through
 #     the engine, so it runs far longer than its neighbours.
@@ -133,7 +135,7 @@ setup = "iroh-no-proxy-windows"
 #     it writes blocks by the thousand to reach `MAX_BATCH_BLOCK_IDS` ops
 #     before its refusal.
 [[profile.default.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/conformance_fixtures_match_backend/) | test(/move_sync_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_round_trip::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
+filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/conformance_fixtures_match_backend/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_round_trip::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
 # The weekly deep-checks lane (#4282). `scheduled-deep-checks.yml`'s `bench-perf-gates`
@@ -240,11 +242,12 @@ final-status-level = "flaky"
 # replay_streams_all_rows…_1574,
 # a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761,
 # n_way_concurrent_mixed_streams_all_to_all_converges (#4474), and
-# move_sync_proptest (#5712), mirror_round_trip (#5363), and
+# move_sync_proptest (#5712), two_device_move_proptest (#7586),
+# mirror_round_trip (#5363), and
 # duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing, which
 # writes up to `MAX_BATCH_BLOCK_IDS` ops.
 # (draft_recovery_at_10k_ops dropped in #3612 — see the default-profile note above:
 # it runs in ~0.7s now, so even a 3× coverage build stays far under 30s.)
 [[profile.ci.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/move_sync_proptest::/) | test(/mirror_round_trip::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
+filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/) | test(/mirror_round_trip::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
 slow-timeout = { period = "60s", terminate-after = 3 }

@@ -1022,7 +1022,6 @@ pub async fn list_page_attachments_inner(
 /// Tauri command: add an attachment from raw bytes. Delegates to
 /// [`add_attachment_with_bytes_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn add_attachment_with_bytes<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -1062,7 +1061,7 @@ pub async fn add_attachment_with_bytes<R: tauri::Runtime>(
 /// scroll-into-view.
 ///
 /// `tauri::ipc::Response` does NOT implement [`specta::Type`], so this command
-/// is deliberately not a `#[specta::specta]` command and is absent from
+/// is deliberately not a tauri-specta command and is absent from
 /// `agaric_commands!` / the generated `bindings.ts`. It is registered on the
 /// Tauri invoke handler directly (see `run()` in `lib.rs`) and called from the
 /// hand-written `readAttachment` helper in `src/lib/ipc-helpers.ts` (the
@@ -1090,7 +1089,6 @@ pub async fn read_attachment<R: tauri::Runtime>(
 /// builder (#1490) to resolve an inline-image `attachment:<id>` ref to a
 /// portable `assets/<filename>` path.
 #[tauri::command]
-#[specta::specta]
 pub async fn read_attachment_meta(
     pool: State<'_, ReadPool>,
     attachment_id: AttachmentId,
@@ -1102,7 +1100,6 @@ pub async fn read_attachment_meta(
 
 /// Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_attachment<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -1126,7 +1123,6 @@ pub async fn delete_attachment<R: tauri::Runtime>(
 
 /// Tauri command: rename an attachment. Delegates to [`rename_attachment_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn rename_attachment(
     ctx: State<'_, WriteCtx>,
     attachment_id: AttachmentId,
@@ -1145,7 +1141,6 @@ pub async fn rename_attachment(
 
 /// Tauri command: list attachments for a block. Delegates to [`list_attachments_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_attachments(
     pool: State<'_, ReadPool>,
     block_id: BlockId,
@@ -1157,7 +1152,6 @@ pub async fn list_attachments(
 
 /// Tauri command: batch-fetch full attachment lists. Delegates to [`list_attachments_batch_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_attachments_batch(
     pool: State<'_, ReadPool>,
     block_ids: Vec<BlockId>,

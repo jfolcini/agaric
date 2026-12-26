@@ -4,10 +4,12 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { runSlashCommand } from './domain'
 import {
   activeSuggestionPopup,
+  answerHeld,
   blurEditors,
   chooseForSelection,
   expect,
   focusBlockById,
+  holdAnswer,
   ipc,
   saveBlock,
   selectedCheckboxes,
@@ -555,5 +557,31 @@ test.describe('one Ctrl+Z takes back a kind change with the kind it took off @ed
 
     await expect.poll(() => kindOf(page, alpha)).toEqual(ALPHA)
     expect(await kindOf(page, delta)).toEqual(DELTA)
+  })
+
+  test('block mode: Ctrl+Z in the editor before the save of /code answers brings the bullet back', async ({
+    page,
+  }) => {
+    const {
+      ids: [alpha],
+      reopen,
+    } = await inBlockMode(page, 'Block early editor undo')
+    const editor = await focusBlockById(page, alpha)
+    await page.keyboard.press('End')
+    // The save takes the bullet off last, so it is stored whole and not answered.
+    await holdAnswer(page, 'delete_property')
+    await runSlashCommand(page, 'code', 'CODE — Insert code block')
+    await expect
+      .poll(() => kindOf(page, alpha))
+      .toEqual({ text: '```\nalpha \n```', listStyle: null, todo: null })
+
+    await page.keyboard.press('Control+z')
+    await expect(editor.locator('pre')).toHaveCount(0)
+    await answerHeld(page)
+    await expect.poll(() => kindOf(page, alpha)).toEqual(ALPHA)
+    await saveBlock(page, 'Escape')
+    await reopen()
+
+    await expect.poll(() => kindOf(page, alpha)).toEqual(ALPHA)
   })
 })

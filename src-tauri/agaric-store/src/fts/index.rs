@@ -300,9 +300,18 @@ pub async fn update_fts_for_block_split_with_maps(
     Ok(())
 }
 
-/// Remove a block from the FTS index (for soft-delete/purge).
+/// Remove a deleted or purged block from the FTS index. A live block keeps its
+/// row: boot repeats the index work of ops past the cursor, and a delete among
+/// them can have been undone since, here or on another device.
 pub async fn remove_fts_for_block(pool: &SqlitePool, block_id: &str) -> Result<(), AppError> {
-    delete_fts_row_query(block_id).execute(pool).await?;
+    sqlx::query!(
+        "DELETE FROM fts_blocks \
+         WHERE rowid IN (SELECT id FROM fts_blocks_content WHERE c0 = ?1) \
+           AND NOT EXISTS (SELECT 1 FROM blocks WHERE id = ?1 AND deleted_at IS NULL)",
+        block_id
+    )
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

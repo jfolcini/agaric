@@ -11,6 +11,7 @@ import { getRecordedGraphStructureChanges } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
+import { registerPropertyChangeTarget } from '@/lib/property-change-dispatch'
 import { useRecentPagesStore } from '@/stores/recent-pages'
 import type { Tab } from '@/stores/tabs'
 import { useTabsStore } from '@/stores/tabs'
@@ -1028,6 +1029,28 @@ describe('useSyncEvents', () => {
       expect(mockPreload).not.toHaveBeenCalled()
 
       unsubscribe()
+      unmount()
+    })
+
+    it('has the properties read again of a block a tag gave its default', async () => {
+      const read: (string | undefined)[] = []
+      const unregister = registerPropertyChangeTarget((change) => read.push(change?.block_id))
+      const { unmount } = renderHook(() => useSyncEvents())
+      await vi.waitFor(() => {
+        expect(mockListen).toHaveBeenCalledTimes(3)
+      })
+      getListenerCallback('blocks:changed')({
+        payload: {
+          changed_page_ids: ['PAGE_1'],
+          local_ops_appended: true,
+          domains: ['properties'],
+          local_command: true,
+          defaults_given: ['BLOCK_1', 'BLOCK_2'],
+        },
+      })
+      expect(read).toEqual(['BLOCK_1', 'BLOCK_2'])
+      expect(mockLoad).not.toHaveBeenCalled()
+      unregister()
       unmount()
     })
 

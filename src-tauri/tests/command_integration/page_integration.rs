@@ -898,22 +898,11 @@ async fn restore_page_to_op_skips_non_reversible_and_completes() {
     .unwrap();
     settle(&mat).await;
 
-    // Restore target: the state right after the (reversible) command-helper
-    // seed history. Capture it BEFORE seeding the phantom op below — the
-    // phantom create carries an ANCIENT `created_at`, so letting it be the
-    // target would push `target_ts` back far enough to sweep (and revert)
-    // the legitimate page/child creates too.
-    let ops = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
-        .await
-        .unwrap();
-    let target_seq = ops.last().unwrap().seq;
-
-    // Phantom block: an ANCIENT `create_block` with BOTH `index` and
-    // `position` absent. This op lives only in the op_log (no `blocks`
-    // row) and is timestamped BEFORE the restore target, so it is NOT
-    // swept — it exists solely as the prior-placement context that makes
-    // the later move's reverse non-reversible. `created_at` is well before
-    // the command-helper ops above (which use `now_ms()`).
+    // Phantom block: a `create_block` with BOTH `index` and `position` absent.
+    // This op lives only in the op_log (no `blocks` row) and is not after the
+    // restore target, so it is NOT swept — it exists solely as the
+    // prior-placement context that makes the later move's reverse
+    // non-reversible.
     let phantom = BlockId::test_id("NR_PHANTOM");
     append_local_op_at(
         &pool,
@@ -930,6 +919,12 @@ async fn restore_page_to_op_skips_non_reversible_and_completes() {
     )
     .await
     .unwrap();
+
+    // Restore target: the state right after the seed history above.
+    let ops = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
+        .await
+        .unwrap();
+    let target_seq = ops.last().unwrap().seq;
 
     // (1) Reversible op AFTER target: edit the child A → B. Restore must
     // revert this back to A.

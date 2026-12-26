@@ -55,6 +55,8 @@ async function insertEmbedOfWelcomeBlock(page: Page): Promise<void> {
     'Welcome to Agaric!',
   )
   await page.keyboard.press('Enter')
+  // With results still loading the pick waits for them, and until the list closes a blur is ignored.
+  await expect(targets).toHaveCount(0)
 }
 
 test.describe('embed edit-in-place @editor', () => {

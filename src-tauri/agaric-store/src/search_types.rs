@@ -86,7 +86,7 @@ impl<'de> Deserialize<'de> for SearchScope {
 ///
 /// Phase 0 collapses the previous positional `parent_id` /
 /// `tag_ids` / `space_id` args into a single struct so the `tauri-specta`
-/// 10-arg ceiling stays comfortable as follow-up plans append filter
+/// argument ceiling stays comfortable as follow-up plans append filter
 /// fields. Every field but `scope` carries `#[serde(default)]` — a missing
 /// key on the wire deserialises to the field's `Default`, which preserves
 /// today's "no filter" behaviour. Follow-up plans append new fields the

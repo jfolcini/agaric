@@ -78,7 +78,7 @@
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::db::{next_delete_ms, now_ms};
-use agaric_store::op::{DeleteBlockPayload, MoveBlockPayload, OpPayload};
+use agaric_store::op::{DeleteBlockPayload, MoveBlockPayload, OpPayload, RestoreBlockPayload};
 use agaric_store::op_log::{self, OpRecord};
 use agaric_store::task_locals::{Actor, ActorContext};
 
@@ -115,9 +115,10 @@ pub enum RepairOp {
     /// not have, or a duplicate page), so the driver passes `same_page =
     /// false` and the full `page_id`-derived rebuild set runs.
     Move(OpRecord),
-    /// A `DeleteBlock` (an emptied duplicate journal page): the lifecycle
-    /// dispatch keyed by `block_type`, as `delete_block_inner` runs it.
-    Delete {
+    /// A `DeleteBlock` (an emptied duplicate journal page) or its
+    /// `RestoreBlock`: the lifecycle dispatch keyed by `block_type`, as
+    /// `delete_block_inner` runs it.
+    Lifecycle {
         record: OpRecord,
         block_type: String,
     },
@@ -307,10 +308,34 @@ async fn soft_delete(
     });
     let record = op_log::append_local_op_in_tx(tx, device_id, payload, next_delete_ms()).await?;
     apply_op_projected(tx, &record, state, false).await?;
-    Ok(RepairOp::Delete {
+    Ok(RepairOp::Lifecycle {
         record,
         block_type: "page".to_owned(),
     })
+}
+
+/// Take a page [`soft_delete`] deleted at `deleted_at_ref` out of the Trash,
+/// with what went there with it, which it returns.
+async fn restore(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &LoroState,
+    device_id: &str,
+    block_id: &str,
+    deleted_at_ref: i64,
+) -> Result<(RepairOp, Vec<String>), AppError> {
+    let payload = OpPayload::RestoreBlock(RestoreBlockPayload {
+        block_id: BlockId::from_trusted(block_id),
+        deleted_at_ref,
+    });
+    let record = op_log::append_local_op_in_tx(tx, device_id, payload, now_ms()).await?;
+    let restored = apply_op_projected(tx, &record, state, false)
+        .await?
+        .restored_cohort;
+    let op = RepairOp::Lifecycle {
+        record,
+        block_type: "page".to_owned(),
+    };
+    Ok((op, restored))
 }
 
 #[cfg(test)]

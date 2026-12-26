@@ -1234,6 +1234,127 @@ async fn add_tag_happy_path() {
     assert_eq!(result["tag_id"], tag.id.as_str());
 }
 
+/// An agent that tags a block writes the tag's default once, whether it
+/// attaches the tag, writes it in a new block or tags in a batch, and one
+/// `undo` takes back both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_an_agent_gives_brings_its_default_7857() {
+    use crate::commands::set_property_list_inner;
+    use agaric_store::op::{PropertyList, PropertyListItem, PropertyValueFields};
+    use agaric_store::task_locals::{LAST_APPEND, take_appends};
+    use std::cell::RefCell;
+
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let call = |tool: &'static str, args: Value| {
+        let tools = &tools;
+        async move { tools.call_tool(tool, args, &test_ctx_agent()).await }
+    };
+    let block = mk_in_space_content_block(&pool, &mat, &space, "c").await;
+    let other = mk_in_space_content_block(&pool, &mat, &space, "d").await;
+    let tag = mk_tag_in(&pool, &mat, &space).await;
+    let keys = vec![PropertyListItem::Text("stage".into())];
+    for (key, value) in [
+        (
+            "tag_properties",
+            PropertyValueFields {
+                value_list: Some(PropertyList(keys)),
+                ..Default::default()
+            },
+        ),
+        (
+            "tag_defaults",
+            PropertyValueFields {
+                value_text: Some(r#"{"stage":"draft"}"#.into()),
+                ..Default::default()
+            },
+        ),
+    ] {
+        set_property_list_inner(&pool, DEV, &mat, tag.as_str().into(), key.into(), value)
+            .await
+            .unwrap();
+    }
+    settle(&mat).await;
+    let stage = |id: String| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, Option<String>>(
+                "SELECT value_text FROM block_properties WHERE block_id = ? AND key = 'stage'",
+            )
+            .bind(id)
+            .fetch_optional(&pool)
+            .await
+            .unwrap()
+            .flatten()
+        }
+    };
+
+    let (_, op_refs) = LAST_APPEND
+        .scope(RefCell::new(Vec::new()), async {
+            let added = call(
+                "add_tag",
+                json!({ "block_id": block.id, "tag_id": tag, "space_id": space }),
+            )
+            .await
+            .expect("add_tag");
+            (added, take_appends())
+        })
+        .await;
+    assert_eq!(op_refs.len(), 2, "the tag and its default");
+    assert_eq!(stage(block.id.to_string()).await.as_deref(), Some("draft"));
+    let refs: Vec<Value> = op_refs
+        .iter()
+        .map(|r| json!({ "device_id": r.device_id, "seq": r.seq }))
+        .collect();
+    call("undo", json!({ "op_refs": refs, "space_id": space }))
+        .await
+        .expect("the agent's own ops undo");
+    assert_eq!(stage(block.id.to_string()).await, None);
+
+    call(
+        "batch",
+        json!({
+            "ops": [{ "op": "add_tag", "block_id": other.id, "tag_id": tag }],
+            "space_id": space,
+        }),
+    )
+    .await
+    .expect("batch");
+    assert_eq!(stage(other.id.to_string()).await.as_deref(), Some("draft"));
+
+    let trashed = mk_in_space_content_block(&pool, &mat, &space, "t").await;
+    call(
+        "batch",
+        json!({
+            "ops": [
+                { "op": "add_tag", "block_id": trashed.id, "tag_id": tag },
+                { "op": "delete_block", "block_id": trashed.id },
+            ],
+            "space_id": space,
+        }),
+    )
+    .await
+    .expect("a batch that tags a block and trashes it");
+    assert_eq!(stage(trashed.id.to_string()).await, None);
+
+    let appended = call(
+        "append_block",
+        json!({ "parent_id": block.id, "content": format!("#[{tag}]"), "space_id": space }),
+    )
+    .await
+    .expect("append_block");
+    let appended = appended["id"].as_str().expect("the block's id").to_owned();
+    assert_eq!(stage(appended).await.as_deref(), Some("draft"));
+
+    let edited = mk_in_space_content_block(&pool, &mat, &space, "e").await;
+    call(
+        "update_block_content",
+        json!({ "block_id": edited.id, "content": format!("e #[{tag}]"), "space_id": space }),
+    )
+    .await
+    .expect("update_block_content");
+    assert_eq!(stage(edited.id.to_string()).await.as_deref(), Some("draft"));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn add_tag_missing_tag_returns_not_found() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;

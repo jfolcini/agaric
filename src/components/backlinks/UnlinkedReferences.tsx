@@ -49,6 +49,7 @@ import type {
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { resolveStoreTitle } from '@/lib/block-title'
+import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
@@ -355,7 +356,7 @@ export function UnlinkedReferences({
         return
       }
       try {
-        unwrap(await commands.editBlock(blockId, newContent, null))
+        unwrap(await editBlock(blockId, newContent, { base: content }))
         // Optimistic removal. `groups`/`totalCount` are derived from the query
         // cache, so rewrite the cached pages in place: strip the linked
         // block from every group, drop groups that become empty, and decrement

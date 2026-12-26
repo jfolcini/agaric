@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  afterFrame,
   activePopover,
   activeSuggestionPopup,
   expect,
@@ -323,6 +324,8 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
     await clickRow(page, 'bravo two')
     await caretAtEnd(page)
     await page.keyboard.insertText(' edited')
+    // The click's second focus is a frame late, and would take it back from the bar.
+    await afterFrame(page)
 
     await page.keyboard.press('Shift+Tab')
     await expect(toolbar(page).locator(':focus')).toHaveCount(1)
@@ -332,6 +335,8 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
 
     await page.keyboard.press('Shift+Tab')
     await expect(toolbar(page).locator(':focus')).toHaveCount(1)
+    // With the button's tooltip up, the click below starts no line.
+    await expect(page.getByRole('tooltip')).toBeVisible()
     const pane = await page.locator('[data-slot="main-content"]').boundingBox()
     await page.mouse.click((pane?.x ?? 0) + 40, (pane?.y ?? 0) + (pane?.height ?? 0) - 40)
     await expect(editor(page)).toHaveCount(0)

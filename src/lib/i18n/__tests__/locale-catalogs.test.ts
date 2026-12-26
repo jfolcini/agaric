@@ -62,6 +62,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'advancedQuery.aggregate.op.min',
     'advancedQuery.aggregate.target.position',
     'advancedQuery.builder.rootLabel',
+    'advancedQuery.sort.column.content',
     'advancedQuery.sort.column.position',
     'advancedQuery.view.board',
     'agendaFilter.tag',
@@ -357,6 +358,7 @@ describe.each(SUPPORTED_LOCALES.filter((tag) => tag !== DEFAULT_LOCALE))(
 /** Each place that names the task state by one word: a filter, a column, a grouping, a menu. */
 const TASK_STATE_NAMES = [
   'advancedQuery.group.state',
+  'advancedQuery.sort.column.taskState',
   'agenda.groupState',
   'agenda.sortState',
   'agendaFilter.status',

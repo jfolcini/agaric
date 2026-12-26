@@ -499,7 +499,7 @@ pub async fn dispatch_restored(
         }
     };
 
-    let Some(space_id) = restore_fan_out_space(conn, &root_payload, space_id).await else {
+    let Some(space_id) = restore_fan_out_space(conn, &root_payload, space_id, state).await else {
         return;
     };
 
@@ -526,21 +526,24 @@ pub async fn dispatch_restored(
     }
 }
 
-/// The space a restore fan-out writes: `space_id` when the caller pinned one,
-/// else the root's, resolved once (every id shares the seed's per-space tree
-/// and is alive again once the restore's UPDATE has run, so
-/// `resolve_block_space` succeeds), which keeps the fan-out O(N) on the engine
-/// call and not on SQL queries. `None` when there is none to write; the skip
-/// is metered.
+/// The space whose doc a restore fan-out writes: `space_id` when the caller
+/// pinned one, else the root's, resolved once (every id shares the seed's
+/// per-space tree and is alive again once the restore's UPDATE has run), which
+/// keeps the fan-out O(N) on the engine call and not on SQL queries. `None`
+/// when there is none to write; the skip is metered.
 async fn restore_fan_out_space(
     conn: &mut sqlx::SqliteConnection,
     root_payload: &agaric_store::op::RestoreBlockPayload,
     space_id: Option<&agaric_store::space::SpaceId>,
+    state: &crate::loro::shared::LoroState,
 ) -> Option<agaric_store::space::SpaceId> {
     let root_block = agaric_core::ulid::BlockId::from_trusted(root_payload.block_id.as_str());
     let resolved = match space_id {
         Some(space_id) => Ok(Some(space_id.clone())),
-        None => agaric_store::space::resolve_block_space(&mut *conn, &root_block).await,
+        None => {
+            let registry = &state.registry;
+            crate::apply::loro_apply::resolve_doc_space(conn, registry, &root_block, false).await
+        }
     };
     match resolved {
         Ok(Some(s)) => Some(s),
@@ -556,12 +559,12 @@ async fn restore_fan_out_space(
             None
         }
         Err(e) => {
-            // resolve_block_space failed; the engine cohort is left
+            // The lookup failed; the engine cohort is left
             // divergent. Meter the skip.
             super::descendant_fanout_dropped::record();
             tracing::warn!(
                 error = %e,
-                "restore fanout: resolve_block_space failed; skipping",
+                "restore fanout: resolving the space failed; skipping",
             );
             None
         }

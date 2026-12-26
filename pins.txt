@@ -112,11 +112,11 @@ asset   shfmt linux-aarch64  80d76b688845a088c186a33842ab92678de473535e8c4a52a87
 asset   shfmt darwin-x86_64  443074cbeda9421d3733e33f2600f918f92a0e3386dfd012379a7c933f06e89d https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_amd64
 asset   shfmt darwin-arm64   f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9 https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_arm64
 
-version sqruff        0.44.0   github:quarylabs/sqruff@v
-asset   sqruff linux-x86_64  3d0dd223770e99fb17199c16327bdf15bf238261a001815aa172f140817d7e9a https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-x86_64-musl.tar.gz
-asset   sqruff linux-aarch64 51f7be35efb9585aafd9240323792bedef7e5bd3dd48bcc686c7b7b60be4cc32 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-aarch64-musl.tar.gz
-asset   sqruff darwin-x86_64 ebc6c05781c2144cf581549ee9288138401a9df94162117d0d96554c23dbc7a7 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-x86_64.tar.gz
-asset   sqruff darwin-arm64  a4246a192080b9d9d6ef3a747fce3cba4daed42da3c80a097670cd4ed4c4fa41 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-aarch64.tar.gz
+version sqruff        0.45.0   github:quarylabs/sqruff@v
+asset   sqruff linux-x86_64  473b68200b1e041472f9b7dadcc363f5962b50b09c3d00feafe98afb154c0421 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-x86_64-musl.tar.gz
+asset   sqruff linux-aarch64 2e5a1fb18cbfc6c273d475971c04824281cb5f2b20627f79402f240717818512 https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-aarch64-musl.tar.gz
+asset   sqruff darwin-x86_64 ac44741feb3e0e244f79ccfacba50e26e426d95ab59f0f5ac321d3a76f228ebe https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-x86_64.tar.gz
+asset   sqruff darwin-arm64  e1f59e0bff4b52480e41f0aed0ff142fc885fde657ac98f6ebaada773e6ab14a https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-darwin-aarch64.tar.gz
 
 version lychee        0.24.2   github:lycheeverse/lychee@lychee-v
 asset   lychee linux-x86_64   1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a https://github.com/lycheeverse/lychee/releases/download/lychee-v{version}/lychee-x86_64-unknown-linux-gnu.tar.gz

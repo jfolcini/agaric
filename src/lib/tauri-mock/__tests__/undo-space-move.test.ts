@@ -106,7 +106,7 @@ describe('undoing a cross-space move (#5057)', () => {
     expect(membership()).toBe(SPACE_A)
   })
 
-  it('clears the membership when the page had no space to begin with', () => {
+  it('leaves the page in its first space', () => {
     const row = blocks.get(PAGE)
     if (row) row['space_id'] = null
     opLog.length = 0
@@ -115,19 +115,17 @@ describe('undoing a cross-space move (#5057)', () => {
     expect(membership()).toBe(SPACE_B)
 
     // This move is the page's FIRST `set_property(space)`, i.e. its
-    // birth, which the undo walk stops at: reverting it would leave the page
-    // in no space, which is what the Ctrl+Z path no longer does. The group is
-    // empty, as on the backend.
+    // birth, which the undo walk stops at. The group is empty, as on the
+    // backend.
     expect(dispatch('undo_page_group', { pageId: PAGE, since: 0, windowMs: 0 })).toEqual([])
     expect(membership()).toBe(SPACE_B)
 
-    // A ref-addressed undo still reaches it. `from_value: null` means "no
-    // membership before", so the undo clears it rather than inventing a space
-    // to fall back to.
+    // A ref-addressed undo still reaches it, and leaves the page where it is:
+    // there is no space before the first to go back to.
     const move = opLog.at(-1)
     if (!move) throw new Error('the move appended no op')
     dispatch('undo_ops', { ops: [{ device_id: move.device_id, seq: move.seq }] })
-    expect(membership()).toBe(null)
+    expect(membership()).toBe(SPACE_B)
   })
 })
 
@@ -153,12 +151,7 @@ describe('a space write covers the page group', () => {
     dispatch('set_property', { blockId: 'P1', key: 'space', value: { ...typed, value_ref: home } })
     expect(childSpace()).toBe(home)
 
-    const cleared = dispatch('delete_property', { blockId: 'P1', key: 'space' }) as {
-      op_refs: Array<{ device_id: string; seq: number }>
-    }
-    expect(childSpace()).toBe(null)
-
-    dispatch('undo_ops', { ops: cleared.op_refs })
+    expect(() => dispatch('delete_property', { blockId: 'P1', key: 'space' })).toThrow()
     expect(childSpace()).toBe(home)
   })
 })

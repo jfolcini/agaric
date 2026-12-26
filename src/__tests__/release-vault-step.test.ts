@@ -23,7 +23,7 @@ import * as scratchGit from '../../scripts/lib/git-scratch-guard.mjs'
 const SCRIPTS = join(__dirname, '../../scripts')
 const VAULTS = 'src-tauri/tests/fixtures/release-vault'
 const UPGRADE_TEST =
-  'cargo nextest run -p agaric --lib --no-tests=fail -E test(head_boots_the_vault_the_last_release_wrote_6567)'
+  'cargo nextest run -p agaric --lib --no-tests=fail -E test(/^upgrade_vault_tests::/)'
 
 const STUBS: Record<string, string> = {
   'scripts/require-npm.sh': '',

@@ -249,6 +249,11 @@
         "eslint/no-restricted-properties": [
           "error",
           {
+            "object": "commands",
+            "property": "editBlock",
+            "message": "Call editBlock (@/lib/edit-block), which has the caller say what the new text was made from: a null base overwrites what another device wrote."
+          },
+          {
             "object": "localStorage",
             "property": "getItem",
             "message": "Declare the preference in PREFERENCES (@/lib/preferences) and use readPreference/usePreference (#2466)."

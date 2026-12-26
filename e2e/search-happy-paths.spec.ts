@@ -13,7 +13,10 @@ import {
   activeSheet,
   expect,
   ipc,
+  navigateToView,
+  openPage,
   openSearchView,
+  reopenPage,
   searchResultIds,
   seedSearchBlocks,
   submitSearch,
@@ -108,6 +111,76 @@ test('clicking a result opens its page with the block in view and focused @searc
     )
     .toBe(true)
   await expect(row.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
+})
+
+test('clicking a result shows its block on a page last left scrolled elsewhere @search', async ({
+  page,
+}) => {
+  await openSearchView(page)
+  const ids = await seedSearchBlocks(page, [
+    ...Array.from({ length: 60 }, (_, i) => ({ content: `filler row ${i}` })),
+    { content: `${MARK} far down` },
+    ...Array.from({ length: 20 }, (_, i) => ({ content: `tail row ${i}` })),
+  ])
+  const target = ids[60] as string
+  await waitIndexed(page, target)
+  await openPage(page, 'Projects')
+  const main = page.locator('#main-content')
+  await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
+  await main.evaluate((el) => el.scrollTo(0, 400))
+  await navigateToView(page, 'Search')
+  await submitSearch(page, MARK)
+  await page.getByRole('option', { name: `${MARK} far down` }).click()
+
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+  const row = page.locator(`[data-testid="sortable-block"][data-block-id="${target}"]`)
+  await expect(row).toBeInViewport()
+  // Centred, not left on the fold, where rows rendering above it push it out of view.
+  await expect
+    .poll(() =>
+      row.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return Math.abs(box.top + box.height / 2 - innerHeight / 2) < innerHeight / 4
+      }),
+    )
+    .toBe(true)
+  await expect(row.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
+})
+
+test('clicking a result that is the first block of a page last left scrolled down shows it @search', async ({
+  page,
+}) => {
+  await openSearchView(page)
+  await seedSearchBlocks(
+    page,
+    Array.from({ length: 80 }, (_, i) => ({ content: `filler row ${i}` })),
+  )
+  await openPage(page, 'Projects')
+  const main = page.locator('#main-content')
+  await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
+  const target = await page.getByTestId('sortable-block').first().getAttribute('data-block-id')
+  if (target === null) throw new Error('the page has no block')
+  await ipc(page, 'edit_block', { blockId: target, toText: `${MARK} first` })
+  await waitIndexed(page, target)
+  await main.evaluate((el) => el.scrollTo(0, 1500))
+  await navigateToView(page, 'Search')
+  await submitSearch(page, MARK)
+  await page.getByRole('option', { name: `${MARK} first` }).click()
+
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
+  const row = page.locator(`[data-testid="sortable-block"][data-block-id="${target}"]`)
+  await expect(row.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
+  // The page's old place could only come back once it is tall enough to hold it.
+  await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
+  await main.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  await expect(row).toBeInViewport()
+
+  // Left there, it opens there.
+  await reopenPage(page, 'Projects')
+  await expect.poll(() => main.evaluate((el) => el.scrollHeight)).toBeGreaterThan(2000)
+  await expect(row).toBeInViewport()
 })
 
 test.describe('Command palette actions @search @settings', () => {

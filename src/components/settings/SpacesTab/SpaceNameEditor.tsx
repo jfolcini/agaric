@@ -29,7 +29,7 @@ import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 
@@ -75,7 +75,7 @@ export function SpaceNameEditor({
       return
     }
     try {
-      unwrap(await commands.editBlock(spaceId, trimmed, null))
+      unwrap(await editBlock(spaceId, trimmed, { replaceAll: true }))
       await onRefresh()
     } catch (err) {
       logger.error(LOG_MODULE, 'rename failed', { spaceId }, err)

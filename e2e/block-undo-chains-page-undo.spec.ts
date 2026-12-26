@@ -3,8 +3,10 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { runSlashCommand } from './domain'
 import {
+  answerHeld,
   expect,
   focusBlockById,
+  holdAnswer,
   ipc,
   openPage,
   outlastUndoGroup,
@@ -66,34 +68,6 @@ async function insertOutsideHistory(page: Page): Promise<void> {
     view.dispatch(view.state.tr.insertText('unsaved ', 1).setMeta('addToHistory', false))
   })
 }
-
-interface HeldAnswerWindow {
-  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
-  __answerHeld?: () => void
-}
-
-/** `command` writes at once, and answers only on `answerHeld`; with `toText`, where its text starts so. */
-async function holdAnswer(page: Page, command: string, toText = ''): Promise<void> {
-  await page.evaluate(
-    ([held, start]) => {
-      const w = window as unknown as HeldAnswerWindow
-      const { invoke } = w.__TAURI_INTERNALS__
-      const answered = new Promise<void>((resolve) => {
-        w.__answerHeld = resolve
-      })
-      w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
-        const answer = await invoke(cmd, args, opts)
-        const text = (args as { toText?: string } | undefined)?.toText ?? ''
-        if (cmd === held && text.startsWith(start)) await answered
-        return answer
-      }
-    },
-    [command, toText] as const,
-  )
-}
-
-const answerHeld = (page: Page) =>
-  page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())
 
 test.describe('Ctrl+Z in a block with no editor history runs the page undo @editor', () => {
   test.beforeEach(async ({ page }) => {

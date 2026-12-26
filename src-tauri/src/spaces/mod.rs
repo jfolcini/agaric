@@ -29,7 +29,13 @@ pub use bootstrap::bootstrap_spaces_for_test;
 #[cfg(test)]
 mod block_move_across_spaces_tests;
 #[cfg(test)]
+mod carried_to_the_new_space_tests;
+#[cfg(test)]
+mod everyday_history_tests;
+#[cfg(test)]
 mod kept_at_a_purge_tests;
+#[cfg(test)]
+mod merged_day_tests;
 #[cfg(test)]
 mod move_sync_proptest;
 #[cfg(test)]
@@ -50,3 +56,5 @@ mod two_device_move_tests;
 mod undo_in_trash_tests;
 #[cfg(test)]
 mod undo_keeps_moved_block_tests;
+#[cfg(test)]
+mod undo_keeps_their_text_tests;

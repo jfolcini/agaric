@@ -2,6 +2,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  dndClickGuardLifted,
   attachFile,
   expect,
   openPage,
@@ -169,6 +170,7 @@ test.describe('Drop after the last block (#5928) @editor', () => {
     )
     await expect(sentinel.locator('.drop-indicator')).toBeVisible()
     await page.mouse.up()
+    await dndClickGuardLifted(page)
     await expect(sentinel.locator('.drop-indicator')).toHaveCount(0)
 
     await reopenPage(page, PAGE)

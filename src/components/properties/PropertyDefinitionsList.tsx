@@ -424,6 +424,8 @@ export function PropertyDefinitionsList(): React.ReactElement {
           variant="outline"
           disabled={
             !newKey.trim() ||
+            // A list still loading was read without the new definition, and would replace it.
+            loading ||
             isCreating ||
             duplicate ||
             (newType === 'select' && newOptionsJson === null)

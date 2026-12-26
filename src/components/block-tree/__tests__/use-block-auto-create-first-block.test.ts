@@ -119,10 +119,11 @@ describe('useBlockAutoCreateFirstBlock', () => {
   })
 
   it.each([
-    ['pressed since the page came up keeps the caret', ['title'], null],
-    ['given the focus by a closing dialog does not', [], 'NEW_1'],
-    ['pressed before another place does not', ['title', 'elsewhere'], 'NEW_1'],
-  ])('a title %s', async (_name, pressed, focused) => {
+    ['a title pressed since the page came up keeps the caret', ['title'], null],
+    ['a title given the focus by a closing dialog does not', [], 'NEW_1'],
+    ['a title pressed before another place does not', ['title', 'elsewhere'], 'NEW_1'],
+    ['the menu of a button pressed since the page came up stays open', ['button'], null],
+  ])('%s', async (_name, pressed, focused) => {
     const answer = deferred<CommandReturns['create_block']>()
     stubInvoke(mockedInvoke, { create_block: () => answer.promise })
     const title = document.createElement('h1')
@@ -130,10 +131,11 @@ describe('useBlockAutoCreateFirstBlock', () => {
     // The title may keep the press to itself.
     field.addEventListener('pointerdown', (e) => e.stopPropagation())
     title.append(field)
-    document.body.append(title)
+    const button = document.createElement('button')
+    document.body.append(title, button)
     renderHook(() => useBlockAutoCreateFirstBlock(makeParams()))
     for (const place of pressed) {
-      fireEvent.pointerDown(place === 'title' ? field : document.body)
+      fireEvent.pointerDown({ title: field, button }[place] ?? document.body)
     }
     field.focus()
 
@@ -142,6 +144,7 @@ describe('useBlockAutoCreateFirstBlock', () => {
     await waitFor(() => expect(pageStore.getState().blocks.map((b) => b.id)).toEqual(['NEW_1']))
     expect(useBlockStore.getState().focusedBlockId).toBe(focused)
     title.remove()
+    button.remove()
   })
 
   it('creates the first block, stores it (blocks + blocksById) and focuses it', async () => {

@@ -205,9 +205,9 @@ test.describe('Unlinked references — page-scoped panel reset @pages', () => {
     // same reason the spec above goes through the chip.
     const recents = page.getByTestId('quick-access-bar')
     await recents.getByRole('button', { name: 'Meetings', exact: true }).click()
-    await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Meetings')
     await recents.getByRole('button', { name: 'Getting Started', exact: true }).click()
-    await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
 
     await expect(unlinked).toBeVisible()
     await expect(row).toHaveCount(0)

@@ -1892,7 +1892,6 @@ struct MoveFixture {
     page: BlockId,
     first: BlockId,
     tag: BlockId,
-    note: BlockId,
     /// The rows only B has, as the fixture left them.
     b_only: BOnlyRows,
     _dir_a: TempDir,
@@ -1976,7 +1975,9 @@ pub(super) async fn shared_rows(pool: &SqlitePool) -> SharedRows {
         .await,
         inherited: rows(
             pool,
+            // One on a trashed block is inert, and an import leaves it.
             "SELECT block_id, tag_id, inherited_from FROM block_tag_inherited \
+             WHERE block_id IN (SELECT id FROM blocks WHERE deleted_at IS NULL) \
              ORDER BY block_id, tag_id",
         )
         .await,
@@ -2194,7 +2195,6 @@ async fn move_fixture() -> MoveFixture {
         page,
         first,
         tag,
-        note,
         b_only: BOnlyRows::NONE,
         _dir_a: dir_a,
         _dir_b: dir_b,
@@ -3028,53 +3028,28 @@ async fn an_interrupted_session_keeps_the_rows_for_the_next_one_5712() {
     fx.shutdown();
 }
 
-/// #5712, the documented gap: a session that completes with the old space's
-/// doc but not the new one sweeps the moved blocks, as a purge. The new doc
-/// brings the blocks back next time, and with them the ref and the tag on
-/// `notes`, which the old doc still holds. B's own rows stay lost, and
-/// so does the link on `notes`: nothing re-projects it.
+/// A session that completes with the old space's doc but not the new one
+/// deletes nothing either: the old doc says the page moved, so it waits for
+/// the session that brings the new doc.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_session_without_the_new_doc_sweeps_the_moved_page_5712() {
+async fn a_session_without_the_new_doc_keeps_the_moved_page_5712_7775() {
     let fx = move_fixture().await;
+    let before = shared_rows(&fx.pool_b).await;
     fx.move_on_a(&[&fx.page, &fx.tag], &fx.new).await;
     fx.pull(&[&fx.old], SessionEnd::Completed).await;
-    let page_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id = ?")
-        .bind(fx.page.as_str())
-        .fetch_one(&fx.pool_b)
-        .await
-        .unwrap();
-    assert_eq!(page_rows, 0, "the sweep took the page");
+    assert_eq!(
+        (
+            shared_rows(&fx.pool_b).await,
+            b_only_rows(&fx.pool_b, &fx.page).await
+        ),
+        (before, fx.b_only.clone()),
+        "the sweep leaves the page to the next session"
+    );
 
     fx.pull(&[&fx.new], SessionEnd::Completed).await;
-    let (a, b) = (shared_rows(&fx.pool_a).await, shared_rows(&fx.pool_b).await);
-    assert_eq!(b.blocks, a.blocks, "the new doc brings every block back");
-    let note = fx.note.as_str().to_owned();
-    let (page, tag) = (fx.page.as_str().to_owned(), fx.tag.as_str().to_owned());
-    assert_eq!(
-        (
-            a.value_refs
-                .contains(&(note.clone(), "related".into(), page.clone())),
-            a.links.contains(&(note.clone(), page.clone())),
-            a.tags.contains(&(note.clone(), tag.clone())),
-        ),
-        (true, true, true),
-        "A keeps the rows that point at the page and the tag"
-    );
-    assert_eq!(
-        (
-            b.value_refs
-                .contains(&(note.clone(), "related".into(), page.clone())),
-            b.links.contains(&(note.clone(), page)),
-            b.tags.contains(&(note, tag)),
-        ),
-        (true, false, true),
-        "the ref and the tag come back from the doc that holds them (#6236); the link stays lost"
-    );
-    assert_eq!(
-        b_only_rows(&fx.pool_b, &fx.page).await.drafts,
-        Vec::<(String, String)>::new(),
-        "B lost its draft"
-    );
+    fx.assert_b_matches_a("next session").await;
+    assert_eq!(b_only_rows(&fx.pool_b, &fx.page).await, fx.b_only);
+    assert_eq!(deferred_purges(&fx.pool_b).await, [""; 0]);
     fx.shutdown();
 }
 

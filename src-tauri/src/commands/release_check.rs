@@ -75,7 +75,6 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
 /// `None`. Android only: every other build refuses, and updates through the
 /// Tauri updater.
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn check_latest_release<R: Runtime>(
     app: tauri::AppHandle<R>,

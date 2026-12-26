@@ -246,6 +246,8 @@ test.describe('Ctrl+click opens a link in a background tab, and Alt+Enter follow
       activeSuggestionList(page).locator('[data-testid="suggestion-item"]').first(),
     ).toBeVisible()
     await page.keyboard.press('Enter')
+    // Picked: the picker waits for the results of the last letter typed, and has the keys till then.
+    await expect(activeSuggestionList(page)).toHaveCount(0)
     await saveBlock(page)
 
     await page

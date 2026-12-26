@@ -57,19 +57,26 @@ function storeOf(container: Element, blockId: string) {
   return treeStoresIn(container).find((store) => store.getState().blocksById.has(blockId))
 }
 
-/** Write `content` to `blockId`, then hand it to a roving editor still on the block. */
+/** Write `content`, made from the text `base`, to `blockId`, then hand it to a roving editor still on the block. */
 async function saveBlock(
   container: Element,
   blockId: string,
+  base: string,
   content: string,
   options: { merge?: boolean; undoGroup?: string },
 ): Promise<boolean> {
   const store = storeOf(container, blockId)
   if (store === undefined) return false
   const baseline = reloadBaseline(blockId)
-  const saved = await store.getState().edit(blockId, content, { ...options, revertOnFailure: true })
+  const saved = await store
+    .getState()
+    .edit(blockId, content, { ...options, baseText: base, revertOnFailure: true })
   // Only once saved: an editor holding refused text would commit it on the next keystroke.
-  if (saved) takeReloadedText(blockId, content, baseline)
+  // The store holds the text written, which another write may have joined.
+  if (saved) {
+    const written = store.getState().blocksById.get(blockId)?.content ?? content
+    takeReloadedText(blockId, written, baseline)
+  }
   return saved
 }
 
@@ -205,7 +212,9 @@ export function useInPageReplace({
         return { kind: 'done', replaced: 0, skipped: result.skipped }
       }
       onReplaced({ kind: 'block', blockId: match.blockId, offset: match.start + insert.length })
-      const saved = await saveBlock(container, match.blockId, result.content, { merge: false })
+      const saved = await saveBlock(container, match.blockId, content, result.content, {
+        merge: false,
+      })
       return saved ? { kind: 'done', replaced: 1, skipped: 0 } : { kind: 'failed', replaced: 0 }
     })
 
@@ -226,7 +235,13 @@ export function useInPageReplace({
       }
       await flushActiveDraft()
       const textOf = (content: string) => blockFindText(content, resolveTitle)
-      const plan: Array<{ blockId: string; pageId: string | null; content: string; n: number }> = []
+      const plan: Array<{
+        blockId: string
+        pageId: string | null
+        base: string
+        content: string
+        n: number
+      }> = []
       let skipped = 0
       for (const store of treeStoresIn(container)) {
         const { blocks, rootParentId } = store.getState()
@@ -235,7 +250,8 @@ export function useInPageReplace({
           const result = replaceAllInContent(block.content, scan, spec, textOf, resolveTitle)
           skipped += result.skipped
           if (result.replaced > 0) {
-            plan.push({ blockId: block.id, pageId: rootParentId, ...result, n: result.replaced })
+            const { content, replaced: n } = result
+            plan.push({ blockId: block.id, pageId: rootParentId, base: block.content, content, n })
           }
         }
       }
@@ -244,7 +260,7 @@ export function useInPageReplace({
       for (const step of plan) {
         const merge = started.has(step.pageId)
         started.add(step.pageId)
-        const saved = await saveBlock(container, step.blockId, step.content, {
+        const saved = await saveBlock(container, step.blockId, step.base, step.content, {
           merge,
           undoGroup: REPLACE_ALL_UNDO_GROUP,
         })

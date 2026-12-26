@@ -441,7 +441,15 @@ describe('PageBrowserBatchToolbar', () => {
     // list_all_tags_in_space → tag rows; add_tags_by_ids → count
     stubInvoke({
       list_all_tags_in_space: () => tagRows,
-      add_tags_by_ids: () => ({ tagged: 2, op_refs: [] }),
+      // The tag, and the default it gave.
+      add_tags_by_ids: () => ({
+        tagged: 2,
+        op_refs: [
+          { device_id: 'D', seq: 1 },
+          { device_id: 'D', seq: 2 },
+        ],
+      }),
+      undo_ops: () => [],
     })
     const { onClearSelection, onMutated } = renderToolbar()
 
@@ -469,7 +477,40 @@ describe('PageBrowserBatchToolbar', () => {
     })
     expect(onClearSelection).toHaveBeenCalledTimes(1)
     expect(onMutated).toHaveBeenCalledTimes(1)
-    expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.tagged', { count: 2 }))
+    const [message, options] = mockedToastSuccess.mock.lastCall ?? []
+    expect(message).toBe(t('pageBrowser.batch.tagged', { count: 2 }))
+    const { action } = options as unknown as { action: { label: string; onClick: () => void } }
+    expect(action.label).toBe(t('action.undo'))
+    action.onClick()
+    await waitFor(() => expect(onMutated).toHaveBeenCalledTimes(2))
+    expect(mockedInvoke).toHaveBeenCalledWith('undo_ops', {
+      ops: [
+        { device_id: 'D', seq: 2 },
+        { device_id: 'D', seq: 1 },
+      ],
+    })
+  })
+
+  it('Add tag offers no Undo when every page had the tag', async () => {
+    const user = userEvent.setup()
+    stubInvoke({
+      list_all_tags_in_space: () => tagRows,
+      add_tags_by_ids: () => ({ tagged: 0, op_refs: [] }),
+    })
+    renderToolbar()
+    await user.click(screen.getByTestId('page-batch-add-tag-btn'))
+    await screen.findByRole('option', { name: 'alpha' })
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: t('pageBrowser.batch.tagPlaceholder') }),
+      'TAG_A',
+    )
+    await user.click(screen.getByTestId('page-batch-tag-confirm'))
+    await waitFor(() =>
+      expect(mockedToastSuccess).toHaveBeenCalledWith(
+        t('pageBrowser.batch.tagged', { count: 0 }),
+        {},
+      ),
+    )
   })
 
   it('Move to space lists target spaces (excluding current) and fires move_blocks_to_space', async () => {

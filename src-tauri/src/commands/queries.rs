@@ -594,7 +594,6 @@ pub async fn list_outgoing_links_inner(
 
 /// Tauri command: list backlinks for a block. Delegates to [`get_backlinks_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_backlinks(
     pool: State<'_, ReadPool>,
     block_id: BlockId,
@@ -609,7 +608,6 @@ pub async fn get_backlinks(
 
 /// Tauri command: get materializer queue status. Delegates to [`get_status_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_status(
     materializer: State<'_, Materializer>,
     scheduler: State<'_, std::sync::Arc<SyncScheduler>>,
@@ -621,14 +619,13 @@ pub async fn get_status(
 ///
 /// Phase 0 — `parent_id` / `tag_ids` / `space_id` are bundled
 /// into [`SearchFilter`] so the wrapper stays well under the
-/// `tauri-specta` 10-arg ceiling as follow-up plans append filter
+/// `tauri-specta` argument ceiling as follow-up plans append filter
 /// fields (`#[serde(default)]` keeps wire compat). The hand-written
 /// `searchBlocks` helper in `src/lib/ipc-helpers.ts` keeps the public API
 /// at `searchBlocks({ parentId, tagIds, spaceId, ... })` and marshals
 /// into the struct only at the IPC boundary, mirroring the
 /// [`QueryByPropertyRequest`] precedent on [`query_by_property`].
 #[tauri::command]
-#[specta::specta]
 pub async fn search_blocks(
     pool: State<'_, ReadPool>,
     query: String,
@@ -830,7 +827,6 @@ pub async fn search_blocks_partitioned_inner(
 /// See [`search_blocks_partitioned_inner`] for the partition + `has_more`
 /// Contract, and the cancellation contract.
 #[tauri::command]
-#[specta::specta]
 pub async fn search_blocks_partitioned(
     pool: State<'_, ReadPool>,
     registry: State<'_, agaric_store::cancellation::CancellationRegistry>,
@@ -965,7 +961,7 @@ mod join_error_tests {
 /// filters: `exclude_parent_id`, `content_non_empty`, `block_type`,
 /// `value_text_in`, `value_date_range`, `exclude_todo_states`) lives
 /// together as fields of the request; the grouping reflects the request,
-/// not the `tauri-specta` 10-arg transport limit, and a new filter is
+/// not the `tauri-specta` argument limit, and a new filter is
 /// added as a field there. The TS call site keeps its own flat shape at
 /// `queryByProperty({ blockType, valueTextIn, ... })` and builds the
 /// request only at the IPC boundary.
@@ -973,7 +969,6 @@ mod join_error_tests {
 /// The orthogonal [`SpaceScope`] stays a separate argument rather than a
 /// request field.
 #[tauri::command]
-#[specta::specta]
 pub async fn query_by_property(
     pool: State<'_, ReadPool>,
     request: QueryByPropertyRequest,
@@ -1016,7 +1011,6 @@ pub async fn query_by_property(
 
 /// Tauri command: grouped backlink query. Delegates to [`list_backlinks_grouped_inner`].
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn list_backlinks_grouped(
     read_pool: State<'_, ReadPool>,
@@ -1044,7 +1038,6 @@ pub async fn list_backlinks_grouped(
 
 /// Tauri command: unlinked references query. Delegates to [`list_unlinked_references_inner`].
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn list_unlinked_references(
     read_pool: State<'_, ReadPool>,
@@ -1062,7 +1055,6 @@ pub async fn list_unlinked_references(
 
 /// Tauri command: count unlinked references. Delegates to [`count_unlinked_references_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn count_unlinked_references(
     read_pool: State<'_, ReadPool>,
     page_id: PageId,
@@ -1075,7 +1067,6 @@ pub async fn count_unlinked_references(
 
 /// Tauri command: batch-count backlinks per target page. Delegates to [`count_backlinks_batch_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn count_backlinks_batch(
     read_pool: State<'_, ReadPool>,
     page_ids: Vec<PageId>,
@@ -1088,7 +1079,6 @@ pub async fn count_backlinks_batch(
 
 /// Tauri command: per-block reference counts of a page. Delegates to [`count_backlinks_in_page_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn count_backlinks_in_page(
     read_pool: State<'_, ReadPool>,
     page_id: PageId,
@@ -1101,7 +1091,6 @@ pub async fn count_backlinks_in_page(
 
 /// Tauri command: a page's outgoing links. Delegates to [`list_outgoing_links_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_outgoing_links(
     read_pool: State<'_, ReadPool>,
     page_id: PageId,
@@ -1648,7 +1637,6 @@ fn tag_filter_sql(tf: &TagFilterExpr, next_param: &mut usize, binds: &mut Vec<St
 /// the top-200 of any one sub-query was dropped before the
 /// intersection ran.
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn filtered_blocks_query(
     pool: State<'_, ReadPool>,

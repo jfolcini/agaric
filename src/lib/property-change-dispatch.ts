@@ -61,8 +61,8 @@ export function registerPropertyChangeTarget(target: PropertyChangeTarget): () =
   }
 }
 
-/** Fan a payload out to every registered target. */
-function dispatch(payload: PropertyChangedPayload | undefined): void {
+/** Fan a payload out to every registered target, as its event does. */
+export function dispatchPropertyChange(payload: PropertyChangedPayload | undefined): void {
   for (const target of targets) target(payload)
 }
 
@@ -83,7 +83,7 @@ export function ensurePropertyChangeDispatch(onError?: (err: unknown) => void): 
   const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
   if (!inTauri) return
   listen<PropertyChangedPayload>(EVENT_PROPERTY_CHANGED, (event) => {
-    dispatch(event.payload)
+    dispatchPropertyChange(event.payload)
   }).catch((err: unknown) => {
     // Allow a retry on a later call if the initial subscription failed.
     listenerInitialized = false

@@ -58,6 +58,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { takeBack } from '@/hooks/block-value-write'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { useStarredPages } from '@/hooks/useStarredPages'
 import { unwrap } from '@/lib/app-error'
@@ -338,11 +339,18 @@ export function PageBrowserBatchToolbar({
     if (selectedIds.length === 0 || selectedTagId === '' || busy) return
     setBusy(true)
     try {
-      const count = unwrap(await commands.addTagsByIds(selectedIds, selectedTagId)).tagged
+      const { tagged, op_refs } = unwrap(await commands.addTagsByIds(selectedIds, selectedTagId))
       closePickers()
       onClearSelection()
       onMutated()
-      notify.success(t('pageBrowser.batch.tagged', { count }))
+      notify.success(t('pageBrowser.batch.tagged', { count: tagged }), {
+        ...(op_refs.length > 0 && {
+          action: {
+            label: t('action.undo'),
+            onClick: () => void takeBack([], op_refs).then(onMutated),
+          },
+        }),
+      })
     } catch (err) {
       logger.error(
         'PageBrowserBatchToolbar',

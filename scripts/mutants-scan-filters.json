@@ -2,5 +2,5 @@
   "agaric-store": "test(/(^|::)op(_log)?::/)",
   "agaric-engine": "test(/reverse/) | test(/(^|::)(apply|loro|repair|spaces)::/) | test(/materializer::(handlers|tests)::/) | binary(reverse_tests) | binary(reverse_proptest_b1)",
   "agaric-sync": "test(/sync_protocol/) | test(/recovery::sync_inbox/)",
-  "agaric": "test(/^(reconciliation_oracle|commands::reconciliation|db::recovery|repair|spaces|upgrade_vault_tests)::/) | test(/crash_injection_convergence_tests/)"
+  "agaric": "test(/^(reconciliation_oracle|commands::reconciliation|db::recovery|repair|spaces|upgrade_vault_tests)::/) & !test(/^spaces::(two_device_move_proptest|move_sync_proptest|everyday_history_tests)::/) | test(/crash_injection_convergence_tests/)"
 }

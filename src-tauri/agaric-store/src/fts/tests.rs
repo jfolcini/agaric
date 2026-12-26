@@ -534,42 +534,28 @@ async fn update_fts_null_content_removes_from_index() {
 // remove_fts_for_block tests
 // ======================================================================
 
+/// A deleted or purged block's row goes; a live block's stays.
 #[tokio::test]
-async fn remove_fts_makes_block_unsearchable() {
+async fn remove_fts_takes_the_row_of_a_block_that_is_not_live() {
     let (pool, _dir) = test_pool().await;
-    insert_block(
-        &pool,
-        BLOCK_A,
-        "content",
-        "removable content",
-        None,
-        Some(0),
-    )
-    .await;
-    update_fts_for_block(&pool, BLOCK_A).await.unwrap();
+    for (id, text) in [(BLOCK_A, "live"), (BLOCK_B, "deleted"), (BLOCK_C, "purged")] {
+        insert_block(&pool, id, "content", text, None, Some(0)).await;
+        update_fts_for_block(&pool, id).await.unwrap();
+    }
+    soft_delete_block(&pool, BLOCK_B).await;
+    sqlx::query("DELETE FROM blocks WHERE id = ?")
+        .bind(BLOCK_C)
+        .execute(&pool)
+        .await
+        .unwrap();
 
-    remove_fts_for_block(&pool, BLOCK_A).await.unwrap();
+    for id in [BLOCK_A, BLOCK_B, BLOCK_C] {
+        remove_fts_for_block(&pool, id).await.unwrap();
+    }
 
-    let page = PageRequest::new(None, Some(50)).unwrap();
-    let results = search_fts(
-        &pool,
-        "removable",
-        &page,
-        None,
-        None,
-        &SearchScope::AllSpaces,
-        &[],
-        &[],
-        None,
-        &crate::fts::metadata_filter::MetadataPredicates::default(),
-        None,
-    )
-    .await
-    .unwrap();
     assert_eq!(
-        results.items.len(),
-        0,
-        "removed block should not appear in search results"
+        fts_rows(&pool).await,
+        [(BLOCK_A.to_owned(), "live".to_owned())]
     );
 }
 

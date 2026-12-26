@@ -24,7 +24,6 @@ use agaric_observability::{FrontendSpan, FrontendSpanIngestor};
 /// guard while keeping content/PII out of the span.
 #[tauri::command]
 #[instrument(skip_all, fields(count = spans.len()))]
-#[specta::specta]
 pub async fn ingest_otel_spans(
     ingestor: tauri::State<'_, FrontendSpanIngestor>,
     spans: Vec<FrontendSpan>,
@@ -47,7 +46,6 @@ pub async fn ingest_otel_spans(
 /// is a bare number (no content/PII), so the span records it directly.
 #[tauri::command]
 #[instrument]
-#[specta::specta]
 pub fn set_trace_sampling(ratio: f64) -> Result<(), AppError> {
     agaric_observability::set_sampling_ratio(ratio);
     Ok(())

@@ -1341,11 +1341,17 @@ pub async fn set_scheduled_date_inner(
 
 /// The keys only state transitions and recurrence write: a task's
 /// `created_at` / `completed_at` stamps and each occurrence's `repeat-seq` /
-/// `repeat-origin`. The recurrence rule itself (`repeat`, `repeat-until`,
+/// `repeat-origin`; and `space`, which a page or tag only moves between. The
+/// recurrence rule itself (`repeat`, `repeat-until`,
 /// `repeat-count`) is the user's to remove, as `/repeat remove` does. Mirrored
 /// by the tauri mock's `delete_property`.
-const SYSTEM_MANAGED_PROPERTY_KEYS: [&str; 4] =
-    ["created_at", "completed_at", "repeat-seq", "repeat-origin"];
+const SYSTEM_MANAGED_PROPERTY_KEYS: [&str; 5] = [
+    "created_at",
+    "completed_at",
+    "repeat-seq",
+    "repeat-origin",
+    agaric_store::op::SPACE_PROPERTY_KEY,
+];
 
 /// Delete a property from a block.
 ///
@@ -2638,7 +2644,6 @@ pub async fn get_batch_properties_inner(
 
 /// Tauri command: list the property keys of a space. Delegates to [`list_property_keys_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_property_keys(
     read_pool: State<'_, ReadPool>,
     scope: SpaceScope,
@@ -2651,7 +2656,6 @@ pub async fn list_property_keys(
 /// Tauri command: list distinct text values for a property key in a space
 /// (#1425). Delegates to [`list_property_values_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_property_values(
     read_pool: State<'_, ReadPool>,
     key: String,
@@ -2664,14 +2668,12 @@ pub async fn list_property_values(
 
 /// Tauri command: set (upsert) a property on a block. Delegates to [`set_property_inner`].
 ///
-/// Typed value fields are bundled into [`SetPropertyArgs`] so the
-/// IPC signature stays at 7 positional args (under specta's 10-arg cap).
-/// Adding `value_bool` as a 5th flat field would have exceeded the limit.
+/// Typed value fields are bundled into [`SetPropertyArgs`], so a new value
+/// type adds a field there, not a command argument.
 /// #2468: the response carries the produced op ref(s) (`WithOps` — a
 /// flattened, strict superset of the previous `BlockRow` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
-#[specta::specta]
 pub async fn set_property<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2733,7 +2735,6 @@ pub async fn set_property<R: tauri::Runtime>(
 /// #6156: the reply carries the refs of every op it appended, the stamps' and
 /// the next occurrence's among them, so the frontend undoes it by those refs.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_todo_state<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2776,7 +2777,6 @@ pub async fn set_todo_state<R: tauri::Runtime>(
 /// #6156: the reply carries the refs of every op the batch appended, the
 /// stamps' among them, so the frontend undoes it by those refs.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_todo_state_batch<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2815,7 +2815,6 @@ pub async fn set_todo_state_batch<R: tauri::Runtime>(
 /// The reply carries the refs of every op the batch appended, as
 /// [`set_todo_state_batch`]'s does, so the frontend undoes it by those refs.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_property_batch<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2851,7 +2850,6 @@ pub async fn set_property_batch<R: tauri::Runtime>(
 /// Log-on-error pattern (mirror of) so a transient emit failure
 /// does not propagate as a command error.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_priority<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2876,7 +2874,6 @@ pub async fn set_priority<R: tauri::Runtime>(
 
 /// Tauri command: set due date on a block. Delegates to [`set_due_date_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn set_due_date<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2901,7 +2898,6 @@ pub async fn set_due_date<R: tauri::Runtime>(
 
 /// Tauri command: set scheduled date on a block. Delegates to [`set_scheduled_date_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn set_scheduled_date<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2932,7 +2928,6 @@ pub async fn set_scheduled_date<R: tauri::Runtime>(
 /// change is `null` → an object — additive for every existing caller (all
 /// current call sites discard the result).
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_property<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     ctx: State<'_, WriteCtx>,
@@ -2968,7 +2963,6 @@ pub async fn delete_property<R: tauri::Runtime>(
 
 /// Tauri command: get all properties for a block. Delegates to [`get_properties_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_properties(
     pool: State<'_, ReadPool>,
     block_id: BlockId,
@@ -2981,7 +2975,6 @@ pub async fn get_properties(
 /// Tauri command: fetch a single property row by `(block_id, key)`
 /// Primary key. Delegates to [`get_property_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_property(
     pool: State<'_, ReadPool>,
     block_id: BlockId,
@@ -2994,7 +2987,6 @@ pub async fn get_property(
 
 /// Tauri command: batch-fetch properties. Delegates to [`get_batch_properties_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_batch_properties(
     pool: State<'_, ReadPool>,
     block_ids: Vec<BlockId>,
@@ -3008,7 +3000,6 @@ pub async fn get_batch_properties(
 /// [`create_property_def_inner`]; the response carries the op refs it
 /// appended, none when the space already declared the key.
 #[tauri::command]
-#[specta::specta]
 pub async fn create_property_def(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -3040,7 +3031,6 @@ pub async fn create_property_def(
 /// Tauri command: list a space's property definitions, paginated.
 /// Delegates to [`list_property_defs_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_property_defs(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,
@@ -3056,7 +3046,6 @@ pub async fn list_property_defs(
 /// Tauri command: fetch a single property definition of a space by key.
 /// Delegates to [`get_property_def_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn get_property_def(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,
@@ -3072,7 +3061,6 @@ pub async fn get_property_def(
 /// Delegates to [`update_property_def_options_inner`]; the response carries
 /// the op refs it appended, none when the options are unchanged.
 #[tauri::command]
-#[specta::specta]
 pub async fn update_property_def_options(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -3096,7 +3084,6 @@ pub async fn update_property_def_options(
 /// definition. Delegates to [`set_property_def_description_inner`]; the
 /// response carries the op refs it appended, none when it is unchanged.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_property_def_description(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -3120,7 +3107,6 @@ pub async fn set_property_def_description(
 /// [`delete_property_def_inner`]; the response is the deleted definition and
 /// the op ref of its delete.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_property_def(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -3142,7 +3128,6 @@ pub async fn delete_property_def(
 /// vocabulary, and how many of its values don't fit it (#6206). Delegates to
 /// [`count_property_usage_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn count_property_usage(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,

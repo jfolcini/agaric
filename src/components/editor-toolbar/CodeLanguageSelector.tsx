@@ -14,9 +14,7 @@
  * Apply semantics are unchanged: outside a code block, selecting a language runs
  * `toggleCodeBlockSafely(editor, { language })` (single toggle chain that both
  * converts the block AND sets the language); inside one, it updates the
- * `codeBlock` node's `language` attribute directly. Turning a block into a code
- * block also clears its `listStyle`, as every other Turn-into target but the
- * two lists does (`listStyleForBlockType`).
+ * `codeBlock` node's `language` attribute directly.
  */
 
 import type { Editor } from '@tiptap/react'
@@ -33,7 +31,6 @@ import {
 import { CODE_LANGUAGES } from '@/components/FormattingToolbar/toolbar-config'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
-import { listStyleForBlockType, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 
@@ -79,15 +76,12 @@ export function CodeLanguageSelector({
     toggleCodeBlockSafely(editor, attrs)
     onTurnIntoCode?.()
     if (blockId === undefined) return
-    // The code block is committed first: the store's edit takes the block off its list in the
-    // edit's own undo entry, as `/code` does. A style cleared before that commit is in
-    // no entry, and one Ctrl+Z brings the text back without its bullet.
-    flushActiveDraft()
-      .then(() => setListStyle(blockId, listStyleForBlockType('code')))
-      .catch((err: unknown) => {
-        logger.error('CodeLanguageSelector', 'setListStyle (turn-into) failed', { blockId }, err)
-        notify.error(t('slash.turnIntoFailed'))
-      })
+    // The store's edit takes the block off its list in the edit's own undo entry, as `/code` does.
+    // A second clear here could land after an undo, and take the bullet it brought back.
+    flushActiveDraft().catch((err: unknown) => {
+      logger.error('CodeLanguageSelector', 'saving the code block failed', { blockId }, err)
+      notify.error(t('slash.turnIntoFailed'))
+    })
   }
 
   function applyLanguage(lang: string): void {

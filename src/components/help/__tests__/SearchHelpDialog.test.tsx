@@ -64,6 +64,16 @@ describe('SearchHelpDialog', () => {
     expect(toggles.textContent).not.toContain('Ab|')
   })
 
+  it('says what every row of its tables does', () => {
+    const { baseElement } = render(<SearchHelpDialog open onOpenChange={vi.fn()} />)
+    const cells = [...baseElement.querySelectorAll('tbody td:last-child')]
+    expect(cells.length).toBeGreaterThan(0)
+    const unexplained = cells
+      .filter((cell) => cell.textContent.trim() === '')
+      .map((cell) => cell.parentElement?.textContent)
+    expect(unexplained).toEqual([])
+  })
+
   it('has no a11y violations', async () => {
     const { baseElement } = render(<SearchHelpDialog open onOpenChange={vi.fn()} />)
     // Scope to the dialog content: Radix renders focus-guard <span> siblings

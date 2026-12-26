@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  afterFrame,
   activeMenu,
   blurEditors,
   deleteBlockViaContextMenu,
@@ -181,6 +182,7 @@ test.describe('Block-level undo/redo @editor', () => {
     await expect(nothingLeft).toBeVisible()
     await page.keyboard.press('Control+z')
     await settleBackend(page)
+    await afterFrame(page)
     await expect(nothingLeft).toHaveCount(1)
 
     expect(await storedText(page, typed)).toBe('typed on the first visit')

@@ -60,6 +60,7 @@ pub async fn run(
             local_ops_appended: true,
             domains: Some(pending.domains.into_iter().collect()),
             local_command: true,
+            defaults_given: pending.defaults_given.into_iter().collect(),
         });
         // What the headless bridge's `settle` waits for. The emit above has
         // already reached the bridge: its app never runs, so the main-thread

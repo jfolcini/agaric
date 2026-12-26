@@ -435,6 +435,7 @@ test.describe('a broken chip is removed (#5736) @editor @pages', () => {
     await expect(pageDocument).toBeFocused()
     await removeVia()
     await expect(removedToast(page)).toBeVisible()
+    await expect(pageDocument).toBeFocused()
     await page.keyboard.press('Control+z')
     await expect(pageChip).toHaveCount(1)
 

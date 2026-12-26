@@ -1,5 +1,5 @@
 {
-  "description": "#6758 — a `datetime` definition and its values. `create_property_def` takes `datetime` (migration 0134); under it `set_property` takes `value_date` in the stored form only, `YYYY-MM-DDTHH:MMZ` in UTC naming a real date and time (`validate_property_value`), and refuses a local time, a time with an offset, seconds and a day with `validation`; the stored form is a date under no other key. Reading a user's text into the stored form (`read_datetime`) is the caller's, so no step depends on the host's time zone but the day filters (the Pages view, the References panel, `filtered_blocks_query`, `query_by_property`, #6906): a day operand reads a stored instant as the device's day, and each value at noon UTC is on its UTC day from UTC-11 to UTC+11. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#6758 — a `datetime` definition and its values. `create_property_def` takes `datetime` (migration 0134); under it `set_property` takes `value_date` in the stored form only, `YYYY-MM-DDTHH:MMZ` in UTC naming a real date and time (`validate_property_value`), and refuses a local time, a time with an offset, seconds and a day with `validation`; the stored form is a date under no other key. Reading a user's text into the stored form (`read_datetime`) is the caller's, so no step depends on the host's time zone but the day filters (the Pages view, the References panel, `filtered_blocks_query`, `query_by_property`, #6906): a day operand reads a stored instant as the device's day, so each value they match is written `$LOCAL <day>T12:00`, noon in the host's zone. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -121,7 +121,7 @@
       {
         "block_id": "B1",
         "key": "starts",
-        "value": "2026-11-20T12:00Z",
+        "value": "$LOCAL 2026-11-20T12:00",
         "value_type": "Date"
       },
       {
@@ -133,13 +133,13 @@
       {
         "block_id": "B4",
         "key": "starts",
-        "value": "2026-11-14T12:00Z",
+        "value": "$LOCAL 2026-11-14T12:00",
         "value_type": "Date"
       },
       {
         "block_id": "B5",
         "key": "starts",
-        "value": "2026-11-20T12:00Z",
+        "value": "$LOCAL 2026-11-20T12:00",
         "value_type": "Date"
       }
     ]
@@ -471,7 +471,7 @@
         "blockId": "S1",
         "key": "starts",
         "value": {
-          "value_date": "2026-11-20T12:00Z"
+          "value_date": "$LOCAL 2026-11-20T12:00"
         }
       },
       "command": "set_property",
@@ -503,7 +503,7 @@
         "blockId": "S4",
         "key": "starts",
         "value": {
-          "value_date": "2026-11-14T12:00Z"
+          "value_date": "$LOCAL 2026-11-14T12:00"
         }
       },
       "command": "set_property",
@@ -515,7 +515,7 @@
         "blockId": "S5",
         "key": "starts",
         "value": {
-          "value_date": "2026-11-20T12:00Z"
+          "value_date": "$LOCAL 2026-11-20T12:00"
         }
       },
       "command": "set_property",

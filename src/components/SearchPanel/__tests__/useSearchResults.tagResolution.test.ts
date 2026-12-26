@@ -199,6 +199,29 @@ describe('useSearchResults — a page named in the query', () => {
     }
   })
 
+  it('looks up the page of a changed query', async () => {
+    mockResolvePageTitle.mockImplementation(async (title: string) => ({
+      status: 'ok',
+      data: { page_id: title === 'Ursula' ? PAGE : null },
+    }))
+    const { rerender } = renderHook(
+      ({ ast }) =>
+        useSearchResults({
+          debouncedAst: ast,
+          debouncedQuery: ast.freeText,
+          currentSpaceId: 'SPACE_A',
+          spaceIsReady: true,
+          toggles,
+        }),
+      { initialProps: { ast: parse('links-to:[[Nobody]]') } },
+    )
+    await waitFor(() => expect(mockedSearchBlocks).toHaveBeenCalled())
+    rerender({ ast: parse('links-to:[[Ursula]]') })
+    await waitFor(() =>
+      expect(searchPayloads().at(-1)?.filterExpr).toEqual({ type: 'And', children: [links] }),
+    )
+  })
+
   it('looks nothing up for an id', async () => {
     renderSearch(`NOT links-to:[[${PAGE}]]`)
     await waitFor(() => expect(mockedSearchBlocks).toHaveBeenCalled())

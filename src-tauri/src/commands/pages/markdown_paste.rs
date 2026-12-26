@@ -7,6 +7,7 @@
 use agaric_engine::materializer::LeftOutValue;
 
 use super::*;
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 
 /// Tells the frontend which values of a template a day or a meeting was made
 /// without. The payload is a `Vec<LeftOutValue>`;
@@ -691,7 +692,7 @@ pub(crate) async fn append_block_resolving_names(
         index,
     ))
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok((block, warnings))
 }
 
@@ -751,7 +752,7 @@ pub(crate) async fn edit_block_resolving_names(
         content,
     ))
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok((row, warnings))
 }
 

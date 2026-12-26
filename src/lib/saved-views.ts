@@ -29,6 +29,7 @@ import { unwrap, validationCode } from '@/lib/app-error'
 import { base64UrlToUtf8, utf8ToBase64Url } from '@/lib/base64url'
 import { commands, type FilterPrimitive } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
+import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { nameKey } from '@/lib/name-tokens'
@@ -187,7 +188,7 @@ export async function saveView(
 export async function renameSavedView(spaceId: string, id: string, name: string): Promise<boolean> {
   if (await nameRefused(spaceId, id, name)) return false
   try {
-    unwrap(await commands.editBlock(id, name, null))
+    unwrap(await editBlock(id, name, { replaceAll: true }))
   } catch (err) {
     // An alias another page holds, or a title that arrived since the check.
     if (validationCode(err) === ValidationCode.DuplicatePageTitle) return false
