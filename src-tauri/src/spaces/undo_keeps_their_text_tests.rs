@@ -57,6 +57,26 @@ async fn undo_and_redo_of_an_edit_keep_what_another_device_wrote_in_the_line() {
     assert_same_notes(&a, &b, &SPACE).await;
 }
 
+/// A revert from the History view puts back the text it shows, without what
+/// another device wrote since.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_revert_from_history_puts_back_the_text_it_shows() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
+    let line = a.block(&page, "milk").await;
+    met(&a, &b, &SPACE).await;
+
+    let bread = b.write(&line, "bread, milk").await;
+    a.edit(&line, "milk and eggs").await;
+    b.pull(&a, &SPACE).await;
+    assert_eq!(b.text(&line).await, "bread, milk and eggs");
+
+    crate::commands::revert_ops_inner(&b.pool, b.id, &b.mat, vec![bread])
+        .await
+        .unwrap();
+    assert_eq!(b.text(&line).await, "milk");
+}
+
 /// A replaces two words and undoes, which writes them as new text. B, which had
 /// not seen that, had replaced one of them: its undo puts it back once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -304,6 +304,9 @@ function relatedSummary(
     case 'LinkedFrom': {
       return t('pageBrowser.filter.summaryLinkedFromMatching', { matcher })
     }
+    case 'Below': {
+      return t('pageBrowser.filter.summaryBelow', { matcher })
+    }
     case 'Property': {
       return t('pageBrowser.filter.summaryPropertyMatching', { key: filter.by.key, matcher })
     }

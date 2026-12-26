@@ -1236,6 +1236,9 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetPropertyMatching': 'Property is a page that…',
   'pageBrowser.filter.facetPropertyMatchingDesc':
     'Blocks whose property holds a page that passes a filter: every book whose author is French.',
+  'pageBrowser.filter.facetBelow': 'Has a block below that…',
+  'pageBrowser.filter.facetBelowDesc':
+    'Blocks with a block under them, at any depth, that passes a filter. Turned around with NOT: every project with no open task.',
   'pageBrowser.filter.facetHasParentMatching': 'Has parent matching',
   'pageBrowser.filter.facetHasParentMatchingDesc': 'Blocks whose parent satisfies a nested filter.',
 
@@ -1255,6 +1258,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.summaryLinksToMatching': 'links to a page that: {{matcher}}',
   'pageBrowser.filter.summaryLinkedFromMatching': 'linked from a page that: {{matcher}}',
   'pageBrowser.filter.summaryPropertyMatching': '{{key}} is a page that: {{matcher}}',
+  'pageBrowser.filter.summaryBelow': 'has below: {{matcher}}',
   'pageBrowser.filter.summaryHasParentMatching': 'parent: {{matcher}}',
   'pageBrowser.filter.summaryOnPage': 'on a page that: {{matcher}}',
 

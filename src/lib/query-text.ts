@@ -427,6 +427,9 @@ function relationWord(by: Relation): string {
     case 'LinkedFrom': {
       return 'linked-from'
     }
+    case 'Below': {
+      return 'below'
+    }
     case 'Property': {
       return `prop:${by.key}`
     }

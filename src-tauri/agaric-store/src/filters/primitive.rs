@@ -171,6 +171,8 @@ pub enum Relation {
     LinkedFrom,
     /// A page the block's `key` property holds, alone or in a list.
     Property { key: String },
+    /// Any block under the block, at any depth.
+    Below,
 }
 
 /// Predicate on a `has-property:` primitive.
