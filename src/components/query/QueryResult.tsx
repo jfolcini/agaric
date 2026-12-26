@@ -484,6 +484,7 @@ export function QueryResult({
               columns={columns}
               pageTitles={pageTitles}
               {...tableSort}
+              onColumns={picker.onChange}
               onNavigate={onNavigate}
               resolveBlockTitle={resolveBlockTitle}
               customProps={customProps}

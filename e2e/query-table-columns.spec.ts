@@ -9,6 +9,8 @@
 import type { Page } from '@playwright/test'
 
 import {
+  carryOver,
+  centerOf,
   expect,
   expectNoHorizontalOverflow,
   focusBlock,
@@ -17,7 +19,10 @@ import {
   reopenPage,
   saveBlock,
   test,
+  TOUCH_HOLD_MS,
+  touchLongPress,
   waitForBoot,
+  withTouch,
 } from './helpers'
 import { modeSwitch, openPageByTitle, PAGE_EDITOR, seedPage } from './page-mode'
 
@@ -146,6 +151,69 @@ test('a row its edited cell sorts off the page stays until the next cell is done
       return held.find(({ key }) => key === 'shoe')?.value_text
     })
     .toBe('new')
+})
+
+test('a heading dragged in a query block moves its column, and not the block @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedPage(page, 'Projects table', [
+    [0, 'Above'],
+    [0, '{{query type:property key:project table:true}}'],
+  ])
+  await openPageByTitle(page, 'Projects table')
+  const table = page.locator('[data-testid="query-result"] table')
+  const headers = table.getByRole('columnheader')
+  await expect(headers).toHaveText(['Content', 'Context', 'Project', 'Page'])
+  const from = await centerOf(table.getByRole('button', { name: 'Sort by Project' }), 'heading')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await carryOver(from, headers.nth(1), (x, y) => page.mouse.move(x, y), 8)
+  await expect(page.getByTestId('column-drop-line')).toBeVisible()
+  await page.mouse.up()
+  await expect(headers).toHaveText(['Content', 'Project', 'Context', 'Page'])
+
+  await reopenPage(page, 'Projects table')
+  await expect(headers).toHaveText(['Content', 'Project', 'Context', 'Page'])
+  await expect(page.locator('[data-testid="sortable-block"]').first()).toContainText('Above')
+})
+
+test.describe('with a finger @search @editor @mobile', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('a hold on a heading in a query block opens no block menu, and behind its sheet lifts nothing', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await seedPage(page, 'Projects table', [
+      [0, 'Above'],
+      [0, '{{query type:property key:project table:true}}'],
+    ])
+    await openPageByTitle(page, 'Projects table')
+    const table = page.locator('[data-testid="query-result"] table')
+    // By tag: an open sheet hides the table from the accessibility tree.
+    const headers = table.locator('th')
+    const automatic = ['Content', 'Context', 'Project', 'Page']
+    await expect(headers).toHaveText(automatic)
+    const heading = table.getByRole('button', { name: 'Context', exact: true })
+
+    // Past the block's own hold.
+    await touchLongPress(page, '[data-testid="query-result"] th:nth-child(2) button', 900)
+    await expect(page.locator('[role="menu"], [role="dialog"]')).toHaveCount(0)
+    await expect(headers).toHaveText(automatic)
+
+    await heading.tap()
+    const sheet = page.getByRole('dialog', { name: 'Context' })
+    await expect(sheet).toBeVisible()
+    await withTouch(page, async (touch) => {
+      await touch.start(60, 80)
+      // Longer than the hold that lifts a heading.
+      await page.waitForTimeout(TOUCH_HOLD_MS)
+      for (let x = 70; x <= 300; x += 10) await touch.move(x, 80)
+      await expect(headers.nth(1)).toHaveCSS('opacity', '1')
+      await touch.end()
+    })
+    await expect(headers).toHaveText(automatic)
+  })
 })
 
 test('a column whose only value is removed stays until the page is opened again @search @editor', async ({
