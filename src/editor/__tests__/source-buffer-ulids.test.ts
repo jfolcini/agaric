@@ -323,6 +323,13 @@ describe('paste', () => {
       expect(text(fenced)).toBe(`\`\`\`\nf${open}((${REF}))\n\`\`\``)
     },
   )
+
+  it('any other text after a typed (( lands beside it', () => {
+    const ed = build('see ((')
+    caret(ed, 'see (('.length)
+    paste(ed, 'Plan')
+    expect(text(ed)).toBe('see ((Plan')
+  })
 })
 
 describe('the title hint', () => {
