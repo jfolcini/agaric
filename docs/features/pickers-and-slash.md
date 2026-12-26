@@ -19,6 +19,7 @@ The trigger characters are **not user-rebindable**; [Keyboard](keyboard.md#whats
 | `:` | Emoji | The matching emoji, replacing the `:shortcode`. Needs at least two letters or digits after the colon, and a space or the start of the block before it, so `3:30`, `http://` and `::` stay plain text. Typing the closing colon of an exact name (`:joy:`) converts it without the popup. Can be turned off in Settings → Editor. | `:tada` → 🎉 |
 
 The popups share the same look and keys: `↑ ↓` to move, `Enter` or `Tab` (or a click) to pick, `Esc` to close; `Space` types into the query, so `[[multi word page` works.
+`Enter` or `Tab` pressed while the results still load picks the first one when they arrive, in the place it was pressed: you can keep typing after it. Leaving the block before then, or editing what you searched for, keeps the text as you typed it.
 The popup sits near the trigger and flips to stay on screen.
 
 ## How pickers match

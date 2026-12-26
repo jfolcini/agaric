@@ -47,6 +47,25 @@ export function isSuggestionPopupVisible(): boolean {
 }
 
 /**
+ * Whether a picker is open. It hides its popup until its first results, but an
+ * Enter or Tab pressed before them is still its pick.
+ */
+function isPickerOpen(dom: HTMLElement): boolean {
+  return dom.getAttribute('aria-expanded') === 'true'
+}
+
+function isOpenPickersPick(event: KeyboardEvent, dom: HTMLElement): boolean {
+  return (
+    (event.key === 'Enter' || isTabKey(event)) &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    isPickerOpen(dom)
+  )
+}
+
+/**
  * Is an inline `{{query …}}` ghost-text hint currently on screen?
  *
  * The QueryHint extension (src/editor/extensions/query-hint.ts) renders its
@@ -720,6 +739,8 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
         if (isSuggestionPopupVisible()) return // let ProseMirror / Suggestion plugin handle it
       }
 
+      if (isOpenPickersPick(event, editor.view.dom)) return
+
       // Tab now indents/dedents blocks. Two reasons to let Tab pass
       // through to the browser/ProseMirror untouched:
       //   1. A suggestion popup is open → defer to the Suggestion plugin's
@@ -823,7 +844,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
 
       // Defer to the Suggestion plugin while its popup is open (Enter selects an
       // item, Backspace edits the query) — mirrors the keydown popup guard.
-      if (isSuggestionPopupVisible()) return
+      if (isSuggestionPopupVisible() || isPickerOpen(editor.view.dom)) return
 
       // Inside a code block / table, Enter and Backspace belong to ProseMirror
       // (newline in the fence, paragraph/cell edits) — same guard as keydown.
