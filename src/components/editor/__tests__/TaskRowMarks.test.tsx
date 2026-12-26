@@ -4,7 +4,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -216,6 +216,30 @@ describe('TaskRowMarks', () => {
       expect(document.body).toHaveFocus()
       rerender(row(null))
       await waitFor(() => expect(screen.getByRole('listitem')).toHaveFocus())
+    })
+
+    it('leaves the focus where it went after its editor closed', async () => {
+      const { rerender } = render(row(DUE))
+      fireEvent.click(screen.getByRole('button'))
+      const clear = await screen.findByRole('button', { name: t('dateChip.clear') })
+      clear.focus()
+      vi.useFakeTimers()
+      try {
+        fireEvent.keyDown(clear, { key: 'Escape' })
+        rerender(
+          <>
+            {row(null)}
+            <input />
+          </>,
+        )
+        screen.getByRole('textbox').focus()
+        act(() => {
+          vi.runAllTimers()
+        })
+        expect(screen.getByRole('textbox')).toHaveFocus()
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('leaves the focus its editor hands back to a chip that is still there', async () => {

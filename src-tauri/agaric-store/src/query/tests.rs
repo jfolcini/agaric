@@ -3028,6 +3028,7 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     const BODY: &str = "01SOURCEBODY0000000000000B";
     const TRASHED: &str = "01SOURCETRASH000000000000D";
     const ELSEWHERE: &str = "01ELSEWHERE00000000000000E";
+    const QUERY: &str = "01SOURCEQUERY000000000000C";
     insert_on_page(&pool, LINK_SOURCE, "page", LINK_SOURCE, false).await;
     insert_on_page(&pool, BODY, "content", LINK_SOURCE, false).await;
     insert_on_page(&pool, TRASHED, "content", LINK_SOURCE, true).await;
@@ -3038,6 +3039,15 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     // A trashed block on the page and another page hold the rest.
     insert_link(&pool, TRASHED, "01B3000000000000000000000").await;
     insert_link(&pool, ELSEWHERE, "01B4000000000000000000000").await;
+    // A query block on the page names a page to look for, which is no link.
+    insert_on_page(&pool, QUERY, "content", LINK_SOURCE, false).await;
+    insert_link(&pool, QUERY, ELSEWHERE).await;
+    sqlx::query("UPDATE blocks SET content = '{{query links-to:[[' || ? || ']]}}' WHERE id = ?")
+        .bind(ELSEWHERE)
+        .bind(QUERY)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let resp = compile_and_run(
         &pool,
