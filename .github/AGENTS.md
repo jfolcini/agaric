@@ -28,7 +28,7 @@
 - **`Swatinem/rust-cache` hashes every `CARGO*` / `RUST*` variable and `.cargo/config.toml` into its key,** so a lane restoring another job's key copies that job's environment and toolchain setup order (mold before the cache step), or it never matches. A `--config` flag or profile change it does not hash needs a renamed `shared-key` in the same PR (`rust-cov-deps-o2`): the full match restores a tree built the old way, rust-cache saves nothing, and every run rebuilds.
 - **The real-backend lane's build restores `rust-mcp` with `save-if: false`:** a key of its own never hit while only `main`'s weekly run saved it (#5853). Its runtime `.debs` are saved on a miss by `main`'s runs of the lane: a PR's run restores that cache but cannot save it.
 - `actions/apt-install` with `cache: 'true'` caches the `.debs` with the package lists they were resolved from, keyed on what the runner image's own lists resolve to, so a lane's package set or an image update picks its key with no suffix to bump; on a hit it installs with no `apt-get update` and no network.
-- A cache-poisoning suppression is an inline `# zizmor: ignore[cache-poisoning]` on its step, never an entry in `zizmor.yml`. Only a job that never signs or publishes may restore a cache; `release.yml`'s own jobs restore none (#3542); the workflows it calls restore caches but ship nothing.
+- A cache-poisoning suppression is an inline `# zizmor: ignore[cache-poisoning]` on its step, never an entry in `zizmor.yml`. Only a job that never signs or publishes may restore a cache; `release.yml`'s own jobs restore none (#3542), and neither does `_desktop-build.yml`, which builds what ships; the other workflows it calls restore caches but ship nothing.
 
 ## Pins
 
