@@ -557,6 +557,34 @@ async fn a_block_dragged_from_another_page_under_a_new_one_follows_the_page_7775
     let _ = one;
 }
 
+/// What A wrote under the block B dragged comes with the import that takes the
+/// page out of its old doc.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_the_mover_wrote_under_a_dragged_block_follows_the_page() {
+    let (a, b, page, [_one]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let dragged = a.block(&other, "dragged").await;
+    let under = a.block(&dragged, "under it").await;
+    met(&a, &b, &BOTH).await;
+
+    let new = b.block(&page, "new").await;
+    b.drag(&dragged, &new, 0).await;
+    a.edit(&under, "under it, edited on A").await;
+    a.block(&dragged, "added on A").await;
+    a.move_page(&page, PERSONAL).await;
+
+    let outline = [
+        "1",
+        "new",
+        "  dragged",
+        "    under it, edited on A",
+        "    added on A",
+    ];
+    b.pull(&a, &BOTH).await;
+    assert_eq!(b.outline(&page).await, outline);
+    ends_as(&a, &b, &page, &outline).await;
+}
+
 /// The device that moved the page hears of the drag before the one that
 /// dragged has heard of the move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
