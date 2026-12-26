@@ -3454,6 +3454,8 @@ jobs:
           sleep 20
           kill -0 "$pid" 2>/dev/null || fail 'the app ended within 20 s of its boot'
           kill "$pid"
+          # The next start would hand over to an app that is still ending.
+          wait "$pid" || true
 
       # The Dock's Quit, logging out and shutting down (`macos_terminate.rs`). An
       # app that never answers them blocks the logout.

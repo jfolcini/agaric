@@ -23,3 +23,5 @@ macOS is let go when the app would end by itself (`ExitRequested`), and by a tim
 **Reds**, with `may_terminate` answering "now", which is what macOS got before: `cargo nextest run -p agaric --lib -E 'test(tray::tests::macos)'` failed four of its five tests on the missing `wait`. The fifth, *does not wait while no page listens*, pins what stays.
 
 **Not covered.** A logout and a shutdown themselves are for a real Mac (#6514). The end of a Windows or Linux session does not wait, as before.
+
+**Review.** The independent review found the second quit that waited (fixed as above), the comment on `app_menu`, whose reason had changed (corrected; its *Quit* stays, because a second `Cmd+Q` ends the app at once that way), and the lane starting the app again before the one before had ended (it waits now).

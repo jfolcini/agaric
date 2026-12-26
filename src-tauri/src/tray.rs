@@ -172,8 +172,9 @@ mod desktop {
         Ok(())
     }
 
-    /// Tauri's own menu, whose *Quit* (and `Cmd+Q`) calls `terminate:`, which ends
-    /// the process without a `RunEvent` that could be held back.
+    /// Tauri's own menu with a *Quit* (and `Cmd+Q`) that goes to [`quit`]. Tauri's
+    /// calls `terminate:`, and while `AppKit` waits there for the last saves, it
+    /// does not hear the menu's second *Quit*.
     #[cfg(target_os = "macos")]
     pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         let menu = Menu::default(app)?;
