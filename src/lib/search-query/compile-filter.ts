@@ -130,10 +130,7 @@ export function pathPatterns(token: FilterToken): string[] {
   return isPath(token) ? prepareGlobs([token.value]) : []
 }
 
-type PathToken = Extract<FilterToken, { kind: 'pathInclude' | 'pathExclude' }>
-
-const isPath = (token: FilterToken): token is PathToken =>
-  token.kind === 'pathInclude' || token.kind === 'pathExclude'
+const isPath = (token: FilterToken) => token.kind === 'pathInclude' || token.kind === 'pathExclude'
 
 /** One `State` / `Priority` leaf over `values`, `none` as the null bucket, as search builds it. */
 function membership(
