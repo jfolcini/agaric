@@ -13,6 +13,7 @@ import type {
   SortKey,
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { withColumnFilters } from '@/lib/column-filter'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
 import { resolveLegacyQueryToFilterExpr } from '@/lib/inline-query-resolve'
@@ -20,7 +21,7 @@ import { decodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { logger } from '@/lib/logger'
 import { parseDate } from '@/lib/parse-date'
 import { queryClient } from '@/lib/query-client'
-import { queryMatches, readQuerySort } from '@/lib/query-result-columns'
+import { queryMatches, readQueryFilters, readQuerySort } from '@/lib/query-result-columns'
 import { compileQueryText, isLegacyQueryText } from '@/lib/query-text'
 import { type PropertyFilter, parseQueryExpression } from '@/lib/query-utils'
 import { paginationLimit } from '@/lib/safe-limit'
@@ -288,7 +289,7 @@ export async function fetchTextInlineQuery(
     throw new QueryValidationError(message)
   }
   return await fetchRichInlineQuery(
-    compiled.filter,
+    withColumnFilters(compiled.filter, readQueryFilters(expression)),
     pageCursor,
     spaceId,
     readQuerySort(expression),
@@ -312,7 +313,12 @@ export async function resolveInlineQuery(
 ): Promise<QueryFetchResult> {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) {
-    return await fetchRichInlineQuery(structured.filter, pageCursor, spaceId, structured.sort)
+    return await fetchRichInlineQuery(
+      withColumnFilters(structured.filter, structured.filters ?? []),
+      pageCursor,
+      spaceId,
+      structured.sort,
+    )
   }
   if (!isLegacyQueryText(expression)) {
     return await fetchTextInlineQuery(expression, pageCursor, spaceId, pageId)
@@ -328,7 +334,7 @@ export async function resolveInlineQuery(
   })
   if (resolved.filterExpr != null) {
     return await fetchRichInlineQuery(
-      resolved.filterExpr,
+      withColumnFilters(resolved.filterExpr, readQueryFilters(expression)),
       pageCursor,
       spaceId,
       readQuerySort(expression),
@@ -395,7 +401,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     refetch,
   } = useInfiniteQuery(
     {
-      // `today` in the text is another day after midnight.
+      // The day too: `due:today` and a filter such as *this week* ask for another then.
       queryKey: ['queryExecution', currentSpaceId, expression, pageId, today],
       // Resolve the execution path:
       //   1. A structured (`v2:`) payload runs through the rich engine.
@@ -495,7 +501,8 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     hasMore: hasNextPage,
     loadingMore: isFetchingNextPage,
     pageTitles,
-    sortable: data?.pages[0]?.sortable === true,
+    // Until the answer says otherwise, so its filters stay in reach while it loads, and when it fails.
+    sortable: data?.pages[0]?.sortable ?? data === undefined,
     resultsUpdatedAt: dataUpdatedAt,
     handleLoadMore,
     fetchResults,

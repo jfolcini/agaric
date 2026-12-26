@@ -33,7 +33,7 @@ pub enum TagExpr {
 
 ## Property queries
 
-`query_by_property(key, value, op)` filters by typed property column. The op enum (`CompareOp`, `src-tauri/agaric-store/src/backlink/types.rs`) is `Eq / Neq / Lt / Gt / Lte / Gte / Contains / StartsWith`. Numeric / date comparisons use `value_num` / `value_date`; text comparisons use `value_text` / `value_text_in` (LIKE prefix / exact).
+`query_by_property(key, value, op)` filters by typed property column. The op enum (`CompareOp`, `src-tauri/agaric-store/src/backlink/types.rs`) is `Eq / Neq / Lt / Gt / Lte / Gte / Contains / StartsWith`. Numeric / date comparisons use `value_num` / `value_date`; text comparisons use `value_text` / `value_text_in` (LIKE prefix / exact); `Eq` / `Neq` of a text fold ASCII case, except a select's options (`text_is`).
 
 Property keys reserved for built-ins (`todo_state`, `due_date`, etc.) are denormalised to dedicated columns on `blocks`. Query for these is direct column comparison; non-built-in keys go through `block_properties`.
 
