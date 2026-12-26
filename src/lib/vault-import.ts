@@ -118,8 +118,10 @@ export const SPACE_FILE_PATH = `${AGARIC_DIR}space.json`
  * on one that holds several values, `description` only on one that has
  * one), the title of each file whose
  * path does not read back as it ({@link pathTitle}), keyed by that path, and
- * each tag that has a colour, offers its blocks keys (`tag_properties`), gives defaults under
- * them (`tag_defaults`) or keeps its table's order, which no note carries (absent from an older export).
+ * each tag that has a colour, offers its blocks keys (`tag_properties`), gives
+ * defaults under them (`tag_defaults`), lists the keys that take its pages
+ * (`tag_referenced_by`) or keeps its table's order, which no note carries (absent
+ * from an older export).
  */
 export interface SpaceFile {
   name?: string | undefined
@@ -135,15 +137,24 @@ export interface SpaceFile {
 }
 
 /**
- * A tag of a {@link SpaceFile}: its name, its colour, the keys it offers, the text of its
- * `tag_defaults` and its table (`tag_table`), each only when set.
+ * A tag of a {@link SpaceFile}: its name, its colour, the keys it offers, the
+ * text of its `tag_defaults`, the keys that take its pages and its table
+ * (`tag_table`), each only when set.
  */
 export interface SpaceTag {
   name: string
   color?: string | undefined
-  properties?: string[]
+  properties?: string[] | undefined
   defaults?: string | undefined
   table?: string
+  referencedBy?: string[] | undefined
+}
+
+/** Whether `value` is absent or a list of keys. */
+function isOptionalKeyList(value: unknown): value is string[] | undefined {
+  return (
+    value === undefined || (Array.isArray(value) && value.every((key) => typeof key === 'string'))
+  )
 }
 
 /** `value` as a {@link SpaceTag}, or a thrown `TypeError` when it is not one. */
@@ -154,9 +165,8 @@ function parseSpaceTag(value: unknown): SpaceTag {
     (value['color'] !== undefined && typeof value['color'] !== 'string') ||
     (value['defaults'] !== undefined && typeof value['defaults'] !== 'string') ||
     (value['table'] !== undefined && typeof value['table'] !== 'string') ||
-    (value['properties'] !== undefined &&
-      (!Array.isArray(value['properties']) ||
-        !value['properties'].every((key) => typeof key === 'string')))
+    !isOptionalKeyList(value['properties']) ||
+    !isOptionalKeyList(value['referencedBy'])
   ) {
     throw new TypeError('not a tag')
   }
@@ -164,7 +174,8 @@ function parseSpaceTag(value: unknown): SpaceTag {
     name: value['name'],
     color: value['color'] as string | undefined,
     defaults: value['defaults'] as string | undefined,
-    ...(Array.isArray(value['properties']) ? { properties: value['properties'] as string[] } : {}),
+    properties: value['properties'],
+    referencedBy: value['referencedBy'],
     ...(typeof value['table'] === 'string' ? { table: value['table'] } : {}),
   }
 }
@@ -217,7 +228,7 @@ function parseSpaceFile(text: string): SpaceFile {
  * Restore a folder pick's {@link SPACE_FILE_PATH} into `spaceId`: create each
  * definition the space lacks (one it has is left alone), so the notes' typed
  * values land typed, give each listed tag, made when the space lacks it, the
- * colour, offered keys and defaults it lacks, and answer the recorded titles by path.
+ * colour, keys and defaults it lacks, and answer the recorded titles by path.
  * Each failure is logged and answered as a warning; the notes import either
  * way.
  */
@@ -277,7 +288,7 @@ export async function restoreSpaceFile(
 }
 
 /**
- * Give the tag `tag` names in `spaceId` the colour, offered keys, defaults and table it lacks;
+ * Give the tag `tag` names in `spaceId` the colour, key lists, defaults and table it lacks;
  * creating a tag the space holds answers that tag.
  */
 async function restoreTag(tag: SpaceTag, spaceId: string): Promise<void> {
@@ -302,8 +313,14 @@ async function restoreTag(tag: SpaceTag, spaceId: string): Promise<void> {
       }),
     )
   }
-  if (tag.properties !== undefined && tag.properties.length > 0 && !held.has('tag_properties')) {
-    await savePropertyList(id, 'tag_properties', tag.properties)
+  const lists = [
+    ['tag_properties', tag.properties],
+    ['tag_referenced_by', tag.referencedBy],
+  ] as const
+  for (const [key, list] of lists) {
+    if (list !== undefined && list.length > 0 && !held.has(key)) {
+      await savePropertyList(id, key, list)
+    }
   }
 }
 

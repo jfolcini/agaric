@@ -19,12 +19,12 @@ import {
   parseSelectOptions,
   readCurrentValue,
 } from '@/components/properties/PropertyRowEditor/shared'
+import type { RefPage } from '@/components/properties/RefPageList'
 import { type SelectOptionsEditorState, useSelectOptionsDraft } from '@/hooks/useSelectOptionsDraft'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, PageHeading, PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { pageIndexQuery } from '@/lib/page-index'
@@ -40,7 +40,6 @@ export interface UsePropertyRowEditorArgs {
   onDefUpdated?: ((updatedDef: PropertyDefinition) => void) | undefined
   /** Called once the ref picker has written its page (a list's one more item), with the ops. */
   onRefSaved?: ((refs: OpRef[]) => void) | undefined
-  onCreateNewPage?: ((title: string) => void | Promise<void>) | undefined
   /**
    * When true, `textLike.handleBlur` always calls `onSave` on blur,
    * even when the input value is unchanged from `currentValue`. Used for a
@@ -70,11 +69,10 @@ export interface RefPickerEditorState {
   setOpen: (v: boolean) => void
   search: string
   setSearch: (v: string) => void
-  filteredPages: PageHeading[]
+  pages: PageHeading[]
   savingRefPageId: string | null
   handleOpen: () => void
-  handleSelectPage: (page: PageHeading) => Promise<void>
-  handleCreateNewPage: () => Promise<void>
+  handleSelectPage: (page: RefPage) => Promise<void>
 }
 
 export interface UsePropertyRowEditorReturn {
@@ -99,7 +97,6 @@ export function usePropertyRowEditor({
   onSave,
   onDefUpdated,
   onRefSaved,
-  onCreateNewPage,
   forceSaveOnBlur,
 }: UsePropertyRowEditorArgs): UsePropertyRowEditorReturn {
   const { t } = useTranslation()
@@ -235,17 +232,8 @@ export function usePropertyRowEditor({
       })
   }, [t, currentSpaceId])
 
-  const filteredRefPages = useMemo(() => {
-    // A list's picker offers the pages it does not hold yet.
-    const held = new Set(prop.value_list ?? [])
-    const pages = held.size === 0 ? refPages : refPages.filter((p) => !held.has(p.id))
-    if (!refSearch) return pages
-    // Unicode-aware fold.
-    return pages.filter((p) => matchesSearchFolded(p.content || '', refSearch))
-  }, [refPages, refSearch, prop.value_list])
-
   const handleSelectRefPage = useCallback(
-    async (page: PageHeading) => {
+    async (page: RefPage) => {
       // Sub-fix 8 — show a Spinner gated on the same Promise as the
       // save so it never sticks if the IPC call rejects.
       setSavingRefPageId(page.id)
@@ -284,24 +272,6 @@ export function usePropertyRowEditor({
     [blockId, prop.key, prop.value_list, def, onRefSaved, t],
   )
 
-  const handleCreateNewPage = useCallback(async () => {
-    if (!onCreateNewPage) return
-    const title = refSearch.trim()
-    if (!title) return
-    try {
-      await onCreateNewPage(title)
-      setRefPickerOpen(false)
-    } catch (err) {
-      logger.error(
-        'PropertyRowEditor',
-        'Failed to create page from ref picker',
-        { blockId, key: prop.key, title },
-        err,
-      )
-      notify.error(t('pageProperty.saveFailed'))
-    }
-  }, [onCreateNewPage, refSearch, blockId, prop.key, t])
-
   return {
     valueType,
     currentValue,
@@ -313,11 +283,10 @@ export function usePropertyRowEditor({
       setOpen: setRefPickerOpen,
       search: refSearch,
       setSearch: setRefSearch,
-      filteredPages: filteredRefPages,
+      pages: refPages,
       savingRefPageId,
       handleOpen: handleOpenRefPicker,
       handleSelectPage: handleSelectRefPage,
-      handleCreateNewPage,
     },
   }
 }

@@ -48,6 +48,7 @@ describe('undo of an edit another device has added to', () => {
     ['X today', 'eggs today', 'my eggsX today', 'my eggs today'],
     ['buy', 'buy eggs', 'buy eggs today', 'buy eggs today'],
     ['today', 'eggs today', 'my eggs today', 'my eggs today'],
+    ['z', 'abq中z', '中!abz', 'abq中!abz'],
     ['buy Xtwo', 'buy redtwo', 'buy Xred', 'buy red'],
     ['twoX', 'twored', 'redX', 'red'],
     ['buy Xtwo', 'buy redtwo', 'buy X', 'buy red'],

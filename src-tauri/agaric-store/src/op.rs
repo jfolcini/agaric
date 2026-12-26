@@ -914,9 +914,9 @@ pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
 /// `attachments`, the key a file writes a block's files under (#6277
 /// decision 9), `bookmark`, a page's place in the sidebar's bookmarks,
 /// `saved_view`, which makes a page a saved view, `icon`, a page's emoji,
-/// [`TAG_PROPERTIES_KEY`], [`TAG_DEFAULTS_KEY`], and `tag_table`, how a tag's page shows its table. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
+/// [`TAG_PROPERTIES_KEY`], [`TAG_DEFAULTS_KEY`], [`TAG_REFERENCED_BY_KEY`], and `tag_table`, how a tag's page shows its table. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
 /// mirrored by `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
-pub const INTERNAL_PROPERTY_KEYS: [&str; 20] = [
+pub const INTERNAL_PROPERTY_KEYS: [&str; 21] = [
     "repeat",
     "created_at",
     "completed_at",
@@ -937,10 +937,11 @@ pub const INTERNAL_PROPERTY_KEYS: [&str; 20] = [
     "tag_properties",
     "tag_table",
     "tag_defaults",
+    "tag_referenced_by",
 ];
 
 /// The keys a tag's blocks are offered as empty rows: a list of user
-/// property keys on the tag block, the one internal key that holds a list.
+/// property keys on the tag block.
 pub const TAG_PROPERTIES_KEY: &str = "tag_properties";
 
 /// The values a block that gets the tag is given under the tag's
@@ -948,6 +949,11 @@ pub const TAG_PROPERTIES_KEY: &str = "tag_properties";
 /// value written as a property line writes it, or [`TAG_DEFAULT_TODAY`] for a
 /// date.
 pub const TAG_DEFAULTS_KEY: &str = "tag_defaults";
+
+/// The page-reference keys whose values are pages with the tag, as `author`
+/// is for `person`: a list of user property keys on the tag block. It orders
+/// what a picker offers and refuses no page.
+pub const TAG_REFERENCED_BY_KEY: &str = "tag_referenced_by";
 
 /// The day a block gets its tag, as a date key's default.
 pub const TAG_DEFAULT_TODAY: &str = "today";
@@ -2988,6 +2994,7 @@ mod tests {
             "tag_properties",
             "tag_table",
             "tag_defaults",
+            "tag_referenced_by",
             "canvas",
             "canvas_rect",
             "canvas_edge_01J7214CANVASTARGET000000001",

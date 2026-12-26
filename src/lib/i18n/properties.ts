@@ -699,6 +699,10 @@ export const properties: Record<string, string> = {
   'properties.refPickerEmptyTitle': 'No pages found',
   'properties.refPickerEmptyDescription': 'Try a different search term.',
   'properties.createNewPageAction': 'Create new page "{{name}}"',
+  'properties.refPagesTagged': 'Tagged {{tag}}',
+  'properties.refOtherPages': 'Other pages',
+  'properties.createTaggedPageAction': 'Create new page "{{name}}" tagged #{{tag}}',
+  'properties.createdPageUntagged': 'The page is made, but the tag could not be added',
 
   // Translators: BlockPropertyDrawer while loading: screen-reader label of the loading placeholder
   // and the tooltip of the disabled add-property button.
@@ -869,7 +873,9 @@ export const properties: Record<string, string> = {
   // "Properties for tagged blocks" ("fields" are these properties): the keys listed as removable chips, toasts for adding or removing one, and "Set on tagged
   // blocks": pick a key (`{{key}}`, a property name) and a value, two checkboxes, a confirmation
   // counting the blocks that get the value (`{{added}}`) and the values it replaces
-  // (`{{changed}}`), and the toast after the write (`{{n}}` blocks written).
+  // (`{{changed}}`), and the toast after the write (`{{n}}` blocks written). `tagProperties.default*`:
+  // the value beside each key that a block is given when it gets the tag ("Day tagged" is that day).
+  // `tagProperties.pages*`: the tag whose pages a key whose value is a page is chosen from.
   'property.suggestedFrom': 'From #{{tag}}',
   'tagProperties.section': 'Fields and bulk edit',
   'tagProperties.title': 'Properties for tagged blocks',
@@ -879,7 +885,12 @@ export const properties: Record<string, string> = {
   'tagProperties.default': 'Default',
   'tagProperties.defaultLabel': 'Default for {{key}}',
   'tagProperties.defaultToday': 'Day tagged',
-  'tagProperties.noDefault': 'No default: pages and lists take none',
+  'tagProperties.noDefault': 'No default: a list takes none',
+  'tagProperties.pages': 'Pages',
+  'tagProperties.pagesLabel': 'Pages {{key}} takes',
+  'tagProperties.anyPage': 'Any page',
+  'tagProperties.pagesOfTag': '{{key}} now offers pages tagged #{{tag}} first',
+  'tagProperties.pagesOfAny': '{{key}} now offers every page alike',
   'tagProperties.removeDefault': 'Remove the default for {{key}}',
   'tagProperties.defaultSaved': 'Blocks that get this tag now get the default for {{key}}',
   'tagProperties.defaultRemoved': 'Blocks that get this tag no longer get a default for {{key}}',
