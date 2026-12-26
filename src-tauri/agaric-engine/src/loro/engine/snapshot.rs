@@ -412,6 +412,7 @@ impl LoroEngine {
         // Capture pre-import oplog frontiers for the no-op short-circuit.
         let before_frontiers = self.doc.oplog_frontiers();
 
+        let had = self.doc.oplog_vv();
         let (cap, status) = self.import_payload_capturing_diff(payload);
         let (pending, failed) = match status {
             Ok(pending) => (pending, None),
@@ -434,16 +435,7 @@ impl LoroEngine {
         // No-op short-circuit — zero ops appended ⇒ state unchanged ⇒
         // nothing to reproject, purge, or re-inherit.
         if self.doc.oplog_frontiers() == before_frontiers {
-            return Ok(ImportDelta {
-                changed: Vec::new(),
-                rank_only: Vec::new(),
-                purged: Vec::new(),
-                tag_scope: TagScope::Subtrees(Vec::new()),
-                def_keys: Vec::new(),
-                pending,
-                kept: Vec::new(),
-                failed: None,
-            });
+            return Ok(ImportDelta::nothing(pending));
         }
         let after_import_frontiers = self.doc.oplog_frontiers();
 
@@ -469,6 +461,8 @@ impl LoroEngine {
                 changed,
                 rank_only,
                 purged: Vec::new(),
+                replaced: Vec::new(),
+                had,
                 tag_scope,
                 def_keys: sorted(cap.def_keys),
                 pending,
@@ -480,7 +474,12 @@ impl LoroEngine {
         // Structural / fallback path. The kept blocks and the merged twins
         // are moved by ops this import's diff does not hold, so either takes
         // the brute-force path below, as `migrated` does.
-        let (purged, kept, merged) = self.reindex_purged_and_kept()?;
+        let Reindexed {
+            purged,
+            replaced,
+            kept,
+            merged,
+        } = self.reindex_purged_and_kept()?;
 
         if cap.fallback || migrated || merged || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
@@ -493,6 +492,8 @@ impl LoroEngine {
                 changed: self.enumerate_live_preorder(),
                 rank_only: Vec::new(),
                 purged,
+                replaced,
+                had,
                 tag_scope: TagScope::Global,
                 def_keys: sorted(cap.def_keys),
                 pending,
@@ -510,6 +511,8 @@ impl LoroEngine {
             changed,
             rank_only,
             purged,
+            replaced,
+            had,
             tag_scope,
             def_keys: sorted(cap.def_keys),
             pending,
@@ -520,8 +523,9 @@ impl LoroEngine {
 
     /// Rebuilds the index after a structural import, merging the twin nodes
     /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), the Trash pages of the local blocks kept from
-    /// that purge, and whether it merged any twin.
+    /// gone after the rebuild), those live on another node, the Trash
+    /// pages of the local blocks kept from that purge, and whether it
+    /// merged any twin.
     fn reindex_purged_and_kept(&mut self) -> Result<Reindexed, AppError> {
         let before = self.index.clone();
         let twins = self.rebuild_index();
@@ -540,7 +544,17 @@ impl LoroEngine {
             .filter(|id| !self.index.contains_key(*id))
             .map(|s| agaric_core::ulid::BlockId::from_trusted(s))
             .collect();
-        Ok((purged, kept, merged))
+        let replaced = before
+            .iter()
+            .filter(|(id, node)| self.index.get(*id).is_some_and(|now| now != *node))
+            .map(|(id, _)| agaric_core::ulid::BlockId::from_trusted(id))
+            .collect();
+        Ok(Reindexed {
+            purged,
+            replaced,
+            kept,
+            merged,
+        })
     }
 
     /// Imports `payload` and returns the two things the caller needs from it:
@@ -929,13 +943,13 @@ impl LoroEngine {
     }
 }
 
-/// [`LoroEngine::reindex_purged_and_kept`]'s purged blocks, kept Trash pages,
-/// and whether it merged twin nodes.
-type Reindexed = (
-    Vec<agaric_core::ulid::BlockId>,
-    Vec<super::KeptLocalText>,
-    bool,
-);
+/// What [`LoroEngine::reindex_purged_and_kept`] found.
+struct Reindexed {
+    purged: Vec<agaric_core::ulid::BlockId>,
+    replaced: Vec<agaric_core::ulid::BlockId>,
+    kept: Vec<super::KeptLocalText>,
+    merged: bool,
+}
 
 /// What to feed the shared import driver: one blob, or a batch that
 /// must be imported as a single diff-producing unit.
@@ -979,6 +993,11 @@ pub struct ImportDelta {
     pub rank_only: Vec<agaric_core::ulid::BlockId>,
     /// Blocks hard-purged by this import (caller's Pass D).
     pub purged: Vec<agaric_core::ulid::BlockId>,
+    /// Blocks live on another node than before: the page went to another space
+    /// and back, or another device kept them from a purge.
+    pub replaced: Vec<agaric_core::ulid::BlockId>,
+    /// What the doc held before this import.
+    pub had: VersionVector,
     /// How to refresh the derived inherited-tag cache.
     pub tag_scope: TagScope,
     /// Keys whose definition this import created, changed or deleted in the
@@ -1001,6 +1020,24 @@ pub struct ImportDelta {
     /// The import failed after part of it landed, and the rest of the delta
     /// describes that part. The caller projects it and reports this error.
     pub failed: Option<AppError>,
+}
+
+impl ImportDelta {
+    /// Of an import that added no op.
+    fn nothing(pending: Vec<(PeerID, Counter, Counter)>) -> Self {
+        Self {
+            changed: Vec::new(),
+            rank_only: Vec::new(),
+            purged: Vec::new(),
+            replaced: Vec::new(),
+            had: VersionVector::default(),
+            tag_scope: TagScope::Subtrees(Vec::new()),
+            def_keys: Vec::new(),
+            pending,
+            kept: Vec::new(),
+            failed: None,
+        }
+    }
 }
 
 /// How the caller must refresh the derived `block_tag_inherited` cache after an
@@ -1031,7 +1068,8 @@ struct DiffCapture {
     tag_changed: std::collections::HashSet<String>,
     /// Keys the `property_definitions` root's diff touched.
     def_keys: std::collections::HashSet<String>,
-    /// Structurally created/moved nodes (drive tag-inheritance subtree roots).
+    /// Created, moved and restored nodes (drive tag-inheritance subtree
+    /// roots).
     struct_roots: std::collections::HashSet<TreeID>,
     /// Parents whose child sibling-group ranks shifted (create/move/delete),
     /// each mapped to the LOWEST child index this import touched in that
@@ -1122,6 +1160,11 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
             }) {
                 // Meta-map or content `LoroText` change on a node.
                 cap.node_ids.insert(tid);
+                // What was put under a block in the Trash inherits its tags
+                // once it is out.
+                if clears_deleted_at(&cd.diff) {
+                    cap.struct_roots.insert(tid);
+                }
             } else {
                 cap.fallback = true;
             }
@@ -1143,6 +1186,16 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         // LEGACY_BLOCKS_ROOT (rejected upstream) or any unknown root.
         _ => cap.fallback = true,
     }
+}
+
+fn clears_deleted_at(diff: &loro::event::Diff<'_>) -> bool {
+    let loro::event::Diff::Map(map) = diff else {
+        return false;
+    };
+    map.updated.get(FIELD_DELETED_AT).is_some_and(|at| {
+        at.as_ref()
+            .is_none_or(|at| at.as_value().is_some_and(LoroValue::is_null))
+    })
 }
 
 /// `keys` in order, so the caller projects them deterministically.
@@ -1549,6 +1602,16 @@ mod incremental_detection_tests {
             Some(vec!["CC".to_string()]),
             "new node re-inherits ancestor tags"
         );
+    }
+
+    #[test]
+    fn restoring_a_block_scopes_its_subtree_7775() {
+        let (mut a, mut b) = seed();
+        a.apply_delete_block("AA", "5").unwrap();
+        push(&a, &mut b);
+        a.apply_restore_block("AA").unwrap();
+        let (_, _, sc) = push(&a, &mut b);
+        assert_eq!(sc, Some(vec!["AA".to_string()]));
     }
 
     /// Inserting into the MIDDLE of a sibling group reprojects the new

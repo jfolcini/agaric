@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, test, waitForBoot } from './helpers'
+import { afterFrame, expect, ipc, test, waitForBoot } from './helpers'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const TITLE = 'Seamless switch'
@@ -148,6 +148,7 @@ test.describe('switching modes is seamless (#5691) @editor @pages', () => {
     await page.locator('[cmdk-item]').filter({ hasText: TITLE }).first().waitFor()
     await page.keyboard.press('Enter')
     await expect(page.locator('[aria-label="Page title"]')).toHaveText(TITLE)
+    await afterFrame(page)
 
     // Block mode's tree and its Add block button keep the page's gap, wrapped for the switch.
     const gap = await page
@@ -167,7 +168,8 @@ test.describe('switching modes is seamless (#5691) @editor @pages', () => {
       const scroller = document.getElementById('main-content') as HTMLElement
       scroller.scrollTop += 120
     })
-    await row.click()
+    // Off screen it was a placeholder, which no click edits.
+    await row.getByTestId('block-static').click()
     await expect(row.locator('.ProseMirror')).toBeFocused()
     // The block at the top of the screen.
     const topId = await page.evaluate(() => {

@@ -983,7 +983,6 @@ pub fn collect_bug_report_metadata_inner(
 /// recent-error tail embedded in the prefilled public GitHub issue body
 /// goes through the same redaction pipeline as the ZIP export.
 #[tauri::command]
-#[specta::specta]
 pub async fn collect_bug_report_metadata<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     pool: tauri::State<'_, crate::db::ReadPool>,
@@ -2336,7 +2335,6 @@ async fn fetch_redaction_extras(pool: &SqlitePool) -> Vec<String> {
 /// redaction (home path, device id, peer device ids).
 /// Delegates to [`read_logs_for_report_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn read_logs_for_report<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     pool: tauri::State<'_, crate::db::ReadPool>,

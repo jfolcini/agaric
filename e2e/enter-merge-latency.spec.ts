@@ -11,6 +11,8 @@ import {
   selectEditorRange,
   test,
   waitForBoot,
+  holdFrames,
+  setMockLatency,
 } from './helpers'
 
 /**
@@ -25,12 +27,6 @@ import {
 
 const rows = (page: Page) => page.locator('[data-testid="sortable-block"]')
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Block editor' })
-
-function setMockLatency(page: Page, ms: number): Promise<void> {
-  return page.evaluate((delay) => {
-    ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(delay)
-  }, ms)
-}
 
 interface Surface {
   /** Open the surface with one empty block, its editor focused. */
@@ -117,8 +113,11 @@ async function typeAcrossAddBlock(page: Page, surface: Surface): Promise<void> {
   await page.keyboard.type('one')
   await expect(editor(page)).toHaveText('one')
   await setMockLatency(page, 50)
+  const drawFrames = await holdFrames(page)
   await page.getByRole('button', { name: 'Add block', exact: true }).click()
   await page.keyboard.type('two')
+  await expect(editor(page)).toHaveText('two')
+  await drawFrames()
   await expectRows(page, surface, ['one', 'two'])
 }
 

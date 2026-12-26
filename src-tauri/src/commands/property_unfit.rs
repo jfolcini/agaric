@@ -838,7 +838,6 @@ pub async fn move_unfit_property_values_inner(
 /// Tauri command: one page of a key's values that don't fit it. Delegates to
 /// [`list_unfit_property_values_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_unfit_property_values(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,
@@ -855,7 +854,6 @@ pub async fn list_unfit_property_values(
 /// Tauri command: remove a key's values that don't fit it. Delegates to
 /// [`remove_unfit_property_values_inner`]; the response carries the op ref.
 #[tauri::command]
-#[specta::specta]
 pub async fn remove_unfit_property_values(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -879,7 +877,6 @@ pub async fn remove_unfit_property_values(
 /// Delegates to [`add_unfit_values_to_options_inner`]; the response carries
 /// the op ref.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_unfit_values_to_options(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -900,7 +897,6 @@ pub async fn add_unfit_values_to_options(
 /// Tauri command: one page of a key's distinct values that don't fit it.
 /// Delegates to [`list_distinct_unfit_property_values_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_distinct_unfit_property_values(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,
@@ -918,7 +914,6 @@ pub async fn list_distinct_unfit_property_values(
 /// Delegates to [`convert_unfit_property_values_inner`]; the response carries
 /// the op ref.
 #[tauri::command]
-#[specta::specta]
 pub async fn convert_unfit_property_values(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,
@@ -941,7 +936,6 @@ pub async fn convert_unfit_property_values(
 /// Tauri command: what moving a key's values that don't fit to another key
 /// would move and leave. Delegates to [`preview_unfit_property_move_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn preview_unfit_property_move(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,
@@ -958,7 +952,6 @@ pub async fn preview_unfit_property_move(
 /// they fit. Delegates to [`move_unfit_property_values_inner`]; the response
 /// carries the op ref.
 #[tauri::command]
-#[specta::specta]
 pub async fn move_unfit_property_values(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,

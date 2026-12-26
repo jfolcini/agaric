@@ -46,13 +46,14 @@ function RowDateChipInner({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const editorRef = useRef<HTMLDivElement>(null)
+  const rowOfRemovedChip = useRef<HTMLElement>(null)
   // *Clear* removes the chip while its editor, still fading out, has the focus: the row takes it.
   const focusRowOnRemoval = useCallback(
     (chip: HTMLButtonElement) => () => {
       const active = document.activeElement
-      if (active === chip || editorRef.current?.contains(active)) {
-        chip.closest<HTMLElement>('li[tabindex]')?.focus()
-      }
+      const row = chip.closest<HTMLElement>('li[tabindex]')
+      rowOfRemovedChip.current = row
+      if (active === chip || editorRef.current?.contains(active)) row?.focus()
     },
     [],
   )
@@ -89,6 +90,10 @@ function RowDateChipInner({
           data-testid={`${kind}-date-popover`}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
+          // Runs a task after the editor has gone, when the chip may have gone too.
+          onCloseAutoFocus={() => {
+            if (document.activeElement === document.body) rowOfRemovedChip.current?.focus()
+          }}
         >
           <DateChipEditor
             task={task}

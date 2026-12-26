@@ -44,11 +44,13 @@ const TAG_NAMES: [&str; 10] = [
     "École/x",
     "école/y",
 ];
-const TITLES: [&str; 7] = [
+/// `Café` and `cafe` sort the same.
+const TITLES: [&str; 8] = [
     "Projects/Alpha",
     "projects/beta",
     "2026-03-01",
     "Café",
+    "cafe",
     "CAFÉ noir",
     "Old projects",
     "a_b%",
@@ -551,20 +553,25 @@ pub(super) fn filter() -> impl Strategy<Value = FilterExpr> {
 // ── Sorts ───────────────────────────────────────────────────────────────
 
 /// Every column a query sorts by; `Vault::sort_value` says what each reads.
-const SORT_COLUMNS: [SortColumn; 5] = [
+const SORT_COLUMNS: [SortColumn; 9] = [
     SortColumn::Created,
     SortColumn::LastEdited,
     SortColumn::Position,
     SortColumn::Priority,
     SortColumn::Title,
+    SortColumn::Content,
+    SortColumn::DueDate,
+    SortColumn::ScheduledDate,
+    SortColumn::TaskState,
 ];
 
-/// Up to three keys, now and then the same column twice.
+/// Up to three keys, now and then the same one twice.
 pub(super) fn sort() -> impl Strategy<Value = Vec<SortKey>> {
-    let key = (select(&SORT_COLUMNS[..]), any::<bool>()).prop_map(|(name, desc)| SortKey {
-        source: SortSource::Column { name },
-        desc,
-    });
+    let source = prop_oneof![
+        select(&SORT_COLUMNS[..]).prop_map(|name| SortSource::Column { name }),
+        string(&KEYS).prop_map(|key| SortSource::Property { key }),
+    ];
+    let key = (source, any::<bool>()).prop_map(|(source, desc)| SortKey { source, desc });
     prop::collection::vec(key, 0..4)
 }
 

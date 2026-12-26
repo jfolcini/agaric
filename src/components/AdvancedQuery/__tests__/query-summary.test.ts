@@ -116,6 +116,16 @@ describe('querySummary', () => {
     )
   })
 
+  it('names a property sort by the property', () => {
+    const sort: AdvancedQueryControls['sort'] = [
+      { source: { type: 'Property', key: 'rating' }, desc: true },
+      { source: { type: 'Property', key: '' }, desc: false },
+    ]
+    expect(querySummary(group('And', [leaf('TAG_A')]), { ...CONTROLS, sort }, t, label)).toBe(
+      'tag: work · sorted by rating ↓, Property ↑',
+    )
+  })
+
   it('names a grouping by its key, and a property grouping by the property', () => {
     const by = (key: NonNullable<AdvancedQueryControls['groupBy']>['key']): string =>
       querySummary(group('And', [leaf('TAG_A')]), { ...CONTROLS, groupBy: { key } }, t, label)

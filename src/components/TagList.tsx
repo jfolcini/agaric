@@ -40,6 +40,7 @@ import { isConflict, isValidation, unwrap, validationCode } from '@/lib/app-erro
 import type { TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
+import { editBlock } from '@/lib/edit-block'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { createBlock } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
@@ -326,7 +327,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // `handleDeleteTag`'s capture above.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
-        const renamed = unwrap(await commands.editBlock(renameTarget.id, trimmed, null))
+        const renamed = unwrap(await editBlock(renameTarget.id, trimmed, { replaceAll: true }))
         setTags((prev) =>
           prev.map((tag) => (tag.tag_id === renameTarget.id ? { ...tag, name: trimmed } : tag)),
         )

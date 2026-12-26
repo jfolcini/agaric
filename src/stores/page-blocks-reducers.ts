@@ -25,6 +25,7 @@ import {
   indentTooDeep,
   planSplit,
 } from '@/lib/block-tree-ops'
+import { editBlock } from '@/lib/edit-block'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { announceLineWritten } from '@/lib/gesture-coachmark'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
@@ -446,9 +447,7 @@ export function createReducers({
       try {
         if (held) await held
         // Retry pool_busy before rolling back text the user can see.
-        const resp = await retryOnPoolBusy(() =>
-          commands.editBlock(blockId, content, base).then(unwrap),
-        )
+        const resp = await retryOnPoolBusy(() => editBlock(blockId, content, { base }).then(unwrap))
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
         markSaved(blockId)
         adoptWrittenText(save, blockId, content, resp.content)
@@ -500,7 +499,7 @@ export function createReducers({
       let saved = before
       try {
         if (held) await held
-        const resp = await commands.editBlock(blockId, content, base).then(unwrap)
+        const resp = await editBlock(blockId, content, { base }).then(unwrap)
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
         markSaved(blockId)
         adoptWrittenText(save, blockId, content, resp.content)
@@ -653,7 +652,7 @@ export function createReducers({
         }
         // Queued before the creates: a save that answers during them moves the base.
         const save = queueSave(blockId, baseText)
-        const editBlock = async (content: string): Promise<boolean> => {
+        const saveText = async (content: string): Promise<boolean> => {
           const { base, before } = save.startFrom(save.earlier && (await save.earlier))
           save.settle(before)
           return await get().edit(blockId, content, { baseText: base ?? undefined })
@@ -665,7 +664,7 @@ export function createReducers({
         const createdIds: string[] = []
         const keepWhole = async (): Promise<false> => {
           for (const id of createdIds) await get().remove(id)
-          await editBlock(markdown)
+          await saveText(markdown)
           return false
         }
         let lastId = blockId
@@ -676,7 +675,7 @@ export function createReducers({
           createdIds.push(newId)
           lastId = newId
         }
-        if (!(await editBlock(plan.first))) return await keepWhole()
+        if (!(await saveText(plan.first))) return await keepWhole()
         return true
       } finally {
         recorded()
@@ -723,6 +722,12 @@ export function createReducers({
         settle()
         await reconcileProvisionalMoveSuccess(set, get, handle, resp.created.position)
         adoptWrittenText(save, blockId, before, resp.block.content)
+        adoptWrittenText(
+          { isNewest: () => !savesInFlight.has(newId) },
+          newId,
+          after,
+          resp.created.content,
+        )
         notifyUndoNewAction(rootParentId, [
           ...resp.op_refs,
           ...(await leaveListIfTextDid(blockId, previousContent, before)),

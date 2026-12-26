@@ -548,8 +548,7 @@ async fn apply_attachment_op(
     match op_type {
         OpType::AddAttachment => {
             let p: AddAttachmentPayload = serde_json::from_str(&record.payload)?;
-            apply_add_attachment_via_loro(conn, state, device_id, &p, record.created_at, replay)
-                .await
+            apply_add_attachment_via_loro(conn, state, device_id, &p, record.created_at).await
         }
         OpType::DeleteAttachment => {
             let p: DeleteAttachmentPayload = serde_json::from_str(&record.payload)?;
@@ -566,6 +565,24 @@ async fn apply_attachment_op(
     }
 }
 
+/// `AddTag` and `RemoveTag`.
+async fn apply_tag_op(
+    conn: &mut sqlx::SqliteConnection,
+    state: &crate::loro::shared::LoroState,
+    record: &OpRecord,
+    op_type: OpType,
+    replay: bool,
+) -> Result<(), AppError> {
+    let device_id = &record.device_id;
+    if op_type == OpType::AddTag {
+        let p: AddTagPayload = serde_json::from_str(&record.payload)?;
+        apply_add_tag_via_loro(conn, state, device_id, &p, replay).await
+    } else {
+        let p: RemoveTagPayload = serde_json::from_str(&record.payload)?;
+        apply_remove_tag_via_loro(conn, state, device_id, &p, replay).await
+    }
+}
+
 /// [`apply_op_tx`] with an EXPLICIT [`ApplyMode`]. Boot replay passes
 /// [`ApplyMode::ReplaySuppressed`] so each replayed create/move records its
 /// touched sibling group into the replay-owned [`ReplayDirtyParents`] sink
@@ -577,7 +594,9 @@ async fn apply_attachment_op(
 pub async fn apply_op_tx_with_mode(
     conn: &mut sqlx::SqliteConnection,
     record: &OpRecord,
-    chunk: Option<&mut ChunkAccumulator>,
+    // Reborrowed (`as_deref_mut`) so it can go to BOTH the CreateBlock
+    // reprojection-deferral AND the terminal count-maintenance hook.
+    mut chunk: Option<&mut ChunkAccumulator>,
     state: &crate::loro::shared::LoroState,
     mode: ApplyMode,
 ) -> Result<ApplyEffects, AppError> {
@@ -591,11 +610,14 @@ pub async fn apply_op_tx_with_mode(
     // Each arm assigns exactly the variant matching its op type; op types
     // that can't affect the cache counts leave this at `None`.
     let mut pre_state = PreOpState::None;
-    // Re-borrow the optional chunk accumulator so it can go to BOTH the
-    // CreateBlock reprojection-deferral below AND the terminal count-maintenance
-    // hook. `Option<&mut _>` is not `Copy`; `as_deref_mut` reborrows without
-    // moving.
-    let mut chunk = chunk;
+    // A replayed op first ran before anything here waited.
+    let waiting = if replay {
+        None
+    } else {
+        // Boxed for `clippy::large_futures`, as the record below is.
+        let write = super::awaiting_move::write_on_a_waiting_block;
+        Box::pin(write(conn, &state.registry, record, &op_type)).await?
+    };
     match op_type {
         OpType::CreateBlock => {
             pre_state =
@@ -623,13 +645,8 @@ pub async fn apply_op_tx_with_mode(
         OpType::MoveBlock => {
             pre_state = apply_move_block_op(conn, state, record, &mode, &mut effects).await?;
         }
-        OpType::AddTag => {
-            let p: AddTagPayload = serde_json::from_str(&record.payload)?;
-            apply_add_tag_via_loro(conn, state, &record.device_id, &p, replay).await?;
-        }
-        OpType::RemoveTag => {
-            let p: RemoveTagPayload = serde_json::from_str(&record.payload)?;
-            apply_remove_tag_via_loro(conn, state, &record.device_id, &p, replay).await?;
+        OpType::AddTag | OpType::RemoveTag => {
+            apply_tag_op(conn, state, record, op_type, replay).await?;
         }
         OpType::SetProperty => {
             let p: SetPropertyPayload = serde_json::from_str(&record.payload)?;
@@ -652,6 +669,9 @@ pub async fn apply_op_tx_with_mode(
         | OpType::RenamePropertyOption => {
             apply_property_def_op(conn, state, record, op_type).await?;
         }
+    }
+    if let Some(waiting) = waiting {
+        Box::pin(waiting.record(conn)).await?;
     }
     // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
@@ -760,8 +780,9 @@ async fn apply_delete_block_op(
     // `deleted_at IS NOT NULL`, so a fresh `resolve_block_space`
     // call would return `None` — see `ApplyEffects` doc).
     effects.deleted_cohort = collect_delete_cohort(conn, &p).await?;
-    effects.delete_space_id =
-        agaric_store::space::resolve_block_space(&mut *conn, &p.block_id).await?;
+    effects.delete_space_id = agaric_store::space::resolve_block_space(&mut *conn, &p.block_id)
+        .await?
+        .map(|space| doc_with(&state.registry, &p.block_id, None, space));
     apply_delete_block_via_loro(conn, state, &record.device_id, &p, record.created_at).await?;
 
     Ok(PreOpState::Deferred)
@@ -826,6 +847,10 @@ async fn apply_restore_block_op(
         &effects.restored_ancestors,
     )
     .await?;
+    if !replay {
+        let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
+        super::awaiting_move::record_restored(conn, &state.registry, &restored).await?;
+    }
 
     Ok(PreOpState::Deferred)
 }
@@ -1174,5 +1199,302 @@ mod tests {
             apply_attachment_op(&mut conn, &state, &record, OpType::CreateBlock, false).await;
 
         assert!(result.is_err(), "got {result:?}");
+    }
+
+    /// An op on a block with writes on record joins them, for the pull that
+    /// settles it. A replayed one first ran before there were any.
+    #[tokio::test]
+    async fn an_op_on_a_block_with_writes_on_record_joins_them_unless_replayed() {
+        const BLOCK: &str = "01HZ0000000000000000WAMT01";
+        let block_id = || agaric_core::ulid::BlockId::from_trusted(BLOCK);
+        let restore = agaric_store::op::OpPayload::RestoreBlock(RestoreBlockPayload {
+            block_id: block_id(),
+            deleted_at_ref: 7,
+        });
+        let edit = agaric_store::op::OpPayload::EditBlock(EditBlockPayload {
+            block_id: block_id(),
+            to_text: "new".into(),
+            prev_edit: None,
+            prior_text: None,
+        });
+        let restored = serde_json::json!({ "deleted": null });
+        let edited = serde_json::json!({ "text": "new" });
+        for (op, deleted_at, mode, joins) in [
+            (&restore, Some(7), ApplyMode::Normal, vec![restored]),
+            (&restore, Some(7), ApplyMode::ReplayRouted, vec![]),
+            (&edit, None, ApplyMode::Normal, vec![edited]),
+            (&edit, None, ApplyMode::ReplayRouted, vec![]),
+        ] {
+            let (pool, _dir) = agaric_store::test_support::test_pool().await;
+            agaric_store::test_support::insert_block(&pool, BLOCK, "content", "old", None, None)
+                .await;
+            sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id = ?")
+                .bind(deleted_at)
+                .bind(BLOCK)
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO sync_deferred_purges (block_id, writes) VALUES (?, '[1]')")
+                .bind(BLOCK)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let record = agaric_store::op_log::append_local_op_at(&pool, "dev", op.clone(), 9)
+                .await
+                .unwrap();
+            let state = crate::loro::shared::LoroState::new();
+            let mut conn = pool.acquire().await.unwrap();
+
+            apply_op_tx_with_mode(&mut conn, &record, None, &state, mode)
+                .await
+                .unwrap();
+
+            let writes: String = sqlx::query_scalar("SELECT writes FROM sync_deferred_purges")
+                .fetch_one(&mut *conn)
+                .await
+                .unwrap();
+            let writes: Vec<serde_json::Value> = serde_json::from_str(&writes).unwrap();
+            let joined: Vec<_> = writes[1..].iter().map(|w| w["write"].clone()).collect();
+            assert_eq!(joined, joins, "{} with {deleted_at:?}", record.op_type);
+        }
+    }
+
+    /// Another block waits for its page. A move between two blocks one doc
+    /// holds is in that doc, and waits for nothing.
+    #[tokio::test]
+    async fn a_move_within_one_doc_is_not_recorded_while_another_block_waits() {
+        const SPACE: &str = "01HZ0000000000000000SPCXX1";
+        const PARENT: &str = "01HZ0000000000000000MVPAR1";
+        const MOVED: &str = "01HZ0000000000000000MVBKK1";
+        const WAITS: &str = "01HZ0000000000000000MVWAT1";
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for id in [SPACE, PARENT, MOVED, WAITS] {
+            agaric_store::test_support::insert_block(&pool, id, "content", "", None, None).await;
+        }
+        for sql in [
+            "INSERT INTO spaces (id) SELECT id FROM blocks WHERE id LIKE '%SPCXX1'",
+            "UPDATE blocks SET space_id = (SELECT id FROM spaces) WHERE id NOT LIKE '%SPCXX1'",
+            "INSERT INTO sync_deferred_purges (block_id) \
+             SELECT id FROM blocks WHERE id LIKE '%MVWAT1'",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        let state = crate::loro::shared::LoroState::new();
+        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+        state
+            .registry
+            .with_engine(&space, "dev", |engine| {
+                for id in [PARENT, MOVED] {
+                    engine
+                        .apply_create_block(id, "content", "", None, 0)
+                        .unwrap();
+                }
+            })
+            .unwrap();
+        let to = agaric_store::op::OpPayload::MoveBlock(MoveBlockPayload {
+            block_id: agaric_core::ulid::BlockId::from_trusted(MOVED),
+            new_parent_id: Some(agaric_core::ulid::BlockId::from_trusted(PARENT)),
+            new_position: 1,
+            new_index: Some(0),
+            prior: None,
+        });
+        let record = agaric_store::op_log::append_local_op_at(&pool, "dev", to, 9)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+
+        apply_op_tx(&mut conn, &record, None, &state).await.unwrap();
+
+        let parent: Option<String> =
+            sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+                .bind(MOVED)
+                .fetch_one(&mut *conn)
+                .await
+                .unwrap();
+        assert_eq!(parent.as_deref(), Some(PARENT));
+        let waiting: Vec<String> = sqlx::query_scalar("SELECT block_id FROM sync_deferred_purges")
+            .fetch_all(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(waiting, [WAITS]);
+    }
+
+    /// A pull cut off after the doc of the space a page moved to files its
+    /// blocks there while they are still in the old doc: a delete then marks
+    /// what is under its block in the old one too.
+    #[tokio::test]
+    async fn a_delete_marks_its_descendants_in_the_doc_that_holds_them() {
+        const FILED_UNDER: &str = "01HZ0000000000000000SPCNEW";
+        const OLD_SPACE: &str = "01HZ0000000000000000SPCXXD";
+        const PARENT: &str = "01HZ0000000000000000DEPAR1";
+        const CHILD: &str = "01HZ0000000000000000DECHD1";
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for (id, parent) in [(FILED_UNDER, None), (PARENT, None), (CHILD, Some(PARENT))] {
+            agaric_store::test_support::insert_block(&pool, id, "content", "", parent, None).await;
+        }
+        sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+            .bind(FILED_UNDER)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE blocks SET space_id = ? WHERE id IN (?, ?)")
+            .bind(FILED_UNDER)
+            .bind(PARENT)
+            .bind(CHILD)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let state = crate::loro::shared::LoroState::new();
+        let old_doc = agaric_store::space::SpaceId::from_trusted(OLD_SPACE);
+        {
+            let mut guard = state.registry.for_space(&old_doc, "dev").unwrap();
+            let engine = guard.engine_mut();
+            engine
+                .apply_create_block(PARENT, "content", "", None, 0)
+                .unwrap();
+            engine
+                .apply_create_block(CHILD, "content", "", Some(PARENT), 0)
+                .unwrap();
+        }
+        let delete = agaric_store::op::OpPayload::DeleteBlock(DeleteBlockPayload {
+            block_id: agaric_core::ulid::BlockId::from_trusted(PARENT),
+        });
+        let record = agaric_store::op_log::append_local_op_at(&pool, "dev", delete, 9)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+
+        apply_op_tx(&mut conn, &record, None, &state).await.unwrap();
+
+        let mut guard = state.registry.for_space(&old_doc, "dev").unwrap();
+        let marked = guard.engine_mut().read_deleted_at(CHILD).unwrap();
+        assert_eq!(marked.as_deref(), Some("9"));
+    }
+
+    /// The user moves a page between the two halves of a pull that was cut off,
+    /// while the doc another device took it from still has it. Of the two
+    /// copies the older goes first: what this device wrote on it is recorded,
+    /// and the block only it has comes along. A page dragged out from under it
+    /// since stays where it is, and gets what is under its older copy.
+    #[tokio::test]
+    async fn a_page_two_docs_hold_moves_on_with_what_only_the_older_copy_has() {
+        use agaric_store::space::SpaceId;
+        const OLD: &str = "01HZ0000000000000000SPCXX1";
+        const NEWER: &str = "01HZ0000000000000000SPCXX2";
+        const TO: &str = "01HZ0000000000000000SPCXX3";
+        const PAGE: &str = "01HZ0000000000000000STPAGE";
+        const ADDED: &str = "01HZ0000000000000000STADD1";
+        const OUT: &str = "01HZ0000000000000000STXXT1";
+        const UNDER_OUT: &str = "01HZ0000000000000000STXXT2";
+        let space = SpaceId::from_trusted;
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for id in [OLD, NEWER, TO] {
+            agaric_store::test_support::insert_block(&pool, id, "page", id, None, None).await;
+            sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        for (id, kind, page, space) in [
+            (PAGE, "page", PAGE, NEWER),
+            (ADDED, "content", PAGE, NEWER),
+            (OUT, "page", OUT, OLD),
+            (UNDER_OUT, "content", OUT, OLD),
+        ] {
+            let parent = (id != page).then_some(page);
+            agaric_store::test_support::insert_block(&pool, id, kind, "Plan", parent, None).await;
+            sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")
+                .bind(page)
+                .bind(space)
+                .bind(id)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+
+        // Another device made the page in OLD and moved it to NEWER at 20,
+        // before it had what this one wrote.
+        let other = crate::loro::registry::LoroEngineRegistry::new();
+        let state = crate::loro::shared::LoroState::new();
+        for from in [OLD, NEWER] {
+            let made = other
+                .with_engine(&space(from), "other", |engine| {
+                    engine
+                        .apply_create_block(PAGE, "page", "Plan", None, 0)
+                        .unwrap();
+                    engine.export_snapshot().unwrap()
+                })
+                .unwrap();
+            state
+                .registry
+                .with_engine(&space(from), "dev", |engine| {
+                    engine.import_with_changed_blocks(&made).unwrap();
+                })
+                .unwrap();
+        }
+        let saw = other.loro_vv(&space(OLD)).unwrap();
+        state
+            .registry
+            .with_engine(&space(NEWER), "dev", |engine| {
+                for (id, parent) in [(OUT, PAGE), (UNDER_OUT, OUT)] {
+                    engine
+                        .apply_create_block(id, "content", "Plan", Some(parent), 0)
+                        .unwrap();
+                }
+                engine.stamp_moved_at(PAGE, 20).unwrap();
+                engine
+                    .note_what_the_move_saw(PAGE, [(OLD.to_owned(), saw)].into())
+                    .unwrap();
+            })
+            .unwrap();
+        state
+            .registry
+            .with_engine(&space(OLD), "dev", |engine| {
+                engine
+                    .apply_edit_via_diff_splice(PAGE, "Plan of mine")
+                    .unwrap();
+                engine
+                    .apply_create_block(ADDED, "content", "Plan", Some(PAGE), 0)
+                    .unwrap();
+                engine
+                    .apply_create_block(OUT, "page", "Plan", None, 0)
+                    .unwrap();
+                engine.stamp_moved_at(OUT, 30).unwrap();
+            })
+            .unwrap();
+        let to = agaric_store::op::OpPayload::SetProperty(SetPropertyPayload::with_value(
+            agaric_core::ulid::BlockId::from_trusted(PAGE),
+            "space".into(),
+            agaric_store::op::PropertyValueFields {
+                value_ref: Some(TO.into()),
+                ..Default::default()
+            },
+        ));
+        let record = agaric_store::op_log::append_local_op_at(&pool, "dev", to, 90)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+
+        apply_op_tx_with_mode(&mut conn, &record, None, &state, ApplyMode::ReplayRouted)
+            .await
+            .unwrap();
+
+        for (id, held) in [(PAGE, TO), (ADDED, TO), (OUT, OLD), (UNDER_OUT, OLD)] {
+            assert_eq!(state.registry.spaces_containing(id), [space(held)], "{id}");
+        }
+        let mut left = state.registry.docs_left_by(PAGE);
+        left.sort_unstable();
+        assert_eq!(left, [(space(OLD), 90), (space(NEWER), 90)]);
+        assert_eq!(state.registry.docs_left_by(OUT), [(space(NEWER), 30)]);
+        let recorded: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT block_id, value ->> 'space_id', value ->> '$.write.text' \
+             FROM sync_deferred_purges, json_each(writes)",
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+        let mine = (PAGE.into(), OLD.into(), "Plan of mine".into());
+        assert_eq!(recorded, [mine]);
     }
 }
