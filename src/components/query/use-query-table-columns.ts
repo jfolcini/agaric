@@ -8,12 +8,18 @@ import type { TFunction } from 'i18next'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { columnKey, type TableColumn } from '@/components/query/ColumnHeadings'
 import type { QueryColumnPickerProps } from '@/components/query/QueryColumnPicker'
-import type { TableColumn } from '@/components/query/QueryResultTable'
 import type { BlockRow } from '@/lib/bindings'
-import { CUSTOM_COLUMN_PREFIX } from '@/lib/column-sort'
+import { CUSTOM_COLUMN_PREFIX, withoutKeys } from '@/lib/column-sort'
 import { formatPropertyName } from '@/lib/property-utils'
-import { queryMatches, readQueryColumns, writeQueryColumns } from '@/lib/query-result-columns'
+import {
+  queryMatches,
+  readQueryColumns,
+  readQuerySort,
+  writeQueryColumns,
+  writeQuerySort,
+} from '@/lib/query-result-columns'
 
 /** The task fields that can be columns, in their order, each with its heading's i18n key. */
 const KNOWN_PROPERTY_KEYS: { key: keyof BlockRow; labelKey: string }[] = [
@@ -92,9 +98,17 @@ export function useQueryTableColumns({
   )
   const onChange = useCallback(
     (keys: string[] | null) => {
-      void writeExpression(writeQueryColumns(expression, keys))
+      const hidden =
+        keys === null
+          ? []
+          : columns
+              .slice(1)
+              .map(columnKey)
+              .filter((key) => !keys.includes(key))
+      const sort = withoutKeys(readQuerySort(expression), hidden)
+      void writeExpression(writeQuerySort(writeQueryColumns(expression, keys), sort))
     },
-    [expression, writeExpression],
+    [columns, expression, writeExpression],
   )
   return {
     columns,

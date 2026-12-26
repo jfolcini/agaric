@@ -42,7 +42,12 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import { logger } from '@/lib/logger'
 import { consumePreDragFocus } from '@/lib/pre-drag-focus'
-import { exceedsThreshold, LONG_PRESS_DELAY, LONG_PRESS_MOVE_THRESHOLD } from '@/lib/touch-press'
+import {
+  exceedsThreshold,
+  LONG_PRESS_DELAY,
+  LONG_PRESS_MOVE_THRESHOLD,
+  MOUSE_DRAG_ACTIVATION_DISTANCE,
+} from '@/lib/touch-press'
 import {
   computeDropIndex,
   computeSelectionRoots,
@@ -53,9 +58,6 @@ import {
   simulateProjection,
 } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
-
-/** Pointer travel (px) that activates a FINE-pointer drag (so a click still clicks). */
-export const MOUSE_DRAG_ACTIVATION_DISTANCE = 8
 
 interface UseBlockDnDParams {
   blocks: FlatBlock[]

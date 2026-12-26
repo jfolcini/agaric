@@ -18,10 +18,7 @@ import { Extension } from '@tiptap/core'
 import { type EditorState, Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
-import {
-  MOUSE_DRAG_ACTIVATION_DISTANCE,
-  resolveIndentWidth,
-} from '@/components/block-tree/use-block-dnd'
+import { resolveIndentWidth } from '@/components/block-tree/use-block-dnd'
 import { dropBlock } from '@/editor/page-mode/page-block-actions'
 import { carriedEnd, hiddenBlocks } from '@/editor/page-mode/page-collapse'
 import { blockIndex, depthOf, startOf } from '@/editor/page-mode/page-document'
@@ -31,6 +28,7 @@ import { edgeSpeedY } from '@/hooks/useAutoScrollOnDrag'
 import { DROP_LINE_CLASS } from '@/lib/drop-line'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { scrollParentY } from '@/lib/scroll-parent'
+import { MOUSE_DRAG_ACTIVATION_DISTANCE } from '@/lib/touch-press'
 import { MAX_BLOCK_DEPTH, projectDepth, type TreeItem } from '@/lib/tree-utils'
 
 /** Where a drag lands: the index of the block it then goes before (the page's length for its end), and its depth. */
