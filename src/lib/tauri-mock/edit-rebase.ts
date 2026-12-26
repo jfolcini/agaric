@@ -48,9 +48,16 @@ export function takeEditBack(wroteText: string, foundText: string, nowText: stri
   let [at, text] = [Math.min(theirStart, start), putBack]
   if (!putBack.includes(theirs))
     [at, text] =
-      before && (!after || first.length <= second.length) ? [theirStart, first] : [start, second]
+      before && (!after || byteLength(first) <= byteLength(second))
+        ? [theirStart, first]
+        : [start, second]
   const rest = at + theirChars.length + (end - start)
   return [...now.slice(0, at), text, ...now.slice(rest)].join('')
+}
+
+/** The backend's `len`: UTF-8 bytes. */
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length
 }
 
 /** `before` and `after` in a row, the longest text one ends and the other starts with once. */
