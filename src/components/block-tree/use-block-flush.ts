@@ -34,7 +34,7 @@ import { useCallback } from 'react'
 
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { storeOwnsBlock, type usePageBlockStoreApi } from '@/stores/page-blocks'
-import { runUnmountFlush } from '@/stores/unmount-flush'
+import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 
 // Cross-callback handoff of an in-flight multi-block split.
 //
@@ -147,7 +147,7 @@ export function useBlockFlush({
     // against the content the editor was mounted with.
     const loaded = handle.originalMarkdown
     const base = handle.storedMarkdown
-    const changed = handle.unmount()
+    const changed = textToSave(handle.unmount(), base, blockId, pageStore)
     if (changed !== null) {
       // Snapshot the pre-split block ids right before `splitBlock`
       // lands, so the trailing blocks it creates (the only new ids) are

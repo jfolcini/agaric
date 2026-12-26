@@ -36,6 +36,15 @@ describe('Checkbox', () => {
     expect(cb).toHaveAttribute('data-slot', 'checkbox')
   })
 
+  it('shows a dash, not a tick, while it holds no answer', () => {
+    const { container, rerender } = render(<Checkbox checked="indeterminate" aria-label="Owned" />)
+    expect(container.querySelector('.lucide-minus')).toBeInTheDocument()
+    expect(container.querySelector('.lucide-check')).not.toBeInTheDocument()
+    rerender(<Checkbox checked aria-label="Owned" />)
+    expect(container.querySelector('.lucide-check')).toBeInTheDocument()
+    expect(container.querySelector('.lucide-minus')).not.toBeInTheDocument()
+  })
+
   // -- Controlled rendering ---------------------------------------------------
 
   it('renders checked when checked={true} (controlled)', () => {

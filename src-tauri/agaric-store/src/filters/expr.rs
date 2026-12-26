@@ -94,15 +94,11 @@ impl FilterExpr {
             )));
         }
         match self {
-            // A `has-parent-matching` leaf carries a NESTED FilterExpr
-            // (the parent matcher). It must count toward depth so a chain of
-            // `has-parent-matching` whose matchers nest each other cannot run
-            // the compile recursion away. The boxed matcher is one frame deeper
-            // than this leaf, mirroring the `Not { child }` arm.
-            FilterExpr::Leaf {
-                primitive: FilterPrimitive::HasParentMatching { matcher },
-            } => matcher.check_depth(depth + 1),
-            FilterExpr::Leaf { .. } => Ok(()),
+            // A leaf's nested filter counts toward depth, one frame deeper than
+            // the leaf, so a chain of them cannot run the compile recursion away.
+            FilterExpr::Leaf { primitive } => primitive
+                .matcher()
+                .map_or(Ok(()), |matcher| matcher.check_depth(depth + 1)),
             FilterExpr::And { children } | FilterExpr::Or { children } => {
                 for child in children {
                     child.check_depth(depth + 1)?;

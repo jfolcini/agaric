@@ -1678,6 +1678,19 @@ describe('useBlockActionOrchestration by-id handlers read focus at call time', (
 })
 
 describe('useBlockActionOrchestration handleMergeById', () => {
+  it('leaves the text being edited in another block alone', async () => {
+    const params = makeDefaultParams({ focusedBlockId: 'A' })
+    params.rovingEditor.unmount = vi.fn(() => 'Edited Alpha')
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleMergeById('C')
+    })
+
+    expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
+    expect(params.mergeInto).toHaveBeenCalledWith('C', 'B', 'BetaCharlie', { baseText: 'Beta' })
+  })
+
   it('merges block by id with previous', async () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockActionOrchestration(params))

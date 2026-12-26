@@ -1089,25 +1089,12 @@ describe('set_property and delete_property on the space key', () => {
     expect(pagesIn(SEED_IDS.SPACE_PERSONAL)).toContain(page)
   })
 
-  it('clears the space with delete_property, and its undo puts the page back', () => {
+  it('refuses to delete the space', () => {
     const page = SEED_IDS.PAGE_GETTING_STARTED
-    const work = invoke('create_space', { name: 'Work', accentColor: null }) as string
-    setSpace(page, work)
-
-    const cleared = invoke('delete_property', { blockId: page, key: 'space' }) as {
-      op_refs: Array<{ device_id: string; seq: number }>
-    }
-    expect(cleared.op_refs).toHaveLength(1)
-    expect(pagesIn(work)).toEqual([])
-    expect(pagesIn(SEED_IDS.SPACE_PERSONAL)).not.toContain(page)
-
-    // A space the block no longer holds appends nothing to delete.
-    expect(invoke('delete_property', { blockId: page, key: 'space' })).toMatchObject({
-      op_refs: [],
-    })
-
-    invoke('undo_ops', { ops: cleared.op_refs })
-    expect(pagesIn(work)).toEqual([page])
+    expect(() => invoke('delete_property', { blockId: page, key: 'space' })).toThrow(
+      expect.objectContaining({ kind: 'validation' }),
+    )
+    expect(pagesIn(SEED_IDS.SPACE_PERSONAL)).toContain(page)
   })
 })
 

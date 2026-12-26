@@ -7558,13 +7558,13 @@ mod complement_pushdown_parity {
         insert_list_property(pool, &s5, "authors", "[4]").await;
         insert_list_property(pool, &nolink, "authors", r#"["Ann"]"#).await;
         insert_list_property(pool, &s3, "points", "[3,7.5]").await;
-        // #6906 `starts`: an instant at noon UTC (the 14th in every zone a
-        // host runs in), a day as a `date` key holds it, a list of an
-        // instant, and a later instant.
-        insert_property(pool, &s1, "starts", None, None, Some("2026-11-14T12:00Z")).await;
+        // #6906 `starts`: an instant at local noon, a day as a `date` key
+        // holds it, a list of an instant, and a later instant.
+        insert_property(pool, &s1, "starts", None, None, Some(&noon("2026-11-14"))).await;
         insert_property(pool, &s2, "starts", None, None, Some("2026-11-14")).await;
-        insert_list_property(pool, &s3, "starts", r#"["2026-11-14T12:00Z"]"#).await;
-        insert_property(pool, &s5, "starts", None, None, Some("2026-11-20T12:00Z")).await;
+        let listed = format!(r#"["{}"]"#, noon("2026-11-14"));
+        insert_list_property(pool, &s3, "starts", &listed).await;
+        insert_property(pool, &s5, "starts", None, None, Some(&noon("2026-11-20"))).await;
 
         // Tag blocks must exist as `block_type = 'tag'` rows (block_tags
         // FKs `tag_id` → blocks(id)).
@@ -7716,6 +7716,14 @@ mod complement_pushdown_parity {
         }
     }
 
+    /// Noon of `day` where the test runs, as stored: a fixed instant falls on
+    /// another day in some zones.
+    fn noon(day: &str) -> String {
+        let local = format!("{day}T12:00");
+        let read = agaric_core::date_validation::read_datetime(&local, &chrono::Local);
+        read.expect("noon is a local time").canonical
+    }
+
     /// A `PropertyDate` leaf on `starts` against the day 2026-11-14.
     fn on_day(op: CompareOp) -> BacklinkFilter {
         BacklinkFilter::PropertyDate {
@@ -7733,7 +7741,7 @@ mod complement_pushdown_parity {
     async fn a_day_filter_reads_each_rows_form_6906() {
         let (pool, _dir) = test_pool().await;
         seed_fixture(&pool).await;
-        let holder = |value: &'static str| {
+        let holder = |value: String| {
             let pool = pool.clone();
             async move {
                 sqlx::query_scalar::<_, String>(
@@ -7746,10 +7754,10 @@ mod complement_pushdown_parity {
                 .unwrap()
             }
         };
-        let instant = holder("2026-11-14T12:00Z").await;
-        let day = holder("2026-11-14").await;
-        let listed = holder(r#"["2026-11-14T12:00Z"]"#).await;
-        let later = holder("2026-11-20T12:00Z").await;
+        let instant = holder(noon("2026-11-14")).await;
+        let day = holder("2026-11-14".to_owned()).await;
+        let listed = holder(format!(r#"["{}"]"#, noon("2026-11-14"))).await;
+        let later = holder(noon("2026-11-20")).await;
         let set = |ids: &[&String]| ids.iter().map(|id| (*id).clone()).collect::<FxHashSet<_>>();
         for (op, expected) in [
             (CompareOp::Eq, set(&[&instant, &day, &listed])),

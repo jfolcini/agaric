@@ -1,0 +1,984 @@
+{
+  "description": "#7857 — a tag's `tag_defaults`: the text it gives under each key it lists, written as the key's typed value by the command that tags a block, when the block lacks the key; one `undo_ops` of its ops takes back the tag and the values. By `add_tag`, by `add_tags_by_ids` and by a tag written in the text; the nearest tag's default first, then its parents'; a held value stays, a block tagged before the default was set gets none, and neither does a key whose default does not fit it. Seed: page S1 holds S2, S3, S4 and S7, untagged; S5 is the tag `book`, S6 `book/novel`. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [
+      {
+        "block_id": "B3",
+        "tag_id": "B5"
+      },
+      {
+        "block_id": "B4",
+        "tag_id": "B5"
+      },
+      {
+        "block_id": "B7",
+        "tag_id": "B5"
+      },
+      {
+        "block_id": "B10",
+        "tag_id": "B5"
+      },
+      {
+        "block_id": "B11",
+        "tag_id": "B5"
+      }
+    ],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Shelf",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "held",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "bare",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "book",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "book/novel",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "before",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "plainread #[000000000000000000000000S6]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 6,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Template",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B9",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "slot",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B10",
+        "page_id": "B9",
+        "parent_id": "B9",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "unfit",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B11",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 7,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "read #[000000000000000000000000S6]",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B12",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 33,
+      "ops": [
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "tag_defaults",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_defaults",
+          "op_type": "set_property"
+        },
+        {
+          "key": "stage",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "pages",
+          "op_type": "set_property"
+        },
+        {
+          "key": "stage",
+          "op_type": "set_property"
+        },
+        {
+          "key": "owned",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "owned",
+          "op_type": "set_property"
+        },
+        {
+          "key": "owned",
+          "op_type": "set_property"
+        },
+        {
+          "key": "stage",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "delete_property"
+        },
+        {
+          "op_type": "remove_tag"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "key": "pages",
+          "op_type": "set_property"
+        },
+        {
+          "key": "stage",
+          "op_type": "set_property"
+        },
+        {
+          "key": "owned",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "key": "template",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "tag_defaults",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "owned",
+          "op_type": "set_property"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "owned",
+        "value": true,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B2",
+        "key": "pages",
+        "value": 300.0,
+        "value_type": "Num"
+      },
+      {
+        "block_id": "B2",
+        "key": "stage",
+        "value": "final",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B3",
+        "key": "owned",
+        "value": true,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B3",
+        "key": "stage",
+        "value": "final",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B4",
+        "key": "owned",
+        "value": true,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B4",
+        "key": "stage",
+        "value": "draft",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "tag_defaults",
+        "value": "{\"stage\":\"lost\",\"owned\":\"true\"}",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "tag_properties",
+        "value": ["stage", "owned", "isbn"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B6",
+        "key": "tag_defaults",
+        "value": "{\"stage\":\"final\",\"pages\":\"300\"}",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B6",
+        "key": "tag_properties",
+        "value": ["pages", "stage"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B9",
+        "key": "template",
+        "value": "true",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B11",
+        "key": "owned",
+        "value": true,
+        "value_type": "Bool"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"tag_properties\"]"],
+      "name": "book_lists_its_keys",
+      "returns": ["B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "tagged_before_the_defaults",
+      "returns": ["B7#tag_id=B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"tag_defaults\"]"],
+      "name": "book_gives_defaults",
+      "returns": ["B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"tag_properties\"]"],
+      "name": "novel_lists_its_keys",
+      "returns": ["B6"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B6#changed_keys=[\"tag_defaults\"]"],
+      "name": "novel_gives_defaults",
+      "returns": ["B6"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"stage\"]"],
+      "name": "s3_holds_a_stage",
+      "returns": ["B3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "tag_with_the_nested_tag",
+      "returns": ["B2#tag_id=B6"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "tag_in_bulk",
+      "returns": ["add_tags_by_ids#tagged=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_the_nested_tag",
+      "returns": [
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2",
+        "undo_ops#reversed_op_type=set_property#new_op_type=delete_property#is_redo=false#block_id=B2",
+        "undo_ops#reversed_op_type=add_tag#new_op_type=remove_tag#is_redo=false#block_id=B2"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "write_the_tag_in_the_text",
+      "returns": ["B2#content=reading %23[000000000000000000000000S6]"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "edit_beside_the_tag",
+      "returns": ["B2#content=read %23[000000000000000000000000S6]"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "split_keeps_the_value_with_its_block",
+      "returns": ["B12#content=read %23[000000000000000000000000S6]#parent_id=B1#position=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "merge_gives_moved_text_nothing",
+      "returns": ["B8#content=plainread %23[000000000000000000000000S6]"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B9#changed_keys=[\"template\"]"],
+      "name": "template_flag",
+      "returns": ["B9"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "tag_in_a_template",
+      "returns": ["B10#tag_id=B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"tag_defaults\"]"],
+      "name": "a_default_no_option_has",
+      "returns": ["B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "tag_with_an_unfit_default",
+      "returns": ["B11#tag_id=B5"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_builtin_key_takes_no_default",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_default_is_a_text",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "defaults_are_an_object",
+      "returns": []
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "text_tag_gives_both_tags_defaults",
+      "rows": ["owned#Bool=1", "pages#Num=300", "stage#Text=final"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "held_value_stays",
+      "rows": ["owned#Bool=1", "stage#Text=final"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "bulk_tag_gives_the_defaults",
+      "rows": ["owned#Bool=1", "stage#Text=draft"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "tagged_before_gets_none",
+      "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "merged_text_gets_none",
+      "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "a_templates_block_gets_none",
+      "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "an_unfit_default_is_left_out",
+      "rows": ["owned#Bool=1"],
+      "total_count": null
+    }
+  ],
+  "name": "tag_defaults",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["stage", "owned", "isbn"]
+        }
+      },
+      "command": "set_property",
+      "comment": "O1",
+      "name": "book_lists_its_keys",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "tagId": "S5"
+      },
+      "command": "add_tag",
+      "comment": "O2 — tagged before `book` gives anything.",
+      "name": "tagged_before_the_defaults",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_defaults",
+        "value": {
+          "value_text": "{\"stage\":\"draft\",\"owned\":\"true\",\"pages\":\"1\"}"
+        }
+      },
+      "command": "set_property",
+      "comment": "O3 — `pages` is no key `book` lists.",
+      "name": "book_gives_defaults",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["pages", "stage"]
+        }
+      },
+      "command": "set_property",
+      "comment": "O4",
+      "name": "novel_lists_its_keys",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "key": "tag_defaults",
+        "value": {
+          "value_text": "{\"stage\":\"final\",\"pages\":\"300\"}"
+        }
+      },
+      "command": "set_property",
+      "comment": "O5",
+      "name": "novel_gives_defaults",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "stage",
+        "value": {
+          "value_text": "final"
+        }
+      },
+      "command": "set_property",
+      "comment": "O6",
+      "name": "s3_holds_a_stage",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "tagId": "S6"
+      },
+      "command": "add_tag",
+      "comment": "O7–O10 — the tag, `pages` and `stage` from `book/novel`, then `owned` from `book`.",
+      "name": "tag_with_the_nested_tag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S3", "S4", "S7"],
+        "tagId": "S5"
+      },
+      "command": "add_tags_by_ids",
+      "comment": "O11–O15 — S3 keeps its `stage`, S7 had the tag and gets nothing.",
+      "name": "tag_in_bulk",
+      "via": "command"
+    },
+    {
+      "args": {
+        "ops": ["O7", "O8", "O9", "O10"]
+      },
+      "command": "undo_ops",
+      "comment": "One undo takes back the tag and the three values.",
+      "name": "undo_the_nested_tag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "toText": "reading #[S6]"
+      },
+      "command": "edit_block",
+      "comment": "The tag in the text gives what the attached one gave.",
+      "name": "write_the_tag_in_the_text",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "toText": "read #[S6]"
+      },
+      "command": "edit_block",
+      "comment": "The tag was there before: nothing is written.",
+      "name": "edit_beside_the_tag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "request": {
+          "after": "read #[S6]",
+          "baseText": null,
+          "before": "",
+          "blockId": "S2",
+          "newBlockId": "S12"
+        }
+      },
+      "command": "split_block",
+      "comment": "The tag moved: the new block is given nothing.",
+      "name": "split_keeps_the_value_with_its_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "request": {
+          "baseText": null,
+          "blockId": "S12",
+          "intoId": "S8",
+          "mergedText": "plainread #[S6]"
+        }
+      },
+      "command": "merge_blocks",
+      "comment": "S8 takes the text and its tag, and no default.",
+      "name": "merge_gives_moved_text_nothing",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "key": "template",
+        "value": {
+          "value_text": "true"
+        }
+      },
+      "command": "set_property",
+      "comment": "S9 is a template page.",
+      "name": "template_flag",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S10",
+        "tagId": "S5"
+      },
+      "command": "add_tag",
+      "comment": "A template's own block is given nothing.",
+      "name": "tag_in_a_template",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_defaults",
+        "value": {
+          "value_text": "{\"stage\":\"lost\",\"owned\":\"true\"}"
+        }
+      },
+      "command": "set_property",
+      "comment": "`lost` is no option of `stage`.",
+      "name": "a_default_no_option_has",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S11",
+        "tagId": "S5"
+      },
+      "command": "add_tag",
+      "comment": "`owned` alone.",
+      "name": "tag_with_an_unfit_default",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_defaults",
+        "value": {
+          "value_text": "{\"due_date\":\"today\"}"
+        }
+      },
+      "command": "set_property",
+      "comment": "A built-in is not a key a tag lists.",
+      "expect_error": "validation",
+      "name": "a_builtin_key_takes_no_default",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_defaults",
+        "value": {
+          "value_text": "{\"stage\":1}"
+        }
+      },
+      "command": "set_property",
+      "comment": "Each default is the text a property line writes.",
+      "expect_error": "validation",
+      "name": "a_default_is_a_text",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_defaults",
+        "value": {
+          "value_text": "[\"stage\"]"
+        }
+      },
+      "command": "set_property",
+      "comment": "An object of a default per key.",
+      "expect_error": "validation",
+      "name": "defaults_are_an_object",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "get_properties",
+      "comment": "`pages` = 300 and `stage` = final from `book/novel`, `owned` from `book`.",
+      "name": "text_tag_gives_both_tags_defaults"
+    },
+    {
+      "args": {
+        "blockId": "S3"
+      },
+      "command": "get_properties",
+      "comment": "`stage` = final is S3's own.",
+      "name": "held_value_stays"
+    },
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "get_properties",
+      "comment": "`stage` = draft and `owned`.",
+      "name": "bulk_tag_gives_the_defaults"
+    },
+    {
+      "args": {
+        "blockId": "S7"
+      },
+      "command": "get_properties",
+      "comment": "Tagged before the defaults were set. `expect_empty` because the emptiness is the behaviour: a mock that gives a default to every tagged block fills it.",
+      "expect_empty": true,
+      "name": "tagged_before_gets_none"
+    },
+    {
+      "args": {
+        "blockId": "S8"
+      },
+      "command": "get_properties",
+      "comment": "The tag it took was not new.",
+      "expect_empty": true,
+      "name": "merged_text_gets_none"
+    },
+    {
+      "args": {
+        "blockId": "S10"
+      },
+      "command": "get_properties",
+      "comment": "The template's rule.",
+      "expect_empty": true,
+      "name": "a_templates_block_gets_none"
+    },
+    {
+      "args": {
+        "blockId": "S11"
+      },
+      "command": "get_properties",
+      "comment": "`owned` without `stage`.",
+      "name": "an_unfit_default_is_left_out"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Shelf",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "Dune",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "held",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "bare",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      },
+      {
+        "block_type": "tag",
+        "content": "book",
+        "id": "S5",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "tag",
+        "content": "book/novel",
+        "id": "S6",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "before",
+        "id": "S7",
+        "parent_id": "S1",
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "plain",
+        "id": "S8",
+        "parent_id": "S1",
+        "position": 5
+      },
+      {
+        "block_type": "page",
+        "content": "Template",
+        "id": "S9",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "slot",
+        "id": "S10",
+        "parent_id": "S9",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "unfit",
+        "id": "S11",
+        "parent_id": "S1",
+        "position": 6
+      }
+    ],
+    "properties": [],
+    "property_defs": [
+      {
+        "key": "stage",
+        "options": "[\"draft\",\"final\"]",
+        "value_type": "select"
+      },
+      {
+        "key": "owned",
+        "options": null,
+        "value_type": "boolean"
+      },
+      {
+        "key": "pages",
+        "options": null,
+        "value_type": "number"
+      }
+    ],
+    "tags": []
+  }
+}

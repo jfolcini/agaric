@@ -109,7 +109,7 @@ An open page's (`PageHeader`), and every view's on a touch phone, goes to a seco
 
 ## View transitions & scroll restoration
 
-Cross-view transitions use an opacity fade gated by `prefers-reduced-motion`. Scroll position per view is kept by `useScrollRestore` and re-applied after the new view mounts. The view key (`viewKey` in `App.tsx`) is `${currentView}` for most views and `page-editor:${pageId}` for the page editor.
+Cross-view transitions use an opacity fade gated by `prefers-reduced-motion`. Scroll position per view is kept by `useScrollRestore` and re-applied after the new view mounts. The view key (`viewKey` in `App.tsx`) is `${currentView}` for most views and `page-editor:${pageId}` for the page editor; the Agenda keeps a place of its own beside the journal's. A view opened on a block or a day starts at the top and scrolls to it.
 
 ## Drag and drop
 
@@ -416,7 +416,7 @@ for `react/refs --` for the current set):
   `.configure` closure, a ref-callback registration, an event handler passed
   through a render prop: `src/editor/use-roving-editor.ts`,
   `src/components/editor/BlockContextMenu.tsx`,
-  `src/components/AdvancedQuery/HasParentMatchingEditor.tsx`,
+  `src/components/AdvancedQuery/MatcherEditor.tsx`,
   `src/components/editor/useLazyRovingEditor.ts`.
 - **A ref chosen deliberately so a value does not force a re-render**:
   `src/components/journal/DaySection.tsx`'s measured placeholder height.

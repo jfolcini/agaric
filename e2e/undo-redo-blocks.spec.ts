@@ -2,9 +2,11 @@ import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  afterFrame,
   activeMenu,
   blurEditors,
   deleteBlockViaContextMenu,
+  emitMockEvent,
   expect,
   focusBlock,
   focusBlockById,
@@ -18,6 +20,7 @@ import {
   waitForBoot,
   waitForStableBlockRows,
 } from './helpers'
+import { openPageByTitle, seedPage } from './page-mode'
 
 // Block-level undo/redo tests mutate shared mock op-log state
 // within a describe, so run them serially to avoid cross-test interference
@@ -112,6 +115,43 @@ test.describe('Block-level undo/redo @editor', () => {
     await expect(rows(page)).toHaveCount(countBefore)
   })
 
+  test('undo and redo of an edit keep what another device wrote in the line', async ({
+    page,
+    bridge,
+  }) => {
+    if (bridge === null) throw new Error('this test runs on the real backend')
+    const { pageId, ids } = await seedPage(page, 'Shopping', [[0, 'milk']])
+    const id = ids[0] as string
+    await openPageByTitle(page, 'Shopping')
+    await focusBlockById(page, id)
+    await page.keyboard.press('Home')
+    await page.keyboard.type('bread, ')
+    await blurEditors(page)
+    await expect.poll(() => storedText(page, id)).toBe('bread, milk')
+    // What a sync lands: the text in the block, an op of the other device's, and its event.
+    await ipc(page, 'edit_block', { blockId: id, toText: 'bread, milk and eggs', baseText: null })
+    await bridge.asAnotherDevices(id)
+    await emitMockEvent(page, 'sync:complete', {
+      type: 'complete',
+      remote_device_id: 'device-b',
+      ops_received: 1,
+      ops_sent: 0,
+      changed_blocks: [id],
+      changed_page_ids: [pageId],
+    })
+    await expect(row(page, id)).toContainText('bread, milk and eggs')
+
+    await pageHistory(page, 'Control+z', 'Undid edit')
+    await expect.poll(() => storedText(page, id)).toBe('milk and eggs')
+    await expect(row(page, id)).toHaveText(/^\W*milk and eggs/)
+    await pageHistory(page, 'Control+Shift+z', 'Redid edit')
+    await expect.poll(() => storedText(page, id)).toBe('bread, milk and eggs')
+
+    await openGettingStarted(page)
+    await openPageByTitle(page, 'Shopping')
+    await expect(row(page, id)).toContainText('bread, milk and eggs')
+  })
+
   test('undo reverses block deletion', async ({ page }) => {
     await openGettingStarted(page)
 
@@ -181,6 +221,7 @@ test.describe('Block-level undo/redo @editor', () => {
     await expect(nothingLeft).toBeVisible()
     await page.keyboard.press('Control+z')
     await settleBackend(page)
+    await afterFrame(page)
     await expect(nothingLeft).toHaveCount(1)
 
     expect(await storedText(page, typed)).toBe('typed on the first visit')

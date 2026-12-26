@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { LOADING_FRAMES, useScrollRestore } from '@/hooks/useScrollRestore'
 
 /**
  * Create a container element with a writable `scrollTop` property.
@@ -312,6 +312,119 @@ describe('useScrollRestore', () => {
       vi.advanceTimersByTime(32)
     })
     expect(el.scrollTop).toBe(0)
+    el.remove()
+  })
+
+  it.each([
+    { left: 0, to: 'a new view', by: 'before its first frame' },
+    { left: 600, to: 'a view left scrolled elsewhere', by: 'once its content arrives' },
+  ])('leaves $to where it scrolls itself $by', ({ left }) => {
+    let max = 2000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(el, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    act(() => {
+      el.scrollTop = left
+      el.dispatchEvent(new Event('scroll'))
+    })
+    rerender({ viewKey: 'pages' })
+    act(() => {
+      vi.advanceTimersByTime(16)
+    })
+
+    max = 0
+    rerender({ viewKey: 'page' })
+    max = 2000
+    el.scrollTop = 1500
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    expect(el.scrollTop).toBe(1500)
+    el.remove()
+  })
+
+  it('opens at the top a view left scrolled down that lands on a block of its own', () => {
+    let max = 2000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(
+      ({ viewKey, landing }) => useScrollRestore(el, viewKey, landing),
+      { initialProps: { viewKey: 'page', landing: false } },
+    )
+    act(() => {
+      el.scrollTop = 600
+      el.dispatchEvent(new Event('scroll'))
+    })
+    rerender({ viewKey: 'search', landing: false })
+
+    // The block is the first one: the view has nothing to scroll, before or after it has loaded.
+    max = 0
+    rerender({ viewKey: 'page', landing: true })
+    max = 2000
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    rerender({ viewKey: 'page', landing: false })
+    act(() => {
+      vi.advanceTimersByTime(64)
+    })
+    expect(el.scrollTop).toBe(0)
+
+    // The top is where it was left from now on.
+    rerender({ viewKey: 'search', landing: false })
+    rerender({ viewKey: 'page', landing: false })
+    expect(el.scrollTop).toBe(0)
+    el.remove()
+  })
+
+  /** A page left at 600 and opened again while it holds nothing, with a way to fill it. */
+  function reopened() {
+    let max = 1000
+    const el = createClampingContainer(() => max)
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(el, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    el.scrollTop = 600
+    el.dispatchEvent(new Event('scroll'))
+    rerender({ viewKey: 'pages' })
+    max = 0
+    rerender({ viewKey: 'page' })
+    return { el, load: () => (max = 1000) }
+  }
+
+  function frames(count: number) {
+    for (let frame = 0; frame < count; frame++) vi.advanceTimersToNextFrame()
+  }
+
+  it.each([
+    { waited: LOADING_FRAMES - 2, result: 'restores what loads just before', top: 600 },
+    { waited: LOADING_FRAMES - 1, result: 'leaves what loads after', top: 0 },
+  ])('waits LOADING_FRAMES: $result', ({ waited, top }) => {
+    const { el, load } = reopened()
+    frames(waited)
+    load()
+    frames(3)
+    expect(el.scrollTop).toBe(top)
+    el.remove()
+  })
+
+  it('leaves the view where it scrolls itself above the place it was left at', () => {
+    const { el, load } = reopened()
+    load()
+    el.scrollTop = 300
+    frames(3)
+    expect(el.scrollTop).toBe(300)
+    el.remove()
+  })
+
+  it('is done once the place holds: dragging the scrollbar up then stays', () => {
+    const { el, load } = reopened()
+    load()
+    frames(3)
+    expect(el.scrollTop).toBe(600)
+    el.scrollTop = 200
+    frames(3)
+    expect(el.scrollTop).toBe(200)
     el.remove()
   })
 })

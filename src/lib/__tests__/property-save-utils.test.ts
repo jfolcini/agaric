@@ -29,6 +29,7 @@ import {
   opensDraftRow,
   renameMayDeclareKey,
   savePropertyList,
+  withUnfilledRows,
 } from '@/lib/property-save-utils'
 
 beforeEach(() => {
@@ -668,5 +669,26 @@ describe('renameMayDeclareKey', () => {
       expect(await renameMayDeclareKey('SPACE_A', key)).toBe(false)
     }
     expect(mockedInvoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('withUnfilledRows', () => {
+  const row = (key: string, value_text: string | null = null): PropertyRow => ({
+    key,
+    value_text,
+    value_num: null,
+    value_date: null,
+    value_ref: null,
+    value_bool: null,
+  })
+
+  it('keeps the rows still waiting for a value, after what was read', () => {
+    const stored = [row('author', 'Ann'), row('status', 'open')]
+    const shown = [row('author'), row('gone', 'text'), row('rating'), row('status')]
+    expect(withUnfilledRows(stored, shown)).toEqual([...stored, row('rating')])
+  })
+
+  it('shows nothing when nothing is stored or waiting', () => {
+    expect(withUnfilledRows([], [row('gone', 'text')])).toEqual([])
   })
 })

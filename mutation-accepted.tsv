@@ -605,6 +605,8 @@ rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace report_parent_fk_violati
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete ! in clearable_slot_ids	if !pending_changes.is_empty() {
 # loro_sync: the count is a log field
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	replace += with *= in account_unresolved_slot	out.quarantined += 1;
+# unseen own_ops_before: at 0 the op asked for is number -1, which no change holds, so the `let` ends the loop as the test does
+rust	agaric-engine/src/loro/engine/unseen.rs	replace > with >= in LoroEngine::own_ops_before	while until > 0
 # page-rename: edit_block appends an op for every rename it accepts, so the answer always holds a ref; the `?.` is for the index's type
 frontend	src/stores/page-rename.ts	OptionalChaining	31	1	const coalesceKey = `rename:${resp.op_refs[0]?.seq}`
 # sync: only the `sync` arm of the union has a `state`, so the kind check is for the type; the `false` arm shares this key and is killed by the not_found test
@@ -902,3 +904,14 @@ frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ObjectLiteral	5
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	13	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	30	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
+# #7858 projection: the subquery of a `Related` filter never reads the outer row, so its alias may be the outer one's, or an ancestor's, and only hides it
+rust	agaric-store/src/query/projection.rs	replace + with - in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
+rust	agaric-store/src/query/projection.rs	replace + with * in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
+# #7858 to-search-filter: the arm for what only a tree holds is a bare `break`, there so that the switch names every filter; without it, or with its body empty, the token falls out of the switch and changes nothing
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'created':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'blockType':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'notBlockType':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linksTo':
+frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linkedFrom': {
+frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'linkedFrom': {
+frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	20	1	case 'linkedFrom': {

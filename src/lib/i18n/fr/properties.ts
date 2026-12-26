@@ -20,6 +20,7 @@ export const properties: Record<string, string> = {
   'query.failed': 'Échec de la requête',
   'query.text.problem': '{{token}} (colonne {{column}})\u00A0: {{message}}',
   'query.text.unknownTag': "aucune étiquette nommée '{{name}}' dans cet espace",
+  'query.text.unknownPage': "aucune page intitulée '{{name}}' dans cet espace",
   'query.resultCount_one': '{{count}} résultat',
   'query.resultCount_other': '{{count}} résultats',
   'query.resultCountPartial_one': '{{count}} chargé pour l’instant',
@@ -573,8 +574,17 @@ export const properties: Record<string, string> = {
   'tagProperties.section': 'Champs et modification groupée',
   'tagProperties.title': 'Propriétés des blocs étiquetés',
   'tagProperties.description':
-    'Ces propriétés sont proposées, en lignes vides, aux blocs portant cette étiquette.',
+    'Ces propriétés sont proposées, en lignes vides, aux blocs portant cette étiquette. Une valeur par défaut est écrite quand un bloc reçoit l’étiquette et n’a pas de valeur ; les blocs déjà étiquetés restent tels quels.',
   'tagProperties.removeKey': 'Retirer {{key}}',
+  'tagProperties.default': 'Par défaut',
+  'tagProperties.defaultLabel': 'Valeur par défaut de {{key}}',
+  'tagProperties.defaultToday': 'Jour de l’étiquetage',
+  'tagProperties.noDefault': 'Pas de valeur par défaut pour les pages et les listes',
+  'tagProperties.removeDefault': 'Retirer la valeur par défaut de {{key}}',
+  'tagProperties.defaultSaved':
+    'Les blocs qui reçoivent cette étiquette auront la valeur par défaut de {{key}}',
+  'tagProperties.defaultRemoved':
+    'Les blocs qui reçoivent cette étiquette n’auront plus de valeur par défaut pour {{key}}',
   'tagProperties.keyAdded': '{{key}} est désormais proposée aux blocs portant cette étiquette',
   'tagProperties.keyRemoved': '{{key}} n’est plus proposée aux blocs portant cette étiquette',
   'tagProperties.loadFailed': 'Échec du chargement des propriétés des blocs étiquetés',

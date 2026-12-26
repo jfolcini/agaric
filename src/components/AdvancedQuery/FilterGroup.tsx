@@ -19,7 +19,7 @@ import { FolderPlus } from 'lucide-react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { HasParentMatchingEditor } from '@/components/AdvancedQuery/HasParentMatchingEditor'
+import { MatcherEditor } from '@/components/AdvancedQuery/MatcherEditor'
 import { builderLeafLabel } from '@/components/AdvancedQuery/query-summary'
 import { AddFilterPopover } from '@/components/PageBrowser/AddFilterPopover'
 import { Button } from '@/components/ui/button'
@@ -275,14 +275,14 @@ export function FilterGroup({
           onAddFilter={(primitive) => onAddLeaf(path, primitive)}
           hidePagesFacets
           showAdvancedFacets
-          // Inject the has-parent matcher editor, wiring FilterGroup itself in
+          // Inject the matcher editor, wiring FilterGroup itself in
           // as its recursive sub-builder. `AddFilterPopover` imports neither the
           // editor nor FilterGroup (either edge would re-form an import cycle via
           // advancedQuery.ts / PageBrowserFilterRow.tsx); the recursion happens
           // through these render-prop closures at runtime, not import edges. The
           // self-reference is fine — FilterGroup is already recursive here.
-          renderHasParentEditor={(editorProps) => (
-            <HasParentMatchingEditor
+          renderMatcherEditor={(editorProps) => (
+            <MatcherEditor
               {...editorProps}
               renderBuilder={(builderProps) => <FilterGroup {...builderProps} />}
             />

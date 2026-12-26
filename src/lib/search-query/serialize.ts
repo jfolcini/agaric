@@ -88,10 +88,28 @@ export function tokenSource(t: FilterToken): string {
     case 'edited': {
       return `edited:${t.raw}`
     }
+    case 'created': {
+      return `created:${t.raw}`
+    }
+    case 'blockType': {
+      return `block-type:${t.value}`
+    }
+    case 'notBlockType': {
+      return `not-block-type:${t.value}`
+    }
+    case 'linksTo': {
+      return `links-to:[[${t.value}]]`
+    }
+    case 'linkedFrom': {
+      return `linked-from:[[${t.value}]]`
+    }
     case 'prop':
     case 'notProp': {
-      const prefix = `${t.kind === 'prop' ? 'prop' : 'not-prop'}:${t.key}=`
-      return prefix + quoteValueIfNeeded(t.value, prefix)
+      const prefix = `${t.kind === 'prop' ? 'prop' : 'not-prop'}:${t.key}${t.op ?? '='}`
+      return prefix + (t.quoted ? `"${t.value}"` : quoteValueIfNeeded(t.value, prefix))
+    }
+    case 'related': {
+      return `${t.by}:(${t.raw})`
     }
     case 'invalid': {
       return t.source
@@ -99,9 +117,13 @@ export function tokenSource(t: FilterToken): string {
   }
 }
 
-/** `node` in source form: an OR inside an AND is parenthesised, an AND inside an OR is not. */
+/** `node` in source form: an OR inside an AND is parenthesised, and so is a group under NOT. */
 function nodeSource(filters: FilterToken[], node: FilterNode): string {
   if (node.kind === 'token') return tokenSource(filters[node.index] as FilterToken)
+  if (node.kind === 'not') {
+    const child = nodeSource(filters, node.child)
+    return 'children' in node.child ? `NOT (${child})` : `NOT ${child}`
+  }
   if (node.kind === 'or') return node.children.map((c) => nodeSource(filters, c)).join(' OR ')
   return node.children
     .map((c) => (c.kind === 'or' ? `(${nodeSource(filters, c)})` : nodeSource(filters, c)))
@@ -135,19 +157,26 @@ function withoutIndex(node: FilterNode, index: number): FilterNode | null {
     if (node.index < index) return node
     return node.index === index ? null : { kind: 'token', index: node.index - 1 }
   }
+  if (node.kind === 'not') {
+    const child = withoutIndex(node.child, index)
+    return child && { kind: 'not', child }
+  }
   // A parsed or added node has two children or more, so one is always left.
   const children = node.children.flatMap((c) => withoutIndex(c, index) ?? [])
   return children.length === 1 ? (children[0] as FilterNode) : { kind: node.kind, children }
 }
 
-export const holdsOr = (node: FilterNode): boolean =>
-  node.kind === 'or' || (node.kind === 'and' && node.children.some(holdsOr))
+/** Whether `node` says more than that its filters AND together. */
+export const needsTree = (node: FilterNode): boolean =>
+  node.kind === 'or' ||
+  node.kind === 'not' ||
+  (node.kind === 'and' && node.children.some(needsTree))
 
 /** Drop the filter at `index` and return a fresh AST. */
 export function removeFilterAt(ast: SearchQueryAST, index: number): SearchQueryAST {
   const filters = ast.filters.filter((_, i) => i !== index)
   const expr = ast.expr ? withoutIndex(ast.expr, index) : null
-  return expr && holdsOr(expr)
+  return expr && needsTree(expr)
     ? { filters, freeText: ast.freeText, expr }
     : { filters, freeText: ast.freeText }
 }

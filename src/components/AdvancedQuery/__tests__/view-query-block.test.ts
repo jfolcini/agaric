@@ -11,7 +11,8 @@ import type { SavedQuerySpec } from '@/stores/advancedQuery'
 const TODO: FilterPrimitive = { type: 'State', values: ['TODO'], is_null: false, exclude: false }
 const leaf = (primitive: FilterPrimitive): FilterExpr => ({ type: 'Leaf', primitive })
 const all = (...children: FilterExpr[]): FilterExpr => ({ type: 'And', children })
-const NOT_TODO = all({ type: 'Not', child: leaf(TODO) })
+/** An age only the coded form can name. */
+const OLD = all(leaf({ type: 'LastEdited', spec: { type: 'OlderThan', days: 45 } }))
 
 const view = (spec: Partial<SavedQuerySpec>): SavedQuerySpec => ({
   filter: all(leaf(TODO)),
@@ -70,17 +71,17 @@ describe('viewQueryBlock', () => {
   })
 
   it.each<[string, FilterExpr]>([
-    ['a not', NOT_TODO],
+    ['{{query NOT state:TODO}}', all({ type: 'Not', child: leaf(TODO) })],
     [
-      'a span of dates',
-      all(
-        leaf({
-          type: 'DueDate',
-          predicate: { type: 'Between', from: '2026-01-01', to: '2026-01-05' },
-        }),
-      ),
+      '{{query links-to:[[01ARZ3NDEKTSV4RRFFQ69G5FAV]]}}',
+      all(leaf({ type: 'LinksTo', target: '01ARZ3NDEKTSV4RRFFQ69G5FAV' })),
     ],
-    ['links to a page', all(leaf({ type: 'LinksTo', target: '01ARZ3NDEKTSV4RRFFQ69G5FAV' }))],
+  ])('writes %s as text', (line, filter) => {
+    expect(blockOf(view({ filter })).line).toBe(line)
+  })
+
+  it.each<[string, FilterExpr]>([
+    ['an age without a word', OLD],
     [
       'a value with quotes',
       all(
@@ -119,8 +120,8 @@ describe('viewQueryBlock', () => {
     expect(blockOf(view({ view: 'table', columns: [] })).line).toBe(
       '{{query state:TODO table:true columns:}}',
     )
-    expect(coded(blockOf(view({ ...table, filter: NOT_TODO })).line)).toEqual({
-      filter: NOT_TODO,
+    expect(coded(blockOf(view({ ...table, filter: OLD })).line)).toEqual({
+      filter: OLD,
       table: true,
       columns: table.columns,
       sort: RATING,
@@ -183,12 +184,12 @@ describe('viewQueryBlock', () => {
       line: '{{query state:TODO}}',
       leftOut: ['groups', 'summaries', 'board'],
     })
-    expect(named({ ...everything, filter: NOT_TODO }).leftOut).toHaveLength(3)
+    expect(named({ ...everything, filter: OLD }).leftOut).toHaveLength(3)
   })
 
   it('has no line for words beside conditions only the coded form holds', () => {
-    expect(viewQueryBlock(view({ filter: NOT_TODO, fulltext: 'budget' }))).toBe('copyUnfit')
-    expect(blockOf(view({ filter: NOT_TODO, fulltext: '  ' })).line).toContain('v2:')
+    expect(viewQueryBlock(view({ filter: OLD, fulltext: 'budget' }))).toBe('copyUnfit')
+    expect(blockOf(view({ filter: OLD, fulltext: '  ' })).line).toContain('v2:')
   })
 
   it.each([
@@ -229,7 +230,7 @@ describe('viewQueryBlock', () => {
     const conditions = all(
       leaf({ type: 'State', values: ['TODO'], is_null: false, exclude: false }),
     )
-    for (const filter of [conditions, NOT_TODO]) {
+    for (const filter of [conditions, OLD]) {
       expect(viewQueryBlock(view({ filter, fulltext: '[[Quick]]' }))).toBe('copyUnfitWords')
       expect(viewQueryBlock(view({ filter, fulltext: 'state:TODO' }))).toBe('copyUnfitWords')
     }

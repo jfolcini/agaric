@@ -267,15 +267,13 @@ test.describe('Copy as query block @search @editor @pages', () => {
     await expect(pasted(page)).toHaveText([/numbat code/])
   })
 
-  test('a view with a NOT is pasted in page mode in the coded form, newest first', async ({
-    page,
-  }) => {
+  test('a view with a NOT is pasted in page mode as text, newest first', async ({ page }) => {
     const leaf = await addStates(page, 'DONE', 'No state (unset)')
     await leaf.getByRole('button', { name: 'NOT', exact: true }).click()
     const open = ['numbat lunch', 'quokka lunch', 'quokka tea']
     await expect.poll(() => tasksIn(resultRows(page))).toEqual(open)
     const line = await copyView(page, PLAIN)
-    expect(line).toMatch(/^\{\{query v2:[\w-]+\}\}$/)
+    expect(line).toBe('{{query NOT (state:DONE state:none)}}')
 
     await seedPage(page, COPIES, [
       [0, ''],

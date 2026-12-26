@@ -11,7 +11,6 @@ import { FilterForm } from '@/components/filters/forms/FilterForm'
 import { PropertyKeySelect } from '@/components/filters/forms/PropertyKeySelect'
 import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import {
-  type FormPredicate,
   type PropertyOpKind,
   propertyOpsForValueType,
   propertyValueKindForType,
@@ -29,7 +28,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
-import type { PropertyValue } from '@/lib/bindings'
+import type { PropertyPredicate, PropertyValue } from '@/lib/bindings'
+
+/** What the form can say: every predicate but a range, which is typed. */
+export type FormPredicate = Exclude<PropertyPredicate, { type: 'Between' }>
 
 /** The predicate the fields say, or `null` while they are not complete. */
 function buildPredicate(

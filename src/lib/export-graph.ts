@@ -412,7 +412,7 @@ function withoutPageFilters(table: string): string {
 }
 
 /**
- * Each tag of `spaceId` with a colour, offered keys or a table of its own order: a note names a
+ * Each tag of `spaceId` with a colour, offered keys, defaults or a table of its own order: a note names a
  * tag only by `#name`, so these would not come back from the notes.
  */
 async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
@@ -428,12 +428,14 @@ async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
     const properties = rows
       ?.find((row) => row.key === 'tag_properties')
       ?.value_list?.filter((key): key is string => typeof key === 'string')
+    const defaults = rows?.find((row) => row.key === 'tag_defaults')?.value_text
     const table = rows?.find((row) => row.key === TAG_TABLE_KEY)?.value_text
     const tag: SpaceTag = { name }
     if (typeof color === 'string' && color.length > 0) tag.color = color
     if (properties !== undefined && properties.length > 0) tag.properties = properties
+    if (typeof defaults === 'string') tag.defaults = defaults
     if (typeof table === 'string') tag.table = withoutPageFilters(table)
-    return Object.keys(tag).length > 1 ? [tag] : []
+    return Object.keys(tag).length === 1 ? [] : [tag]
   })
 }
 

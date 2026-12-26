@@ -2748,6 +2748,22 @@ describe('SearchPanel', () => {
       expect(screen.queryByRole('button', { name: t('filter.clearAll') })).not.toBeInTheDocument()
     })
 
+    it('a chip under a NOT says so, and removing it takes the NOT with it', async () => {
+      const user = userEvent.setup()
+      stubInvoke()
+      render(<SearchPanel />)
+      const input = screen.getByLabelText(t('search.searchLabel'))
+      typeAndSubmit(input, 'cats priority:1 NOT state:TODO')
+
+      await user.click(
+        await screen.findByRole('button', {
+          name: t('search.removeFilter', { token: 'NOT state:TODO' }),
+        }),
+      )
+
+      expect(input).toHaveValue('priority:1 cats')
+    })
+
     it('removing the only chip of a filter-only query clears the results and announces it', async () => {
       const user = userEvent.setup()
       stubPathScopedSearch()

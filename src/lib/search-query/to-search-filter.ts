@@ -30,9 +30,13 @@ import type { LastEditedSpec } from '@/lib/bindings'
 import { splitTopLevelCommas } from '@/lib/search-query/glob-validate'
 import type {
   DateFilterValue,
+  FilterToken,
   SearchPropertyFilter,
   SearchQueryAST,
 } from '@/lib/search-query/types'
+
+/** A date the flat fields hold; a range goes out in the tree (`searchTree`). */
+type FlatDate = Exclude<DateFilterValue, { kind: 'range' }>
 
 export interface AstFilterProjection {
   tagNames: string[]
@@ -50,12 +54,16 @@ export interface AstFilterProjection {
   // `(col IS NULL OR col NOT IN (...))` inversion.
   excludedStateFilter: string[]
   excludedPriorityFilter: string[]
-  dueFilter: DateFilterValue | null
-  scheduledFilter: DateFilterValue | null
+  dueFilter: FlatDate | null
+  scheduledFilter: FlatDate | null
   lastEdited: LastEditedSpec | null
   propertyFilters: SearchPropertyFilter[]
   excludedPropertyFilters: SearchPropertyFilter[]
 }
+
+/** A range has no flat field: `searchTree` sends its query as a tree. */
+const flatDate = (value: DateFilterValue): FlatDate | null =>
+  value.kind === 'range' ? null : value
 
 export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection {
   const tagNames: string[] = []
@@ -67,12 +75,13 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
   const priorityFilter: string[] = []
   const excludedStateFilter: string[] = []
   const excludedPriorityFilter: string[] = []
-  let dueFilter: DateFilterValue | null = null
-  let scheduledFilter: DateFilterValue | null = null
+  let dueFilter: FlatDate | null = null
+  let scheduledFilter: FlatDate | null = null
   let lastEdited: LastEditedSpec | null = null
   const propertyFilters: SearchPropertyFilter[] = []
   const excludedPropertyFilters: SearchPropertyFilter[] = []
   for (const f of ast.filters) {
+    if (isTreeOnly(f)) continue
     switch (f.kind) {
       case 'under':
       case 'tag': {
@@ -126,11 +135,11 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
       case 'due': {
         // Last `due:` token wins (a future revision can collapse to a
         // composite predicate). Documented in docs/SEARCH.md.
-        dueFilter = f.value
+        dueFilter = flatDate(f.value)
         break
       }
       case 'scheduled': {
-        scheduledFilter = f.value
+        scheduledFilter = flatDate(f.value)
         break
       }
       case 'edited': {
@@ -168,6 +177,21 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
     excludedPropertyFilters,
   }
 }
+
+const TREE_ONLY = [
+  'created',
+  'blockType',
+  'notBlockType',
+  'linksTo',
+  'linkedFrom',
+  'related',
+] as const
+
+/** Whether no flat field holds `token`: `searchTree` sends the query as a tree. */
+const isTreeOnly = (
+  token: FilterToken,
+): token is Extract<FilterToken, { kind: (typeof TREE_ONLY)[number] }> =>
+  (TREE_ONLY as readonly string[]).includes(token.kind)
 
 function pushNew(values: string[], value: string): void {
   if (!values.includes(value)) values.push(value)

@@ -286,7 +286,20 @@ export const references: Record<string, string> = {
     'le texte libre ne peut pas faire partie d’un OR de filtres ni d’un groupe de filtres\u00A0; mettez les filtres, ou tous les mots, entre des parenthèses distinctes',
   'searchQuery.wordGroupNotAlone':
     'les mots entre parenthèses doivent être tous les mots de la requête',
-  'searchQuery.notBeforeFilter': 'NOT ne peut pas inverser un filtre\u00A0; utilisez sa forme not-',
+  'searchQuery.notBeforeWords': 'NOT ne peut pas inverser des mots entre parenthèses',
+  'searchQuery.relatedNeedsQuery':
+    "écrivez un filtre entre parenthèses après '{{word}}:', comme {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated':
+    "'{{words}}' n’est pas un filtre, et {{word}}:(…) n’accepte que des filtres",
+  'searchQuery.relatedNotInSearch':
+    '{{word}}:(…) fonctionne dans un bloc de requête, pas dans la recherche',
+  'searchQuery.unknownBlockType':
+    "type de bloc inconnu '{{value}}'\u00A0: utilisez content, page, tag ou todo",
+  'searchQuery.pageExpected': "une page entre [[doubles crochets]] est attendue après '{{prefix}}'",
+  'searchQuery.orderedValueExpected':
+    "'{{op}}' compare des nombres et des dates YYYY-MM-DD, pas '{{value}}'",
+  'searchQuery.rangeInvalid':
+    "'{{value}}' n’est pas un intervalle\u00A0: écrivez deux nombres ou deux dates, le plus petit d’abord",
   'searchQuery.emptyGroup': 'parenthèses vides',
   'search.filterSyntaxIntro':
     'Filtrez avec tag:#name ou path:2026-01-*, ou utilisez Ajouter un filtre.',
@@ -537,15 +550,24 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.priority':
     'Une priorité\u00A0: 1, 2 ou 3. none trouve ce qui n’a pas de priorité. Écrit deux fois, l’une ou l’autre.',
   'search.help.filter.cell.due':
-    'À échéance à ce moment\u00A0: today, this-week, overdue, …, un jour (2026-01-01) ou à partir d’un jour (>=2026-01-01).',
+    'À échéance à ce moment\u00A0: today, this-week, overdue, …, un jour (2026-01-01), à partir d’un jour (>=2026-01-01) ou entre deux jours (2026-01-01..2026-01-31).',
   'search.help.filter.cell.scheduled': 'La même chose, pour le jour où la tâche est planifiée.',
   'search.help.filter.cell.edited':
     'Les blocs modifiés pour la dernière fois à ce moment\u00A0: today, this-week, this-month (les dernières 24 heures, 7 et 30 jours), older (avant cela), 7d, un jour (2026-01-01) ou à partir d’un jour (>=2026-01-01).',
+  'search.help.filter.cell.created':
+    'Les blocs créés à ce moment\u00A0: un jour (2026-01-01), à partir d’un jour (>=2026-01-01) ou entre deux jours (2026-01-01..2026-01-31).',
   'search.help.filter.cell.prop':
     'Les blocs dont la propriété KEY vaut VALUE. Sans rien après le =, n’importe quelle valeur.',
+  'search.help.filter.cell.propCompare':
+    'La valeur comparée\u00A0: <, <=, >, >=, ~= (contient) ou ^= (commence par). prop:KEY=1..5 va de 1 à 5, prop:KEY=[[NAME]] est une page et prop:KEY=true une case cochée.',
   'search.help.filter.cell.notProp': 'Les blocs que prop: ne trouve pas.',
+  'search.help.filter.cell.blockType': 'page, tag (étiquette) ou content (tout autre bloc).',
+  'search.help.filter.cell.linksTo': 'Les blocs avec un lien vers la page NAME.',
+  'search.help.filter.cell.linkedFrom': 'Les blocs vers lesquels un lien de la page NAME mène.',
   'search.help.filter.cell.phrase': 'Ces mots exacts, dans cet ordre.',
   'search.help.filter.cell.boolean': 'chats OR chiens, réunion NOT annulée.',
+  'search.help.filter.cell.booleanFilters':
+    'Aussi entre filtres\u00A0: tag:#a OR tag:#b, NOT due:overdue, NOT (state:DONE OR tag:#b).',
   'search.help.filter.datePredicates':
     '<strong>Dates</strong>\u00A0: <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Les semaines commencent le jour défini dans Réglages › Premier jour de la semaine.',
   'search.help.filter.propertyFilters':

@@ -8,6 +8,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem::discriminant;
 
 use agaric_core::title_sort::title_sort_key;
 
@@ -18,7 +19,7 @@ use super::super::{
 use super::model::{DEFINITIONS, Item, Kind, Row, SPACES, Value, Vault, created_ms, id, kind};
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
-    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue,
+    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue, Relation,
 };
 
 const DAY_MS: i64 = 86_400_000;
@@ -116,15 +117,22 @@ impl Vault {
                         .as_ref()
                         .is_none_or(|day| created < day_start_ms(day))
             }
-            FilterPrimitive::LinksTo { target } => row.links.iter().any(|l| id(*l) == *target),
+            FilterPrimitive::LinksTo { target } => {
+                !row.is_query && row.links.iter().any(|l| id(*l) == *target)
+            }
             FilterPrimitive::LinkedFrom { source } => self.rows.iter().any(|(other, r)| {
                 !r.trashed
+                    && !r.is_query
                     && self.page_of(*other).map(id).as_ref() == Some(source)
                     && r.links.contains(&slot)
             }),
             FilterPrimitive::HasParentMatching { matcher } => row
                 .parent
                 .is_some_and(|parent| self.matches(matcher, parent)),
+            FilterPrimitive::Related { by, matcher } => self
+                .related(slot, by)
+                .into_iter()
+                .any(|other| !self.rows[&other].trashed && self.matches(matcher, other)),
             FilterPrimitive::Orphan
             | FilterPrimitive::Stub
             | FilterPrimitive::HasNoInboundLinks
@@ -134,6 +142,13 @@ impl Vault {
             | FilterPrimitive::Snippet { .. } => {
                 panic!("an advanced query refuses {leaf:?}, so it has no answer")
             }
+        }
+    }
+
+    /// The rows `by` leads to from `slot`.
+    fn related(&self, slot: usize, by: &Relation) -> Vec<usize> {
+        match by {
+            Relation::Page => self.page_of(slot).into_iter().collect(),
         }
     }
 
@@ -240,12 +255,19 @@ impl SortValue {
 
 impl Vault {
     /// `slots` in the order of `sort`: key by key, a row without a key's value
-    /// after those with one whichever way the key runs, and rows still tied
-    /// newest first.
+    /// after those with one whichever way the key runs, pages whose titles sort
+    /// the same newest first, and rows still tied newest first.
     pub(super) fn sorted(&self, mut slots: Vec<usize>, sort: &[SortKey]) -> Vec<usize> {
         slots.sort_by(|a, b| {
             sort.iter()
-                .map(|key| self.compare_by(key, *a, *b))
+                .map(|key| match key.source {
+                    SortSource::Column {
+                        name: SortColumn::Title,
+                    } => self
+                        .compare_by(key, *a, *b)
+                        .then_with(|| self.page_of(*b).map(id).cmp(&self.page_of(*a).map(id))),
+                    _ => self.compare_by(key, *a, *b),
+                })
                 .find(|order| order.is_ne())
                 .unwrap_or_else(|| id(*b).cmp(&id(*a)))
         });
@@ -299,7 +321,8 @@ impl Vault {
     }
 
     /// A property in the order of its type: a checkbox as 0 or 1, a select by
-    /// its option's place, a page by its text, a list by its first item.
+    /// its option's place, a page by its text, a list by its first item. A page
+    /// with no text is no value.
     fn property_sort_value(&self, key: &str, slot: usize) -> Option<SortValue> {
         let declared = DEFINITIONS
             .iter()
@@ -309,16 +332,19 @@ impl Vault {
             Some("select") => SortValue::option(&["open", "Shut"], held),
             _ => SortValue::text(held),
         };
-        let page = |slot: usize| text(&self.rows[&slot].content());
+        let page = |slot: usize| {
+            let title = self.rows[&slot].content();
+            (!title.is_empty()).then(|| text(&title))
+        };
         Some(match self.rows[&slot].props.get(key)? {
             Value::Text(held) | Value::Date(held) => text(held),
             Value::Num(held) => SortValue::Number(*held),
             Value::Bool(held) => SortValue::Number(f64::from(u8::from(*held))),
-            Value::Ref(target) => page(*target),
+            Value::Ref(target) => page(*target)?,
             Value::List(items) => match items.first()? {
                 Item::Num(held) => SortValue::Number(*held),
                 Item::Text(held) => match self.slot_of(held) {
-                    Some(target) if declared == Some("ref") => page(target),
+                    Some(target) if declared == Some("ref") => page(target)?,
                     _ => text(held),
                 },
             },
@@ -475,8 +501,9 @@ pub(super) fn asks_for_templates(filter: &FilterExpr, wanted: bool) -> bool {
                 );
                 (key == "template" || key == "journal-template") && leaves_out != wanted
             }
-            FilterPrimitive::HasParentMatching { matcher } => asks_for_templates(matcher, wanted),
-            _ => false,
+            _ => primitive
+                .matcher()
+                .is_some_and(|matcher| asks_for_templates(matcher, wanted)),
         },
         FilterExpr::And { children } | FilterExpr::Or { children } => {
             children.iter().any(|c| asks_for_templates(c, wanted))
@@ -544,6 +571,27 @@ fn matches_property(row: &Row, key: &str, predicate: &PropertyPredicate) -> bool
             };
             return !matches_property(row, key, &eq);
         }
+        // One value has to be in the range: two items of a list, one past each
+        // end of it, are not.
+        PropertyPredicate::Between { from, to } => {
+            // Ends of two types span nothing, save where both read as moments
+            // or a key of the block compares them as text.
+            if discriminant(from) != discriminant(to)
+                && !matches!(key, "starts" | "slots")
+                && column(row, key).is_none()
+            {
+                return false;
+            }
+            let ends = [
+                PropertyPredicate::Gte {
+                    value: from.clone(),
+                },
+                PropertyPredicate::Lte { value: to.clone() },
+            ];
+            return one_value_each(row, key)
+                .iter()
+                .any(|row| ends.iter().all(|end| matches_property(row, key, end)));
+        }
         PropertyPredicate::Eq { value } => (Test::Order(Ordering::is_eq), value),
         PropertyPredicate::Lt { value } => (Test::Order(Ordering::is_lt), value),
         PropertyPredicate::Gt { value } => (Test::Order(Ordering::is_gt), value),
@@ -551,13 +599,11 @@ fn matches_property(row: &Row, key: &str, predicate: &PropertyPredicate) -> bool
         PropertyPredicate::Gte { value } => (Test::Order(Ordering::is_ge), value),
         PropertyPredicate::Contains { value } => (Test::Contains, value),
         PropertyPredicate::StartsWith { value } => (Test::StartsWith, value),
-        PropertyPredicate::Between { from, to } => return matches_range(row, key, from, to),
     };
     if let Some(column) = column(row, key) {
         // A key of the block itself: everything compares as text.
         let operand = match operand {
             PropertyValue::Num { value } => value.to_string(),
-            PropertyValue::Bool { value } => value.to_string(),
             PropertyValue::Text { value }
             | PropertyValue::Ref { value }
             | PropertyValue::Date { value } => value.clone(),
@@ -572,38 +618,20 @@ fn matches_property(row: &Row, key: &str, predicate: &PropertyPredicate) -> bool
     matches_value(key, held, test, equality, operand)
 }
 
-/// Whether the value, or one item of the list, is at or between both ends,
-/// which are of one kind; on a datetime key, a day and a moment are.
-fn matches_range(row: &Row, key: &str, from: &PropertyValue, to: &PropertyValue) -> bool {
-    let after = PropertyPredicate::Gte {
-        value: from.clone(),
+/// `row` once per item of the list it holds under `key`, or as it is.
+fn one_value_each(row: &Row, key: &str) -> Vec<Row> {
+    let Some(Value::List(items)) = row.props.get(key) else {
+        return vec![row.clone()];
     };
-    let before = PropertyPredicate::Lte { value: to.clone() };
-    if column(row, key).is_some() {
-        return matches_property(row, key, &after) && matches_property(row, key, &before);
-    }
-    let moment = |end: &PropertyValue| match end {
-        PropertyValue::Text { value } | PropertyValue::Date { value } => Moment::read(value),
-        _ => None,
-    };
-    let dated = ["starts", "slots"].contains(&key);
-    let moments = dated && moment(from).is_some() && moment(to).is_some();
-    if !moments && std::mem::discriminant(from) != std::mem::discriminant(to) {
-        return false;
-    }
-    // An end that is no moment leaves the other as the text it is.
-    let read_as = if dated && !moments { "" } else { key };
-    let within = |held: &Value| {
-        matches_value(read_as, held, Test::Order(Ordering::is_ge), false, from)
-            && matches_value(read_as, held, Test::Order(Ordering::is_le), false, to)
-    };
-    match row.props.get(key) {
-        Some(Value::List(items)) => items
-            .iter()
-            .any(|item| within(&Value::List(vec![item.clone()]))),
-        Some(held) => within(held),
-        None => false,
-    }
+    items
+        .iter()
+        .map(|item| {
+            let mut row = row.clone();
+            row.props
+                .insert(key.to_owned(), Value::List(vec![item.clone()]));
+            row
+        })
+        .collect()
 }
 
 fn matches_value(
@@ -650,6 +678,10 @@ fn matches_value(
             held.eq_ignore_ascii_case(value)
         }
         (PropertyValue::Text { value }, Value::Text(held)) => test_text(held, test, value),
+        // The words `true` and `false` name a checkbox.
+        (PropertyValue::Text { value }, Value::Bool(held)) => {
+            equality && *value == held.to_string()
+        }
         (PropertyValue::Ref { value }, Value::Ref(held)) => test_text(&id(*held), test, value),
         (PropertyValue::Date { value }, Value::Date(held)) => test_text(held, test, value),
         // A key nobody declared keeps a day as text.
@@ -663,8 +695,6 @@ fn matches_value(
             | PropertyValue::Date { value },
             Value::List(items),
         ) => any_text(items, |held| test_text(held, test, value)),
-        // One is checked or not; it has no order.
-        (PropertyValue::Bool { value }, Value::Bool(held)) => equality && held == value,
         (PropertyValue::DatetimeDay(_), _) => unreachable!("no request holds one"),
         _ => false,
     }

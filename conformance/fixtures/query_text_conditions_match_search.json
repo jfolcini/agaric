@@ -1,0 +1,2118 @@
+{
+  "description": "The conditions the query builder can make, typed: a query block and the search box answer each with the same rows. Each pair of steps is one text: `search_*` is the request the search box sends for it and `block_*` the one a query block compiles it to, both pinned to these args by `query-text-conformance.test.ts`. A range holds for one item of a list (S6 holds 0 and 9, so neither is from 1 to 5); the text `true` is a ticked checkbox; a query block (S8) that names a page does not link to it. Every seed id is of the epoch, so `created:1970-01-01` is every block.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Ursula K. Le Guin",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Books",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B2",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "The Dispossessed by [[000000000000000000000000S1]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "deleted_at": null,
+        "due_date": "2026-01-15",
+        "id": "B4",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B2",
+        "parent_id": "B3",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "see [[000000000000000000000000S2]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "{{query links-to:[[000000000000000000000000S1]]}}",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 20,
+      "ops": [
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "key": "stars",
+          "op_type": "set_property"
+        },
+        {
+          "key": "stars",
+          "op_type": "set_property"
+        },
+        {
+          "key": "scores",
+          "op_type": "set_property"
+        },
+        {
+          "key": "finished",
+          "op_type": "set_property"
+        },
+        {
+          "key": "finished",
+          "op_type": "set_property"
+        },
+        {
+          "key": "author",
+          "op_type": "set_property"
+        },
+        {
+          "key": "read",
+          "op_type": "set_property"
+        },
+        {
+          "key": "read",
+          "op_type": "set_property"
+        },
+        {
+          "key": "note",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_due_date"
+        }
+      ]
+    },
+    "page_links": [
+      {
+        "kind": "page_link",
+        "source_id": "B3",
+        "source_page_id": "B2",
+        "target_id": "B1"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B7",
+        "source_page_id": "B1",
+        "target_id": "B2"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B8",
+        "source_page_id": "B2",
+        "target_id": "B1"
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "B3",
+        "key": "author",
+        "value": "B1",
+        "value_type": "Ref"
+      },
+      {
+        "block_id": "B3",
+        "key": "finished",
+        "value": "2026-03-01",
+        "value_type": "Date"
+      },
+      {
+        "block_id": "B3",
+        "key": "read",
+        "value": true,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B3",
+        "key": "stars",
+        "value": 4.0,
+        "value_type": "Num"
+      },
+      {
+        "block_id": "B4",
+        "key": "finished",
+        "value": "2026-07-01",
+        "value_type": "Date"
+      },
+      {
+        "block_id": "B4",
+        "key": "read",
+        "value": false,
+        "value_type": "Bool"
+      },
+      {
+        "block_id": "B4",
+        "key": "stars",
+        "value": 5.0,
+        "value_type": "Num"
+      },
+      {
+        "block_id": "B5",
+        "key": "note",
+        "value": "read aloud",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B6",
+        "key": "scores",
+        "value": [0.0, 9.0],
+        "value_type": "List"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_stars",
+      "returns": ["stars#value_type=number#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_scores",
+      "returns": ["scores#value_type=number#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_finished",
+      "returns": ["finished#value_type=date#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_author",
+      "returns": ["author#value_type=ref#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_read",
+      "returns": ["read#value_type=boolean#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_note",
+      "returns": ["note#value_type=text#options=null#builtin=false"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_order",
+      "rows": ["B4", "B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_order",
+      "rows": ["B4", "B3"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_range",
+      "rows": ["B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_range",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_range_of_list",
+      "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_range_of_list",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_range_in_list",
+      "rows": ["B6"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_range_in_list",
+      "rows": ["B6"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_dates",
+      "rows": ["B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_dates",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_page",
+      "rows": ["B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_page",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_ticked",
+      "rows": ["B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_ticked",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_not_unticked",
+      "rows": ["B8", "B7", "B6", "B5", "B3", "B2", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_not_unticked",
+      "rows": ["B8", "B7", "B6", "B5", "B3", "B2", "B1"],
+      "total_count": 7
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_contains",
+      "rows": ["B5"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_contains",
+      "rows": ["B5"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_starts",
+      "rows": ["B5"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_starts",
+      "rows": ["B5"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_prop_not_order",
+      "rows": ["B8", "B7", "B6", "B5", "B3", "B2", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_prop_not_order",
+      "rows": ["B8", "B7", "B6", "B5", "B3", "B2", "B1"],
+      "total_count": 7
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_due_range",
+      "rows": ["B4"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_due_range",
+      "rows": ["B4"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_created",
+      "rows": ["B8", "B7", "B6", "B5", "B4", "B3", "B2", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_created",
+      "rows": ["B8", "B7", "B6", "B5", "B4", "B3", "B2", "B1"],
+      "total_count": 8
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_created_after",
+      "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_created_after",
+      "rows": [],
+      "total_count": 0
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_block_type",
+      "rows": ["B2", "B1"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_block_type",
+      "rows": ["B2", "B1"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_links_to",
+      "rows": ["B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_links_to",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_linked_from",
+      "rows": ["B2"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_linked_from",
+      "rows": ["B2"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_not",
+      "rows": ["B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_not",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "search_not_group",
+      "rows": ["B4", "B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "block_not_group",
+      "rows": ["B4", "B3"],
+      "total_count": 2
+    }
+  ],
+  "name": "query_text_conditions_match_search",
+  "ops": [
+    {
+      "args": {
+        "key": "stars",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "number"
+      },
+      "command": "create_property_def",
+      "name": "declare_stars",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "scores",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "number"
+      },
+      "command": "create_property_def",
+      "name": "declare_scores",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "finished",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "date"
+      },
+      "command": "create_property_def",
+      "name": "declare_finished",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "author",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "ref"
+      },
+      "command": "create_property_def",
+      "name": "declare_author",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "read",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "boolean"
+      },
+      "command": "create_property_def",
+      "name": "declare_read",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "note",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      },
+      "command": "create_property_def",
+      "name": "declare_note",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "toText": "The Dispossessed by [[000000000000000000000000S1]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "toText": "see [[000000000000000000000000S2]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "toText": "{{query links-to:[[000000000000000000000000S1]]}}"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "stars",
+        "value": {
+          "value_num": 4
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "stars",
+        "value": {
+          "value_num": 5
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "key": "scores",
+        "value": {
+          "value_list": [0, 9]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "finished",
+        "value": {
+          "value_date": "2026-03-01"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "finished",
+        "value": {
+          "value_date": "2026-07-01"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "author",
+        "value": {
+          "value_ref": "000000000000000000000000S1"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "read",
+        "value": {
+          "value_bool": true
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "read",
+        "value": {
+          "value_bool": false
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "note",
+        "value": {
+          "value_text": "read aloud"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "date": "2026-01-15"
+      },
+      "command": "set_due_date"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "type": "Gte",
+                    "value": {
+                      "type": "Num",
+                      "value": 4
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:stars>=4` in the search box.",
+      "name": "search_prop_order"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "type": "Gte",
+                    "value": {
+                      "type": "Num",
+                      "value": 4
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:stars>=4` in a query block.",
+      "name": "block_prop_order"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "from": {
+                      "type": "Num",
+                      "value": 4
+                    },
+                    "to": {
+                      "type": "Num",
+                      "value": 4.5
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:stars=4..4.5` in the search box.",
+      "name": "search_prop_range"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "from": {
+                      "type": "Num",
+                      "value": 4
+                    },
+                    "to": {
+                      "type": "Num",
+                      "value": 4.5
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:stars=4..4.5` in a query block.",
+      "name": "block_prop_range"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "scores",
+                  "predicate": {
+                    "from": {
+                      "type": "Num",
+                      "value": 1
+                    },
+                    "to": {
+                      "type": "Num",
+                      "value": 5
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:scores=1..5` in the search box. S6 holds 0 and 9: one item is at least 1 and the other at most 5, and neither is in the range.",
+      "expect_empty": true,
+      "name": "search_prop_range_of_list"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "scores",
+                  "predicate": {
+                    "from": {
+                      "type": "Num",
+                      "value": 1
+                    },
+                    "to": {
+                      "type": "Num",
+                      "value": 5
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:scores=1..5` in a query block. S6 holds 0 and 9: one item is at least 1 and the other at most 5, and neither is in the range.",
+      "expect_empty": true,
+      "name": "block_prop_range_of_list"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "scores",
+                  "predicate": {
+                    "from": {
+                      "type": "Num",
+                      "value": 5
+                    },
+                    "to": {
+                      "type": "Num",
+                      "value": 9
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:scores=5..9` in the search box.",
+      "name": "search_prop_range_in_list"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "scores",
+                  "predicate": {
+                    "from": {
+                      "type": "Num",
+                      "value": 5
+                    },
+                    "to": {
+                      "type": "Num",
+                      "value": 9
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:scores=5..9` in a query block.",
+      "name": "block_prop_range_in_list"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "finished",
+                  "predicate": {
+                    "from": {
+                      "type": "Date",
+                      "value": "2026-01-01"
+                    },
+                    "to": {
+                      "type": "Date",
+                      "value": "2026-06-30"
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:finished=2026-01-01..2026-06-30` in the search box.",
+      "name": "search_prop_dates"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "finished",
+                  "predicate": {
+                    "from": {
+                      "type": "Date",
+                      "value": "2026-01-01"
+                    },
+                    "to": {
+                      "type": "Date",
+                      "value": "2026-06-30"
+                    },
+                    "type": "Between"
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:finished=2026-01-01..2026-06-30` in a query block.",
+      "name": "block_prop_dates"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "author",
+                  "predicate": {
+                    "type": "Eq",
+                    "value": {
+                      "type": "Ref",
+                      "value": "000000000000000000000000S1"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:author=[[Ursula K. Le Guin]]` in the search box.",
+      "name": "search_prop_page"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "author",
+                  "predicate": {
+                    "type": "Eq",
+                    "value": {
+                      "type": "Ref",
+                      "value": "000000000000000000000000S1"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:author=[[Ursula K. Le Guin]]` in a query block.",
+      "name": "block_prop_page"
+    },
+    {
+      "args": {
+        "filter": {
+          "propertyFilters": [
+            {
+              "key": "read",
+              "value": "true"
+            }
+          ],
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:read=true` in the search box.",
+      "name": "search_prop_ticked"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "read",
+                  "predicate": {
+                    "type": "Eq",
+                    "value": {
+                      "type": "Text",
+                      "value": "true"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:read=true` in a query block.",
+      "name": "block_prop_ticked"
+    },
+    {
+      "args": {
+        "filter": {
+          "excludedPropertyFilters": [
+            {
+              "key": "read",
+              "value": "false"
+            }
+          ],
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`not-prop:read=false` in the search box.",
+      "name": "search_prop_not_unticked"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "read",
+                  "predicate": {
+                    "type": "Ne",
+                    "value": {
+                      "type": "Text",
+                      "value": "false"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`not-prop:read=false` in a query block.",
+      "name": "block_prop_not_unticked"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "note",
+                  "predicate": {
+                    "type": "Contains",
+                    "value": {
+                      "type": "Text",
+                      "value": "ALOUD"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:note~=ALOUD` in the search box.",
+      "name": "search_prop_contains"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "note",
+                  "predicate": {
+                    "type": "Contains",
+                    "value": {
+                      "type": "Text",
+                      "value": "ALOUD"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:note~=ALOUD` in a query block.",
+      "name": "block_prop_contains"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "note",
+                  "predicate": {
+                    "type": "StartsWith",
+                    "value": {
+                      "type": "Text",
+                      "value": "READ"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:note^=READ` in the search box.",
+      "name": "search_prop_starts"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "note",
+                  "predicate": {
+                    "type": "StartsWith",
+                    "value": {
+                      "type": "Text",
+                      "value": "READ"
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:note^=READ` in a query block.",
+      "name": "block_prop_starts"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "child": {
+                  "primitive": {
+                    "key": "stars",
+                    "predicate": {
+                      "type": "Gte",
+                      "value": {
+                        "type": "Num",
+                        "value": 5
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`not-prop:stars>=5` in the search box.",
+      "name": "search_prop_not_order"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "child": {
+                  "primitive": {
+                    "key": "stars",
+                    "predicate": {
+                      "type": "Gte",
+                      "value": {
+                        "type": "Num",
+                        "value": 5
+                      }
+                    },
+                    "type": "HasProperty"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`not-prop:stars>=5` in a query block.",
+      "name": "block_prop_not_order"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "predicate": {
+                    "from": "2026-01-01",
+                    "to": "2026-01-15",
+                    "type": "Between"
+                  },
+                  "type": "DueDate"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`due:2026-01-01..2026-01-15` in the search box.",
+      "name": "search_due_range"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "predicate": {
+                    "from": "2026-01-01",
+                    "to": "2026-01-15",
+                    "type": "Between"
+                  },
+                  "type": "DueDate"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`due:2026-01-01..2026-01-15` in a query block.",
+      "name": "block_due_range"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "after": "1970-01-01",
+                  "before": "1970-01-02",
+                  "type": "Created"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`created:1970-01-01` in the search box.",
+      "name": "search_created"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "after": "1970-01-01",
+                  "before": "1970-01-02",
+                  "type": "Created"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`created:1970-01-01` in a query block.",
+      "name": "block_created"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "after": "1970-01-02",
+                  "before": null,
+                  "type": "Created"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`created:>1970-01-01` in the search box. Every seed id is of the epoch day, so none was created after it.",
+      "expect_empty": true,
+      "name": "search_created_after"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "after": "1970-01-02",
+                  "before": null,
+                  "type": "Created"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`created:>1970-01-01` in a query block. Every seed id is of the epoch day, so none was created after it.",
+      "expect_empty": true,
+      "name": "block_created_after"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "exclude": false,
+                  "type": "BlockType",
+                  "values": ["page"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`block-type:page` in the search box.",
+      "name": "search_block_type"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "exclude": false,
+                  "type": "BlockType",
+                  "values": ["page"]
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`block-type:page` in a query block.",
+      "name": "block_block_type"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "target": "000000000000000000000000S1",
+                  "type": "LinksTo"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`links-to:[[Ursula K. Le Guin]]` in the search box.",
+      "name": "search_links_to"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "target": "000000000000000000000000S1",
+                  "type": "LinksTo"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`links-to:[[Ursula K. Le Guin]]` in a query block.",
+      "name": "block_links_to"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "source": "000000000000000000000000S1",
+                  "type": "LinkedFrom"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`linked-from:[[Ursula K. Le Guin]]` in the search box.",
+      "name": "search_linked_from"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "source": "000000000000000000000000S1",
+                  "type": "LinkedFrom"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`linked-from:[[Ursula K. Le Guin]]` in a query block.",
+      "name": "block_linked_from"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "type": "Gte",
+                    "value": {
+                      "type": "Num",
+                      "value": 4
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "exclude": false,
+                    "is_null": false,
+                    "type": "State",
+                    "values": ["TODO"]
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`NOT state:TODO prop:stars>=4` in the search box.",
+      "name": "search_not"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "type": "Gte",
+                    "value": {
+                      "type": "Num",
+                      "value": 4
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "exclude": false,
+                    "is_null": false,
+                    "type": "State",
+                    "values": ["TODO"]
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`NOT state:TODO prop:stars>=4` in a query block.",
+      "name": "block_not"
+    },
+    {
+      "args": {
+        "filter": {
+          "filterExpr": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "type": "Gte",
+                    "value": {
+                      "type": "Num",
+                      "value": 4
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "children": [
+                    {
+                      "primitive": {
+                        "exclude": false,
+                        "is_null": false,
+                        "type": "State",
+                        "values": ["TODO"]
+                      },
+                      "type": "Leaf"
+                    },
+                    {
+                      "primitive": {
+                        "key": "read",
+                        "predicate": {
+                          "type": "Eq",
+                          "value": {
+                            "type": "Text",
+                            "value": "true"
+                          }
+                        },
+                        "type": "HasProperty"
+                      },
+                      "type": "Leaf"
+                    }
+                  ],
+                  "type": "And"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "scope": {
+            "kind": "spaces",
+            "space_ids": ["$SPACE"]
+          }
+        },
+        "limit": 50,
+        "query": ""
+      },
+      "command": "search_blocks",
+      "comment": "`prop:stars>=4 NOT (state:TODO prop:read=true)` in the search box.",
+      "name": "search_not_group"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "key": "stars",
+                  "predicate": {
+                    "type": "Gte",
+                    "value": {
+                      "type": "Num",
+                      "value": 4
+                    }
+                  },
+                  "type": "HasProperty"
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "children": [
+                    {
+                      "primitive": {
+                        "exclude": false,
+                        "is_null": false,
+                        "type": "State",
+                        "values": ["TODO"]
+                      },
+                      "type": "Leaf"
+                    },
+                    {
+                      "primitive": {
+                        "key": "read",
+                        "predicate": {
+                          "type": "Eq",
+                          "value": {
+                            "type": "Text",
+                            "value": "true"
+                          }
+                        },
+                        "type": "HasProperty"
+                      },
+                      "type": "Leaf"
+                    }
+                  ],
+                  "type": "And"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`prop:stars>=4 NOT (state:TODO prop:read=true)` in a query block.",
+      "name": "block_not_group"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Ursula K. Le Guin",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Books",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S4",
+        "parent_id": "S2",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S5",
+        "parent_id": "S3",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S6",
+        "parent_id": "S2",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S7",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S8",
+        "parent_id": "S2",
+        "position": 4
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

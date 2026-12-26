@@ -102,10 +102,10 @@
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
 | Engine | In-app search over notes and canvases; relevance sort and accent-insensitive matching since 1.15.1, relevance by default since 1.16 | SQLite FTS5 trigram with bm25 relevance and keyset pagination, over text as the editor shows it (escapes decoded, code raw, a `((ref))` as its target's first line, #6330); a term shorter than `TRIGRAM_MIN_LEN` (`src-tauri/agaric-store/src/fts/search/sanitizer.rs`) is found by a scan of the same text (`docs/SEARCH.md`, #6752); case and the accents of the letters A to Z are ignored, both ways (`cafe`, *café*); accented Greek and Cyrillic letters, regex mode, `path:`, find in page and replace tell accents apart (#7823) | Done |
-| Operators | `file:`, `path:`, `content:`, `match-case:`, `ignore-case:`, `tag:`, `line:`, `block:`, `section:`, `task:`, `task-todo:`, `task-done:`, `[property:value]`, `OR`, `-`, parentheses | `tag:`, `not-tag:`, `under:`, `path:`, `not-path:`, `state:`, `not-state:`, `priority:`, `not-priority:`, `due:`, `scheduled:`, `edited:` (the block's last change, #7634), `prop:`, `not-prop:` (`src/lib/search-query/register.ts`); FTS5 `AND` / `OR` / `NOT` on text terms; `OR` and parentheses also join filters (`state:TODO (tag:#work OR tag:#home)`, #6742), but `NOT` takes no filter or group (`docs/SEARCH.md`) | Partial |
+| Operators | `file:`, `path:`, `content:`, `match-case:`, `ignore-case:`, `tag:`, `line:`, `block:`, `section:`, `task:`, `task-todo:`, `task-done:`, `[property:value]`, `OR`, `-`, parentheses | `tag:`, `not-tag:`, `under:`, `path:`, `not-path:`, `state:`, `not-state:`, `priority:`, `not-priority:`, `due:`, `scheduled:`, `edited:` (the block's last change, #7634), `created:`, `block-type:`, `links-to:`, `linked-from:`, `prop:`, `not-prop:` (`src/lib/search-query/register.ts`); FTS5 `AND` / `OR` / `NOT` on text terms; `OR` and parentheses also join filters (`state:TODO (tag:#work OR tag:#home)`, #6742) and `NOT` before a filter or a group (#7858, `docs/SEARCH.md`); no operator for words on one line or in one section | Partial |
 | Scope of a match | File, or `line:` / `block:` / `section:` when asked | Always the block | Design choice |
 | Regex | `/pattern/`, JavaScript flavour, combinable with operators | A regex toggle in find-across-pages and in `Ctrl+F` | Done |
-| Property comparison | `[duration:<5]` | `prop:key=value` equality in search; comparison, range and existence operators in the query builder (`ALL_PROPERTY_OPS` in `src/components/PageBrowser/add-filter/vocab.ts`) | Partial |
+| Property comparison | `[duration:<5]` | `prop:rating>=4`, `prop:rating=3..5` and `prop:rating=` typed in search and query blocks (#7858); comparison and existence operators in the query builder (`ALL_PROPERTY_OPS` in `src/components/PageBrowser/add-filter/vocab.ts`) | Done |
 | Embedded search | A `query` code block renders results in a note | `{{query}}` blocks (§7) | Done |
 | Attachment text | "Obsidian only searches the contents of notes and canvases" | Attachment text is not indexed (`docs/SEARCH.md`) | Tie |
 | Quick switcher / palette | `Ctrl+O`, `Ctrl+P` | `Ctrl+O`, `Ctrl+P`, `Ctrl+K` | Done |
@@ -115,7 +115,7 @@
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
 | Core query surface | Embedded search queries; Bases filters and formulas with a function library (help, *Functions*) | `{{query}}` blocks with a structured payload over the `FilterPrimitive` set (`src-tauri/agaric-store/src/filters/primitive.rs`), live results, a visual builder. Template pages and their blocks are left out unless a filter names the `template` property (#6643) | Done |
-| A query language you can read | Bases YAML; the community Dataview plugin's query language (**unverified**) | **No full one.** A query block takes the search box's filter syntax as text (`{{query tag:#work state:TODO}}`, `src/lib/query-text.ts`, #6628) and runs every token the search box runs, free text and relative dates included; its tokens join by AND or by `OR` with parentheses (#6742), with no negated group, no range between two chosen dates and no property comparison yet (a date takes `<` or `>=`). The builder writes that text for groups of AND and OR, else `v2:<base64url(JSON)>` (`src/lib/inline-query-spec.ts`) | Partial |
+| A query language you can read | Bases YAML; the community Dataview plugin's query language (**unverified**) | **No full one.** A query block takes the search box's filter syntax as text (`{{query tag:#work state:TODO}}`, `src/lib/query-text.ts`, #6628) and runs every token the search box runs, free text and relative dates included; its tokens joined by AND or by `OR` with parentheses, `NOT` before any of them (#6742, #7858), ranges between two dates or numbers, and property comparisons included, and a filter on the page or the parent of a block (`on-page:(tag:#client)`); no condition on a linked page or on the blocks below. The builder writes that text, or `v2:<base64url(JSON)>` for the few filters it cannot hold, such as a value with a `"` (`src/lib/inline-query-spec.ts`) | Partial |
 | Computed columns | Bases formulas | Fixed aggregates (count, sum, average, minimum, maximum); computed columns are not planned (#6757) | Gap |
 | Scripting | Community plugins such as Dataview and Templater (**unverified**) | None | Gap |
 | Granularity | Bases: files. Dataview: files, list items, tasks | Blocks, with page and tag context | Better vs core |
@@ -332,7 +332,7 @@ No points are awarded. Each line counts the rows of one section by the status Ag
 | 3. Linking and Transclusion | 0 | 5 | 6 | 0 |
 | 4. Properties and Bases | 3 | 5 | 3 | 0 |
 | 5. Tags | 1 | 4 | 1 | 0 |
-| 6. Search | 0 | 5 | 2 | 1 |
+| 6. Search | 0 | 6 | 1 | 1 |
 | 7. Queries | 1 | 1 | 4 | 0 |
 | 8. Tasks and Agenda | 4 | 1 | 2 | 0 |
 | 9. Daily Notes and Journal | 1 | 1 | 2 | 1 |
@@ -353,7 +353,7 @@ No points are awarded. Each line counts the rows of one section by the status Ag
 | 24. Performance, Accessibility and Localisation | 0 | 0 | 2 | 2 |
 | 25. Platforms, Packaging and Updates | 0 | 1 | 3 | 1 |
 | 26. Licence, Governance and Longevity | 1 | 2 | 1 | 0 |
-| **Total (176 rows)** | **19** | **52** | **83** | **22** |
+| **Total (176 rows)** | **19** | **53** | **82** | **22** |
 <!-- scorecard:end -->
 
 How to read it:

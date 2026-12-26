@@ -5883,3 +5883,126 @@ async fn each_property_definition_drift_is_reported_against_the_doc_6206() {
     );
     mat.shutdown();
 }
+
+// ===========================================================================
+// Undo and redo
+// ===========================================================================
+
+/// Undo and redo write through `commands::history`, not the apply kernel the
+/// generated chains (`b6_*`) drive. After each one, whatever it reverses, both
+/// `pages_cache` counts are what a rebuild gives.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_counts_reconcile_after_every_kind_of_undo_and_redo() {
+    use crate::commands::{
+        create_block_inner, delete_block_inner, edit_block_inner, move_block_inner,
+        redo_page_op_inner, restore_page_to_op_inner, undo_op_inner, undo_ops_inner,
+    };
+    use agaric_store::op::OpRef;
+
+    let (pool, _dir, mat, [_, page, other, child, _]) = pr_vault().await;
+    let id = BlockId::from_trusted;
+    let mut wrong: Vec<String> = Vec::new();
+    // Counts the last step left wrong are named after it and then rebuilt, so
+    // each step is judged by itself.
+    let mut check = async |step: &str| {
+        mat.flush_background().await.unwrap();
+        for (artefact, key, expected, actual) in pr_divergences(&pool, &mat, "pages_cache.").await {
+            let on = if key == page { "page" } else { "other" };
+            wrong.push(format!(
+                "{step}: {artefact} of {on} is {actual}, not {expected}"
+            ));
+        }
+        settle_deferred_pages_cache_counts(&pool).await.unwrap();
+    };
+    let last_op = async || -> OpRef {
+        let seq = sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
+            .bind(DEV)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        OpRef {
+            device_id: DEV.to_owned(),
+            seq,
+        }
+    };
+    let create = async |text: String, parent: &str| -> String {
+        let parent = Some(id(parent));
+        create_block_inner(&pool, DEV, &mat, "content".into(), text, parent, None)
+            .await
+            .unwrap()
+            .id
+            .to_string()
+    };
+    let drag = async |block: &str, parent: &str| -> OpRef {
+        move_block_inner(&pool, DEV, &mat, id(block), Some(id(parent)), 0)
+            .await
+            .unwrap();
+        last_op().await
+    };
+    let undo = async |op: OpRef| -> OpRef {
+        undo_op_inner(&pool, DEV, &mat, op)
+            .await
+            .unwrap()
+            .new_op_ref
+    };
+    let redo = async |undo: OpRef| {
+        redo_page_op_inner(&pool, DEV, &mat, undo.device_id, undo.seq)
+            .await
+            .unwrap();
+    };
+
+    // `linking`, with a block under it, links to the page it is dragged to: a
+    // link from another page counts, one from the page itself does not.
+    let linking = create(format!("see [[{other}]]"), &page).await;
+    let created = last_op().await;
+    create("under it".to_owned(), &linking).await;
+    let on_other = create("on the other page".to_owned(), &other).await;
+    check("the vault").await;
+
+    let undone = undo(drag(&linking, &other).await).await;
+    check("undo of a drag").await;
+    redo(undone).await;
+    check("redo of a drag").await;
+    drag(&linking, &page).await;
+
+    let undone = undo(drag(&linking, &on_other).await).await;
+    check("undo of an indent under a block of the other page").await;
+    redo(undone).await;
+    check("redo of an indent under a block of the other page").await;
+    let target = drag(&linking, &page).await;
+
+    let drags = vec![drag(&linking, &other).await, drag(&child, &other).await];
+    undo_ops_inner(&pool, DEV, &mat, drags).await.unwrap();
+    check("undo of two drags at once").await;
+
+    drag(&linking, &other).await;
+    restore_page_to_op_inner(&pool, DEV, &mat, other.clone(), DEV.into(), target.seq)
+        .await
+        .unwrap();
+    check("restore of the other page to before a drag").await;
+
+    edit_block_inner(&pool, DEV, &mat, id(&linking), "no link".into())
+        .await
+        .unwrap();
+    let undone = undo(last_op().await).await;
+    check("undo of an edit").await;
+    redo(undone).await;
+    check("redo of an edit").await;
+    undo(last_op().await).await;
+
+    delete_block_inner(&pool, DEV, &mat, id(&linking))
+        .await
+        .unwrap();
+    let undone = undo(last_op().await).await;
+    check("undo of a delete").await;
+    redo(undone).await;
+    check("redo of a delete").await;
+    undo(last_op().await).await;
+
+    let undone = undo(created).await;
+    check("undo of a create").await;
+    redo(undone).await;
+    check("redo of a create").await;
+
+    assert_eq!(wrong, Vec::<String>::new());
+}

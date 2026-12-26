@@ -172,6 +172,19 @@ describe('detectAutocompleteAnchor', () => {
     expect(a).toMatchObject({ active: 'propValue', key: 'status', query: 'don' })
   })
 
+  it.each([
+    ['prop:rating>=', '', 13],
+    ['prop:rating<4', '4', 12],
+    ['not-prop:rating~=bo', 'bo', 17],
+  ])('lists the values of the key after the comparison in %s', (input, query, anchor) => {
+    expect(detectAutocompleteAnchor(input, input.length)).toEqual({
+      active: 'propValue',
+      key: 'rating',
+      query,
+      anchor,
+    })
+  })
+
   it('opens on not-prop: (longer prefix wins)', () => {
     const a = detectAutocompleteAnchor('not-prop:archive', 16)
     expect(a).toMatchObject({ active: 'propKey', query: 'archive' })
@@ -304,6 +317,20 @@ describe('applyAutocompleteReplacement', () => {
     expect(nextValue).toBe('tag:#"my tag" ')
   })
 
+  it.each([
+    ['in progress', '"in progress"'],
+    ['1..3', '"1..3"'],
+    ['[[Rome]]', '"[[Rome]]"'],
+    ['4', '4'],
+    ['2026-01-05', '2026-01-05'],
+    ['done', 'done'],
+  ])('writes the picked property value %s as %s', (picked, written) => {
+    const anchor = detectAutocompleteAnchor('prop:k=', 7)
+    expect(applyAutocompleteReplacement('prop:k=', 7, anchor, picked).nextValue).toBe(
+      `prop:k=${written} `,
+    )
+  })
+
   it('returns the input unchanged when there is no anchor', () => {
     const { nextValue, nextCaret } = applyAutocompleteReplacement('hello', 5, null, 'world')
     expect(nextValue).toBe('hello')
@@ -376,6 +403,18 @@ describe('applyAutocompleteReplacement', () => {
     const anchor = detectAutocompleteAnchor(input, 7)
     const { nextValue } = applyAutocompleteReplacement(input, 7, anchor, 'Meeting Notes/*')
     expect(nextValue).toBe('path:"Meeting Notes/*" ')
+  })
+
+  it('quotes a property value that reads as a range, and no tag named like one', () => {
+    const picked = (input: string) =>
+      applyAutocompleteReplacement(
+        input,
+        input.length,
+        detectAutocompleteAnchor(input, input.length),
+        '1..5',
+      ).nextValue
+    expect(picked('prop:a=1')).toBe('prop:a="1..5" ')
+    expect(picked('tag:#1')).toBe('tag:#1..5 ')
   })
 
   it.each([

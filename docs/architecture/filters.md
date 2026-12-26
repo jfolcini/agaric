@@ -39,7 +39,7 @@ other groups are surface specialties.
 |-------|----------|
 | **Shared** | `Tag`, `TagOrRef`, `PathGlob { pattern, exclude }` (the page's own row on Pages; the title of the block's page on Search and the advanced query), `HasProperty { key, predicate: PropertyPredicate }`, `LastEdited { spec: LastEditedSpec }`, `Space { space_id }`, `Priority { values, is_null, exclude }` |
 | **Metadata** | `State { values, is_null, exclude }`, `BlockType { values, exclude }`, `DueDate { predicate: DatePredicate }`, `Scheduled { predicate: DatePredicate }`, `Created { after, before }` |
-| **Advanced query only** | `TagUnder { tag }` (what `Tag` matches, or inherited; key `tag-under`), `ChildOf { parent }`, `LinksTo { target }`, `LinkedFrom { source }`, `HasParentMatching { matcher: FilterExpr }` |
+| **Advanced query only** | `TagUnder { tag }` (what `Tag` matches, or inherited; key `tag-under`), `ChildOf { parent }`, `LinksTo { target }`, `LinkedFrom { source }`, `HasParentMatching { matcher: FilterExpr }`, `Related { by: Relation, matcher: FilterExpr }` |
 | **Pages-only** | `Orphan`, `Stub`, `HasNoInboundLinks` |
 | **Search-only** | `Regex`, `CaseSensitive`, `WholeWord`, `Snippet { spec: SnippetSpec }` |
 
@@ -65,19 +65,17 @@ other groups are surface specialties.
   unrepresentable. The vocabulary is `Exists` / `NotExists` /
   `Eq { value }` / `Ne { value }` and the ordered + substring
   comparators `Lt` / `Gt` / `Lte` / `Gte` / `Contains` / `StartsWith` (each
-  carrying a `PropertyValue`), and `Between { from, to }`, both ends included.
-  A list matches `Between` when **one** item is in the range, which `Gte` and
-  `Lte` side by side do not ask.
+  carrying a `PropertyValue`), and `Between { from, to }`, which one value has to
+  satisfy at both ends: two comparisons would let two items of a list each meet one.
 - **`PropertyValue`** — `Text { value }` (`Eq` / `Ne` fold ASCII case as
   `Contains` does, except a select's options: `text_is`) / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no
   definition holds a day; a day asked of a `datetime` key does not find a day
-  the key kept as text, which does not fit it). `Bool { value }` compares
-  `value_bool`, equal or not. `Contains` / `StartsWith` over a `Num` or a `Bool`,
-  an order of a `Bool`, and a `Between` of two kinds are meaningless and compile
-  to `1=0`, except on a column-backed key (below).
+  the key kept as text, which does not fit it). The texts `true` and `false`
+  under `Eq` / `Ne` also read `value_bool`. `Contains` / `StartsWith` over a `Num` are meaningless and
+  compile to `1=0`, except on a column-backed key (below).
 - A `HasProperty` key migration 0088 keeps out of `block_properties` reads its
   `blocks` column instead (`todo_state`, `priority`, `due_date`,
   `scheduled_date`, and `space` as `space_id`; `db::reserved_key_blocks_column`),
@@ -154,7 +152,8 @@ defence-in-depth.
   keys on `b.id` (the Pages list on `pc.page_id`, through
   `PagesProjection::compile_path_glob_on`) and Search on `b.page_id`; Pages also
   bounds a pattern's literal head on `idx_pages_cache_title_nocase`.
-  A search whose `OR` joins filters sends them as one
+  A search whose `OR` or `NOT` applies to filters, or that has a condition with no
+  `SearchFilter` field of its own (a comparison, a page, a block type), sends them as one
   `SearchFilter.filter_expr`, compiled by `compile_expr`; `prepare_metadata`
   accepts only the leaves the search syntax writes.
 - **`BacklinkProjection`** ([`backlink/projection.rs`](../../src-tauri/agaric-store/src/backlink/projection.rs))
@@ -168,8 +167,10 @@ defence-in-depth.
   the advanced query's SQL is byte-shape-identical to the Pages surface. The
   exceptions delegate to `SearchProjection`, whose rows are blocks too:
   `last-edited` (Pages reads the page-wide `pages_cache` column), `path` (Pages
-  matches the page row) and `tag-under`. It compiles the relational leaves
-  (`links-to`, `linked-from`, `has-parent-matching`) itself. Pages-only
+  matches the page row), `tag-under`, `links-to` and `linked-from`. It compiles
+  `has-parent-matching` and `related` itself. `related` ("on a page that …") is a
+  subquery that does not read the outer row, so SQLite runs the matcher once per
+  query and not once per block. Pages-only
   physical leaves and Search-only leaves fall through to `unsupported()`.
 
 ## Per-surface allow-list gate
@@ -181,12 +182,13 @@ with `AppError::Validation`:
 - `PAGES_ALLOWED_KEYS` — the shared keys plus `orphan` / `stub` /
   `has-no-inbound-links`.
 - `SEARCH_ALLOWED_KEYS` — the shared keys plus `regex` / `case-sensitive` /
-  `whole-word` / `snippet`.
+  `whole-word` / `snippet` and, for the search syntax, `created` / `links-to` /
+  `linked-from`.
 - `BACKLINK_ALLOWED_KEYS` — `has-property` / `priority` plus the metadata
   keys (`state` / `block-type` / `due-date` / `scheduled` / `created`).
 - `QUERY_ALLOWED_KEYS` — the shared keys plus the metadata keys and the
   advanced-query-only keys (`tag-under` / `child-of` / `links-to` /
-  `linked-from` / `has-parent-matching`). Deliberately **excludes** the Pages-only physical leaves and the Search-only
+  `linked-from` / `has-parent-matching` / `related`). Deliberately **excludes** the Pages-only physical leaves and the Search-only
   leaves (both compile to `unsupported()` on this surface).
 
 The gate is the trust boundary: on Pages, the *Add filter* menu
@@ -282,7 +284,8 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
 6. **Sort + keyset** — `SortSource::Column { name: SortColumn }` maps each key
    to a *literal* column (the `SortColumn` enum is closed, so a sort key
    can never be a user string spliced into SQL); `Title` is the title of the
-   page the block is on, `Content` the block's own text.
+   page the block is on, then `b.page_id`, so pages whose titles sort the same
+   keep their blocks apart; `Content` is the block's own text.
    `SortSource::Property { key }`
    binds its key and joins that property's one row (and the page a `ref`
    names), in the order of its type: numbers by size (a checkbox is 0 or 1),

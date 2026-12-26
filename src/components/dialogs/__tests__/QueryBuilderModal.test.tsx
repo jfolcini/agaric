@@ -12,6 +12,7 @@ import { propertyHandlers } from '@/__tests__/helpers/properties'
 import { QueryBuilderModal } from '@/components/dialogs/QueryBuilderModal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
+import { logger } from '@/lib/logger'
 import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -685,12 +686,21 @@ describe('QueryBuilderModal', () => {
       expect(onSave).toHaveBeenCalledWith(text)
     })
 
-    it('saves a Not as a v2 payload, and says it is not text', async () => {
+    it('saves an age without a word as a v2 payload, and says it is not text', async () => {
       const user = userEvent.setup()
       const onSave = vi.fn()
       const filter = {
         type: 'And' as const,
-        children: [{ type: 'Not' as const, child: todo }, tagged],
+        children: [
+          {
+            type: 'Leaf' as const,
+            primitive: {
+              type: 'LastEdited' as const,
+              spec: { type: 'OlderThan' as const, days: 45 },
+            },
+          },
+          tagged,
+        ],
       }
       const payload = encodeInlineQueryPayload({ filter, table: false })
       render(<QueryBuilderModal {...defaultProps} onSave={onSave} initialExpression={payload} />)
@@ -726,6 +736,38 @@ describe('QueryBuilderModal', () => {
       expect(screen.getByRole('checkbox', { name: /show results as table/i })).toBeChecked()
       await user.click(screen.getByRole('button', { name: /update query/i }))
       expect(onSave).toHaveBeenCalledWith(`#[${TAG}] state:TODO prop:k=v table:true`)
+    })
+
+    it('opens a text query that names a page with the id of the page', async () => {
+      const user = userEvent.setup()
+      const onSave = vi.fn()
+      const backend = mockedInvoke.getMockImplementation()
+      mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+        if (cmd !== 'resolve_page_title') return await backend?.(cmd, args as never)
+        const { title } = args as { title: string }
+        return { title, page_id: title === 'Roadmap' ? ROADMAP_ID : null }
+      })
+      render(
+        <QueryBuilderModal
+          {...defaultProps}
+          onSave={onSave}
+          initialExpression="links-to:[[Roadmap]]"
+        />,
+      )
+
+      expect(await screen.findByTestId('advanced-filter-count')).toHaveTextContent(/1 filter/i)
+      await user.click(screen.getByRole('button', { name: /update query/i }))
+      expect(onSave).toHaveBeenCalledWith(`links-to:[[${ROADMAP_ID}]]`)
+    })
+
+    it('looks no page up without a space', async () => {
+      useSpaceStore.setState({ currentSpaceId: null })
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      render(<QueryBuilderModal {...defaultProps} initialExpression="links-to:[[Roadmap]]" />)
+
+      expect(await screen.findByText(/can only be edited as text/i)).toBeInTheDocument()
+      expect(warn).not.toHaveBeenCalled()
+      warn.mockRestore()
     })
 
     it('does not open a text query whose tag it could not look up', async () => {

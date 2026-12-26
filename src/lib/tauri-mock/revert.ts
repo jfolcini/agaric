@@ -15,6 +15,7 @@ import type { AppError } from '@/lib/bindings'
 import { nameKey } from '@/lib/name-tokens'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { deleteCohort, nextCohortMarker, restoreCohort } from '@/lib/tauri-mock/cohort'
+import { takeEditBack } from '@/lib/tauri-mock/edit-rebase'
 import {
   indexLinks,
   linkedTargets,
@@ -106,6 +107,56 @@ export interface RevertState {
   pageAliases?: Map<string, string[]>
 }
 
+/** The edit `entry` undoes or redoes, itself for a forward op. */
+function editBehind(entry: MockOpLogEntry): number {
+  const p = JSON.parse(entry.payload) as { reversed?: MockOpLogEntry; re_applied?: MockOpLogEntry }
+  return (p.reversed ?? p.re_applied ?? entry).seq
+}
+
+/**
+ * `is_next_in_order` (`commands/history.rs`): whether `target` is the edit of
+ * the block this device would undo next, or the undo it would redo next. The
+ * stacks hold edits, since the mock's undo names the edit, not its redo.
+ */
+function isNextInOrder(target: MockOpLogEntry, blockId: unknown): boolean {
+  let done: number[] = []
+  let undone: number[] = []
+  for (const op of opLog) {
+    if (op.op_type !== 'edit_block' || op.device_id !== target.device_id) continue
+    if ((JSON.parse(op.payload) as { block_id?: unknown }).block_id !== blockId) continue
+    const edit = editBehind(op)
+    const [from, to] = op.is_undo ? [done, undone] : [undone, done]
+    if (from.at(-1) === edit) from.pop()
+    else if (edit === op.seq) undone = []
+    else {
+      done = op.is_undo ? [] : [edit]
+      undone = op.is_undo ? [edit] : []
+      continue
+    }
+    to.push(edit)
+  }
+  return (target.is_undo ? undone : done).at(-1) === editBehind(target)
+}
+
+/**
+ * What the reverse of the `edit_block` `target` writes over what, in a block
+ * that holds `now`, as `keep_what_came_since` (`commands/history.rs`) computes
+ * it: another device's edit since stays, unless the two changed the same text.
+ * The length limit of a block is the backend's alone.
+ */
+export function editTakenBack(
+  target: MockOpLogEntry,
+  now: unknown,
+): { from_text: string | null; to_text: string | null } {
+  const payload = JSON.parse(target.payload) as Record<string, unknown>
+  const from = (payload['from_text'] as string | null) ?? null
+  const wrote = (payload['to_text'] as string | null) ?? null
+  if (from === null || wrote === null || typeof now !== 'string' || now === wrote)
+    return { from_text: wrote, to_text: from }
+  if (!isNextInOrder(target, payload['block_id'])) return { from_text: wrote, to_text: from }
+  return { from_text: now, to_text: takeEditBack(wrote, from, now) ?? from }
+}
+
 // ---------------------------------------------------------------------------
 // Block-row reverts (mutate fields on the block row directly)
 // ---------------------------------------------------------------------------
@@ -115,10 +166,11 @@ function revertBlockRowField(
   payload: Record<string, unknown>,
   b: BlockRow,
   blocks: Blocks,
+  target: MockOpLogEntry,
 ): boolean {
   switch (opType) {
     case 'edit_block': {
-      const fromText = (payload['from_text'] as string | null) ?? null
+      const fromText = editTakenBack(target, b['content']).to_text
       rejectTakenName(blocks, b, fromText)
       const linked = linkedTargets(b)
       b['content'] = fromText
@@ -188,11 +240,11 @@ function revertPropertyMap(
 
   // `space` is the `blocks.space_id` column, not a property row. The
   // four other column-backed keys ride dedicated op types that
-  // `revertBlockRowField` restores; `space` rides the generic one.
+  // `revertBlockRowField` restores; `space` rides the generic one. A page's
+  // first space has none before it and stays.
   if (key === 'space') {
-    if (b && (opType === 'set_property' || fromValue != null)) {
-      const spaceId = (fromValue?.['value_ref'] as string | null | undefined) ?? null
-      setPageGroupSpace(blocks, blockId, spaceId)
+    if (b && fromValue != null) {
+      setPageGroupSpace(blocks, blockId, (fromValue['value_ref'] as string | null) ?? null)
     }
     return true
   }
@@ -627,7 +679,7 @@ export function applyRevertForOp(
   // themselves and no-op on a missing row, exactly as before.
   if (revertLifecycleCohort(target.op_type, blocks, blockId, payload)) return
 
-  if (b && revertBlockRowField(target.op_type, payload, b, blocks)) return
+  if (b && revertBlockRowField(target.op_type, payload, b, blocks, target)) return
 
   // Property and tag reverts: silent no-op if the relevant aux map wasn't
   // wired in by the caller.

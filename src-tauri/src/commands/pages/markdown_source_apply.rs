@@ -25,6 +25,7 @@ use crate::commands::properties::{
     PriorTaskState, delete_repeat_bounds_in_tx, end_series_in_tx, resolve_prior_task_states_batch,
     write_todo_state_in_tx,
 };
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 
 /// How [`apply_page_source_inner`] reads the buffer.
 #[derive(Debug, Clone)]
@@ -126,11 +127,37 @@ pub async fn apply_page_source_inner(
     base_source: String,
     flags: SourceSaveFlags,
 ) -> Result<PageSourceReport, AppError> {
+    let (tx, report, deletes) = Box::pin(open_page_source(
+        pool,
+        device_id,
+        materializer,
+        page_id,
+        source,
+        base_source,
+        flags,
+    ))
+    .await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
+    remove_deleted_fts(pool, &deletes).await;
+    Ok(report)
+}
+
+/// [`apply_page_source_in_tx`] in a transaction it opens, for the caller to
+/// commit.
+pub(super) async fn open_page_source(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    page_id: &str,
+    source: String,
+    base_source: String,
+    flags: SourceSaveFlags,
+) -> Result<(CommandTx, PageSourceReport, Vec<DeleteInTx>), AppError> {
     let page_id = BlockId::from_string(page_id)?;
     let mut tx = CommandTx::begin_immediate(pool, "apply_page_source").await?;
     // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
-    let (tx, report, deletes) = Box::pin(apply_page_source_in_tx(
+    Box::pin(apply_page_source_in_tx(
         tx,
         device_id,
         materializer,
@@ -139,10 +166,7 @@ pub async fn apply_page_source_inner(
         base_source,
         flags,
     ))
-    .await?;
-    tx.commit_and_dispatch(materializer).await?;
-    remove_deleted_fts(pool, &deletes).await;
-    Ok(report)
+    .await
 }
 
 /// Create a page of `space_id` titled `title` and save `source` over its
@@ -201,7 +225,7 @@ pub async fn create_page_from_source_inner(
         flags,
     ))
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     remove_deleted_fts(pool, &deletes).await;
     Ok(Some((page_id, report)))
 }
@@ -1194,7 +1218,6 @@ async fn delete_dropped(
 /// Tauri command: save a page edited as its buffer. Delegates to
 /// [`apply_page_source_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn apply_page_source(
     ctx: State<'_, WriteCtx>,
     page_id: PageId,

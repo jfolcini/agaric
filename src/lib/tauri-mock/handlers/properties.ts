@@ -10,6 +10,7 @@
  */
 
 import type {
+  OpRef,
   PropertyMergeCounts,
   PropertyTypeChangeCounts,
   PropertyUnfitCounts,
@@ -93,7 +94,7 @@ import {
   unfitValues,
 } from '@/lib/tauri-mock/property-unfit'
 import { shiftDate } from '@/lib/tauri-mock/recurrence'
-import { setPageGroupSpace, valueFieldsOf } from '@/lib/tauri-mock/revert'
+import { valueFieldsOf } from '@/lib/tauri-mock/revert'
 import {
   allOrNothing,
   appSettings,
@@ -163,7 +164,7 @@ function deletePropertyRow(blockId: string, key: string): { device_id: string; s
  * `set_property_in_tx` for a `block_properties` key: the row, and the op with
  * the value its undo restores (`from_value: null` when the block held none).
  */
-function writePropertyRow(
+export function writePropertyRow(
   blockId: string,
   key: string,
   value: Record<string, unknown>,
@@ -184,6 +185,47 @@ function writePropertyRow(
     key,
     from_value: prior ? typedValueOf(prior) : null,
   })
+}
+
+/**
+ * `move_tag_key` (`commands/property_keys.rs`): every tag of `spaceId` that
+ * lists `oldKey`, the Trash's included, lists and gives a default for `newKey`
+ * in its place, keeping what it has under a `newKey` it lists. Appends the ops
+ * to `response`'s.
+ */
+function withTagKeyMoved(
+  response: Record<string, unknown>,
+  spaceId: string,
+  oldKey: string,
+  newKey: string,
+): Record<string, unknown> {
+  const refs: OpRef[] = []
+  const write = (tagId: string, key: string, value: Record<string, unknown>): void => {
+    const op = writePropertyRow(tagId, key, value)
+    refs.push({ device_id: op.device_id, seq: op.seq })
+  }
+  for (const id of [...properties.keys()].toSorted(compareUtf8Bytes)) {
+    const tag = blocks.get(id)
+    if (tag?.['block_type'] !== 'tag' || ownerSpaceOf(tag) !== spaceId) continue
+    const text = properties.get(id)?.get('tag_defaults')?.['value_text']
+    const listed = properties.get(id)?.get('tag_properties')?.['value_list']
+    if (!Array.isArray(listed) || !listed.includes(oldKey)) continue
+    const given = new Map<string, unknown>(
+      typeof text === 'string' ? Object.entries(JSON.parse(text)) : [],
+    )
+    const leftOver = !listed.includes(newKey) && given.delete(newKey)
+    if (given.has(oldKey) || leftOver) {
+      if (given.has(oldKey) && !given.has(newKey)) given.set(newKey, given.get(oldKey))
+      given.delete(oldKey)
+      const sorted = [...given].toSorted(([a], [b]) => compareUtf8Bytes(a, b))
+      write(id, 'tag_defaults', { value_text: JSON.stringify(Object.fromEntries(sorted)) })
+    }
+    const value_list = listed.includes(newKey)
+      ? listed.filter((key) => key !== oldKey)
+      : listed.map((key) => (key === oldKey ? newKey : key))
+    write(id, 'tag_properties', { value_list })
+  }
+  return { ...response, op_refs: [...(response['op_refs'] as OpRef[]), ...refs] }
 }
 
 /** Stamp `key` with today's date. */
@@ -1055,23 +1097,6 @@ export const propertiesHandlers = {
         op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
       })
     }
-    // `space` clears the `blocks.space_id` column; its undo restores the space.
-    if (key === 'space') {
-      const fromSpace = (b['space_id'] as string | null | undefined) ?? null
-      if (fromSpace === null)
-        return propertiesChanged([blockId], [], { block_id: blockId, key, op_refs: [] })
-      setPageGroupSpace(blocks, blockId, null)
-      const op = pushOp('delete_property', {
-        block_id: blockId,
-        key,
-        from_value: typedValueOf({ value_ref: fromSpace }),
-      })
-      return propertiesChanged([blockId], [key], {
-        block_id: blockId,
-        key,
-        op_refs: [{ device_id: op.device_id, seq: op.seq }],
-      })
-    }
     // Echoes `(block_id, key)` plus `op_refs`
     // (`WithOps<DeletePropertyResponse>`). Like `delete_property_core`,
     // a key the block does not hold appends nothing.
@@ -1087,7 +1112,10 @@ export const propertiesHandlers = {
 
   get_properties: (args) => {
     const a = args as Record<string, unknown>
-    return [...(properties.get(a['blockId'] as string)?.values() ?? [])]
+    // In the order of the primary key's index, as the backend reads them.
+    return [...(properties.get(a['blockId'] as string) ?? [])]
+      .toSorted(([x], [y]) => compareUtf8Bytes(x, y))
+      .map(([, row]) => row)
   },
 
   // Single-key PK lookup. Returns the row or null.
@@ -1548,7 +1576,12 @@ export const propertiesHandlers = {
   // which the undo of either op shares.
   rename_property_key: (args) => {
     const a = args as Record<string, unknown>
-    return renamePropertyKey(a['spaceId'] as string, a['oldKey'] as string, a['newKey'] as string)
+    const [spaceId, oldKey, newKey] = [a['spaceId'], a['oldKey'], a['newKey']] as [
+      string,
+      string,
+      string,
+    ]
+    return withTagKeyMoved(renamePropertyKey(spaceId, oldKey, newKey), spaceId, oldKey, newKey)
   },
 
   // `commands/property_options.rs`; the logic is in `property-keys.ts`.
@@ -1573,12 +1606,14 @@ export const propertiesHandlers = {
 
   merge_property_key: (args) => {
     const a = args as Record<string, unknown>
-    return mergePropertyKey(
-      a['spaceId'] as string,
-      a['fromKey'] as string,
-      a['intoKey'] as string,
-      a['acknowledged'] as PropertyMergeCounts,
-    )
+    const [spaceId, fromKey, intoKey] = [a['spaceId'], a['fromKey'], a['intoKey']] as [
+      string,
+      string,
+      string,
+    ]
+    const counts = a['acknowledged'] as PropertyMergeCounts
+    const merged = mergePropertyKey(spaceId, fromKey, intoKey, counts)
+    return withTagKeyMoved(merged, spaceId, fromKey, intoKey)
   },
 
   // `commands/property_types.rs`; the logic is in

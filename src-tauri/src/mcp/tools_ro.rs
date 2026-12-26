@@ -1301,6 +1301,30 @@ fn tool_desc_list_journal() -> ToolDescription {
     }
 }
 
+/// What `query`'s `where` takes.
+const QUERY_WHERE: &str = "{type: And|Or, children: [...]}, {type: Not, child} or \
+    {type: Leaf, primitive}. Primitives: Tag {tag} (the tag or one nested under it, \
+    attached or inline), TagOrRef {tag} (that one tag), TagUnder {tag} \
+    (the tag or one nested under it, attached, inline or inherited), HasProperty {key, \
+    predicate}, State {values}, Priority {values}, BlockType \
+    {values, exclude}, DueDate {predicate}, Scheduled \
+    {predicate}, Created {after?, before?}, LastEdited {spec}, \
+    LinksTo {target}, LinkedFrom {source} (a page: links held \
+    by any block on it), ChildOf {parent}, \
+    HasParentMatching {matcher: <where>}, \
+    Related {by: {type: Page}, matcher: <where>} (the page \
+    the block is on), PathGlob {pattern, \
+    exclude} (blocks on a page whose title matches the glob in \
+    any case; one with no wildcard matches anywhere in it). \
+    Property predicate: Exists, \
+    NotExists, or Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
+    {value: {type: Text|Num|Date|Ref, value}}, or Between \
+    {from, to} (both such values, both included). Date predicate: \
+    IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, \
+    Between {from, to}. LastEdited spec: Rolling {days}, \
+    OlderThan {days}, Range {start, end}. Ids are ULIDs, \
+    dates YYYY-MM-DD.";
+
 fn tool_desc_query() -> ToolDescription {
     ToolDescription {
         name: TOOL_QUERY.to_string(),
@@ -1325,23 +1349,7 @@ fn tool_desc_query() -> ToolDescription {
                 "space_id": { "type": "string", "description": "ULID of the space to query." },
                 "where": {
                     "type": "object",
-                    "description": "{type: And|Or, children: [...]}, {type: Not, child} or \
-                                    {type: Leaf, primitive}. Primitives: Tag {tag} (the tag or one nested under it, \
-                                    attached or inline), TagOrRef {tag} (that one tag), TagUnder {tag} \
-                                    (the tag or one nested under it, attached, inline or inherited), HasProperty {key, \
-                                    predicate}, State {values}, Priority {values}, BlockType {values, exclude}, DueDate \
-                                    {predicate}, Scheduled {predicate}, Created {after?, before?}, LastEdited {spec}, \
-                                    LinksTo {target}, LinkedFrom {source} (a page: links held \
-                                    by any block on it), ChildOf {parent}, HasParentMatching \
-                                    {matcher: <where>}, PathGlob {pattern, exclude} (blocks on a \
-                                    page whose title matches the glob in any case; one with no \
-                                    wildcard matches anywhere in it). Property predicate: Exists, \
-                                    NotExists, Eq|Ne|Lt|Gt|Lte|Gte|Contains|StartsWith \
-                                    {value: {type: Text|Num|Date|Ref|Bool, value}}, or Between \
-                                    {from: {type, value}, to: {type, value}}. Date predicate: \
-                                    IsNull, Before|After|OnOrBefore|OnOrAfter|On {date}, Between {from, to}. \
-                                    LastEdited spec: Rolling {days}, OlderThan {days}, Range {start, end}. Ids are \
-                                    ULIDs, dates YYYY-MM-DD.",
+                    "description": QUERY_WHERE,
                 },
                 "sort": {
                     "type": "array",
@@ -2403,7 +2411,7 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
 }
 
 /// The property keys a query reads off its own rows: `HasProperty` leaves
-/// (not those inside `HasParentMatching`, which test the parent), a property
+/// (not those inside `HasParentMatching` or `Related`, which test another block), a property
 /// group key and property aggregate targets.
 fn touched_property_keys(
     filter: &FilterExpr,

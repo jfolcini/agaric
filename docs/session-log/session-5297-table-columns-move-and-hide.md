@@ -11,6 +11,7 @@ What was not obvious:
 - **Hiding a column takes it out of the sort**: with its arrow gone nothing on screen would say what orders the rows.
 - **A key hidden in the table that leaves the tag and is added again shows.** An Undo of the removal keeps it hidden.
 - **React bubbles a sheet's dimmed area to the heading it was opened from**, so a hold there lifted the column behind it.
+- **The `index` bundle budget is raised, though startup loads less.** Rolldown folds small chunks that startup already loaded into `index`, and the budget reads only the file of that name. No import on the startup path is new, and everything loaded before the first paint is smaller together than on `main`.
 
 Shown red, each on its named assertion, with `just falsify` or before the code was there:
 

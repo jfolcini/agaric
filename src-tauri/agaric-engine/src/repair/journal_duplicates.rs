@@ -34,11 +34,17 @@
 //! the duplicate page back with them. The order is asserted, not assumed: a
 //! member that still has a live child when its turn to be deleted comes
 //! fails the batch.
+//!
+//! # What was written on a merged day meanwhile
+//!
+//! Another device goes on writing on its day until it hears of the merge, and
+//! what it wrote arrives in the Trash with the day. Such a day comes out of
+//! the Trash and is merged again. A day a user deleted is left there.
 
 use agaric_core::error::AppError;
 use agaric_store::task_locals::ACTOR;
 
-use super::{RepairOp, append_under, housekeeping, live_child_count, soft_delete};
+use super::{RepairOp, append_under, housekeeping, live_child_count, restore, soft_delete};
 use crate::loro::shared::LoroState;
 
 /// What one run of the journal-duplicate repair did.
@@ -52,6 +58,9 @@ pub struct JournalDuplicateRepair {
     pub pages_merged: usize,
     /// Live children moved onto a keeper.
     pub children_moved: usize,
+    /// The blocks a merged day written on since brought out of the Trash, for
+    /// the driver to index after commit.
+    pub restored: Vec<String>,
 }
 
 /// One `(space, date)` with more than one live page.
@@ -87,6 +96,44 @@ async fn select_groups(conn: &mut sqlx::SqliteConnection) -> Result<Vec<Duplicat
             keeper: r.keeper,
         })
         .collect())
+}
+
+/// The merged days written on since, each with its delete time: the blocks in
+/// the Trash with one came after the merge had emptied it, unless a user
+/// deleted the day too.
+async fn select_written_on_since(
+    conn: &mut sqlx::SqliteConnection,
+) -> Result<Vec<(String, i64)>, AppError> {
+    let rows = sqlx::query!(
+        r#"SELECT b.id AS "id!: String", b.deleted_at AS "deleted_at!: i64"
+           FROM blocks b
+           WHERE b.block_type = 'page'
+             AND b.deleted_at IS NOT NULL
+             AND b.content GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+             AND EXISTS (
+                 SELECT 1 FROM blocks c
+                 WHERE c.parent_id = b.id AND c.deleted_at = b.deleted_at
+             )
+             AND EXISTS (
+                 SELECT 1 FROM blocks k
+                 WHERE k.block_type = 'page' AND k.deleted_at IS NULL
+                   AND k.content = b.content AND k.space_id IS b.space_id AND k.id < b.id
+             )
+             AND EXISTS (
+                 SELECT 1 FROM op_log o
+                 WHERE o.block_id = b.id AND o.op_type = 'delete_block'
+                   AND o.origin = 'housekeeping'
+             )
+             AND NOT EXISTS (
+                 SELECT 1 FROM op_log o
+                 WHERE o.block_id = b.id AND o.op_type = 'delete_block'
+                   AND o.origin <> 'housekeeping'
+             )
+           ORDER BY b.id"#,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows.into_iter().map(|r| (r.id, r.deleted_at)).collect())
 }
 
 /// The group's members other than the keeper, oldest first.
@@ -165,12 +212,14 @@ async fn merge_group(
     Ok(())
 }
 
-/// Whether any date has a duplicate journal page: the read a sync session
+/// Whether any date has a duplicate journal page, or a merged one written on
+/// since: the read a sync session
 /// probes on before the repair takes the writer.
 pub async fn journal_duplicates_pending(
     conn: &mut sqlx::SqliteConnection,
 ) -> Result<bool, AppError> {
-    Ok(!select_groups(conn).await?.is_empty())
+    Ok(!select_groups(&mut *conn).await?.is_empty()
+        || !select_written_on_since(conn).await?.is_empty())
 }
 
 /// Merge every duplicate journal page onto its date's oldest page.
@@ -182,11 +231,15 @@ pub async fn repair_journal_duplicates(
     state: &LoroState,
     device_id: &str,
 ) -> Result<JournalDuplicateRepair, AppError> {
-    let groups = select_groups(tx).await?;
     ACTOR
         .scope(housekeeping("journal-duplicates"), async {
             let mut report = JournalDuplicateRepair::default();
-            for group in &groups {
+            for (page, deleted_at) in select_written_on_since(tx).await? {
+                let (op, cohort) = restore(tx, state, device_id, &page, deleted_at).await?;
+                report.ops.push(op);
+                report.restored.extend(cohort);
+            }
+            for group in &select_groups(tx).await? {
                 merge_group(tx, state, device_id, group, &mut report).await?;
             }
             Ok(report)
@@ -199,6 +252,9 @@ mod tests {
     use super::super::test_support::*;
     use super::*;
     use crate::spaces::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+    use agaric_core::ulid::BlockId;
+    use agaric_store::op::{DeleteBlockPayload, OpPayload};
+    use agaric_store::op_log;
     use agaric_store::task_locals::Actor;
     use sqlx::SqlitePool;
 
@@ -328,6 +384,72 @@ mod tests {
         assert_eq!(
             block(&pool, &dup_a).await.page_id.as_deref(),
             Some(dup_a.as_str())
+        );
+    }
+
+    /// A line another device wrote on a day merged away goes to the Trash with
+    /// the day. The next repair moves it to the day kept, unless a user deleted
+    /// the merged day too.
+    #[tokio::test]
+    async fn a_line_written_on_a_merged_day_goes_to_the_day_kept() {
+        let (pool, _tmp) = pool_with_spaces().await;
+        let state = LoroState::new();
+        let (keeper, _) =
+            page_with_children(&pool, "2026-05-05", SPACE_WORK_ULID, "keeper", 1).await;
+        let (merged, _) = page_with_children(&pool, "2026-05-05", SPACE_WORK_ULID, "a", 0).await;
+        page_with_children(&pool, "2026-05-06", SPACE_WORK_ULID, "kept too", 1).await;
+        let (deleted, _) = page_with_children(&pool, "2026-05-06", SPACE_WORK_ULID, "b", 0).await;
+        run(&pool, &state).await;
+
+        let mut late = Vec::new();
+        for day in [&merged, &deleted] {
+            let line = next_id();
+            insert(
+                &pool,
+                Row {
+                    id: &line,
+                    block_type: "content",
+                    content: "late",
+                    parent_id: Some(day),
+                    page_id: Some(day),
+                    space_id: Some(SPACE_WORK_ULID),
+                    position: 1,
+                },
+            )
+            .await;
+            sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id = ?")
+                .bind(block(&pool, day).await.deleted_at)
+                .bind(&line)
+                .execute(&pool)
+                .await
+                .unwrap();
+            late.push(line);
+        }
+        op_log::append_local_op(
+            &pool,
+            DEV,
+            OpPayload::DeleteBlock(DeleteBlockPayload {
+                block_id: BlockId::from_trusted(&deleted),
+            }),
+        )
+        .await
+        .unwrap();
+
+        assert!(pending(&pool).await, "a sync session runs the repair");
+        let report = run(&pool, &state).await;
+        assert!(!pending(&pool).await, "and the next one does not");
+
+        assert_eq!(
+            children_in_order(&pool, &keeper).await.last(),
+            Some(&late[0])
+        );
+        assert_eq!(report.children_moved, 1);
+        assert_eq!(block(&pool, &late[0]).await.deleted_at, None);
+        assert!(block(&pool, &merged).await.deleted_at.is_some());
+        assert_eq!(
+            block(&pool, &late[1]).await.deleted_at,
+            block(&pool, &deleted).await.deleted_at,
+            "the day a user deleted stays in the Trash with its line"
         );
     }
 

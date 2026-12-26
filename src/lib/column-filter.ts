@@ -242,12 +242,13 @@ function propertyPredicate(filter: ColumnFilter, today: Date): PropertyPredicate
     case 'between': {
       return { type: 'Between', from: number(first), to: number(second) }
     }
+    // The engine reads the text `true` as a ticked box.
     case 'checked': {
-      return { type: 'Eq', value: { type: 'Bool', value: true } }
+      return { type: 'Eq', value: { type: 'Text', value: 'true' } }
     }
     // A box nobody has touched is not checked either.
     case 'unchecked': {
-      return { type: 'Ne', value: { type: 'Bool', value: true } }
+      return { type: 'Ne', value: { type: 'Text', value: 'true' } }
     }
     case 'page':
     case 'not-page': {

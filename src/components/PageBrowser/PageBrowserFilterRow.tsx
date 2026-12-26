@@ -21,7 +21,7 @@ import { PROPERTY_OP_CHIP } from '@/components/PageBrowser/add-filter/vocab'
 import { AddFilterPopover } from '@/components/PageBrowser/AddFilterPopover'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
-import type { DatePredicate, FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, DatePredicate, FilterPrimitive } from '@/lib/bindings'
 import type { PageFilterWithKey } from '@/lib/filters/page-filter-with-key'
 import { isExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
 
@@ -114,9 +114,12 @@ function hasPropertySummary(
   if (predicate.type === 'NotExists') return t('pageBrowser.filter.summaryNotHasProperty', { key })
 
   if (predicate.type === 'Between') {
-    return `${predicate.from.value} ≤ ${key} ≤ ${predicate.to.value}`
+    return t('pageBrowser.filter.summaryProperty', {
+      key,
+      op: '=',
+      value: `${predicate.from.value}..${predicate.to.value}`,
+    })
   }
-
   // The glyph comes from the total `PROPERTY_OP_CHIP` table, which cannot
   // silently absorb a ninth operator (see its doc comment).
   const chip = PROPERTY_OP_CHIP[predicate.type]
@@ -231,6 +234,7 @@ function createdSummary(
  * `undefined` for value-bearing facets whose chip label already self-describes.
  */
 export function pageFilterChipInfo(filter: FilterPrimitive, t: TFunction): string | undefined {
+  if ('matcher' in filter) return undefined
   switch (filter.type) {
     case 'Orphan': {
       return t('pageBrowser.filter.facetOrphanDesc')
@@ -246,7 +250,6 @@ export function pageFilterChipInfo(filter: FilterPrimitive, t: TFunction): strin
     case 'ChildOf':
     case 'Created':
     case 'DueDate':
-    case 'HasParentMatching':
     case 'HasProperty':
     case 'LastEdited':
     case 'LinkedFrom':
@@ -267,6 +270,33 @@ export function pageFilterChipInfo(filter: FilterPrimitive, t: TFunction): strin
   }
 }
 
+/** The conditions of a nested filter in one line, worded as the query's own summary. */
+function matcherSummary(
+  expr: FilterExpr,
+  t: TFunction,
+  leafSummary: (leaf: FilterPrimitive) => string,
+): string {
+  if (expr.type === 'Leaf') return leafSummary(expr.primitive)
+  const inner = (child: FilterExpr): string => {
+    const text = matcherSummary(child, t, leafSummary)
+    return 'children' in child && child.children.length > 1 ? `(${text})` : text
+  }
+  if (expr.type === 'Not') return t('advancedQuery.summary.not', { term: inner(expr.child) })
+  const word = t(expr.type === 'And' ? 'advancedQuery.summary.and' : 'advancedQuery.summary.or')
+  return expr.children.map(inner).join(` ${word} `)
+}
+
+function relatedSummary(
+  filter: Extract<FilterPrimitive, { matcher: FilterExpr }>,
+  t: TFunction,
+  leafSummary: (leaf: FilterPrimitive) => string,
+): string {
+  const matcher = matcherSummary(filter.matcher, t, leafSummary)
+  return filter.type === 'Related'
+    ? t('pageBrowser.filter.summaryOnPage', { matcher })
+    : t('pageBrowser.filter.summaryHasParentMatching', { matcher })
+}
+
 export function pageFilterSummary(
   filter: FilterPrimitive,
   t: TFunction,
@@ -281,6 +311,9 @@ export function pageFilterSummary(
    */
   refResolver?: (id: string) => string,
 ): string {
+  const leafSummary = (leaf: FilterPrimitive): string =>
+    pageFilterSummary(leaf, t, tagResolver, refResolver)
+  if ('matcher' in filter) return relatedSummary(filter, t, leafSummary)
   switch (filter.type) {
     case 'Tag': {
       return t('pageBrowser.filter.summaryTag', { tag: resolved(tagResolver, filter.tag) })
@@ -330,12 +363,6 @@ export function pageFilterSummary(
       return t('pageBrowser.filter.summaryLinkedFrom', {
         source: resolved(refResolver, filter.source),
       })
-    }
-    case 'HasParentMatching': {
-      // The matcher is a nested FilterExpr; the chip is a terse
-      // "has parent matching (…)" placeholder (the full sub-expr is built/edited
-      // via the nested mini-builder in the popover, not re-rendered in the chip).
-      return t('pageBrowser.filter.summaryHasParentMatching')
     }
     case 'Orphan': {
       return t('pageBrowser.filter.facetOrphan')

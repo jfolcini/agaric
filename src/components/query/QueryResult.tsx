@@ -35,7 +35,14 @@ import {
 } from '@/lib/query-result-columns'
 import { chipTagId, isLegacyQueryText, readQueryText } from '@/lib/query-text'
 import { OPERATOR_SYMBOLS, parseQueryExpression } from '@/lib/query-utils'
-import { type FilterNode, type FilterToken, tokenKey, tokenSource } from '@/lib/search-query'
+import {
+  type FilterNode,
+  type FilterToken,
+  type SearchQueryAST,
+  tokenKey,
+  tokenSource,
+} from '@/lib/search-query'
+import { chipPageId } from '@/lib/search-query/compile-filter'
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -44,18 +51,28 @@ const QueryBuilderModal = lazy(() =>
   import('@/components/dialogs/QueryBuilderModal').then((m) => ({ default: m.QueryBuilderModal })),
 )
 
-/** A tag chip's token (`#[ULID]`, a `#name` typed in the block) as the tag's name. */
-function TagChipPill({ id }: { id: string }): React.ReactElement {
+/** `source`, which names a tag or a page by the `id` of its chip, with its name instead. */
+function ChipPill({ source, id }: { source: string; id: string }): React.ReactElement {
   const name = useResolveStore((s) => {
     const title = s.resolveTitle(id)
     return title.startsWith('[[') ? id : title
   })
-  return <Badge tone="secondary">tag:#{name}</Badge>
+  return <Badge tone="secondary">{source.replace(id, () => name)}</Badge>
 }
 
 function QueryTokenPill({ token }: { token: FilterToken }): React.ReactElement {
-  const chip = token.kind === 'tag' ? chipTagId(token.value) : null
-  if (chip !== null) return <TagChipPill id={chip} />
+  if (token.kind === 'related') {
+    return (
+      <>
+        <span className="text-xs text-muted-foreground">{token.by}:</span>({queryPills(token.query)}
+        )
+      </>
+    )
+  }
+  const tag = token.kind === 'tag' ? chipTagId(token.value) : null
+  if (tag !== null) return <ChipPill source={`tag:#${tag}`} id={tag} />
+  const page = chipPageId(token)
+  if (page !== null) return <ChipPill source={tokenSource(token)} id={page} />
   return (
     <Badge tone={token.kind === 'invalid' ? 'destructive' : 'secondary'}>
       {tokenSource(token)}
@@ -64,14 +81,28 @@ function QueryTokenPill({ token }: { token: FilterToken }): React.ReactElement {
 }
 
 /** The index of a node's first filter, unique among its siblings. */
-const firstIndex = (node: FilterNode): number =>
-  node.kind === 'token' ? node.index : firstIndex(node.children[0] ?? { kind: 'token', index: -1 })
+function firstIndex(node: FilterNode): number {
+  if (node.kind === 'token') return node.index
+  return firstIndex((node.kind === 'not' ? node.child : node.children[0]) ?? NO_FILTER)
+}
 
-/** An OR tree's pills in order: `OR` between its branches, an OR inside an AND in parentheses. */
+const NO_FILTER: FilterNode = { kind: 'token', index: -1 }
+
+/** A tree's pills in order: `OR` between branches, `NOT` before what it negates, a group inside another in parentheses. */
 function treePills(filters: FilterToken[], node: FilterNode, nested = false): React.ReactNode[] {
   if (node.kind === 'token') {
     const token = filters[node.index]
     return token ? [<QueryTokenPill key={tokenKey(token)} token={token} />] : []
+  }
+  if (node.kind === 'not') {
+    const { child } = node
+    const pills = treePills(filters, child, true)
+    return [
+      <Fragment key={`not-${firstIndex(child)}`}>
+        <span className="text-xs text-muted-foreground">NOT</span>
+        {child.kind === 'and' ? <>({pills})</> : pills}
+      </Fragment>,
+    ]
   }
   const parts = node.children.flatMap((child, i) => {
     const pills = treePills(filters, child, node.kind === 'and')
@@ -87,14 +118,18 @@ function treePills(filters: FilterToken[], node: FilterNode, nested = false): Re
   return [<Fragment key={`group-${firstIndex(node)}`}>({parts})</Fragment>]
 }
 
+/** The pills of a query's filters. */
+const queryPills = ({ filters, expr }: SearchQueryAST): React.ReactNode[] =>
+  expr
+    ? treePills(filters, expr)
+    : filters.map((token) => <QueryTokenPill key={tokenKey(token)} token={token} />)
+
 /** A search-syntax query as the search box's chips: one per token, then the free text. */
 function QueryTextPills({ expression }: { expression: string }): React.ReactElement {
   const { ast } = readQueryText(expression)
   return (
     <span className="flex flex-1 flex-wrap items-center gap-1">
-      {ast.expr
-        ? treePills(ast.filters, ast.expr)
-        : ast.filters.map((token) => <QueryTokenPill key={tokenKey(token)} token={token} />)}
+      {queryPills(ast)}
       {ast.freeText !== '' && <Badge tone="secondary">{ast.freeText}</Badge>}
     </span>
   )

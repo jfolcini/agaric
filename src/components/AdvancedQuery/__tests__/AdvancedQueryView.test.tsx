@@ -1196,7 +1196,7 @@ describe('AdvancedQueryView', () => {
 
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
       await user.click(within(await screen.findByRole('dialog')).getByText('Has parent matching'))
-      const editor = await screen.findByTestId('has-parent-matching-editor')
+      const editor = await screen.findByTestId('matcher-editor')
 
       // Add a Tag leaf into the nested mini-builder (a SECOND Add-filter dialog).
       await user.click(within(editor).getByRole('button', { name: 'Add filter' }))
@@ -1211,13 +1211,13 @@ describe('AdvancedQueryView', () => {
       // Apply the has-parent leaf.
       await waitFor(() =>
         expect(
-          within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
+          within(screen.getByTestId('matcher-editor')).getByRole('button', {
             name: 'Add',
           }),
         ).toBeEnabled(),
       )
       await user.click(
-        within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
+        within(screen.getByTestId('matcher-editor')).getByRole('button', {
           name: 'Add',
         }),
       )
@@ -1247,8 +1247,9 @@ describe('AdvancedQueryView', () => {
           },
         })
       })
-      // The chip renders the terse placeholder summary.
-      expect(builder().getByText('has parent matching (…)')).toBeInTheDocument()
+      expect(builder().getByText(/^parent: /)).toHaveTextContent(
+        `parent: tag: ${seededTagId('project')}`,
+      )
     })
   })
 })

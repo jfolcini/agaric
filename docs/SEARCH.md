@@ -107,7 +107,7 @@ Where there is nothing to edit (*Edit as Markdown*, the journal's month grid), t
 ## Filter syntax
 
 The Search view accepts filters mixed freely with free text and the boolean operators.
-The query text is the whole state: each chip shows one filter from it, and copying the query copies every filter.
+The query text is the whole state: each chip shows one filter from it, with `NOT` before one that a `NOT` turns around, and copying the query copies every filter.
 
 A query block takes the same syntax (`{{query tag:#work state:TODO}}`, [Tags & links](features/tags-and-links.md#inline-query-blocks)) and returns the blocks the search box returns for it; a relative date (`due:this-week`) is read on the day the query runs.
 The case, whole-word and regex toggles belong to the search box alone.
@@ -131,15 +131,22 @@ The case, whole-word and regex toggles belong to the search box alone.
 | `due:RANGE` | The block's due date matches `RANGE` ([Date predicates](#date-predicates)). | |
 | `scheduled:RANGE` | The block's scheduled date matches `RANGE`. | A repeating task matches on its stored date, not on its future occurrences. |
 | `edited:RANGE` | The block itself last changed in `RANGE` ([Last edited](#last-edited)). | |
+| `created:RANGE` | The block was created in `RANGE`: a date, a comparison or two dates, as in [Date predicates](#date-predicates). | Counts days in UTC. A block keeps its creation date when it is edited or moved. |
 | `prop:KEY=VALUE` | The block has property `KEY` with that value ([Property filter typing](#property-filter-typing)). | Repeats AND-combine. `prop:KEY=` matches any block with the key. |
-| `not-prop:KEY=VALUE` | The block does not have that property value. | |
+| `prop:KEY>=VALUE` | The value compares so: `<`, `<=`, `>`, `>=`, `~=` (contains) or `^=` (starts with). | `prop:KEY=FROM..TO` is a range, both ends included. |
+| `not-prop:KEY=VALUE` | The block does not have that property value. | Takes every comparison `prop:` takes. |
+| `block-type:VALUE` | The block is a `page`, a `tag` or `content` (any other block). | Repeats OR-combine. |
+| `not-block-type:VALUE` | The block is not one. | |
+| `links-to:[[Page]]` | The block's text links to the page. | A query block does not link to the page it looks for. |
+| `linked-from:[[Page]]` | A block on that page links to this one. | |
 | `"phrase"` | The exact phrase. | A phrase under three characters is a [short term](#short-terms). |
-| `AND` / `OR` / `NOT` | Boolean operators ([Boolean operators](#boolean-operators)). | `OR` and parentheses also combine filters ([OR between filters](#or-between-filters)). |
+| `AND` / `OR` / `NOT` | Boolean operators ([Boolean operators](#boolean-operators)). | `OR`, `NOT` and parentheses also combine filters ([OR and NOT between filters](#or-and-not-between-filters)). |
 
-### OR between filters
+### OR and NOT between filters
 
 `OR` joins filters too: `tag:#work OR tag:#home`.
-This applies only to a query that holds the word `OR` (in any case); without one, a query reads as above and a `(` or `)` in it is plain text.
+`NOT` before a filter or a group keeps what it does not find: `NOT due:overdue`, `NOT (state:DONE OR tag:#later)`.
+This applies only to a query that holds the word `OR` or has a `NOT` before a filter or a group of filters (in any case); without one, a query reads as above and a `(` or `)` in it is plain text.
 
 - **AND binds tighter than `OR`**: `state:TODO tag:#work OR tag:#home` is *(TODO and work) or home*.
 - **Parentheses group**: `state:TODO (tag:#work OR tag:#home)` is *TODO and (work or home)*.
@@ -150,10 +157,24 @@ This applies only to a query that holds the word `OR` (in any case); without one
   An `OR` joins two words or two filters, never one of each: `meeting (tag:#work OR tag:#home)` searches *meeting* under either tag, while `meeting tag:#work OR tag:#home` turns *meeting* invalid.
 - **Words in parentheses** are the full-text expression when the parentheses hold every word of the query: `(cats OR dogs) tag:#work`.
   Without them, `cats OR dogs tag:#work` turns `cats` and `dogs` invalid.
-- **No negation of a filter or group**: a `not-` prefix negates one token, and `NOT` before a filter or a group turns invalid. `-` is a plain character.
+- **`NOT` takes the next filter or group**: `NOT state:TODO tag:#work` is *(not TODO) and work*, and repeats of a token beside it are not joined to it.
+  A `not-` prefix does the same for its one token. `-` is a plain character.
 - An unbalanced parenthesis, empty parentheses, and an `OR` with nothing on one side turn invalid.
 
 A query block reads the same grammar; the query builder's *Advanced* tab writes it for a group set to *Any*.
+
+### Filters on another block
+
+A query block also takes filters that hold a query of their own, which another block has to pass:
+
+| Token | Meaning |
+|---|---|
+| `on-page:(…)` | The page the block is on passes the query: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client`. A page is on itself. |
+| `parent:(…)` | The block right above it passes the query. |
+
+Between the parentheses goes any filter, with `OR`, `NOT` and further such filters, but no free text.
+`NOT on-page:(tag:#client)` keeps the blocks on every other page.
+The search box takes none of these, since they would run on each key you type: the chip turns invalid and says so.
 
 ### Values with spaces
 
@@ -162,6 +183,8 @@ A value that contains spaces is wrapped in `"..."`:
 - `prop:status="in progress"`
 - `path:"Meeting Notes/*"` / `not-path:"Meeting Notes/*"`
 - `tag:#"my tag"` / `under:#"my tag"` / `not-tag:#"my tag"`, for a tag named with spaces.
+
+A page in `[[…]]` keeps its spaces as it is: `links-to:[[Ursula K. Le Guin]]`.
 
 Chips, copy-paste and the Add filter forms keep the quotes as needed.
 A value with an unclosed `"` is free text until you close it, and an unquoted value ends at the first space (`path:Meeting Notes/*` is the chip `path:Meeting` plus the text `Notes/*`).
@@ -191,6 +214,7 @@ On a phone the search sheet has no suggestions.
   Keywords are read on the day the search runs.
 - **A date**: `due:2026-05-17`.
 - **A comparison**: `<`, `<=`, `=`, `>=` or `>` before a date, as in `due:>=2026-01-01`.
+- **Two dates**: `due:2026-01-01..2026-01-31`, both days included.
 
 In an **Add filter** form the date opens the app's [date editor](features/journal-and-agenda.md#inline-date-editing), which also reads words such as `tom`, `3d` or `eow` and puts the day they name into the token; the search box itself takes dates as `YYYY-MM-DD` only.
 
@@ -201,7 +225,7 @@ In an **Add filter** form the date opens the app's [date editor](features/journa
 - **A window counted back from now**: `today` (the last 24 hours), `this-week` (the last 7 days), `this-month` (the last 30 days) or `older` (more than 30 days ago), the same windows as *Edited today* to *Edited long ago* in the Pages and Query views.
   They are not calendar periods: `due:this-week` is the calendar week, `edited:this-week` the last seven days.
 - **A number of days**: `7d`, `90d`.
-- **A date**, a day in your device's time zone: `edited:2026-12-01`, or a comparison as in `edited:>=2026-12-01`.
+- **A date**, a day in your device's time zone: `edited:2026-12-01`, a comparison as in `edited:>=2026-12-01`, or two days as in `edited:2026-12-01..2026-12-07`.
 
 It reads the block's own last change; the Pages view's filter reads the last change anywhere on the page.
 An edit made on another device counts at the time it was made there.
@@ -209,11 +233,14 @@ Old history is removed after 90 days, so a block with none left counts by the da
 
 ### Property filter typing
 
-`prop:estimate=3` matches the number 3, `prop:review=2026-05-17` that date, and anything else as text (`prop:status=draft`); an item of a list property counts too.
+`prop:estimate=3` matches the number 3, `prop:review=2026-05-17` that date, a page `prop:author=[[Ursula K. Le Guin]]`, and anything else as text (`prop:status=draft`); an item of a list property counts too.
+Quotes make it text: `prop:edition="3"`.
 The case of the letters a to z does not matter in a text, but it does in the options of a select property.
+`prop:done=true` and `prop:done=false` match a checkbox, ticked and unticked, as well as those words as text.
 On a key declared Date & time, the value is a moment in the device's time zone (`prop:start=2026-11-14T09:30`), and a day alone is that whole day.
-`prop:` takes `=` only; for before and after, use the query builder or a query block's older text (`{{query property:start>2026-11-14T09:30}}`).
-Page-reference and checkbox properties cannot be matched with `prop:`; use the query builder.
+`<`, `<=`, `>` and `>=` need a number or a date after them, and `~=` and `^=` text; capital letters do not count for those two.
+A range takes two numbers (`prop:rating=3..5`) or two dates (`prop:finished=2026-01-01..2026-06-30`), and one value of a list property has to be in it.
+A page name the space does not have matches nothing in the search box, and is an error in a query block.
 Task state, priority and dates have their own tokens (`state:`, `priority:`, `due:`, `scheduled:`).
 Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ.
 
@@ -243,6 +270,8 @@ Globs ignore case for `A-Z` only: `path:cafe` matches *Cafe*, but `path:café` d
 | `scheduled:none state:TODO` | Open tasks with no schedule yet. |
 | `prop:status=blocked not-prop:area=archive` | Blocked items outside the archive area. |
 | `prop:assignee=` | Blocks with an `assignee` property. |
+| `prop:rating>=4 prop:finished=2026-01-01..2026-06-30` | What you rated 4 or more and finished in the first half of 2026. |
+| `tag:#book NOT (prop:rating<3 OR prop:status=dropped)` | Books that are neither rated under 3 nor dropped. |
 | `tag:#meeting edited:7d` | Meeting blocks changed in the last seven days. |
 | `state:TODO edited:older` | Open tasks untouched for more than 30 days. |
 

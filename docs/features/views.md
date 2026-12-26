@@ -32,7 +32,7 @@ Reachable from the sidebar, a phone's bottom bar or `Ctrl+Shift+F`; `Ctrl+F` is 
 [../SEARCH.md](../SEARCH.md) is the full reference.
 
 - Full-text search over every block in the active space as you type (Enter searches at once), matching the text as the editor shows it; one- and two-letter terms work too ([Short terms](../SEARCH.md#short-terms)).
-- Filters typed into the box (`tag:#urgent`, `state:TODO`, `due:this-week`, `path:Projects/*`, …) or added with **Add filter**, shown as chips; `AND`, `OR`, `NOT` and parentheses combine them ([OR between filters](../SEARCH.md#or-between-filters)).
+- Filters typed into the box (`tag:#urgent`, `state:TODO`, `due:this-week`, `path:Projects/*`, …) or added with **Add filter**, shown as chips; `AND`, `OR`, `NOT` and parentheses combine them ([OR and NOT between filters](../SEARCH.md#or-and-not-between-filters)).
 - Case-sensitive, whole-word and regex toggles beside the box; the `?` button opens the in-app help.
 - On a phone the toggles and **Add filter** are in a sheet behind the **Filters** button, which shows how many are on; the chips stay on one line under the box.
 - With the box empty, a line under it shows how to filter, your recent pages show, and `↑` / `↓` recall this space's recent searches.
@@ -105,6 +105,7 @@ A dedicated builder for queries too complex for the search box.
 - **Nested boolean tree**: arbitrary AND / OR / NOT groups over filter leaves, composed visually.
   Template pages and their blocks are left out, and so are the journal template's tasks; the *Templates* view lists template pages.
   *Linked from* a page matches what any block on that page links to, its title included; *Links to* a page matches the blocks that link to the page itself.
+  *On a page that…* and *Has parent matching* hold a filter of their own: open tasks on the pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)).
 - **Controls bar**: full-text term, sort (created, last edited, position, priority, page title, text, state, due date, scheduled, or any property, in the order of its type, with what has no value last), group-by (tag, page, state, block type, priority, a property picked from the space's list, or a date bucket — due / scheduled / created / last edited, by day, week, or month), summaries (count, sum, average, minimum, maximum).
 - **Results pane**: flat with a global summary bar, or grouped with per-group headers, counts, and summary chips.
   A result is a row of the shared list, marked as a page, a journal page, a tag or a block, a task by its [checkbox](editor.md#markdown-surface), which ticks it there.

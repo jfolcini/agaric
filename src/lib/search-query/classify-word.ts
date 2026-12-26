@@ -7,19 +7,50 @@
 import { t } from '@/lib/i18n'
 import { looksLikeUnknownPrefix, recognise } from '@/lib/search-query/registry'
 import type { RawToken } from '@/lib/search-query/tokenize'
-import type { FilterToken } from '@/lib/search-query/types'
+import {
+  type FilterToken,
+  RELATION_WORDS,
+  type RelationWord,
+  type SearchQueryAST,
+} from '@/lib/search-query/types'
 
 /** Whether `tok` is the word `OR`, in any case. A quoted token's text keeps its quotes. */
 export function isOrWord(tok: RawToken): boolean {
   return tok.text.toUpperCase() === 'OR'
 }
 
+/** `on-page:(…)`: the query between its parentheses, read as a query of its own. */
+function relatedToken(
+  { text, span, nestedEnd }: Extract<RawToken, { kind: 'word' }>,
+  by: RelationWord,
+  parse: ParseQuery,
+): FilterToken {
+  const invalid = (error: string): FilterToken => ({ kind: 'invalid', source: text, error, span })
+  if (nestedEnd !== text.length) return invalid(t('searchQuery.relatedNeedsQuery', { word: by }))
+  const at = span[0] + by.length + 2
+  const raw = text.slice(by.length + 2, -1)
+  const query = parse(raw)
+  if (query.freeText !== '') {
+    return invalid(t('searchQuery.wordsInRelated', { words: query.freeText, word: by }))
+  }
+  if (query.filters.length === 0) return invalid(t('searchQuery.relatedNeedsQuery', { word: by }))
+  return { kind: 'related', by, raw, query, at, span }
+}
+
+/** Reads the query inside `on-page:(…)`; handed in, for `parse` is built on this module. */
+export type ParseQuery = (input: string) => SearchQueryAST
+
 /** The filter a word is, or `null` for a word of free text. */
-export function classifyWord(tok: Extract<RawToken, { kind: 'word' }>): FilterToken | null {
+export function classifyWord(
+  tok: Extract<RawToken, { kind: 'word' }>,
+  parse: ParseQuery,
+): FilterToken | null {
   // A word whose `"` never closed is free text, never a chip: serialise
   // moves free text after the chips, where a boundary `"` would close
   // the chip's quote and swallow everything in between.
   if (tok.unclosedQuote) return null
+  const by = RELATION_WORDS.find((word) => tok.text.startsWith(`${word}:`))
+  if (by) return relatedToken(tok, by, parse)
   const matched = recognise(tok.text, tok.span)
   if (matched) return matched
   // Bare `#tag` alias: the `tag:` recogniser, so `#"my tag"` peels its

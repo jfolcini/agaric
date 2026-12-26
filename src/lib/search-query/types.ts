@@ -25,7 +25,7 @@ import type { LastEditedSpec } from '@/lib/bindings'
 /**
  * Date-filter value carried by `due:` / `scheduled:` tokens.
  *
- * Two shapes:
+ * Three shapes:
  *
  * - `{ kind: 'named', name: 'today' | 'overdue' | 'this-week' | ... }`
  *   — bucket keyword resolved against today's date in Rust at query
@@ -33,10 +33,12 @@ import type { LastEditedSpec } from '@/lib/bindings'
  *   `overdue`, `this-week`, `this-month`, `next-week`, `older`, `none`.
  * - `{ kind: 'op', op: '<' | '<=' | '=' | '>=' | '>', date: string }`
  *   — explicit comparison form, `date` is `YYYY-MM-DD`.
+ * - `{ kind: 'range', from, to }` — `from..to`, both days included.
  */
 export type DateFilterValue =
   | { kind: 'named'; name: NamedDateRange }
   | { kind: 'op'; op: DateOp; date: string }
+  | { kind: 'range'; from: string; to: string }
 
 export type NamedDateRange =
   | 'today'
@@ -50,6 +52,21 @@ export type NamedDateRange =
 
 export type DateOp = '<' | '<=' | '=' | '>=' | '>'
 
+/** What `prop:` compares with, `=` aside: an order, `~=` (contains) and `^=` (starts with). */
+export type PropOp = Exclude<DateOp, '='> | '~=' | '^='
+
+/** The comparison in a `prop:` value, which ends the key: the first one. */
+export const PROP_OPERATOR = />=|<=|~=|\^=|[=<>]/
+
+/** The types `block-type:` takes, `blocks.block_type`'s own words. */
+export const BLOCK_TYPES: readonly string[] = ['content', 'page', 'tag', 'todo']
+
+/** `created:`'s days, `after` included and `before` not. */
+export interface CreatedValue {
+  after: string | null
+  before: string | null
+}
+
 /**
  * Property-filter projection shape on the IPC side. Mirrors
  * the Rust `SearchPropertyFilter` struct exactly (camelCase keys after
@@ -60,6 +77,11 @@ export interface SearchPropertyFilter {
   key: string
   value: string
 }
+
+/** The filters that hold a query for another block, by their word. */
+export const RELATION_WORDS = ['on-page', 'parent'] as const
+
+export type RelationWord = (typeof RELATION_WORDS)[number]
 
 /** A single recognised filter token in the parsed query. */
 export type FilterToken =
@@ -82,18 +104,43 @@ export type FilterToken =
   | { kind: 'scheduled'; value: DateFilterValue; raw: string; span: [number, number] }
   // `edited:` — the window the engine runs, worked out from `raw` in the device's time zone
   | { kind: 'edited'; value: LastEditedSpec; raw: string; span: [number, number] }
-  // `prop:key=value` / `not-prop:key=value`
-  | { kind: 'prop'; key: string; value: string; span: [number, number] }
-  | { kind: 'notProp'; key: string; value: string; span: [number, number] }
+  // `prop:key=value` / `not-prop:key=value`. No `op` is `=`; `quoted` marks text
+  // that bare would read as a number, a date, a range or a page.
+  | {
+      kind: 'prop' | 'notProp'
+      key: string
+      op?: PropOp
+      value: string
+      quoted?: true
+      span: [number, number]
+    }
+  // `created:`
+  | { kind: 'created'; value: CreatedValue; raw: string; span: [number, number] }
+  // `block-type:` / `not-block-type:`
+  | { kind: 'blockType' | 'notBlockType'; value: string; span: [number, number] }
+  // `links-to:[[page]]` / `linked-from:[[page]]` — a page's title or its chip's id
+  | { kind: 'linksTo' | 'linkedFrom'; value: string; span: [number, number] }
+  // `on-page:(…)`, `parent:(…)` — another block passes the query between the parentheses,
+  // `raw` as written; `at` is where `raw` starts
+  | {
+      kind: 'related'
+      by: RelationWord
+      raw: string
+      query: SearchQueryAST
+      at: number
+      span: [number, number]
+    }
   | { kind: 'invalid'; source: string; error: string; span: [number, number] }
 
 /**
- * How the filters of a query holding `OR` combine: an AND or OR node over
- * children, a leaf the filter at `index` in `SearchQueryAST.filters`. The
- * implicit AND binds tighter than OR, as in FTS5.
+ * How the filters of a query holding `OR` or `NOT` combine: an AND or OR node
+ * over children, a NOT over one, a leaf the filter at `index` in
+ * `SearchQueryAST.filters`. NOT binds tightest and the implicit AND tighter
+ * than OR, as in FTS5.
  */
 export type FilterNode =
   | { kind: 'token'; index: number }
+  | { kind: 'not'; child: FilterNode }
   | { kind: 'and' | 'or'; children: FilterNode[] }
 
 /** Parsed result of a full query string. */
@@ -103,7 +150,7 @@ export interface SearchQueryAST {
   /** Everything that wasn't a structured filter — passed verbatim to FTS5. */
   freeText: string
   /**
-   * Present only when an `OR` joins filters: their tree, over every entry of
+   * Present only when an `OR` joins filters or a `NOT` negates one: their tree, over every entry of
    * `filters`. Absent, the filters AND together.
    */
   expr?: FilterNode
@@ -119,13 +166,14 @@ export interface SearchQueryAST {
  */
 export function tokenKey(t: FilterToken): string {
   if (t.kind === 'invalid') return `invalid:${t.source}:${t.span[0]}`
-  if (t.kind === 'due' || t.kind === 'scheduled' || t.kind === 'edited') {
+  if (t.kind === 'due' || t.kind === 'scheduled' || t.kind === 'edited' || t.kind === 'created') {
     // Date values: use raw text so two distinct named buckets / ops
     // get distinct keys.
     return `${t.kind}:${t.raw}:${t.span[0]}`
   }
   if (t.kind === 'prop' || t.kind === 'notProp') {
-    return `${t.kind}:${t.key}=${t.value}:${t.span[0]}`
+    return `${t.kind}:${t.key}${t.op ?? '='}${t.value}:${t.span[0]}`
   }
+  if (t.kind === 'related') return `${t.by}:${t.raw}:${t.span[0]}`
   return `${t.kind}:${t.value}:${t.span[0]}`
 }

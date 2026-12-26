@@ -18,7 +18,7 @@ use super::model::{
 };
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
-    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue,
+    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue, Relation,
 };
 
 const STATES: [&str; 4] = ["TODO", "DOING", "DONE", "CANCELLED"];
@@ -44,11 +44,13 @@ const TAG_NAMES: [&str; 10] = [
     "École/x",
     "école/y",
 ];
-const TITLES: [&str; 7] = [
+/// `Café` and `cafe` sort the same.
+const TITLES: [&str; 8] = [
     "Projects/Alpha",
     "projects/beta",
     "2026-03-01",
     "Café",
+    "cafe",
     "CAFÉ noir",
     "Old projects",
     "a_b%",
@@ -393,12 +395,9 @@ fn operands(value: Value) -> Vec<PropertyValue> {
         Value::Num(value) => vec![PropertyValue::Num { value }],
         Value::Date(value) => vec![PropertyValue::Date { value }],
         Value::Ref(slot) => vec![PropertyValue::Ref { value: id(slot) }],
-        Value::Bool(value) => vec![
-            PropertyValue::Bool { value },
-            PropertyValue::Text {
-                value: value.to_string(),
-            },
-        ],
+        Value::Bool(value) => vec![PropertyValue::Text {
+            value: value.to_string(),
+        }],
         Value::List(items) => items
             .into_iter()
             .flat_map(|item| match item {
@@ -450,18 +449,14 @@ fn operand(key: &'static str) -> BoxedStrategy<PropertyValue> {
     }
 }
 
-/// From the lower of two values to the higher, or as they come when they are
-/// of two kinds.
-fn between(a: PropertyValue, b: PropertyValue) -> PropertyPredicate {
-    let higher_first = match (&a, &b) {
-        (PropertyValue::Num { value: a }, PropertyValue::Num { value: b }) => a > b,
-        (PropertyValue::Text { value: a }, PropertyValue::Text { value: b })
-        | (PropertyValue::Ref { value: a }, PropertyValue::Ref { value: b })
-        | (PropertyValue::Date { value: a }, PropertyValue::Date { value: b }) => a > b,
-        _ => false,
-    };
-    let (from, to) = if higher_first { (b, a) } else { (a, b) };
-    PropertyPredicate::Between { from, to }
+/// A range on a datetime key is from one day or moment to another.
+fn range_end(key: &'static str) -> BoxedStrategy<PropertyValue> {
+    match key {
+        "starts" | "slots" => prop_oneof![date(), string(&MOMENT_OPERANDS)]
+            .prop_map(|value| PropertyValue::Text { value })
+            .boxed(),
+        _ => operand(key),
+    }
 }
 
 fn property_filter() -> impl Strategy<Value = FilterPrimitive> {
@@ -485,7 +480,8 @@ fn property_filter() -> impl Strategy<Value = FilterPrimitive> {
             1 => Just(PropertyPredicate::Exists),
             1 => Just(PropertyPredicate::NotExists),
             8 => (select(compare.to_vec()), operand(key)).prop_map(|(op, value)| op(value)),
-            2 => (operand(key), operand(key)).prop_map(|(a, b)| between(a, b)),
+            2 => (range_end(key), range_end(key))
+                .prop_map(|(from, to)| PropertyPredicate::Between { from, to }),
         ]
         .prop_map(move |predicate| FilterPrimitive::HasProperty {
             key: key.to_owned(),
@@ -533,6 +529,10 @@ fn primitive() -> impl Strategy<Value = FilterPrimitive> {
     ]
 }
 
+fn relation() -> impl Strategy<Value = Relation> {
+    Just(Relation::Page)
+}
+
 /// A tree of up to four levels over every primitive.
 pub(super) fn filter() -> impl Strategy<Value = FilterExpr> {
     primitive()
@@ -547,6 +547,9 @@ pub(super) fn filter() -> impl Strategy<Value = FilterExpr> {
                     FilterExpr::leaf(FilterPrimitive::HasParentMatching {
                         matcher: Box::new(matcher),
                     })
+                }),
+                1 => (relation(), inner.clone()).prop_map(|(by, matcher)| {
+                    FilterExpr::leaf(FilterPrimitive::Related { by, matcher: Box::new(matcher) })
                 }),
             ]
         })

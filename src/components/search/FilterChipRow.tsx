@@ -4,7 +4,8 @@
  * Renders one chip per `FilterToken` in the parsed AST. The chip
  * label mirrors the canonical token source (`tag:#name`, `path:…`,
  * `not-path:…`); invalid tokens get a red-styled chip with the
- * tooltip carrying the typed error.
+ * tooltip carrying the typed error. A filter that a `NOT` turns around has
+ * the word before it, or its chip would say the opposite.
  *
  * Clicking the `×` removes that token from the query string via the
  * supplied `onRemove(index)` callback. The parent owns the query
@@ -17,12 +18,14 @@ import { useTranslation } from 'react-i18next'
 
 import { FilterBar } from '@/components/filters/FilterBar'
 import { FilterPill } from '@/components/ui/filter-pill'
-import type { FilterToken } from '@/lib/search-query'
+import type { FilterNode, FilterToken } from '@/lib/search-query'
 import { tokenKey, tokenSource } from '@/lib/search-query'
 import { cn } from '@/lib/utils'
 
 export interface FilterChipRowProps {
   filters: FilterToken[]
+  /** The tree over `filters`, for a query with an `OR` or a `NOT` between them. */
+  expr?: FilterNode | undefined
   onRemove: (index: number) => void
   onClearAll: () => void
   addFilter?: React.ReactNode
@@ -30,8 +33,20 @@ export interface FilterChipRowProps {
   line?: boolean
 }
 
-function labelFor(t: FilterToken): string {
-  return tokenSource(t)
+/** The indices of the filters under an odd number of `NOT`s. */
+function negatedIndices(node: FilterNode, negated = false): number[] {
+  switch (node.kind) {
+    case 'token': {
+      return negated ? [node.index] : []
+    }
+    case 'not': {
+      return negatedIndices(node.child, !negated)
+    }
+    case 'and':
+    case 'or': {
+      return node.children.flatMap((child) => negatedIndices(child, negated))
+    }
+  }
 }
 
 /**
@@ -48,6 +63,7 @@ const INVALID_ALERT_SETTLE_MS = 300
 
 export function FilterChipRow({
   filters,
+  expr,
   onRemove,
   onClearAll,
   addFilter,
@@ -55,6 +71,7 @@ export function FilterChipRow({
 }: FilterChipRowProps): React.ReactElement | null {
   const { t } = useTranslation()
   const hasFilters = filters.length > 0
+  const negated = new Set(expr ? negatedIndices(expr) : [])
   // Invalid tokens surfaced in a single shared row-level `role="alert"` region
   // (see below). One inline alert per pill would fragment the flex-wrap chip
   // bar into competing live regions and add visual noise; a single summarizing
@@ -68,7 +85,7 @@ export function FilterChipRow({
   const errorMessage = invalidTokens
     .map((token) =>
       t('search.invalidFilterError', {
-        label: labelFor(token),
+        label: tokenSource(token),
         error: token.kind === 'invalid' ? token.error : '',
       }),
     )
@@ -103,7 +120,7 @@ export function FilterChipRow({
         hasChips={hasFilters}
         line={line}
         chips={filters.map((token, index) => {
-          const label = labelFor(token)
+          const label = negated.has(index) ? `NOT ${tokenSource(token)}` : tokenSource(token)
           const isInvalid = token.kind === 'invalid'
           const error = token.kind === 'invalid' ? token.error : undefined
           // Invalid chip styling: red border + aria-invalid + tooltip
