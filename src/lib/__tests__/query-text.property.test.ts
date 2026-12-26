@@ -166,7 +166,7 @@ describe('a filter saved in a query block', () => {
         expect(answer(readText(expression, page)), expression).toEqual(expected)
         const words = inWords(expression, page)
         if (words.includes('this-page')) forms.thisPage += 1
-        if (/prop:\S*today/.test(words)) forms.today += 1
+        if (/prop:\w+[<>=]+(?:\S*\.\.)?today/.test(words)) forms.today += 1
         if (/(?:due|scheduled):today/.test(words)) forms.dueToday += 1
         expect(answer(readText(words, page)), words).toEqual(expected)
       }),
