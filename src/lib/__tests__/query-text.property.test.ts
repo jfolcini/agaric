@@ -69,6 +69,11 @@ const awkward: fc.Arbitrary<FilterPrimitive> = fc
     predicate: { type, value: operand },
   }))
 
+const onTheDay = oneOf<FilterPrimitive>([
+  { type: 'DueDate', predicate: { type: 'On', date: DAY } },
+  { type: 'Scheduled', predicate: { type: 'On', date: DAY } },
+])
+
 const relation = fc.constantFrom<Relation>(
   { type: 'Page' },
   { type: 'LinksTo' },
@@ -82,7 +87,7 @@ const { filter } = fc.letrec<{ filter: FilterExpr }>((tie) => ({
   filter: fc.oneof(
     { depthSize: 'small', withCrossShrink: true },
     fc
-      .oneof({ weight: 4, arbitrary: oneOf(DRAWN) }, awkward)
+      .oneof({ weight: 6, arbitrary: oneOf(DRAWN) }, { weight: 2, arbitrary: awkward }, onTheDay)
       .map((primitive): FilterExpr => ({ type: 'Leaf', primitive })),
     fc.record({
       type: oneOf(['And', 'Or'] as const),
@@ -108,6 +113,8 @@ beforeAll(() => {
       page_id: null,
       space_id: CONFORMANCE_SPACE_ID,
       deleted_at: null,
+      due_date: word === 'today' ? DAY : null,
+      scheduled_date: word === 'this-page' ? DAY : null,
     })
     properties.set(id, new Map([['words', { key: 'words', value_text: word }]]))
   }
@@ -141,7 +148,7 @@ function inWords(text: string, page: string): string {
 
 describe('a filter saved in a query block', () => {
   it('answers the same when the block is read back', async () => {
-    const forms = { text: 0, coded: 0, thisPage: 0, today: 0 }
+    const forms = { text: 0, coded: 0, thisPage: 0, today: 0, dueToday: 0 }
     await fc.assert(
       fc.property(filter, (saved) => {
         const block = viewQueryBlock({ filter: saved })
@@ -159,7 +166,8 @@ describe('a filter saved in a query block', () => {
         expect(answer(readText(expression, page)), expression).toEqual(expected)
         const words = inWords(expression, page)
         if (words.includes('this-page')) forms.thisPage += 1
-        if (/[:=>.]today/.test(words)) forms.today += 1
+        if (/prop:\S*today/.test(words)) forms.today += 1
+        if (/(?:due|scheduled):today/.test(words)) forms.dueToday += 1
         expect(answer(readText(words, page)), words).toEqual(expected)
       }),
       { numRuns: 3000 },

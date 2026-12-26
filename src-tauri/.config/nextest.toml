@@ -114,6 +114,9 @@ setup = "iroh-no-proxy-windows"
 #     window, and observed TMT at 60.010s in a full-workspace run BEFORE the
 #     case count was raised. It is `#[ignore]`d, so this only bites in the
 #     weekly `--run-ignored=only` sweep — which is the one place it runs.
+#   * `write_the_conformance_fixture` (#7855) — it redraws vaults until one tells
+#     every kind of filter apart. `#[ignore]`d too, so it runs in that sweep, where
+#     more than half its 60s window is gone on a quiet box.
 #   * `conformance_fixtures_match_backend` (#5071) — one test that replays every
 #     conformance fixture through the backend. Its TRY 1 was terminated at the
 #     default 60s window while other builds shared the box, and passed on TRY 2.
@@ -135,7 +138,7 @@ setup = "iroh-no-proxy-windows"
 #     it writes blocks by the thousand to reach `MAX_BATCH_BLOCK_IDS` ops
 #     before its refusal.
 [[profile.default.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/conformance_fixtures_match_backend/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_round_trip::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
+filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/conformance_fixtures_match_backend/) | test(/write_the_conformance_fixture/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_round_trip::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
 # The weekly deep-checks lane (#4282). `scheduled-deep-checks.yml`'s `bench-perf-gates`

@@ -64,7 +64,10 @@ function searchMatches(query: string, filter: Row): Row[] {
   const needle = query.trim()
   if (needle === '') return []
   return liveBlocks().filter(
-    (b) => (spaceIds === null || spaceIds.includes(ownerSpaceOf(b) ?? '')) && holdsText(b, needle),
+    (b) =>
+      (spaceIds === null || spaceIds.includes(ownerSpaceOf(b) ?? '')) &&
+      !isSavedViewPage(b) &&
+      holdsText(b, needle),
   )
 }
 
@@ -109,7 +112,7 @@ function propertyEquals(b: Row, pf: Row): boolean {
     typeof text === 'string'
       ? { type: 'Text', value: text }
       : typeof date === 'string'
-        ? (datetimeDay(date) ?? { type: 'Date', value: date })
+        ? datetimeDay(date)
         : null
   if (prop && value) {
     return propertyEqMatches(prop, value, sameValueOf(b, pf['key'] as string, value))

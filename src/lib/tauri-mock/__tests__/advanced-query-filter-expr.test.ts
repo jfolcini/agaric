@@ -125,6 +125,12 @@ describe('metaRowMatchesFilter — answers a generated filter showed wrong (#785
     expect(metaRowMatchesFilter(row, between(from, '2026-03-01T23:00:00Z'))).toBe(true)
   })
 
+  it('a block with no stamp was last edited before any day asked for', () => {
+    const spec = (type: string) => ({ type: 'LastEdited', spec: { type, days: 7 } })
+    expect(metaRowMatchesFilter(editedAt(null), spec('OlderThan'))).toBe(true)
+    expect(metaRowMatchesFilter(editedAt(null), spec('Rolling'))).toBe(false)
+  })
+
   it('a page name with nothing in it leaves nothing out, a block on no page included', () => {
     const onNoPage = { ...rowWithPriority(id('1'), null), blockType: 'content', pageId: null }
     const named = (pattern: string) => ({ type: 'PathGlob', pattern, exclude: false })
@@ -385,6 +391,11 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     expect(runIds(leaf({ type: 'HasParentMatching', matcher: leaf(template) }))).toContain(PARENT)
   })
 
+  it('a page whose template property says false is no template', () => {
+    properties.set(PAGE, new Map([['template', { value_text: 'false' }]]))
+    expect(runIds(leaf({ type: 'ChildOf', parent: PAGE }))).toContain(PARENT)
+  })
+
   it('a journal template hides its tasks and keeps its notes', () => {
     properties.set(PAGE, new Map([['journal-template', { value_text: 'true' }]]))
     const onPage = leaf({ type: 'ChildOf', parent: PAGE })
@@ -399,17 +410,38 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     properties.set(PAGE, new Map([['template', { value_text: 'true' }]]))
     const none = { type: 'HasProperty', key: 'template', predicate: { type: 'NotExists' } }
     expect(runIds(leaf(none))).toEqual([])
+    const some = { type: 'HasProperty', key: 'template', predicate: { type: 'Exists' } }
+    expect(runIds({ type: 'Not', child: leaf(some) })).toEqual([])
+    expect(runIds({ type: 'Not', child: leaf(none) })).toEqual([PAGE])
   })
 
-  it('a page saved as a view is in neither query command', () => {
+  it('a page saved as a view is in no query or search command', () => {
     properties.set(PAGE, new Map([['saved_view', { value_text: '{}' }]]))
     const everything = { type: 'And', children: [] }
     expect(runIds(everything)).not.toContain(PAGE)
+    const idsFrom = (command: string, args: object) =>
+      (dispatch(command, args) as { items: Array<{ id: string }> }).items.map((b) => b.id)
+    const queried = idsFrom('filtered_blocks_query', {
+      scope: { kind: 'active', space_id: SPACE_A },
+    })
+    expect(queried).toContain(PARENT)
+    expect(queried).not.toContain(PAGE)
+    const search = {
+      query: blocks.get(PAGE)?.['content'],
+      filter: { scope: { kind: 'all_spaces' } },
+    }
+    expect(idsFrom('search_blocks', search)).toEqual([])
+    properties.delete(PAGE)
+    expect(idsFrom('search_blocks', search)).toEqual([PAGE])
+  })
+
+  it('filtered_blocks_query finds a text in another case', () => {
+    properties.set(PARENT, new Map([['series', { key: 'series', value_text: 'Dune' }]]))
     const { items } = dispatch('filtered_blocks_query', {
+      propertyFilters: [{ key: 'series', operator: 'eq', valueText: 'DUNE' }],
       scope: { kind: 'active', space_id: SPACE_A },
     }) as { items: Array<Record<string, unknown>> }
-    expect(items.map((b) => b['id'])).toContain(PARENT)
-    expect(items.map((b) => b['id'])).not.toContain(PAGE)
+    expect(items.map((b) => b['id'])).toEqual([PARENT])
   })
 
   it('a tag in the Trash is no longer one the text names', () => {

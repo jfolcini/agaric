@@ -9,7 +9,7 @@ The rest of #7855, on top of the random tests of session 5287. Three branches he
 **Wrong answers found, all fixed here with an example test:**
 
 - *The app:* `path:" , "`, a page name with nothing in it, filters nothing, but in an `OR` or under a `NOT` the text lost it and the block listed other rows.
-- *The mock:* the same pattern left out blocks on no page; a last-edited range missed its last day and compared offsets as text; a tag counted as a page it is on; on a key declared a datetime, a day or a time was compared as text; `filtered_blocks_query` did not read a day per row; template pages and pages saved as a view were listed; a tag in the Trash still tagged by its text; an empty Block type set found everything.
+- *The mock:* the same pattern left out blocks on no page; a last-edited range missed its last day and compared offsets as text; a tag counted as a page it is on; on a key declared a datetime, a day or a time was compared as text; `filtered_blocks_query` did not read a day per row; template pages were listed, and pages saved as a view, by the search commands too; a tag in the Trash still tagged by its text; an empty Block type set found everything.
 - The engine gave no wrong answer.
 
 **Traps.**
@@ -23,4 +23,4 @@ The rest of #7855, on top of the random tests of session 5287. Three branches he
 
 **`run_advanced_query_sorted_100k`** in `interactive_slo` times the first page of a filter with a page-title sort, and its count. It has no budget until the weekly run has timed it.
 
-**Reds.** Each changed line of the mock and of the two text files was broken in turn with `just falsify`; every one is caught. The two examples in `query-text.test.ts` that name a page with nothing in it, `datetime-day-filters.test.ts` and the *answers a generated filter showed wrong* block of `advanced-query-filter-expr.test.ts` were red before their fixes.
+**Reds.** Each changed line of the mock and of the two text files was broken in turn with `just falsify` until every one was caught. The first round counted six breaks as caught that no test caught: the read-back test was failing by itself at the time, on too few draws of `today`. The independent review found one of the six, `NOT` over a template property; the round was then run again on tests that pass. The two examples in `query-text.test.ts` that name a page with nothing in it, `datetime-day-filters.test.ts` and the *answers a generated filter showed wrong* block of `advanced-query-filter-expr.test.ts` were red before their fixes.

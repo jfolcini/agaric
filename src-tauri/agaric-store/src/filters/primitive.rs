@@ -3655,10 +3655,7 @@ mod explain_query_plan_tests {
     /// `LOWER(title) GLOB ?` dialect, proving the FTS path-glob cutover is byte-for-byte the same
     /// SQL the legacy `append_page_glob_subselect` emits for one pattern.
     /// The pattern is bound verbatim as `Bind::Text` (already prepared by
-    /// `prepare_globs` — this compile site does NOT preprocess). The Pages
-    /// `path_glob_compiles_to_collate_nocase_like_not_glob` test above
-    /// continues to assert the LIKE shape, so the two surfaces stay
-    /// independent.
+    /// `prepare_globs` — this compile site does NOT preprocess).
     #[test]
     fn search_path_glob_compiles_to_glob() {
         // INCLUDE → `IN`, exact legacy fragment + verbatim text bind.

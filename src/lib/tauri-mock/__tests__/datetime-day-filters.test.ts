@@ -50,10 +50,10 @@ beforeEach(() => {
 const sorted = (ids: string[]) => ids.toSorted()
 
 describe('the References panel’s date leaf on a day', () => {
-  function matching(op: string): string[] {
+  function matching(op: string, type = 'PropertyDate'): string[] {
     const res = dispatch('list_backlinks_grouped', {
       blockId: TARGET,
-      filters: [{ type: 'PropertyDate', key: 'when', op, value: '2026-11-14' }],
+      filters: [{ type, key: 'when', op, value: '2026-11-14' }],
       limit: 50,
       scope: { kind: 'active', space_id: SPACE },
     }) as { groups: Array<{ blocks: Array<Record<string, unknown>> }> }
@@ -67,6 +67,11 @@ describe('the References panel’s date leaf on a day', () => {
     expect(matching('Lte')).toEqual(sorted([INSTANT, DAY, LISTED]))
     expect(matching('Gt')).toEqual([LATER])
     expect(matching('Gte')).toEqual(sorted([INSTANT, DAY, LISTED, LATER]))
+  })
+
+  it('a text leaf reads the day as a text', () => {
+    hold(LATER, { value_text: '2026-11-14' })
+    expect(matching('Eq', 'PropertyText')).toEqual([LATER])
   })
 })
 
@@ -144,6 +149,7 @@ describe('run_advanced_query on a key the space declares a datetime', () => {
     expect(matching({ type: 'StartsWith', value: text('2026-11') })).toEqual(
       sorted([TEXT_DAY, LISTED]),
     )
+    expect(matching({ type: 'Contains', value: text('2026-11-14') })).toContain(TEXT_DAY)
     expect(matching({ type: 'Between', from: text('2'), to: text('2026-11-14') })).toEqual([
       TEXT_DAY,
     ])
