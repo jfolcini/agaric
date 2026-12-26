@@ -46,6 +46,9 @@ function relationOf(by: string): Relation {
     case 'on-page': {
       return { type: 'Page' }
     }
+    case 'below': {
+      return { type: 'Below' }
+    }
     case 'links-to': {
       return { type: 'LinksTo' }
     }

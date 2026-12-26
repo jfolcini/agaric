@@ -1199,6 +1199,7 @@ describe('AddFilterPopover', () => {
       ['Links to a page that…', { type: 'LinksTo' }],
       ['Linked from a page that…', { type: 'LinkedFrom' }],
       ['Property is a page that…', { type: 'Property', key: 'author' }],
+      ['Has a block below that…', { type: 'Below' }],
     ])('%s holds its filter for that relation', async (row, by) => {
       const user = userEvent.setup()
       const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()

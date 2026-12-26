@@ -61,6 +61,7 @@ describe('builderLeafLabel', () => {
     [{ type: 'LinksTo' }, 'links to a page that: tag: work'],
     [{ type: 'LinkedFrom' }, 'linked from a page that: tag: work'],
     [{ type: 'Property', key: 'author' }, 'author is a page that: tag: work'],
+    [{ type: 'Below' }, 'has below: tag: work'],
   ] as Array<[Relation, string]>)('names the relation %j', (by, words) => {
     const matcher: FilterExpr = { type: 'Leaf', primitive: { type: 'Tag', tag: 'TAG_A' } }
     expect(label({ type: 'Related', by, matcher })).toBe(words)
