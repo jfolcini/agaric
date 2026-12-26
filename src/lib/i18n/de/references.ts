@@ -175,6 +175,7 @@ export const references: Record<string, string> = {
   'taggedItems.nothing':
     'Noch hat nichts diesen Tag. Schreibe {{tag}} in eine Notiz, um ihn zu verwenden.',
   'taggedItems.loadFailed': 'Die Elemente mit diesem Tag konnten nicht geladen werden.',
+  'taggedItems.tableSaveFailed': 'Die Tabelle konnte nicht gespeichert werden.',
   'taggedItems.noChildren': 'Keine untergeordneten Blöcke.',
   'taggedItems.moreChildren_one': '{{count}} weiterer Block — öffne den Block, um ihn zu sehen',
   'taggedItems.moreChildren_other': '{{count}} weitere Blöcke — öffne den Block, um sie zu sehen',

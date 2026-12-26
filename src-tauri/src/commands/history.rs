@@ -838,8 +838,9 @@ async fn with_recorded_prior_in_tx(
 
 /// Make `reverse`, which takes back the edit `reversed`, on the text the block
 /// holds now: another device's edit since stays, unless the two changed the
-/// same text. The text it overwrites is recorded, so its own undo keeps that
-/// edit too. One taken back out of order goes to the text it recorded.
+/// same text or the block cannot hold both. The text it overwrites is recorded,
+/// so its own undo keeps that edit too. One taken back out of order goes to the
+/// text it recorded.
 async fn keep_what_came_since(
     tx: &mut CommandTx,
     reverse: &mut agaric_store::op::EditBlockPayload,
@@ -863,9 +864,8 @@ async fn keep_what_came_since(
     if !is_next_in_order(tx, block_id, reversed).await? {
         return Ok(());
     }
-    if let Some(kept) =
-        agaric_engine::edit_rebase::rebase_edit(&row.wrote, &reverse.to_text, &row.now)
-    {
+    let kept = agaric_engine::edit_rebase::take_edit_back(&row.wrote, &reverse.to_text, &row.now);
+    if let Some(kept) = kept.filter(|kept| kept.len() <= super::MAX_CONTENT_LENGTH) {
         reverse.to_text = kept;
     }
     reverse.prior_text = Some(row.now);

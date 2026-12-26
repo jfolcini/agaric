@@ -33,6 +33,33 @@ export function rebaseEdit(baseText: string, toText: string, currentText: string
   return [...current.slice(0, start + shift), ...typed, ...current.slice(end + shift)].join('')
 }
 
+/** `take_edit_back`: what `nowText` and the text put back share where they touch is written once. */
+export function takeEditBack(wroteText: string, foundText: string, nowText: string): string | null {
+  const wrote = Array.from(wroteText)
+  const now = Array.from(nowText)
+  const [start, end, putBackChars] = splice(wrote, Array.from(foundText))
+  const [theirStart, theirEnd, theirChars] = splice(wrote, now)
+  const before = theirEnd === start
+  const after = end === theirStart
+  if (!before && !after) return rebaseEdit(wroteText, foundText, nowText)
+  const [putBack, theirs] = [putBackChars.join(''), theirChars.join('')]
+  const first = joined(theirs, putBack)
+  const second = joined(putBack, theirs)
+  let [at, text] = [Math.min(theirStart, start), putBack]
+  if (!putBack.includes(theirs))
+    [at, text] =
+      before && (!after || first.length <= second.length) ? [theirStart, first] : [start, second]
+  const rest = at + theirChars.length + (end - start)
+  return [...now.slice(0, at), text, ...now.slice(rest)].join('')
+}
+
+/** `before` and `after` in a row, the longest text one ends and the other starts with once. */
+function joined(before: string, after: string): string {
+  let shared = after.length
+  while (!before.endsWith(after.slice(0, shared))) shared--
+  return before + after.slice(shared)
+}
+
 /** `rebased_onto` in `commands/blocks/crud.rs`. */
 export function rebasedOnto(
   current: string,

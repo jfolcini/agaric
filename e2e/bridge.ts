@@ -30,6 +30,8 @@ export interface Bridge {
   request(op: string, fields?: Record<string, unknown>): Promise<unknown>
   /** Date every op of `blockId` in the open vault `days` ago, which no command does. */
   backdate(blockId: string, days: number): Promise<void>
+  /** Record the last op of `blockId` in the open vault as another device's, which no command does. */
+  asAnotherDevices(blockId: string): Promise<void>
   /** Give the next test a fresh copy of the template vault. */
   reset(): Promise<void>
   stop(): Promise<void>
@@ -89,6 +91,7 @@ export async function startBridge(binary: string, backgroundDelayMs = 0): Promis
     },
     request: (op, fields) => current.request(op, fields),
     backdate: (blockId, days) => current.backdate(blockId, days),
+    asAnotherDevices: (blockId) => current.asAnotherDevices(blockId),
     async reset() {
       // The seed writes today's journal page and dates counted from today, while the
       // app and the specs read the day they run: a template seeded before midnight is
@@ -100,6 +103,29 @@ export async function startBridge(binary: string, backgroundDelayMs = 0): Promis
       await current.request('reset')
     },
     stop: () => current.stop(),
+  }
+}
+
+/** Run an `UPDATE op_log` on the ops of `blockId` in the open vault under `root`. */
+async function rewriteOps(
+  root: string,
+  blockId: string,
+  change: string,
+  values: Array<string | number>,
+): Promise<void> {
+  const open = (await readdir(root)).find((name) => name.startsWith('vault-'))
+  if (open === undefined) throw new Error(`bridge: no open vault under ${root}`)
+  // Loaded here, not at the top: Node warns of it in every worker that loads it.
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(path.join(root, open, 'notes.db'), { timeout: 5000 })
+  try {
+    // The op log refuses an update while this table is empty.
+    db.exec('BEGIN IMMEDIATE; INSERT INTO _op_log_mutation_allowed (token) VALUES (1)')
+    const { changes } = db.prepare(`UPDATE op_log ${change}`).run(...values)
+    if (changes === 0) throw new Error(`bridge: ${blockId} has no op to rewrite`)
+    db.exec('DELETE FROM _op_log_mutation_allowed; COMMIT')
+  } finally {
+    db.close()
   }
 }
 
@@ -147,24 +173,18 @@ async function startSeededBridge(binary: string, backgroundDelayMs: number): Pro
     url,
     request,
     seededOn,
-    async backdate(blockId, days) {
-      const open = (await readdir(root)).find((name) => name.startsWith('vault-'))
-      if (open === undefined) throw new Error(`bridge: no open vault under ${root}`)
-      // Loaded here, not at the top: Node warns of it in every worker that loads it.
-      const { DatabaseSync } = await import('node:sqlite')
-      const db = new DatabaseSync(path.join(root, open, 'notes.db'), { timeout: 5000 })
-      try {
-        // The op log refuses an update while this table is empty.
-        db.exec('BEGIN IMMEDIATE; INSERT INTO _op_log_mutation_allowed (token) VALUES (1)')
-        const { changes } = db
-          .prepare('UPDATE op_log SET created_at = ? WHERE block_id = ?')
-          .run(Date.now() - days * 86_400_000, blockId)
-        if (changes === 0) throw new Error(`bridge: ${blockId} has no op to backdate`)
-        db.exec('DELETE FROM _op_log_mutation_allowed; COMMIT')
-      } finally {
-        db.close()
-      }
-    },
+    backdate: (blockId, days) =>
+      rewriteOps(root, blockId, 'SET created_at = ? WHERE block_id = ?', [
+        Date.now() - days * 86_400_000,
+        blockId,
+      ]),
+    asAnotherDevices: (blockId) =>
+      rewriteOps(
+        root,
+        blockId,
+        'SET is_replicated = 1 WHERE rowid = (SELECT max(rowid) FROM op_log WHERE block_id = ?)',
+        [blockId],
+      ),
     async stop() {
       socket.close()
       child.kill()

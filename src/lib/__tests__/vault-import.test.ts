@@ -1123,9 +1123,10 @@ describe('restoring a space file', () => {
       color?: string | null
       properties?: PropertyList | null
       defaults?: string | null
+      table?: string | null
     }
 
-    /** Each tag's colour, offered keys and defaults, re-queried by name. */
+    /** Each tag's colour, offered keys, defaults and table, re-queried by name. */
     async function tagSettings(tags: Map<string, Props>): Promise<Record<string, TagSettings>> {
       const out: Record<string, TagSettings> = {}
       for (const [index, name] of [...tags.keys()].entries()) {
@@ -1137,10 +1138,12 @@ describe('restoring a space file', () => {
         const color = rows.find((r) => r.key === 'color')
         const properties = rows.find((r) => r.key === 'tag_properties')
         const defaults = rows.find((r) => r.key === 'tag_defaults')
+        const table = rows.find((r) => r.key === 'tag_table')
         out[name] = {
           ...(color === undefined ? {} : { color: color.value_text }),
           ...(properties === undefined ? {} : { properties: properties.value_list }),
           ...(defaults === undefined ? {} : { defaults: defaults.value_text }),
+          ...(table === undefined ? {} : { table: table.value_text }),
         }
       }
       return out
@@ -1160,6 +1163,7 @@ describe('restoring a space file', () => {
               color: 'accent-blue',
               properties: ['effort', 'owner'],
               defaults: '{"owner":"me"}',
+              table: '{}',
             },
             { name: 'work/meeting', properties: ['agenda'] },
             { name: 'red', color: '#ff0000' },
@@ -1175,6 +1179,7 @@ describe('restoring a space file', () => {
           color: 'accent-blue',
           properties: ['effort', 'owner'],
           defaults: '{"owner":"me"}',
+          table: '{}',
         },
         'work/meeting': { properties: ['agenda'] },
         red: { color: '#ff0000' },
@@ -1189,6 +1194,7 @@ describe('restoring a space file', () => {
           new Map([
             ['color', { value_text: 'accent-green', value_list: null }],
             ['tag_properties', { value_text: null, value_list: ['mine'] }],
+            ['tag_table', { value_text: '{"sort":[]}', value_list: null }],
             ['tag_defaults', { value_text: '{"mine":"a"}', value_list: null }],
           ]),
         ],
@@ -1205,6 +1211,7 @@ describe('restoring a space file', () => {
               color: 'accent-blue',
               properties: ['effort'],
               defaults: '{"effort":"1"}',
+              table: '{}',
             },
           ],
         }),
@@ -1212,7 +1219,12 @@ describe('restoring a space file', () => {
       )
 
       expect(await tagSettings(tags)).toEqual({
-        work: { color: 'accent-green', properties: ['mine'], defaults: '{"mine":"a"}' },
+        work: {
+          color: 'accent-green',
+          properties: ['mine'],
+          defaults: '{"mine":"a"}',
+          table: '{"sort":[]}',
+        },
       })
     })
 
@@ -1262,6 +1274,11 @@ describe('restoring a space file', () => {
     [
       'a colour that is no string',
       { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', color: 1 }] },
+      'not a tag',
+    ],
+    [
+      'a table that is no string',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', table: {} }] },
       'not a tag',
     ],
     [

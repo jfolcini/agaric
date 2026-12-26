@@ -2,7 +2,8 @@
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
-use agaric_store::op::OpRef;
+use agaric_store::op::{OpRef, PropertyList, PropertyListItem, PropertyValueFields};
+use agaric_store::space::SpaceId;
 
 /// [`TEST_SPACE_ID`] as a registered space with a doc of its own.
 async fn space(pool: &SqlitePool) {
@@ -974,4 +975,246 @@ async fn undoing_a_merge_is_refused_over_a_value_the_restored_type_cannot_hold_5
     assert_eq!(op_count(&pool).await, ops, "nothing appended");
     assert_eq!(def_row(&pool, "hours").await, None, "still merged");
     assert_eq!(props(&pool, &y).await, vec![kv("hours", "about two")]);
+}
+
+/// A tag of [`TEST_SPACE_ID`] that lists `keys` and gives `defaults`.
+async fn tag_listing(
+    pool: &SqlitePool,
+    mat: &Materializer,
+    name: &str,
+    keys: &[&str],
+    defaults: Option<&str>,
+) -> String {
+    let tag = create_block_inner_with_space(
+        pool,
+        DEV,
+        mat,
+        "tag".into(),
+        name.into(),
+        None,
+        None,
+        &SpaceScope::Active(SpaceId::from_trusted(TEST_SPACE_ID)),
+        None,
+    )
+    .await
+    .unwrap()
+    .id
+    .into_string();
+    let items = keys.iter().map(|k| PropertyListItem::Text((*k).to_owned()));
+    let mut fields = vec![(
+        "tag_properties",
+        PropertyValueFields {
+            value_list: Some(PropertyList(items.collect())),
+            ..Default::default()
+        },
+    )];
+    if let Some(defaults) = defaults {
+        fields.push((
+            "tag_defaults",
+            PropertyValueFields {
+                value_text: Some(defaults.into()),
+                ..Default::default()
+            },
+        ));
+    }
+    for (key, value) in fields {
+        set_property_list_inner(pool, DEV, mat, tag.as_str().into(), key.into(), value)
+            .await
+            .unwrap();
+    }
+    tag
+}
+
+/// What `tag` lists and gives, as stored.
+async fn tag_fields(pool: &SqlitePool, tag: &str) -> (Option<String>, Option<String>) {
+    let field = |key: &'static str| {
+        sqlx::query_scalar::<_, String>(
+            "SELECT COALESCE(value_list, value_text) FROM block_properties \
+             WHERE block_id = ? AND key = ?",
+        )
+        .bind(tag.to_owned())
+        .bind(key)
+        .fetch_optional(pool)
+    };
+    (
+        field("tag_properties").await.unwrap(),
+        field("tag_defaults").await.unwrap(),
+    )
+}
+
+fn fields(keys: &str, defaults: Option<&str>) -> (Option<String>, Option<String>) {
+    (Some(keys.to_owned()), defaults.map(str::to_owned))
+}
+
+/// A rename reaches every tag that lists the key, one in the Trash too, and
+/// no other tag; one undo takes the tags along.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rename_moves_the_key_in_every_tag_that_lists_it_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    space(&pool).await;
+    for key in ["stage", "pages"] {
+        declare(&pool, &mat, key, "text", None).await;
+    }
+    let book = tag_listing(
+        &pool,
+        &mat,
+        "book",
+        &["stage", "pages"],
+        Some(r#"{"pages":"9","stage":"draft"}"#),
+    )
+    .await;
+    let film = tag_listing(&pool, &mat, "film", &["pages"], Some(r#"{"pages":"1"}"#)).await;
+    let gone = tag_listing(&pool, &mat, "gone", &["stage"], None).await;
+    delete_block_inner(&pool, DEV, &mat, gone.clone().into())
+        .await
+        .unwrap();
+
+    let renamed = rename(&pool, &mat, "stage", "phase").await.unwrap();
+    let after = fields(
+        r#"["phase","pages"]"#,
+        Some(r#"{"pages":"9","phase":"draft"}"#),
+    );
+    let untouched = fields(r#"["pages"]"#, Some(r#"{"pages":"1"}"#));
+    assert_eq!(tag_fields(&pool, &book).await, after);
+    assert_eq!(tag_fields(&pool, &film).await, untouched);
+    assert_eq!(
+        tag_fields(&pool, &gone).await,
+        fields(r#"["phase"]"#, None),
+        "a tag in the Trash comes back with the new key"
+    );
+    assert_eq!(
+        renamed.op_refs.len(),
+        4,
+        "the rename, book's list and defaults, gone's list"
+    );
+
+    undo_ops_inner(&pool, DEV, &mat, renamed.op_refs)
+        .await
+        .unwrap();
+    assert_eq!(
+        tag_fields(&pool, &book).await,
+        fields(
+            r#"["stage","pages"]"#,
+            Some(r#"{"pages":"9","stage":"draft"}"#)
+        )
+    );
+    assert_eq!(tag_fields(&pool, &gone).await, fields(r#"["stage"]"#, None));
+    assert_eq!(def_row(&pool, "phase").await, None);
+}
+
+/// A merge does the same, and a tag that had both keys lists the target once,
+/// at its own place, with its own default.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_leaves_each_tag_the_target_key_once_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    space(&pool).await;
+    for key in ["stage", "phase", "pages"] {
+        declare(&pool, &mat, key, "text", None).await;
+    }
+    let both = tag_listing(
+        &pool,
+        &mat,
+        "both",
+        &["stage", "pages", "phase"],
+        Some(r#"{"phase":"kept","stage":"dropped"}"#),
+    )
+    .await;
+    let one = tag_listing(&pool, &mat, "one", &["stage"], Some(r#"{"stage":"older"}"#)).await;
+    // As a sync leaves it: the value of another device, no op of it here.
+    sqlx::query("UPDATE block_properties SET value_text = ? WHERE block_id = ? AND key = ?")
+        .bind(r#"{"stage":"moved"}"#)
+        .bind(&one)
+        .bind("tag_defaults")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let merged = merge(&pool, &mat, "stage", "phase", 0, 0).await.unwrap();
+    assert_eq!(
+        tag_fields(&pool, &both).await,
+        fields(r#"["pages","phase"]"#, Some(r#"{"phase":"kept"}"#))
+    );
+    assert_eq!(
+        tag_fields(&pool, &one).await,
+        fields(r#"["phase"]"#, Some(r#"{"phase":"moved"}"#))
+    );
+
+    undo_ops_inner(&pool, DEV, &mat, merged.op_refs)
+        .await
+        .unwrap();
+    assert_eq!(
+        tag_fields(&pool, &both).await,
+        fields(
+            r#"["stage","pages","phase"]"#,
+            Some(r#"{"phase":"kept","stage":"dropped"}"#)
+        )
+    );
+    assert_eq!(
+        tag_fields(&pool, &one).await,
+        fields(r#"["stage"]"#, Some(r#"{"stage":"moved"}"#))
+    );
+}
+
+/// Taking a key off a tag leaves its default stored, where it gives nothing:
+/// moving a key neither brings one back nor lets it win.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_default_of_a_key_a_tag_no_longer_lists_moves_nowhere_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    space(&pool).await;
+    for key in ["stage", "phase"] {
+        declare(&pool, &mat, key, "text", None).await;
+    }
+    let mut tags = Vec::new();
+    for (name, keys, defaults) in [
+        ("target-left", "stage", r#"{"phase":"old","stage":"draft"}"#),
+        ("source-left", "phase", r#"{"stage":"old"}"#),
+        ("no-default", "stage", r#"{"pages":"9","phase":"old"}"#),
+    ] {
+        tags.push(tag_listing(&pool, &mat, name, &[keys], Some(defaults)).await);
+    }
+
+    merge(&pool, &mat, "stage", "phase", 0, 0).await.unwrap();
+    let mut given = Vec::new();
+    for tag in &tags {
+        given.push(tag_fields(&pool, tag).await);
+    }
+    let phase = |defaults| fields(r#"["phase"]"#, Some(defaults));
+    assert_eq!(
+        given,
+        [
+            phase(r#"{"phase":"draft"}"#),
+            phase(r#"{"stage":"old"}"#),
+            phase(r#"{"pages":"9"}"#),
+        ]
+    );
+}
+
+/// The other space's tag lists its own property of the name, which stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rename_leaves_another_spaces_tags_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    space(&pool).await;
+    declare(&pool, &mat, "stage", "text", None).await;
+    let other = create_space_inner(&pool, DEV, &mat, "Other".into(), None)
+        .await
+        .unwrap()
+        .into_string();
+    let theirs = tag_listing(&pool, &mat, "theirs", &["stage"], None).await;
+    sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ?")
+        .bind(&other)
+        .bind(&theirs)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let renamed = rename(&pool, &mat, "stage", "phase").await.unwrap();
+    assert_eq!(renamed.op_refs.len(), 1);
+    assert_eq!(
+        tag_fields(&pool, &theirs).await,
+        fields(r#"["stage"]"#, None)
+    );
 }

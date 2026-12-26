@@ -222,9 +222,9 @@ Renaming a saved option in place also renames that value on every block at once,
 A rename is refused onto a name the select already lists, or that any block of the space holds.
 History lists it as *Property option renamed*, `key: old → new`.
 
-**Rename**, a new *Name* in the sheet, moves a definition and every value under it to a new key.
+**Rename**, a new *Name* in the sheet, moves a definition and every value under it to a new key, and every tag that lists the key ([Properties for tagged blocks](tags-and-links.md)) lists the new one.
 The new key must be free in that space: not a built-in, not a key the app keeps for itself (`template`, `accent_color`, …; those are never renamed either), not declared, and not held by any block.
-**Merge into…** folds one definition into another of the same type: each value moves to the target key, a block that already holds the target keeps its own value and loses the merged one, and a select target gains the merged key's options it lacks; the merged definition goes away.
+**Merge into…** folds one definition into another of the same type: each value moves to the target key, a block that already holds the target keeps its own value and loses the merged one, and a select target gains the merged key's options it lacks; the merged definition goes away, and a tag that lists it lists the target.
 Undoing a merge restores each moved value as it was before the merge, so an edit made to it since is lost.
 A saved query or filter that names the old key in its text is not rewritten.
 A value another device writes under the old key before it receives a rename or merge can stay under the old key, or be lost; if it stays, declare that key again with the same type and merge it in.

@@ -103,6 +103,10 @@ describe('useQueryTableColumns', () => {
       'Rating',
     ])
 
+    // A sort asks for the same rows in another order.
+    rerender({ expression: `${TABLE} sort:author`, results: emptied })
+    expect(headings()).toHaveLength(8)
+
     rerender({ expression: `${TABLE} type:tag`, results: emptied })
     expect(headings()).toEqual(['Content'])
     expect(pickable()).toEqual(['State', 'Priority', 'Due date', 'Scheduled'])

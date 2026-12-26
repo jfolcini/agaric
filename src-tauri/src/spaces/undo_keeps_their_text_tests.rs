@@ -57,6 +57,55 @@ async fn undo_and_redo_of_an_edit_keep_what_another_device_wrote_in_the_line() {
     assert_same_notes(&a, &b, &SPACE).await;
 }
 
+/// A replaces two words and undoes, which writes them as new text. B, which had
+/// not seen that, had replaced one of them: its undo puts it back once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_puts_back_once_what_the_undo_of_another_device_wrote_again() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
+    let line = a.block(&page, "一二三四").await;
+    met(&a, &b, &SPACE).await;
+
+    let theirs = a.write(&line, "一二万丈").await;
+    a.undo(theirs).await;
+    let ours = b.write(&line, "一丒专且四").await;
+    b.pull(&a, &SPACE).await;
+    let merged = "一丒专且三四";
+    assert_eq!(b.text(&line).await, merged);
+
+    let undone = b.undo(ours).await;
+    assert_eq!(b.text(&line).await, "一二三四");
+    b.redo(undone).await;
+    assert_eq!(b.text(&line).await, merged);
+
+    settle(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b, &SPACE).await;
+}
+
+/// B shortens a full line, then A writes in it: the old text and A's words do not
+/// fit in one block, so the undo puts back the old text, which can be saved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_does_not_make_a_text_longer_than_a_block_holds() {
+    const FULL: usize = crate::commands::MAX_CONTENT_LENGTH;
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
+    for (theirs, fits) in [(" eggs", true), (" eggs!", false)] {
+        let old = format!("{} milk", "x".repeat(FULL - " milk".len() - " eggs".len()));
+        let line = a.block(&page, &old).await;
+        met(&a, &b, &SPACE).await;
+
+        let ours = b.write(&line, "y milk").await;
+        a.pull(&b, &SPACE).await;
+        a.edit(&line, &format!("y milk{theirs}")).await;
+        b.pull(&a, &SPACE).await;
+        assert_eq!(b.text(&line).await, format!("y milk{theirs}"));
+
+        b.undo(ours).await;
+        let expected = if fits { format!("{old}{theirs}") } else { old };
+        assert!(b.text(&line).await == expected, "{theirs}");
+    }
+}
+
 /// On one device an undo or redo gives the text it always gave, in whatever
 /// order the edits of a line are taken back: the one its op recorded.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

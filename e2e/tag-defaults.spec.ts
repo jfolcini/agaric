@@ -20,6 +20,8 @@ import {
   ipc,
   navigateToView,
   openPage,
+  openPropertySheet,
+  openSettingsTab,
   pageTitle,
   reopenPage,
   saveBlock,
@@ -70,11 +72,15 @@ async function createBook(page: Page): Promise<string> {
   return id
 }
 
-/** Open `book`'s page and its *Fields and bulk edit*. */
-async function openFields(page: Page): Promise<Locator> {
+async function openTag(page: Page): Promise<void> {
   await navigateToView(page, 'Tags')
   await page.getByTestId('tag-item-book').click()
   await expect(pageTitle(page)).toHaveText('book')
+}
+
+/** Open `book`'s page and its *Fields and bulk edit*. */
+async function openFields(page: Page): Promise<Locator> {
+  await openTag(page)
   const section = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
   const header = section.getByRole('button', { name: /^(Expand|Collapse) Fields and bulk edit$/ })
   if ((await header.getAttribute('aria-expanded')) === 'false') await header.click()
@@ -191,4 +197,26 @@ test('pages tagged together get the default where they have no value @pages', as
   await openPage(page, 'Batch one')
   await page.getByRole('button', { name: 'Properties 1', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'stage value', exact: true })).toHaveText('draft')
+})
+
+test('a renamed property keeps its place and default on the tag, and Undo renames both back @pages @settings', async ({
+  page,
+}) => {
+  await pickStageDefault(page, await openFields(page), 'draft')
+  await navigateToView(page, 'Settings')
+  await openSettingsTab(page, 'Properties')
+  const sheet = await openPropertySheet(page, 'stage')
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('phase')
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  const renamed = page.locator('[data-sonner-toast]').filter({ hasText: 'phase' })
+  await expect(renamed).toBeVisible()
+
+  await openTag(page)
+  const section = page.getByRole('region', { name: 'Fields and bulk edit', exact: true })
+  await expect(section.getByRole('combobox', { name: 'Default for phase' })).toHaveText('draft')
+  await expect(section.getByRole('group', { name: 'Default for stage' })).toHaveCount(0)
+
+  await renamed.getByRole('button', { name: 'Undo' }).click()
+  await expect(section.getByRole('combobox', { name: 'Default for stage' })).toHaveText('draft')
+  await expect(section.getByRole('group', { name: 'Default for phase' })).toHaveCount(0)
 })

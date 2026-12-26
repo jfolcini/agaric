@@ -44,7 +44,11 @@ function givenDefaults(rows: PropertyRow[] | undefined): TagDefaults {
   )
 }
 
-function useTagRows<T>(tagId: string, select: (rows: PropertyRow[]) => T): UseQueryResult<T> {
+/** What `select` reads of `tagId`'s own properties. */
+export function useTagRows<T>(
+  tagId: string,
+  select: (rows: PropertyRow[]) => T,
+): UseQueryResult<T> {
   const { t } = useTranslation()
   return useQuery(
     {

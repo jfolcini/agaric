@@ -350,6 +350,8 @@ export const references: Record<string, string> = {
   'taggedItems.blocksIn': 'Blocks in {{title}}',
   'taggedItems.nothing': 'Nothing has this tag yet. Write {{tag}} in a note to use it.',
   'taggedItems.loadFailed': 'Failed to load what this tag is on.',
+  // Translators: Tag page: a toast when a change to its table (its order) was not saved.
+  'taggedItems.tableSaveFailed': 'Failed to save the table.',
 
   // Translators: A tag's own page, an expanded block: shown when it has no child blocks, or when
   // some are hidden ({{count}} = hidden blocks).
