@@ -267,7 +267,7 @@ The shape is intentionally narrative, not GSN-formal: the threat model above is 
 **Evidence.**
 
 - B4 STRIDE row: covers updater signing, updater pull-vs-push trust, leaked-key rotation.
-- `.github/workflows/release.yml` runs `actions/attest-build-provenance` in per-platform `Attest …` steps covering the AppImage, .deb, .rpm, .msi, .exe, .dmg, .app.tar.gz, .apk, .aab, SBOM, and OpenVEX outputs.
+- `.github/workflows/release.yml` runs `actions/attest-build-provenance` in `attest-desktop` (one leg per target) and in `sign` (Android), covering the AppImage, .deb, .rpm, .msi, .exe, .dmg, .app.tar.gz, .apk, .aab, SBOM, and OpenVEX outputs.
 - Release notes (every release since 0.1.38) include the `gh attestation verify` recipe; consumers can replay it without trusting the workflow.
 - Tauri updater public key pinned in `src-tauri/tauri.conf.json`; private key lives in `secrets.TAURI_SIGNING_PRIVATE_KEY` with documented rotation in [`SECURITY.md`](../../SECURITY.md#updater-signing-key-rotation).
 

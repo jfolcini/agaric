@@ -24,7 +24,7 @@ env:
 
 jobs:
   # Guard against version drift between the git tag and the in-repo
-  # manifests. tauri-action names release bundles + the in-app version
+  # manifests. The bundler names release bundles + the in-app version
   # from tauri.conf.json, while the GitHub Release uses `github.ref_name`
   # (the tag). If they disagree, the published release page says one
   # thing while the .deb/.AppImage/.msi/.dmg/About-dialog/Cargo
@@ -48,7 +48,7 @@ jobs:
     # on this very tag push. That step — in `_validate.yml`, not the `validate:`
     # job here, which does have both — is in a job with no `if:` and no
     # `needs:`, so once `_validate.yml` is reached it runs unconditionally on
-    # the workflow_call (no docs-only skip), and `build-and-release` requires
+    # the workflow_call (no docs-only skip), and `build-desktop` requires
     # `needs.validate.result == 'success'`. So the fuzz lock IS covered at tag
     # time — by the CALLED workflow rather than by this calling one, and
     # conditionally on THIS job passing first, since `validate:` needs it.
@@ -129,179 +129,77 @@ jobs:
     if: ${{ !cancelled() && needs.verify-version.result == 'success' }}
     uses: ./.github/workflows/android-launch-smoke.yml
 
-  build-and-release:
+  # The four desktop targets, compiled by a workflow whose token can only read
+  # and that has no `id-token` and no `attestations` permission. Its files
+  # reach `attest-desktop` as the artifacts `desktop-<target>`.
+  build-desktop:
     needs: [verify-version, validate]
     if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' }}
-    # Windows 75: its measured 65-minute build (run 25966040732) plus 10 for the upload.
-    # Linux and macOS 90: Linux builds with no cache (#3573), and on the 0.24.0 tag
-    # (run 43591828865) macOS aarch64 was cancelled at 60 minutes in its last upload step.
-    timeout-minutes: ${{ matrix.platform == 'windows-2025-vs2026' && 75 || 90 }}
+    uses: ./.github/workflows/_desktop-build.yml
+    with:
+      targets: '["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "x86_64-apple-darwin", "aarch64-apple-darwin"]'
+
+  # Attests what `build-desktop` built and uploads it to the draft release. It
+  # holds the token that writes, so it runs no build, installs no package and
+  # restores no cache, and it attests a file only after the file's sha256 is
+  # the one the build job reported. Keep it so.
+  attest-desktop:
+    needs: [verify-version, validate, build-desktop]
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-desktop.result == 'success' }}
+    runs-on: ubuntu-24.04
+    # Downloads one target's files (~190 MB for Linux on 1.1.0) and uploads them.
+    timeout-minutes: 15
     permissions:
-      contents: write # tauri-action uploads release bundles
+      contents: write # gh release create + upload to the draft
       id-token: write # actions/attest-build-provenance — Sigstore OIDC token
       attestations: write # actions/attest-build-provenance — write to GH attestations API
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Compiles in a jammy container (scripts/in-jammy.sh), whose glibc is
-          # the floor the bundles promise.
-          - platform: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-          # Explicit version pins (`windows-2025-vs2026` GA mid-2026,
-          # `macos-15` GA late 2025) instead of `*-latest` aliases —
-          # the floating tags move silently and have caused
-          # actions-side deprecation warnings + image-rebuild lag on
-          # past transitions. Pinning lets Dependabot bump us
-          # explicitly when the next major image cuts.
-          # windows-2025-vs2026 cuts ~15-25% off WiX bundler + Rust
-          # release builds vs windows-2022 per the runner-image release
-          # notes. The plain `windows-2025` label is being redirected
-          # to `windows-2025-vs2026` by 2026-06-15 (announced as a job
-          # NOTICE annotation on every windows-2025 run on 2026-05-17);
-          # we pin to the destination label now so any vs2026
-          # compatibility breakage lands in CI before the redirect cuts
-          # over, not in a release on 2026-06-16.
-          - platform: windows-2025-vs2026
-            target: x86_64-pc-windows-msvc
-          # macos-15 is Apple Silicon natively. The x86_64-apple-darwin
-          # target stays a cross-compile via the SDK (Rosetta-free),
-          # which is supported and faster than the older Intel runner.
-          # The aarch64 build is native on macos-15.
-          - platform: macos-15
-            target: x86_64-apple-darwin
-          - platform: macos-15
-            target: aarch64-apple-darwin
-
-    runs-on: ${{ matrix.platform }}
-
+        # The targets `build-desktop` builds. One missing here has no files on
+        # the draft, which fails `sign`; one missing there has no list, which
+        # fails the check below.
+        target:
+          - x86_64-unknown-linux-gnu
+          - x86_64-pc-windows-msvc
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
     steps:
+      # For scripts/handover.mjs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Read pins.txt
-        id: pins
-        shell: bash
-        run: bash scripts/pins.sh github-output
-
-      - name: Install Rust toolchain
-        uses: ./.github/actions/rust-toolchain
+      - name: Fetch the files the build job handed over
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          # #640: rust-toolchain.toml's exact channel.
-          # The cross `targets` below install onto this exact toolchain.
-          toolchain: ${{ steps.pins.outputs.rust }}
-          targets: ${{ matrix.target }}
+          name: desktop-${{ matrix.target }}
+          path: ${{ runner.temp }}/release-files
 
-      - name: Install cargo-auditable
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
-        with:
-          tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
-
-      # Every Rust build after this embeds its exact crate list in the binary
-      # (cargo auditable, through cargo's workspace wrapper); the SBOM step
-      # reads it back from the shipped binaries.
-      - name: Embed the crate list in the binaries (cargo auditable)
-        shell: bash
-        run: |
-          p="$(command -v cargo-auditable)"
-          if [ "$RUNNER_OS" = Windows ]; then p="$(cygpath -w "$p")"; fi
-          echo "RUSTC_WORKSPACE_WRAPPER=$p" >> "$GITHUB_ENV"
-          echo 'CARGO_AUDITABLE_ORIG_ARGS={"offline":false,"locked":true,"frozen":false,"config":[]}' >> "$GITHUB_ENV"
-
-      - name: Prepare apt (free dpkg lock, bound downloads)
-        # Linux-only: this composite action shells out to `sudo`/`apt`, which
-        # don't exist on the windows-2025-vs2026 / macos-15 matrix legs.
-        if: matrix.platform == 'ubuntu-24.04'
-        uses: ./.github/actions/prepare-apt
-
-      - name: Install system dependencies (Linux)
-        if: matrix.platform == 'ubuntu-24.04'
-        # #4163: `apt-get update` is ADVISORY inside this action -- a mirror
-        # that cannot serve the index no longer reds this job as a code
-        # failure; the INSTALL decides. Measured trace + exit codes in
-        # .github/actions/apt-install/action.yml.
-        #
-        # For the smoke boot: Xvfb, `dbus-run-session`, and the desktop
-        # libraries an AppImage takes from the system by convention. What the
-        # build needs is in scripts/in-jammy.sh.
-        uses: ./.github/actions/apt-install
-        with:
-          packages: xvfb dbus-daemon libegl1 libfontconfig1 libfribidi0 libharfbuzz0b
-
-      - name: Setup Node.js
-        # No package-manager cache on a publishing lane (#3573). The
-        # explicit opt-out also prevents setup-node v7 from enabling its
-        # default npm cache after an unrelated package.json edit.
-        uses: ./.github/actions/setup-node
-        with:
-          package-manager-cache: false
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      # Secret-scoping (#815): run tauri.conf.json's `beforeBuildCommand`
-      # (`node scripts/prepare-external-bins.mjs && npm run build`) HERE,
-      # in a step whose env carries no secrets, instead of inside the
-      # tauri-action step below. tauri-action's step env holds the
-      # write-scoped GITHUB_TOKEN, so any npm dependency code executing
-      # during the frontend build would inherit it and could upload
-      # modified release assets. The tauri-action step disables the hook
-      # via `--config` (see its `args:`), so no JS runs with secrets in
-      # scope. CARGO_BUILD_TARGET is needed for the same reason as on the
-      # tauri-action step: prepare-external-bins.mjs falls back to the
-      # host triple without it and stages the externalBin placeholder
-      # under the wrong name on cross-compiled targets.
-      - name: Build frontend (no secrets in env)
+      # A job's outputs are written by that job alone, so this list is the
+      # build job's own account of its files. A changed, missing or extra file
+      # stops here, before anything is attested or uploaded.
+      - name: Verify that they are the files that were built
         env:
-          CARGO_BUILD_TARGET: ${{ matrix.target }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # It compiles agaric-mcp, which ships in the Linux bundles.
-          if [ "$RUNNER_OS" = Linux ]; then
-            bash scripts/in-jammy.sh node scripts/prepare-external-bins.mjs
-          else
-            node scripts/prepare-external-bins.mjs
-          fi
-          npm run build
+          EXPECTED: ${{ fromJSON(needs.build-desktop.outputs.files)[matrix.target] }}
+        run: node scripts/handover.mjs verify "$RUNNER_TEMP/release-files"
 
-      # Ensure the draft release exists before tauri-action runs.
-      #
-      # tauri-action's `releaseDraft: true` flow looks for a draft release
-      # matching the tag; if none exists, it tries to create one. The
-      # `createRelease` REST call has intermittently failed with "Resource
-      # not accessible by integration" on this repo (run 25986402862 hit
-      # this on Linux + both macOS in 0.1.31) despite the runtime token
-      # showing `Contents: write`. The exact root cause is uncertain, but
-      # pre-creating the draft sidesteps the call entirely — tauri-action
-      # finds the existing draft and proceeds to the upload phase.
-      #
-      # Race-tolerant: when 4 matrix workers hit `gh release create`
-      # concurrently, only one wins; the rest get a 422 "already_exists"
-      # which we swallow. The result is the same draft for all of them.
+      # Race-tolerant: when the four legs hit `gh release create` at once, only
+      # one wins; the rest get a 422 "already_exists", which the `gh release
+      # view` after it turns into success. The result is the same draft for all
+      # of them.
       - name: Ensure draft release exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-        shell: bash
         run: |
           set -euo pipefail
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Draft release for tag $TAG already exists; reusing."
           else
             echo "Creating draft release for tag $TAG..."
-            # `--generate-notes` asks GitHub to auto-generate the
-            # "What's Changed" changelog from PR titles merged since
-            # the previous tag, giving the draft a real body during the
-            # build window. NOTE: tauri-action later overwrites
-            # this body (semi-breaking #1277), so it is NOT the body
-            # that ships — the `finalize-release-notes` job at the
-            # bottom of this workflow regenerates the same changelog via
-            # the release-notes API and writes the final
-            # `<auto-changelog> --- <SLSA recipe>` body, immune to that
-            # overwrite. This pre-create changelog is therefore a
-            # best-effort placeholder; finalize owns the published body.
+            # `--generate-notes` gives the draft a body during the build
+            # window; `finalize-release-notes` writes the one that ships.
             gh release create "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
               --draft \
@@ -310,916 +208,18 @@ jobs:
               || gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
           fi
 
-      - name: Seed the AppImage tools (sha256-checked)
-        if: matrix.platform == 'ubuntu-24.04'
-        uses: ./.github/actions/tauri-appimage-tools
-
-      - name: Build Tauri app
-        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Make the cross-compile target visible to the
-          # `beforeBuildCommand` hook (`scripts/prepare-external-bins.mjs`).
-          # tauri-action passes `--target` to `cargo tauri build`, but
-          # Tauri's beforeBuildCommand environment does not expose
-          # `TAURI_ENV_TARGET_TRIPLE` until cargo's build-script phase, so
-          # without this env var the script falls back to the host triple
-          # and stages the externalBin placeholder under the wrong name.
-          # On the macOS arm64 runner cross-building x86_64-apple-darwin,
-          # that produced "resource path
-          # `binaries/agaric-mcp-x86_64-apple-darwin` doesn't exist" and
-          # broke every x86_64 release. Setting CARGO_BUILD_TARGET makes
-          # both cargo and the script agree on the same triple and the
-          # same `target/<triple>/release/` output directory, even on
-          # native-target builds where it is a no-op.
-          CARGO_BUILD_TARGET: ${{ matrix.target }}
-          # `bundle.createUpdaterArtifacts` stays unset, so the build needs no
-          # updater key: the `sign` job signs the finished bundles.
-          # macOS bundles get an ad-hoc signature only (`bundle.macOS` in
-          # tauri.conf.json; why: BUILD.md § Signing posture). The maintainer
-          # has opted out of Apple Developer Program membership (paid,
-          # recurring), so there is no Developer ID and no notarization. Keep
-          # every APPLE_* variable out of this env: without them the bundler
-          # imports no certificate, signs with the "-" identity, and skips
-          # notarization with a warning.
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Agaric ${{ github.ref_name }}'
-          releaseBody: 'See the assets to download and install this version.'
-          releaseDraft: true
-          prerelease: false
-          # Run the lockfile-pinned local CLI (`@tauri-apps/cli` exact-
-          # pinned in package.json, installed by the secretless `npm ci`
-          # step above) instead of tauri-action's default behaviour of
-          # `npm install -g @tauri-apps/cli@v2` INSIDE this step — an
-          # unpinned registry fetch executing with the write-scoped
-          # GITHUB_TOKEN in env (#822).
-          tauriScript: ${{ matrix.platform == 'ubuntu-24.04' && 'bash scripts/in-jammy.sh node_modules/.bin/tauri' || 'npm run tauri' }}
-          # `-v` raises tauri-bundler's log level from Info to Debug, which
-          # is the only way to surface the real stdout/stderr of the
-          # external bundlers (linuxdeploy on Linux, candle/light on
-          # Windows, codesign on macOS). Without it, every bundling
-          # failure shows only the generic `failed to run <tool>` wrapper
-          # from `output_ok()` in tauri-bundler — no underlying error
-          # text. The release matrix only fires on tag pushes, so the
-          # extra log volume is acceptable for the diagnostic value.
-          # `--config .github/tauri.skip-before-build.conf.json` merges
-          # `"beforeBuildCommand": null` over tauri.conf.json (JSON Merge
-          # Patch — null deletes the key), so NO JS runs inside this
-          # secret-bearing step; the frontend was already built by the
-          # "Build frontend (no secrets in env)" step above (#815). A
-          # checked-in file rather than inline JSON because tauri-action
-          # tokenizes `args` with string-argv, which strips the quotes
-          # inline JSON needs.
-          args: --target ${{ matrix.target }} -v --config .github/tauri.skip-before-build.conf.json
-
-      # Tauri 2's AppImage bundler emits a .DirIcon symlink with an
-      # absolute path into the build machine's file tree (broken on every other
-      # machine) and points the AppDir-root agaric.png at the 16×16 icon
-      # (ignored by Ubuntu 24's file manager/dock). tauri-action@v0 has already
-      # uploaded the broken AppImage as a draft release asset at this point; we
-      # repair the AppDir symlinks, repack the AppImage with
-      # linuxdeploy-plugin-appimage, and then replace the asset on the draft
-      # release via `gh release upload --clobber`.
-      #
-      # FIX_APPIMAGE_STRICT=1 makes the script fail (rather than
-      # warn-and-continue) if the seeded tool is missing, so the release never
-      # ships the un-repacked AppImage.
-      #
-      # tauri-action passes `--target` so the bundle output lives under
-      # `src-tauri/target/<triple>/release/bundle/...`, not the unprefixed
-      # `src-tauri/target/release/bundle/...` we'd see on a no-target build.
-      # Every step below has to use the triple-prefixed path or it sees an
-      # empty bundle directory and fails.
-      - name: Snapshot pre-fix AppImage size
-        if: matrix.platform == 'ubuntu-24.04'
-        id: prefix_size
-        env:
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
-          if [ ${#appimages[@]} -eq 0 ]; then
-            echo "ERROR: No pre-fix Agaric_*_amd64.AppImage found in $BUNDLE_DIR" >&2
-            exit 1
-          fi
-          size=$(stat -c %s "${appimages[0]}")
-          echo "Pre-fix AppImage: ${appimages[0]} ($size bytes)"
-          echo "size=$size" >> "$GITHUB_OUTPUT"
-          echo "path=${appimages[0]}" >> "$GITHUB_OUTPUT"
-
-      - name: Fix AppImage icon symlinks and repack
-        if: matrix.platform == 'ubuntu-24.04'
-        env:
-          FIX_APPIMAGE_STRICT: '1'
-          # The repack embeds this, and zsyncmake writes the `.zsync` beside
-          # the AppImage, so AppImageUpdate and the AppImage managers that use
-          # it can update an AppImage from the newest release.
-          LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|jfolcini|agaric|latest|Agaric_*_amd64.AppImage.zsync'
-        run: |
-          # Pass the triple-prefixed AppDir explicitly; the script's default
-          # only works for a no-target host build.
-          bash scripts/in-jammy.sh bash scripts/fix-appimage-icons.sh \
-            "src-tauri/target/${{ matrix.target }}/release/bundle/appimage/Agaric.AppDir"
-
-      # NAME IS DELIBERATELY NARROW (#4080). This step verifies the icon
-      # wiring and the repack size — nothing here starts the program. It was
-      # written for an icon bug and its four assertions all passed on 0.9.7, a
-      # build that could not reach its first window. The boot check is the
-      # separate step below.
-      - name: Verify repacked AppImage (icon + size only)
-        if: matrix.platform == 'ubuntu-24.04'
-        env:
-          PRE_FIX_SIZE: ${{ steps.prefix_size.outputs.size }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-        shell: bash
-        run: |
-          set -euo pipefail
-          APPDIR="$BUNDLE_DIR/Agaric.AppDir"
-
-          # 1. .DirIcon must be a relative symlink to Agaric.png.
-          if [ ! -L "$APPDIR/.DirIcon" ]; then
-            echo "ERROR: $APPDIR/.DirIcon is not a symlink" >&2
-            exit 1
-          fi
-          link_target="$(readlink "$APPDIR/.DirIcon")"
-          if [ "$link_target" != "Agaric.png" ]; then
-            echo "ERROR: .DirIcon points to '$link_target', expected 'Agaric.png' (relative)" >&2
-            exit 1
-          fi
-          echo "OK: .DirIcon → Agaric.png"
-
-          # 2. agaric.png at AppDir root must exist (follow the symlink).
-          if [ ! -f "$APPDIR/agaric.png" ]; then
-            echo "ERROR: $APPDIR/agaric.png does not resolve to a regular file" >&2
-            exit 1
-          fi
-
-          # 3. agaric.png must be at least 128×128 (128 / 256 / 512 accepted).
-          # `agaric.png` is a relative symlink that fix-appimage-icons.sh
-          # points at usr/share/icons/hicolor/256x256/apps/agaric.png, so
-          # `file` without `-L` reports "symbolic link to ..." instead of
-          # the resolved PNG dimensions. `file -L` (capital L) follows the
-          # symlink and reports the target's PNG image header.
-          info="$(file -L "$APPDIR/agaric.png")"
-          echo "agaric.png: $info"
-          if ! grep -Eq '(128 x 128|256 x 256|512 x 512)' <<<"$info"; then
-            echo "ERROR: agaric.png is not ≥128×128 (got: $info)" >&2
-            exit 1
-          fi
-          echo "OK: agaric.png is WM-friendly size"
-
-          # 4. The repacked AppImage must exist and be at least as large as the
-          # pre-fix one (a repack smaller than the original almost always means
-          # linuxdeploy-plugin-appimage silently produced a stub).
-          shopt -s nullglob
-          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
-          if [ ${#appimages[@]} -eq 0 ]; then
-            echo "ERROR: No repacked Agaric_*_amd64.AppImage found" >&2
-            exit 1
-          fi
-          post_size=$(stat -c %s "${appimages[0]}")
-          echo "Post-fix AppImage: ${appimages[0]} ($post_size bytes, pre-fix was $PRE_FIX_SIZE bytes)"
-          if [ "$post_size" -lt "$PRE_FIX_SIZE" ]; then
-            echo "ERROR: repacked AppImage ($post_size bytes) is smaller than pre-fix ($PRE_FIX_SIZE bytes)" >&2
-            exit 1
-          fi
-          echo "OK: repacked AppImage ≥ pre-fix size"
-
-      - name: Verify the AppImage bundles the capture plugins
-        # #5718: without them the AppImage finds no camera or microphone.
-        if: matrix.platform == 'ubuntu-24.04'
-        env:
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-        run: bash scripts/check-appimage-media-plugins.sh "$BUNDLE_DIR/Agaric.AppDir"
-
-      # #4080 Tier 2 — start the artifact we are about to sign and publish.
-      #
-      # 0.9.7 was built, bundled, signed, uploaded and given an updater
-      # `latest.json` with all four platform jobs green, on a binary that
-      # aborted before its first window. Every check we had answered "does it
-      # compile and unpack", never "does it run". This one runs it.
-      #
-      # It runs after the repack and before anything is signed: `sign` and
-      # `publish-release` need this job, so a build that does not start gets no
-      # updater signature and no `latest.json`, and stays a draft.
-      #
-      # Linux only. The weekly `desktop-boot` lane of
-      # `scheduled-deep-checks.yml` starts the Windows and macOS builds.
-      - name: Smoke-boot the repacked AppImage (Xvfb)
-        if: matrix.platform == 'ubuntu-24.04'
-        env:
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-          # `bootstrap_spaces_and_sweep` (src-tauri/src/lib.rs) logs this as the
-          # last step of opening the vault: past the migrations, the recovery
-          # and the repairs. It takes well under a second on an empty vault.
-          BOOT_LINE: 'boot: space bootstrap, sweep and repairs done'
-          # A ceiling, not a sleep: the step stops polling once the line
-          # appears. Above a dbus call's 25s default timeout, on which 0.9.9's
-          # boot stalled (#4418).
-          BOOT_SECONDS: '90'
-          # How long the app must stay up after that line: the event loop, and
-          # with it the page and the background tasks, starts after it.
-          MIN_ALIVE_SECONDS: '20'
-          # Annotate (not fail) a boot slower than this. The ceiling bounds how
-          # long we WAIT; this bounds how long we stay QUIET about it.
-          SLOW_BOOT_WARN_SECONDS: '10'
-          # Attempts before calling it a real failure. See the rationale on
-          # the retry driver below: the underlying launch is flaky, and a
-          # single attempt gates publication of the whole release on it.
-          MAX_BOOT_ATTEMPTS: '3'
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
-          if [ ${#appimages[@]} -eq 0 ]; then
-            echo "ERROR: No repacked Agaric_*_amd64.AppImage found to boot" >&2
-            exit 1
-          fi
-          APPIMAGE_BIN="${appimages[0]}"
-
-          # One attempt. Returns 0 on a proven boot, 1 otherwise.
-          boot_attempt() {
-            echo "===== boot smoke: attempt ${attempt:-1} of $MAX_BOOT_ATTEMPTS ====="
-            # Throwaway vault. `AGARIC_E2E_SANDBOX=1` makes the relocation
-            # MANDATORY (app_paths.rs), so if the override were ever dropped the
-            # app fails loudly here instead of quietly opening a real vault —
-            # the runner being ephemeral is not the thing keeping this safe.
-            SANDBOX="$(mktemp -d)"
-            export AGARIC_DATA_DIR="$SANDBOX/data"
-            export AGARIC_E2E_SANDBOX=1
-            mkdir -p "$AGARIC_DATA_DIR"
-
-            # Extract-and-run, so the boot needs no FUSE on the runner. It
-            # still exercises the real AppRun, the bundled libraries and the
-            # real binary — it does NOT cover the squashfs mount path, which
-            # is the one launch failure this step cannot see.
-            export APPIMAGE_EXTRACT_AND_RUN=1
-
-            # #4418 — POLL for the boot artifact instead of sleeping the whole
-            # budget, and give the boot room to be slow rather than assuming
-            # it is fast.
-            #
-            # The 0.9.9 failure was exit 124 (ALIVE at the deadline) with only
-            # an AT-SPI dbus failure in boot.log — which is equally consistent
-            # with a boot BLOCKED on a dbus call as with one hung forever. A
-            # dbus method call's default timeout is 25s, i.e. LONGER than the
-            # old 20s budget, so a boot stalled on one was being killed a few
-            # seconds before it would have completed. Polling costs nothing
-            # when the boot is fast (it exits within ~1s of the log appearing,
-            # measured at ~60ms locally) and costs only wall-clock when it is
-            # slow, so the budget can be generous without slowing the job down.
-            #
-            # `dbus-run-session` gives the app a real session bus so the a11y
-            # lookup resolves instead of stalling. It is the one concrete
-            # anomaly CI shows, so it is worth providing rather than guessing
-            # at graphics flags; if the runner image ever drops it we fall back
-            # rather than fail, since it is a mitigation and not a requirement.
-            # LAST attempt: PROBE before deciding to drop the launcher, rather
-            # than dropping it unconditionally. `command -v` only proves the
-            # binary exists, not that it can start a bus, and #4418's own
-            # evidence is that a real session bus is what fixed the original
-            # hang — unconditionally dropping it on the final try would spend
-            # that attempt on exactly the configuration that already failed
-            # twice. A cheap, throwaway probe distinguishes "present but
-            # cannot start a bus" from "present and healthy, the first two
-            # attempts failed for some other reason" directly, so the
-            # fallback engages only when the probe itself proves the bus is
-            # unusable. `timeout` bounds it: a probe that wedges must degrade
-            # to the safe fallback, not hang the step and gate the release the
-            # way this whole retry exists to avoid.
-            #
-            # The probe runs under `xvfb-run -a dbus-run-session -- true` —
-            # the SAME wrapper the real launch below uses (`setsid xvfb-run
-            # -a "${launcher[@]}" …`), not a bare `dbus-run-session -- true`.
-            # A bus that starts standalone but not inside `xvfb-run`'s
-            # environment would pass a standalone probe and still fail the
-            # real attempt (#4454) — vouching for the bus outside the
-            # environment it is actually asserting about is weaker evidence
-            # than it reads.
-            #
-            # Budget bumped 10s -> 15s for the extra Xvfb startup this wrapper
-            # now pays. NEITHER term is a CI measurement, and the two have
-            # different provenance, so do not read 15 as derived: this probe
-            # has never executed in a release at all (#4454), so no run exists
-            # to measure. `dbus-run-session -- true` was timed off-CI at under
-            # 0.1s (n=3); the `xvfb-run` term — forking Xvfb and waiting for it
-            # to accept a connection — is an ESTIMATE of a few seconds and is
-            # measured nowhere. 15 is a deliberately loose bound, not a budget.
-            # If it turns out too tight the failure is visible and degrades
-            # safely rather than hanging: the probe fails, the `::warning::`
-            # below fires, and the attempt falls back to booting without the
-            # session bus. Re-derive from the first release that actually runs
-            # this rather than trusting the number.
-            #
-            # A probe that PASSES is still not a full guarantee, on two axes:
-            # (1) TIME — a probe that passes now does not prove the bus (or
-            # the X server) stays healthy for the rest of the attempt;
-            # (2) SCOPE — the
-            # probe's `xvfb-run` starts its OWN throwaway Xvfb instance and
-            # tears it down immediately, so it proves the bus works under
-            # `xvfb-run` in general, not that it will keep working under the
-            # SPECIFIC Xvfb instance the real launch starts moments later.
-            # Both are strictly more evidence than `command -v` alone, at the
-            # cost of at most a few seconds paid once, on the final attempt
-            # only.
-            if [ "${attempt:-1}" -ge "$MAX_BOOT_ATTEMPTS" ] && [ "$MAX_BOOT_ATTEMPTS" -gt 1 ]; then
-              if ! command -v dbus-run-session >/dev/null 2>&1; then
-                # Binary absent: image drift. The apt pin above should make
-                # this unreachable, so reaching it means the pin no longer
-                # covers what it claims.
-                echo "::warning::Final attempt: dbus-run-session is NOT INSTALLED (image drift — the apt pin no longer provides it); booting WITHOUT it, so a missing session bus degrades to the previous behaviour instead of gating the release." >&2
-                launcher=()
-              elif timeout -k 5 15 xvfb-run -a dbus-run-session -- true >/dev/null 2>&1; then
-                echo "Final attempt: dbus-run-session probed healthy under xvfb-run (started and tore down a real bus in the same wrapper the launch uses); keeping it for this attempt too."
-                launcher=(dbus-run-session --)
-              else
-                # Binary present, probe FAILED under xvfb-run. That is the
-                # #4418 case — a bus that cannot start in the environment
-                # that actually matters — but it is NOT the only thing that
-                # lands here: wrapping the probe in `xvfb-run` also means a
-                # broken or absent Xvfb fails it, and the probe cannot tell
-                # the two apart. Dropping `dbus-run-session` is the right
-                # move either way (it is the #4418 mitigation, and a broken
-                # Xvfb fails the launch below regardless), but the annotation
-                # a maintainer actually reads must not assert a cause the
-                # probe did not establish. Distinguishing "present" from
-                # "absent" is the entire reason the probe replaced a bare
-                # `command -v`, so it still says which of those it saw.
-                echo "::warning::Final attempt: dbus-run-session IS INSTALLED but the live probe FAILED under xvfb-run (the same wrapper the launch uses — so either the bus cannot start there, the #4418 shape, or Xvfb itself is unusable, which would fail the launch anyway; the probe cannot separate them); booting WITHOUT dbus-run-session, so a broken session bus degrades to the previous behaviour instead of gating the release." >&2
-                launcher=()
-              fi
-            else
-              # MAX_BOOT_ATTEMPTS<=1 on the final (only) attempt: the
-              # `[ "$MAX_BOOT_ATTEMPTS" -gt 1 ]` guard above deliberately
-              # keeps that case out of the probe branch (#4454). The probe's
-              # value is comparing a live result against two prior plain
-              # failures; with only one attempt configured there is nothing to
-              # compare against, and paying the xvfb-run + dbus-run-session
-              # startup cost on every single-attempt run (which today means
-              # every manual/debug run — CI's own pin is `'3'`, see
-              # MAX_BOOT_ATTEMPTS above) buys nothing. Silence would still
-              # lose the check without a trace, so say so — but ONLY the
-              # notice is special-cased. The fallback itself is the one shared
-              # `command -v` path below, not a second copy of it: the earlier
-              # version duplicated those five lines, and since this branch
-              # never executes under CI's pinned `'3'`, a drift between the
-              # two copies would have gone uncaught by every release.
-              if [ "${attempt:-1}" -ge "$MAX_BOOT_ATTEMPTS" ]; then
-                echo "::notice::MAX_BOOT_ATTEMPTS=$MAX_BOOT_ATTEMPTS: skipping the live dbus-run-session probe (it only pays for itself as a tiebreaker after prior failed attempts, of which there are none to compare against with only one attempt configured); falling back to a plain command -v check." >&2
-              fi
-              if command -v dbus-run-session >/dev/null 2>&1; then
-                launcher=(dbus-run-session --)
-              else
-                echo "::warning::dbus-run-session unavailable on this runner; booting without a session bus. The a11y/dbus stall this mitigates is unguarded for this run." >&2
-                launcher=()
-              fi
-            fi
-
-            set +e
-            # `setsid` so the whole tree — xvfb-run -> dbus-run-session -> AppRun
-            # -> the app — lands in one process group. Killing `$!` alone would
-            # only reap `xvfb-run`, two levels above the process that hung, and
-            # a hung app would survive into the next attempt and outlive the step.
-            # Echo the env from INSIDE the child before exec'ing the AppImage.
-            # `xvfb-run` and `dbus-run-session` set DISPLAY / DBUS_SESSION_BUS_ADDRESS
-            # only for their child, so printing them from the step shell reported
-            # `<unset>` on every failure — reading as "the dbus mitigation never
-            # applied" when it may have worked perfectly. A diagnostic that always
-            # says the same thing tells you nothing.
-            # shellcheck disable=SC2016  # single quotes are REQUIRED: these must
-            # expand inside the child, after xvfb-run/dbus-run-session have set
-            # them. Expanding here would print the step shell's values — the bug.
-            setsid xvfb-run -a "${launcher[@]}" \
-              bash -c 'echo "[child-env] DISPLAY=${DISPLAY:-<unset>} DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-<unset>}"; exec "$0"' \
-              "$APPIMAGE_BIN" > "$SANDBOX/boot.log" 2>&1 &
-            app_pid=$!
-            # `$!` is the pid bash FORKED; it only becomes a group leader once it
-            # has execve'd setsid AND the setsid() syscall has returned. This `ps`
-            # races that. If it wins, `pgid` is OUR OWN group — and the reap below
-            # would then SIGKILL the step's shell and everything sharing its group
-            # (the runner does not setsid the step shell, so that reaches upward).
-            # It runs on EVERY attempt, including a fully successful boot, and the
-            # retry loop cannot recover because the shell running it is what died.
-            # The child normally wins this race; the guard is here because the
-            # consequence is severe, it reads as unexplained infra failure rather
-            # than a test failure, and a stubbed xvfb-run always execs fast enough
-            # to hide it — so no local verification can cover it.
-            own_pgid=$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ')
-            pgid=$(ps -o pgid= -p "$app_pid" 2>/dev/null | tr -d ' ')
-            if [ -z "$own_pgid" ]; then
-              # We could not read our OWN group, so the comparison below can never
-              # fire and the guard would be inert precisely when it cannot verify
-              # safety. Refuse the group kill outright rather than trust it.
-              pgid=""
-            elif [ -z "$pgid" ] || [ "$pgid" = "$own_pgid" ]; then
-              pgid=""   # setsid had not taken effect yet — never kill our own group
-            fi
-
-            code=""
-            booted=0
-            waited=0
-            while [ "$waited" -lt "$BOOT_SECONDS" ]; do
-              # `/dev/null` as a second operand is load-bearing: `nullglob` is on,
-              # so before the log exists the glob expands to ZERO words and a bare
-              # `grep -qs PATTERN` would read the step's STDIN. That is benign only
-              # because hosted runners close it; given an open stdin the first poll
-              # blocks forever and the job burns its timeout — the exact outcome
-              # this step exists to prevent.
-              if grep -qsF "$BOOT_LINE" "$AGARIC_DATA_DIR"/logs/agaric.log* /dev/null 2>/dev/null; then
-                booted=1
-                break
-              fi
-              if ! kill -0 "$app_pid" 2>/dev/null; then
-                wait "$app_pid"; code="exited:$?"
-                break
-              fi
-              sleep 1
-              waited=$((waited + 1))
-            done
-
-            # DWELL. The event loop starts after the boot line, so hold for
-            # MIN_ALIVE_SECONDS and re-assert liveness. It detects an EXIT, not a
-            # hang: a process that wedges after the line but stays alive passes.
-            if [ "$booted" = "1" ]; then
-              echo "boot line after ${waited}s; holding ${MIN_ALIVE_SECONDS}s to prove it stays up"
-              # The ceiling would otherwise swallow a slow boot silently.
-              if [ "$waited" -ge "${SLOW_BOOT_WARN_SECONDS:-10}" ]; then
-                echo "::warning::AppImage boot took ${waited}s to open an empty vault (locally under 1s). Passing, but this is a latency regression worth investigating — see #4418."
-              fi
-              held=0
-              while [ "$held" -lt "$MIN_ALIVE_SECONDS" ]; do
-                if ! kill -0 "$app_pid" 2>/dev/null; then
-                  wait "$app_pid"; code="exited-after-boot:$?"
-                  break
-                fi
-                sleep 1
-                held=$((held + 1))
-              done
-              # One final probe AFTER the last sleep. Without it the dwell's last
-              # `kill -0` ran a second early and an exit inside that final second
-              # read as a pass — the comment above promises a re-assertion, so
-              # make it literally true.
-              if [ -z "$code" ] && ! kill -0 "$app_pid" 2>/dev/null; then
-                wait "$app_pid"; code="exited-after-boot:$?"
-              fi
-              [ -z "$code" ] && code="alive" && \
-                echo "OK: still alive ${held}s after the boot line appeared"
-            fi
-            [ -z "$code" ] && code="timeout"
-
-            # #4418 note 1 — SNAPSHOT PROCESS STATE BEFORE KILLING ANYTHING.
-            # The diagnostics below used to `pgrep` after the reap, so in the
-            # `timeout` (hang) case — the one `wchan` exists for — the target was
-            # already dead and it printed "(no processes remain)". This step's
-            # whole justification is that 0.9.9 gave us no kernel-level datum;
-            # capturing after the kill would have reproduced exactly that.
-            #
-            # `wchan` is the payload: for a process blocked rather than crashed,
-            # the kernel function it is waiting in names the cause.
-            # ONE comma-separated argument, not word-split bare pids: procps may
-            # reject the split form, and because the call is guarded by `|| true`
-            # a rejection would leave PROC_SNAPSHOT empty — silently dropping the
-            # `wchan` capture that is this whole change's payload. A diagnostic
-            # that can fail quietly is the failure it was added to prevent.
-            # Match the AppImage BASENAME, not a bare 'agaric': the runner's
-            # workspace is /home/runner/work/agaric/agaric, so an unanchored
-            # match sweeps in every process whose cmdline embeds the repo path
-            # and buries the wchan rows that are the point of this capture.
-            #
-            # That basename arm alone only matches the top-level AppImage
-            # runtime wrapper. With APPIMAGE_EXTRACT_AND_RUN=1 the runtime
-            # extracts to /tmp/appimage_extracted_<hex> and execs
-            # <dir>/AppRun, which execs <dir>/usr/bin/agaric — neither
-            # cmdline contains the AppImage's basename, so the real app
-            # process (the one the wchan capture exists for) was silently
-            # dropped from the snapshot. Add an `appimage_extracted` arm to
-            # catch AppRun and the app under it. It stays as narrow as the
-            # basename arm: that substring is distinctive to the extraction
-            # tmpdir and never appears in the runner's own workspace path
-            # (/home/runner/work/agaric/agaric), so it does not reopen the
-            # noise problem the basename-only match was introduced to close.
-            #
-            # Unverifiable from this repo: this arm assumes the AppImage's
-            # generated AppRun execs the app by ABSOLUTE path, so the child
-            # process's cmdline still contains the extraction tmpdir and
-            # matches `appimage_extracted` here. That is what Tauri's
-            # bundled AppRun does today. If it ever exec'd the binary by a
-            # RELATIVE path instead, only the AppRun process itself would
-            # match this pattern — not `usr/bin/agaric`, the process this
-            # whole snapshot exists to capture `wchan` for — and that gap
-            # would not be visible from this file alone.
-            #
-            # The basename is escaped before interpolation into this ERE.
-            # An unescaped basename would treat version dots
-            # (`Agaric_X.Y.Z_amd64.AppImage`) as `.` wildcards — harmless,
-            # since a wildcard still matches the literal character it
-            # stands in for — but a version carrying an actual ERE
-            # quantifier is worse than a wildcard: semver build metadata
-            # (`Agaric_0.9.9+build_amd64.AppImage`) has a literal `+`, and
-            # `9+` would consume it as "one or more 9s", so the arm stops
-            # matching the literal path entirely and silently narrows the
-            # snapshot to whatever the `appimage_extracted` arm still
-            # catches. Escape every ERE metacharacter, not just dots.
-            # shellcheck disable=SC2016  # single quotes are REQUIRED: this
-            # is a literal sed pattern, not a shell expansion — expanding
-            # `$(){}` here would run them as the step shell's own syntax
-            # instead of handing sed a literal character class.
-            _appimage_basename_re="$(printf '%s' "$(basename "$APPIMAGE_BIN")" | sed 's/[]+*.?^$(){}|[\]/\\&/g')"
-            snap_pids="$(pgrep -f "$_appimage_basename_re|appimage_extracted|[Xx]vfb|dbus-run-session" | paste -sd, - || true)"
-            if [ -n "$snap_pids" ]; then
-              PROC_SNAPSHOT="$(ps -o pid,stat,etimes,wchan:24,comm -p "$snap_pids" 2>&1)" \
-                || PROC_SNAPSHOT="(ps failed for pids '$snap_pids': $PROC_SNAPSHOT)"
-            else
-              PROC_SNAPSHOT="(no agaric/appimage_extracted/Xvfb/dbus processes matched at snapshot time)"
-            fi
-
-            # #4418 note 5 — re-probe the group before giving up on it. The guard
-            # above clears `pgid` when `ps` beat setsid()'s return, but by now the
-            # child HAS execve'd into the new group, so a second read usually finds
-            # it. Killing `$app_pid` alone in that window would orphan
-            # dbus-run-session -> AppRun -> app into the next attempt and past the
-            # step — leaking the very tree the reap exists to collect.
-            # Only re-probe when we can still VERIFY the answer. If `own_pgid` is
-            # unreadable the comparison below can never fire, so re-probing would
-            # silently undo the refusal set above and let the group kill proceed
-            # unverified — these two guards, added in separate review rounds,
-            # were cancelling each other out.
-            if [ -z "$pgid" ] && [ -n "$own_pgid" ]; then
-              pgid=$(ps -o pgid= -p "$app_pid" 2>/dev/null | tr -d ' ')
-              [ "$pgid" = "$own_pgid" ] && pgid=""
-            fi
-
-            # Reap the GROUP, not just the leader.
-            if [ -n "$pgid" ]; then
-              kill -TERM "-$pgid" 2>/dev/null
-              sleep 1
-              kill -KILL "-$pgid" 2>/dev/null
-            else
-              # No usable group: still reap the leader so a hung app cannot leak
-              # into the next attempt or outlive the step.
-              kill -TERM "$app_pid" 2>/dev/null
-              sleep 1
-              kill -KILL "$app_pid" 2>/dev/null
-            fi
-            wait "$app_pid" 2>/dev/null
-            set -e
-
-            echo "----- first 200 lines of boot output -----"
-            sed -n '1,200p' "$SANDBOX/boot.log" || true
-            echo "------------------------------------------"
-
-            # CHECK 1 — the vault opened: the app logged BOOT_LINE. The log lands
-            # under the throwaway AGARIC_DATA_DIR, so finding it also proves the
-            # sandbox override took effect.
-            #
-            # NOTE the glob. `build_log_file_appender` uses a DAILY rotation with
-            # `filename_prefix("agaric.log")`, so tracing-appender appends the
-            # date: the file on disk is `agaric.log.YYYY-MM-DD`, never plain
-            # `agaric.log`. A hardcoded `agaric.log` here would fail every
-            # release with a message blaming boot for a naming mistake.
-            app_logs=("$AGARIC_DATA_DIR"/logs/agaric.log*)
-            if [ ${#app_logs[@]} -eq 0 ]; then
-              echo "ERROR: no log file under $AGARIC_DATA_DIR/logs after ${waited}s" >&2
-              echo "       (budget ${BOOT_SECONDS}s; a shorter time means the process ended" >&2
-              echo "       early rather than the budget expiring)." >&2
-              echo "       Outcome was '$code' — see below for the full vocabulary." >&2
-              echo "       Read the boot output dumped above FIRST: if it shows xvfb-run or" >&2
-              echo "       the AppImage failing to start, the process never reached Rust at" >&2
-              echo "       all and none of the boot-phase readings below apply." >&2
-              echo "       Otherwise '\$code' is the tell — it is a STRING now, not an" >&2
-              echo "       exit status: 'timeout' = alive at the deadline but never produced" >&2
-              echo "       the artifact; 'exited:N' = ended on its own before booting" >&2
-              echo "       (134 = SIGABRT under panic=abort, 101 = an early panic on an" >&2
-              echo "       unwinding build, 0 = a quiet false start)." >&2
-              echo "       ('alive' and 'exited-after-boot:N' should not be reachable here —" >&2
-              echo "       both require booted=1, which requires the log line to have been" >&2
-              echo "       read at least once; getting here with either would mean the app" >&2
-              echo "       deleted its own log file sometime in the up-to-${MIN_ALIVE_SECONDS}s dwell" >&2
-              echo "       before the reap. Practically unreachable, not structurally" >&2
-              echo "       impossible.) There is no" >&2
-              echo "       124 any more — \$code never carries a timeout(1) status. Or the" >&2
-              echo "       sandbox override was not honoured. Sandbox tree:" >&2
-              find "$SANDBOX" -maxdepth 3 >&2 || true
-              # #4418 — the 0.9.9 failure left nothing to diagnose with: the
-              # captured boot.log held one dbus warning and the step stopped.
-              # Dump what distinguishes "hung before graphics init" from
-              # "hung after" so the NEXT occurrence is answerable without a
-              # local reproduction (which did not reproduce it).
-              echo "       --- full boot.log ($(wc -c < "$SANDBOX/boot.log") bytes) ---" >&2
-              cat "$SANDBOX/boot.log" >&2 || true
-              echo "       --- environment ---" >&2
-              echo "       XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<unset>} (step shell's own value —" >&2
-              echo "        carried here in case the child never reached its [child-env] echo" >&2
-              echo "        in the boot.log dump above, e.g. xvfb-run itself failed to start)" >&2
-              echo "       (the app's own DISPLAY/DBUS are on the [child-env] line of" >&2
-              echo "        boot.log above — the step shell's values are NOT the app's)" >&2
-              echo "       --- process state captured BEFORE the reap ---" >&2
-              printf '%s\n' "$PROC_SNAPSHOT" | sed 's/^/       /' >&2
-              return 1
-            fi
-            if ! grep -qhF "$BOOT_LINE" "${app_logs[@]}"; then
-              echo "ERROR: ${app_logs[*]} has no '$BOOT_LINE' line: the boot ended ('$code')" >&2
-              echo "       or stopped after the last line below." >&2
-              tail -c 4000 "${app_logs[@]}" >&2 || true
-              # A hang lands here too, and needs the process state to be answerable.
-              if [ "$code" = "timeout" ]; then
-                echo "       Process was ALIVE at the deadline: a hang. Full diagnostics:" >&2
-                echo "       --- full boot.log ($(wc -c < "$SANDBOX/boot.log") bytes) ---" >&2
-                cat "$SANDBOX/boot.log" >&2 || true
-                echo "       --- environment ---" >&2
-                echo "       XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<unset>} (step shell's own value —" >&2
-                echo "        carried here in case the child never reached its [child-env] echo" >&2
-                echo "        in the boot.log dump above)" >&2
-                echo "       (the app's own DISPLAY/DBUS are on the [child-env] line of" >&2
-                echo "        boot.log above — the step shell's values are NOT the app's)" >&2
-                echo "       --- process state captured BEFORE the reap ---" >&2
-                printf '%s\n' "$PROC_SNAPSHOT" | sed 's/^/       /' >&2
-              fi
-              return 1
-            fi
-            echo "OK: the boot finished and logged '$BOOT_LINE'"
-
-            # CHECK 2 — and it did not exit on its own.
-            #
-            # A desktop app that really booted stays up. Every "exited"
-            # outcome is a failure however tidy the code, **exit 0 included**:
-            # a silent, instant, successful-looking exit is precisely the shape
-            # a false green takes here — a single-instance handoff produces
-            # exactly that, and did, when this check was first tried by hand
-            # against 0.9.8.
-            #
-            # The old form asserted this by requiring `timeout` to report 124.
-            # Polling asserts the same property directly (`kill -0` at the
-            # moment the artifact appears), which is strictly sharper: 124 only
-            # said "alive at 20s", whereas this says "alive at the moment it
-            # finished booting", and it no longer conflates "still healthy"
-            # with "we waited the full budget".
-            case "$code" in
-              alive)
-                : # artifact appeared AND the app survived MIN_ALIVE_SECONDS past it
-                ;;
-              exited-after-boot:*)
-                # Opened the vault, then died: the case the dwell exists for.
-                echo "ERROR: opened the vault, then exited (${code#exited-after-boot:})" >&2
-                echo "       within ${MIN_ALIVE_SECONDS}s of starting its event loop —" >&2
-                echo "       134 = SIGABRT under panic=abort." >&2
-                # The dump above is capped at 200 lines, and the interesting output
-                # of a late-phase failure is at the END. This is the case the dwell
-                # was added to catch, so give it the whole log.
-                echo "       --- full boot.log ($(wc -c < "$SANDBOX/boot.log") bytes) ---" >&2
-                cat "$SANDBOX/boot.log" >&2 || true
-                return 1
-                ;;
-              timeout)
-                echo "ERROR: no boot artifact after ${BOOT_SECONDS}s and the process was" >&2
-                echo "       still alive — a hang, not a crash and not a slow boot." >&2
-                echo "       Diagnostics were dumped by CHECK 1 above." >&2
-                return 1
-                ;;
-              exited:0)
-                echo "ERROR: exited 0 before producing a boot artifact. A booted app stays" >&2
-                echo "       up; a quiet immediate success here means it never really started." >&2
-                return 1
-                ;;
-              exited:134 | exited:101)
-                # 134 is the one that actually fires for a RELEASE AppImage:
-                # `[profile.release]` sets `panic = "abort"`, so a panic raises
-                # SIGABRT and the shell reports 128+6 = 134, never 101. 101 is
-                # kept for a debug/unwinding build run through this by hand.
-                echo "ERROR: Rust panic during boot (${code#exited:} — 134 = SIGABRT under" >&2
-                echo "       panic=abort, 101 = an unwinding build)." >&2
-                return 1
-                ;;
-              exited:137)
-                echo "ERROR: killed by SIGKILL (137); an OOM kill on the runner is the usual" >&2
-                echo "       cause." >&2
-                return 1
-                ;;
-              *)
-                echo "ERROR: process ended unexpectedly (${code})" >&2
-                return 1
-                ;;
-            esac
-
-            # Success only: a failed attempt already returned above and keeps its
-            # tree so the diagnostics stay inspectable.
-            rm -rf "$SANDBOX"
-            return 0
-          }
-
-          # #4418 — retry, because a single attempt gates the release on an
-          # operation that is demonstrably flaky.
-          #
-          # This step is not the only place the real GUI is launched under
-          # Xvfb on a runner: `e2e-tauri-weekly.yml`'s "Run WebdriverIO
-          # real-backend specs (Xvfb)" does the same thing and failed 3 of its
-          # last 5 runs (2026-08-10, 08-17, 08-24). The 0.9.9 release then hit
-          # the same shape here on this step's FIRST ever release run — #4081
-          # landed 2026-08-18, one day after the 0.9.8 bump, so no earlier
-          # release exercised it.
-          #
-          # What that failure cost is why this matters more than a red check:
-          # `sign` and `publish-release` both gate on `build-and-release`
-          # succeeding. One flaky launch left 0.9.9 unpublishable.
-          #
-          # The hang itself is NOT fixed here and this does not pretend to.
-          # Reproducing the CI failure locally did not work: in an ubuntu-24.04
-          # container with the release job's own runtime deps, this exact
-          # invocation boots in ~60ms, with or without the WebKitGTK headless
-          # flags. The one asymmetry worth recording for whoever does chase it
-          # is that CI's boot.log contained ONLY the AT-SPI dbus warning — no
-          # libEGL lines at all — so CI hung EARLIER than graphics init, before
-          # anything the local reproduction reached. Root-causing that belongs
-          # with the weekly-e2e flake; they are very likely the same bug.
-          attempt=1
-          until boot_attempt; do
-            if [ "$attempt" -ge "$MAX_BOOT_ATTEMPTS" ]; then
-              echo "ERROR: boot smoke failed on all $MAX_BOOT_ATTEMPTS attempts." >&2
-              echo "       Not a flake at this point — treat it as a real boot failure." >&2
-              exit 1
-            fi
-            echo "--- attempt $attempt failed; retrying ($((attempt + 1))/$MAX_BOOT_ATTEMPTS) ---" >&2
-            attempt=$((attempt + 1))
-          done
-          if [ "$attempt" -gt 1 ]; then
-            # #4418 note 5 — a retry that succeeds is still a signal. Without an
-            # annotation, a launch failing one attempt in two reports green ~87%
-            # of the time and the only trace is buried in the raw step log. The
-            # flake this step exists to survive would then be invisible, which is
-            # how e2e-tauri-weekly's 3-in-5 failure rate went unnoticed.
-            echo "::warning::AppImage boot smoke needed $attempt attempts (of $MAX_BOOT_ATTEMPTS). The launch is flaky on this runner even though the step passed — see #4418."
-          fi
-          echo "OK: boot smoke passed on attempt $attempt of $MAX_BOOT_ATTEMPTS"
-
-
-      - name: Replace AppImage on draft release with repacked build
-        if: matrix.platform == 'ubuntu-24.04'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
-          if [ ${#appimages[@]} -eq 0 ]; then
-            echo "ERROR: No repacked AppImage to upload" >&2
-            exit 1
-          fi
-          zsync="${appimages[0]}.zsync"
-          if [ ! -f "$zsync" ]; then
-            echo "::error::No $zsync: the repack writes it only when zsyncmake (apt package zsync) is installed and LDAI_UPDATE_INFORMATION is set." >&2
-            exit 1
-          fi
-          echo "Uploading (clobber) ${appimages[0]} and its .zsync to release ${GITHUB_REF_NAME}"
-          gh release upload "${GITHUB_REF_NAME}" "${appimages[0]}" "$zsync" --clobber
-
-      # SLSA build provenance attestations for every released
-      # desktop bundle. Each `subject-path` glob is narrowed to the file
-      # extensions that actually ship on this platform — a single broad
-      # `bundle/**/*` would also pick up build intermediates (e.g. the
-      # uncompressed Agaric.AppDir tree, .json bundle manifests) that we
-      # don't release. The `v3` action shells out to @actions/glob, so the
-      # globs work identically on Linux/macOS/Windows runners.
-      # Order: runs AFTER `tauri-action` (which uploads the bundles
-      # itself) and AFTER the AppImage repack-and-clobber on Linux, so
-      # the attestation hash matches the file actually on the release.
-      # Attestations get pushed to Sigstore + GitHub's attestations API
-      # (not as release assets); `publish-release` verifies them.
-      # The `sign` job verifies them before it signs, and does not attest its
-      # detached `.sig` files: they are verification metadata for the parent
-      # bundle, not standalone artifacts. The in-app updater payloads (#808)
-      # are the raw `.AppImage` (Linux), the raw NSIS `-setup.exe` (Windows),
-      # and the bundler-produced `.app.tar.gz` (macOS); all three ARE attested via
-      # the platform globs below because they ship as distributable binaries
-      # to end users via the in-app updater. (`createUpdaterArtifacts` stays
-      # false, so no bundler-produced `.AppImage.tar.gz` / `.msi.zip` /
-      # `.exe.zip` exist to attest.)
-      # SBOM generation per platform. Two formats so downstream
-      # consumers (Homebrew tap, security scanners) get whichever
-      # they support: SPDX-JSON (Linux Foundation standard) and CycloneDX-JSON
-      # (OWASP standard). Syft (.github/actions/syft-sbom) runs in <30 s
-      # against a directory. Output files are temp-paths so the subsequent
-      # attest + upload steps can reference them by predictable name; the
-      # rust target triple keeps the per-matrix-cell filenames unique.
-      - name: Generate SBOMs (SPDX-JSON + CycloneDX-JSON) and OpenVEX
-        uses: ./.github/actions/syft-sbom
-        with:
-          source: dir:src-tauri/target/${{ matrix.target }}/release/bundle
-          output-prefix: ${{ runner.temp }}/agaric-${{ matrix.target }}
-          binaries: >-
-            src-tauri/target/${{ matrix.target }}/release/agaric${{ runner.os == 'Windows' && '.exe' || '' }}
-            src-tauri/target/${{ matrix.target }}/release/agaric-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
-
-      # Build-time secret scan against the produced bundles.
-      # `gitleaks` catches secrets in source; this catches the orthogonal
-      # case where a secret embedded in a CI env var (e.g.,
-      # GITHUB_TOKEN) silently leaks into the compiled binary.
-      # Linux-only for now (uses GNU `strings` + `grep -E`); cross-platform
-      # promotion via TruffleHog is a follow-up.
-      - name: Build-time secret scan (Linux)
-        if: matrix.platform == 'ubuntu-24.04'
-        shell: bash
-        run: |
-          set -euo pipefail
-          BUNDLE_DIR="src-tauri/target/${{ matrix.target }}/release/bundle"
-          # High-confidence patterns. The list deliberately favours
-          # signature/prefix anchors over generic "looks like a base64
-          # blob" heuristics to keep the false-positive rate near zero.
-          #
-          # The PEM `-----BEGIN ... PRIVATE KEY-----` header alone is NOT
-          # a reliable signal in a compiled binary. `strings` cannot
-          # distinguish a real embedded key from a *validation literal* —
-          # the same header text compiled in as a constant so that code can
-          # assert a PEM it generated, loaded or received starts with the
-          # expected magic. The two are byte-identical to a scanner, and any
-          # cert/key-handling code is liable to carry one, so this is a
-          # standing property of the pattern rather than a one-off: the
-          # regex was tightened for exactly such a literal shortly before
-          # the 0.1.30 release, and while the module that held it has since
-          # been deleted, that changes nothing about the heuristic — the
-          # next one reads the same. Real embedded keys carry the header +
-          # base64 body + matching footer in one contiguous run, so the
-          # regex below requires the header AND footer to appear together;
-          # a validation-only literal cannot satisfy both. PEM keys leaked
-          # into source files (the much more common attack surface) are
-          # already caught by the gitleaks prek hook before they ever
-          # reach a release branch.
-          #
-          # Minisign / Tauri updater key (#815): the very secret this
-          # comment block cites was previously undetectable — the
-          # patterns covered AWS/GitHub/OpenAI/PEM only. A leaked
-          # TAURI_SIGNING_PRIVATE_KEY shows up in one of two shapes:
-          # decoded, as the key file's `untrusted comment: ... secret
-          # key` header line; or as the base64 the env var actually
-          # holds, whose prefix encodes the `untrusted comment:` header.
-          # Two base64 anchors because the header text depends on the
-          # generator: the C minisign tool writes `untrusted comment:
-          # minisign encrypted secret key`, while `cargo tauri signer
-          # generate` (rust-minisign crate, SECRETKEY_DEFAULT_COMMENT)
-          # writes `untrusted comment: rsign encrypted secret key` —
-          # this repo's key is Tauri-generated, so the rsign anchor is
-          # the one that matters. Both anchors are cut at a 3-byte
-          # boundary (33/36 chars) so they are stable base64 prefixes,
-          # and both end in `...IGVuY3J5cHRl` (` encrypted`, cut before its
-          # `d`) so they can
-          # NOT match the updater *public* key (`...IHB1YmxpYyBr` =
-          # ` public k`), which is legitimately embedded in every binary
-          # via tauri.conf.json's `plugins.updater.pubkey`.
-          PATTERNS='(AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|gho_[0-9A-Za-z]{36}|ghu_[0-9A-Za-z]{36}|ghr_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{82}|sk-[0-9A-Za-z]{48}|-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----[A-Za-z0-9+/= ]+-----END (RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----|untrusted comment: [A-Za-z ]*secret key|dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIGVuY3J5cHRl|dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRl)'
-          found=0
-          while IFS= read -r f; do
-            if grep -E -m 1 "$PATTERNS" < <(strings "$f" 2>/dev/null) > /dev/null; then
-              echo "::error file=$f::Potential secret embedded in release bundle"
-              found=1
-            fi
-          done < <(find "$BUNDLE_DIR" -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -executable \) 2>/dev/null || true)
-          if [ "$found" -ne 0 ]; then
-            echo "::error::One or more release bundles match a secret pattern. Investigate before publishing."
-            exit 1
-          fi
-          echo "No secret patterns matched in release bundles."
-
-      - name: Attest desktop bundles (Linux)
-        id: attest_linux
-        if: matrix.platform == 'ubuntu-24.04'
+      # SLSA build provenance for every file the build handed over: the
+      # bundles, which include the in-app updater's payloads (#808: the
+      # `.AppImage`, the NSIS `-setup.exe` and the macOS `.app.tar.gz`), the
+      # AppImage's `.zsync`, the SBOMs and the OpenVEX document. Not the `.sig`
+      # files `sign` adds later: they are metadata of a file that is attested.
+      # The attestation goes to Sigstore and GitHub's attestations API; `sign`
+      # verifies it before it signs, and `publish-release` before it publishes.
+      - name: Attest the desktop files
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
-            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
-            src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.spdx.json
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.cyclonedx.json
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.openvex.json
-
-      - name: Attest desktop bundles (Windows)
-        id: attest_windows
-        if: matrix.platform == 'windows-2025-vs2026'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
-            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.spdx.json
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.cyclonedx.json
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.openvex.json
-
-      - name: Attest desktop bundles (macOS)
-        id: attest_macos
-        if: matrix.platform == 'macos-15'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
-            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.spdx.json
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.cyclonedx.json
-            ${{ runner.temp }}/agaric-${{ matrix.target }}.openvex.json
+          subject-path: ${{ runner.temp }}/release-files/*
 
       # OpenSSF Scorecard's `Signed-Releases` check only inspects the
       # release-page asset list — it does not query the Sigstore
@@ -1230,125 +230,30 @@ jobs:
       # pins; the provenance probe matches ONLY the `.intoto.jsonl` suffix,
       # so a `.sigstore.json` bundle alone caps the release at 8).
       #
-      # The Attest steps above expose a `bundle-path` output pointing at the
-      # local Sigstore bundle. We attach it under a per-platform name (so
-      # Linux/Windows/macOS bundles don't clash on one asset slot) for the
-      # signature dimension, AND (next step) decode its DSSE payload — itself
-      # the in-toto SLSA statement — into a sibling `.intoto.jsonl` for the
-      # provenance dimension. `gh attestation verify` keeps working via the
-      # Sigstore log; both uploads are purely additive.
-      - name: Upload SLSA attestation bundle to release (Linux)
-        if: matrix.platform == 'ubuntu-24.04' && steps.attest_linux.outputs.bundle-path != ''
+      # So the Sigstore bundle of the step above goes on the release under the
+      # target's name, and beside it its DSSE payload, which is the in-toto
+      # SLSA statement, as `.intoto.jsonl`. `gh attestation verify` keeps
+      # working via the Sigstore log; both files are additive.
+      - name: Upload the files, the attestation bundle and the provenance to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Pull the action output into env: rather than inlining the
-          # ${{ }} expression in the `run:` body — defuses zizmor's
-          # template-injection rule by construction.
-          BUNDLE_SRC: ${{ steps.attest_linux.outputs.bundle-path }}
+          # Through env, not inline in `run:` (zizmor's template-injection).
+          BUNDLE_SRC: ${{ steps.attest.outputs.bundle-path }}
           TARGET: ${{ matrix.target }}
-        shell: bash
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          dest="${RUNNER_TEMP}/agaric-${TARGET}.sigstore.json"
-          cp "$BUNDLE_SRC" "$dest"
-          gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
-
-      - name: Upload in-toto provenance to release (Linux)
-        if: matrix.platform == 'ubuntu-24.04' && steps.attest_linux.outputs.bundle-path != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_SRC: ${{ steps.attest_linux.outputs.bundle-path }}
-          TARGET: ${{ matrix.target }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Decode the bundle's base64 DSSE payload(s) into one in-toto
-          # statement per line. jq streams the file, so this handles both a
-          # single-subject bundle and a JSONL multi-subject bundle; the
-          # `// .payload` fallback covers older flat bundle shapes.
-          dest="${RUNNER_TEMP}/agaric-${TARGET}.intoto.jsonl"
-          jq -r '(.dsseEnvelope.payload // .payload) | @base64d' "$BUNDLE_SRC" > "$dest"
-          gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
-
-      - name: Upload SLSA attestation bundle to release (Windows)
-        if: matrix.platform == 'windows-2025-vs2026' && steps.attest_windows.outputs.bundle-path != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_SRC: ${{ steps.attest_windows.outputs.bundle-path }}
-          TARGET: ${{ matrix.target }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          dest="${RUNNER_TEMP}/agaric-${TARGET}.sigstore.json"
-          cp "$BUNDLE_SRC" "$dest"
-          gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
-
-      # Provenance counterpart of the .sigstore.json above (see Linux step).
-      - name: Upload in-toto provenance to release (Windows)
-        if: matrix.platform == 'windows-2025-vs2026' && steps.attest_windows.outputs.bundle-path != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_SRC: ${{ steps.attest_windows.outputs.bundle-path }}
-          TARGET: ${{ matrix.target }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          dest="${RUNNER_TEMP}/agaric-${TARGET}.intoto.jsonl"
-          jq -r '(.dsseEnvelope.payload // .payload) | @base64d' "$BUNDLE_SRC" > "$dest"
-          gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
-
-      - name: Upload SLSA attestation bundle to release (macOS)
-        if: matrix.platform == 'macos-15' && steps.attest_macos.outputs.bundle-path != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_SRC: ${{ steps.attest_macos.outputs.bundle-path }}
-          TARGET: ${{ matrix.target }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          dest="${RUNNER_TEMP}/agaric-${TARGET}.sigstore.json"
-          cp "$BUNDLE_SRC" "$dest"
-          gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
-
-      # Provenance counterpart of the .sigstore.json above (see Linux step).
-      - name: Upload in-toto provenance to release (macOS)
-        if: matrix.platform == 'macos-15' && steps.attest_macos.outputs.bundle-path != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE_SRC: ${{ steps.attest_macos.outputs.bundle-path }}
-          TARGET: ${{ matrix.target }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          dest="${RUNNER_TEMP}/agaric-${TARGET}.intoto.jsonl"
-          jq -r '(.dsseEnvelope.payload // .payload) | @base64d' "$BUNDLE_SRC" > "$dest"
-          gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
-
-      # Attach the per-platform SBOMs to the draft release
-      # so downstream consumers (Homebrew, Nix, security scanners)
-      # can pull them alongside the bundles. The provenance attestation
-      # above already covers each SBOM file's integrity. `--clobber` lets
-      # a re-run after a transient failure overwrite a partial upload.
-      - name: Upload SBOMs to release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh release upload "${GITHUB_REF_NAME}" \
-            "${{ runner.temp }}/agaric-${{ matrix.target }}.spdx.json" \
-            "${{ runner.temp }}/agaric-${{ matrix.target }}.cyclonedx.json" \
-            "${{ runner.temp }}/agaric-${{ matrix.target }}.openvex.json" \
-            --clobber
-
-      # Windows code signing is not wired yet: the application to SignPath
-      # Foundation is pending (README § Code signing policy), and paid
-      # certificates were declined. Until it is approved, tauri-action's
-      # output (`.msi` and `.exe`) is uploaded unsigned to the draft release.
+          dir="$RUNNER_TEMP/release-files"
+          cp "$BUNDLE_SRC" "$dir/agaric-$TARGET.sigstore.json"
+          # One in-toto statement per line. jq streams the file, so this
+          # handles a single bundle and a JSONL of several; the `// .payload`
+          # fallback covers older flat bundle shapes.
+          jq -r '(.dsseEnvelope.payload // .payload) | @base64d' "$BUNDLE_SRC" > "$dir/agaric-$TARGET.intoto.jsonl"
+          # `--clobber` lets a re-run overwrite a partial upload.
+          gh release upload "$TAG" "$dir"/* --repo "$GITHUB_REPOSITORY" --clobber
 
   # ---------------------------------------------------------------------------
-  # Android — separate job because tauri-action@v0 has no Android support.
-  # Mirrors the structure of ci.yml's `android-build` (same scaffold-reset
+  # Android. Mirrors the structure of ci.yml's `android-build` (same scaffold-reset
   # + override-restore + patch-android-build + aarch64 release build) and hands
   # the unsigned APK and App Bundle to the `sign` job as a workflow artifact.
   # ---------------------------------------------------------------------------
@@ -1633,8 +538,8 @@ jobs:
   # Keep it so.
   # ---------------------------------------------------------------------------
   sign:
-    needs: [verify-version, validate, build-and-release, android-build-and-release]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' }}
+    needs: [verify-version, validate, attest-desktop, android-build-and-release]
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.attest-desktop.result == 'success' && needs.android-build-and-release.result == 'success' }}
     runs-on: ubuntu-24.04
     # Waits for the maintainer's approval; the signing secrets live there.
     environment: release
@@ -1826,7 +731,7 @@ jobs:
             ${{ runner.temp }}/unsigned/agaric-android-aarch64.cyclonedx.json
             ${{ runner.temp }}/unsigned/agaric-android-aarch64.openvex.json
 
-      # Mirror the desktop pattern (see same step in the build-and-release
+      # Mirror the desktop pattern (see the last step of the attest-desktop
       # job): attach the Sigstore bundle as a release asset so Scorecard's
       # `Signed-Releases` heuristic, which scans the release asset list
       # (not the Sigstore log), detects the signature. `gh attestation
@@ -1843,8 +748,8 @@ jobs:
           cp "$BUNDLE_SRC" "$dest"
           gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
 
-      # Provenance counterpart of the .sigstore.json above (see the Linux
-      # build-and-release step for the full rationale).
+      # Provenance counterpart of the .sigstore.json above (see the last step
+      # of attest-desktop for the full rationale).
       - name: Upload in-toto provenance to release (Android)
         if: steps.attest_android.outputs.bundle-path != ''
         env:
@@ -1919,13 +824,12 @@ jobs:
           shopt -s nullglob
           for sig in "$tmp"/*.sig; do
             base="$(basename "${sig%.sig}")"
-            # Payload basenames as Tauri actually names them: Agaric_<v>_amd64.AppImage,
-            # Agaric_<v>_x64-setup.exe, Agaric_<v>_x64.app.tar.gz,
-            # Agaric_<v>_aarch64.app.tar.gz. The macOS `.app.tar.gz` gained its
-            # `_<v>` token in tauri-action v1.0.0 (#1194); the `*_<arch>.app.tar.gz`
-            # globs below match the versioned name (the leading `*` swallows
-            # `Agaric_<v>`), and `${base_url}/${base}` derives the correct URL
-            # for the versioned payload asset because `base` IS that asset name.
+            # Payload basenames as `_desktop-build.yml` hands them over:
+            # Agaric_<v>_amd64.AppImage, Agaric_<v>_x64-setup.exe,
+            # Agaric_<v>_x64.app.tar.gz, Agaric_<v>_aarch64.app.tar.gz. The
+            # `*_<arch>.app.tar.gz` globs below match the versioned name (the
+            # leading `*` swallows `Agaric_<v>`), and `${base_url}/${base}` is
+            # the payload's URL because `base` IS that asset name.
             #
             # #2970 — the payload basename (a `.sig` with the extension stripped)
             # is matched on its bundle EXTENSION so every format the release ships
@@ -2030,8 +934,8 @@ jobs:
           # Guard the exact regression #2148 introduced: every updater payload
           # URL must point at an asset that actually exists on the release. The
           # `.sig` names the manifest derives its URLs from must stay in
-          # lockstep with tauri-action's payload naming (e.g. the v1.0.0 #1194
-          # `_<version>` insertion on macOS .app.tar.gz) — otherwise the in-app
+          # lockstep with the names `_desktop-build.yml` gives the payloads
+          # (the macOS `.app.tar.gz` above all) — otherwise the in-app
           # updater 404s at download time, which the non-empty url/signature
           # checks above would NOT catch.
           while IFS= read -r url; do
@@ -2043,9 +947,8 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Finalize the draft release notes after all bundles + SBOMs
-  # have been attested + uploaded: regenerate the changelog (tauri-action
-  # clobbers the pre-created one) and append a copy-pasteable verify-recipe
-  # section. End users (and downstream packagers / security-conscious tinkerers)
+  # have been attested + uploaded: regenerate the changelog and append a
+  # copy-pasteable verify-recipe section. End users (and downstream packagers / security-conscious tinkerers)
   # get an in-line invocation showing exactly how to verify SLSA provenance on
   # what they just downloaded; the same content also lands on the workflow
   # run's step-summary page for the maintainer's at-a-glance check. This job
@@ -2053,8 +956,8 @@ jobs:
   # publishes it.
   # ---------------------------------------------------------------------------
   finalize-release-notes:
-    needs: [verify-version, validate, build-and-release, android-build-and-release, sign]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.sign.result == 'success' }}
+    needs: [verify-version, validate, attest-desktop, android-build-and-release, sign]
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.attest-desktop.result == 'success' && needs.android-build-and-release.result == 'success' && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write # gh release edit appends to the draft release notes
@@ -2103,13 +1006,9 @@ jobs:
           # body, rather than appending the recipe to whatever body is on the
           # draft right now.
           #
-          # Why regenerate instead of append: tauri-action (since v1.0.0,
-          # #1277) overwrites the name AND body of the existing draft when it
-          # runs, replacing the `--generate-notes` changelog the "Ensure draft
-          # release exists" step wrote with the literal `releaseBody` input. By
-          # the time this job runs that changelog is already gone, so appending
-          # to the existing body would ship only the placeholder + recipe (the
-          # exact regression #2148 introduced). Instead, ask GitHub's
+          # Why regenerate instead of append: the body on the draft is whatever
+          # the last writer left (#2148 shipped a placeholder that way), and an
+          # append doubles the recipe on a re-run. So ask GitHub's
           # release-notes API for the changelog again — the same source the
           # pre-create's `gh release create --generate-notes` used (PR titles
           # since the previous tag, auto-detected) — and write
@@ -2147,7 +1046,7 @@ jobs:
   publish-release:
     needs:
       [
-        build-and-release,
+        attest-desktop,
         android-build-and-release,
         sign,
         finalize-release-notes,
@@ -2159,7 +1058,7 @@ jobs:
     # even if finalize's own guard is later loosened. A skipped dependency
     # has result 'skipped' (not 'success'), so `== 'success'` catches it;
     # `!cancelled()` only lets the job evaluate its guard, it does not relax it.
-    if: ${{ !cancelled() && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.sign.result == 'success' && needs.finalize-release-notes.result == 'success' && needs.e2e-tauri.result == 'success' }}
+    if: ${{ !cancelled() && needs.attest-desktop.result == 'success' && needs.android-build-and-release.result == 'success' && needs.sign.result == 'success' && needs.finalize-release-notes.result == 'success' && needs.e2e-tauri.result == 'success' }}
     runs-on: ubuntu-24.04
     environment: release-publish
     permissions:
@@ -2197,7 +1096,7 @@ jobs:
             case "$file" in
               # The files release.yml never attests. Any other file without
               # an attestation fails the release.
-              *.sig | *.zsync | *.sigstore.json | *.intoto.jsonl | */latest.json) continue ;;
+              *.sig | *.sigstore.json | *.intoto.jsonl | */latest.json) continue ;;
             esac
             gh attestation verify "$file" --repo "$REPO" \
               --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$TAG" \
