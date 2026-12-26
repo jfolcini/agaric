@@ -68,7 +68,8 @@ node scripts/prepare-external-bins.mjs
 echo "→ cargo tauri build (release profile, local OS)"
 cargo tauri build
 
-# Bundle-path probes per OS. Mirrors release.yml's upload globs so a
+# Bundle-path probes per OS. Mirrors the globs of _desktop-build.yml's
+# "Collect the files of the release" step (release.yml's build) so a
 # bundle-naming change here surfaces before the tag push. When the
 # Minisign signing key is set in env, also probe macOS's `.app.tar.gz`, the
 # one updater payload that is not the bundle itself: Linux and Windows

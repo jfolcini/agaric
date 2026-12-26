@@ -150,8 +150,7 @@ jobs:
         # of linuxdeploy / candle / light / codesign is captured in CI
         # logs. Without it, every bundling failure surfaces only the
         # generic `failed to run <tool>` wrapper from `output_ok()` in
-        # tauri-bundler, with no underlying error text. See the
-        # equivalent comment in release.yml.
+        # tauri-bundler, with no underlying error text.
         #
         # The whole `-v` output (bundler and linuxdeploy chatter included, a
         # few thousand lines) goes to `tauri-build.log`, which the next step

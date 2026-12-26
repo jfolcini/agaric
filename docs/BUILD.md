@@ -62,7 +62,7 @@ The script is best-effort and idempotent: tools already on PATH are skipped (a p
 
 ### Linux
 
-Install what CI installs (the apt lists in `.github/workflows/ci.yml` and `release.yml` are authoritative — `libayatana-appindicator3-dev`, `patchelf` and the `gstreamer1.0-*` packages are needed only for bundling):
+Install what CI installs (the apt list of `scripts/in-jammy.sh`, the container CI bundles in, is authoritative — `libayatana-appindicator3-dev`, `patchelf` and the `gstreamer1.0-*` packages are needed only for bundling):
 
 ```bash
 sudo apt install -y \
@@ -399,13 +399,15 @@ Each store workflow first checks its file with `gh attestation verify` against t
 1. **`verify-version`** — fail-fast if the tag's version doesn't match the manifests (it's the first job; the bump already happened locally).
 2. **`validate`** — the `_validate.yml` gate CI runs.
 3. **`e2e-tauri`** — the real-backend WebdriverIO lane (`e2e-tauri-weekly.yml`) over every spec, beside the builds; a red run blocks `publish-release`.
-4. **`build-and-release`** — Linux + Windows + macOS (x86_64 + aarch64) desktop bundles, uploaded unsigned to a draft Release created up front.
-5. **`android-launch-smoke`** — builds a release-profile x86_64 APK (`android-launch-smoke.yml`), launches it on an emulator and fails on a dead process or a crash in logcat, then runs `scripts/android-e2e-safe-area.mjs`, `scripts/android-e2e-persist.mjs` (a typed block survives `am force-stop`), `scripts/android-e2e-entry-points.mjs` (the icon's shortcuts, the quick settings tile and another app's text selection) and `scripts/android-e2e-reminders.mjs` (a due task announced with the app closed); the nightly lane runs the same workflow.
-6. **`android-build-and-release`** — the APK and App Bundle, built once the launch smoke is green, beside the desktop builds. It hands them on unsigned, as the run's `android-unsigned` artifact, and restores no cache.
-7. **Provenance + SBOMs** — each artifact gets a Sigstore bundle (`*.sigstore.json` — signature) and an in-toto SLSA statement (`*.intoto.jsonl` — provenance, what OpenSSF Scorecard's Signed-Releases provenance probe matches), plus, per platform, SPDX + CycloneDX SBOMs and an OpenVEX document written from that SBOM (`.github/actions/syft-sbom`): see SECURITY.md § Mitigations, "SBOM and OpenVEX".
-8. **`sign`** — waits for your approval in the `release` environment once every build is done, then signs in one go: it checks the attestation of every file it is about to sign, signs the APK, the App Bundle and the updater payloads, attests the signed Android files, verifies every updater `.sig` with `minisign` against the pubkey pinned in `tauri.conf.json` (#2971), and writes the `latest.json` the in-app updater fetches. Without a signing secret it fails, so the release stays a draft.
-9. **`finalize-release-notes`** — writes the draft's final notes: the changelog and a recipe for verifying the SLSA provenance.
-10. **`publish-release`** — gated on *every* terminal job above reporting success, waits for your approval in the `release-publish` environment ([Trying the draft](#trying-the-draft)), refuses a version older than the newest release, runs `gh attestation verify` on every attested file of the draft, then publishes it and marks it Latest.
+4. **`build-desktop`** — Linux + Windows + macOS (x86_64 + aarch64) desktop bundles, compiled by `_desktop-build.yml` with a token that can only read: no `id-token` or `attestations` permission, no secret, no cache. Each target's bundles, SBOMs and OpenVEX document leave it as the run's `desktop-<target>` artifact, and the job reports their sha256s as its output. The weekly `desktop-boot` lane of `scheduled-deep-checks.yml` runs the same workflow for Windows and the Intel Mac.
+5. **`attest-desktop`** — compiles nothing and installs no package. For each target it downloads that artifact, checks every file against the sha256s the build reported (`scripts/handover.mjs`: a changed, missing or extra file fails the release), attests the files and uploads them, unsigned, to a draft Release it creates.
+6. **`android-launch-smoke`** — builds a release-profile x86_64 APK (`android-launch-smoke.yml`), launches it on an emulator and fails on a dead process or a crash in logcat, then runs `scripts/android-e2e-safe-area.mjs`, `scripts/android-e2e-persist.mjs` (a typed block survives `am force-stop`), `scripts/android-e2e-entry-points.mjs` (the icon's shortcuts, the quick settings tile and another app's text selection) and `scripts/android-e2e-reminders.mjs` (a due task announced with the app closed); the nightly lane runs the same workflow.
+7. **`android-build-and-release`** — the APK and App Bundle, built once the launch smoke is green, beside the desktop builds, with a token that can only read, as `build-desktop` has. It hands them on unsigned, as the run's `android-unsigned` artifact, reports their sha256s as its output, and restores no cache.
+8. **`attest-android`** — compiles nothing and installs no package. It checks that artifact against the sha256s the build reported, as `attest-desktop` does, and attests the unsigned files; `sign` takes them from the artifact.
+9. **Provenance + SBOMs** — each artifact gets a Sigstore bundle (`*.sigstore.json` — signature) and an in-toto SLSA statement (`*.intoto.jsonl` — provenance, what OpenSSF Scorecard's Signed-Releases provenance probe matches), plus, per platform, SPDX + CycloneDX SBOMs and an OpenVEX document written from that SBOM (`.github/actions/syft-sbom`): see SECURITY.md § Mitigations, "SBOM and OpenVEX".
+10. **`sign`** — waits for your approval in the `release` environment once every build is done, then signs in one go: it checks the attestation of every file it is about to sign, signs the APK, the App Bundle and the updater payloads, attests the signed Android files, verifies every updater `.sig` with `minisign` against the pubkey pinned in `tauri.conf.json` (#2971), and writes the `latest.json` the in-app updater fetches. Without a signing secret it fails, so the release stays a draft.
+11. **`finalize-release-notes`** — writes the draft's final notes: the changelog and a recipe for verifying the SLSA provenance.
+12. **`publish-release`** — gated on *every* terminal job above reporting success, waits for your approval in the `release-publish` environment ([Trying the draft](#trying-the-draft)), refuses a version older than the newest release, runs `gh attestation verify` on every attested file of the draft, then publishes it and marks it Latest.
 
 ### If a release tag fails at `verify-version`
 
@@ -433,7 +435,7 @@ git push --no-verify origin <version>         # starts the workflow again
 
 This is the push `scripts/bump-version.sh` ends with, so the same rules apply: the tag must verify, and the `release` environment still waits for your approval. `git verify-tag` checks only the signature locally; the script also asks GitHub whether the tag object is verified (`release_require_verified_tag`) and this manual path skips that, so confirm the tag shows Verified on GitHub.
 
-The `gh release delete` line deletes a leftover draft only: a failed run that got as far as `build-and-release` created one for the tag up front, and the next run would reuse it.
+The `gh release delete` line deletes a leftover draft only: a failed run that got as far as `attest-desktop` created one for the tag, and the next run would reuse it.
 
 ### Microsoft Store
 
