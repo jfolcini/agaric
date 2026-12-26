@@ -79,7 +79,7 @@ export interface SearchPropertyFilter {
 }
 
 /** The words only a filter that holds a query for another block starts with. */
-export const RELATION_WORDS = ['on-page', 'parent'] as const
+export const RELATION_WORDS = ['on-page', 'parent', 'below'] as const
 
 /** What stands before the `:(` of such a filter: a word, or `prop:` and a property's key. */
 export const RELATION = `(?:${RELATION_WORDS.join('|')}|links-to|linked-from|prop:[^\\s"()[\\]=<>]+)`

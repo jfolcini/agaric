@@ -1,0 +1,312 @@
+{
+  "description": "A filter on any block under the block, as the text of a query block compiles it (`query-text-conformance.test.ts` pins text to request). The TODO S3 is two levels under the page S1; the one under S6 is trashed.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Garden",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "beds",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "dig",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "page",
+        "content": "Kitchen",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "paint",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B4",
+        "parent_id": "B4",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "DONE"
+      },
+      {
+        "block_type": "page",
+        "content": "Attic",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "sweep",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B6",
+        "parent_id": "B6",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      }
+    ],
+    "op_log_digest": {
+      "count": 4,
+      "ops": [
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "delete_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "below",
+      "rows": ["B2", "B1"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "pages_with_none",
+      "rows": ["B6", "B4"],
+      "total_count": 2
+    }
+  ],
+  "name": "query_below_blocks",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S3",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "state": "DONE"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "state": "TODO"
+      },
+      "command": "set_todo_state"
+    },
+    {
+      "args": {
+        "blockId": "S7"
+      },
+      "command": "delete_block"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "by": {
+                    "type": "Below"
+                  },
+                  "matcher": {
+                    "children": [
+                      {
+                        "primitive": {
+                          "exclude": false,
+                          "is_null": false,
+                          "type": "State",
+                          "values": ["TODO"]
+                        },
+                        "type": "Leaf"
+                      }
+                    ],
+                    "type": "And"
+                  },
+                  "type": "Related"
+                },
+                "type": "Leaf"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`below:(state:TODO)` in a query block.",
+      "name": "below"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "children": [
+              {
+                "primitive": {
+                  "exclude": false,
+                  "type": "BlockType",
+                  "values": ["page"]
+                },
+                "type": "Leaf"
+              },
+              {
+                "child": {
+                  "primitive": {
+                    "by": {
+                      "type": "Below"
+                    },
+                    "matcher": {
+                      "children": [
+                        {
+                          "primitive": {
+                            "exclude": false,
+                            "is_null": false,
+                            "type": "State",
+                            "values": ["TODO"]
+                          },
+                          "type": "Leaf"
+                        }
+                      ],
+                      "type": "And"
+                    },
+                    "type": "Related"
+                  },
+                  "type": "Leaf"
+                },
+                "type": "Not"
+              }
+            ],
+            "type": "And"
+          },
+          "limit": 50,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`block-type:page NOT below:(state:TODO)` in a query block.",
+      "name": "pages_with_none"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Garden",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "beds",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "dig",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Kitchen",
+        "id": "S4",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "paint",
+        "id": "S5",
+        "parent_id": "S4",
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Attic",
+        "id": "S6",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "sweep",
+        "id": "S7",
+        "parent_id": "S6",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

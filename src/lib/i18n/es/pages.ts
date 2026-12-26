@@ -701,6 +701,9 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetPropertyMatching': 'La propiedad es una página que…',
   'pageBrowser.filter.facetPropertyMatchingDesc':
     'Bloques cuya propiedad contiene una página que cumple un filtro: todos los libros de autores franceses.',
+  'pageBrowser.filter.facetBelow': 'Tiene debajo un bloque que…',
+  'pageBrowser.filter.facetBelowDesc':
+    'Bloques que tienen debajo, a cualquier nivel, un bloque que cumple un filtro. Al revés con NO: todos los proyectos sin tareas abiertas.',
   'pageBrowser.filter.facetHasParentMatching': 'Tiene un padre que coincide',
   'pageBrowser.filter.facetHasParentMatchingDesc': 'Bloques cuyo padre cumple un filtro anidado.',
   'pageBrowser.filter.linkPickPage': 'Elige una página…',
@@ -712,6 +715,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.summaryLinksToMatching': 'enlaza a una página con: {{matcher}}',
   'pageBrowser.filter.summaryLinkedFromMatching': 'enlazado desde una página con: {{matcher}}',
   'pageBrowser.filter.summaryPropertyMatching': '{{key}} es una página con: {{matcher}}',
+  'pageBrowser.filter.summaryBelow': 'debajo: {{matcher}}',
   'pageBrowser.filter.summaryHasParentMatching': 'padre: {{matcher}}',
   'pageBrowser.filter.summaryOnPage': 'en una página con: {{matcher}}',
   'pageBrowser.filter.stateValuesLabel': 'Estados',

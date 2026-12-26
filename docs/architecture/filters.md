@@ -167,7 +167,7 @@ defence-in-depth.
   exceptions delegate to `SearchProjection`, whose rows are blocks too:
   `last-edited` (Pages reads the page-wide `pages_cache` column), `path` (Pages
   matches the page row), `tag-under`, `links-to` and `linked-from`. It compiles
-  `has-parent-matching` and `related` itself. `related` (the page the block is on, one it links to, one that links to it, or one a property holds: `Relation`) is a
+  `has-parent-matching` and `related` itself. `related` (the page the block is on, one it links to, one that links to it, one a property holds, or any block below it: `Relation`) is a
   subquery that does not read the outer row, so SQLite runs the matcher once per
   query and not once per block. Pages-only
   physical leaves and Search-only leaves fall through to `unsupported()`.

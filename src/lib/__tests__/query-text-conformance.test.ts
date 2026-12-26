@@ -44,6 +44,7 @@ const CONDITIONS = read('query_text_conditions_match_search')
 
 const RELATED = read('query_related_blocks')
 const LINKED = read('query_linked_page_blocks')
+const BELOW = read('query_below_blocks')
 
 const SPACE = '0000000000000000000000SPACE'
 const TAGS = [{ tag_id: 'S8', name: 'urgent' }]
@@ -198,4 +199,9 @@ describe('a query block with a filter on another block', () => {
     ['prop:client:(prop:city=Porto)', 'property', ['B6']],
     ['prop:people:(prop:city=Porto)', 'property_list', ['B7']],
   ])('%s', (text, name, expected) => expectRows(LINKED, text, name, expected))
+
+  it.each([
+    ['below:(state:TODO)', 'below', ['B1', 'B2']],
+    ['block-type:page NOT below:(state:TODO)', 'pages_with_none', ['B4', 'B6']],
+  ])('%s', (text, name, expected) => expectRows(BELOW, text, name, expected))
 })
