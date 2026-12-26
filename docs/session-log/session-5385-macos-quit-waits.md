@@ -25,3 +25,5 @@ macOS is let go when the app would end by itself (`ExitRequested`), and by a tim
 **Not covered.** A logout and a shutdown themselves are for a real Mac (#6514). The end of a Windows or Linux session does not wait, as before.
 
 **Review.** The independent review found the second quit that waited (fixed as above), the comment on `app_menu`, whose reason had changed (corrected; its *Quit* stays, because a second `Cmd+Q` ends the app at once that way), and the lane starting the app again before the one before had ended (it waits now).
+
+**On the runner** (run 51998430326): a page that saves ended after 2 s, a stopped page after 10 s, a killed one after 11 s, and a stopped one with a second quit after 3 s, where the log shows the second question.
