@@ -46,7 +46,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
-  The list and its defaults travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
+  The list and its defaults travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)).
+  Renaming a property or merging it into another changes every tag that lists it, defaults included, and the message's Undo takes all of it back; in History the tags are entries of their own. A tag that listed both keeps the default of the one merged into.
 - **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
   It is written as an ordinary value, however the tag is given: typed as `#book`, picked, by a bulk edit, pasted, captured, read back from a mirrored file or by an agent.
   One Undo takes back the tag and the value.
@@ -56,6 +57,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Nor by a restore from the Trash, by splitting or joining a block that has the tag, or for text recovered after a crash.
   Restoring an older text from a block's History is an edit: a tag it brings back gives its defaults, and the message's Undo takes both back.
   A default that no longer fits its property, such as a removed option, is left out.
+  A bulk change that would be more changes, defaults included, than one Undo takes back is refused whole: tag fewer blocks at a time.
   When you tag one block on two devices while they are apart, the later write of the key stands, so a default can replace a value typed on the other device.
 - **Set on tagged blocks**: the same section sets one of the tag's keys on every block tagged with it.
   Pick the key (not a page reference or a key holding several values) and a value, optionally with *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
@@ -75,7 +77,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   The other tagged blocks stay in a list below it, *Also tagged*: a to-do that only mentions `#book` is not a book.
   A block moves up once it holds a value and down once it holds none, when the cell being edited has closed.
   A title opens the page or the block, a task has its checkbox before the title, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
-  The newest come first until a heading sorts, over the rows loaded so far.
+  The newest come first until a heading sorts, which the tag keeps, as [a query's table](#inline-query-blocks) sorts.
   A page made with **New**, the table's last row, stands right above it until you sort or open the tag again.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
@@ -248,7 +250,11 @@ An `{{query …}}` block shows a live, filtered list inside any page.
 `/query`, typing `{{`, or the toolbar's *Insert query* (in *Edit as Markdown* too) opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
 A saved query of the [Advanced Query](views.md#query-advanced-query) view becomes such a block with *Copy as query block* in its menu.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
-Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
+Results load more on demand and stay in the active space.
+A heading of a table sorts the whole result by its column, up, then down, then not at all; `Shift` + click or `Shift` + `Enter` adds a column, which orders the rows the others leave level.
+Numbers go by size, dates by time, options in the order of the property, a page by its title, text without regard to case; a row without a value is last either way.
+The sort is saved in the block, as its columns are.
+An older text query that compares a priority or a state with anything but `=` has headings that do not sort.
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.

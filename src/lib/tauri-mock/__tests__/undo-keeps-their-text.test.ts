@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { clearMock } from '@/lib/tauri-mock/__tests__/mock-store-helpers'
+import { takeEditBack } from '@/lib/tauri-mock/edit-rebase'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, makeBlock, opLog } from '@/lib/tauri-mock/seed'
 
@@ -36,6 +37,26 @@ describe('undo of an edit another device has added to', () => {
       undoSeq: undone.new_op_ref.seq,
     })
     expect(text()).toBe('bread, milk and eggs')
+  })
+
+  // The cases of `what_the_text_put_back_and_theirs_share_is_written_once` (`edit_rebase.rs`).
+  it.each([
+    ['一丒专且四', '一二三四', '一丒专且三四', '一二三四'],
+    ['buy X', 'buy red wine', 'buy redX', 'buy red wine'],
+    ['buy ', 'buy red wine', 'buy red', 'buy red wine'],
+    ['buy X', 'buy eggs', 'buy Xeggs today', 'buy eggs today'],
+    ['X today', 'eggs today', 'my eggsX today', 'my eggs today'],
+    ['buy', 'buy eggs', 'buy eggs today', 'buy eggs today'],
+    ['today', 'eggs today', 'my eggs today', 'my eggs today'],
+    ['buy Xtwo', 'buy redtwo', 'buy Xred', 'buy red'],
+    ['twoX', 'twored', 'redX', 'red'],
+    ['buy Xtwo', 'buy redtwo', 'buy X', 'buy red'],
+    ['milk', 'bread, milk', 'milk and eggs', 'bread, milk and eggs'],
+    ['buy', 'buy milk', 'buy and eat', 'buy and eat milk'],
+    ['X or tea', 'tea or tea', 'X or tea, tea', 'tea or tea, tea'],
+    ['a X c', 'a b c', 'a Y c', null],
+  ])('%s, found as %s and now %s, goes to %s', (wrote, found, now, takenBack) => {
+    expect(takeEditBack(wrote, found, now)).toBe(takenBack)
   })
 
   it.each([

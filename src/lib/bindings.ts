@@ -482,7 +482,7 @@ export const commands = {
 	countPropertyUsage: (spaceId: SpaceId, options?: InvokeOptions) => typedError<PropertyUsage[], AppError>(__TAURI_INVOKE("count_property_usage", { spaceId }, options)),
 	/**
 	 * Tauri command: rename a space's property key. Delegates to
-	 * [`rename_property_key_inner`]; the response carries the op ref.
+	 * [`rename_property_key_inner`]; the response carries the op refs.
 	 */
 	renamePropertyKey: (spaceId: SpaceId, oldKey: string, newKey: string, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("rename_property_key", { spaceId, oldKey, newKey }, options)),
 	/**
@@ -492,7 +492,7 @@ export const commands = {
 	previewPropertyMerge: (spaceId: SpaceId, fromKey: string, intoKey: string, options?: InvokeOptions) => typedError<PropertyMergeCounts, AppError>(__TAURI_INVOKE("preview_property_merge", { spaceId, fromKey, intoKey }, options)),
 	/**
 	 * Tauri command: merge one of a space's property keys into another.
-	 * Delegates to [`merge_property_key_inner`]; the response carries the op ref.
+	 * Delegates to [`merge_property_key_inner`]; the response carries the op refs.
 	 */
 	mergePropertyKey: (spaceId: SpaceId, fromKey: string, intoKey: string, acknowledged: PropertyMergeCounts, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("merge_property_key", { spaceId, fromKey, intoKey, acknowledged }, options)),
 	/**

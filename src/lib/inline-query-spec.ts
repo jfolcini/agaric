@@ -25,7 +25,8 @@
  */
 
 import { base64UrlToUtf8, utf8ToBase64Url } from '@/lib/base64url'
-import type { FilterExpr } from '@/lib/bindings'
+import type { FilterExpr, SortKey } from '@/lib/bindings'
+import { readSortKeys } from '@/lib/column-sort'
 
 /** The decoded structured payload of a `v2:` inline query block. */
 export interface InlineQuerySpec {
@@ -38,6 +39,8 @@ export interface InlineQuerySpec {
    * Absent: derived from the properties the loaded rows carry.
    */
   columns?: string[]
+  /** The table's sort. Absent: the engine's own order. */
+  sort?: SortKey[]
 }
 
 /** Marker prefix that distinguishes a structured payload from legacy text. */
@@ -60,6 +63,7 @@ export function encodeInlineQueryPayload(spec: InlineQuerySpec): string {
     filter: spec.filter,
     ...(spec.table ? { table: true } : {}),
     ...(spec.columns ? { columns: spec.columns } : {}),
+    ...(spec.sort ? { sort: spec.sort } : {}),
   })
   return INLINE_QUERY_V2_PREFIX + utf8ToBase64Url(json)
 }
@@ -93,16 +97,19 @@ export function decodeInlineQueryPayload(payload: string): InlineQuerySpec | nul
     const json = base64UrlToUtf8(trimmed.slice(INLINE_QUERY_V2_PREFIX.length))
     const parsed: unknown = JSON.parse(json)
     if (typeof parsed !== 'object' || parsed === null) return null
-    const { filter, table, columns } = parsed as {
+    const { filter, table, columns, sort } = parsed as {
       filter?: unknown
       table?: unknown
       columns?: unknown
+      sort?: unknown
     }
     if (!isFilterExpr(filter)) return null
     const spec: InlineQuerySpec = { filter, table: table === true }
     if (Array.isArray(columns) && columns.every((c) => typeof c === 'string')) {
       spec.columns = columns
     }
+    const sortKeys = readSortKeys(sort)
+    if (sortKeys.length > 0) spec.sort = sortKeys
     return spec
   } catch {
     return null

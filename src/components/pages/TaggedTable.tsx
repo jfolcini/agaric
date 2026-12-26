@@ -3,8 +3,9 @@
  * columns: the tagged pages, and the tagged blocks that hold a value in one of
  * them. Every cell edits its value in place, as in a query's table.
  *
- * Newest first until a heading sorts. A page made in the last row stands right
- * above it until then, wherever the rows read from the backend have it.
+ * Newest first until a heading sorts, which the tag keeps. A page made in the
+ * last row stands right above it until the next sort, wherever the rows read
+ * from the backend have it.
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -16,13 +17,13 @@ import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
+import { useTagTable } from '@/components/pages/use-tag-table'
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
-import { SortPartialNotice } from '@/components/query/QueryResult'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
+import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
-import { useQuerySorting } from '@/hooks/useQuerySorting'
 import { isNotFound, unwrap } from '@/lib/app-error'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -90,38 +91,28 @@ export function TaggedTable({
   onNavigateToPage,
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
-  const query = useTaggedRows(tagId, { kind: 'table', keys })
-  const [madeIds, setMadeIds] = useState<string[]>([])
+  const [table, setTable] = useTagTable(tagId)
+  // A property taken off the tag has no heading left to say it sorts.
+  const sort = useMemo(
+    () =>
+      table.sort.filter(({ source }) => source.type !== 'Property' || keys.includes(source.key)),
+    [table.sort, keys],
+  )
+  const query = useTaggedRows(tagId, { kind: 'table', keys, sort })
   // The ones made since the last sort, which stand last.
-  const [lastIds, setLastIds] = useState<string[]>([])
+  const [madeIds, setMadeIds] = useState<string[]>([])
   const { made, failed: madeFailed, refetch: readMade } = useMadePages(tagId, madeIds)
 
-  const { placed, last, properties } = useMemo(() => {
-    const byId = new Map(query.rows.map((row) => [row.id, row]))
-    for (const row of made.rows) byId.set(row.id, row)
-    const lastRows = lastIds.flatMap((id) => byId.get(id) ?? [])
-    for (const id of lastIds) byId.delete(id)
+  const { rows, properties } = useMemo(() => {
+    const byId = new Map([...query.rows, ...made.rows].map((row) => [row.id, row]))
+    const last = madeIds.flatMap((id) => byId.get(id) ?? [])
     return {
-      // A page among the loaded rows keeps its place there.
-      placed: [...byId.values()],
-      last: lastRows,
+      rows: [...query.rows.filter((row) => !madeIds.includes(row.id)), ...last],
       properties: { ...made.properties, ...query.properties },
     }
-  }, [made, query.rows, query.properties, lastIds])
+  }, [made, madeIds, query.rows, query.properties])
 
-  const { sortedResults, sortKey, sortDir, handleColumnSort } = useQuerySorting({
-    results: placed,
-    propertyRows: properties,
-  })
-  const rows = useMemo(() => [...sortedResults, ...last], [sortedResults, last])
-
-  // A row can leave the table, or move in it, by the write of the cell being
-  // edited, so the rows stand still until its editor is gone. The focus goes
-  // with a row that leaves; the next Tab goes on from its place.
-  const [editing, setEditing] = useState(false)
-  const [held, setHeld] = useState(rows)
-  if (!editing && held !== rows) setHeld(rows)
-
+  const [shown, setEditing] = useHeldWhileEditing(rows)
   const customProps = useMemo(() => buildCustomPropsMap(properties), [properties])
   const columns = useMemo(
     () => [
@@ -138,12 +129,7 @@ export function TaggedTable({
     untitledLabel: untitled,
   })
   const onTagged = useCallback((pageId: string, tagged: boolean) => {
-    const place = (ids: string[]): string[] => [
-      ...ids.filter((id) => id !== pageId),
-      ...(tagged ? [pageId] : []),
-    ]
-    setMadeIds(place)
-    setLastIds(place)
+    setMadeIds((ids) => [...ids.filter((id) => id !== pageId), ...(tagged ? [pageId] : [])])
   }, [])
 
   if (query.isPending) return <LoadingSkeleton count={3} height="h-10" />
@@ -164,14 +150,13 @@ export function TaggedTable({
       {error && <div className="mx-3 mb-2">{error}</div>}
       <QueryResultTable
         roomy
-        results={editing ? held : rows}
+        results={shown}
         columns={columns}
         pageTitles={pageTitles}
-        sortKey={sortKey}
-        sortDir={sortDir}
-        onColumnSort={(key) => {
-          setLastIds([])
-          handleColumnSort(key)
+        sort={sort}
+        onSort={(next) => {
+          setMadeIds([])
+          setTable({ sort: next })
         }}
         onOpen={(row) => {
           if (row.block_type === 'page') onNavigateToPage?.(row.id, row.content || untitled)
@@ -179,18 +164,9 @@ export function TaggedTable({
         }}
         customProps={customProps}
         propertyRows={properties}
-        partial={query.hasNextPage}
         onEditing={setEditing}
         headEnd={<AddTagField tagId={tagId} iconOnly />}
         lastRow={<NewTaggedPage tagId={tagId} tagName={tagName} onTagged={onTagged} />}
-      />
-      <SortPartialNotice
-        loading={false}
-        error={null}
-        tableMode
-        hasMore={query.hasNextPage}
-        sortKey={sortKey}
-        loadedCount={query.rows.length}
       />
       <LoadMoreButton
         hasMore={query.hasNextPage}

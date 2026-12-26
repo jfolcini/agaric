@@ -97,9 +97,7 @@ export function MatcherEditor({ onApply, renderBuilder }: MatcherEditorProps): R
     setTree((prev) => toggleNegateInTree(prev, path))
   }, [])
 
-  // Gate *Add* on a non-empty matcher: an empty `And{[]}` is the TRUE
-  // expression ("has a parent"), which is a no-op the user almost never means; require at least one condition so the affordance can't silently emit
-  // a vacuous leaf.
+  // An empty `And` passes every block, which nobody means by adding this filter.
   const canApply = tree.children.length > 0
 
   const handleApply = useCallback(() => {

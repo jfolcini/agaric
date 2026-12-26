@@ -172,7 +172,7 @@ Two rows: **Export this space** and **Export all spaces** (one top-level folder 
 
 - One Markdown file per page, with namespaces as folders and the same front matter as the per-page export; the path names the page, so there is no `# Title` line.
 - Attachments go into `assets/<id>/<name>` and are linked by relative paths, so they open in other tools; a file no block text links is listed on an `attachments::` line.
-- The space's property definitions, the titles a file name could not spell (`a:b` is filed as `a_b.md`), and each tag's colour, offered keys and their defaults go in `.agaric/space.json`, so a folder import of the unzipped export brings back typed values, titles, tags' colours, keys and defaults, templates, completion dates and attachments.
+- The space's property definitions, the titles a file name could not spell (`a:b` is filed as `a_b.md`), and each tag's colour, offered keys, their defaults and table order go in `.agaric/space.json`, so a folder import of the unzipped export brings back typed values, titles, tags' colours, keys, defaults and table order, templates, completion dates and attachments.
 - If any page or attachment could not be exported, the ZIP gains an `.agaric/export-report.txt` listing what was skipped, and the toast says so.
 
 ### Markdown mirror (Settings → Data)
