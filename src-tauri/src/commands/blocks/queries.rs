@@ -383,14 +383,13 @@ pub async fn batch_resolve_inner(
 /// request DTO (#2277 item 7). All `list_blocks` query params (including
 /// the agenda knobs `date` / `date_range` / `source`) live together as
 /// fields of the request; the grouping reflects the request, not the
-/// `tauri-specta` 10-arg transport limit, and a new filter is added as a
+/// `tauri-specta` argument limit, and a new filter is added as a
 /// field there. The TS call site keeps its own flat shape and builds the
 /// request only at the IPC boundary.
 ///
 /// The orthogonal [`SpaceScope`] stays a separate argument rather than a
 /// request field.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_blocks(
     pool: State<'_, ReadPool>,
     request: ListBlocksRequest,
@@ -472,7 +471,6 @@ pub async fn list_trash_inner(
 
 /// Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_trash(
     pool: State<'_, ReadPool>,
     cursor: Option<String>,
@@ -495,7 +493,6 @@ pub async fn list_trash(
 /// soft-deleted block returns `NotFound` to the IPC caller instead of an
 /// apparently-live row with `deleted_at` set.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_block(pool: State<'_, ReadPool>, block_id: BlockId) -> Result<BlockRow, AppError> {
     get_active_block_inner(&pool.0, block_id)
         .await
@@ -508,7 +505,6 @@ pub async fn get_block(pool: State<'_, ReadPool>, block_id: BlockId) -> Result<B
 /// surface foreign-space titles. The frontend always knows the current
 /// space and threads it through `useResolveStore.preload(spaceId)`.
 #[tauri::command]
-#[specta::specta]
 pub async fn batch_resolve(
     pool: State<'_, ReadPool>,
     ids: Vec<BlockId>,
@@ -544,7 +540,6 @@ pub async fn trash_descendant_counts_inner(
 /// Tauri command: batch-count cascade-deleted descendants per trash root.
 /// Delegates to [`trash_descendant_counts_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn trash_descendant_counts(
     pool: State<'_, ReadPool>,
     root_ids: Vec<String>,
@@ -634,7 +629,6 @@ pub async fn first_child_for_blocks_inner(
 /// Tauri command: batch-fetch the first child per parent block. Delegates
 /// to [`first_child_for_blocks_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn first_child_for_blocks(
     pool: State<'_, ReadPool>,
     block_ids: Vec<BlockId>,
@@ -691,7 +685,6 @@ pub async fn count_trash_inner(pool: &SqlitePool, space_id: &str) -> Result<i64,
 /// Tauri command: count soft-deleted blocks in a space. Delegates to
 /// [`count_trash_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn count_trash(pool: State<'_, ReadPool>, scope: SpaceScope) -> Result<i64, AppError> {
     let space_id = scope.space_id();
     count_trash_inner(&pool.0, space_id.as_str())

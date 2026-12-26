@@ -1428,6 +1428,79 @@ async fn an_imported_restore_leaves_a_sibling_the_restoring_device_kept_in_the_t
     b.shutdown();
 }
 
+/// Which of `blocks` search finds by their text.
+async fn searchable(device: &Device, blocks: [&BlockId; 2]) -> [bool; 2] {
+    let mut found = [false; 2];
+    for (found, block) in found.iter_mut().zip(blocks) {
+        *found = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM fts_blocks WHERE block_id = ?)")
+            .bind(block.as_str())
+            .fetch_one(&device.pool)
+            .await
+            .unwrap();
+    }
+    found
+}
+
+/// B deletes X, then its page, and restores X, which brings the page back. A
+/// kill follows before the cursor has moved past the deletes, and boot
+/// repeats their index work: the page keeps its search row.
+async fn a_page_its_block_s_restore_brought_back_is_found_after_a_kill(boot: Boot) {
+    let (a, mut b, _space, page, x) = paired(boot).await;
+    let delete = async |block: &BlockId| {
+        delete_block_inner(&b.pool, DEV_B, &b.mat, block.clone())
+            .await
+            .unwrap()
+            .deleted_at
+    };
+    let x_deleted_at = delete(&x).await;
+    delete(&page).await;
+    restore_block_inner(&b.pool, DEV_B, &b.mat, x.clone(), x_deleted_at)
+        .await
+        .unwrap();
+    b.mat.flush_background().await.unwrap();
+    assert_eq!(
+        searchable(&b, [&page, &x]).await,
+        [true, true],
+        "the fixture: both are found before the kill"
+    );
+
+    b.kill_and_boot().await;
+
+    assert_eq!(searchable(&b, [&page, &x]).await, [true, true]);
+    a.shutdown();
+    b.shutdown();
+}
+under_both_boots!(a_page_its_block_s_restore_brought_back_is_found_after_a_kill);
+
+/// B deletes the page and A, which has pulled that, restores it. B pulls the
+/// restore and is killed: B's own delete is the last op it repeats, and the
+/// page is not in the Trash.
+async fn a_page_the_other_device_restored_is_found_after_a_kill(boot: Boot) {
+    let (a, mut b, space, page, x) = paired(boot).await;
+    let deleted_at = delete_block_inner(&b.pool, DEV_B, &b.mat, page.clone())
+        .await
+        .unwrap()
+        .deleted_at;
+    a.pull(&b, &space).await;
+    restore_block_inner(&a.pool, DEV_A, &a.mat, page.clone(), deleted_at)
+        .await
+        .unwrap();
+    b.pull(&a, &space).await;
+    b.mat.flush_background().await.unwrap();
+    assert_eq!(
+        searchable(&b, [&page, &x]).await,
+        [true, true],
+        "the fixture: both are found before the kill"
+    );
+
+    b.kill_and_boot().await;
+
+    assert_eq!(searchable(&b, [&page, &x]).await, [true, true]);
+    a.shutdown();
+    b.shutdown();
+}
+under_the_saved_rows_boot!(a_page_the_other_device_restored_is_found_after_a_kill);
+
 // ---------------------------------------------------------------------------
 // The boot from saved rows against the boot it replaced
 // ---------------------------------------------------------------------------

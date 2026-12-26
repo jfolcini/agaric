@@ -914,7 +914,6 @@ pub async fn import_bibliography_inner(
 /// progress channel in v1 — entries are tiny and the import chunk-commits
 /// every [`IMPORT_BIB_CHUNK_ENTRIES`] entries (#2470 writer-lock contract).
 #[tauri::command]
-#[specta::specta]
 pub async fn import_bibliography(
     ctx: State<'_, WriteCtx>,
     content: String,

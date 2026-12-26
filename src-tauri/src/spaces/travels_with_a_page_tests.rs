@@ -7,7 +7,7 @@ use agaric_core::ulid::BlockId;
 const BOTH: [&str; 2] = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID];
 
 impl Device {
-    async fn set_aliases(&self, page: &BlockId, aliases: &[&str]) {
+    pub(super) async fn set_aliases(&self, page: &BlockId, aliases: &[&str]) {
         crate::commands::set_page_aliases_inner(
             &self.pool,
             self.id,
@@ -20,7 +20,7 @@ impl Device {
         self.mat.flush_background().await.unwrap();
     }
 
-    async fn aliases(&self, page: &BlockId) -> Vec<String> {
+    pub(super) async fn aliases(&self, page: &BlockId) -> Vec<String> {
         sqlx::query_scalar("SELECT alias FROM page_aliases WHERE page_id = ? ORDER BY alias")
             .bind(page.as_str())
             .fetch_all(&self.pool)
@@ -111,7 +111,12 @@ async fn a_page_moved_from_under_another_page_is_placed_the_same_on_both_devices
 }
 
 impl Device {
-    async fn attach(&self, dir: &std::path::Path, block: &BlockId, name: &str) -> BlockId {
+    pub(super) async fn attach(
+        &self,
+        dir: &std::path::Path,
+        block: &BlockId,
+        name: &str,
+    ) -> BlockId {
         let row = crate::commands::attachments::add_attachment_with_bytes_inner(
             &self.pool,
             self.id,
@@ -128,7 +133,7 @@ impl Device {
         row.id
     }
 
-    async fn attachments(&self, block: &BlockId) -> Vec<String> {
+    pub(super) async fn attachments(&self, block: &BlockId) -> Vec<String> {
         sqlx::query_scalar("SELECT filename FROM attachments WHERE block_id = ? ORDER BY filename")
             .bind(block.as_str())
             .fetch_all(&self.pool)

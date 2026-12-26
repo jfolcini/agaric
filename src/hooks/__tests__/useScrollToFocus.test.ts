@@ -198,4 +198,25 @@ describe('useScrollToFocus', () => {
 
     cancelSpy.mockRestore()
   })
+
+  it('scrolls again when content that loads later moves the target, until the user acts', async () => {
+    const el = seedElementById('late')
+    let top = 100
+    vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 10, 10))
+    renderHook(() => useScrollToFocus('late', { block: 'start' }))
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+
+    top = 400
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(2)
+
+    window.dispatchEvent(new Event('wheel'))
+    top = 700
+    await flushRaf()
+    await flushRaf()
+    expect(scrollSpy).toHaveBeenCalledTimes(2)
+  })
 })

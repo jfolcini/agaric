@@ -1,6 +1,6 @@
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { stateMenu } from './domain'
-import { expect, ipc, navigateToView, openPage, test, waitForBoot } from './helpers'
+import { settleBackend, expect, ipc, navigateToView, openPage, test, waitForBoot } from './helpers'
 
 /**
  * An embedded task is ticked where it is embedded: its row draws the
@@ -38,6 +38,7 @@ test.describe('embedded task rows @editor', () => {
     await row.getByTestId('task-marker').click({ button: 'right' })
     await stateMenu(page).getByRole('button', { name: 'CANCELLED' }).click()
     await expect(row.getByTestId('task-checkbox-cancelled')).toBeVisible()
+    await settleBackend(page)
 
     await navigateToView(page, 'Pages')
     await page.locator('[data-page-item]').getByText('Getting Started', { exact: true }).click()

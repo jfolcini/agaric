@@ -26,7 +26,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { logger } from '@/lib/logger'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
-import { runUnmountFlush } from '@/stores/unmount-flush'
+import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 
 /**
  * A primary mouse or pen button is down. Its press blurs the editor on
@@ -240,10 +240,10 @@ export function useEditorBlur(params: {
       if (keptEditor) {
         const doc = keptEditor.getJSON() as DocNode
         const delta = computeLeaveDelta(re.storedMarkdown, loaded, doc)
-        changed = delta.changed ? delta.newMarkdown : null
+        changed = textToSave(delta.changed ? delta.newMarkdown : null, base, blockId, pageStore)
         if (changed !== null) re.markCommitted(changed)
       } else {
-        changed = re.unmount()
+        changed = textToSave(re.unmount(), base, blockId, pageStore)
       }
       // Capture the save's settlement so the draft discard can gate its
       // deleteDraft on the write actually committing (`edit` resolves false on
