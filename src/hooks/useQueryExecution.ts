@@ -396,7 +396,6 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     dataUpdatedAt,
     error: queryError,
     isLoading,
-    isFetching,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
@@ -488,13 +487,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     }
   }
 
-  const handleLoadMore = useLoadMore({
-    hasNextPage,
-    isFetching,
-    isFetchingNextPage,
-    fetchNextPage,
-    refetch,
-  })
+  const handleLoadMore = useLoadMore({ data, fetchNextPage })
 
   const fetchResults = useCallback(() => {
     void refetch()
