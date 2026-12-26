@@ -208,6 +208,8 @@ mod tests {
             ("X today", "eggs today", "my eggsX today", "my eggs today"),
             ("buy", "buy eggs", "buy eggs today", "buy eggs today"),
             ("today", "eggs today", "my eggs today", "my eggs today"),
+            // Shared either way round: the longer share in bytes, not in chars.
+            ("z", "abq中z", "中!abz", "abq中!abz"),
             // Theirs took the place of a text of its own, which stays gone.
             ("buy Xtwo", "buy redtwo", "buy Xred", "buy red"),
             ("twoX", "twored", "redX", "red"),

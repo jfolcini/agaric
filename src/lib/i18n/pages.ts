@@ -1228,6 +1228,17 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetOnPage': 'On a page that…',
   'pageBrowser.filter.facetOnPageDesc':
     'Blocks on a page that passes a filter: every task on pages tagged client.',
+  'pageBrowser.filter.facetLinksToMatching': 'Links to a page that…',
+  'pageBrowser.filter.facetLinksToMatchingDesc':
+    'Blocks with a link to a page that passes a filter.',
+  'pageBrowser.filter.facetLinkedFromMatching': 'Linked from a page that…',
+  'pageBrowser.filter.facetLinkedFromMatchingDesc': 'Blocks that a page passing a filter links to.',
+  'pageBrowser.filter.facetPropertyMatching': 'Property is a page that…',
+  'pageBrowser.filter.facetPropertyMatchingDesc':
+    'Blocks whose property holds a page that passes a filter: every book whose author is French.',
+  'pageBrowser.filter.facetBelow': 'Has a block below that…',
+  'pageBrowser.filter.facetBelowDesc':
+    'Blocks with a block under them, at any depth, that passes a filter. Turned around with NOT: every project with no open task.',
   'pageBrowser.filter.facetHasParentMatching': 'Has parent matching',
   'pageBrowser.filter.facetHasParentMatchingDesc': 'Blocks whose parent satisfies a nested filter.',
 
@@ -1244,6 +1255,10 @@ export const pages: Record<string, string> = {
   // = the filter it holds, written out.
   'pageBrowser.filter.summaryLinksTo': 'links to {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'linked from {{source}}',
+  'pageBrowser.filter.summaryLinksToMatching': 'links to a page that: {{matcher}}',
+  'pageBrowser.filter.summaryLinkedFromMatching': 'linked from a page that: {{matcher}}',
+  'pageBrowser.filter.summaryPropertyMatching': '{{key}} is a page that: {{matcher}}',
+  'pageBrowser.filter.summaryBelow': 'has below: {{matcher}}',
   'pageBrowser.filter.summaryHasParentMatching': 'parent: {{matcher}}',
   'pageBrowser.filter.summaryOnPage': 'on a page that: {{matcher}}',
 

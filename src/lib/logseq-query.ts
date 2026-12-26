@@ -157,7 +157,7 @@ function propertyClause(args: Sexp[]): Node {
   const value = args.length === 1 ? '' : argument(args[1])
   const nativeKey = NATIVE_KEYS.has(key.toLowerCase().replaceAll('-', '_'))
   // A `[[page]]` value can import as text, which no page reference matches, and a second value is Logseq's own list form.
-  if (args.length > 2 || args[1]?.k === 'page' || nativeKey || /[\s"=]/.test(key)) {
+  if (args.length > 2 || args[1]?.k === 'page' || nativeKey || /[\s"=()]/.test(key)) {
     throw new Unsupported()
   }
   // Logseq has no ranges, and a string holding `[[…]]` is no page reference: both are text.

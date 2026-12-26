@@ -224,6 +224,19 @@ impl Vault {
         cache::rebuild_space_ids(pool).await.unwrap();
         cache::rebuild_block_tag_refs_cache(pool).await.unwrap();
         cache::rederive_block_links(pool).await.unwrap();
+        // A page moved to another space keeps the links to it and from it.
+        for (slot, row) in &self.rows {
+            for link in &row.links {
+                sqlx::query(
+                    "INSERT OR IGNORE INTO block_links (source_id, target_id) VALUES (?, ?)",
+                )
+                .bind(id(*slot))
+                .bind(id(*link))
+                .execute(pool)
+                .await
+                .unwrap();
+            }
+        }
         crate::tag_inheritance::rebuild_all(pool).await.unwrap();
         for slot in self.rows.iter().filter(|(_, r)| r.trashed).map(|(s, _)| s) {
             sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")

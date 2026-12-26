@@ -470,7 +470,7 @@ So edit the listing between releases and submit it from Partner Center, once the
    - *Properties*: the category, and the privacy policy URL `https://github.com/jfolcini/agaric/blob/main/PRIVACY.md`.
    - *Age ratings*: the IARC questionnaire.
    - *Packages*: the `.msix`, and under *Device family availability* tick **Windows 10/11 Desktop**: unticked, the Store lists the app but [no new user on a PC can get it](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/upload-app-packages#device-family-availability). Later submissions copy the setting, so correcting it takes a new submission from Partner Center.
-   - *Store listings*, English (United States): the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). Each language the manifest's `Resources` lists needs its own listing.
+   - *Store listings*, English (United States), German, French and Spanish: the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). Each language the manifest's `Resources` lists needs its own listing.
    - *Submission options*: why the package declares the restricted capability `runFullTrust`: Agaric is a desktop app that runs as an ordinary Win32 process, with a local database and a LAN sync server.
 
    Submit it and wait until it is published. From the next release on, the workflow submits by itself.

@@ -692,6 +692,18 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetOnPage': 'En una página que…',
   'pageBrowser.filter.facetOnPageDesc':
     'Bloques en una página que cumple un filtro: todas las tareas de las páginas con la etiqueta client.',
+  'pageBrowser.filter.facetLinksToMatching': 'Enlaza a una página que…',
+  'pageBrowser.filter.facetLinksToMatchingDesc':
+    'Bloques con un enlace a una página que cumple un filtro.',
+  'pageBrowser.filter.facetLinkedFromMatching': 'Enlazado desde una página que…',
+  'pageBrowser.filter.facetLinkedFromMatchingDesc':
+    'Bloques a los que enlaza una página que cumple un filtro.',
+  'pageBrowser.filter.facetPropertyMatching': 'La propiedad es una página que…',
+  'pageBrowser.filter.facetPropertyMatchingDesc':
+    'Bloques cuya propiedad contiene una página que cumple un filtro: todos los libros de autores franceses.',
+  'pageBrowser.filter.facetBelow': 'Tiene debajo un bloque que…',
+  'pageBrowser.filter.facetBelowDesc':
+    'Bloques que tienen debajo, a cualquier nivel, un bloque que cumple un filtro. Al revés con NO: todos los proyectos sin tareas abiertas.',
   'pageBrowser.filter.facetHasParentMatching': 'Tiene un padre que coincide',
   'pageBrowser.filter.facetHasParentMatchingDesc': 'Bloques cuyo padre cumple un filtro anidado.',
   'pageBrowser.filter.linkPickPage': 'Elige una página…',
@@ -700,6 +712,10 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.matcherEmpty': 'Añade al menos una condición.',
   'pageBrowser.filter.summaryLinksTo': 'enlaza a {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'enlazado desde {{source}}',
+  'pageBrowser.filter.summaryLinksToMatching': 'enlaza a una página con: {{matcher}}',
+  'pageBrowser.filter.summaryLinkedFromMatching': 'enlazado desde una página con: {{matcher}}',
+  'pageBrowser.filter.summaryPropertyMatching': '{{key}} es una página con: {{matcher}}',
+  'pageBrowser.filter.summaryBelow': 'debajo: {{matcher}}',
   'pageBrowser.filter.summaryHasParentMatching': 'padre: {{matcher}}',
   'pageBrowser.filter.summaryOnPage': 'en una página con: {{matcher}}',
   'pageBrowser.filter.stateValuesLabel': 'Estados',

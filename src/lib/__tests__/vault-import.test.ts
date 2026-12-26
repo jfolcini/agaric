@@ -1124,9 +1124,10 @@ describe('restoring a space file', () => {
       properties?: PropertyList | null
       defaults?: string | null
       table?: string | null
+      referencedBy?: PropertyList | null
     }
 
-    /** Each tag's colour, offered keys, defaults and table, re-queried by name. */
+    /** Each tag's colour, key lists, defaults and table, re-queried by name. */
     async function tagSettings(tags: Map<string, Props>): Promise<Record<string, TagSettings>> {
       const out: Record<string, TagSettings> = {}
       for (const [index, name] of [...tags.keys()].entries()) {
@@ -1139,11 +1140,13 @@ describe('restoring a space file', () => {
         const properties = rows.find((r) => r.key === 'tag_properties')
         const defaults = rows.find((r) => r.key === 'tag_defaults')
         const table = rows.find((r) => r.key === 'tag_table')
+        const referencedBy = rows.find((r) => r.key === 'tag_referenced_by')
         out[name] = {
           ...(color === undefined ? {} : { color: color.value_text }),
           ...(properties === undefined ? {} : { properties: properties.value_list }),
           ...(defaults === undefined ? {} : { defaults: defaults.value_text }),
           ...(table === undefined ? {} : { table: table.value_text }),
+          ...(referencedBy === undefined ? {} : { referencedBy: referencedBy.value_list }),
         }
       }
       return out
@@ -1165,7 +1168,7 @@ describe('restoring a space file', () => {
               defaults: '{"owner":"me"}',
               table: '{}',
             },
-            { name: 'work/meeting', properties: ['agenda'] },
+            { name: 'work/meeting', properties: ['agenda'], referencedBy: ['held_at'] },
             { name: 'red', color: '#ff0000' },
             { name: 'bare', properties: [] },
           ],
@@ -1181,7 +1184,7 @@ describe('restoring a space file', () => {
           defaults: '{"owner":"me"}',
           table: '{}',
         },
-        'work/meeting': { properties: ['agenda'] },
+        'work/meeting': { properties: ['agenda'], referencedBy: ['held_at'] },
         red: { color: '#ff0000' },
         bare: {},
       })
@@ -1196,6 +1199,7 @@ describe('restoring a space file', () => {
             ['tag_properties', { value_text: null, value_list: ['mine'] }],
             ['tag_table', { value_text: '{"sort":[]}', value_list: null }],
             ['tag_defaults', { value_text: '{"mine":"a"}', value_list: null }],
+            ['tag_referenced_by', { value_text: null, value_list: ['author'] }],
           ]),
         ],
       ])
@@ -1212,6 +1216,7 @@ describe('restoring a space file', () => {
               properties: ['effort'],
               defaults: '{"effort":"1"}',
               table: '{}',
+              referencedBy: ['editor'],
             },
           ],
         }),
@@ -1224,6 +1229,7 @@ describe('restoring a space file', () => {
           properties: ['mine'],
           defaults: '{"mine":"a"}',
           table: '{"sort":[]}',
+          referencedBy: ['author'],
         },
       })
     })
@@ -1284,6 +1290,11 @@ describe('restoring a space file', () => {
     [
       'an offered key that is no string',
       { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', properties: ['k', 1] }] },
+      'not a tag',
+    ],
+    [
+      'keys that take its pages that are no list',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', referencedBy: 'author' }] },
       'not a tag',
     ],
     [

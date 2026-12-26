@@ -1312,8 +1312,12 @@ const QUERY_WHERE: &str = "{type: And|Or, children: [...]}, {type: Not, child} o
     LinksTo {target}, LinkedFrom {source} (a page: links held \
     by any block on it), ChildOf {parent}, \
     HasParentMatching {matcher: <where>}, \
-    Related {by: {type: Page}, matcher: <where>} (the page \
-    the block is on), PathGlob {pattern, \
+    Related {by, matcher: <where>} (another block, tied \
+    to this one, passes; by: {type: Page} the page it is on, \
+    {type: LinksTo} a page it links to, {type: LinkedFrom} a \
+    page that links to it, {type: Property, key} a page its \
+    property holds, {type: Below} a block under it at any \
+    depth), PathGlob {pattern, \
     exclude} (blocks on a page whose title matches the glob in \
     any case; one with no wildcard matches anywhere in it). \
     Property predicate: Exists, \

@@ -94,6 +94,7 @@ const NO_HOLDERS = {
   data: { items: [], next_cursor: null, has_more: false, total_count: null },
 }
 const mockQueryByProperty = vi.fn().mockResolvedValue(NO_HOLDERS)
+const mockListReferenceClasses = vi.fn()
 const mockDeletePropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -108,6 +109,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       deleteProperty: (...args: unknown[]) => mockDeleteProperty(...args),
       queryByProperty: (...args: unknown[]) => mockQueryByProperty(...args),
       deletePropertyDef: (...args: unknown[]) => mockDeletePropertyDef(...args),
+      listReferenceClasses: () => mockListReferenceClasses(),
     },
   }
 })
@@ -166,6 +168,7 @@ import {
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
+import { queryClient } from '@/lib/query-client'
 import { overlayBackHandler } from '@/stores/back-handlers'
 import { useSpaceStore } from '@/stores/space'
 
@@ -217,6 +220,7 @@ describe('BlockPropertyEditor', () => {
     mockDeleteProperty.mockReset().mockResolvedValue({ status: 'ok', data: {} })
     mockQueryByProperty.mockReset().mockResolvedValue(NO_HOLDERS)
     mockDeletePropertyDef.mockReset().mockResolvedValue({ status: 'ok', data: null })
+    mockListReferenceClasses.mockReset().mockResolvedValue({ status: 'ok', data: [] })
     mockToastError.mockReset()
     // `computePosition` also takes a `mockRejectedValueOnce` below (the
     // "logs a warning when computePosition rejects" test) — the identical
@@ -2217,7 +2221,8 @@ describe('BlockPropertyEditor', () => {
       const { rerender } = render(
         <BlockPropertyEditor {...makeProps({ ...props, ...chip.first })} />,
       )
-      const choice = screen.queryByText('typed')
+      const choice =
+        'isRefProp' in chip.first ? await screen.findByText('typed') : screen.queryByText('typed')
       if (choice) fireEvent.click(choice)
       else fireEvent.change(screen.getByRole('textbox'), { target: { value: 'typed' } })
       fireEvent.pointerDown(document.body)
@@ -2584,7 +2589,7 @@ describe('BlockPropertyEditor', () => {
       },
     ]
 
-    it('renders ref picker when isRefProp is true', () => {
+    it('renders ref picker when isRefProp is true', async () => {
       render(
         <BlockPropertyEditor
           {...makeProps({
@@ -2599,12 +2604,12 @@ describe('BlockPropertyEditor', () => {
       // The search input has a programmatic name independent of its
       // placeholder, so it is reachable by its accessible name.
       expect(screen.getByLabelText('Search pages...')).toBe(screen.getByTestId('ref-search-input'))
-      expect(screen.getByText('Page Alpha')).toBeInTheDocument()
+      expect(await screen.findByText('Page Alpha')).toBeInTheDocument()
       expect(screen.getByText('Page Beta')).toBeInTheDocument()
     })
 
     // Ref-picker option buttons also need the visible focus ring.
-    it('applies focus-ring-visible to the ref-picker option buttons (#976)', () => {
+    it('applies focus-ring-visible to the ref-picker option buttons (#976)', async () => {
       render(
         <BlockPropertyEditor
           {...makeProps({
@@ -2614,11 +2619,36 @@ describe('BlockPropertyEditor', () => {
           })}
         />,
       )
-      const alpha = screen.getByText('Page Alpha').closest('button')
+      const alpha = (await screen.findByText('Page Alpha')).closest('button')
       expect(alpha?.className).toContain('focus-ring-visible')
     })
 
-    it('filters pages by search text', () => {
+    it('chooses its side again once the tags of the key are read', async () => {
+      queryClient.clear()
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+      let release: (read: object) => void = () => {}
+      mockListReferenceClasses.mockReturnValue(
+        new Promise((resolve) => {
+          release = resolve
+        }),
+      )
+      render(
+        <BlockPropertyEditor
+          {...makeProps({
+            editingProp: { key: 'ref', value: '' },
+            isRefProp: true,
+            refPages: pages,
+          })}
+        />,
+      )
+      await waitFor(() => expect(flip).toHaveBeenCalled())
+      vi.mocked(flip).mockClear()
+      await act(async () => release({ status: 'ok', data: [] }))
+      expect(await screen.findByText('Page Alpha')).toBeInTheDocument()
+      await waitFor(() => expect(flip).toHaveBeenCalled())
+    })
+
+    it('filters pages by search text', async () => {
       render(
         <BlockPropertyEditor
           {...makeProps({
@@ -2629,12 +2659,12 @@ describe('BlockPropertyEditor', () => {
           })}
         />,
       )
-      expect(screen.getByText('Page Alpha')).toBeInTheDocument()
+      expect(await screen.findByText('Page Alpha')).toBeInTheDocument()
       expect(screen.queryByText('Page Beta')).not.toBeInTheDocument()
     })
 
     // Unicode-aware fold via `matchesSearchFolded`.
-    it('ref picker matches Turkish İstanbul when query is lowercase istanbul', () => {
+    it('ref picker matches Turkish İstanbul when query is lowercase istanbul', async () => {
       const unicodePages = [
         {
           id: 'P1',
@@ -2673,11 +2703,11 @@ describe('BlockPropertyEditor', () => {
           })}
         />,
       )
-      expect(screen.getByText('İstanbul trip')).toBeInTheDocument()
+      expect(await screen.findByText('İstanbul trip')).toBeInTheDocument()
       expect(screen.queryByText('Ankara plans')).not.toBeInTheDocument()
     })
 
-    it('shows no results message when filtered list is empty', () => {
+    it('shows no results message when filtered list is empty', async () => {
       render(
         <BlockPropertyEditor
           {...makeProps({
@@ -2688,7 +2718,7 @@ describe('BlockPropertyEditor', () => {
           })}
         />,
       )
-      expect(screen.getByTestId('ref-no-results')).toBeInTheDocument()
+      expect(await screen.findByText(t('properties.refPickerEmptyTitle'))).toBeInTheDocument()
     })
 
     it('calls setRefSearch on input change', async () => {
@@ -2721,7 +2751,7 @@ describe('BlockPropertyEditor', () => {
           })}
         />,
       )
-      await user.click(screen.getByText('Page Beta'))
+      await user.click(await screen.findByText('Page Beta'))
 
       await waitFor(() => {
         expect(mockSetProperty).toHaveBeenCalledWith('BLOCK_1', 'ref', {
