@@ -1943,7 +1943,7 @@ export function lastEditedMatches(
     }
     case 'Range': {
       const end = spec['end'] as string
-      const lastInstant = end.length === '2026-01-01'.length ? `${end}T23:59:59.999Z` : end
+      const lastInstant = isIsoDate(end) ? `${end}T23:59:59.999Z` : end
       return editedAt >= Date.parse(spec['start'] as string) && editedAt <= Date.parse(lastInstant)
     }
     default: {
