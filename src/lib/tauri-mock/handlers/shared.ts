@@ -27,7 +27,7 @@ import {
 import { utf8ToBase64Url } from '@/lib/base64url'
 import type { AppError, PageResponse, PageSort, Relation, commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
-import { isCanonicalDatetime, localDayStartUtc } from '@/lib/datetime-value'
+import { isCanonicalDatetime, localDayStartUtc, parseDatetimeInput } from '@/lib/datetime-value'
 import { CROCKFORD_BASE32, ulidToDate } from '@/lib/format'
 import { nameKey, tagOfPageTitle } from '@/lib/name-tokens'
 import { BUILTIN_PROPERTY_DEFS } from '@/lib/property-save-utils'
@@ -761,7 +761,7 @@ export function tagAndNestedIds(tagId: string): Set<string> {
  *
  * The references are derived from the block's live content, the way
  * `reindex_block_tag_refs` derives `block_tag_refs` from `#[ULID]` tokens: a
- * token counts when it names a tag block in the source block's space.
+ * token counts when it names a live tag block in the source block's space.
  */
 export function refInclusiveTags(blockId: string): Set<string> {
   const union = new Set(blockTags.get(blockId) ?? [])
@@ -771,7 +771,11 @@ export function refInclusiveTags(blockId: string): Set<string> {
   if (source && typeof content === 'string') {
     for (const [, tagId] of content.matchAll(TAG_REF_RE)) {
       const tag = blocks.get(tagId as string)
-      if (tag?.['block_type'] === 'tag' && ownerSpaceOf(tag) === ownerSpaceOf(source)) {
+      if (
+        tag?.['block_type'] === 'tag' &&
+        tag['deleted_at'] == null &&
+        ownerSpaceOf(tag) === ownerSpaceOf(source)
+      ) {
         union.add(tagId as string)
       }
     }
@@ -1208,7 +1212,6 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
     // cache, is in no set.
     const exclude = (f['exclude'] as boolean) ?? false
     const title = r.pageId === null ? null : pagesCacheTitle(r.pageId)
-    if (title === null) return exclude
     return pageGlobFilterMatches((f['pattern'] as string) ?? '', title, exclude)
   },
   HasProperty: (r, f) => hasPropertyMatches(r, f),
@@ -1216,11 +1219,10 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
   // `in_or_null("b.todo_state", …)`, identical shape to `Priority`.
   State: (r, f) => inOrNullMatches(r.todoState, f),
   BlockType: (r, f) => {
-    // Membership over `blocks.block_type`; `exclude` negates. Empty set is a
-    // no-op (matches every row), mirroring the backend's early return.
+    // Membership over `blocks.block_type`; `exclude` negates. No row is of
+    // none of the types asked for, so an empty set finds nothing.
     const values = (f['values'] as string[] | undefined) ?? []
     const exclude = (f['exclude'] as boolean | undefined) ?? false
-    if (values.length === 0) return true
     const inValues = values.includes(r.blockType)
     return exclude ? !inValues : inValues
   },
@@ -1281,8 +1283,7 @@ function relatedRows(r: PageMetaRow, by: Relation): Array<Record<string, unknown
   const pages = [...blocks.values()].filter((b) => b['block_type'] === 'page')
   switch (by.type) {
     case 'Page': {
-      const page = blocks.get(r.pageId ?? '')
-      return page ? [page] : []
+      return pages.filter((page) => page['id'] === r.pageId)
     }
     case 'LinksTo': {
       const row = blocks.get(r.id)
@@ -1528,6 +1529,7 @@ export function propertyValueColumn(
     case 'Num': {
       return { col: 'value_num', wanted: raw as number }
     }
+    case 'DatetimeDay':
     case 'Date': {
       return { col: 'value_date', wanted: raw as string }
     }
@@ -1535,6 +1537,58 @@ export function propertyValueColumn(
       return null
     }
   }
+}
+
+/** The day of an operand, read per row as `LocalDay::test` reads it, or `null` for no day. */
+export function datetimeDay(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'string' && isIsoDate(value) ? { type: 'DatetimeDay', value } : null
+}
+
+/** `datetime_operand`: a day, or the instant a day and a time name; `null` for neither. */
+function datetimeOperand(
+  value: Record<string, unknown> | undefined,
+): Record<string, unknown> | null {
+  if (value?.['type'] !== 'Text' && value?.['type'] !== 'Date') return null
+  const day = datetimeDay(value['value'])
+  if (day !== null) return day
+  const instant = parseDatetimeInput(value['value'] as string)
+  return instant === null ? null : { type: 'Date', value: instant }
+}
+
+/**
+ * `datetime_predicate`: `predicate` on a key its space declares `datetime`,
+ * its operands read, or as it is when one names no day and no instant.
+ */
+function datetimePredicate(predicate: Record<string, unknown>): Record<string, unknown> {
+  const operand = (name: string) =>
+    datetimeOperand(predicate[name] as Record<string, unknown> | undefined)
+  switch (predicate['type']) {
+    case 'Between': {
+      const [from, to] = [operand('from'), operand('to')]
+      return from && to ? { ...predicate, from, to } : predicate
+    }
+    case 'Contains':
+    case 'StartsWith': {
+      return predicate
+    }
+    default: {
+      const value = operand('value')
+      return value ? { ...predicate, value } : predicate
+    }
+  }
+}
+
+/** `predicate` on `key` of `block` as the key's definition in the block's space reads it. */
+function readPredicate(
+  block: Record<string, unknown> | undefined,
+  key: string,
+  predicate: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  const space = block === undefined ? null : ownerSpaceOf(block)
+  const declared = space === null ? undefined : propertyDefs.get(space)?.get(key)
+  return predicate && declared?.['value_type'] === 'datetime'
+    ? datetimePredicate(predicate)
+    : predicate
 }
 
 /**
@@ -1589,11 +1643,6 @@ export function onLocalDay(
   }
 }
 
-/** `=`: the same value, or a datetime within an operand's local day. */
-function sameProperty(held: string | number, wanted: string | number): boolean {
-  return onLocalDay('eq', held, wanted) ?? held === wanted
-}
-
 /**
  * `text_is` (`agaric-store/src/filters/primitive.rs`): the same text, whatever
  * the case of its ASCII letters; an option of a select in `spaceId` is told
@@ -1615,25 +1664,25 @@ export function sameText(
 /**
  * The `=` of a leaf on `key` of block `b`: {@link sameText} for a text, unless
  * the key lives in a column of the block, which holds a state, a priority or a
- * day.
+ * day; for a day, a datetime within it too.
  */
 export function sameValueOf(
   b: Record<string, unknown> | undefined,
   key: string,
   value: Record<string, unknown> | undefined,
 ): (held: string | number, wanted: string | number) => boolean {
+  if (value?.['type'] === 'DatetimeDay') {
+    return (held, wanted) => onLocalDay('eq', held, wanted) ?? held === wanted
+  }
   if (b === undefined || value?.['type'] !== 'Text' || columnBackedValue(b, key) !== undefined) {
-    return sameProperty
+    return (held, wanted) => held === wanted
   }
   return (held, wanted) => sameText(ownerSpaceOf(b), key, held, wanted)
 }
 
 /** Ordered comparison for `Lt`/`Gt`/`Lte`/`Gte` — numeric for a `value_num`
- * comparand, lexical (SQLite BINARY collation, ASCII-equivalent) otherwise; a
- * datetime against a day-only operand compares with the local day's bounds. */
+ * comparand, lexical (SQLite BINARY collation, ASCII-equivalent) otherwise. */
 export function compareProperty(op: string, a: string | number, b: string | number): boolean {
-  const day = onLocalDay(op, a, b)
-  if (day !== null) return day
   // TEXT compares by UTF-8 bytes in SQLite where JS `<` compares UTF-16 code
   // units; numeric properties keep the numeric comparison.
   const cmp =
@@ -1712,6 +1761,17 @@ function propertyEqOrDayAsText(
   return propertyEqMatches(prop, value, same)
 }
 
+/** `held <op> value`: a datetime against a day compares with the local day's bounds. */
+function compareHeld(
+  op: string,
+  held: string | number,
+  value: Record<string, unknown> | undefined,
+): boolean {
+  const wanted = value?.['value'] as string | number
+  const day = value?.['type'] === 'DatetimeDay' ? onLocalDay(op, held, wanted) : null
+  return day ?? compareProperty(op, held, wanted)
+}
+
 /** `Lt`/`Gt`/`Lte`/`Gte`: ordered compare, value column guarded `IS NOT NULL`, or of a
  * list item. */
 export function propertyCompareMatches(
@@ -1721,7 +1781,7 @@ export function propertyCompareMatches(
 ): boolean {
   const vc = propertyValueColumn(value)
   if (!prop || !vc) return false
-  return heldValues(prop, vc).some((held) => compareProperty(op, held, vc.wanted))
+  return heldValues(prop, vc).some((held) => compareHeld(op, held, value))
 }
 
 /** `Between`: one value the property holds is from `from` to `to`, both of one kind. */
@@ -1734,7 +1794,7 @@ function propertyBetweenMatches(
   const high = propertyValueColumn(to)
   if (!prop || !low || low.col !== high?.col) return false
   return heldValues(prop, low).some(
-    (held) => compareProperty('Gte', held, low.wanted) && compareProperty('Lte', held, high.wanted),
+    (held) => compareHeld('Gte', held, from) && compareHeld('Lte', held, to),
   )
 }
 
@@ -1794,13 +1854,14 @@ export function columnBackedValue(
  * unrepresentable): `Exists` / `NotExists`, `Eq` / `Ne`, the `Lt`/`Gt`/`Lte`/
  * `Gte` ordered compares, `Contains`/`StartsWith` LIKE matches, and `Between`.
  * A column-backed key reads its column instead, as text whatever the
- * operand's type (`compile_column_property`).
+ * operand's type (`compile_column_property`), and a key the block's space
+ * declares `datetime` reads its operand first ({@link readPredicate}).
  */
 export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): boolean {
   const key = f['key'] as string
-  const predicate = f['predicate'] as Record<string, unknown> | undefined
-  const ptype = predicate?.['type'] as string | undefined
   const block = blocks.get(r.id)
+  const predicate = readPredicate(block, key, f['predicate'] as Record<string, unknown> | undefined)
+  const ptype = predicate?.['type'] as string | undefined
   const column = block === undefined ? undefined : columnBackedValue(block, key)
   const operand = predicate?.['value'] as Record<string, unknown> | undefined
   const bound = (name: 'from' | 'to') => {
@@ -1856,16 +1917,9 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
 
 /**
  * Evaluate a `LastEdited` primitive against the row's last-edited stamp,
- * mirroring the backend's `compile_last_edited` buckets (rolling window
- * ending "now"):
- *   - `Rolling{days}`   — modified within the last N days,
- *   - `OlderThan{days}` — modified before the last-N-days cutoff (NULL counts
- *     as older, matching the backend's COALESCE-to-epoch rule),
- *   - `Range{start,end}` — modified within `[start, end]` (inclusive).
- *
- * The NULL handling matches the engine's epoch-sentinel rule exactly
- * (Rolling EXCLUDES, OlderThan INCLUDES, Range EXCLUDES). It reads
- * `r.lastModifiedAt`, which `buildPageMetaRow` fills from
+ * mirroring the backend's `compile_last_edited`: a row with no stamp counts as
+ * last edited at the epoch, and a range ending on a bare day holds that whole
+ * day. It reads `r.lastModifiedAt`, which `buildPageMetaRow` fills from
  * {@link blockLastEditedAt} and `list_pages_with_metadata` replaces with the
  * page-wide stamp (`pages_cache.last_edited_ms`) its sort also reads.
  */
@@ -1874,26 +1928,23 @@ export function lastEditedMatches(
   spec: Record<string, unknown> | undefined,
 ): boolean {
   if (!spec) return true
-  const lm = r.lastModifiedAt
-  const cutoff = (days: number): string => {
+  const editedAt = r.lastModifiedAt == null ? 0 : Date.parse(r.lastModifiedAt)
+  const cutoff = (days: number): number => {
     const d = new Date()
     d.setDate(d.getDate() - days)
-    return d.toISOString()
+    return d.getTime()
   }
   switch (spec['type'] as string) {
     case 'Rolling': {
-      if (lm == null) return false
-      return lm >= cutoff(spec['days'] as number)
+      return editedAt >= cutoff(spec['days'] as number)
     }
     case 'OlderThan': {
-      // NULL last-modified sorts as the oldest possible → counts as older.
-      return lm == null || lm < cutoff(spec['days'] as number)
+      return editedAt < cutoff(spec['days'] as number)
     }
     case 'Range': {
-      if (lm == null) return false
-      const start = spec['start'] as string
       const end = spec['end'] as string
-      return lm >= start && lm <= end
+      const lastInstant = end.length === '2026-01-01'.length ? `${end}T23:59:59.999Z` : end
+      return editedAt >= Date.parse(spec['start'] as string) && editedAt <= Date.parse(lastInstant)
     }
     default: {
       return true

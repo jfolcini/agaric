@@ -601,6 +601,17 @@ describe('compileQueryText: OR between conditions (#6742)', () => {
     })
   })
 
+  it.each([
+    ['state:TODO OR path:" , "', { type: 'Or', children: [todo, { type: 'And', children: [] }] }],
+    ['NOT path:" , "', { type: 'Not', child: { type: 'And', children: [] } }],
+    ['NOT not-path:" , "', { type: 'Not', child: { type: 'And', children: [] } }],
+  ] satisfies [string, FilterExpr][])(
+    'a page name with nothing in it leaves nothing out: %s (#7855)',
+    (text, filter) => {
+      expect(run(text).filter).toEqual(filter)
+    },
+  )
+
   it('compiles a group, and repeated states within a run OR as they always did', () => {
     expect(run('state:TODO state:DOING (tag:#work OR priority:1)').filter).toEqual({
       type: 'And',
@@ -689,6 +700,8 @@ describe('filterToQueryText: the text the builder saves', () => {
       textOnly: false,
     })
     expect(filterToQueryText(pattern('{A,B} notes'))).toBe('path:"{A,B} notes"')
+    const nothingInIt = pattern(' , ')
+    expect(filterToQueryText({ type: 'Not', child: nothingInIt })).toBe('NOT path:" , "')
   })
 
   it('leaves a range of property values to the text, which the form has no control for', () => {

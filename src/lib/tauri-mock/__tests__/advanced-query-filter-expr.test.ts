@@ -102,6 +102,43 @@ describe('metaRowMatchesExpr — boolean composition', () => {
   })
 })
 
+describe('metaRowMatchesFilter — answers a generated filter showed wrong (#7855)', () => {
+  const editedAt = (lastModifiedAt: string | null): PageMetaRow => ({
+    ...rowWithPriority(id('1'), null),
+    lastModifiedAt,
+  })
+  const between = (start: string, end: string) => ({
+    type: 'LastEdited',
+    spec: { type: 'Range', start, end },
+  })
+
+  it('a last-edited range ending on a day holds that whole day', () => {
+    const row = editedAt('2026-03-01T15:00:00.000Z')
+    expect(metaRowMatchesFilter(row, between('2026-03-01', '2026-03-01'))).toBe(true)
+    expect(metaRowMatchesFilter(row, between('2026-02-01', '2026-02-28'))).toBe(false)
+  })
+
+  it('a last-edited range compares instants, whatever offset they are written in', () => {
+    const row = editedAt('2026-03-01T22:30:00.000Z')
+    const from = '2026-03-01T00:00:00Z'
+    expect(metaRowMatchesFilter(row, between(from, '2026-03-02T00:00:00+02:00'))).toBe(false)
+    expect(metaRowMatchesFilter(row, between(from, '2026-03-01T23:00:00Z'))).toBe(true)
+  })
+
+  it('a block with no stamp was last edited before any day asked for', () => {
+    const spec = (type: string) => ({ type: 'LastEdited', spec: { type, days: 7 } })
+    expect(metaRowMatchesFilter(editedAt(null), spec('OlderThan'))).toBe(true)
+    expect(metaRowMatchesFilter(editedAt(null), spec('Rolling'))).toBe(false)
+  })
+
+  it('a page name with nothing in it leaves nothing out, a block on no page included', () => {
+    const onNoPage = { ...rowWithPriority(id('1'), null), blockType: 'content', pageId: null }
+    const named = (pattern: string) => ({ type: 'PathGlob', pattern, exclude: false })
+    expect(metaRowMatchesFilter(onNoPage, named(' , '))).toBe(true)
+    expect(metaRowMatchesFilter(onNoPage, named('*'))).toBe(false)
+  })
+})
+
 describe('run_advanced_query — FLAT FilterExpr interpretation', () => {
   const PAGE_A = id('A0')
   const B1 = id('B1') // high
@@ -331,6 +368,94 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     expect(runIds(linksToAPage)).toEqual([id('L')])
     setSpace(id('P'), SPACE_B)
     expect(runIds(linksToAPage)).toEqual([])
+  })
+
+  it('a tag is on no page, whatever it holds as its page id', () => {
+    const tag = makeBlock(id('T'), 'tag', 'work', null, 9)
+    tag['page_id'] = id('T')
+    blocks.set(id('T'), tag)
+    setSpace(id('T'), SPACE_A)
+    const onAPage = leaf({
+      type: 'Related',
+      by: { type: 'Page' },
+      matcher: { type: 'And', children: [] },
+    })
+    expect(runIds(leaf({ type: 'BlockType', values: ['tag'] }))).toEqual([id('T')])
+    expect(runIds(onAPage)).toEqual([PAGE, PARENT, CHILD, LINKER, DATED].toSorted())
+  })
+
+  it('a parent asked for as a template brings the blocks of template pages in', () => {
+    const template = { type: 'HasProperty', key: 'template', predicate: { type: 'Exists' } }
+    properties.set(PAGE, new Map([['template', { value_text: 'true' }]]))
+    expect(runIds(leaf({ type: 'ChildOf', parent: PAGE }))).toEqual([])
+    expect(runIds(leaf({ type: 'HasParentMatching', matcher: leaf(template) }))).toContain(PARENT)
+  })
+
+  it('a page whose template property says false is no template', () => {
+    properties.set(PAGE, new Map([['template', { value_text: 'false' }]]))
+    expect(runIds(leaf({ type: 'ChildOf', parent: PAGE }))).toContain(PARENT)
+  })
+
+  it('a journal template hides its tasks and keeps its notes', () => {
+    properties.set(PAGE, new Map([['journal-template', { value_text: 'true' }]]))
+    const onPage = leaf({ type: 'ChildOf', parent: PAGE })
+    expect(runIds(onPage)).toEqual([LINKER, DATED].toSorted())
+    const named = { type: 'HasProperty', key: 'journal-template', predicate: { type: 'Exists' } }
+    expect(runIds({ type: 'Or', children: [onPage, leaf(named)] })).toEqual(
+      [PAGE, PARENT, LINKER, DATED].toSorted(),
+    )
+  })
+
+  it('asking for blocks with no template property leaves the templates out', () => {
+    properties.set(PAGE, new Map([['template', { value_text: 'true' }]]))
+    const none = { type: 'HasProperty', key: 'template', predicate: { type: 'NotExists' } }
+    expect(runIds(leaf(none))).toEqual([])
+    const some = { type: 'HasProperty', key: 'template', predicate: { type: 'Exists' } }
+    expect(runIds({ type: 'Not', child: leaf(some) })).toEqual([])
+    expect(runIds({ type: 'Not', child: leaf(none) })).toEqual([PAGE])
+  })
+
+  it('a page saved as a view is in no query or search command', () => {
+    properties.set(PAGE, new Map([['saved_view', { value_text: '{}' }]]))
+    const everything = { type: 'And', children: [] }
+    expect(runIds(everything)).not.toContain(PAGE)
+    const idsFrom = (command: string, args: object) =>
+      (dispatch(command, args) as { items: Array<{ id: string }> }).items.map((b) => b.id)
+    const queried = idsFrom('filtered_blocks_query', {
+      scope: { kind: 'active', space_id: SPACE_A },
+    })
+    expect(queried).toContain(PARENT)
+    expect(queried).not.toContain(PAGE)
+    const search = {
+      query: blocks.get(PAGE)?.['content'],
+      filter: { scope: { kind: 'all_spaces' } },
+    }
+    expect(idsFrom('search_blocks', search)).toEqual([])
+    properties.delete(PAGE)
+    expect(idsFrom('search_blocks', search)).toEqual([PAGE])
+  })
+
+  it('filtered_blocks_query finds a text in another case', () => {
+    properties.set(PARENT, new Map([['series', { key: 'series', value_text: 'Dune' }]]))
+    const { items } = dispatch('filtered_blocks_query', {
+      propertyFilters: [{ key: 'series', operator: 'eq', valueText: 'DUNE' }],
+      scope: { kind: 'active', space_id: SPACE_A },
+    }) as { items: Array<Record<string, unknown>> }
+    expect(items.map((b) => b['id'])).toEqual([PARENT])
+  })
+
+  it('a tag in the Trash is no longer one the text names', () => {
+    const tag = '01KE70EHG00000000000000T01'
+    const block = '01KE70EHG00000000000000B01'
+    const tagRow = makeBlock(tag, 'tag', 'work', null, 9)
+    blocks.set(tag, tagRow)
+    blocks.set(block, makeBlock(block, 'content', `on #[${tag}]`, PAGE, 9))
+    setSpace(tag, SPACE_A)
+    setSpace(block, SPACE_A)
+    const tagged = leaf({ type: 'TagOrRef', tag })
+    expect(runIds(tagged)).toEqual([block])
+    tagRow['deleted_at'] = '2026-01-01T00:00:00Z'
+    expect(runIds(tagged)).toEqual([])
   })
 
   it('refuses a leaf the surface does not admit, under a Not and inside a matcher', () => {

@@ -202,7 +202,7 @@ describe('a datetime in Markdown', () => {
 describe('a day-only operand on a datetime value is the local day', () => {
   // 23:30 UTC on the 13th is 00:30 on the 14th in Berlin (UTC+1).
   const held = { value_date: '2026-11-13T23:30Z' }
-  const day = (value: string) => ({ type: 'Date', value })
+  const day = (value: string) => ({ type: 'DatetimeDay', value })
 
   const equals = (value: ReturnType<typeof day>) =>
     propertyEqMatches(held, value, sameValueOf(undefined, 'when', value))

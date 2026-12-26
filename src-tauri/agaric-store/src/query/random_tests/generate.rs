@@ -14,7 +14,8 @@ use super::super::{
     SortColumn, SortKey, SortSource,
 };
 use super::model::{
-    Edited, Item, Kind, PAGES, Row, SLOTS, SPACES, TAGS, Value, Vault, created_ms, id, kind,
+    Edited, Item, Kind, OPTIONS, PAGES, Row, SLOTS, SPACES, TAGS, Value, Vault, created_ms, id,
+    kind,
 };
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
@@ -140,6 +141,11 @@ fn scalar() -> BoxedStrategy<Value> {
     .boxed()
 }
 
+/// What a page property or a link names: more often than not a page.
+fn target() -> impl Strategy<Value = usize> {
+    prop_oneof![3 => 0..PAGES, 1 => 0..SLOTS]
+}
+
 fn list(item: impl Strategy<Value = Item> + 'static) -> BoxedStrategy<Value> {
     prop::collection::vec(item, 1..4)
         .prop_map(Value::List)
@@ -151,14 +157,17 @@ fn fitting(key: &str) -> BoxedStrategy<Value> {
     let text = |pool: &'static [&'static str]| string(pool).prop_map(Item::Text);
     match key {
         "rating" | "repeat-count" => select(&NUMBERS[..]).prop_map(Value::Num).boxed(),
-        "author" => (0..SLOTS).prop_map(Value::Ref).boxed(),
+        "author" => target().prop_map(Value::Ref).boxed(),
+        "status" => prop_oneof![3 => string(&OPTIONS), 1 => string(&TEXTS)]
+            .prop_map(Value::Text)
+            .boxed(),
         "finished" => string(&DATES).prop_map(Value::Date).boxed(),
         "done" => any::<bool>().prop_map(Value::Bool).boxed(),
         "starts" => string(&MOMENTS).prop_map(Value::Date).boxed(),
         "names" => list(text(&TEXTS)),
         "scores" => list(select(&NUMBERS[..]).prop_map(Item::Num)),
         "days" => list(text(&DATES)),
-        "people" => list((0..SLOTS).prop_map(|slot| Item::Text(id(slot)))),
+        "people" => list(target().prop_map(|slot| Item::Text(id(slot)))),
         "slots" => list(text(&MOMENTS)),
         _ => prop_oneof![string(&TEXTS), string(&DATES)]
             .prop_map(Value::Text)
@@ -168,7 +177,9 @@ fn fitting(key: &str) -> BoxedStrategy<Value> {
 
 /// Mostly what the key is declared as; now and then what a type change left.
 fn property() -> impl Strategy<Value = (String, Value)> {
-    select(&KEYS[..]).prop_flat_map(|key| {
+    // A filter on the page a property names has few rows to find it on.
+    let key = prop_oneof![4 => select(&KEYS[..]), 1 => select(&["author", "people"][..])];
+    key.prop_flat_map(|key| {
         // Of what may not fit, a text that reads as a number is the one a
         // summary could take for the key's own.
         let number_as_text = Just(Value::Text("3".to_owned()));
@@ -219,7 +230,7 @@ fn row(slot: usize) -> impl Strategy<Value = Row> {
     let uses = (
         prop::collection::vec(tag_slot(), 0..3),
         prop::collection::vec(tag_slot(), 0..2),
-        prop::collection::vec(0..SLOTS, 0..3),
+        prop::collection::vec(target(), 0..3),
     );
     (
         (text, prop::bool::weighted(0.15), prop::bool::weighted(0.12)),
@@ -499,7 +510,7 @@ fn some_of(pool: &'static [&'static str]) -> impl Strategy<Value = Vec<String>> 
 /// Every primitive an advanced query takes but the one that holds a filter,
 /// which `filter` adds. `every_allowed_primitive_is_generated` fails for one
 /// that is missing.
-fn primitive() -> impl Strategy<Value = FilterPrimitive> {
+pub(super) fn primitive() -> impl Strategy<Value = FilterPrimitive> {
     let slot = || (0..SLOTS).prop_map(id);
     let tag = || tag_slot().prop_map(id);
     let page = || (0..PAGES).prop_map(id);
@@ -531,7 +542,7 @@ fn primitive() -> impl Strategy<Value = FilterPrimitive> {
     ]
 }
 
-fn relation() -> impl Strategy<Value = Relation> {
+pub(super) fn relation() -> impl Strategy<Value = Relation> {
     prop_oneof![
         Just(Relation::Page),
         Just(Relation::LinksTo),

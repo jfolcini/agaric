@@ -512,7 +512,8 @@ function preparedPath({
       leafOf({ type: 'PathGlob', pattern: p, exclude }),
     )
     if (leaves.length === 1) return leaves[0] as FilterExpr
-    return { type: exclude ? 'And' : 'Or', children: leaves }
+    // No pattern at all leaves nothing out, as an empty AND.
+    return { type: exclude || leaves.length === 0 ? 'And' : 'Or', children: leaves }
   } catch {
     return null
   }

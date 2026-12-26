@@ -17,8 +17,9 @@ pub(super) const TAGS: usize = 8;
 pub(super) const CONTENTS: usize = 14;
 pub(super) const SLOTS: usize = PAGES + TAGS + CONTENTS;
 
-/// The space a query runs in, and the one it must not reach into.
-pub(super) const SPACES: [&str; 2] = ["01SPACE00000000000000000AA", "01SPACE00000000000000000BB"];
+/// The space a query runs in, which is the conformance fixtures' own, and the
+/// one it must not reach into.
+pub(super) const SPACES: [&str; 2] = ["01TESTSPACE000000000000001", "01TESTSPACE000000000000002"];
 
 const DAY_MS: i64 = 86_400_000;
 /// 2026-01-01T00:00:00Z.
@@ -132,6 +133,9 @@ pub(super) const DEFINITIONS: [(usize, &str, &str, bool); 13] = [
     (1, "mark", "datetime", false),
 ];
 
+/// What `status`, the one select, offers.
+pub(super) const OPTIONS: [&str; 2] = ["open", "Shut"];
+
 /// One line, naming only what the row has, so that a failing vault can be read.
 impl std::fmt::Debug for Row {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -207,7 +211,7 @@ impl Vault {
             .bind(key)
             .bind(value_type)
             .bind(multiple)
-            .bind((value_type == "select").then_some(r#"["open","Shut"]"#))
+            .bind((value_type == "select").then(|| serde_json::json!(OPTIONS).to_string()))
             .execute(&mut *tx)
             .await
             .unwrap();
