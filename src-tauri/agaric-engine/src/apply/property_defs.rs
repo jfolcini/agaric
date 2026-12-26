@@ -9,6 +9,15 @@ use super::*;
 use crate::loro::doc_key::doc_of;
 use agaric_store::op::PropertyDefWrite;
 
+/// Delete the definitions of a space that is gone, whichever device purged it:
+/// no FK ties them to it.
+pub async fn drop_defs_of_no_space(conn: &mut sqlx::SqliteConnection) -> Result<(), AppError> {
+    sqlx::query!("DELETE FROM property_definitions WHERE space_id NOT IN (SELECT id FROM spaces)")
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
 /// Apply `SetPropertyDef` through `p.space_id`'s engine, then project it to
 /// SQL. When the definition moves the key's `Str` values to another column
 /// (`retype_moves_str_values`), every value of the space under the key is re-typed from

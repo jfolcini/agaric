@@ -2,8 +2,8 @@
 #![allow(clippy::cast_possible_wrap)]
 #![allow(clippy::cast_precision_loss)]
 
-//! What one space's Loro state costs as its history grows, and what
-//! the first sync of that space costs the device receiving it.
+//! What a vault's Loro state costs as its history grows, and what
+//! its first sync costs the device receiving it.
 //!
 //! The fixture is one space of `n` blocks (a page per 100 blocks, built through
 //! the engine's write path, as `rehydrate_bench` does), then `m` rounds of one

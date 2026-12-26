@@ -23,6 +23,7 @@ use agaric_store::task_locals::ACTOR;
 
 use super::{RepairOp, housekeeping};
 use crate::apply::kernel::apply_op_projected;
+use crate::apply::property_defs::drop_defs_of_no_space;
 use crate::loro::shared::LoroState;
 
 /// What one run of the definition backfill did.
@@ -88,6 +89,8 @@ pub async fn repair_property_definitions(
     state: &LoroState,
     device_id: &str,
 ) -> Result<PropertyDefinitionRepair, AppError> {
+    // An older build left the rows of a space it deleted for good.
+    drop_defs_of_no_space(tx).await?;
     let missing = select_unbackfilled(tx, state, device_id).await?;
     ACTOR
         .scope(housekeeping("property_definitions"), async {
@@ -197,6 +200,25 @@ mod tests {
             ],
             "ops on the space, and housekeeping so they are outside undo"
         );
+    }
+
+    #[tokio::test]
+    async fn a_row_of_a_space_that_is_gone_goes_and_reaches_no_document_7901() {
+        const GONE: &str = "01HZ0000000000000000007901";
+        let (pool, _tmp) = pool_with_spaces().await;
+        let state = LoroState::new();
+        legacy_def(&pool, GONE, "stage", "text").await;
+        legacy_def(&pool, SPACE_WORK_ULID, "stage", "text").await;
+
+        let report = run(&pool, &state).await;
+
+        assert_eq!(report.ops.len(), 1, "Work's alone");
+        assert_eq!(root_keys(&state, GONE), Vec::<String>::new());
+        let left: Vec<String> = sqlx::query_scalar("SELECT space_id FROM property_definitions")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, [SPACE_WORK_ULID]);
     }
 
     #[tokio::test]

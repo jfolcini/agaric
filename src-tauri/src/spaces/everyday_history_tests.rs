@@ -962,7 +962,7 @@ impl World {
 /// `save` writes the documents first, as the periodic save does. The app's orderly
 /// exit also moves the apply cursor, which this does not: for the start that
 /// follows, both kinds are a kill.
-async fn restart(dev: &mut Device, save: bool) {
+pub(super) async fn restart(dev: &mut Device, save: bool) {
     use agaric_engine::loro::{
         delta::boots_from_saved_rows, peer_epoch::load_peer_epoch, snapshot,
     };

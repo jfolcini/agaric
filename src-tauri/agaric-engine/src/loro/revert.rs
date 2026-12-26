@@ -131,7 +131,7 @@ impl RevertLog {
             return; // not armed — no rollback tracking for this call
         };
         if entries.iter().any(|e| &e.doc_key == doc_key) {
-            return; // already captured this space's pre-tx frontier
+            return; // already captured this document's pre-tx frontier
         }
         let Checkpoint { frontier, since } = checkpoint();
         dirty.checkpoint_opened();

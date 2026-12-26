@@ -1000,8 +1000,6 @@ impl LoroEngine {
             self.index.remove(id);
             self.pending_parent.remove(id);
         }
-        // A space takes its definitions with it.
-        self.drop_property_defs_of(block_id)?;
         self.doc.commit();
         Ok(())
     }

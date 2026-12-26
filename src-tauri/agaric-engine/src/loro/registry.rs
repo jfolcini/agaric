@@ -786,14 +786,10 @@ impl LoroEngineRegistry {
     /// document and at-least-as-fresh-as the collect instant: a `LoroDoc`
     /// handle shares the underlying document, so an apply that lands
     /// after its engine-lock release but before its export is simply
-    /// included — a strictly fresher point-in-time export. There is
-    /// **no cross-document atomic cut**: document A's snapshot and document B's
-    /// may reflect different instants. The sole production caller,
-    /// [`crate::loro::snapshot::save_all_engines`], tolerates it by
-    /// construction — its `applied_through_seq` watermark is a
-    /// conservative per-document lower bound read BEFORE the collect, and
-    /// its generation re-check before its commit handles a racing
-    /// `clear`.
+    /// included — a strictly fresher point-in-time export. The sole
+    /// production caller, [`crate::loro::snapshot::save_all_engines`],
+    /// tolerates it: its `applied_through_seq` watermark is a lower bound
+    /// read BEFORE the collect.
     pub fn snapshot_all_engines(&self) -> Vec<(DocKey, Result<Vec<u8>, AppError>)> {
         // clone the Arc handles under the map lock, then release it
         // (no engine lock is taken while the map lock is held — see the

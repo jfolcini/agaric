@@ -47,7 +47,7 @@ pub mod revert;
 
 pub mod shared;
 
-// Per-space LoroDoc snapshot persistence. The `loro_doc_state` table
+// LoroDoc snapshot persistence. The `loro_doc_state` table
 // is created by migration `0052`; this module exposes save / load
 // helpers.
 pub mod snapshot;

@@ -600,7 +600,7 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
         !engine_deleted,
         "#3834/#3856 ({path}): restoring R1C1 must leave {label} ({role}) alive \
          IN THE ENGINE — a SQL-only restore leaves the block live in SQL and \
-         tombstoned in the per-space CRDT",
+         tombstoned in the CRDT",
     );
     assert!(
         engine_deleted_at.is_none(),
@@ -672,7 +672,7 @@ async fn restore_block_inner_fans_the_restored_subtree_to_the_engine() {
 
 /// #3856, restore-ALL path. `restore_all_deleted_inner` had the TOTAL gap: no
 /// engine apply and no engine fan-out, so every block it un-deleted
-/// — the whole trash — stayed tombstoned in the per-space CRDT. Measured on the
+/// — the whole trash — stayed tombstoned in the CRDT. Measured on the
 /// #3856 probe as `engine_deleted=true` for all three roles, the ancestor
 /// included (the other two paths at least converged R1 via #3834's upward
 /// fan-out; this one restores everything downward and had nothing at all).

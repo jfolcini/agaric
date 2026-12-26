@@ -466,8 +466,9 @@ async fn a_move_applied_in_a_batch_whose_cascade_cannot_be_saved_moves_nothing_6
     an_applied_move_whose_cascade_cannot_be_saved_moves_nothing(Applied::InABatch).await;
 }
 
-/// A space purged through `command` leaves the engine, with its property
-/// definitions: left behind, they reach every other device.
+/// A space purged through `command` leaves the engine, and its property
+/// definitions leave SQL: the next start would write a row left behind to the
+/// document again.
 async fn a_purged_space_leaves_the_engine(command: &str) {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -486,22 +487,22 @@ async fn a_purged_space_leaves_the_engine(command: &str) {
     .await
     .unwrap();
     settle(&mat).await;
-    let held = || {
+    let held = async || {
         let mut guard = mat
             .loro_state()
             .registry
             .for_doc(&doc_of(&SpaceId::from_trusted(space.as_str())), DEV)
             .expect("for_doc");
-        let engine = guard.engine_mut();
-        (
-            engine.contains_block(space.as_str()),
-            engine
-                .read_property_def(space.as_str(), "mood")
-                .unwrap()
-                .is_some(),
-        )
+        let in_engine = guard.engine_mut().contains_block(space.as_str());
+        drop(guard);
+        let defined: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM property_definitions WHERE key = 'mood'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        (in_engine, defined)
     };
-    assert_eq!(held(), (true, true), "the space and its definition");
+    assert_eq!(held().await, (true, 1), "the space and its definition");
 
     delete_block_inner(&pool, DEV, &mat, space.clone())
         .await
@@ -517,7 +518,7 @@ async fn a_purged_space_leaves_the_engine(command: &str) {
     }
     .unwrap();
 
-    assert_eq!(held(), (false, false), "{command}");
+    assert_eq!(held().await, (false, 0), "{command}");
     settle(&mat).await;
 }
 

@@ -205,7 +205,7 @@ After a sync, the renames are the device's notice, `pages:renamed`.
 `create_property_def`, `update_property_def_options`, `set_property_def_description` and `delete_property_def` each append one `set_property_def` carrying the space, the key, the definition it leaves (`def`, absent for a delete) and the one it replaced (`prior`), with the space as its `op_log.block_id`; writing the definition the space already holds appends nothing.
 `property_definitions` is the projection of the document's `property_definitions` root.
 A definition that moves a key's string values to another `block_properties` column (`date` over text, its delete, an undo of either) re-types the space's values under the key from the engine, on the device that wrote it and on every device that imports it.
-A new space's defaults are ops in its doc, and rows written before #5841 are backfilled at boot as `set_property_def` ops under the housekeeping origin (`repair::property_definitions`).
+A new space's defaults are ops too, and rows written before #5841 are backfilled at boot as `set_property_def` ops under the housekeeping origin (`repair::property_definitions`).
 
 **A date under a key with no definition, and a ref under a key not declared a ref, is text.**
 The engine holds a date and a ref as a string, and a reprojection puts a string in the column its key's declared type names, so `project_set_property_to_sql` writes an op's `value_date` to `value_text` when neither a built-in nor the block's space declares the key, and its `value_ref` to `value_text`, as the id, unless one of them declares the key a `ref`: every device then holds the same row.
@@ -586,7 +586,7 @@ Nor does a pass during which a transaction rolled back an engine write (#6521): 
 Passes run one at a time, whoever starts them.
 
 **Boot from saved rows (#6521).**
-A space's saved engine is its `loro_doc_state` snapshot and its `loro_doc_delta` rows; every engine write commits with its row ([crdt-and-recovery.md](crdt-and-recovery.md) § Loro state persistence).
+The saved engine is its `loro_doc_state` snapshot and its `loro_doc_delta` rows; every engine write commits with its row ([crdt-and-recovery.md](crdt-and-recovery.md) § Loro state persistence).
 With the `loro.boots_from_saved_rows` marker in `app_settings`, `rehydrate_registry` builds each engine from those rows and boot recovery applies no op.
 So no op reaches an engine twice, which would land as a new write over whatever a peer wrote to the same block since, and what a sync import brought survives a kill from the moment its projection commits.
 

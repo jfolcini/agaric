@@ -1170,6 +1170,27 @@ pub enum InboundDeliveryKind {
     RecoveryReplay,
 }
 
+/// The definitions an import changed, and those of every space it brought: this
+/// device may have deleted the space for good, and its rows with it.
+fn def_slots_to_project(
+    (registry, device_id, doc_key): (&LoroEngineRegistry, &str, &DocKey),
+    changed_slots: &[String],
+    changed_blocks: &[agaric_core::ulid::BlockId],
+) -> Result<Vec<String>, AppError> {
+    use agaric_engine::loro::engine::def_slot_parts;
+    let brought: std::collections::HashSet<&str> = changed_blocks
+        .iter()
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
+    let held = registry.with_engine(doc_key, device_id, |engine| engine.property_def_slots())?;
+    let mut slots: std::collections::BTreeSet<String> = changed_slots.iter().cloned().collect();
+    slots.extend(
+        held.into_iter()
+            .filter(|slot| def_slot_parts(slot).is_some_and(|(space, _)| brought.contains(space))),
+    );
+    Ok(slots.into_iter().collect())
+}
+
 /// The definitions pass, before Pass A so Pass A types the changed
 /// blocks by the definitions this import brought. Projects the definition each
 /// of `def_slots` names from the doc's `property_definitions` root and, for a
@@ -1292,15 +1313,6 @@ async fn project_pass_a(
         blocks.push(block_id);
     }
     Ok(blocks)
-}
-
-/// Delete the definitions of a space that is gone, whichever device purged it:
-/// no FK ties them to it.
-async fn drop_defs_of_no_space(tx: &mut sqlx::SqliteConnection) -> Result<(), AppError> {
-    sqlx::query!("DELETE FROM property_definitions WHERE space_id NOT IN (SELECT id FROM spaces)")
-        .execute(tx)
-        .await?;
-    Ok(())
 }
 
 /// Pass B — tags, page aliases and attachments. Mirrors remote AddTag /
@@ -2686,7 +2698,8 @@ async fn import_and_project_saving(
 
     let new_rows = brings_new_block_rows(&mut tx, &changed_blocks, &block_states).await?;
 
-    let retyped = project_pass_defs(&mut tx, engine, &def_keys).await?;
+    let def_slots = def_slots_to_project(engine, &def_keys, &changed_blocks)?;
+    let retyped = project_pass_defs(&mut tx, engine, &def_slots).await?;
 
     let mut also_changed = project_pass_a(&mut tx, engine, &changed_blocks, &block_states).await?;
     project_pass_b(&mut tx, registry, &changed_blocks, &block_states).await?;
@@ -2694,7 +2707,7 @@ async fn import_and_project_saving(
 
     let (purged, fts_referrers) =
         project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
-    drop_defs_of_no_space(&mut tx).await?;
+    agaric_engine::apply::property_defs::drop_defs_of_no_space(&mut tx).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
     also_changed.extend(healed);

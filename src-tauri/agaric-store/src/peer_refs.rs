@@ -877,8 +877,8 @@ pub async fn update_last_address(
 // Per-peer Loro version vectors
 // ---------------------------------------------------------------------------
 //
-// `loro_vv_bytes` (migration 0100) persists the PEER's advertised per-space
-// Loro version vectors as of the last completed sync session. The bytes are an
+// `loro_vv_bytes` (migration 0100) persists the PEER's advertised Loro
+// version vectors as of the last completed sync session. The bytes are an
 // OPAQUE blob to this layer — the sync-protocol layer serializes its
 // `Vec<SpaceVersionVector>` into them and parses them back — so `peer_refs`
 // takes no dependency on `sync_protocol::types` (which already depends on
@@ -887,12 +887,12 @@ pub async fn update_last_address(
 // boundary (`commands::sync_cmds::list_peer_refs` / `get_peer_ref`, generating
 // TS bindings), and a raw BLOB has no place in the frontend peer list.
 
-/// Read a peer's persisted per-space Loro version-vector blob.
+/// Read a peer's persisted Loro version-vector blob.
 ///
 /// Returns `Ok(None)` when the peer row is absent OR the column is NULL (we
 /// have not yet completed a version-vector exchange with this peer). Callers
 /// treat both the same way — "no persisted frontier, fall back to a full
-/// snapshot per space" — so the two cases are not distinguished.
+/// snapshot" — so the two cases are not distinguished.
 pub async fn get_loro_vv_bytes(
     pool: &SqlitePool,
     peer_id: &str,
@@ -908,7 +908,7 @@ pub async fn get_loro_vv_bytes(
     Ok(row.flatten())
 }
 
-/// In-transaction: persist a peer's per-space Loro version-vector blob.
+/// In-transaction: persist a peer's Loro version-vector blob.
 ///
 /// Composes inside the same `BEGIN IMMEDIATE` transaction as the streamer's
 /// post-session bookkeeping so the persisted frontier commits atomically with

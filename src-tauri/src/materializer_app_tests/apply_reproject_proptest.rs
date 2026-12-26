@@ -280,10 +280,8 @@ async fn seed_page_via_engine(
 ///   affect `parent_id` / `position` / `block_links` / `block_properties`, so it
 ///   is orthogonal to the reprojection pipeline these tests target. Attachment
 ///   coverage lives in the inverse-law property.
-/// * `SetProperty(space)` — a page-group space migration prunes the
-///   group from one engine and re-seeds it into another
-///   (`apply_set_property_via_loro`'s arm), while B2's rank check and
-///   B4's snapshot exchange read ONE engine, `for_doc(SPACE_ID)`. Retained
+/// * `SetProperty(space)` — B2's rank check and B4's snapshot exchange
+///   expect the page to stay in its space. Retained
 ///   only by [`prepare_chain_b5`], whose LOCAL/REMOTE parity and B6 oracle
 ///   read the resolved SQL state instead.
 fn prepare_chain(payloads: Vec<OpPayload>) -> Vec<OpPayload> {

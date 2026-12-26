@@ -410,26 +410,14 @@ impl LoroEngine {
         err.map_or(Ok(defs), Err)
     }
 
-    /// The slot of every definition the root holds, whichever space it is of.
+    /// The slot of every definition the root holds, whichever space it is of. A
+    /// space deleted for good leaves its own: another device may keep the space.
     pub fn property_def_slots(&self) -> Vec<String> {
         let mut slots = Vec::new();
         self.doc
             .get_map(PROPERTY_DEFINITIONS_ROOT)
             .for_each(|slot, _| slots.push(slot.to_owned()));
         slots
-    }
-
-    /// Drop every definition of `space`, which is purged. Does not commit.
-    pub(super) fn drop_property_defs_of(&self, space: &str) -> Result<(), AppError> {
-        let root = self.doc.get_map(PROPERTY_DEFINITIONS_ROOT);
-        for slot in self.property_def_slots() {
-            if def_slot_parts(&slot).is_some_and(|(of, _)| of == space) {
-                root.delete(&slot).map_err(|e| {
-                    AppError::validation(format!("loro: drop definition {slot}: {e}"))
-                })?;
-            }
-        }
-        Ok(())
     }
 
     fn is_in_space(&self, block_id: &str, space: &str) -> bool {

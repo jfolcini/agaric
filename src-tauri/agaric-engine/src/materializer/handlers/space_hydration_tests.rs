@@ -603,13 +603,8 @@ async fn clearing_space_skips_hydration() {
 }
 
 // --------------------------------------------------------------------------
-// 7. Reassigning a page from registered space S1 to S2 PRUNES its
-//    subtree from S1's per-space LoroDoc. Before this fix the subtree stayed
-//    durably a member of BOTH docs (both persisted as `loro_doc_state`
-//    snapshots), so a peer importing S1's doc re-asserted S1 over the moved
-//    blocks and resurrected their stale content/parent/position. The test
-//    exports the document after a reassignment, imports each into a
-//    FRESH peer's engine, and asserts the subtree lives ONLY in S2.
+// 7. A page reassigned from space S1 to S2 is in S2 alone for a fresh peer
+//    that imports the document.
 // --------------------------------------------------------------------------
 
 const SPACE2_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC1";
@@ -1140,8 +1135,7 @@ async fn the_undo_of_a_nested_page_s_move_leaves_it_a_root_without_its_parent() 
 // --------------------------------------------------------------------------
 // 10. A page's aliases are doc state like its properties and tags, so
 //     the hydration that seeds a page into the document seeds them too: an
-//     alias written while the page had no space, and the aliases of a page
-//     reassigned to another space, whose old doc is pruned with the page. A
+//     alias written while the page had no space, too. A
 //     doc without them tells a peer the page has none, and the page's next
 //     alias edit would replace the peer's rows with that one alias.
 // --------------------------------------------------------------------------

@@ -133,9 +133,7 @@ pub async fn load_snapshot(
 /// snapshot_bytes)` pairs — the caller decides what to do with each
 /// (usually: `LoroEngine::with_peer_id` + `import` + register).
 ///
-/// This is the single SELECT used by the boot rehydration pass.  Bounded
-/// by the user's document count (typically O(10)) so a full table scan
-/// is fine.
+/// This is the single SELECT used by the boot rehydration pass.
 pub async fn load_all_space_snapshots(
     pool: &SqlitePool,
 ) -> Result<Vec<(DocKey, Vec<u8>)>, AppError> {
@@ -328,7 +326,7 @@ async fn import_spaces(
                 tracing::error!(
                     %doc_key,
                     rows = deltas.len(),
-                    "loro: a space's saved rows depend on engine writes no row holds (#6521)",
+                    "loro: the saved rows depend on engine writes no row holds (#6521)",
                 );
                 return Ok(None);
             };

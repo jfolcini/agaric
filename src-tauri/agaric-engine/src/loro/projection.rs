@@ -1668,7 +1668,7 @@ async fn reproject_property_row_from_engine(
     // that peer/space. Guard the row exactly like the sibling
     // `reproject_block_tags_from_engine`: insert only when
     // `value_ref` is NULL (no FK to satisfy — the value lives in another
-    // column) or its target block exists. A dangling/cross-space ref is
+    // column) or its target block exists. A dangling ref is
     // dropped (row-absent), which is the only valid representation —
     // NULL-ing `value_ref` would leave an all-NULL row that violates the
     // `exactly_one_value` CHECK, and authoritative-replace already removed
@@ -2110,17 +2110,9 @@ async fn project_dropped_list_refs(
 /// Project the tag edges the FK guard in [`reproject_block_tags_from_engine`]
 /// dropped: each `(block, tag)` of `edges` with no `block_tags` row
 /// whose block and tag both have a `blocks` row. The guard drops an edge whose
-/// tag has no row yet, as when the tag's space is imported after the holder's,
-/// and nothing else revisits the holder. It only adds. Returns the blocks it
-/// gave a row, each once.
-///
-/// An edge is not checked against the space SQL places its block in. A block
-/// moved to another space can stay live in its old doc for the rest of a
-/// session. If its tag was removed in the new doc, and the same import brings
-/// a new tag block, the old doc's edge comes back. It stays until the block's
-/// tags are next re-projected. Closing that needs the holder's SQL space
-/// carried with each edge, as [`reproject_key_values`] does. The sequence is
-/// rare and the stray tag is transient, so the trade was not made.
+/// tag has no row yet, as when the tag's block arrives in a later sync, and
+/// nothing else revisits the holder. It only adds. Returns the blocks it gave a
+/// row, each once.
 pub async fn project_dropped_tags(
     conn: &mut SqliteConnection,
     edges: &[(String, String)],
@@ -2352,7 +2344,7 @@ pub async fn project_property_value_writes(
 ///   list (mirroring [`reproject_dense_positions`]) instead of one
 ///   round-trip per tag.
 ///
-/// ## FK safety (dangling / cross-space tag ids)
+/// ## FK safety (dangling tag ids)
 ///
 /// `block_tags.tag_id` has an FK to `blocks(id)` (the tag block).
 /// `apply_remote` upserts every changed block — including tag blocks —
@@ -2360,14 +2352,14 @@ pub async fn project_property_value_writes(
 /// `read_tags` can still return a tag id with **no** `blocks` row: the
 /// engine's `apply_purge_block` removes a purged tag block's own entries
 /// without scrubbing the dangling element it left in *other* blocks' tag
-/// lists, and a cross-space tag block isn't in the document at all.
+/// lists.
 /// `INSERT OR IGNORE` suppresses only UNIQUE conflicts, **not** FK
 /// violations — an unguarded insert of such an id would abort the whole
 /// inbound-sync tx (and keep failing on retry). So the INSERT is gated on
-/// the tag block existing: a dangling/foreign edge is silently dropped,
+/// the tag block existing: a dangling edge is silently dropped,
 /// matching the engine's intent (the tag block is gone) without breaking
-/// the sync. A foreign edge stays dropped only until the tag's space lands:
-/// [`project_dropped_tags`] then gives it its row.
+/// the sync. An edge whose tag block arrives later gets its row from
+/// [`project_dropped_tags`].
 pub async fn reproject_block_tags_from_engine(
     conn: &mut SqliteConnection,
     block_id: &agaric_core::ulid::BlockId,

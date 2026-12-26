@@ -205,7 +205,7 @@ async fn ensure_seeded_space_block(
 
 /// Every user-created space's own block lives in the document, which
 /// is how the space reaches peers. Spaces created before that held true have
-/// no such block in their doc; seed it. Idempotent (the engine skips a block
+/// no such block in it; seed it. Idempotent (the engine skips a block
 /// it already holds), so a steady-state boot costs one SELECT plus one engine
 /// read per space. The seeded Personal / Work blocks are excluded: every
 /// device mints those under the same ULID, so their nodes come from one shared

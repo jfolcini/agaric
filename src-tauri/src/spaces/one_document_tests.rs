@@ -4,6 +4,7 @@
 //! is gone on the other.
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+use super::everyday_history_tests::restart;
 use super::two_device_move_tests::{Device, met, settle};
 
 impl Device {
@@ -29,6 +30,17 @@ impl Device {
             .fetch_all(&self.pool)
             .await
             .unwrap()
+    }
+
+    /// Where the document and SQL disagree, as *Run check* reports it.
+    async fn disagreements(&self) -> Vec<String> {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 11, 13).unwrap();
+        crate::reconciliation_oracle::reconcile_all(&self.pool, self.mat.loro_state(), None, today)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|d| format!("{} {}", d.artefact, d.key))
+            .collect()
     }
 
     /// The page titles of `space`, in the order they are listed.
@@ -106,27 +118,31 @@ async fn each_space_lists_its_own_pages_in_one_order_on_both_devices_7901() {
     assert_eq!(a.titles_in(SPACE_WORK_ULID).await.len(), 4);
 }
 
-/// A deletes a space for good while B defines a property in it. The
-/// definition has no space to belong to on either device, and both go on
-/// syncing.
+/// A deletes a space for good while B defines a property in it. That
+/// definition and the one both had go with the space on both devices, and both
+/// go on syncing. A restart brings neither back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_property_defined_in_a_space_another_device_purged_is_gone_7901() {
-    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let (mut a, mut b) = (Device::new("device-A").await, Device::new("device-B").await);
     let space = a.space("Garden").await;
+    a.define_as(space.as_str(), "bed", "text").await;
     met(&a, &b).await;
 
     b.define_as(space.as_str(), "sown", "date").await;
     a.purge(&space).await;
+    assert_eq!(a.spaces_defining("bed").await, Vec::<String>::new());
+    settle(&a, &b).await;
+    restart(&mut a, true).await;
+    restart(&mut b, true).await;
     settle(&a, &b).await;
 
     for device in [&a, &b] {
         assert_eq!(device.row(&space).await, None, "{}", device.id);
-        assert_eq!(
-            device.spaces_defining("sown").await,
-            Vec::<String>::new(),
-            "{}",
-            device.id
-        );
+        for key in ["bed", "sown"] {
+            let spaces = device.spaces_defining(key).await;
+            assert_eq!(spaces, Vec::<String>::new(), "{key} on {}", device.id);
+        }
+        assert_eq!(device.disagreements().await, Vec::<String>::new());
     }
     let page = b.page("After", SPACE_WORK_ULID).await;
     settle(&a, &b).await;
@@ -134,4 +150,36 @@ async fn a_property_defined_in_a_space_another_device_purged_is_gone_7901() {
         a.row(&page).await.is_some(),
         "the next change still arrives"
     );
+}
+
+/// B renames a space while A deletes it for good: the space is kept in the
+/// Trash with its property definitions on both devices, whichever syncs first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_space_kept_from_a_purge_keeps_its_definitions_7901() {
+    for purger_pulls_first in [true, false] {
+        let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+        let space = a.space("Garden").await;
+        a.define_as(space.as_str(), "bed", "text").await;
+        met(&a, &b).await;
+
+        b.edit(&space, "Orchard").await;
+        a.purge(&space).await;
+        if purger_pulls_first {
+            a.pull(&b).await;
+        }
+        b.pull(&a).await;
+        settle(&a, &b).await;
+
+        for device in [&a, &b] {
+            let title = device.row(&space).await;
+            assert!(title.is_some(), "{} keeps the space", device.id);
+            assert_eq!(
+                device.spaces_defining("bed").await,
+                [space.as_str()],
+                "{}, purger first: {purger_pulls_first}",
+                device.id
+            );
+            assert_eq!(device.disagreements().await, Vec::<String>::new());
+        }
+    }
 }

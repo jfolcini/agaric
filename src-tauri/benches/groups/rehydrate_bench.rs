@@ -1,9 +1,9 @@
 //! The boot rehydrate's two halves at 10K and 100K blocks.
 //!
-//! Boot rehydrate (`rehydrate_registry`) imports each space's snapshot, then
-//! rebuilds that engine's `block_id → TreeID` index; `scripts/measure-boot.mjs`
+//! Boot rehydrate (`rehydrate_registry`) imports the vault's snapshot, then
+//! rebuilds the engine's `block_id → TreeID` index; `scripts/measure-boot.mjs`
 //! reports the two as separate steps. This group times the same two calls on
-//! one space's doc of `n` blocks (a page per 100 blocks, built through the
+//! a doc of `n` blocks (a page per 100 blocks, built through the
 //! engine's write path) so a regression in either shows here first.
 //!
 //! Every sample starts from a fresh engine: Loro decodes imported state lazily,

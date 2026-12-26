@@ -3757,7 +3757,7 @@ async fn the_export_repair_stands_down_while_an_inbound_change_is_unprojected() 
 /// The repair writes only what the engine still holds live once it
 /// has the write lock. The ids it is handed were read before it waited for
 /// the lock: an import that finished meanwhile can have purged one from the
-/// engine while its SQL row waits for the deferred sweep.
+/// engine.
 #[tokio::test]
 async fn the_export_repair_skips_a_block_the_engine_no_longer_holds() {
     let (pool, _dir) = fresh_pool().await;
