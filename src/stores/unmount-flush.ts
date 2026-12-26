@@ -34,6 +34,7 @@ import {
 } from '@/lib/inline-property-parse'
 import { scanNameTokens, type TagToken } from '@/lib/name-tokens'
 import type { TodoState } from '@/lib/task-states'
+import { unsavedEdit } from '@/lib/unsaved-edits'
 import {
   bumpFlushSeq,
   commitCheckboxState,
@@ -43,6 +44,7 @@ import {
   readFlushSeq,
 } from '@/stores/inline-property-commit'
 import { trackPageFlush } from '@/stores/page-blocks'
+import type { PageBlockState } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 
 // Saves that land only once an IPC answers (the checkbox and property
@@ -112,6 +114,23 @@ export function tagsWrittenAsText(content: string): TagToken[] {
   const tags = scanNameTokens(content).filter((token): token is TagToken => token.kind === 'tag')
   if (tags.length === 0) return tags
   return parse(content).content?.some((node) => node.type === 'codeBlock') ? [] : tags
+}
+
+/**
+ * What leaving a block saves: `changed`, the editor's text where it differs from its baseline
+ * `base`. With a save of another text unanswered or failed the baseline has not moved, so text put
+ * back to `base` reads as unchanged, and is saved over that one.
+ */
+export function textToSave(
+  changed: string | null,
+  base: string,
+  blockId: string,
+  pageStore: { getState: () => Pick<PageBlockState, 'blocksById' | 'editInFlight'> } | undefined,
+): string | null {
+  if (changed !== null || !pageStore) return changed
+  const { blocksById, editInFlight } = pageStore.getState()
+  if (!editInFlight(blockId) && unsavedEdit(blockId) === undefined) return null
+  return (blocksById.get(blockId)?.content ?? base) === base ? null : base
 }
 
 export interface UnmountFlushDeps {

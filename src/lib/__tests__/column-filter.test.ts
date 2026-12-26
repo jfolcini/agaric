@@ -77,9 +77,9 @@ describe('withColumnFilters', () => {
       { type: 'Between', from: day('2026-12-25'), to: day('2026-12-25') },
     ],
     [filter('d', 'within', 'overdue'), { type: 'Lt', value: day('2026-12-25') }],
-    [filter('b', 'checked'), { type: 'Eq', value: { type: 'Bool', value: true } }],
+    [filter('b', 'checked'), { type: 'Eq', value: { type: 'Text', value: 'true' } }],
     // One nobody touched is not checked, so not `Eq false`.
-    [filter('b', 'unchecked'), { type: 'Ne', value: { type: 'Bool', value: true } }],
+    [filter('b', 'unchecked'), { type: 'Ne', value: { type: 'Text', value: 'true' } }],
     [filter('p', 'page', pageValue(PAGE)), { type: 'Eq', value: { type: 'Ref', value: PAGE } }],
     [filter('p', 'not-page', pageValue(PAGE)), { type: 'Ne', value: { type: 'Ref', value: PAGE } }],
     [filter('note', 'set'), { type: 'Exists' }],

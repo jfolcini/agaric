@@ -10,12 +10,11 @@ import { useTranslation } from 'react-i18next'
 
 import { CreatedForm } from '@/components/filters/forms/CreatedForm'
 import { ChoiceRows } from '@/components/filters/forms/FilterForm'
-import { PropertyForm } from '@/components/filters/forms/PropertyForm'
+import { type FormPredicate, PropertyForm } from '@/components/filters/forms/PropertyForm'
 import { useStateFilterOptions } from '@/components/filters/forms/stateVocabulary'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { TextForm } from '@/components/filters/forms/TextForm'
 import {
-  type FormPredicate,
   type PropertyOpKind,
   type PropertyValueKind,
   VALUE_BEARING_OPS,
@@ -82,7 +81,7 @@ function propertyFilter(key: string, predicate: FormPredicate): BacklinkFilter {
     type: value.type === 'Date' ? 'PropertyDate' : 'PropertyText',
     key,
     op,
-    value: String(value.value),
+    value: value.value,
   }
 }
 

@@ -18,6 +18,7 @@ use tracing::instrument;
 use super::super::*;
 use super::crud::edit_block_in_tx;
 use crate::commands::history::MAX_REVERT_OPS;
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 use agaric_engine::apply::loro_apply::engine_block_content;
 use agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
@@ -97,14 +98,13 @@ pub async fn edit_blocks_batch_inner(
         let id = edit.block_id.into_string();
         edit_block_in_tx(&mut tx, state, device_id, id, edit.to_text, None).await?;
     }
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(EditBlocksBatchResponse { skipped })
 }
 
 /// Tauri command: edit many blocks in one transaction. Delegates to
 /// [`edit_blocks_batch_inner`]; the response carries the appended op refs.
 #[tauri::command]
-#[specta::specta]
 pub async fn edit_blocks_batch(
     ctx: State<'_, WriteCtx>,
     edits: Vec<BlockEdit>,

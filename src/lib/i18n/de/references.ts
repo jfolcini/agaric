@@ -288,7 +288,15 @@ export const references: Record<string, string> = {
   'searchQuery.textBesideFilterOr':
     'Freitext kann nicht Teil eines OR von Filtern oder einer Gruppe davon sein; setze die Filter oder alle Wörter in eigene Klammern',
   'searchQuery.wordGroupNotAlone': 'Wörter in Klammern müssen alle Wörter der Abfrage sein',
-  'searchQuery.notBeforeFilter': 'NOT kann keinen Filter negieren; verwende seine not-Form',
+  'searchQuery.notBeforeWords': 'NOT kann keine Wörter in Klammern negieren',
+  'searchQuery.unknownBlockType':
+    "unbekannter Blocktyp '{{value}}': verwende content, page, tag oder todo",
+  'searchQuery.pageExpected':
+    "nach '{{prefix}}' wird eine Seite in [[doppelten Klammern]] erwartet",
+  'searchQuery.orderedValueExpected':
+    "'{{op}}' vergleicht Zahlen und Datumsangaben (YYYY-MM-DD), nicht '{{value}}'",
+  'searchQuery.rangeInvalid':
+    "'{{value}}' ist kein Bereich: schreibe zwei Zahlen oder zwei Datumsangaben, die kleinere zuerst",
   'searchQuery.emptyGroup': 'leere Klammern',
   'search.filterSyntaxIntro':
     'Filtere mit tag:#name oder path:2026-01-* oder verwende “Filter hinzufügen”.',
@@ -535,15 +543,24 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.priority':
     'Eine Priorität: 1, 2 oder 3. none findet, was keine Priorität hat. Zweimal geschrieben: eine der beiden.',
   'search.help.filter.cell.due':
-    'Dann fällig: today, this-week, overdue, …, ein Tag (2026-01-01) oder ab einem Tag (>=2026-01-01).',
+    'Dann fällig: today, this-week, overdue, …, ein Tag (2026-01-01), ab einem Tag (>=2026-01-01) oder zwischen zwei Tagen (2026-01-01..2026-01-31).',
   'search.help.filter.cell.scheduled': 'Dasselbe für den Tag, für den eine Aufgabe geplant ist.',
   'search.help.filter.cell.edited':
     'Blöcke, die dann zuletzt geändert wurden: today, this-week, this-month (die letzten 24 Stunden, 7 und 30 Tage), older (davor), 7d, ein Tag (2026-01-01) oder ab einem Tag (>=2026-01-01).',
+  'search.help.filter.cell.created':
+    'Dann erstellte Blöcke: ein Tag (2026-01-01), ab einem Tag (>=2026-01-01) oder zwischen zwei Tagen (2026-01-01..2026-01-31).',
   'search.help.filter.cell.prop':
     'Blöcke, deren Eigenschaft KEY den Wert VALUE hat. Ohne etwas nach dem =: jeder Wert.',
+  'search.help.filter.cell.propCompare':
+    'Der Wert im Vergleich: <, <=, >, >=, ~= (enthält) oder ^= (beginnt mit). prop:KEY=1..5 ist von 1 bis 5, prop:KEY=[[NAME]] eine Seite und prop:KEY=true ein angehaktes Kontrollkästchen.',
   'search.help.filter.cell.notProp': 'Blöcke, die prop: nicht findet.',
+  'search.help.filter.cell.blockType': 'page (Seite), tag oder content (jeder andere Block).',
+  'search.help.filter.cell.linksTo': 'Blöcke mit einem Link auf die Seite NAME.',
+  'search.help.filter.cell.linkedFrom': 'Blöcke, auf die etwas auf der Seite NAME verlinkt.',
   'search.help.filter.cell.phrase': 'Genau diese Wörter in dieser Reihenfolge.',
   'search.help.filter.cell.boolean': 'Katzen OR Hunde, Meeting NOT abgesagt.',
+  'search.help.filter.cell.booleanFilters':
+    'Auch zwischen Filtern: tag:#a OR tag:#b, NOT due:overdue, NOT (state:DONE OR tag:#b).',
   'search.help.filter.datePredicates':
     '<strong>Daten</strong>: <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Wochen beginnen an dem Tag, der in der Einstellung zum Wochenstart festgelegt ist.',
   'search.help.filter.propertyFilters':

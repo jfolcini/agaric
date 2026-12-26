@@ -43,6 +43,7 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap } from '@/lib/app-error'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
+import { editBlock } from '@/lib/edit-block'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { blobToBase64 } from '@/lib/file-utils'
 import { i18n, type UiCopy } from '@/lib/i18n'
@@ -143,8 +144,10 @@ async function repointBlockLinks(
   const repointed = content.replaceAll(attachmentRef(from), attachmentRef(to))
   const ownerStore = openStoreOf(pageStore, page_id)
   if (ownerStore)
-    return ownerStore.getState().edit(blockId, repointed, { merge: false, revertOnFailure: true })
-  unwrap(await commands.editBlock(blockId, repointed, null))
+    return ownerStore
+      .getState()
+      .edit(blockId, repointed, { merge: false, baseText: content, revertOnFailure: true })
+  unwrap(await editBlock(blockId, repointed, { base: content }))
   return true
 }
 

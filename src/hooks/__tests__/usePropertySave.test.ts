@@ -77,7 +77,7 @@ describe('usePropertySave handleSave', () => {
         value: expect.objectContaining({ value_text: 'active' }),
       }),
     )
-    expect(setProperties).toHaveBeenCalledWith(updatedProps)
+    expect(setProperties.mock.calls[0]?.[0]([])).toEqual(updatedProps)
   })
 
   it('shows invalidNumber toast when number validation fails', async () => {

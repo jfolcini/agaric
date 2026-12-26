@@ -1041,7 +1041,6 @@ pub async fn list_projected_agenda_on_the_fly(
 
 /// Tauri command: batch-count agenda items per (date, source). Delegates to [`count_agenda_batch_by_source_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn count_agenda_batch_by_source(
     read_pool: State<'_, ReadPool>,
     dates: Vec<String>,
@@ -1058,7 +1057,6 @@ pub async fn count_agenda_batch_by_source(
 /// Cursor-paginated — pass `cursor = next_cursor` from the previous
 /// response to fetch the next page.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_projected_agenda(
     pool: State<'_, ReadPool>,
     start_date: String,
@@ -1250,7 +1248,6 @@ pub async fn list_undated_tasks_inner(
 
 /// Tauri command: list undated tasks. Delegates to [`list_undated_tasks_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_undated_tasks(
     pool: State<'_, ReadPool>,
     cursor: Option<String>,

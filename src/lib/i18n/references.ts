@@ -562,7 +562,8 @@ export const references: Record<string, string> = {
   // and YYYY-MM-DD are literal query syntax: keep them as written. {{prefix}} = a filter prefix
   // such as "path:" or "prop" (literal); {{value}} = what the user typed (unknownState after
   // state:, unknownPriority after priority:); {{op}} = an operator such as ">="; {{rest}} = the
-  // text after it.
+  // text after it. content, page, tag and todo (unknownBlockType) are literal too; pageExpected's
+  // {{prefix}} is the filter so far, such as "links-to:".
   'searchQuery.valueRequired': '{{prefix}} value required',
   'searchQuery.unknownState': "unknown state '{{value}}'",
   'searchQuery.unknownPriority': "unknown priority '{{value}}'",
@@ -580,7 +581,13 @@ export const references: Record<string, string> = {
   'searchQuery.textBesideFilterOr':
     'free text cannot be part of an OR of filters or a group of them; put the filters, or all the words, in parentheses of their own',
   'searchQuery.wordGroupNotAlone': 'words in parentheses must be every word of the query',
-  'searchQuery.notBeforeFilter': 'NOT cannot negate a filter; use its not- form',
+  'searchQuery.notBeforeWords': 'NOT cannot negate words in parentheses',
+  'searchQuery.unknownBlockType': "unknown block type '{{value}}': use content, page, tag or todo",
+  'searchQuery.pageExpected': "expected a page in [[double brackets]] after '{{prefix}}'",
+  'searchQuery.orderedValueExpected':
+    "'{{op}}' compares numbers and YYYY-MM-DD dates, not '{{value}}'",
+  'searchQuery.rangeInvalid':
+    "'{{value}}' is not a range: write two numbers or two dates, the first one first",
   'searchQuery.emptyGroup': 'empty parentheses',
 
   // Translators: Search view: hint line under the search field. tag:#name and path:2026-01-* are
@@ -1065,7 +1072,7 @@ export const references: Record<string, string> = {
   'search.help.filter.col.meaning': 'It finds',
 
   // Translators: Meaning column of the filter syntax table; each row's syntax (tag:#name,
-  // path:GLOB, state:VALUE, …) is shown beside it. `name`, VALUE, KEY, none, TODO, OR and
+  // path:GLOB, state:VALUE, …) is shown beside it. `name`, NAME, VALUE, KEY, none, TODO, OR and
   // the other words of the syntax are literal: keep them.
   'search.help.filter.cell.tagName':
     'Blocks with the tag `name` or one nested under it (`name/sub`). Written twice, both tags.',
@@ -1082,15 +1089,24 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.priority':
     'A priority: 1, 2 or 3. none finds what has no priority. Written twice, either one.',
   'search.help.filter.cell.due':
-    'Due then: today, this-week, overdue, …, a day (2026-01-01) or from a day on (>=2026-01-01).',
+    'Due then: today, this-week, overdue, …, a day (2026-01-01), from a day on (>=2026-01-01) or between two days (2026-01-01..2026-01-31).',
   'search.help.filter.cell.scheduled': 'The same, for the day a task is scheduled.',
   'search.help.filter.cell.edited':
     'Blocks last changed then: today, this-week, this-month (the last 24 hours, 7 and 30 days), older (before that), 7d, a day (2026-01-01) or from a day on (>=2026-01-01).',
+  'search.help.filter.cell.created':
+    'Blocks made then: a day (2026-01-01), from a day on (>=2026-01-01) or between two days (2026-01-01..2026-01-31).',
   'search.help.filter.cell.prop':
     'Blocks whose property KEY is VALUE. With nothing after the =, any value.',
+  'search.help.filter.cell.propCompare':
+    'The value compares so: <, <=, >, >=, ~= (contains) or ^= (starts with). prop:KEY=1..5 is from 1 to 5, prop:KEY=[[NAME]] a page and prop:KEY=true a ticked checkbox.',
   'search.help.filter.cell.notProp': 'Blocks that prop: does not find.',
+  'search.help.filter.cell.blockType': 'page, tag or content (any other block).',
+  'search.help.filter.cell.linksTo': 'Blocks with a link to the page NAME.',
+  'search.help.filter.cell.linkedFrom': 'Blocks that something on the page NAME links to.',
   'search.help.filter.cell.phrase': 'These exact words, in this order.',
   'search.help.filter.cell.boolean': 'cats OR dogs, meeting NOT cancelled.',
+  'search.help.filter.cell.booleanFilters':
+    'Also between filters: tag:#a OR tag:#b, NOT due:overdue, NOT (state:DONE OR tag:#b).',
 
   // Translators: Filter syntax notes. Keep <mono>/<strong> tags; words inside <mono> are syntax. In
   // globs, {{brace}} = "{a,b}".

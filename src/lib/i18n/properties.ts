@@ -41,6 +41,7 @@ export const properties: Record<string, string> = {
   // {{name}} = the tag name typed.
   'query.text.problem': '{{token}} (column {{column}}): {{message}}',
   'query.text.unknownTag': "no tag named '{{name}}' in this space",
+  'query.text.unknownPage': "no page titled '{{name}}' in this space",
 
   // Translators: Query block header: number of results. The "Partial" forms are used while more
   // results remain unloaded, so the count is only what has loaded so far.
@@ -908,8 +909,15 @@ export const properties: Record<string, string> = {
   'tagProperties.section': 'Fields and bulk edit',
   'tagProperties.title': 'Properties for tagged blocks',
   'tagProperties.description':
-    'Blocks tagged with this tag are offered these properties as empty rows.',
+    'Blocks tagged with this tag are offered these properties as empty rows. A default is written on a block when it gets the tag and has no value; blocks already tagged stay as they are.',
   'tagProperties.removeKey': 'Remove {{key}}',
+  'tagProperties.default': 'Default',
+  'tagProperties.defaultLabel': 'Default for {{key}}',
+  'tagProperties.defaultToday': 'Day tagged',
+  'tagProperties.noDefault': 'No default: pages and lists take none',
+  'tagProperties.removeDefault': 'Remove the default for {{key}}',
+  'tagProperties.defaultSaved': 'Blocks that get this tag now get the default for {{key}}',
+  'tagProperties.defaultRemoved': 'Blocks that get this tag no longer get a default for {{key}}',
   'tagProperties.keyAdded': 'Blocks tagged with this tag are now offered {{key}}',
   'tagProperties.keyRemoved': 'Blocks tagged with this tag are no longer offered {{key}}',
   'tagProperties.loadFailed': 'Failed to load the properties for tagged blocks',

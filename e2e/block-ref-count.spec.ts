@@ -15,6 +15,7 @@ import {
   saveBlock,
   test,
   waitForBoot,
+  settleBackend,
 } from './helpers'
 
 const COUNT = '[data-testid="ref-count-chip"]'
@@ -41,6 +42,7 @@ test.describe('Reference count on a referenced block @editor @pages', () => {
       .first()
       .getAttribute('data-id')
     await saveBlock(page, 'Enter')
+    await settleBackend(page)
 
     // Back by QN_1's link to the page.
     await page.locator('[data-testid="block-link-chip"]', { hasText: 'Getting Started' }).click()

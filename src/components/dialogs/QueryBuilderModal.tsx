@@ -206,6 +206,10 @@ export function QueryBuilderModal({
           spaceId === null
             ? []
             : unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
+        findPage: async (title) =>
+          spaceId === null
+            ? null
+            : unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
       })
         .then((compiled) => {
           if (cancelled) return

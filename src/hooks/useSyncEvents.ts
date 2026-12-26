@@ -30,6 +30,7 @@ import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
 import { isPairingWindowRejection } from '@/lib/pairing-rejections'
 import { isMobilePlatform } from '@/lib/platform'
+import { dispatchPropertyChange } from '@/lib/property-change-dispatch'
 import { forEachLivePageStoreGroup } from '@/stores/page-blocks'
 import { retitleHeldPages } from '@/stores/page-rename'
 import { useResolveStore } from '@/stores/resolve'
@@ -294,6 +295,9 @@ export function useSyncEvents(): void {
         // hold those writes, and a reload would remount the editor.
         if (event.payload.local_command === true) {
           invalidateDomains(event.payload.domains)
+          for (const block_id of event.payload.defaults_given ?? []) {
+            dispatchPropertyChange({ block_id, changed_keys: [] })
+          }
           return
         }
         const { changed_page_ids, local_ops_appended } = event.payload

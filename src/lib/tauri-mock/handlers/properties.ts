@@ -93,7 +93,7 @@ import {
   unfitValues,
 } from '@/lib/tauri-mock/property-unfit'
 import { shiftDate } from '@/lib/tauri-mock/recurrence'
-import { setPageGroupSpace, valueFieldsOf } from '@/lib/tauri-mock/revert'
+import { valueFieldsOf } from '@/lib/tauri-mock/revert'
 import {
   allOrNothing,
   appSettings,
@@ -163,7 +163,7 @@ function deletePropertyRow(blockId: string, key: string): { device_id: string; s
  * `set_property_in_tx` for a `block_properties` key: the row, and the op with
  * the value its undo restores (`from_value: null` when the block held none).
  */
-function writePropertyRow(
+export function writePropertyRow(
   blockId: string,
   key: string,
   value: Record<string, unknown>,
@@ -1055,23 +1055,6 @@ export const propertiesHandlers = {
         op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
       })
     }
-    // `space` clears the `blocks.space_id` column; its undo restores the space.
-    if (key === 'space') {
-      const fromSpace = (b['space_id'] as string | null | undefined) ?? null
-      if (fromSpace === null)
-        return propertiesChanged([blockId], [], { block_id: blockId, key, op_refs: [] })
-      setPageGroupSpace(blocks, blockId, null)
-      const op = pushOp('delete_property', {
-        block_id: blockId,
-        key,
-        from_value: typedValueOf({ value_ref: fromSpace }),
-      })
-      return propertiesChanged([blockId], [key], {
-        block_id: blockId,
-        key,
-        op_refs: [{ device_id: op.device_id, seq: op.seq }],
-      })
-    }
     // Echoes `(block_id, key)` plus `op_refs`
     // (`WithOps<DeletePropertyResponse>`). Like `delete_property_core`,
     // a key the block does not hold appends nothing.
@@ -1087,7 +1070,10 @@ export const propertiesHandlers = {
 
   get_properties: (args) => {
     const a = args as Record<string, unknown>
-    return [...(properties.get(a['blockId'] as string)?.values() ?? [])]
+    // In the order of the primary key's index, as the backend reads them.
+    return [...(properties.get(a['blockId'] as string) ?? [])]
+      .toSorted(([x], [y]) => compareUtf8Bytes(x, y))
+      .map(([, row]) => row)
   },
 
   // Single-key PK lookup. Returns the row or null.

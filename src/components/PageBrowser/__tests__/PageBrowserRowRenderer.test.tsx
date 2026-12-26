@@ -274,11 +274,7 @@ describe('PageBrowserRowRenderer — duplicate titles (#4709)', () => {
   }
 
   it('shows the creation date and time on a row whose title another page has', () => {
-    // Asserted structurally, not as an absolute string: `formatTimestamp`
-    // renders in the runner's local zone, so a literal like '02:00 PM' passes
-    // in CEST and fails in CI's UTC. What matters is that the cue carries a
-    // TIME as well as a date.
-    expect(cue(Date.UTC(2026, 4, 5, 12))).toMatch(/May 5, 2026, \d{1,2}:\d{2}\s?(AM|PM)/)
+    expect(cue(new Date(2026, 4, 5, 14, 30).getTime())).toMatch(/^May 5, 2026, 0?2:30\s?PM$/)
   })
 
   it('separates two duplicates created on the SAME DAY', () => {

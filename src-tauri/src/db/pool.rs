@@ -18,10 +18,9 @@ use crate::db::{DbPools, base_connect_options};
 /// Threading the same three Tauri `State` args —
 /// `pool: State<'_, WritePool>` + `device_id: State<'_, DeviceId>` +
 /// `materializer: State<'_, Materializer>` — through every write command burns 3 of
-/// tauri-specta's hard 10-argument IPC ceiling (see
-/// `commands/AGENTS.md` §`tauri-specta` 10-argument ceiling). Bundling the
-/// triple into one managed `WriteCtx` collapses those 3 slots to 1, raising
-/// the usable user-arg budget from 7 to ~9 and letting the
+/// the arguments tauri-specta allows (`commands/AGENTS.md` § Past sixteen
+/// command arguments). Bundling the triple into one managed `WriteCtx`
+/// collapses those 3 slots to 1, letting the
 /// `#[allow(clippy::too_many_arguments)]` attributed to the base params be
 /// removed.
 ///

@@ -25,6 +25,8 @@ async function openHistory(page: Page, entries: number) {
   )
   await navigateToView(page, 'History')
   await expect(historyRow(page, 0)).toBeVisible()
+  // The view takes the focus a frame after it shows, from a header button pressed before that too.
+  await expect(page.locator('#main-content:focus, #main-content :focus')).toBeAttached()
 }
 
 /**

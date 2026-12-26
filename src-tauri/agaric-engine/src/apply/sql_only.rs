@@ -730,9 +730,8 @@ pub async fn apply_set_property_sql_only(
 /// SQL-only DeleteProperty fallback.
 ///
 /// Like [`apply_set_property_sql_only`], delegates to
-/// [`crate::loro::projection::project_delete_property_to_sql`], which
-/// handles the column-backed `space` key: it clears the column for the
-/// whole owning-page group, matching the via-loro path.
+/// [`crate::loro::projection::project_delete_property_to_sql`], the
+/// projection of the via-loro path.
 pub async fn apply_delete_property_sql_only(
     conn: &mut sqlx::SqliteConnection,
     p: DeletePropertyPayload,

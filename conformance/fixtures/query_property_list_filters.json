@@ -496,14 +496,6 @@
       "cursor": null,
       "error": null,
       "has_more": false,
-      "name": "advanced_checkbox_has_no_order",
-      "rows": [],
-      "total_count": 0
-    },
-    {
-      "cursor": null,
-      "error": null,
-      "has_more": false,
       "name": "backlinks_list_eq",
       "rows": [
         "B2#page_title=Lists#truncated=false",
@@ -1720,8 +1712,8 @@
               "predicate": {
                 "type": "Eq",
                 "value": {
-                  "type": "Bool",
-                  "value": true
+                  "type": "Text",
+                  "value": "true"
                 }
               },
               "type": "HasProperty"
@@ -1745,8 +1737,8 @@
               "predicate": {
                 "type": "Ne",
                 "value": {
-                  "type": "Bool",
-                  "value": true
+                  "type": "Text",
+                  "value": "true"
                 }
               },
               "type": "HasProperty"
@@ -1760,32 +1752,6 @@
       "command": "run_advanced_query",
       "comment": "Not checked is false or never set.",
       "name": "advanced_not_checked"
-    },
-    {
-      "args": {
-        "request": {
-          "filter": {
-            "primitive": {
-              "key": "done",
-              "predicate": {
-                "type": "Gte",
-                "value": {
-                  "type": "Bool",
-                  "value": false
-                }
-              },
-              "type": "HasProperty"
-            },
-            "type": "Leaf"
-          },
-          "limit": 100,
-          "spaceId": "$SPACE"
-        }
-      },
-      "command": "run_advanced_query",
-      "comment": "A checkbox has no order.",
-      "name": "advanced_checkbox_has_no_order",
-      "expect_empty": true
     },
     {
       "args": {

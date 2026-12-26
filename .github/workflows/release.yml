@@ -294,7 +294,7 @@ jobs:
             # `--generate-notes` asks GitHub to auto-generate the
             # "What's Changed" changelog from PR titles merged since
             # the previous tag, giving the draft a real body during the
-            # build window. NOTE: tauri-action v1.0.0 later overwrites
+            # build window. NOTE: tauri-action later overwrites
             # this body (semi-breaking #1277), so it is NOT the body
             # that ships — the `finalize-release-notes` job at the
             # bottom of this workflow regenerates the same changelog via
@@ -315,7 +315,7 @@ jobs:
         uses: ./.github/actions/tauri-appimage-tools
 
       - name: Build Tauri app
-        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Make the cross-compile target visible to the
@@ -2043,7 +2043,7 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Finalize the draft release notes after all bundles + SBOMs
-  # have been attested + uploaded: regenerate the changelog (tauri-action v1.0.0
+  # have been attested + uploaded: regenerate the changelog (tauri-action
   # clobbers the pre-created one) and append a copy-pasteable verify-recipe
   # section. End users (and downstream packagers / security-conscious tinkerers)
   # get an in-line invocation showing exactly how to verify SLSA provenance on
@@ -2103,8 +2103,8 @@ jobs:
           # body, rather than appending the recipe to whatever body is on the
           # draft right now.
           #
-          # Why regenerate instead of append: tauri-action v1.0.0 (semi-breaking,
-          # #1277) now overwrites the name AND body of the existing draft when it
+          # Why regenerate instead of append: tauri-action (since v1.0.0,
+          # #1277) overwrites the name AND body of the existing draft when it
           # runs, replacing the `--generate-notes` changelog the "Ensure draft
           # release exists" step wrote with the literal `releaseBody` input. By
           # the time this job runs that changelog is already gone, so appending

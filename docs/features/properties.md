@@ -39,7 +39,6 @@ Built-in dates (`due_date`, `scheduled_date`, `meeting_date`) are always days, a
   A day alone means that whole day in your device's time zone: `prop:start=2026-11-14` matches any time that day.
   This holds everywhere a property filter takes a day: Search, query blocks, the query builder, the Pages view's filters and the References panel's property filter.
   Where a filter compares, `>` is after that day and `<` before it, and a date and time compares moments: `{{query property:start>2026-11-14T09:30}}`.
-  Search's `prop:` takes `=` only, so it matches a day or an exact minute.
 
 ## Properties that hold several values
 

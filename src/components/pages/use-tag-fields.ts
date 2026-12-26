@@ -1,6 +1,7 @@
 /**
  * The fields of a tag: the property keys it lists under `tag_properties`,
- * which the blocks tagged with it are offered, and the write of that list.
+ * which the blocks tagged with it are offered, the default it gives under each
+ * (`tag_defaults`), and the writes of both.
  */
 
 import { type UseQueryResult, useQuery } from '@tanstack/react-query'
@@ -21,15 +22,27 @@ import { useSpaceStore } from '@/stores/space'
 export const TAG_FIELDS_KEY = ['tagProperties'] as const
 
 const KEY = 'tag_properties'
+const DEFAULTS_KEY = 'tag_defaults'
 const NONE: string[] = []
+
+/** A date's default that is the day the block gets the tag (`TAG_DEFAULT_TODAY`). */
+export const TODAY_DEFAULT = 'today'
+
+/** A default per key, as a property line writes the value. */
+export type TagDefaults = Record<string, string>
 
 function listedKeys(rows: PropertyRow[] | undefined): string[] {
   const list = rows?.find((r) => r.key === KEY)?.value_list ?? []
   return list.filter((item): item is string => typeof item === 'string')
 }
 
-/** The keys `tagId` itself lists. Unread ones are no empty list: a write replaces the whole of it. */
-export const useTagKeys = (tagId: string): UseQueryResult<string[]> => useTagRows(tagId, listedKeys)
+function givenDefaults(rows: PropertyRow[] | undefined): TagDefaults {
+  const text = rows?.find((r) => r.key === DEFAULTS_KEY)?.value_text
+  const given: unknown = text == null ? {} : JSON.parse(text)
+  return Object.fromEntries(
+    Object.entries(given ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string'),
+  )
+}
 
 /** What `select` reads of `tagId`'s own properties. */
 export function useTagRows<T>(
@@ -41,7 +54,6 @@ export function useTagRows<T>(
     {
       queryKey: [...TAG_FIELDS_KEY, tagId],
       staleTime: 0,
-      select,
       queryFn: async (): Promise<PropertyRow[]> => {
         try {
           return unwrap(await commands.getProperties(tagId))
@@ -50,9 +62,20 @@ export function useTagRows<T>(
           throw err
         }
       },
+      select,
     },
     queryClient,
   )
+}
+
+/** The keys `tagId` itself lists. Unread ones are no empty list: a write replaces the whole of it. */
+export function useTagKeys(tagId: string): UseQueryResult<string[]> {
+  return useTagRows(tagId, listedKeys)
+}
+
+/** The defaults `tagId` gives. */
+export function useTagDefaults(tagId: string): UseQueryResult<TagDefaults> {
+  return useTagRows(tagId, givenDefaults)
 }
 
 /**
@@ -99,10 +122,56 @@ export function useTagKeysWrite(tagId: string): (next: string[], message: UiCopy
   return async (next, message) => {
     try {
       const refs = await savePropertyList(tagId, KEY, next)
-      notifyDefinitionWrite(message, refs, refresh)
+      notifyDefinitionWrite(message, refs, refresh, `${KEY}:${tagId}`)
       refresh()
     } catch (err) {
       reportIpcErrorWithReason('useTagKeysWrite', 'tagProperties.saveFailed', err, t, { tagId })
     }
   }
+}
+
+let lastDefaultWrite: Promise<void> = Promise.resolve()
+
+/**
+ * Writes `value` as the default `tagId` gives under `key`, or takes it away
+ * when null, with a toast that offers Undo. Each write reads what the tag holds
+ * and waits for the one before it: leaving one field by a press on another's
+ * button writes both, and both stand. A default of a key the tag no longer
+ * lists goes with the write.
+ */
+export function useTagDefaultWrite(
+  tagId: string,
+): (key: string, value: string | null) => Promise<void> {
+  const { t } = useTranslation()
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: TAG_FIELDS_KEY })
+  const write = async (key: string, value: string | null): Promise<void> => {
+    try {
+      const rows = unwrap(await commands.getProperties(tagId))
+      const listed = new Set(listedKeys(rows))
+      const kept = Object.entries(givenDefaults(rows)).filter(([k]) => k !== key && listed.has(k))
+      const next = Object.fromEntries(value === null ? kept : [...kept, [key, value]])
+      const refs =
+        Object.keys(next).length === 0
+          ? unwrap(await commands.deleteProperty(tagId, DEFAULTS_KEY)).op_refs
+          : unwrap(
+              await commands.setProperty(tagId, DEFAULTS_KEY, {
+                value_text: JSON.stringify(next),
+                value_num: null,
+                value_date: null,
+                value_ref: null,
+                value_bool: null,
+              }),
+            ).op_refs
+      const message =
+        value === null
+          ? t('tagProperties.defaultRemoved', { key })
+          : t('tagProperties.defaultSaved', { key })
+      notifyDefinitionWrite(message, refs, refresh, `${DEFAULTS_KEY}:${tagId}`)
+    } catch (err) {
+      reportIpcErrorWithReason('useTagDefaultWrite', 'tagProperties.saveFailed', err, t, { tagId })
+    } finally {
+      refresh()
+    }
+  }
+  return (key, value) => (lastDefaultWrite = lastDefaultWrite.then(() => write(key, value)))
 }

@@ -41,6 +41,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use crate::db::reserved_key_blocks_column;
 use crate::filters::primitive::{
     Bind, FilterPrimitive, PropertyPredicate, last_edited_ms_sql, ulid_created_ms_sql,
 };
@@ -176,6 +177,7 @@ impl QueryCursor {
 }
 
 /// The definitions of the property keys `sort` names, the built-in ones first.
+/// A key kept in a block column sorts by that column and needs none.
 async fn read_sort_definitions(
     pool: &SqlitePool,
     space_id: &str,
@@ -186,6 +188,9 @@ async fn read_sort_definitions(
         let SortSource::Property { key } = &key.source else {
             continue;
         };
+        if property_column(key).is_some() {
+            continue;
+        }
         let def = match crate::op::builtin_property_def(key) {
             Some(def) => SortDefinition {
                 value_type: Some(def.value_type.to_string()),
@@ -249,7 +254,8 @@ fn property_sort_expr(
     ));
     let value = format!(
         "COALESCE(sp{n}.value_num, sp{n}.value_bool, sp{n}.value_date, \
-         NULLIF(sp{n}.value_text, ''), sr{n}.content, {item})"
+         NULLIF(sp{n}.value_text, ''), \
+         IIF(sr{n}.id IS NULL, {item}, NULLIF(sr{n}.content, '')))"
     );
     let ranked = match &def.options {
         Some(options) => option_rank(&value, bind(&mut sort.binds, options)),
@@ -354,6 +360,20 @@ fn resolve_sort(
             desc: key.desc,
             is_rank: false,
         });
+        if matches!(
+            key.source,
+            SortSource::Column {
+                name: SortColumn::Title
+            }
+        ) {
+            // Titles that differ only in case or accents share a key: each
+            // page keeps its blocks together, whatever the next term is.
+            resolved.terms.push(SortTerm {
+                expr: "b.page_id".to_string(),
+                desc: true,
+                is_rank: false,
+            });
+        }
     }
     if resolved.terms.is_empty() && has_fulltext {
         resolved.terms.push(relevance(false));
@@ -447,16 +467,7 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
             // reject it here like the Pages and Search surfaces do.
             // The compiler drops a malformed `created` bound, widening the
             // match, and compares due/scheduled dates lexically.
-            match primitive {
-                FilterPrimitive::LastEdited { spec } => spec.validate()?,
-                FilterPrimitive::DueDate { predicate }
-                | FilterPrimitive::Scheduled { predicate } => predicate.validate()?,
-                FilterPrimitive::Created { after, before } => {
-                    crate::backlink::filters::resolve_range_bound(after.as_ref())?;
-                    crate::backlink::filters::resolve_range_bound(before.as_ref())?;
-                }
-                _ => {}
-            }
+            primitive.validate_dates()?;
             // `has-parent-matching` carries a nested FilterExpr (the
             // parent matcher); its leaves must be gated too, or an unsupported
             // key could slip in via the sub-expression.
@@ -1152,6 +1163,10 @@ fn agg_target_expr(target: &AggregateTarget, pos: usize) -> (String, Option<Bind
             };
             (numeric_coerce(col), None)
         }
+        // The one task field with numbers in it; `block_properties` never has its key.
+        AggregateTarget::Property { key } if key == "priority" => {
+            (numeric_coerce("b.priority"), None)
+        }
         AggregateTarget::Property { key } => {
             let declared = crate::op::builtin_property_def(key).map_or_else(
                 || {
@@ -1436,6 +1451,10 @@ fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) 
         GroupKey::State => ("b.todo_state".to_string(), String::new(), None),
         GroupKey::BlockType => ("b.block_type".to_string(), String::new(), None),
         GroupKey::Priority => ("b.priority".to_string(), String::new(), None),
+        // A task field's value is in its column, never in `block_properties`.
+        GroupKey::Property { key } if let Some(column) = reserved_key_blocks_column(key) => {
+            (format!("b.{column}"), String::new(), None)
+        }
         GroupKey::Property { key } => (
             // One LEFT JOIN (`block_properties` is keyed `(block_id, key)`, so at
             // most one row matches), looked up once per candidate row and reused

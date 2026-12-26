@@ -48,8 +48,13 @@ export interface SetOnTaggedBlocksProps {
   definitions: PropertyDefinition[]
 }
 
+/** Whether a value of `def` is edited apart from a block: one value, no page. */
+export function isSettableField(def: PropertyDefinition | undefined): boolean {
+  return def === undefined || (def.value_type !== 'ref' && def.multiple !== true)
+}
+
 /** The row the value editor shows: `raw` read as `key`'s type, or empty. */
-function rowOf(key: string, raw: string, valueType: string): PropertyRow {
+export function rowOf(key: string, raw: string, valueType: string): PropertyRow {
   const built = buildPropertyParams('', key, raw, valueType)
   const p: Partial<SetPropertyParams> = built.ok ? built.params : {}
   return {
@@ -70,10 +75,7 @@ export function SetOnTaggedBlocks({
   const { t } = useTranslation()
   const nestedId = useId()
   const overwriteId = useId()
-  const settable = keys.filter((k) => {
-    const def = definitions.find((d) => d.key === k)
-    return def === undefined || (def.value_type !== 'ref' && def.multiple !== true)
-  })
+  const settable = keys.filter((k) => isSettableField(definitions.find((d) => d.key === k)))
   const [chosen, setChosen] = useState<string | null>(null)
   const [raw, setRaw] = useState('')
   const [includeNested, setIncludeNested] = useState(false)

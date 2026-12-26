@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SortKey } from '@/lib/bindings'
-import { parseSortWord, pressHeading, readSortKeys, sortPlace, sortWord } from '@/lib/column-sort'
+import {
+  parseSortWord,
+  pressHeading,
+  readSortKeys,
+  sortPlace,
+  sortWord,
+  withoutKeys,
+} from '@/lib/column-sort'
 
 const by = (key: string, desc = false): SortKey => ({ source: { type: 'Property', key }, desc })
 const title = (desc = false): SortKey => ({ source: { type: 'Column', name: 'content' }, desc })
@@ -67,4 +74,13 @@ it('reads only what the engine reads', () => {
   ]) {
     expect(readSortKeys(bad)).toEqual([])
   }
+})
+
+describe('withoutKeys', () => {
+  it('takes a property named content for the property, not for the text of the block', () => {
+    const text: SortKey = { source: { type: 'Column', name: 'content' }, desc: false }
+    const property: SortKey = { source: { type: 'Property', key: 'content' }, desc: false }
+    const due: SortKey = { source: { type: 'Column', name: 'dueDate' }, desc: true }
+    expect(withoutKeys([text, property, due], ['content', 'due_date'])).toEqual([text])
+  })
 })
