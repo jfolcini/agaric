@@ -252,6 +252,9 @@ mod tests {
     use super::super::test_support::*;
     use super::*;
     use crate::spaces::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+    use agaric_core::ulid::BlockId;
+    use agaric_store::op::{DeleteBlockPayload, OpPayload};
+    use agaric_store::op_log;
     use agaric_store::task_locals::Actor;
     use sqlx::SqlitePool;
 
@@ -381,6 +384,72 @@ mod tests {
         assert_eq!(
             block(&pool, &dup_a).await.page_id.as_deref(),
             Some(dup_a.as_str())
+        );
+    }
+
+    /// A line another device wrote on a day merged away goes to the Trash with
+    /// the day. The next repair moves it to the day kept, unless a user deleted
+    /// the merged day too.
+    #[tokio::test]
+    async fn a_line_written_on_a_merged_day_goes_to_the_day_kept() {
+        let (pool, _tmp) = pool_with_spaces().await;
+        let state = LoroState::new();
+        let (keeper, _) =
+            page_with_children(&pool, "2026-05-05", SPACE_WORK_ULID, "keeper", 1).await;
+        let (merged, _) = page_with_children(&pool, "2026-05-05", SPACE_WORK_ULID, "a", 0).await;
+        page_with_children(&pool, "2026-05-06", SPACE_WORK_ULID, "kept too", 1).await;
+        let (deleted, _) = page_with_children(&pool, "2026-05-06", SPACE_WORK_ULID, "b", 0).await;
+        run(&pool, &state).await;
+
+        let mut late = Vec::new();
+        for day in [&merged, &deleted] {
+            let line = next_id();
+            insert(
+                &pool,
+                Row {
+                    id: &line,
+                    block_type: "content",
+                    content: "late",
+                    parent_id: Some(day),
+                    page_id: Some(day),
+                    space_id: Some(SPACE_WORK_ULID),
+                    position: 1,
+                },
+            )
+            .await;
+            sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id = ?")
+                .bind(block(&pool, day).await.deleted_at)
+                .bind(&line)
+                .execute(&pool)
+                .await
+                .unwrap();
+            late.push(line);
+        }
+        op_log::append_local_op(
+            &pool,
+            DEV,
+            OpPayload::DeleteBlock(DeleteBlockPayload {
+                block_id: BlockId::from_trusted(&deleted),
+            }),
+        )
+        .await
+        .unwrap();
+
+        assert!(pending(&pool).await, "a sync session runs the repair");
+        let report = run(&pool, &state).await;
+        assert!(!pending(&pool).await, "and the next one does not");
+
+        assert_eq!(
+            children_in_order(&pool, &keeper).await.last(),
+            Some(&late[0])
+        );
+        assert_eq!(report.children_moved, 1);
+        assert_eq!(block(&pool, &late[0]).await.deleted_at, None);
+        assert!(block(&pool, &merged).await.deleted_at.is_some());
+        assert_eq!(
+            block(&pool, &late[1]).await.deleted_at,
+            block(&pool, &deleted).await.deleted_at,
+            "the day a user deleted stays in the Trash with its line"
         );
     }
 

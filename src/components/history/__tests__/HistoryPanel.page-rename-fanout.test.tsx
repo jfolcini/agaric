@@ -98,6 +98,7 @@ describe('HistoryPanel page-title revert fans out through renamePage (#4056)', (
       get_block: () => makeBlockRow({ id: 'PAGE001', block_type: 'page', content: 'Old Title' }),
       edit_block: () =>
         withOps(makeBlockRow({ id: 'PAGE001', block_type: 'page', content: 'Reverted Title' })),
+      undo_ops: () => [],
     })
     const { invoke } = await import('@tauri-apps/api/core')
     vi.mocked(invoke).mockImplementation(mockedInvoke)
@@ -163,8 +164,7 @@ describe('HistoryPanel page-title revert fans out through renamePage (#4056)', (
       'Reverted Title',
     )
 
-    // Fire the toast's Undo action, which re-applies the ORIGINAL
-    // ("Old Title") content via `handleUndoRestore`.
+    // The toast's Undo brings the original title back.
     const successCall = vi
       .mocked(toast.success)
       .mock.calls.find((c) => c[0] === 'Reverted successfully')
@@ -203,6 +203,7 @@ describe('HistoryPanel page-title revert fans out through renamePage (#4056)', (
       get_block: () => makeBlockRow({ id: 'PAGE001', block_type: 'page', content: 'Old Title' }),
       edit_block: () =>
         withOps(makeBlockRow({ id: 'PAGE001', block_type: 'page', content: 'Reverted Title' })),
+      undo_ops: () => [],
     })
     const { invoke } = await import('@tauri-apps/api/core')
     vi.mocked(invoke).mockImplementation(mockedInvoke)

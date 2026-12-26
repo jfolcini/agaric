@@ -201,7 +201,7 @@ async fn boot_attachment_backfill_runs_hash_then_blob_3312() {
 async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-A";
+    let block_id = "BLOCK-A";
 
     // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "old content").await;
@@ -214,7 +214,7 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
 
     // The draft should have been recovered
-    assert_eq!(report.drafts_recovered, vec!["block-A"]);
+    assert_eq!(report.drafts_recovered, vec!["BLOCK-A"]);
     assert_eq!(report.drafts_already_flushed, 0);
 
     // A synthetic edit_block op should exist in op_log
@@ -242,7 +242,7 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
 async fn recovered_draft_is_applied_and_the_cursor_waits_for_a_save_620() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-620";
-    let block_id = "block-620";
+    let block_id = "BLOCK-620";
 
     insert_test_block(&pool, block_id, "old content").await;
     save_draft(&pool, device_id, block_id, "recovered content", None)
@@ -398,7 +398,7 @@ async fn recover_single_draft_rejects_oversized_draft_3262() {
 async fn failed_boot_recovery_keeps_draft_and_recovers_on_next_boot_2540() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-2540";
-    let block_id = "block-2540";
+    let block_id = "BLOCK-2540";
 
     // A block whose content is the STALE pre-crash value; the unflushed draft
     // carries the newer text.
@@ -506,7 +506,7 @@ async fn failed_boot_recovery_keeps_draft_and_recovers_on_next_boot_2540() {
 async fn already_flushed_draft_just_gets_deleted() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-B";
+    let block_id = "BLOCK-B";
 
     // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "some content").await;
@@ -567,7 +567,7 @@ async fn already_flushed_draft_just_gets_deleted() {
 async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-sm";
+    let block_id = "BLOCK-SM";
     const TS: i64 = 1_700_000_000_000;
 
     insert_test_block(&pool, block_id, "old content").await;
@@ -615,9 +615,7 @@ async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
         "no synthetic clobbering op should be created"
     );
 
-    // blocks.content must still reflect the pre-recovery value ("old content"),
-    // not the stale draft. Recovery classified the draft as already-flushed and
-    // must not have written anything to blocks.
+    // The boot wrote the edit to the block, and nothing of the draft over it.
     let content: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
         .bind(block_id)
         .fetch_one(&pool)
@@ -625,7 +623,7 @@ async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
         .unwrap();
     assert_eq!(
         content.as_deref(),
-        Some("old content"),
+        Some("newer real edit"),
         "recovery must not have clobbered the block with stale draft content"
     );
 }
@@ -646,7 +644,7 @@ async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
 async fn backward_clock_step_does_not_resurrect_stale_draft_1256() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1256";
-    let block_id = "block-1256";
+    let block_id = "BLOCK-1256";
 
     insert_test_block(&pool, block_id, "old content").await;
 
@@ -725,7 +723,7 @@ async fn backward_clock_step_does_not_resurrect_stale_draft_1256() {
 async fn unflushed_draft_with_no_newer_seq_is_still_recovered_1256() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1256c";
-    let block_id = "block-1256c";
+    let block_id = "BLOCK-1256C";
 
     insert_test_block(&pool, block_id, "old content").await;
 
@@ -782,7 +780,7 @@ async fn an_unflushed_draft_outlives_its_devices_own_ops_coming_back_from_a_peer
     let (pool, _dir) = test_pool().await;
     let (peer, _peer_dir) = test_pool().await;
     let device_id = "dev-returned";
-    let block_id = "block-returned";
+    let block_id = "BLOCK-RETURNED";
     insert_test_block(&pool, block_id, "created").await;
     save_draft(&pool, device_id, block_id, "created, and typed since", None)
         .await
@@ -839,7 +837,7 @@ async fn recovery_with_no_drafts_returns_empty_report() {
 async fn recovered_draft_uses_prev_edit_from_existing_op() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-C";
+    let block_id = "BLOCK-C";
 
     // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "initial").await;
@@ -892,7 +890,7 @@ async fn recovered_draft_uses_prev_edit_from_existing_op() {
 async fn prev_edit_uses_latest_op_when_both_create_and_edit_exist() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-D";
+    let block_id = "BLOCK-D";
 
     // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "initial").await;
@@ -956,7 +954,7 @@ async fn recovery_with_multiple_unflushed_drafts() {
 
     // Create 3 unflushed drafts for different blocks (with block rows)
     for i in 1..=3 {
-        let bid = format!("block-{i}");
+        let bid = format!("BLOCK-{i}");
         insert_test_block(&pool, &bid, &format!("old-{i}")).await;
         save_draft(&pool, device_id, &bid, &format!("content-{i}"), None)
             .await
@@ -988,14 +986,14 @@ async fn recovery_with_mixed_flushed_and_unflushed_drafts() {
     let device_id = "dev-1";
 
     // Block rows for both drafts
-    insert_test_block(&pool, "block-unflushed", "old unflushed").await;
-    insert_test_block(&pool, "block-flushed", "flushed content").await;
+    insert_test_block(&pool, "BLOCK-UNFLUSHED", "old unflushed").await;
+    insert_test_block(&pool, "BLOCK-FLUSHED", "flushed content").await;
 
     // Draft 1: unflushed (current timestamp — will be after any ops)
     save_draft(
         &pool,
         device_id,
-        "block-unflushed",
+        "BLOCK-UNFLUSHED",
         "unflushed content",
         None,
     )
@@ -1004,14 +1002,14 @@ async fn recovery_with_mixed_flushed_and_unflushed_drafts() {
 
     // Draft 2: already flushed (old timestamp + existing op)
     sqlx::query("INSERT INTO block_drafts (block_id, content, updated_at) VALUES (?, ?, ?)")
-        .bind("block-flushed")
+        .bind("BLOCK-FLUSHED")
         .bind("flushed content")
         .bind(FAR_PAST)
         .execute(&pool)
         .await
         .unwrap();
     let op = OpPayload::EditBlock(EditBlockPayload {
-        block_id: BlockId::test_id("block-flushed"),
+        block_id: BlockId::test_id("BLOCK-FLUSHED"),
         to_text: "flushed content".to_owned(),
         prev_edit: None,
         prior_text: None,
@@ -1024,7 +1022,7 @@ async fn recovery_with_mixed_flushed_and_unflushed_drafts() {
     assert!(
         report
             .drafts_recovered
-            .contains(&"block-unflushed".to_owned())
+            .contains(&"BLOCK-UNFLUSHED".to_owned())
     );
     assert_eq!(report.drafts_already_flushed, 1);
 
@@ -1040,8 +1038,8 @@ async fn recovery_idempotency_second_run_is_noop() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
 
-    insert_test_block(&pool, "block-X", "old X").await;
-    save_draft(&pool, device_id, "block-X", "unflushed", None)
+    insert_test_block(&pool, "BLOCK-X", "old X").await;
+    save_draft(&pool, device_id, "BLOCK-X", "unflushed", None)
         .await
         .unwrap();
 
@@ -1159,7 +1157,7 @@ async fn find_prev_edit_returns_none_when_no_ops_exist() {
 async fn find_prev_edit_returns_most_recent_op_not_first() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-E";
+    let block_id = "BLOCK-E";
 
     // Op 1: create_block
     append_local_op(
@@ -1275,7 +1273,7 @@ async fn recover_at_boot_records_errors_when_draft_processing_fails() {
 async fn recovery_updates_blocks_content_for_unflushed_draft() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-content-1";
+    let block_id = "BLOCK-CONTENT-1";
 
     // Create a block with initial content
     insert_test_block(&pool, block_id, "old content").await;
@@ -1312,7 +1310,7 @@ async fn recovery_updates_blocks_content_for_multiple_drafts() {
     let device_id = "dev-1";
 
     for i in 1..=3 {
-        let bid = format!("block-multi-{i}");
+        let bid = format!("BLOCK-MULTI-{i}");
         insert_test_block(&pool, &bid, &format!("old-{i}")).await;
         sqlx::query("INSERT INTO block_drafts (block_id, content, updated_at) VALUES (?, ?, ?)")
             .bind(&bid)
@@ -1327,7 +1325,7 @@ async fn recovery_updates_blocks_content_for_multiple_drafts() {
     assert_eq!(report.drafts_recovered.len(), 3);
 
     for i in 1..=3 {
-        let bid = format!("block-multi-{i}");
+        let bid = format!("BLOCK-MULTI-{i}");
         let row: String = sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", bid)
             .fetch_one(&pool)
             .await
@@ -1345,7 +1343,7 @@ async fn recovery_updates_blocks_content_for_multiple_drafts() {
 async fn recovery_leaves_blocks_content_unchanged_for_already_flushed_draft() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-flushed-content";
+    let block_id = "BLOCK-FLUSHED-CONTENT";
 
     insert_test_block(&pool, block_id, "current content").await;
 
@@ -1385,7 +1383,7 @@ async fn recovery_leaves_blocks_content_unchanged_for_already_flushed_draft() {
 async fn draft_for_soft_deleted_block_is_skipped_and_cleaned_up() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-soft-deleted";
+    let block_id = "BLOCK-SOFT-DELETED";
 
     insert_test_block(&pool, block_id, "original").await;
     sqlx::query("UPDATE blocks SET deleted_at = 1704067200000 WHERE id = ?")
@@ -1644,7 +1642,7 @@ async fn find_prev_edit_accepts_normal_ulid_block_id() {
 async fn find_prev_edit_falls_back_to_create_block_when_no_edit_heads() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-create-only";
+    let block_id = "BLOCK-CREATE-ONLY";
 
     // Only a create_block, no edit_block — get_block_edit_heads returns [].
     let create_record = append_local_op(
@@ -1674,7 +1672,7 @@ async fn find_prev_edit_falls_back_to_create_block_when_no_edit_heads() {
 async fn find_prev_edit_returns_single_dag_head() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
-    let block_id = "block-single-head";
+    let block_id = "BLOCK-SINGLE-HEAD";
 
     // create_block (seq 1) + edit_block (seq 2) from same device.
     // get_block_edit_heads returns [(dev-1, 2)].
@@ -1727,7 +1725,7 @@ async fn find_prev_edit_prefers_local_device_head_when_multiple_heads_exist() {
     let (pool, _dir) = test_pool().await;
     let dev_a = "device-A";
     let dev_b = "device-B";
-    let block_id = "block-multi-dev";
+    let block_id = "BLOCK-MULTI-DEV";
 
     // Create the block row (needed so the block_id exists)
     insert_test_block(&pool, block_id, "initial").await;
@@ -1812,7 +1810,7 @@ async fn find_prev_edit_multi_head_no_local_tiebreak_is_deterministic() {
     let dev_a = "device-A";
     let dev_b = "device-B";
     let dev_c = "device-C"; // local device, NOT among the heads
-    let block_id = "block-no-local-head";
+    let block_id = "BLOCK-NO-LOCAL-HEAD";
 
     insert_test_block(&pool, block_id, "initial").await;
 
@@ -2758,7 +2756,7 @@ async fn recover_at_boot_handles_more_than_999_drafts() {
     for i in 0..N {
         // Use a wide block_id namespace so chunk boundaries (999, 998 per
         // chunk depending on MAX_SQL_PARAMS - 1) don't collide.
-        let bid = format!("blk-{i:05}");
+        let bid = format!("BLK-{i:05}");
         insert_test_block(&pool, &bid, "x").await;
         save_draft(&pool, "dev-1", &bid, "x", None).await.unwrap();
     }
@@ -6850,6 +6848,51 @@ async fn a_parked_op_leaves_the_next_boot_on_the_replay_6521() {
         "a parked op is in no saved row"
     );
     mat.shutdown();
+}
+
+/// A draft whose rows cannot be written is taken back out of the engine too:
+/// the next save would hold an edit no op has.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_the_rows_refuse_is_taken_back_out_of_the_engine() {
+    const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
+    const PAGE_ID: &str = "01HZ0000000000000006521PG4";
+    let device_id = "dev-7903-draft";
+    let block = BlockId::test_id("DRAFT7903");
+    let (pool, _dir) = test_pool().await;
+    let (first, _) = boot_6521(&pool, device_id).await;
+    seed_space_and_page(&pool, first.loro_state(), device_id, SPACE, PAGE_ID).await;
+    agaric_engine::loro::snapshot::save_all_engines(&pool, &first.loro_state().registry).await;
+    let child = (block.as_str(), PAGE_ID, "saved");
+    create_child_6521(&pool, &first, device_id, child, true).await;
+    save_draft(&pool, device_id, block.as_str(), "typed", Some("saved"))
+        .await
+        .unwrap();
+    first.shutdown();
+    drop(first);
+    // dynamic-sql: static SQL, test-only: the transaction's last row, written
+    // once the text is in the engine, is refused.
+    for sql in [
+        "INSERT OR REPLACE INTO pages_cache (page_id, title, last_edited_ms, updated_at) \
+         VALUES ('01HZ0000000000000006521PG4', 'a page', 1, 1)",
+        "CREATE TRIGGER refuse_last_edited BEFORE UPDATE OF last_edited_ms ON pages_cache \
+         BEGIN SELECT RAISE(ABORT, 'no room'); END",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+
+    let (second, report) = boot_6521(&pool, device_id).await;
+    assert_eq!(report.draft_errors.len(), 1, "{:?}", report.draft_errors);
+    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let in_engine = second
+        .loro_state()
+        .registry
+        .with_engine(&space, device_id, |engine| {
+            engine.read_block_content(block.as_str())
+        })
+        .unwrap()
+        .unwrap();
+    assert_eq!(in_engine.as_deref(), Some("saved"));
+    second.shutdown();
 }
 
 /// Boot writes a draft back in one transaction with the engine's delta. When

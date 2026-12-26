@@ -1998,6 +1998,12 @@ export type BlocksChangedEvent = {
 	 *  sent once their background rebuilds have settled. Absent means false.
 	 */
 	local_command?: boolean,
+	/**
+	 *  The blocks those commits gave their tags' defaults. The page
+	 *  stores hold what a command answers, and this is not in it, so the
+	 *  frontend reads these blocks' properties again.
+	 */
+	defaults_given?: string[],
 };
 
 /**  Metadata returned by [`collect_bug_report_metadata`]. */
@@ -2392,7 +2398,8 @@ export type Draft = {
 	 *  #1256: MONOTONIC supersession anchor. The local device's op-log
 	 *  high-water (`MAX(seq)`) at the moment this draft was saved — "every op
 	 *  up to this seq is already reflected in the draft's view." Recovery
-	 *  treats the draft as superseded iff a block-scoped op exists with
+	 *  treats the draft as superseded iff a block-scoped op this device wrote,
+	 *  not one a peer sent back (`is_replicated = 1`), exists with
 	 *  `seq > draft_anchor_seq` on the same device (migration 0092).
 	 *  `0` (the backfill default) means "no local op preceded this draft", so
 	 *  any existing op supersedes it.

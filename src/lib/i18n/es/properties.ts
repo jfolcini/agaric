@@ -531,8 +531,17 @@ export const properties: Record<string, string> = {
   'tagProperties.section': 'Campos y edición múltiple',
   'tagProperties.title': 'Propiedades para bloques etiquetados',
   'tagProperties.description':
-    'A los bloques con esta etiqueta se les ofrecen estas propiedades como filas vacías.',
+    'A los bloques con esta etiqueta se les ofrecen estas propiedades como filas vacías. Un valor predeterminado se escribe cuando un bloque recibe la etiqueta y no tiene valor; los bloques ya etiquetados se quedan como están.',
   'tagProperties.removeKey': 'Quitar {{key}}',
+  'tagProperties.default': 'Predeterminado',
+  'tagProperties.defaultLabel': 'Valor predeterminado de {{key}}',
+  'tagProperties.defaultToday': 'Día en que se etiqueta',
+  'tagProperties.noDefault': 'Sin valor predeterminado: no lo admiten las páginas ni las listas',
+  'tagProperties.removeDefault': 'Quitar el valor predeterminado de {{key}}',
+  'tagProperties.defaultSaved':
+    'Los bloques que reciban esta etiqueta tendrán el valor predeterminado de {{key}}',
+  'tagProperties.defaultRemoved':
+    'Los bloques que reciban esta etiqueta ya no tendrán un valor predeterminado de {{key}}',
   'tagProperties.keyAdded': 'Ahora se ofrece {{key}} a los bloques con esta etiqueta',
   'tagProperties.keyRemoved': 'Ya no se ofrece {{key}} a los bloques con esta etiqueta',
   'tagProperties.loadFailed': 'No se pudieron cargar las propiedades para bloques etiquetados',

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT device_id, seq, op_type FROM op_log WHERE is_replicated = 0 AND NOT (op_type = 'restore_block' AND COALESCE( (SELECT d.seq > ?2 FROM op_log d WHERE d.device_id = ?3 AND d.op_type = 'delete_block' AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref')), json_extract(payload, '$.deleted_at_ref') > ?1)) AND CASE WHEN device_id = ?3 THEN seq > ?2 ELSE (created_at, seq, device_id) > (?1, ?2, ?3) END ORDER BY created_at DESC, seq DESC, device_id DESC",
+  "query": "SELECT device_id, seq, op_type FROM op_log WHERE is_replicated = 0 AND NOT (op_type = 'restore_block' AND COALESCE( (SELECT d.seq > ?2 FROM op_log d WHERE d.device_id = ?3 AND d.op_type = 'delete_block' AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref') ORDER BY d.block_id = op_log.block_id DESC LIMIT 1), json_extract(payload, '$.deleted_at_ref') > ?1)) AND CASE WHEN device_id = ?3 THEN seq > ?2 ELSE (created_at, seq, device_id) > (?1, ?2, ?3) END ORDER BY created_at DESC, seq DESC, device_id DESC",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "a54ca53ade68653ae71fa6b5a977514531ab0c2026bc7c0d29d19781126e4f00"
+  "hash": "7e06876c4b987953f4d291a20ca23e57d29e811103c62f40a00c31fa0f9ab965"
 }

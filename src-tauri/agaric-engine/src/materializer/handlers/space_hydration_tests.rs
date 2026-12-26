@@ -1683,6 +1683,75 @@ async fn a_local_edit_of_a_block_awaiting_its_purge_marks_it_for_the_sweep() {
     }
 }
 
+/// The row is in a space whose doc lost the block: App health counts the
+/// property that doc does not get.
+#[tokio::test]
+async fn a_property_of_a_block_its_doc_lost_is_counted() {
+    let (pool, _dir, state) = page_awaiting_its_purge().await;
+    let before = super::sql_only_fallback::count();
+
+    apply(&pool, &state, set_property_op(CHILD_ID, "note", "hi")).await;
+
+    assert_eq!(super::sql_only_fallback::count() - before, 1);
+}
+
+/// The user moves a page that waits for another device's move. The new doc
+/// takes it as the rows have it, so what was on record for it is in there,
+/// and says how much of the old doc this device had. A block dragged onto the
+/// page that its old doc still holds stays there, with what is on record.
+#[tokio::test]
+async fn a_move_of_a_waiting_page_settles_what_was_on_record_for_what_it_takes() {
+    let (pool, _dir, state) = page_awaiting_its_purge().await;
+    register_second_space(&pool).await;
+    agaric_store::test_support::insert_block(&pool, KEPT, "content", "", Some(PAGE_ID), None).await;
+    sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")
+        .bind(PAGE_ID)
+        .bind(SPACE_ID)
+        .bind(KEPT)
+        .execute(&pool)
+        .await
+        .expect("a block dragged onto the page");
+    sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
+        .bind(KEPT)
+        .execute(&pool)
+        .await
+        .expect("it waits too");
+    sqlx::query("UPDATE sync_deferred_purges SET writes = '[1]'")
+        .execute(&pool)
+        .await
+        .expect("each has a write on record");
+    state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_create_block(KEPT, "content", "", None, 0)
+        .expect("the old doc holds the dragged block");
+    let had = state.registry.loro_vv(&space()).expect("the old doc");
+
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
+
+    let on_record: Vec<(String, String)> =
+        sqlx::query_as("SELECT block_id, writes FROM sync_deferred_purges")
+            .fetch_all(&pool)
+            .await
+            .expect("read the deferred purges");
+    let on_record: std::collections::BTreeMap<_, _> = on_record.into_iter().collect();
+    let expected = [(PAGE_ID, "[]"), (CHILD_ID, "[]"), (KEPT, "[1]")]
+        .map(|(id, writes)| (id.to_owned(), writes.to_owned()));
+    assert_eq!(on_record, expected.into());
+    let mut guard = state
+        .registry
+        .for_space(&space2(), DEVICE_ID)
+        .expect("the new doc");
+    let engine = guard.engine_mut();
+    let moved_at = engine.moved_at(PAGE_ID).expect("the time of the move");
+    assert_eq!(
+        engine.what_the_move_saw(moved_at),
+        Some([(SPACE_ID.to_owned(), had)].into())
+    );
+}
+
 /// The mark is the edit's: an edit that rolls back leaves none.
 #[tokio::test]
 async fn an_edit_that_rolls_back_leaves_the_block_unmarked() {

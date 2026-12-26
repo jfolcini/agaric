@@ -796,10 +796,14 @@ impl ReverseCohortFanout {
 /// A set's select value, or each item of its list, follows the key's option
 /// renames the same way, and an option rename's reverse renames back under the
 /// key the definition has now.
+///
+/// With `keep_unseen`, a text another device has written in since is kept
+/// ([`keep_what_came_since`]).
 async fn with_recorded_prior_in_tx(
     tx: &mut CommandTx,
     reverse: &OpPayload,
     reversed: (i64, &OpRef),
+    keep_unseen: bool,
 ) -> Result<OpPayload, AppError> {
     let (created_at, op_ref) = reversed;
     let after = (created_at, op_ref.seq, op_ref.device_id.as_str());
@@ -826,9 +830,87 @@ async fn with_recorded_prior_in_tx(
         OpPayload::MoveBlock(p) => {
             p.prior = super::blocks::live_placement(tx, p.block_id.as_str()).await?;
         }
+        OpPayload::EditBlock(p) if keep_unseen => keep_what_came_since(tx, p, op_ref).await?,
         _ => {}
     }
     Ok(reverse)
+}
+
+/// Make `reverse`, which takes back the edit `reversed`, on the text the block
+/// holds now: another device's edit since stays, unless the two changed the
+/// same text. The text it overwrites is recorded, so its own undo keeps that
+/// edit too. One taken back out of order goes to the text it recorded.
+async fn keep_what_came_since(
+    tx: &mut CommandTx,
+    reverse: &mut agaric_store::op::EditBlockPayload,
+    reversed: &OpRef,
+) -> Result<(), AppError> {
+    let block_id = reverse.block_id.as_str();
+    let row = sqlx::query!(
+        r#"SELECT b.content AS "now!", json_extract(o.payload, '$.to_text') AS "wrote!: String"
+           FROM op_log o JOIN blocks b ON b.id = ?
+           WHERE o.device_id = ? AND o.seq = ? AND o.op_type = 'edit_block'
+             AND b.content IS NOT NULL"#,
+        block_id,
+        reversed.device_id,
+        reversed.seq,
+    )
+    .fetch_optional(&mut ***tx)
+    .await?;
+    let Some(row) = row.filter(|r| r.now != r.wrote) else {
+        return Ok(());
+    };
+    if !is_next_in_order(tx, block_id, reversed).await? {
+        return Ok(());
+    }
+    if let Some(kept) =
+        agaric_engine::edit_rebase::rebase_edit(&row.wrote, &reverse.to_text, &row.now)
+    {
+        reverse.to_text = kept;
+    }
+    reverse.prior_text = Some(row.now);
+    Ok(())
+}
+
+/// Whether `reversed` is the edit of `block_id` this device would undo next, or
+/// the undo it would redo next. The block then shows the text `reversed` wrote,
+/// but for what another device has written since. One taken back out of order
+/// leaves a text the ones before it do not fit, so the stacks start at it.
+async fn is_next_in_order(
+    tx: &mut CommandTx,
+    block_id: &str,
+    reversed: &OpRef,
+) -> Result<bool, AppError> {
+    let ops = sqlx::query!(
+        r#"SELECT seq, reverses_seq, is_undo AS "is_undo!: bool" FROM op_log
+           WHERE block_id = ? AND device_id = ?
+             AND op_type = 'edit_block' AND is_replicated = 0
+           ORDER BY seq"#,
+        block_id,
+        reversed.device_id,
+    )
+    .fetch_all(&mut ***tx)
+    .await?;
+    let (mut done, mut undone): (Vec<i64>, Vec<i64>) = (vec![], vec![]);
+    for op in ops {
+        let (from, to) = if op.is_undo {
+            (&mut done, &mut undone)
+        } else {
+            (&mut undone, &mut done)
+        };
+        match op.reverses_seq {
+            None => from.clear(),
+            Some(seq) if from.last() == Some(&seq) => {
+                from.pop();
+            }
+            Some(_) => {
+                from.clear();
+                to.clear();
+            }
+        }
+        to.push(op.seq);
+    }
+    Ok(done.last() == Some(&reversed.seq) || undone.last() == Some(&reversed.seq))
 }
 
 /// Fit a reverse `SetProperty` to the type its key is declared with now:
@@ -1617,21 +1699,14 @@ async fn apply_reverse_set_property(
 /// `DeleteProperty` arm of [`apply_reverse_in_tx`].
 ///
 /// Same routing note as [`apply_reverse_set_property`]: reserved keys NULL
-/// their `blocks` column, generic keys DELETE the `block_properties` row. All
-/// branches are idempotent (0-row UPDATE/DELETE no-ops).
-///
-/// `space` stays: the reverse of the first space a page or tag got would leave
-/// it in none, and the undo of its create, which comes next, finds the doc to
-/// delete it from by its space.
+/// their `blocks` column, generic keys DELETE the `block_properties` row,
+/// `space` stays. All branches are idempotent (0-row UPDATE/DELETE no-ops).
 async fn apply_reverse_delete_property(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     p: &agaric_store::op::DeletePropertyPayload,
 ) -> Result<(), AppError> {
-    if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
-        return Ok(());
-    }
     agaric_engine::loro::projection::project_delete_property_to_sql(
         tx,
         p.block_id.as_str(),
@@ -1749,6 +1824,7 @@ pub async fn revert_ops_inner(
         device_id,
         ops,
         false,
+        false,
         app_data_dir.as_deref(),
     )
     .await?;
@@ -1782,6 +1858,10 @@ pub async fn revert_ops_inner(
 ///   * `true` (point-in-time restore) — non-reversible ops are SKIPPED and
 ///     COUNTED; the reversible remainder is applied.
 ///
+/// `keep_unseen` is for an undo of the user's own steps: what another device
+/// has written since in the same text stays. A revert from the History view
+/// and a restore put back the text they show.
+///
 /// Returns `(results, non_reversible_skipped, cohort_fanout)`. The skip count is
 /// always 0 when `skip_non_reversible` is `false` (such a batch errors out
 /// instead). The fan-out is the batch's merged [`ReverseCohortFanout`] — the
@@ -1793,6 +1873,7 @@ async fn revert_ops_in_tx(
     device_id: &str,
     ops: Vec<OpRef>,
     skip_non_reversible: bool,
+    keep_unseen: bool,
     app_data_dir: Option<&std::path::Path>,
 ) -> Result<(Vec<UndoResult>, u64, ReverseCohortFanout), AppError> {
     if ops.is_empty() {
@@ -1816,7 +1897,8 @@ async fn revert_ops_in_tx(
     // Phase 1: Validate all ops are reversible by computing their reverse payloads.
     let (reverses, computed_skipped, moves_recorded_priors) =
         compute_reverses_newest_first(tx, &ops, skip_non_reversible).await?;
-    let plan = plan_reverse_apply_order(&reverses, moves_recorded_priors);
+    let mut plan = plan_reverse_apply_order(&reverses, moves_recorded_priors);
+    plan.keep_unseen = keep_unseen;
 
     // Phase 2: Apply all reverses inside the caller's IMMEDIATE transaction.
     // Collected in APPLICATION order tagged with the op's place in `reverses`,
@@ -1996,6 +2078,8 @@ struct ReverseApplyPlan<'a> {
     group_target_parent: std::collections::HashMap<&'a str, Option<&'a str>>,
     /// Indices into the batch, in application order.
     apply_order: Vec<usize>,
+    /// See [`revert_ops_in_tx`].
+    keep_unseen: bool,
 }
 
 /// #2305 (Refs #914): APPLICATION order may differ from RESULTS order. The
@@ -2098,6 +2182,7 @@ fn plan_reverse_apply_order(
         distinct_move_group,
         group_target_parent,
         apply_order,
+        keep_unseen: false,
     }
 }
 
@@ -2153,7 +2238,7 @@ async fn apply_reverses_in_order(
     let mut trashed_at: std::collections::HashMap<BlockId, i64> = std::collections::HashMap::new();
 
     for &idx in &plan.apply_order {
-        let (op_ref, reverse_payload, created_at, reversed_op_type) = &reverses[idx];
+        let (op_ref, reverse_payload, at, reversed_op_type) = &reverses[idx];
         // Preflight state-dependent reverses against the CURRENT (in-tx) tree
         // BEFORE appending: a reverse move whose reconstructed prior parent is
         // gone/tombstoned or in another space, or that would form a `parent_id`
@@ -2179,7 +2264,7 @@ async fn apply_reverses_in_order(
             move_out_what_other_devices_placed(tx, state, device_id, p.block_id.as_str()).await?;
         }
         let mut reverse_payload =
-            with_recorded_prior_in_tx(tx, reverse_payload, (*created_at, op_ref)).await?;
+            with_recorded_prior_in_tx(tx, reverse_payload, (*at, op_ref), plan.keep_unseen).await?;
         if let OpPayload::RestoreBlock(p) = &mut reverse_payload {
             p.deleted_at_ref = match trashed_at.remove(&p.block_id) {
                 Some(stamp) => stamp,
@@ -2409,6 +2494,7 @@ pub async fn restore_page_to_op_inner(
             device_id,
             candidate_ops,
             true,
+            false,
             app_data_dir.as_deref(),
         )
         .await?;
@@ -2443,7 +2529,9 @@ pub async fn restore_page_to_op_inner(
 /// only its stamp to be compared by.
 ///
 /// Left out: the restore of a delete later than the target. The block was live
-/// at the target, so reversing that restore would trash it.
+/// at the target, so reversing that restore would trash it. Two deletes can
+/// share a millisecond, so the block's own is preferred to one that took it
+/// along.
 ///
 /// NOTE: We intentionally do NOT filter by deleted_at IS NULL in the blocks
 /// subquery. We need to find ops on blocks that may have been deleted after
@@ -2470,7 +2558,8 @@ async fn select_ops_after_target(
              WHERE is_replicated = 0 \
              AND NOT (op_type = 'restore_block' AND COALESCE( \
                  (SELECT d.seq > ?2 FROM op_log d WHERE d.device_id = ?3 AND d.op_type = 'delete_block' \
-                  AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref')), \
+                  AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref') \
+                  ORDER BY d.block_id = op_log.block_id DESC LIMIT 1), \
                  json_extract(payload, '$.deleted_at_ref') > ?1)) \
              AND CASE WHEN device_id = ?3 THEN seq > ?2 \
                  ELSE (created_at, seq, device_id) > (?1, ?2, ?3) END \
@@ -2520,7 +2609,8 @@ async fn select_ops_after_target(
              AND o.is_replicated = 0 \
              AND NOT (o.op_type = 'restore_block' AND COALESCE( \
                  (SELECT d.seq > ?3 FROM op_log d WHERE d.device_id = ?4 AND d.op_type = 'delete_block' \
-                  AND d.created_at = json_extract(o.payload, '$.deleted_at_ref')), \
+                  AND d.created_at = json_extract(o.payload, '$.deleted_at_ref') \
+                  ORDER BY d.block_id = o.block_id DESC LIMIT 1), \
                  json_extract(o.payload, '$.deleted_at_ref') > ?2)) \
              AND CASE WHEN o.device_id = ?4 THEN o.seq > ?3 \
                  ELSE (o.created_at, o.seq, o.device_id) > (?2, ?3, ?4) END \
@@ -2641,8 +2731,13 @@ pub async fn redo_page_op_inner(
         device_id: undo_device_id,
         seq: undo_seq,
     };
-    let reverse_payload =
-        with_recorded_prior_in_tx(&mut tx, &reverse_payload, (undo_created_at, &undo_ref)).await?;
+    let reverse_payload = with_recorded_prior_in_tx(
+        &mut tx,
+        &reverse_payload,
+        (undo_created_at, &undo_ref),
+        true,
+    )
+    .await?;
     let op_ts = reverse_op_timestamp(&reverse_payload);
     let op_record = op_log::append_local_redo_op_in_tx(
         &mut tx,
@@ -2956,6 +3051,7 @@ pub async fn undo_page_group_inner(
         device_id,
         ops,
         false,
+        true,
         app_data_dir.as_deref(),
     )
     .await?;
@@ -3180,6 +3276,7 @@ pub async fn undo_ops_inner(
         device_id,
         ops,
         false,
+        true,
         app_data_dir.as_deref(),
     )
     .await?;

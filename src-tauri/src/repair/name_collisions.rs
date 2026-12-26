@@ -162,7 +162,7 @@ async fn collisions_due(
         let names = SpacePageNames::read(&mut conn, &space.id).await?;
         let renames = !renames_due(&names, registry, &space_id).is_empty();
         let tags = space_tag_names(&mut conn, &space.id).await?;
-        let merged = merged_tags_in_use(&mut conn, &space.id).await?;
+        let merged = merged_tags_in_use(&mut conn, &space.id, None).await?;
         let mut merges = Vec::new();
         for tie in merges_due(&space.id, tags, &merged, registry) {
             if used_outside_its_space(&mut conn, &tie).await? {
@@ -279,7 +279,7 @@ impl TagTie {
     /// away and in use, and still tie.
     async fn stands(&self, conn: &mut sqlx::SqliteConnection) -> Result<bool, AppError> {
         let mut tags = space_tag_names(conn, &self.space_id).await?;
-        tags.extend(merged_tags_in_use(conn, &self.space_id).await?);
+        tags.extend(merged_tags_in_use(conn, &self.space_id, Some(&self.later)).await?);
         let key_of = |id: &str| tags.iter().find(|(tag, _)| tag == id).map(|(_, key)| key);
         Ok(matches!(
             (key_of(&self.keeper), key_of(&self.later)),
@@ -289,15 +289,21 @@ impl TagTie {
 }
 
 /// The tags of `space_id` this pass deleted, and no user did, that a live block
-/// holds or names, as [`space_tag_names`] lists the live ones.
+/// holds or names, as [`space_tag_names`] lists the live ones; `only` that one
+/// when given.
 async fn merged_tags_in_use(
     conn: &mut sqlx::SqliteConnection,
     space_id: &str,
+    only: Option<&str>,
 ) -> Result<Vec<(String, String)>, AppError> {
+    // `naming` reads the vault's text once, not once per merged tag.
     let tags = sqlx::query!(
-        r#"SELECT t.id AS "id!: String", t.content AS "content!: String" FROM blocks t
+        r#"WITH naming AS MATERIALIZED (
+               SELECT content FROM blocks WHERE deleted_at IS NULL AND instr(content, '#[') > 0
+           )
+           SELECT t.id AS "id!: String", t.content AS "content!: String" FROM blocks t
            WHERE t.block_type = 'tag' AND t.deleted_at IS NOT NULL AND t.content IS NOT NULL
-             AND t.space_id = ?1
+             AND t.space_id = ?1 AND (?2 IS NULL OR t.id = ?2)
              AND EXISTS (SELECT 1 FROM op_log o
                          WHERE o.block_id = t.id AND o.op_type = 'delete_block'
                            AND o.origin = 'housekeeping')
@@ -307,10 +313,10 @@ async fn merged_tags_in_use(
              AND (EXISTS (SELECT 1 FROM block_tags bt
                           JOIN blocks b ON b.id = bt.block_id AND b.deleted_at IS NULL
                           WHERE bt.tag_id = t.id)
-                  OR EXISTS (SELECT 1 FROM blocks b
-                             WHERE b.deleted_at IS NULL
-                               AND instr(b.content, '#[' || t.id || ']') > 0))"#,
+                  OR EXISTS (SELECT 1 FROM naming
+                             WHERE instr(naming.content, '#[' || t.id || ']') > 0))"#,
         space_id,
+        only,
     )
     .fetch_all(conn)
     .await?;

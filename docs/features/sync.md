@@ -72,6 +72,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   On Android the toast links the releases page when the phone is the one to update.
 - **Per-peer progress** in the device's row during a sync this device started: messages sent and received, then attachment files and bytes with a progress bar.
 - **Undo survives a sync**: `Ctrl+Z` still takes back your own last change.
+  What another device wrote in the same text meanwhile stays, unless you both changed the same words.
 - **Background sync is quiet**.
   Changes from another device land in the open page with no toast.
   A press on Sync is answered: *Sync complete* once every device synced, or why it failed.
@@ -99,6 +100,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
   A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
   A block the other device already had is kept the same way when you edited its text or gave it a tag or an attachment in that time; a page you renamed is kept as itself, without the blocks you did not touch.
+  When two devices each keep the same block, it has what both wrote.
   Kept blocks sit directly under that page: a block between them that you did not touch is not kept.
   What the other device had received before it deleted the page goes with the page.
   A tag or an attachment you only took off does not keep the block, and what a third device wrote is kept by that device.

@@ -1273,6 +1273,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           T1: [
             row('color', { value_text: 'accent-blue' }),
             row('tag_properties', { value_list: ['effort', 'owner'] }),
+            row('tag_defaults', { value_text: '{"owner":"me"}' }),
           ],
           T2: [row('note', { value_text: 'kept elsewhere' })],
           T3: [row('tag_properties', { value_list: ['agenda'] })],
@@ -1292,7 +1293,12 @@ describe('the space file and the title line (#6277 decision 8)', () => {
       propertyDefinitions: [],
       titles: {},
       tags: [
-        { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'] },
+        {
+          name: 'work',
+          color: 'accent-blue',
+          properties: ['effort', 'owner'],
+          defaults: '{"owner":"me"}',
+        },
         { name: 'work/meeting', properties: ['agenda'] },
         { name: 'red', color: '#ff0000' },
         { name: 'mixed-keys', properties: ['owner'] },

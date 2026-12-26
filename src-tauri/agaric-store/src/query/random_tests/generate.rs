@@ -44,11 +44,13 @@ const TAG_NAMES: [&str; 10] = [
     "École/x",
     "école/y",
 ];
-const TITLES: [&str; 7] = [
+/// `Café` and `cafe` sort the same.
+const TITLES: [&str; 8] = [
     "Projects/Alpha",
     "projects/beta",
     "2026-03-01",
     "Café",
+    "cafe",
     "CAFÉ noir",
     "Old projects",
     "a_b%",

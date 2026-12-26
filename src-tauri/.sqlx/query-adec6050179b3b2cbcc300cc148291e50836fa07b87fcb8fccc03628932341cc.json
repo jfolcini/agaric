@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id, t.content AS \"name!\", t.space_id AS \"space_id!\",\n                  d.value_text AS \"defaults!\", l.value_list AS \"listed!: PropertyList\"\n           FROM block_properties d\n           JOIN blocks t ON t.id = d.block_id AND t.block_type = 'tag' AND t.deleted_at IS NULL\n           JOIN block_properties l ON l.block_id = t.id AND l.key = 'tag_properties'\n           WHERE d.key = 'tag_defaults' AND d.value_text IS NOT NULL\n             AND l.value_list IS NOT NULL AND t.content IS NOT NULL AND t.space_id IS NOT NULL\n           ORDER BY length(t.content) DESC, t.content, t.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "name": "space_id!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "space_id"
+          }
+        }
+      },
+      {
+        "name": "defaults!",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_text"
+          }
+        }
+      },
+      {
+        "name": "listed!: PropertyList",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_list"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "adec6050179b3b2cbcc300cc148291e50836fa07b87fcb8fccc03628932341cc"
+}

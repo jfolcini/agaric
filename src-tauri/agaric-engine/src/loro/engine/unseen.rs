@@ -1010,6 +1010,109 @@ mod tests {
             .unwrap()
     }
 
+    /// One write of each slot there is, `n` telling two of a slot apart.
+    fn one_of_each(n: i64) -> Vec<BlockWrite> {
+        let on = n % 2 == 0;
+        let (key, tag, name) = ("k".to_owned(), "T".to_owned(), n.to_string());
+        vec![
+            BlockWrite::Text(name.clone()),
+            BlockWrite::Deleted(Some(n)),
+            BlockWrite::Place {
+                parent: name.clone(),
+                after: vec![],
+            },
+            BlockWrite::Property { key, value: None },
+            BlockWrite::Property {
+                key: "other".to_owned(),
+                value: None,
+            },
+            BlockWrite::Tag { id: tag, on },
+            BlockWrite::Tag {
+                id: "other".to_owned(),
+                on,
+            },
+            BlockWrite::File {
+                id: "F".to_owned(),
+                fields: file(&name),
+                deleted_at: None,
+            },
+            BlockWrite::File {
+                id: "other".to_owned(),
+                fields: file(&name),
+                deleted_at: None,
+            },
+            BlockWrite::Alias {
+                alias: if on { "Name" } else { "name" }.to_owned(),
+                on,
+            },
+            BlockWrite::Alias {
+                alias: "other".to_owned(),
+                on,
+            },
+        ]
+    }
+
+    #[test]
+    fn what_a_move_saw_is_read_back_by_the_time_of_the_move() {
+        let (mut a, _) = pair();
+        let saw = MoveSaw::from([("SPACE".to_owned(), vec![1, 2])]);
+        a.stamp_moved_at("P", 5).unwrap();
+        a.note_what_the_move_saw("P", saw.clone()).unwrap();
+
+        assert_eq!(a.what_the_move_saw(5), Some(saw));
+        assert_eq!(a.what_the_move_saw(6), None);
+    }
+
+    /// `Q` leaves too, but not for a newer copy. What B wrote on the one that
+    /// was dropped is asked for by that name alone.
+    #[test]
+    fn a_copy_dropped_for_a_newer_one_is_named_with_what_went_with_it() {
+        let (mut a, mut b) = pair();
+        let saw = MoveSaw::from([("SPACE".to_owned(), vec![1, 2])]);
+        a.mark_left_at("P", 7, Some(saw.clone())).unwrap();
+        a.apply_purge_block("P").unwrap();
+        a.mark_left_at("Q", 8, None).unwrap();
+        a.apply_purge_block("Q").unwrap();
+        b.apply_edit_via_diff_splice("OLD", "edited on B").unwrap();
+        pull(&a, &mut b);
+        assert_eq!(unseen(&b, &ALL), []);
+
+        let ids = HashSet::from(ALL);
+        for (engine, moved_here) in [(&a, true), (&b, false)] {
+            let dropped = DroppedCopy {
+                blocks: ["OLD", "OTHER", "P"].map(str::to_owned).to_vec(),
+                top: "P".to_owned(),
+                left_at: 7,
+                saw: saw.clone(),
+                moved_here,
+            };
+            assert_eq!(engine.dropped_copies(&ids), [dropped]);
+        }
+    }
+
+    #[test]
+    fn two_writes_are_of_one_slot_when_they_write_the_same_thing() {
+        for (i, a) in one_of_each(0).iter().enumerate() {
+            for (j, b) in one_of_each(1).iter().enumerate() {
+                assert_eq!(a.same_slot(b), i == j, "{a:?} and {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_text_a_tag_put_on_and_a_file_that_is_there_add() {
+        let adding = |n| -> Vec<bool> { one_of_each(n).iter().map(BlockWrite::adds).collect() };
+        let (t, f) = (true, false);
+        assert_eq!(adding(0), [t, f, f, f, f, t, t, t, t, f, f]);
+        assert_eq!(adding(1), [t, f, f, f, f, f, f, t, t, f, f]);
+        let gone = BlockWrite::File {
+            id: "F".to_owned(),
+            fields: file("a.png"),
+            deleted_at: Some(1),
+        };
+        assert!(!gone.adds());
+    }
+
     const ALL: [&str; 6] = ["P", "OLD", "OTHER", "Q", "APART", "NEW"];
 
     fn wrote(block_id: &str, left_at: Option<i64>, writes: Vec<BlockWrite>) -> UnseenWrites {
@@ -1130,6 +1233,115 @@ mod tests {
         assert_eq!(unseen(&b, &["Q"]), [], "only the blocks asked for");
         pull(&b, &mut a);
         assert_eq!(unseen(&a, &ALL), [], "A wrote none of it");
+    }
+
+    /// What [`LoroEngine::apply_block_write`] writes is what is named as
+    /// written, for every kind of write.
+    #[test]
+    fn a_write_put_on_a_block_reads_back_as_that_write() {
+        for (id, write) in [
+            ("OLD", BlockWrite::Text("edited".to_owned())),
+            ("OLD", property("new", Some("by B"))),
+            ("OLD", property("known", None)),
+            ("OLD", tag("T-NEW", true)),
+            ("OLD", tag("T-KNOWN", false)),
+            ("OLD", put("F-NEW", "new.png", None)),
+            ("OLD", put("F-KNOWN", "known.png", Some(7))),
+            ("OLD", BlockWrite::Deleted(Some(8))),
+            ("OTHER", BlockWrite::Deleted(None)),
+            ("OLD", place("P", &["OTHER"])),
+            ("P", alias("Added", true)),
+            ("P", alias("known", false)),
+        ] {
+            let (mut a, mut b) = pair();
+            let known = PropertyValue::Str("as synced".to_owned());
+            a.apply_set_property_typed("OLD", "known", &known).unwrap();
+            a.apply_add_tag("OLD", "T-KNOWN").unwrap();
+            a.apply_add_attachment("OLD", "F-KNOWN", &file("known.png"))
+                .unwrap();
+            a.apply_delete_block("OTHER", "3").unwrap();
+            a.apply_add_page_alias("P", "Known").unwrap();
+            pull(&a, &mut b);
+
+            b.apply_block_write(id, &write).unwrap();
+
+            leave(&mut a, 5);
+            pull(&a, &mut b);
+            assert_eq!(unseen(&b, &[id]), [wrote(id, Some(5), vec![write])]);
+        }
+    }
+
+    /// Alone, a device's ops follow each other: the time of each is its number.
+    #[test]
+    fn the_time_of_an_op_is_that_of_its_change_and_its_place_in_it() {
+        let (a, _) = pair();
+        let own = a.doc.peer_id();
+        for counter in 0..a.own_ops() {
+            let at = a.lamport_of(ID::new(own, counter));
+            assert_eq!(at, Lamport::try_from(counter).ok());
+        }
+        assert_eq!(a.lamport_of(ID::new(own, a.own_ops())), None);
+    }
+
+    #[test]
+    fn a_block_is_placed_behind_the_first_named_sibling_that_is_there() {
+        let (mut a, _) = pair();
+        let mut put_apart = |id: &str, after: &[&str]| {
+            let after: Vec<String> = after.iter().map(|id| (*id).to_owned()).collect();
+            let before = a.version_vector();
+            a.place_after(id, "P", &after).unwrap();
+            let order = a.children_ordered_block_ids(Some("P")).unwrap();
+            (order, a.version_vector() != before)
+        };
+        let order = |ids: [&str; 3]| ids.map(str::to_owned).to_vec();
+
+        let behind = put_apart("APART", &["NOWHERE", "OLD", "OTHER"]);
+        assert_eq!(behind, (order(["OLD", "APART", "OTHER"]), true));
+        let first = put_apart("APART", &["NOWHERE"]);
+        assert_eq!(first, (order(["APART", "OLD", "OTHER"]), true));
+        let there = put_apart("OLD", &["APART"]);
+        assert_eq!(there, (order(["APART", "OLD", "OTHER"]), false));
+        let unknown = put_apart("NOWHERE", &["APART"]);
+        assert_eq!(unknown, (order(["APART", "OLD", "OTHER"]), false));
+        assert_eq!(a.subtree_ids("P").len(), 4);
+        assert_eq!(a.subtree_ids("APART"), ["APART"]);
+    }
+
+    /// It is B's move that took `APART` from the page A had it on, so what
+    /// counts is what B had seen of A's writes, not what A's purge had.
+    #[test]
+    fn a_block_dragged_onto_a_page_that_left_here_names_what_the_drag_never_saw() {
+        let (mut a, mut b) = pair();
+        a.apply_edit_via_diff_splice("APART", "edited on A")
+            .unwrap();
+        leave(&mut a, 5);
+        b.apply_move_block_to("APART", Some("OLD"), 0).unwrap();
+        pull(&b, &mut a);
+
+        let text = BlockWrite::Text("edited on A".to_owned());
+        assert_eq!(unseen(&a, &ALL), [wrote("APART", Some(5), vec![text])]);
+    }
+
+    #[test]
+    fn a_node_is_purged_for_good_by_a_delete_that_saw_it_there() {
+        let for_good = |engine: &LoroEngine, id: &str| {
+            let node = engine.node_traces(&HashSet::from([id])).remove(0).node;
+            engine.purged_for_good(node)
+        };
+        let (mut a, mut b) = pair();
+        assert!(!for_good(&a, "OLD"), "it is still there");
+        // Neither says that P leaves.
+        a.mark_left_at("Q", 5, None).unwrap();
+        a.apply_delete_block("P", "3").unwrap();
+        a.apply_purge_block("P").unwrap();
+        b.apply_move_block_to("APART", Some("OLD"), 0).unwrap();
+        pull(&a, &mut b);
+        assert!(for_good(&b, "OLD"));
+        assert!(!for_good(&b, "APART"), "the purge never saw it under P");
+
+        let (mut a, _) = pair();
+        leave(&mut a, 5);
+        assert!(!for_good(&a, "OLD"), "its page left for another space");
     }
 
     /// A tag on a block that had none, a restore, and the text both edited.
