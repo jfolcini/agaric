@@ -9,6 +9,7 @@ Decisions:
 - `build` cannot see whether the secret exists, so the "not set up yet" notice is deleted. Without credentials `snapcore/action-publish` stops with `login_data is empty`, `publish` fails, and the watchdog reports it after a release.
 - The newest-release check moved from the first step into `publish`. "Re-run failed jobs" now re-runs `publish` alone, so in `build` the check would not run again, and an old release's run could be re-run over a newer version. The cost: an old Release run that is re-run builds its snap before it is refused.
 - `permissions: {}` is enough for both reads: `download-artifact` without a `github-token` uses the run's own artifact service, and a public repository's releases need no permission.
+- `pins.txt` stays as it is. Its comment on the snaps names the build, which installs all of them, snapcraft included; `publish` installs only snapcraft. A change to that file makes CI run every lane, so the review had the one-word edit dropped.
 
 What ran:
 
