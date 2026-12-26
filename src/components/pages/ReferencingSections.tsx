@@ -89,9 +89,9 @@ function ReferencingSection({
 }: ReferencingSectionsProps & { held: ReferencingKey }): React.ReactElement | null {
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState(false)
-  const query = useQueryRows(
-    [...REFERENCING_KEY, pageId, held.key],
-    [
+  const query = useQueryRows([...REFERENCING_KEY, pageId, held.key], {
+    type: 'And',
+    children: [
       ofType('page', 'content'),
       {
         type: 'Leaf',
@@ -102,7 +102,7 @@ function ReferencingSection({
         },
       },
     ],
-  )
+  })
   const { rows, pageTitles } = query
   const { handleBlockClick, getRowHandlers } = useBlockNavigation({
     onNavigateToPage,

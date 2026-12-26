@@ -112,7 +112,7 @@ function itemFit(def: FitDefinition): (item: unknown) => boolean {
 }
 
 /** A select's options; none when the stored JSON is not an array. */
-function selectOptions(options: string): unknown[] {
+export function selectOptions(options: string): unknown[] {
   try {
     const parsed: unknown = JSON.parse(options)
     return Array.isArray(parsed) ? parsed : []

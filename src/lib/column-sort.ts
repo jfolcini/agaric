@@ -41,9 +41,16 @@ export function sortPlace(sort: readonly SortKey[], column: string): number {
   return sort.findIndex((key) => sourceColumn(key.source) === column)
 }
 
-/** `sort` without the columns for `keys`, which a table hides: no heading would say they order it. */
+/**
+ * `sort` without the columns for the property `keys`, which a table hides: no heading would say
+ * they order it. `content` is a property too here, as the text's own column is never hidden.
+ */
 export function withoutKeys(sort: readonly SortKey[], keys: readonly string[]): SortKey[] {
-  const gone = new Set(keys.map((key) => sourceColumn(columnSource(key))))
+  const gone = new Set(
+    keys.map((key) =>
+      key === 'content' ? `${CUSTOM_COLUMN_PREFIX}${key}` : sourceColumn(columnSource(key)),
+    ),
+  )
   return sort.filter(({ source }) => !gone.has(sourceColumn(source)))
 }
 

@@ -945,7 +945,9 @@ mod tests {
         let expected_sql = format!("{FTS_PREFIX}{}", renumber_from(&oracle.sql, 6));
         assert_eq!(routed.sql(), expected_sql, "typed Text fragment parity");
         assert!(
-            routed.sql().contains("key = ?6 AND (value_text = ?7 OR"),
+            routed
+                .sql()
+                .contains("key = ?6 AND ((value_text = ?7 COLLATE NOCASE"),
             "Text compiles to a single value_text column match, got: {}",
             routed.sql()
         );
@@ -955,8 +957,8 @@ mod tests {
         );
         assert_eq!(
             routed.bind_count(),
-            3,
-            "key + value, for the scalar and a list item"
+            5,
+            "key + value twice, for the scalar and a list item"
         );
         assert!(matches!(routed.binds.first(), Some(ScalarBind::Str(s)) if s == "status"));
         assert!(matches!(routed.binds.get(1), Some(ScalarBind::Str(s)) if s == "draft"));
@@ -1053,7 +1055,7 @@ mod tests {
         };
         let routed_val = projection_property_fragment(&pf_val, true);
         assert!(
-            routed_val.sql().contains("NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?6 AND (value_text = ?7 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?8)))"),
+            routed_val.sql().contains("NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?6 AND ((value_text = ?7 COLLATE NOCASE AND (value_text = ?8 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND (li.value = ?9 COLLATE NOCASE AND (li.value = ?10 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))))))"),
             "excluded non-empty → Ne (single typed column), got: {}",
             routed_val.sql()
         );
@@ -1415,7 +1417,7 @@ mod tests {
         // ("\n           AND "); the bodies + `?N` numbers below are the exact
         // renumber output over this call sequence.
         let last_edited_body = format!(
-            "COALESCE({}, 0) >= (CAST(strftime('%s', 'now', ?34) AS INTEGER) * 1000)",
+            "COALESCE({}, 0) >= (CAST(strftime('%s', 'now', ?36) AS INTEGER) * 1000)",
             crate::filters::last_edited_ms_sql("b.id")
         );
         let (tag_leaf_7, tag_leaf_8) = (tag_leaf(7), tag_leaf(8));
@@ -1431,22 +1433,22 @@ mod tests {
             "(b.todo_state IS NULL OR b.todo_state NOT IN (?16))",
             "(b.priority IN (?17))",
             "(b.priority IS NOT NULL AND b.priority NOT IN (?18))",
-            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?19 AND (value_text = ?20 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?21)))",
-            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?22 AND (value_num = ?23 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type IN ('integer', 'real') AND li.value = ?24)))",
-            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?25 AND (value_date = ?26 OR value_text = ?27 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?28)))",
-            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?29)",
-            "NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?30)",
-            "(b.due_date IS NOT NULL AND b.due_date <= ?31)",
-            "(b.scheduled_date IS NOT NULL AND b.scheduled_date BETWEEN ?32 AND ?33)",
+            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?19 AND ((value_text = ?20 COLLATE NOCASE AND (value_text = ?21 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))) OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND (li.value = ?22 COLLATE NOCASE AND (li.value = ?23 OR NOT EXISTS (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = block_properties.key AND d.value_type = 'select'))))))",
+            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?24 AND (value_num = ?25 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type IN ('integer', 'real') AND li.value = ?26)))",
+            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?27 AND (value_date = ?28 OR value_text = ?29 OR EXISTS (SELECT 1 FROM json_each(value_list) li WHERE li.type = 'text' AND li.value = ?30)))",
+            "EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?31)",
+            "NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND key = ?32)",
+            "(b.due_date IS NOT NULL AND b.due_date <= ?33)",
+            "(b.scheduled_date IS NOT NULL AND b.scheduled_date BETWEEN ?34 AND ?35)",
             last_edited_body.as_str(),
         ];
         let expected: String = bodies.iter().map(|b| format!("{FTS_PREFIX}{b}")).collect();
         assert_eq!(fb.sql(), expected, "assembled SQL must be byte-identical");
-        assert_eq!(fb.next_param(), 35, "next free slot after ?34");
+        assert_eq!(fb.next_param(), 37, "next free slot after ?36");
         assert_eq!(
             fb.bind_count(),
-            29,
-            "29 binds appended in placeholder order"
+            31,
+            "31 binds appended in placeholder order"
         );
 
         let bind_vals: Vec<String> = fb
@@ -1473,6 +1475,8 @@ mod tests {
             "S:A",
             "S:C",
             "S:status",
+            "S:draft",
+            "S:draft",
             "S:draft",
             "S:draft",
             "S:score",

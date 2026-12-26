@@ -55,13 +55,13 @@ async function rowPageTitles(
 }
 
 /**
- * The rows of the space that match every one of `filters`, with their
+ * The rows of the space that match `filter`, with their
  * properties when `withProperties`, by `sort`, or newest first when it is empty.
- * `queryKey` says what `filters` and `sort` ask.
+ * `queryKey` says what `filter` and `sort` ask.
  */
 export function useQueryRows(
   queryKey: readonly unknown[],
-  filters: FilterExpr[],
+  filter: FilterExpr,
   withProperties = false,
   sort: SortKey[] = [],
 ) {
@@ -75,7 +75,7 @@ export function useQueryRows(
           const response = unwrap(
             await commands.runAdvancedQuery({
               spaceId: currentSpaceId,
-              filter: { type: 'And', children: filters },
+              filter,
               sort: sort.length > 0 ? sort : NEWEST_FIRST,
               cursor: pageParam ?? null,
               limit: PAGINATION_LIMIT,

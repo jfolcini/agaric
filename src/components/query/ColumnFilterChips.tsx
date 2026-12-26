@@ -1,0 +1,94 @@
+/** What the headings of a table filter by, as chips above it, each removable. */
+
+import type { TFunction } from 'i18next'
+import type React from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { dateWordLabel, OP_LABELS } from '@/components/query/ColumnFilterForm'
+import { namedColumn } from '@/components/query/use-query-table-columns'
+import { FilterPill } from '@/components/ui/filter-pill'
+import { type ColumnFilter, namesPage, pageOfValue } from '@/lib/column-filter'
+import { displayPageTitle, formatCompactDate } from '@/lib/date-utils'
+import { isIsoDate } from '@/lib/search-query/is-iso-date'
+import { cn } from '@/lib/utils'
+import { useResolveStore } from '@/stores/resolve'
+
+function valuesText({ op, values }: ColumnFilter, t: TFunction): string {
+  if (op === 'within') return values.map((word) => t(dateWordLabel(word))).join()
+  const shown = values.map((value) =>
+    (op === 'on' || op === 'before' || op === 'after' || op === 'during') && isIsoDate(value)
+      ? formatCompactDate(value)
+      : value,
+  )
+  if (op === 'between' || op === 'during') {
+    return t('queryResult.filter.range', { from: shown[0], to: shown[1] })
+  }
+  return shown.join(', ')
+}
+
+function Chip({
+  filter,
+  onRemove,
+}: {
+  filter: ColumnFilter
+  onRemove: () => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const page = useResolveStore((s) =>
+    namesPage(filter)
+      ? displayPageTitle(s.resolveTitle(pageOfValue(filter.values[0] ?? '')))
+      : null,
+  )
+  const summary = [
+    namedColumn(filter.column, t).label,
+    t(OP_LABELS[filter.op]),
+    page ?? valuesText(filter, t),
+  ]
+    .filter((part) => part !== '')
+    .join(' ')
+  return (
+    <FilterPill
+      label={summary}
+      onRemove={onRemove}
+      removeAriaLabel={t('filter.remove', { summary })}
+      groupAriaLabel={t('filter.group', { summary })}
+      // The table's first heading, for the row of chips may go with the last of them.
+      onFocusLost={(pill) => {
+        const table = pill.closest('[data-filtered-table]')
+        // With no row matched there is no heading either: the query's own header.
+        const next =
+          table?.querySelector<HTMLElement>('th button') ??
+          table?.parentElement?.querySelector<HTMLElement>('button')
+        next?.focus()
+      }}
+    />
+  )
+}
+
+/** The chips of `filters`, inside the `data-filtered-table` element that holds their table. */
+export function ColumnFilterChips({
+  filters,
+  onChange,
+  className,
+}: {
+  filters: readonly ColumnFilter[]
+  onChange: (filters: ColumnFilter[]) => void
+  className?: string
+}): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (filters.length === 0) return null
+  return (
+    <fieldset
+      aria-label={t('queryResult.filter.applied')}
+      className={cn('m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0', className)}
+    >
+      {filters.map((filter, index) => (
+        <Chip
+          key={[filter.column, filter.op, ...filter.values].join('\n')}
+          filter={filter}
+          onRemove={() => onChange(filters.filter((_, i) => i !== index))}
+        />
+      ))}
+    </fieldset>
+  )
+}

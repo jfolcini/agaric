@@ -14,6 +14,8 @@ import {
   assertQueryFilterLeaves,
   fbqTagFilterMatches,
   listCandidates,
+  propertyEqMatches,
+  sameValueOf,
   metaRowMatchesExpr,
   ownerSpaceOf,
   pageRequestLimit,
@@ -99,6 +101,11 @@ function propertyEquals(b: Row, pf: Row): boolean {
   if (((pf['operator'] as string | undefined) ?? 'eq').toLowerCase() !== 'eq') return false
   if (pf['valueDateRange'] != null) return false
   const held = heldPropertyValues(b, pf['key'] as string)
+  const prop = properties.get(b['id'] as string)?.get(pf['key'] as string)
+  if (prop && typeof pf['valueText'] === 'string') {
+    const value = { type: 'Text', value: pf['valueText'] }
+    return propertyEqMatches(prop, value, sameValueOf(b, pf['key'] as string, value))
+  }
   const valueTextIn = (pf['valueTextIn'] as string[] | undefined) ?? []
   const wanted =
     valueTextIn.length > 0
