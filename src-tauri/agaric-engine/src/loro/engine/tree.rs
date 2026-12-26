@@ -738,13 +738,6 @@ mod twin_and_move_time_tests {
             );
             assert_eq!(sorted(&delta.purged), Vec::<String>::new(), "{name}");
         }
-        let mut replaced = [sorted(&delta_a.replaced), sorted(&delta_b.replaced)];
-        replaced.sort();
-        assert_eq!(
-            replaced,
-            [vec![], vec!["C".to_owned(), "P".to_owned()]],
-            "the device whose nodes lost names both blocks, the other none"
-        );
         for id in ["P", "C"] {
             assert_eq!(
                 a.node_for(id),

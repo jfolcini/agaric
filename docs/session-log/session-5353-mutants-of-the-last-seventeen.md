@@ -1,10 +1,9 @@
 # Session 5353 — The mutants left in the last seventeen pull requests before 1.1.0
 
-Tests only, for the mutants that still survived in what merged between #7862 and #7913, after #7914 and #7917.
+Tests only, for the mutants that still survived in what merged between #7862 and #7913, after #7914 and #7917. #7921 has the rest of the engine's.
 
 **Backend.** Every line those pull requests changed was mutated, not only the files the weekly run looks at, and each mutant was run against the tests of its own package and then against the app's.
 
-- An import that merges two copies of a block now shows which device had its copy replaced.
 - A line written on a day that was merged into another goes to the day that is kept.
 - An inline query with a property filter that holds a page keeps that page through an export and an import. The words that describe such a filter had no test at all.
 - A query block that names a page is no link from the page it stands on.
