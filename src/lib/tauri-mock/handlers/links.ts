@@ -29,6 +29,7 @@ import {
   linkEdges,
   linkKind,
   linksTo,
+  datetimeDay,
   listCandidates,
   pageRequestLimit,
   propertyCompareMatches,
@@ -153,9 +154,14 @@ function propertyLeafMatches(b: Record<string, unknown>, filter: Record<string, 
       : column === null
         ? null
         : { value_text: column }
+  // `day_operand`: a date leaf reads a day per row, whatever the key's type.
+  const day = filter['type'] === 'PropertyDate' ? datetimeDay(filter['value']) : null
   const value =
     column === undefined
-      ? { type: PROPERTY_LEAF_VALUE_TYPES[filter['type'] as string], value: filter['value'] }
+      ? (day ?? {
+          type: PROPERTY_LEAF_VALUE_TYPES[filter['type'] as string],
+          value: filter['value'],
+        })
       : { type: 'Text', value: String(filter['value']) }
   const same = sameValueOf(b, key, value)
   switch (op) {
@@ -165,11 +171,11 @@ function propertyLeafMatches(b: Record<string, unknown>, filter: Record<string, 
     case 'Neq': {
       // `<>` over a non-NULL value; a list needs an item of the leaf's
       // type and none equal to it.
-      const items = listCandidates(prop, value.type === 'Num')
+      const items = listCandidates(prop, value['type'] === 'Num')
       if (items.length > 0) {
-        return !items.some((item) => same(item, value.value as string | number))
+        return !items.some((item) => same(item, value['value'] as string | number))
       }
-      if (column === undefined && value.type === 'Text' && prop?.['value_text'] != null) {
+      if (column === undefined && value['type'] === 'Text' && prop?.['value_text'] != null) {
         return !propertyEqMatches(prop, value, same)
       }
       return propertyCompareMatches(prop, 'Lt', value) || propertyCompareMatches(prop, 'Gt', value)

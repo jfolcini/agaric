@@ -321,7 +321,8 @@ function escapeRegexLiteral(ch: string): string {
 }
 
 /**
- * Evaluate one Pages `PathGlob` filter primitive against a page title,
+ * Evaluate one Pages `PathGlob` filter primitive against a page title, `null`
+ * for a row on no page, which no pattern finds,
  * faithfully mirroring the backend's `compile_pages_filters` PathGlob branch
  * (`src-tauri/src/commands/pages/metadata.rs`):
  *   - the raw pattern is run through {@link prepareGlobs} as a single entry;
@@ -333,7 +334,11 @@ function escapeRegexLiteral(ch: string): string {
  *     (`AppError::Validation` → zero rows); the closest per-row approximation
  *     is "no rows", so the row is dropped for both include and exclude.
  */
-export function pageGlobFilterMatches(pattern: string, title: string, exclude: boolean): boolean {
+export function pageGlobFilterMatches(
+  pattern: string,
+  title: string | null,
+  exclude: boolean,
+): boolean {
   let prepared: string[]
   try {
     prepared = prepareGlobs([pattern])
@@ -341,7 +346,7 @@ export function pageGlobFilterMatches(pattern: string, title: string, exclude: b
     return false
   }
   if (prepared.length === 0) return true
-  const hay = foldAsciiUppercase(title)
-  const hit = prepared.some((p) => globToRegExp(p).test(hay))
+  const hay = title === null ? null : foldAsciiUppercase(title)
+  const hit = hay !== null && prepared.some((p) => globToRegExp(p).test(hay))
   return exclude ? !hit : hit
 }

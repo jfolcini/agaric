@@ -16,7 +16,9 @@ use super::super::{
     AggOp, AggregateColumn, AggregateSpec, AggregateTarget, DateBucketUnit, DateField, GroupKey,
     SortColumn, SortKey, SortSource,
 };
-use super::model::{DEFINITIONS, Item, Kind, Row, SPACES, Value, Vault, created_ms, id, kind};
+use super::model::{
+    DEFINITIONS, Item, Kind, OPTIONS, Row, SPACES, Value, Vault, created_ms, id, kind,
+};
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
     DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue, Relation,
@@ -372,7 +374,7 @@ impl Vault {
             .find(|(space, name, ..)| *space == 0 && *name == key)
             .map(|(_, _, value_type, _)| *value_type);
         let text = |held: &str| match declared {
-            Some("select") => SortValue::option(&["open", "Shut"], held),
+            Some("select") => SortValue::option(&OPTIONS, held),
             _ => SortValue::text(held),
         };
         let page = |slot: usize| {

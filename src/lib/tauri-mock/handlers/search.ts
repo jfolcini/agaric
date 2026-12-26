@@ -12,6 +12,7 @@ import { matchesFtsIndex } from '@/lib/tauri-mock/fts-text'
 import {
   buildPageMetaRow,
   assertQueryFilterLeaves,
+  datetimeDay,
   fbqTagFilterMatches,
   listCandidates,
   propertyEqMatches,
@@ -23,6 +24,7 @@ import {
   type TypedHandlers,
   validationRejection,
 } from '@/lib/tauri-mock/handlers/shared'
+import { isSavedViewPage } from '@/lib/tauri-mock/page-names'
 import { blocks, properties } from '@/lib/tauri-mock/seed'
 
 /** `MAX_SEARCH_RESULTS`: the search commands refuse a larger page. */
@@ -102,8 +104,14 @@ function propertyEquals(b: Row, pf: Row): boolean {
   if (pf['valueDateRange'] != null) return false
   const held = heldPropertyValues(b, pf['key'] as string)
   const prop = properties.get(b['id'] as string)?.get(pf['key'] as string)
-  if (prop && typeof pf['valueText'] === 'string') {
-    const value = { type: 'Text', value: pf['valueText'] }
+  const [text, date] = [pf['valueText'], pf['valueDate']]
+  const value =
+    typeof text === 'string'
+      ? { type: 'Text', value: text }
+      : typeof date === 'string'
+        ? (datetimeDay(date) ?? { type: 'Date', value: date })
+        : null
+  if (prop && value) {
     return propertyEqMatches(prop, value, sameValueOf(b, pf['key'] as string, value))
   }
   const valueTextIn = (pf['valueTextIn'] as string[] | undefined) ?? []
@@ -112,6 +120,33 @@ function propertyEquals(b: Row, pf: Row): boolean {
       ? valueTextIn
       : [pf['valueText'], pf['valueDate']].filter((v): v is string => typeof v === 'string')
   return wanted.length === 0 ? held.length > 0 : held.some((v) => wanted.includes(v))
+}
+
+/** Mirror of `names_template_property`: does the filter ask for template pages? */
+function namesTemplateProperty(expr: Row, positive: boolean): boolean {
+  switch (expr['type']) {
+    case 'Leaf': {
+      const p = expr['primitive'] as Row
+      if ('matcher' in p) return namesTemplateProperty(p['matcher'] as Row, positive)
+      if (p['type'] !== 'HasProperty') return false
+      const asked = (p['predicate'] as Row)['type'] as string
+      const absent = asked === 'NotExists' || asked === 'Ne'
+      return ['template', 'journal-template'].includes(p['key'] as string) && positive !== absent
+    }
+    case 'Not': {
+      return namesTemplateProperty(expr['child'] as Row, !positive)
+    }
+    default: {
+      return (expr['children'] as Row[]).some((c) => namesTemplateProperty(c, positive))
+    }
+  }
+}
+
+/** Is `b` on a template page, or a task on a journal template's? */
+function isTemplateBlock(b: Row): boolean {
+  const page = properties.get(b['page_id'] as string)
+  const isOn = (key: string) => page?.get(key)?.['value_text'] === 'true'
+  return isOn('template') || (isOn('journal-template') && b['todo_state'] != null)
 }
 
 export const searchHandlers = {
@@ -125,9 +160,12 @@ export const searchHandlers = {
       return { rows: [], groups: [], nextCursor: null, hasMore: false, totalCount: 0 }
     }
     const fulltext = ((request['fulltext'] as string | null | undefined) ?? '').trim()
+    const withTemplates = namesTemplateProperty(filter, true)
     const matched = liveBlocks().filter(
       (b) =>
         ownerSpaceOf(b) === request['spaceId'] &&
+        !isSavedViewPage(b) &&
+        (withTemplates || !isTemplateBlock(b)) &&
         metaRowMatchesExpr(buildPageMetaRow(b, [], []), filter) &&
         (fulltext === '' || holdsText(b, fulltext)),
     )
@@ -192,6 +230,7 @@ export const searchHandlers = {
     const matched = liveBlocks().filter(
       (b) =>
         ownerSpaceOf(b) === spaceId &&
+        !isSavedViewPage(b) &&
         propertyFilters.every((pf) => propertyEquals(b, pf)) &&
         fbqTagFilterMatches(b, tagFilters),
     )

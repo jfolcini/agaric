@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { localPartsToDatetime } from '@/lib/datetime-value'
 import { clearMock, id, setSpace } from '@/lib/tauri-mock/__tests__/mock-store-helpers'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { blocks, makeBlock, properties } from '@/lib/tauri-mock/seed'
+import { blocks, makeBlock, properties, propertyDefs } from '@/lib/tauri-mock/seed'
 
 const NOON_14 = localPartsToDatetime('2026-11-14', '12:00')
 const NOON_20 = localPartsToDatetime('2026-11-20', '12:00')
@@ -90,5 +90,62 @@ describe('query_by_property on a day', () => {
     expect(matching({ valueDateRange: ['2026-11-14', '2026-11-15'] })).toEqual(
       sorted([INSTANT, DAY]),
     )
+  })
+})
+
+describe('filtered_blocks_query on a day', () => {
+  it('reads each scalar and each list item by its form', () => {
+    const { items } = dispatch('filtered_blocks_query', {
+      propertyFilters: [{ key: 'when', valueDate: '2026-11-14' }],
+      scope: { kind: 'active', space_id: SPACE },
+    }) as { items: Array<Record<string, unknown>> }
+    expect(sorted(items.map((b) => b['id'] as string))).toEqual(sorted([INSTANT, DAY, LISTED]))
+  })
+})
+
+describe('run_advanced_query on a key the space declares a datetime', () => {
+  const TEXT_DAY = id('TEXTDAY') // when "2026-11-14", a text the key held before
+  const text = (value: string) => ({ type: 'Text', value })
+  const date = (value: string) => ({ type: 'Date', value })
+
+  beforeEach(() => {
+    propertyDefs.set(SPACE, new Map([['when', { key: 'when', value_type: 'datetime' }]]))
+    blocks.set(TEXT_DAY, makeBlock(TEXT_DAY, 'content', 'on the 14th', PAGE, 9))
+    hold(TEXT_DAY, { value_text: '2026-11-14' })
+  })
+
+  function matching(predicate: Record<string, unknown>): string[] {
+    const primitive = { type: 'HasProperty', key: 'when', predicate }
+    const { rows } = dispatch('run_advanced_query', {
+      request: { spaceId: SPACE, filter: { type: 'Leaf', primitive } },
+    }) as { rows: Array<Record<string, unknown>> }
+    return sorted(rows.map((b) => b['id'] as string))
+  }
+
+  it.each([
+    ['a text', text],
+    ['a date', date],
+  ])('reads a day written as %s as that day, and never as a text', (_, day) => {
+    expect(matching({ type: 'Eq', value: day('2026-11-14') })).toEqual(
+      sorted([INSTANT, DAY, LISTED]),
+    )
+    expect(matching({ type: 'Gt', value: day('2026-11-14') })).toEqual([LATER])
+    expect(matching({ type: 'Between', from: day('2026-11-15'), to: date('2026-11-20') })).toEqual([
+      LATER,
+    ])
+  })
+
+  it('reads a day and a time as the instant they name', () => {
+    expect(matching({ type: 'Eq', value: text('2026-11-20 12:00') })).toEqual([LATER])
+    expect(matching({ type: 'Gte', value: text('2026-11-20T12:01') })).toEqual([])
+  })
+
+  it('leaves what names no day or time as the text it is', () => {
+    expect(matching({ type: 'StartsWith', value: text('2026-11') })).toEqual(
+      sorted([TEXT_DAY, LISTED]),
+    )
+    expect(matching({ type: 'Between', from: text('2'), to: text('2026-11-14') })).toEqual([
+      TEXT_DAY,
+    ])
   })
 })
