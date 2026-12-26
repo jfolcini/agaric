@@ -90,10 +90,10 @@ fn joined(before: &str, after: &str) -> String {
     let own = after
         .char_indices()
         .rev()
-        .map(|(at, c)| at + c.len_utf8())
-        .find(|&shared| before.ends_with(&after[..shared]))
-        .unwrap_or(0);
-    [before, &after[own..]].concat()
+        .filter_map(|(at, c)| after.split_at_checked(at + c.len_utf8()))
+        .find(|(shared, _)| before.ends_with(shared))
+        .map_or(after, |(_, own)| own);
+    [before, own].concat()
 }
 
 #[cfg(test)]

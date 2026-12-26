@@ -1,4 +1,4 @@
-# Session 5363 — undo writes a text both devices put back once
+# Session 5364 — undo writes a text both devices put back once
 
 Follow-up to session-5335 (#7915), from its two open cases.
 
