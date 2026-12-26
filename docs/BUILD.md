@@ -342,7 +342,7 @@ The guard also checks the second half of the requirement on APKs: a library the 
 
 ## Releasing
 
-One command, from a clean `main`. First burn down, in an ordinary PR, every kill-date marker at or below the new version: the `remove-after-markers` hook fails the bump commit itself and names each one.
+One command, from a clean `main`. First, in an ordinary PR, burn down every kill-date marker at or below the new version (the `remove-after-markers` hook fails the bump commit itself and names each one), and write the Microsoft Store's *What's new* for it, in every language of [`packaging/msstore/listing.md`](../packaging/msstore/listing.md).
 
 ```bash
 scripts/release.sh <new-version>          # e.g. scripts/release.sh 0.2.1
@@ -439,16 +439,20 @@ The `gh release delete` line deletes a leftover draft only: a failed run that go
 
 `.github/workflows/publish-msstore.yml` turns each published release's `.msi` into an MSIX and submits it to the Store. No certificate of ours is involved: the Store signs an MSIX after certification, while an MSI or EXE submission would need our own Authenticode signature. Installed from the Store, the app runs from `C:\Program Files\WindowsApps\…`, turns its own updater off, and the Store updates it.
 
-**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, *Actions › Publish to Microsoft Store › Run workflow* with a tag, dispatched from `main` (the only branch the federated credential matches, so a run from another branch fails its login), builds and validates the MSIX, uploads it as the run's `msix` artifact, logs in to the Store once the setup below exists, and submits it only with *submit* ticked: a run without *submit* checks the login. Until the variables and secrets below exist, a release's run stops at a notice and a manual run builds with a placeholder identity.
+**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, *Actions › Publish to Microsoft Store › Run workflow* with a tag, dispatched from `main` (the only branch the federated credential matches, so a run from another branch fails its login), builds and validates the MSIX, uploads it as the run's `msix` artifact, logs in to the Store once the setup below exists, and does what *send* says: *nothing* only checks the login, *draft* leaves a draft in Partner Center, and *submission* submits it. Until the variables and secrets below exist, a release's run stops at a notice and a manual run builds with a placeholder identity.
 
 **Each release:**
 
 1. Downloads `Agaric_<version>_x64_en-US.msi` from the release and checks it with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag.
 2. Unpacks `agaric.exe` and the `agaric-mcp` bridge from it with an administrative install (`msiexec /a`), which only copies the files out: no registry, shortcuts or custom actions.
 3. Writes the manifest from [`packaging/msstore/AppxManifest.xml`](../packaging/msstore/AppxManifest.xml) and the logos from `src-tauri/icons/icon.png` (`scripts/msstore-stage.sh`), indexes the logos with MakePri and packs with MakeAppx, which validates the manifest and the files it names. Both come with the Windows SDK on the runner image. The package version is the tag's `x.y.z.0`.
-4. Submits with the [Microsoft Store Developer CLI](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview), pinned in `pins.txt`. `msstore publish` deletes any draft submission, copies a new one from the last published submission (listing, screenshots, age rating), puts the package in it and commits it to certification.
+4. Submits with the [Microsoft Store Developer CLI](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview), pinned in `pins.txt`. It deletes any draft submission, copies a new one from the last published submission (listing, screenshots, age rating) and puts the package in it. `scripts/msstore-listing.mjs` puts the texts of [`listing.md`](../packaging/msstore/listing.md) in that draft, and it goes to certification.
 
-So edit the listing between releases and submit it from Partner Center, once the last release's submission is through certification, or the next release's run discards the draft. Its text is kept in [`packaging/msstore/listing.md`](../packaging/msstore/listing.md), and `just pictures stores` takes its screenshots. A release that lands while the previous submission is still in certification fails to submit; once certification is through, run the workflow by hand with that tag and *submit*. The Windows App Certification Kit does not run here: the runner image does not list it, and it installs the package, which only a signed package allows. The Store's certification runs its tests on every submission.
+**The listing.** The descriptions, features and *What's new* of every release come from `listing.md`, in each language, over what Partner Center holds. *What's new* belongs to the version its heading names: any other release goes out without one, and its run warns. The screenshots and their captions live only in Partner Center; `just pictures stores` takes the screenshots. Change those there between releases, and submit once the last release's submission is through certification, or the next release's run discards the draft. Add a language there first too, with its screenshots, then to `listing.md`.
+
+**To look before it goes out,** run the workflow by hand with *send* on *draft* and open the draft in Partner Center. Change nothing in it there: Microsoft's API [can no longer change or submit](https://learn.microsoft.com/en-us/windows/uwp/monetize/manage-app-submissions) a draft of its own that Partner Center edited. Delete it, or leave it for the next run to replace.
+
+A release that lands while the previous submission is still in certification fails to submit; once certification is through, run the workflow by hand with that tag and *send* on *submission*. The Windows App Certification Kit does not run here: the runner image does not list it, and it installs the package, which only a signed package allows. The Store's certification runs its tests on every submission.
 
 **One-time setup:**
 
@@ -470,7 +474,7 @@ So edit the listing between releases and submit it from Partner Center, once the
    - *Properties*: the category, and the privacy policy URL `https://github.com/jfolcini/agaric/blob/main/PRIVACY.md`.
    - *Age ratings*: the IARC questionnaire.
    - *Packages*: the `.msix`, and under *Device family availability* tick **Windows 10/11 Desktop**: unticked, the Store lists the app but [no new user on a PC can get it](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/upload-app-packages#device-family-availability). Later submissions copy the setting, so correcting it takes a new submission from Partner Center.
-   - *Store listings*, English (United States), German, French and Spanish: the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). Each language the manifest's `Resources` lists needs its own listing.
+   - *Store listings*, English (United States), German, French and Spanish: the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). The manifest's `Resources` lists English alone, whose listing the Store then asks for; add the other three by hand (*Add/remove languages*).
    - *Submission options*: why the package declares the restricted capability `runFullTrust`: Agaric is a desktop app that runs as an ordinary Win32 process, with a local database and a LAN sync server.
 
    Submit it and wait until it is published. From the next release on, the workflow submits by itself.
