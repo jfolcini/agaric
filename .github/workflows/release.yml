@@ -260,7 +260,8 @@ jobs:
   # ---------------------------------------------------------------------------
   # Android. Mirrors the structure of ci.yml's `android-build` (same scaffold-reset
   # + override-restore + patch-android-build + aarch64 release build) and hands
-  # the unsigned APK and App Bundle to the `sign` job as a workflow artifact.
+  # the unsigned APK and App Bundle on as a workflow artifact, which
+  # `attest-android` attests and `sign` signs.
   # ---------------------------------------------------------------------------
   android-build-and-release:
     needs: [verify-version, validate, android-launch-smoke]
@@ -307,10 +308,11 @@ jobs:
     # estimate no measurement supported. Tightening further wants more sample
     # DAYS, not more arithmetic on these three runs.
     timeout-minutes: 50
+    # Reads only, as `_desktop-build.yml` does; `attest-android` attests.
     permissions:
       contents: read
-      id-token: write # actions/attest-build-provenance — Sigstore OIDC token
-      attestations: write # actions/attest-build-provenance — write to GH attestations API
+    outputs:
+      files: ${{ steps.files.outputs.list }}
     env:
       # Ride out a registry 429 or 5xx; why in `ci.yml`'s `android-build`.
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000
@@ -520,12 +522,18 @@ jobs:
           output-prefix: ${{ runner.temp }}/unsigned/agaric-android-aarch64
           binaries: src-tauri/target/aarch64-linux-android/release/libagaric_lib.so
 
-      - name: Attest the unsigned Android files
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: ${{ runner.temp }}/unsigned/*
+      # What `attest-android` checks the artifact against before it attests.
+      - name: List the files with their sha256
+        id: files
+        run: |
+          set -euo pipefail
+          {
+            echo "list<<LIST_END"
+            node scripts/handover.mjs list "$RUNNER_TEMP/unsigned"
+            echo LIST_END
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Hand the unsigned Android files to the sign job
+      - name: Hand the unsigned Android files to the attest and sign jobs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-unsigned
@@ -533,6 +541,48 @@ jobs:
           if-no-files-found: error
           # Longer than the 30 days the `sign` job can wait for its approval.
           retention-days: 35
+
+  # ---------------------------------------------------------------------------
+  # Attests the unsigned Android files, once they are shown to be the ones the
+  # job above built. Like `attest-desktop` it compiles nothing and installs no
+  # package. The files stay in the artifact: `sign` fetches them from there and
+  # verifies this attestation before it signs.
+  # ---------------------------------------------------------------------------
+  attest-android:
+    needs: [android-build-and-release]
+    if: ${{ !cancelled() && needs.android-build-and-release.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # actions/attest-build-provenance — Sigstore OIDC token
+      attestations: write # actions/attest-build-provenance — write to GH attestations API
+    steps:
+      # For scripts/handover.mjs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-node
+        with:
+          npm: false
+          package-manager-cache: false
+
+      - name: Fetch the files the build job handed over
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Verify that they are the files that were built
+        env:
+          EXPECTED: ${{ needs.android-build-and-release.outputs.files }}
+        run: node scripts/handover.mjs verify "$RUNNER_TEMP/unsigned"
+
+      - name: Attest the unsigned Android files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/unsigned/*
 
   # ---------------------------------------------------------------------------
   # The only job with the signing secrets. It signs the updater payloads and
@@ -543,8 +593,8 @@ jobs:
   # Keep it so.
   # ---------------------------------------------------------------------------
   sign:
-    needs: [verify-version, validate, attest-desktop, android-build-and-release]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.attest-desktop.result == 'success' && needs.android-build-and-release.result == 'success' }}
+    needs: [verify-version, validate, attest-desktop, attest-android]
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.attest-desktop.result == 'success' && needs.attest-android.result == 'success' }}
     runs-on: ubuntu-24.04
     # Waits for the maintainer's approval; the signing secrets live there.
     environment: release
