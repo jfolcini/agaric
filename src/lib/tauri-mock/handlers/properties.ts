@@ -60,6 +60,7 @@ import {
   storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
+  sameText,
   refInclusiveTags,
   tagAndNestedIds,
 } from '@/lib/tauri-mock/handlers/shared'
@@ -979,8 +980,11 @@ export const propertiesHandlers = {
       if (!prop) return false
       const text = (prop['value_text'] as string | null | undefined) ?? null
       const date = (prop['value_date'] as string | null | undefined) ?? null
+      const unordered = operator === 'eq' || operator === 'neq'
       return (
-        compare(text, valueText) &&
+        (unordered && text !== null && valueText !== null
+          ? sameText(spaceId, key, text, valueText) === (operator === 'eq')
+          : compare(text, valueText)) &&
         compare(date, valueDate, true) &&
         inSet(text) &&
         inRange(date, true)

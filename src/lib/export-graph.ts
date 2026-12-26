@@ -5,6 +5,7 @@ import { unwrap } from '@/lib/app-error'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { commands, type PropertyRow } from '@/lib/bindings'
 import { TAG_TABLE_KEY } from '@/lib/block-utils'
+import { namesPage, readColumnFilters } from '@/lib/column-filter'
 import { MAX_BATCH_BLOCK_IDS, readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
@@ -396,6 +397,20 @@ async function exportSpacePagesIntoZip(
   return { exportedPages, skippedPageEntries, skippedAttachmentEntries }
 }
 
+/** A tag's table without the filters that name a page: its id is another in the vault that imports it. */
+function withoutPageFilters(table: string): string {
+  try {
+    const held: unknown = JSON.parse(table)
+    if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+    const filters = readColumnFilters(held.filters)
+    if (!filters.some(namesPage)) return table
+    return JSON.stringify({ ...held, filters: filters.filter((filter) => !namesPage(filter)) })
+  } catch {
+    // Text the table's page reads as no choice at all: nothing in it names a page.
+    return table
+  }
+}
+
 /**
  * Each tag of `spaceId` with a colour, offered keys, defaults or a table of its own order: a note names a
  * tag only by `#name`, so these would not come back from the notes.
@@ -419,7 +434,7 @@ async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
     if (typeof color === 'string' && color.length > 0) tag.color = color
     if (properties !== undefined && properties.length > 0) tag.properties = properties
     if (typeof defaults === 'string') tag.defaults = defaults
-    if (typeof table === 'string') tag.table = table
+    if (typeof table === 'string') tag.table = withoutPageFilters(table)
     return Object.keys(tag).length === 1 ? [] : [tag]
   })
 }

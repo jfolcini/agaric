@@ -612,7 +612,7 @@ async fn query_by_property_plan_narrows_the_value_index() {
     for (shape, step) in [
         (
             text("status", "eq", "open", 7),
-            "idx_block_props_key_text (key=? AND value_text=?)",
+            "idx_block_props_key_text (key=? AND value_text>? AND value_text<?)",
         ),
         (
             text_in("status", &["open", "done"], 12),

@@ -108,7 +108,9 @@ describe('TagPropertiesSection', () => {
     render(<TagPropertiesSection tagId={WORK} />)
     await user.click(await screen.findByRole('button', { name: t('property.addProperty') }))
     await user.click(await screen.findByText('Project'))
-    await waitFor(async () => expect(await stored()).toBe(table(['effort'])))
+    await waitFor(async () =>
+      expect(JSON.parse((await stored()) ?? '')).toMatchObject({ hidden: ['effort'] }),
+    )
     await waitFor(() => expect(tagKeys()).toEqual(['context', 'project']))
   })
 

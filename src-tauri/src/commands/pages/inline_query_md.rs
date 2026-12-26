@@ -55,7 +55,8 @@ use agaric_store::filters::{
 use agaric_store::query::SortKey;
 
 /// The structured payload of a `v2:` inline query block. Mirrors the TS
-/// `InlineQuerySpec` in `src/lib/inline-query-spec.ts` (`{ filter, table?, columns?, sort? }`)
+/// `InlineQuerySpec` in `src/lib/inline-query-spec.ts`
+/// (`{ filter, table?, columns?, sort?, filters? }`)
 /// so a Rust-encoded payload is byte-compatible with the frontend decoder and
 /// vice-versa. `filter` deserializes into the query engine's OWN
 /// [`FilterExpr`] type, so no schema is re-implemented here.
@@ -73,6 +74,18 @@ pub struct InlineQuerySpec {
     /// The table's sort; absent ⇒ the engine's own order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<Vec<SortKey>>,
+    /// What the table's headings filter by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filters: Option<Vec<ColumnFilter>>,
+}
+
+/// One filter of a table's heading, compiled by the frontend
+/// (`src/lib/column-filter.ts`); read here for the pages it names.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ColumnFilter {
+    pub column: String,
+    pub op: String,
+    pub values: Vec<String>,
 }
 
 /// Which resolution map a ref field routes through. The field POSITION in the
@@ -128,6 +141,24 @@ fn walk_refs<F: FnMut(RefKind, &mut String)>(expr: &mut FilterExpr, f: &mut F) {
             }
         }
         FilterExpr::Not { child } => walk_refs(child, f),
+    }
+}
+
+/// [`walk_refs`] over a whole spec: its filter, and the pages its table's
+/// headings filter by, each written `[[id]]`.
+fn walk_spec_refs<F: FnMut(RefKind, &mut String)>(spec: &mut InlineQuerySpec, f: &mut F) {
+    walk_refs(&mut spec.filter, f);
+    for value in spec
+        .filters
+        .iter_mut()
+        .flatten()
+        .flat_map(|c| &mut c.values)
+    {
+        if let Some(page) = value.strip_prefix("[[").and_then(|v| v.strip_suffix("]]")) {
+            let mut page = page.to_owned();
+            f(RefKind::Page, &mut page);
+            *value = format!("[[{page}]]");
+        }
     }
 }
 
@@ -410,7 +441,7 @@ pub(crate) fn collect_export_ref_ulids(content: &str, out: &mut HashSet<String>)
     }
     for caps in EXPORT_QUERY_RE.captures_iter(content) {
         if let Some(mut spec) = decode_v2(&caps[1]) {
-            walk_refs(&mut spec.filter, &mut |_kind, s| {
+            walk_spec_refs(&mut spec, &mut |_kind, s| {
                 if is_ulid(s) {
                     out.insert(s.clone());
                 }
@@ -465,7 +496,7 @@ pub(crate) fn rewrite_inline_queries_for_export(
             let Some(mut spec) = decode_v2(&caps[1]) else {
                 return whole;
             };
-            walk_refs(&mut spec.filter, &mut |kind, s| {
+            walk_spec_refs(&mut spec, &mut |kind, s| {
                 if !is_ulid(s) {
                     return;
                 }
@@ -512,7 +543,7 @@ fn collect_query_names(
         }
         for caps in IMPORT_QUERY_RE.captures_iter(&block.content) {
             if let Some(mut spec) = decode_v2n(&caps[1]) {
-                walk_refs(&mut spec.filter, &mut |kind, s| {
+                walk_spec_refs(&mut spec, &mut |kind, s| {
                     if kind == want && !is_ulid(s) && !s.is_empty() {
                         set.insert(s.clone());
                     }
@@ -544,7 +575,7 @@ pub(crate) fn rewrite_inline_queries_for_import(
             let Some(mut spec) = decode_v2n(&caps[1]) else {
                 return whole;
             };
-            walk_refs(&mut spec.filter, &mut |kind, s| {
+            walk_spec_refs(&mut spec, &mut |kind, s| {
                 if is_ulid(s) {
                     return;
                 }
@@ -582,6 +613,7 @@ mod tests {
             table: false,
             columns: None,
             sort: None,
+            filters: None,
         };
         format!("{{{{query {}}}}}", encode_v2(&spec).unwrap())
     }
@@ -769,6 +801,30 @@ mod tests {
         ]);
         let imported = export_then_import(&stored_v2_json(&spec));
         assert_eq!(payload_json(&imported)["sort"], spec["sort"]);
+    }
+
+    #[test]
+    fn a_page_a_heading_filters_by_is_exported_by_name_and_imported_as_the_new_page() {
+        let mut spec = payload_json(&stored_v2(tag_leaf(TAG_ULID)));
+        let filters = |page: &str| {
+            serde_json::json!([
+                {"column": "author", "op": "page", "values": [format!("[[{page}]]")]},
+                {"column": "rating", "op": "gte", "values": ["4"]},
+            ])
+        };
+        spec["filters"] = filters(PAGE_ULID);
+        let stored = stored_v2_json(&spec);
+
+        let mut asked = HashSet::new();
+        collect_export_ref_ulids(&stored, &mut asked);
+        assert!(asked.contains(PAGE_ULID), "its title is never looked up");
+
+        let titles = HashMap::from([(PAGE_ULID.to_string(), "Ada [L]".to_string())]);
+        let exported = rewrite_inline_queries_for_export(&stored, &HashMap::new(), &titles);
+        const NEW_PAGE: &str = "01NEWPAGE00000000000000PG1";
+        let pages = HashMap::from([("Ada [L]".to_string(), NEW_PAGE.to_string())]);
+        let imported = rewrite_inline_queries_for_import(&exported, &pages, &HashMap::new());
+        assert_eq!(payload_json(&imported)["filters"], filters(NEW_PAGE));
     }
 
     #[test]

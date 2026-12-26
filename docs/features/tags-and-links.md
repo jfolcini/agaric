@@ -78,8 +78,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A block moves up once it holds a value and down once it holds none, when the cell being edited has closed.
   A title opens the page or the block, a task has its checkbox before the title, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
   The newest come first until a heading sorts, which the tag keeps, as [a query's table](#inline-query-blocks) sorts.
-  Its headings also move and hide columns as there, and the columns button after the `+` brings a hidden one back; the tag keeps all of it, and still offers a hidden property to its blocks.
-  A page made with **New**, the table's last row, stands right above it until you sort or open the tag again.
+  Its headings also filter by a column, and move and hide columns, as there, and the columns button after the `+` brings a hidden one back; the tag keeps all of it, and still offers a hidden property to its blocks.
+  A page made with **New**, the table's last row, stands right above it until you sort, filter or open the tag again.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
   The Tags view indents a tag under its parent; a parent that is not itself a tag shows as a plain row.
@@ -256,8 +256,12 @@ A heading of a table sorts the whole result by its column, up, then down, then n
 Numbers go by size, dates by time, options in the order of the property, a page by its title, text without regard to case; a row without a value is last either way.
 A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
 A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
-The sort is saved in the block, as its columns are.
-An older text query that compares a priority or a state with anything but `=` has headings that do not sort.
+Its *Filter…* asks what fits the column: a text contains, is or starts with something; a number compares or lies between two; a date is on, before, after or between days, or in a named stretch such as *this week*; a select, a state or a priority is any or none of the options picked; a checkbox is checked or not; a page is or is not the one picked; and any column has a value or is empty.
+A text *is* another, or *is not*, whatever the case of the letters a to z, as *contains* reads them: `dune` finds *Dune*, but `école` does not find *École*; the options of a select are told apart by case.
+*None of*, *is not*, *≠* and *is not checked* also keep the rows with no value, and several values match when one of them does.
+Each filter stands as a chip above the table, where its × takes it away, and a row has to pass them all, over the whole result.
+The sort and the filters are saved in the block, as its columns are.
+An older text query that compares a priority or a state with anything but `=` has headings that do not sort or filter.
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.

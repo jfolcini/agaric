@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 
 use super::{BlockRow, Cursor, PageRequest, PageResponse, build_page_response};
 use crate::filters::datetime_operand::LocalDay;
+use crate::filters::primitive::text_is;
 use crate::op::is_reserved_property_key;
 use agaric_core::error::AppError;
 
@@ -313,6 +314,14 @@ fn query_by_property_sql<'a>(
     Ok((sql, binds))
 }
 
+/// The byte ranges every ASCII-case variant of a text lies in, one per case of
+/// its first letter: `idx_block_props_key_text` seeks them, where the `NOCASE`
+/// comparison that decides would read every row of the key.
+const CASE_VARIANTS: &str = "(bp.value_text BETWEEN upper(?) \
+     AND upper(substr(?, 1, 1)) || lower(substr(?, 2)) \
+     OR bp.value_text BETWEEN lower(substr(?, 1, 1)) || upper(substr(?, 2)) \
+     AND lower(?))";
+
 /// The value predicates of [`query_by_property_sql`]. Unless
 /// `range_may_drive`, a range is written on `+col` so its index cannot drive
 /// the plan: `idx_block_props_date` has no `key` column, and a broad range read
@@ -335,8 +344,20 @@ fn push_value_predicates<'a>(
     };
     let (text_range, date_range) = (range_operand(text_col), range_operand(date_col));
     if let Some(value) = filters.value_text {
-        sql.push_str(&value_predicate(text_col, &text_range, filters.sql_op));
-        binds.push(value);
+        // A reserved key's column holds a state, a priority or a day.
+        if text_col == "bp.value_text" && matches!(filters.sql_op, "=" | "!=") {
+            let is = text_is(text_col, "?", "b.space_id", "bp.key");
+            if filters.sql_op == "=" {
+                sql.push_str(&format!(" AND {CASE_VARIANTS} AND {is}"));
+                binds.extend([value; 8]);
+            } else {
+                sql.push_str(&format!(" AND ({text_col} IS NULL OR NOT {is})"));
+                binds.extend([value; 2]);
+            }
+        } else {
+            sql.push_str(&value_predicate(text_col, &text_range, filters.sql_op));
+            binds.push(value);
+        }
     }
     if let Some(day) = &filters.value_day {
         sql.push_str(&day_predicate(date_col, filters.sql_op, day, binds));

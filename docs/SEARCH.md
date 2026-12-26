@@ -235,6 +235,7 @@ Old history is removed after 90 days, so a block with none left counts by the da
 
 `prop:estimate=3` matches the number 3, `prop:review=2026-05-17` that date, a page `prop:author=[[Ursula K. Le Guin]]`, and anything else as text (`prop:status=draft`); an item of a list property counts too.
 Quotes make it text: `prop:edition="3"`.
+The case of the letters a to z does not matter in a text, but it does in the options of a select property.
 `prop:done=true` and `prop:done=false` match a checkbox, ticked and unticked, as well as those words as text.
 On a key declared Date & time, the value is a moment in the device's time zone (`prop:start=2026-11-14T09:30`), and a day alone is that whole day.
 `<`, `<=`, `>` and `>=` need a number or a date after them, and `~=` and `^=` text; capital letters do not count for those two.

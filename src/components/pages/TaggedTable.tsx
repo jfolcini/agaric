@@ -3,10 +3,10 @@
  * columns: the tagged pages, and the tagged blocks that hold a value in one of
  * them. Every cell edits its value in place, as in a query's table.
  *
- * Newest first until a heading sorts; the tag keeps that, and the columns'
- * order and which are hidden. A page made in the
- * last row stands right above it until the next sort, wherever the rows read
- * from the backend have it.
+ * Newest first until a heading sorts; the tag keeps that, what the headings
+ * filter by, and the columns' order and which are hidden. A page made in the
+ * last row stands right above it until the next sort or filter, wherever the
+ * rows read from the backend have it, or whether they do.
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -20,6 +20,7 @@ import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
 import { shownKeys, useTagTable, withColumns } from '@/components/pages/use-tag-table'
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
+import { ColumnFilterChips } from '@/components/query/ColumnFilterChips'
 import { QueryColumnPicker } from '@/components/query/QueryColumnPicker'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
 import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
@@ -30,6 +31,7 @@ import { isNotFound, unwrap } from '@/lib/app-error'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { buildCustomPropsMap } from '@/lib/query-result-columns'
@@ -94,14 +96,15 @@ export function TaggedTable({
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
   const [table, setTable] = useTagTable(tagId)
+  const { filters } = table
   // A property taken off the tag has no heading left to say it sorts.
   const sort = useMemo(
     () =>
       table.sort.filter(({ source }) => source.type !== 'Property' || keys.includes(source.key)),
     [table.sort, keys],
   )
-  const query = useTaggedRows(tagId, { kind: 'table', keys, sort })
-  // The ones made since the last sort, which stand last.
+  const query = useTaggedRows(tagId, { kind: 'table', keys, sort, filters })
+  // The ones made since the last sort or filter, which stand last.
   const [madeIds, setMadeIds] = useState<string[]>([])
   const { made, failed: madeFailed, refetch: readMade } = useMadePages(tagId, madeIds)
 
@@ -120,6 +123,10 @@ export function TaggedTable({
     () => shownKeys(keys, table).map((key) => namedColumn(key, t)),
     [keys, table, t],
   )
+  const setFilters = (next: ColumnFilter[]) => {
+    setMadeIds([])
+    setTable({ ...table, filters: next })
+  }
   const setColumns = (chosen: string[] | null) => setTable(withColumns(table, keys, chosen))
   const untitled = t('common.untitled')
   const { pageTitles } = query
@@ -146,8 +153,9 @@ export function TaggedTable({
   if (error && query.data === undefined) return error
   return (
     // Hung by a cell's `px-3`, so the titles start under the page's own.
-    <div className="-mx-3" data-testid="tagged-table">
+    <div className="-mx-3" data-testid="tagged-table" data-filtered-table>
       {error && <div className="mx-3 mb-2">{error}</div>}
+      <ColumnFilterChips filters={filters} onChange={setFilters} className="mx-3 mb-2" />
       <QueryResultTable
         roomy
         results={shown}
@@ -159,6 +167,7 @@ export function TaggedTable({
           setTable({ ...table, sort: next })
         }}
         onColumns={setColumns}
+        onFilter={(added) => setFilters(addColumnFilter(filters, added))}
         onOpen={(row) => {
           if (row.block_type === 'page') onNavigateToPage?.(row.id, row.content || untitled)
           else handleBlockClick(row)

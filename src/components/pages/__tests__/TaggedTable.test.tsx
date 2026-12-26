@@ -247,6 +247,62 @@ describe('a tag with fields', () => {
     await waitFor(() => expect(askedSort()).toEqual([by('effort')]))
   })
 
+  it('asks again for "today" when the day turns', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      now: new Date(2026, 11, 24, 23, 59),
+      shouldAdvanceTime: true,
+    })
+    try {
+      const filters = [{ column: 'due_date', op: 'within', values: ['today'] }]
+      await dispatch('set_property', {
+        blockId: book,
+        key: 'tag_table',
+        value: { value_text: JSON.stringify({ filters }) },
+      })
+      show()
+      const asks = (day: string) =>
+        mockedInvoke.mock.calls.some(
+          ([cmd, args]) => cmd === 'run_advanced_query' && JSON.stringify(args).includes(day),
+        )
+      await waitFor(() => expect(asks('2026-12-24')).toBe(true))
+      expect(asks('2026-12-25')).toBe(false)
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000))
+      await waitFor(() => expect(asks('2026-12-25')).toBe(true))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps what a heading filters by on the tag, with its chip in sight', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    await createBook('Zed', '2h')
+    const { unmount } = show()
+    // A page made here stands last whatever the table asks, until it asks anew.
+    await user.type(await findField(), 'Amber{Enter}')
+    await waitFor(() => expect(titles()).toEqual(['Dune', 'Zed', 'Amber']))
+
+    await user.click(screen.getByRole('button', { name: 'Options for Effort' }))
+    await user.click(screen.getByRole('button', { name: 'Filter…' }))
+    await user.click(await screen.findByRole('checkbox', { name: '2h' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(titles()).toEqual(['Zed']))
+    const filters = [{ column: 'effort', op: 'any', values: ['2h'] }]
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ filters }))
+    unmount()
+    queryClient.clear()
+
+    const { container } = show()
+    const remove = await screen.findByRole('button', { name: 'Remove filter Effort is any of 2h' })
+    await waitFor(() => expect(titles()).toEqual(['Zed']))
+    expect(await axe(container)).toHaveNoViolations()
+    await user.click(remove)
+    await waitFor(() => expect(titles()).toHaveLength(3))
+    // Nothing is left to keep, so the property goes too.
+    expect(await storedTable()).toBeNull()
+  })
+
   it('keeps its sort on the tag, and asks for it when it is opened again', async () => {
     const user = userEvent.setup()
     await createBook('Dune', '1h')

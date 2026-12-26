@@ -17,8 +17,8 @@
  * changes its results. The older text is frozen:
  * read, never extended.
  *
- * `table:`, `columns:` and `sort:` are the view words both texts carry
- * (`readQueryColumns`, `readQuerySort`); the reader blanks them, so the search box never
+ * `table:`, `columns:`, `sort:` and `filters:` are the view words both texts carry
+ * (`readQueryColumns`, `readQuerySort`, `readQueryFilters`); the reader blanks them, so the search box never
  * registers them.
  */
 
@@ -56,7 +56,7 @@ const LEGACY_ONLY_KEYS: ReadonlySet<string> = new Set([
   'date',
 ])
 
-const VIEW_WORD = /^(?:table|columns|sort):/
+const VIEW_WORD = /^(?:table|columns|sort|filters):/
 
 /** The text as the editor shows it: the block's Markdown escapes decoded, as its parser decodes them. */
 export function unescapeQueryText(text: string): string {
