@@ -501,8 +501,8 @@ function schemaAsOf(upToNumber) {
  * the DROP deletes or rewrites, so a rebuild snapshots and restores them:
  * `block_properties` and `block_tags` replay from the op log only when boot
  * finds `blocks` missing, `page_aliases` and `attachments` reproject from the
- * engine only in disaster recovery, and `block_drafts`, `page_opens` and
- * `sync_deferred_purges` are device-local.
+ * engine only in disaster recovery, and `block_drafts` and `page_opens` are
+ * device-local.
  */
 const REBUILT_CACHES = new Map([
   ['agenda_cache', 'RebuildAgendaCache'],
@@ -838,7 +838,6 @@ function runSelfTest() {
     CREATE TEMP TABLE keep_drafts AS SELECT * FROM block_drafts;
     CREATE TEMP TABLE keep_attachments AS SELECT * FROM attachments;
     CREATE TEMP TABLE keep_opens AS SELECT * FROM page_opens;
-    CREATE TEMP TABLE keep_purges AS SELECT * FROM sync_deferred_purges;
     CREATE TEMP TABLE keep_properties AS SELECT * FROM block_properties;
     CREATE TEMP TABLE keep_tags AS SELECT * FROM block_tags;
     CREATE TEMP TABLE keep_spaces AS SELECT id FROM spaces;
@@ -856,7 +855,6 @@ function runSelfTest() {
     INSERT INTO block_drafts SELECT * FROM keep_drafts;
     INSERT INTO attachments SELECT * FROM keep_attachments;
     INSERT INTO page_opens SELECT * FROM keep_opens;
-    INSERT INTO sync_deferred_purges SELECT * FROM keep_purges;
     INSERT INTO block_properties SELECT * FROM keep_properties;
     INSERT INTO block_tags SELECT * FROM keep_tags;
   `

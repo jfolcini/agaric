@@ -14,7 +14,7 @@
 ## What only several documents needed
 
 - Deleted: the waiting for a page on its way between two documents (`awaiting_move.rs`), the search for writes a move had not seen (`unseen.rs`), the merging of two nodes of one block, the marks a move left on a node for them (`moved_at`, `left_at`, `move_saw`, `left_saw`, `merged`), the eviction of a document from the registry and what guarded a save against it.
-- The deferred purge is gone with its sweep. `sync_deferred_purges` stays, unused, until its drop is agreed on.
+- The deferred purge is gone with its sweep, and migration 0145 drops its table `sync_deferred_purges`.
 - A purge of the row a block's reference points at can still arrive before another device keeps that row, so the projection still writes again what an import dropped for want of its target.
 - The 263 named cases of the branches `moved-pages-*` ran against one document: what they say a user sees holds, but for the cases about the old copies themselves and those that let the last move decide which value wins, where the value written last now does. Eight of them are kept here.
 - A device that deleted a space for good kept the rows of its property definitions, and the repair at start wrote them into the document again. The rows now go with the space, at the purge, at an import and at a start.
