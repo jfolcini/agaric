@@ -56,12 +56,6 @@ export interface PropertyRowEditorProps {
    */
   onRefSaved?: () => void
   /**
-   * When provided, the ref-picker empty state offers a "Create new
-   * page" affordance. The parent wires this to its create-page flow (the
-   * editor needs the active space ID, which it does not have access to).
-   */
-  onCreateNewPage?: ((title: string) => void | Promise<void>) | undefined
-  /**
    * See `UsePropertyRowEditorArgs.forceSaveOnBlur`. Set by callers
    * rendering a not-yet-persisted draft row (e.g. `PagePropertyTable`'s
    * text/select add-from-definition draft) so blurring an untouched draft
@@ -79,7 +73,6 @@ export function PropertyRowEditor({
   onDelete,
   onDefUpdated,
   onRefSaved,
-  onCreateNewPage,
   forceSaveOnBlur,
 }: PropertyRowEditorProps) {
   const { t } = useTranslation()
@@ -90,7 +83,6 @@ export function PropertyRowEditor({
     onSave,
     onDefUpdated,
     onRefSaved,
-    onCreateNewPage,
     forceSaveOnBlur,
   })
   const valueLabel = t('pageProperty.valueLabel', { key: prop.key })
@@ -109,18 +101,10 @@ export function PropertyRowEditor({
             def={listDef}
             refPicker={bag.refPicker}
             ariaLabel={valueLabel}
-            hasCreateNewPage={onCreateNewPage != null}
             onWritten={onRefSaved}
           />
         ) : (
-          <EditorSlot
-            bag={bag}
-            prop={prop}
-            onSave={onSave}
-            valueLabel={valueLabel}
-            hasCreateNewPage={onCreateNewPage != null}
-            unfit={unfit}
-          />
+          <EditorSlot bag={bag} prop={prop} onSave={onSave} valueLabel={valueLabel} unfit={unfit} />
         )}
       </div>
       {unfit && <UnfitValueMark propKey={prop.key} value={refTitle ?? bag.currentValue} />}
@@ -168,7 +152,6 @@ export interface EditorSlotProps {
   prop: PropertyRow
   onSave: (rawValue: string) => void
   valueLabel: string
-  hasCreateNewPage: boolean
   unfit: boolean
   /** See `SelectEditorProps.onClose`. */
   onSelectClose?: (() => void) | undefined
@@ -179,20 +162,12 @@ export function EditorSlot({
   prop,
   onSave,
   valueLabel,
-  hasCreateNewPage,
   unfit,
   onSelectClose,
 }: EditorSlotProps) {
   switch (bag.valueType) {
     case 'ref': {
-      return (
-        <RefEditor
-          prop={prop}
-          state={bag.refPicker}
-          ariaLabel={valueLabel}
-          hasCreateNewPage={hasCreateNewPage}
-        />
-      )
+      return <RefEditor prop={prop} state={bag.refPicker} ariaLabel={valueLabel} />
     }
     case 'boolean': {
       return <BooleanEditor prop={prop} onSave={onSave} />

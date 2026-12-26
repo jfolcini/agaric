@@ -324,16 +324,21 @@ describe('ListEditor', () => {
         makePageHeading({ id: 'PAGE_A', content: 'Alpha page' }),
         makePageHeading({ id: 'PAGE_B', content: 'Beta page' }),
       ],
+      list_reference_classes: () => [],
       set_property: () => written,
     })
     const { onWritten } = renderList(listDef('ref'), ['PAGE_A'])
 
     expect(screen.getByText('Alpha page')).toBeInTheDocument()
     await user.click(addInput())
-    const beta = await screen.findByRole('button', { name: 'Beta page' })
+    await screen.findByRole('button', { name: 'Beta page' })
     // The picker offers only the pages the list does not hold yet.
     expect(screen.queryByRole('button', { name: 'Alpha page' })).not.toBeInTheDocument()
-    await user.click(beta)
+    // Nor is the held one new.
+    await user.type(screen.getByRole('textbox', { name: 'Search pages...' }), 'alpha page')
+    expect(screen.queryByTestId('ref-picker-create-page')).not.toBeInTheDocument()
+    await user.clear(screen.getByRole('textbox', { name: 'Search pages...' }))
+    await user.click(await screen.findByRole('button', { name: 'Beta page' }))
 
     await waitFor(() => expect(writtenList()).toEqual(['PAGE_A', 'PAGE_B']))
     expect(onWritten).toHaveBeenCalledTimes(1)

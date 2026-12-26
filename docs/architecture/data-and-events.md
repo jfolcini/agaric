@@ -225,7 +225,7 @@ The writes are read from the space's doc, so a value SQL cannot show (a ref whos
 `preview_property_merge` counts what the merge moves and drops, the Trash's blocks included; the merge recounts in its transaction and refuses a stale acknowledgement with `UnacknowledgedPropertyLoss`.
 Neither op needs projection code of its own on a receiver: the definitions pass moves the definitions, and Pass A rewrites each changed block's properties.
 A saved query naming the old key is not rewritten.
-Either command then appends a `set_property` for the `tag_properties` and `tag_defaults` of each of the space's tags, the Trash's included, that lists the old key (#7857, `move_tag_key`), so its op refs undo the key and the tags together; reverting the key's own op from History leaves the tags.
+Either command then appends a `set_property` for the `tag_properties`, `tag_defaults` and `tag_referenced_by` of each of the space's tags, the Trash's included, that lists the old key (#7857, `move_tag_key`), so its op refs undo the key and the tags together; reverting the key's own op from History leaves the tags.
 A tag that lists both keys keeps what it has under the new one.
 
 **Renaming a select option (#5841).**
@@ -305,6 +305,10 @@ A tag in the text a split or a merge moves is not gained (`note_text_moved`).
 Import, sync, undo, a restore from the Trash, duplicate, repair and boot's draft recovery write none.
 The command's answer does not name the values, so the change feed's event lists the blocks in `defaults_given` and the frontend reads their properties again.
 
+**The tag a reference takes its pages from (#7857).**
+A tag block's `tag_referenced_by` lists the page-reference keys that take its pages.
+`list_reference_classes(space_id, key)` answers the live tags that list `key`, by name, each with the live pages that carry it or a tag nested under it; the picker (`RefPageList`) offers those first and tags a page it creates with the first tag, and nothing refuses another page.
+
 **A tag's page (#6755).**
 Tag `x` of a space is paired with the page titled `Tag/x` of that space, by the title alone under `name_key` (`tag_norm::tag_page_title`, `tag_of_page_title`): no property, no column.
 `create_tag_page(tag_id)` answers the page under that title, creating it (a `CreateBlock` and its `space` stamp) when there is none; the frontend finds the pairing with `resolve_page_title` and `list_all_tags_in_space`.
@@ -315,7 +319,7 @@ Every revert (`revert_ops_in_tx`: the History view, a page's positional undo, `u
 A restore, a move between spaces, an incoming op and the name-tie repair (`edit_block_off_tag_path_in_tx`) run none of the rename rules, so two devices that each started a tag's page end with `Tag/x` and `Tag/x (2)`.
 
 **Lists in files and under undeclared keys (#6741).**
-An undeclared key takes a list of text or number items, as it takes any value shape, but a key the app keeps for itself (`is_internal_property_key`) does not (`validate_list_value`), except `tag_properties` (#6755), which takes only a list of property keys that are neither built in nor internal.
+An undeclared key takes a list of text or number items, as it takes any value shape, but a key the app keeps for itself (`is_internal_property_key`) does not (`validate_list_value`), except `tag_properties` (#6755) and `tag_referenced_by` (#7857), which take only a list of property keys that are neither built in nor internal.
 Front matter writes a list, and a text under a key that holds one, as a YAML flow sequence (`render_frontmatter`, `yaml_flow_sequence`), in an export, the mirror's file and the buffer alike.
 A front matter YAML list reads as a list (`frontmatter_values` gives its items' `write_property_list` text, so an item holding a comma stays one): `PropertyLines::note_list` marks that `(key, text)` pair, and `PropertyLines::read` writes it as a list of text under an undeclared key, as a list under a key that holds one, and joined by `", "` under a key of one value or a key the app keeps.
 A block's `key::` line carries nothing that says it is a list, so under an undeclared key it stays text; Duplicate and the journal and meeting template copies, which re-read the blocks' own rendering, mark each list the copied blocks hold the same way (`held_lists`), so a copy keeps it.

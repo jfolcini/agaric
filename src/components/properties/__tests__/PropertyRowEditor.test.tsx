@@ -36,7 +36,9 @@ import { useSpaceStore } from '@/stores/space'
 const mockedInvoke = vi.mocked(invoke)
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  mockedInvoke.mockImplementation(mockInvokeCommands(handlers))
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands({ list_reference_classes: () => [], ...handlers }),
+  )
 }
 
 vi.mock('lucide-react', () => ({
@@ -1136,7 +1138,7 @@ describe('PropertyRowEditor ref picker', () => {
     await user.type(searchInput, 'zzz_nonexistent')
 
     await waitFor(() => {
-      expect(screen.getByText(t('block.noPagesFound'))).toBeInTheDocument()
+      expect(screen.getByText(t('properties.refPickerEmptyTitle'))).toBeInTheDocument()
     })
   })
 
@@ -1213,58 +1215,8 @@ describe('PropertyRowEditor ref picker', () => {
       })
     })
 
-    it('does not show "Create new page" without onCreateNewPage callback', async () => {
-      const user = userEvent.setup()
-      stubInvoke({ list_all_pages_in_space: () => [heading('P1', 'Only Page')] })
-
-      render(
-        <PropertyRowEditor
-          blockId="BLOCK_1"
-          prop={makeProp('linked_page', { value_ref: null })}
-          def={makeDef('linked_page', 'ref')}
-          onSave={vi.fn()}
-        />,
-      )
-
-      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
-      const searchInput = await screen.findByLabelText(t('block.searchPages'))
-      await user.type(searchInput, 'something')
-
-      await waitFor(() => {
-        expect(screen.getByText(t('properties.refPickerEmptyTitle'))).toBeInTheDocument()
-      })
-      expect(screen.queryByTestId('ref-picker-create-page')).not.toBeInTheDocument()
-    })
-
-    it('shows "Create new page" CTA when search has content and onCreateNewPage is wired', async () => {
-      const user = userEvent.setup()
-      const onCreateNewPage = vi.fn()
-      stubInvoke({ list_all_pages_in_space: () => [heading('P1', 'Existing')] })
-
-      render(
-        <PropertyRowEditor
-          blockId="BLOCK_1"
-          prop={makeProp('linked_page', { value_ref: null })}
-          def={makeDef('linked_page', 'ref')}
-          onSave={vi.fn()}
-          onCreateNewPage={onCreateNewPage}
-        />,
-      )
-
-      await user.click(screen.getByLabelText(t('pageProperty.valueLabel', { key: 'linked_page' })))
-      const searchInput = await screen.findByLabelText(t('block.searchPages'))
-      await user.type(searchInput, 'New Idea')
-
-      const cta = await screen.findByTestId('ref-picker-create-page')
-      expect(cta).toHaveTextContent(t('properties.createNewPageAction', { name: 'New Idea' }))
-
-      await user.click(cta)
-      expect(onCreateNewPage).toHaveBeenCalledWith('New Idea')
-    })
-
     it('does not show "Create new page" CTA when search is empty', async () => {
       const user = userEvent.setup()
-      const onCreateNewPage = vi.fn()
       stubInvoke({ list_all_pages_in_space: () => [] })
 
       render(
@@ -1273,7 +1225,6 @@ describe('PropertyRowEditor ref picker', () => {
           prop={makeProp('linked_page', { value_ref: null })}
           def={makeDef('linked_page', 'ref')}
           onSave={vi.fn()}
-          onCreateNewPage={onCreateNewPage}
         />,
       )
 
