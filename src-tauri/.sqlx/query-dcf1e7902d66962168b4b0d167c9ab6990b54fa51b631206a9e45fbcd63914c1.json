@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT value_type AS \"value_type: Option<String>\", options\n                   FROM property_definitions WHERE space_id = ? AND key = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "value_type: Option<String>",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_definitions",
+            "name": "value_type"
+          }
+        }
+      },
+      {
+        "name": "options",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_definitions",
+            "name": "options"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "dcf1e7902d66962168b4b0d167c9ab6990b54fa51b631206a9e45fbcd63914c1"
+}

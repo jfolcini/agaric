@@ -26,7 +26,6 @@ unsound = "all"
 unmaintained = "all"
 ignore = [
     # Tauri transitive unmaintained crates
-    { id = "RUSTSEC-2024-0436", reason = "Tauri transitive dep: paste (via serde_with, specta)" },
     # zbus 5.x folded zvariant, zvariant_derive and zbus_names into itself; the
     # standalone crates are marked unmaintained. zbus 5.14 reaches us through
     # notify-rust, tauri-plugin-opener and tauri-plugin-single-instance, which

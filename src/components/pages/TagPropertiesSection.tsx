@@ -2,7 +2,8 @@
  * TagPropertiesSection — "Fields and bulk edit", the last of a tag's own
  * sections, closed until it is opened: "Properties for tagged blocks", the
  * keys the tag lists under `tag_properties`, which the blocks tagged with it
- * are offered as empty rows, and "Set on tagged blocks".
+ * are offered as empty rows, each with the default a block gets with the tag,
+ * and "Set on tagged blocks".
  *
  * The keys are picked from the space's own definitions (built-ins and the
  * app's keys are not offered) or created there. Each add or remove is one ordinary
@@ -17,7 +18,8 @@ import { useTranslation } from 'react-i18next'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { SetOnTaggedBlocks } from '@/components/pages/SetOnTaggedBlocks'
-import { useTagKeys, useTagKeysWrite } from '@/components/pages/use-tag-fields'
+import { TagFieldDefault } from '@/components/pages/TagFieldDefault'
+import { useTagDefaults, useTagKeys, useTagKeysWrite } from '@/components/pages/use-tag-fields'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
@@ -48,6 +50,7 @@ export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): Reac
 function TagFields({ tagId }: TagPropertiesSectionProps): React.ReactElement {
   const { t } = useTranslation()
   const { data: keys = [] } = useTagKeys(tagId)
+  const { data: defaults = {} } = useTagDefaults(tagId)
   const { data: definitions = [], error: defsError } = useSpacePropertyDefList()
   useEffect(() => {
     if (defsError) reportIpcError('TagPropertiesSection', 'tagProperties.loadFailed', defsError, t)
@@ -60,23 +63,37 @@ function TagFields({ tagId }: TagPropertiesSectionProps): React.ReactElement {
         {t('tagProperties.title')}
       </SectionHeading>
       <p className="text-xs text-muted-foreground">{t('tagProperties.description')}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        {keys.map((key) => (
-          <FilterPill
-            key={key}
-            tone="property"
-            label={formatPropertyName(key)}
-            removeAriaLabel={t('tagProperties.removeKey', { key })}
-            onRemove={() =>
-              void write(
-                keys.filter((k) => k !== key),
-                t('tagProperties.keyRemoved', { key }),
-              )
-            }
-          />
-        ))}
-        <AddTagField tagId={tagId} />
-      </div>
+      {keys.length > 0 && (
+        <ul
+          className="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-2"
+          aria-label={t('tagProperties.title')}
+        >
+          {keys.map((key) => (
+            <li key={key} className="col-span-2 grid grid-cols-subgrid items-center">
+              <div className="flex min-w-0">
+                <FilterPill
+                  tone="property"
+                  label={formatPropertyName(key)}
+                  removeAriaLabel={t('tagProperties.removeKey', { key })}
+                  onRemove={() =>
+                    void write(
+                      keys.filter((k) => k !== key),
+                      t('tagProperties.keyRemoved', { key }),
+                    )
+                  }
+                />
+              </div>
+              <TagFieldDefault
+                tagId={tagId}
+                propKey={key}
+                def={definitions.find((d) => d.key === key)}
+                value={defaults[key] ?? null}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <AddTagField tagId={tagId} />
       {keys.length > 0 && <SetOnTaggedBlocks tagId={tagId} keys={keys} definitions={definitions} />}
     </div>
   )

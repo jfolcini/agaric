@@ -23,6 +23,7 @@ use agaric_sync::sync_events::{RecordingEventSink, SyncEvent, SyncEventSink};
 use agaric_sync::sync_protocol::loro_sync::{
     ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
 };
+use agaric_sync::sync_protocol::{collect_ops_for_peer, get_local_heads, insert_replicated_op};
 
 struct Device {
     id: &'static str,
@@ -228,6 +229,14 @@ async fn sync(from: &Device, to: &Device, space: &str) {
         .await
         .unwrap();
     to.mat.flush_inbound_rebuilds().await.unwrap();
+}
+
+/// Store `from`'s op log on `to` as audit rows, as a session does.
+async fn send_op_log(from: &Device, to: &Device) {
+    let heads = get_local_heads(&to.pool).await.unwrap();
+    for op in collect_ops_for_peer(&from.pool, &heads).await.unwrap() {
+        insert_replicated_op(&to.pool, &op).await.unwrap();
+    }
 }
 
 async fn sync_both(a: &Device, b: &Device, space: &str) {
@@ -547,6 +556,56 @@ async fn the_later_tags_creator_merges_it_into_the_keeper() {
     );
     assert_eq!(other.tags_of(&held[0]).await, vec![keeper.clone()]);
     pair.shutdown();
+}
+
+/// A device that has not heard of the merge puts the later tag on a block and
+/// names it in another: both get the keeper once they reach the device that
+/// merged. A tag its user has deleted since is left as it is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_later_tag_used_after_its_merge_gives_way_to_the_keeper() {
+    for deleted_by_hand in [false, true] {
+        let pair = pair().await;
+        let (tag_a, tag_b) = tag_tie(&pair, "ideas", "Ideas").await;
+        let (creator, other) = pair.creator_of_later(&tag_a, &tag_b);
+        let (keeper, later) = (tag_a.clone().min(tag_b.clone()), tag_a.max(tag_b));
+        assert_eq!(creator.pass().await.tags_merged, 1);
+        let page = other.page(&pair.space, "Notes").await;
+        let held = other.block(&page, "one").await;
+        other.add_tag(&held, &later).await;
+        let named = other.block(&page, &format!("see #[{later}]")).await;
+        if deleted_by_hand {
+            let tag = BlockId::from_trusted(&later);
+            crate::commands::delete_block_inner(&other.pool, other.id, &other.mat, tag)
+                .await
+                .unwrap();
+        }
+
+        sync(other, creator, &pair.space).await;
+        send_op_log(other, creator).await;
+        let report = creator.pass().await;
+        creator.mat.flush_background().await.unwrap();
+        let written = creator.op_count().await;
+        assert!(
+            !creator.pass().await.changed(),
+            "a second run finds nothing"
+        );
+        assert_eq!(creator.op_count().await, written);
+        sync(creator, other, &pair.space).await;
+
+        let tag = if deleted_by_hand { &later } else { &keeper };
+        assert_eq!(report.changed(), !deleted_by_hand, "so the views reload");
+        for dev in [creator, other] {
+            assert_eq!(dev.tags_of(&held).await, vec![tag.clone()], "{}", dev.id);
+            assert_eq!(dev.content(&named).await, format!("see #[{tag}]"));
+            assert!(
+                dev.deleted(&later).await,
+                "{}: the tag stays deleted",
+                dev.id
+            );
+            assert_eq!(dev.engine_drift().await, vec![], "{}", dev.id);
+        }
+        pair.shutdown();
+    }
 }
 
 /// A merge moves its holders a chunk per transaction: a chunk that fails

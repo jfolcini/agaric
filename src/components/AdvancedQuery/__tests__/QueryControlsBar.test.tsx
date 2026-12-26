@@ -143,6 +143,62 @@ describe('QueryControlsBar', () => {
   })
 })
 
+describe('QueryControlsBar — sort by a property (#7856)', () => {
+  function Harness({ onChange }: { onChange: (sort: SortKey[]) => void }): React.ReactElement {
+    const [sort, setSort] = useState<SortKey[]>([
+      { source: { type: 'Column', name: 'title' }, desc: true },
+    ])
+    const handle = (next: SortKey[]): void => {
+      onChange(next)
+      setSort(next)
+    }
+    return <QueryControlsBar {...baseProps} sort={sort} onSortChange={handle} />
+  }
+
+  it.each<[string, SortKey['source']]>([
+    ['Text', { type: 'Column', name: 'content' }],
+    ['State', { type: 'Column', name: 'taskState' }],
+    ['Scheduled', { type: 'Column', name: 'scheduledDate' }],
+    ['Relevance', { type: 'Relevance' }],
+  ])('sorts by %s', async (label, source) => {
+    const user = userEvent.setup()
+    const onSortChange = vi.fn()
+    render(
+      <QueryControlsBar
+        {...baseProps}
+        fulltext="hello"
+        sort={[{ source: { type: 'Column', name: 'title' }, desc: true }]}
+        onSortChange={onSortChange}
+      />,
+    )
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort field' }), label)
+    expect(onSortChange).toHaveBeenLastCalledWith([{ source, desc: true }])
+  })
+
+  it('offers the task fields as columns, and any property by its name', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { container } = render(<Harness onChange={onChange} />)
+    const source = screen.getByRole('combobox', { name: 'Sort field' })
+
+    await user.selectOptions(source, 'Due date')
+    expect(onChange).toHaveBeenLastCalledWith([
+      { source: { type: 'Column', name: 'dueDate' }, desc: true },
+    ])
+    expect(screen.queryByLabelText('Property to sort by')).not.toBeInTheDocument()
+
+    await user.selectOptions(source, 'Property')
+    await screen.findByRole('option', { name: 'estimate' })
+    await user.selectOptions(screen.getByLabelText('Property to sort by'), 'estimate')
+    // The direction stays what it was.
+    expect(onChange).toHaveBeenLastCalledWith([
+      { source: { type: 'Property', key: 'estimate' }, desc: true },
+    ])
+    expect(source).toHaveDisplayValue('Property')
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
 // `AggregateTarget::Property`: a fourth target option
 // alongside `Rows`/`priority`/`position`, revealing a property-key input.
 describe('QueryControlsBar — aggregate target Property (#4553 Phase 1)', () => {

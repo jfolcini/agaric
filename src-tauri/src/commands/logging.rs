@@ -76,7 +76,6 @@ pub(crate) fn log_frontend_inner(
 /// trust scope (caller of `log_frontend` may be a panic handler that
 /// fires before the rate-limiter takes effect).
 #[tauri::command]
-#[specta::specta]
 pub async fn log_frontend(
     level: String,
     module: String,

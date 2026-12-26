@@ -21,15 +21,15 @@
 
 use super::*;
 
-const FIELD_FILENAME: &str = "filename";
+pub(super) const FIELD_FILENAME: &str = "filename";
 const FIELD_MIME_TYPE: &str = "mime_type";
 const FIELD_FS_PATH: &str = "fs_path";
 const FIELD_SIZE_BYTES: &str = "size_bytes";
-const FIELD_CREATED_AT: &str = "created_at";
+pub(super) const FIELD_CREATED_AT: &str = "created_at";
 const FIELD_CONTENT_HASH: &str = "content_hash";
 
 /// The fields an `AddAttachment` writes into an entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AttachmentFields {
     pub filename: String,
     pub mime_type: String,
@@ -231,7 +231,10 @@ impl LoroEngine {
 /// An entry's fields. A field the entry lacks reads as empty or zero: only a
 /// delete of an entry the doc never held writes an entry without them, and
 /// that entry is a tombstone, whose fields no row is written from.
-fn read_entry(entry: &LoroMap, attachment_id: &str) -> Result<EngineAttachment, AppError> {
+pub(super) fn read_entry(
+    entry: &LoroMap,
+    attachment_id: &str,
+) -> Result<EngineAttachment, AppError> {
     let string = |key: &str| -> Result<Option<String>, AppError> {
         match read_value(entry, key)? {
             None => Ok(None),

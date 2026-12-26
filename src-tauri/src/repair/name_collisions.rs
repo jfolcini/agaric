@@ -31,7 +31,9 @@
 //!   large tag never holds the writer long; a failure keeps the chunks before
 //!   it, and the next run carries on from what is left. A tie whose later tag
 //!   a block of another space holds or names is left whole
-//!   (`used_outside_its_space`).
+//!   (`used_outside_its_space`). A tag merged away here that a live block
+//!   holds or names again, from a device that had not heard of the merge, is
+//!   moved to the keeper the same way (`merged_tags_in_use`).
 //!
 //! Every op is appended under [`Actor::Housekeeping`], so it syncs and lists
 //! in History but is outside positional undo. Each transaction re-reads the
@@ -160,8 +162,9 @@ async fn collisions_due(
         let names = SpacePageNames::read(&mut conn, &space.id).await?;
         let renames = !renames_due(&names, registry, &space_id).is_empty();
         let tags = space_tag_names(&mut conn, &space.id).await?;
+        let merged = merged_tags_in_use(&mut conn, &space.id, None).await?;
         let mut merges = Vec::new();
-        for tie in merges_due(&space.id, tags, registry) {
+        for tie in merges_due(&space.id, tags, &merged, registry) {
             if used_outside_its_space(&mut conn, &tie).await? {
                 tracing::debug!(
                     tag_id = %tie.later, keeper = %tie.keeper,
@@ -272,9 +275,11 @@ struct TagTie {
 }
 
 impl TagTie {
-    /// Whether both tags are still live in the space and still tie.
+    /// Whether both tags are still live in the space, or the later one merged
+    /// away and in use, and still tie.
     async fn stands(&self, conn: &mut sqlx::SqliteConnection) -> Result<bool, AppError> {
-        let tags = space_tag_names(conn, &self.space_id).await?;
+        let mut tags = space_tag_names(conn, &self.space_id).await?;
+        tags.extend(merged_tags_in_use(conn, &self.space_id, Some(&self.later)).await?);
         let key_of = |id: &str| tags.iter().find(|(tag, _)| tag == id).map(|(_, key)| key);
         Ok(matches!(
             (key_of(&self.keeper), key_of(&self.later)),
@@ -283,10 +288,50 @@ impl TagTie {
     }
 }
 
-/// The ties among `tags` (`(id, name_key)`) whose later tag this device made.
+/// The tags of `space_id` this pass deleted, and no user did, that a live block
+/// holds or names, as [`space_tag_names`] lists the live ones; `only` that one
+/// when given.
+async fn merged_tags_in_use(
+    conn: &mut sqlx::SqliteConnection,
+    space_id: &str,
+    only: Option<&str>,
+) -> Result<Vec<(String, String)>, AppError> {
+    // `naming` reads the vault's text once, not once per merged tag.
+    let tags = sqlx::query!(
+        r#"WITH naming AS MATERIALIZED (
+               SELECT content FROM blocks WHERE deleted_at IS NULL AND instr(content, '#[') > 0
+           )
+           SELECT t.id AS "id!: String", t.content AS "content!: String" FROM blocks t
+           WHERE t.block_type = 'tag' AND t.deleted_at IS NOT NULL AND t.content IS NOT NULL
+             AND t.space_id = ?1 AND (?2 IS NULL OR t.id = ?2)
+             AND EXISTS (SELECT 1 FROM op_log o
+                         WHERE o.block_id = t.id AND o.op_type = 'delete_block'
+                           AND o.origin = 'housekeeping')
+             AND NOT EXISTS (SELECT 1 FROM op_log o
+                             WHERE o.block_id = t.id AND o.op_type = 'delete_block'
+                               AND o.origin <> 'housekeeping')
+             AND (EXISTS (SELECT 1 FROM block_tags bt
+                          JOIN blocks b ON b.id = bt.block_id AND b.deleted_at IS NULL
+                          WHERE bt.tag_id = t.id)
+                  OR EXISTS (SELECT 1 FROM naming
+                             WHERE instr(naming.content, '#[' || t.id || ']') > 0))"#,
+        space_id,
+        only,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(tags
+        .into_iter()
+        .map(|tag| (tag.id, agaric_core::tag_norm::name_key(&tag.content)))
+        .collect())
+}
+
+/// The ties among `tags` (`(id, name_key)`), and of `merged` with the live tag
+/// that has its name, whose later tag this device made.
 fn merges_due(
     space_id: &str,
     tags: Vec<(String, String)>,
+    merged: &[(String, String)],
     registry: &LoroEngineRegistry,
 ) -> Vec<TagTie> {
     let space = SpaceId::from_trusted(space_id);
@@ -295,8 +340,10 @@ fn merges_due(
         by_key.entry(key).or_default().push(id);
     }
     let mut due = Vec::new();
-    for mut ids in by_key.into_values() {
+    for (key, mut ids) in by_key {
         ids.sort_unstable();
+        // After the live ones: the keeper is one of those.
+        ids.extend(merged.iter().filter(|m| m.1 == key).map(|m| m.0.clone()));
         let keeper = ids.remove(0);
         for later in ids {
             if registry.created_here(&space, &later) {
@@ -342,7 +389,7 @@ async fn used_outside_its_space(
 }
 
 /// Merge `tie.later` into `tie.keeper`: holders, then referrers, a chunk per
-/// transaction, then the delete. `false` when the tie went away first.
+/// transaction, then the delete. `false` when nothing was left to do.
 async fn merge_tag(
     pool: &SqlitePool,
     device_id: &str,
@@ -350,17 +397,20 @@ async fn merge_tag(
     tie: &TagTie,
     chunk: i64,
 ) -> Result<bool, AppError> {
+    let mut moved = false;
     let mut after = String::new();
     while let Some(last) = move_holders(pool, device_id, materializer, tie, &after, chunk).await? {
+        moved = true;
         after = last;
     }
     after.clear();
     while let Some(last) =
         rewrite_referrers(pool, device_id, materializer, tie, &after, chunk).await?
     {
+        moved = true;
         after = last;
     }
-    delete_later_tag(pool, device_id, materializer, tie).await
+    Ok(delete_later_tag(pool, device_id, materializer, tie).await? || moved)
 }
 
 /// Up to `chunk` live blocks holding `tag_id`, past `after`, in id order. A

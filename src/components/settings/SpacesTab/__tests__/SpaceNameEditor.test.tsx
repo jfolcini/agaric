@@ -55,10 +55,11 @@ describe('SpaceNameEditor', () => {
     input.blur()
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith(
-        'edit_block',
-        expect.objectContaining({ blockId: 'SPACE_1', toText: 'Home' }),
-      )
+      expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
+        blockId: 'SPACE_1',
+        toText: 'Home',
+        baseText: null,
+      })
     })
     await waitFor(() => {
       expect(onRefresh).toHaveBeenCalledTimes(1)

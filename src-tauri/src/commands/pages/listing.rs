@@ -291,7 +291,6 @@ pub async fn list_all_pages_in_space_inner(
 /// optionally restricted to pages carrying at least one of `tag_ids`.
 /// Delegates to [`list_all_pages_in_space_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_all_pages_in_space(
     pool: State<'_, ReadPool>,
     scope: SpaceScope,
@@ -332,7 +331,6 @@ pub async fn list_template_page_ids_in_space_inner(
 /// Tauri command: list template page IDs in the active space.
 /// Delegates to [`list_template_page_ids_in_space_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_template_page_ids_in_space(
     pool: State<'_, ReadPool>,
     scope: SpaceScope,
@@ -492,7 +490,6 @@ pub async fn load_page_subtree_inner(
 /// Tauri command: load every active descendant under `root_block_id`
 /// in the active space.  Delegates to [`load_page_subtree_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn load_page_subtree(
     pool: State<'_, ReadPool>,
     root_block_id: BlockId,

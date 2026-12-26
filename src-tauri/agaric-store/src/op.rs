@@ -913,10 +913,10 @@ pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
 /// the template markers, the image layout,
 /// `attachments`, the key a file writes a block's files under (#6277
 /// decision 9), `bookmark`, a page's place in the sidebar's bookmarks,
-/// `saved_view`, which makes a page a saved view, `icon`, a page's emoji, and
-/// [`TAG_PROPERTIES_KEY`]. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
+/// `saved_view`, which makes a page a saved view, `icon`, a page's emoji,
+/// [`TAG_PROPERTIES_KEY`] and [`TAG_DEFAULTS_KEY`]. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
 /// mirrored by `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
-pub const INTERNAL_PROPERTY_KEYS: [&str; 18] = [
+pub const INTERNAL_PROPERTY_KEYS: [&str; 19] = [
     "repeat",
     "created_at",
     "completed_at",
@@ -935,11 +935,21 @@ pub const INTERNAL_PROPERTY_KEYS: [&str; 18] = [
     "saved_view",
     "icon",
     "tag_properties",
+    "tag_defaults",
 ];
 
 /// The keys a tag's blocks are offered as empty rows: a list of user
 /// property keys on the tag block, the one internal key that holds a list.
 pub const TAG_PROPERTIES_KEY: &str = "tag_properties";
+
+/// The values a block that gets the tag is given under the tag's
+/// [`TAG_PROPERTIES_KEY`]: the text of a JSON object on the tag block, each
+/// value written as a property line writes it, or [`TAG_DEFAULT_TODAY`] for a
+/// date.
+pub const TAG_DEFAULTS_KEY: &str = "tag_defaults";
+
+/// The day a block gets its tag, as a date key's default.
+pub const TAG_DEFAULT_TODAY: &str = "today";
 
 /// A PDF highlight's or comment's place in its file, internal keys too.
 pub const PDF_PLACE_KEYS: [&str; 3] = ["pdf_attachment", "pdf_page", "pdf_boxes"];
@@ -2975,6 +2985,7 @@ mod tests {
             "icon",
             "pdf_page",
             "tag_properties",
+            "tag_defaults",
             "canvas",
             "canvas_rect",
             "canvas_edge_01J7214CANVASTARGET000000001",

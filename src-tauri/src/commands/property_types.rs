@@ -477,7 +477,6 @@ pub async fn change_property_type_inner(
 /// Tauri command: what changing a space's property to another type would
 /// convert and leave unfit. Delegates to [`preview_property_type_change_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn preview_property_type_change(
     read_pool: State<'_, ReadPool>,
     space_id: SpaceId,
@@ -503,7 +502,6 @@ pub async fn preview_property_type_change(
 /// Tauri command: one page of the values a type change would convert or
 /// leave unfit. Delegates to [`list_property_type_change_values_inner`].
 #[tauri::command]
-#[specta::specta]
 #[expect(
     clippy::too_many_arguments,
     reason = "the IPC's arguments are positional; its inner takes them as one target"
@@ -543,7 +541,6 @@ pub async fn list_property_type_change_values(
 /// Tauri command: change a space's property to another type. Delegates to
 /// [`change_property_type_inner`]; the response carries the op ref.
 #[tauri::command]
-#[specta::specta]
 #[expect(
     clippy::too_many_arguments,
     reason = "the IPC's arguments are positional; its inner takes them as one target"

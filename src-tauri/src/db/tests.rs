@@ -6509,3 +6509,36 @@ async fn block_drafts_0141_adds_base_text_and_keeps_older_drafts() {
         ]
     );
 }
+
+/// 0144 adds `sync_deferred_purges.writes`: a row an older build left waiting
+/// has none, and the column takes JSON alone.
+#[tokio::test]
+async fn sync_deferred_purges_0144_adds_writes_and_keeps_waiting_rows() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 143).await;
+    sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES ('BLK', 'content', 'one')")
+        .execute(&pool)
+        .await
+        .expect("seed a block");
+    sqlx::query("INSERT INTO sync_deferred_purges (block_id, edited) VALUES ('BLK', 1)")
+        .execute(&pool)
+        .await
+        .expect("seed a waiting row");
+
+    apply_migrations_through(&pool, 143, 144).await;
+
+    let rows: Vec<(String, bool, String)> =
+        sqlx::query_as("SELECT block_id, edited, writes FROM sync_deferred_purges")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(rows, [("BLK".to_owned(), true, "[]".to_owned())]);
+    let refused = sqlx::query("UPDATE sync_deferred_purges SET writes = 'not json'")
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    assert!(
+        refused.to_string().contains("CHECK constraint failed"),
+        "{refused}"
+    );
+}

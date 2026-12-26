@@ -21,7 +21,6 @@ use super::sanitize_internal_error;
 /// Tauri command: run a composable advanced query over the structural filter
 /// dimensions and return a cursor-paginated page of blocks.
 #[tauri::command]
-#[specta::specta]
 pub async fn run_advanced_query(
     pool: State<'_, ReadPool>,
     request: AdvancedQueryRequest,

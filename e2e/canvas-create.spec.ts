@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   axeViolations,
+  caretSettled,
   expect,
   ipc,
   openPage,
@@ -76,7 +77,7 @@ const editor = (page: Page): Locator => cards(page).locator('.ProseMirror')
 /** The editor is open, focused, and done taking the focus (see `canvas-edit.spec.ts`). */
 async function editing(page: Page): Promise<void> {
   await expect(editor(page)).toBeFocused()
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  await caretSettled(page)
 }
 
 /** The blocks the backend holds for the page, in sibling order. */
@@ -228,13 +229,16 @@ test.describe('Canvas cards: create (#7214) @canvas @pages @editor', () => {
     await openPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     await nudgeAlpha(page)
+    await settleBackend(page)
     await reopenPage(page, BOARD)
     await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([10, 0])
 
     await viewport(page).press('n')
     await editing(page)
+    await expect.poll(() => storedBlocks(page, pageId)).toHaveLength(3)
     await page.keyboard.press('Escape')
     await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => storedBlocks(page, pageId)).toHaveLength(2)
     await expect(viewport(page)).toBeFocused()
     await page.keyboard.press('Control+z')
 

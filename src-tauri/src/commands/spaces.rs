@@ -26,6 +26,7 @@ use sqlx::SqlitePool;
 use tauri::State;
 use tracing::instrument;
 
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::commands::{create_block_in_tx, set_property_in_tx};
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
@@ -90,7 +91,6 @@ pub async fn list_spaces_inner(pool: &SqlitePool) -> Result<Vec<SpaceRow>, AppEr
 
 /// Tauri command: list every space. Delegates to [`list_spaces_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_spaces(pool: State<'_, ReadPool>) -> Result<Vec<SpaceRow>, AppError> {
     list_spaces_inner(&pool.0)
         .await
@@ -268,7 +268,7 @@ pub async fn create_page_in_space_inner_with_id(
         client_id,
     ))
     .await?;
-    page.commit(tx, materializer).await
+    page.commit(tx, materializer, device_id).await
 }
 
 /// The refusal of a page title under `Tag/` that its tag did not write.
@@ -295,6 +295,7 @@ impl PageInSpace {
         self,
         tx: CommandTx,
         materializer: &Materializer,
+        device_id: &str,
     ) -> Result<BlockId, AppError> {
         match self {
             Self::Existing(page) => {
@@ -302,7 +303,7 @@ impl PageInSpace {
                 Ok(page)
             }
             Self::Created(page) => {
-                tx.commit_and_dispatch(materializer).await?;
+                commit_with_tag_defaults(tx, materializer, device_id).await?;
                 Ok(page)
             }
         }
@@ -677,7 +678,6 @@ pub async fn resolve_page_title_inner(
 
 /// Tauri command wrapper around [`resolve_page_title_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn resolve_page_title(
     pool: State<'_, ReadPool>,
     title: String,
@@ -709,7 +709,6 @@ pub(crate) async fn find_live_page_by_name(
 /// FTS indexing) are dispatched inside `_inner` via `CommandTx` — the
 /// wrapper only needs to thread `materializer` through.
 #[tauri::command]
-#[specta::specta]
 pub async fn create_page_in_space(
     ctx: State<'_, WriteCtx>,
     parent_id: Option<String>,
@@ -869,7 +868,6 @@ pub async fn create_space_inner(
 /// inside `_inner` via `CommandTx`; the wrapper only threads
 /// `materializer` through.
 #[tauri::command]
-#[specta::specta]
 pub async fn create_space(
     ctx: State<'_, WriteCtx>,
     name: String,

@@ -357,19 +357,6 @@ fn prepare_chain_b5(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
                     | OpPayload::AddAttachment(_)
                     | OpPayload::DeleteAttachment(_)
             )
-            // `SetProperty(space)` is RE-TARGETED onto `PAGE_ID` below,
-            // but `DeleteProperty` cannot be — `project_delete_property_to_sql`
-            // clears `WHERE id = ? OR page_id = ?`, so re-targeting it would
-            // null the whole page group's space and trip B5's own zero
-            // `sql_only_fallback` guard on the next op. Dropping it is what is
-            // left, and it costs nothing: production can never emit this pair.
-            // The `space` guard means the command layer only ever writes `space` on
-            // a page, so a `DeleteProperty(space)` on a CONTENT block is a
-            // shape only the generator can build — and one the new
-            // `blocks.space_id` artefact correctly reports, because
-            // `invalidations_for_op` returns no `SetBlockPageId` for
-            // `DeleteProperty` and nothing re-derives the cleared column.
-            && !matches!(p, OpPayload::DeleteProperty(dp) if dp.key == SPACE_PROPERTY_KEY)
         })
         .map(|p| match p {
             OpPayload::CreateBlock(mut c) if c.parent_id.is_none() => {

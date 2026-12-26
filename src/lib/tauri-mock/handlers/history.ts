@@ -165,7 +165,7 @@ function opPropertyKey(entry: MockOpLogEntry): string | null {
  * appends both). Mirrors the `NOT (...)` pair on `enumerate_undo_group_in_tx`
  * (history.rs): page creation pushes no undo entry, so a Ctrl+Z past the page's
  * content fell through to the positional walk and reversed the birth — a trashed
- * root left open, or a page in no space. "First" means no earlier
+ * root left open. "First" means no earlier
  * `set_property(space)` on the root in `(created_at, seq)` order, `is_undo` and
  * replicated rows included (a peer's assignment is the space this device
  * received the page in), exactly as the backend's `prior` probe counts them.

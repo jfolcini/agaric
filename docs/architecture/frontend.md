@@ -109,7 +109,7 @@ An open page's (`PageHeader`), and every view's on a touch phone, goes to a seco
 
 ## View transitions & scroll restoration
 
-Cross-view transitions use an opacity fade gated by `prefers-reduced-motion`. Scroll position per view is kept by `useScrollRestore` and re-applied after the new view mounts. The view key (`viewKey` in `App.tsx`) is `${currentView}` for most views and `page-editor:${pageId}` for the page editor.
+Cross-view transitions use an opacity fade gated by `prefers-reduced-motion`. Scroll position per view is kept by `useScrollRestore` and re-applied after the new view mounts. The view key (`viewKey` in `App.tsx`) is `${currentView}` for most views and `page-editor:${pageId}` for the page editor; the Agenda keeps a place of its own beside the journal's. A view opened on a block or a day starts at the top and scrolls to it.
 
 ## Drag and drop
 

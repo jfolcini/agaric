@@ -8,6 +8,7 @@ import {
   focusBlockById,
   openPage,
   reopenPage,
+  settleBackend,
   streamSyncProgress,
   touchLongPress,
   typeSlashCommand,
@@ -89,6 +90,7 @@ export async function expectPersisted(
   effect: Locator,
   text?: string,
 ): Promise<void> {
+  await settleBackend(page)
   await reopenPage(page, pageTitle)
   if (text === undefined) await expect(effect).toBeVisible()
   else await expect(effect).toHaveText(text)

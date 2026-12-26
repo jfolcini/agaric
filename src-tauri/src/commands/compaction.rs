@@ -101,7 +101,6 @@ pub async fn get_compaction_status_inner(pool: &SqlitePool) -> Result<Compaction
 
 /// Tauri command: return op log compaction statistics for the UI.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_compaction_status(
     pool: State<'_, ReadPool>,
 ) -> Result<CompactionStatus, AppError> {
@@ -179,7 +178,6 @@ pub async fn save_engines_then_compact(
 /// maintenance job in `lib.rs` covers the case where the user never triggers
 /// compaction.
 #[tauri::command]
-#[specta::specta]
 pub async fn compact_op_log_cmd(
     ctx: State<'_, WriteCtx>,
     retention_days: u64,

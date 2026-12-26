@@ -11,6 +11,7 @@ pub mod loro_sync_types;
 
 // `prepare_outgoing` + `apply_remote` helpers that build / consume
 // the wire types.
+mod carry_writes;
 mod deferred_keep;
 pub mod loro_sync;
 

@@ -114,7 +114,7 @@ beforeEach(() => {
   // renderHook rely on real timers). Prevents midnight-boundary flakes
   // where the test's `new Date()` crosses a day boundary mid-assertion.
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-04-15T12:00:00Z'))
+  vi.setSystemTime(new Date(2026, 3, 15, 12))
 })
 
 afterEach(() => {
@@ -1000,7 +1000,7 @@ describe('projected cache invalidation (#738 sub-3)', () => {
     })
     // Freeze Date so the 30s TTL window stays open across the rerenders.
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-04-15T12:00:00Z'))
+    vi.setSystemTime(new Date(2026, 3, 15, 12))
   })
 
   afterEach(() => {

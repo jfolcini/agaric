@@ -41,12 +41,22 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
 - **Properties for tagged blocks**: *Fields and bulk edit* on a tag's page names the properties its blocks should have, like Logseq's classes.
   The section is closed at first and then stays as you leave it, on every tag's page of this device.
-  Add a key from the space's definitions, or create one there, and it shows as a removable chip; each add and remove offers Undo.
+  Add a key from the space's definitions, or create one there, and it shows as a removable chip with its *Default* beside it; each change offers Undo.
   Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
-  The list travels in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
+  The list and its defaults travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
+- **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
+  It is written as an ordinary value, however the tag is given: typed as `#book`, picked, by a bulk edit, pasted, captured, read back from a mirrored file or by an agent.
+  One Undo takes back the tag and the value.
+  A date can be *Day tagged*, the day the block gets the tag; properties that hold pages or several values take no default.
+  A nested tag gives its own defaults first, then its parents'.
+  A value the block holds stays, blocks already tagged stay as they are (*Set on tagged blocks* is for those), and nothing is written by sync, import, duplicating, on template pages or on a block that only inherits the tag.
+  Nor by a restore from the Trash, by splitting or joining a block that has the tag, or for text recovered after a crash.
+  Restoring an older text from a block's History is an edit: a tag it brings back gives its defaults, and the message's Undo takes both back.
+  A default that no longer fits its property, such as a removed option, is left out.
+  When you tag one block on two devices while they are apart, the later write of the key stands, so a default can replace a value typed on the other device.
 - **Set on tagged blocks**: the same section sets one of the tag's keys on every block tagged with it.
   Pick the key (not a page reference or a key holding several values) and a value, optionally with *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.

@@ -891,6 +891,25 @@ describe('TemplatesView', () => {
       expect(createBtn).toBeDisabled()
     })
 
+    it('creates only once the list is in, which would otherwise drop the new template', async () => {
+      const user = userEvent.setup()
+      let answer: () => void = () => {}
+      const held = new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      mockedInvoke.mockImplementation(async () => {
+        await held
+        return emptyPage
+      })
+      render(<TemplatesView />)
+      await user.type(await screen.findByPlaceholderText('New template name...'), 'My Template')
+      const createBtn = screen.getByRole('button', { name: /create template/i })
+      expect(createBtn).toBeDisabled()
+
+      answer()
+      await waitFor(() => expect(createBtn).toBeEnabled())
+    })
+
     it('disables Create button when input is whitespace only', async () => {
       const user = userEvent.setup()
       stubTemplates()

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use super::common::*;
 use agaric_core::ulid::{ActiveBlockId, BlockId};
+use agaric_store::op::{PropertyList, PropertyListItem, PropertyValueFields};
 use agaric_sync::sync_events::BlocksChangedEvent;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
@@ -203,4 +204,59 @@ async fn a_delete_waits_for_its_debounced_rebuild_instead_of_forcing_it_6545() {
         deleted_at.elapsed() >= agaric_engine::materializer::INBOUND_REBUILD_DEBOUNCE,
         "the event waited out the delete's rebuild debounce"
     );
+}
+
+/// The answer of the command that tags a block does not say which defaults it
+/// wrote, so the feed names the blocks that got one, and no other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_event_names_the_blocks_a_tag_gave_defaults_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = test_materializer(&pool);
+    let space = space(&pool, &mat).await;
+    let notes = page(&pool, &mat, &space, "Notes").await;
+    let bare = child(&pool, &mat, &notes).await;
+    let held = child(&pool, &mat, &notes).await;
+    let tag = create_block_inner_with_space(
+        &pool,
+        DEV,
+        &mat,
+        "tag".into(),
+        "book".into(),
+        None,
+        None,
+        &SpaceScope::Active(SpaceId::from_trusted(&space)),
+        None,
+    )
+    .await
+    .unwrap()
+    .id;
+    let text = |text: &str| PropertyValueFields {
+        value_text: Some(text.into()),
+        ..Default::default()
+    };
+    let keys = PropertyValueFields {
+        value_list: Some(PropertyList(vec![PropertyListItem::Text("stage".into())])),
+        ..Default::default()
+    };
+    for (block, key, value) in [
+        (&tag, "tag_properties", keys),
+        (&tag, "tag_defaults", text(r#"{"stage":"draft"}"#)),
+        (&held, "stage", text("final")),
+    ] {
+        set_property_list_inner(&pool, DEV, &mat, block.as_str().into(), key.into(), value)
+            .await
+            .unwrap();
+    }
+    forget_fixture_writes(&mat).await;
+    let mut emitted = spawn_feed(&pool, &mat);
+
+    add_tags_by_ids_inner(&pool, DEV, &mat, vec![bare.clone(), held], tag)
+        .await
+        .unwrap();
+    // The feed may wake between the commit and the note of its defaults.
+    let mut event = next_event(&mut emitted).await.0;
+    if event.get("defaults_given").is_none() {
+        event = next_event(&mut emitted).await.0;
+    }
+    assert_eq!(event["defaults_given"], json!([bare.as_str()]));
 }

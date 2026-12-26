@@ -57,10 +57,7 @@ export function parseQuery(input: string): SearchQueryAST {
   // `OR` or a `NOT` before a filter (any case, as FTS5 reads them); every other
   // query parses as it always has.
   const grouped = tokenize(input, true)
-  if (
-    grouped.some(isOrWord) ||
-    (/\bnot\b/i.test(input) && negatesFilters(grouped, input, parseQuery))
-  ) {
+  if (grouped.some(isOrWord) || negatesFilters(grouped, input, parseQuery)) {
     return classifyOr(grouped, input, parseQuery)
   }
   return classify(tokenize(input), input)

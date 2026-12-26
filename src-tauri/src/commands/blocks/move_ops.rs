@@ -456,7 +456,6 @@ pub(crate) async fn move_block_in_tx(
 /// flattened, strict superset of the previous `MoveResponse` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
-#[specta::specta]
 pub async fn move_block(
     ctx: State<'_, WriteCtx>,
     block_id: String,
@@ -778,7 +777,6 @@ pub(crate) async fn move_blocks_batch_in_tx(
 /// #5140: the response carries the produced op refs (`WithOps`, one per
 /// moved root in input order) — see [`move_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn move_blocks_batch(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<String>,

@@ -27,8 +27,10 @@ import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { refuseInvoke } from '@/__tests__/helpers/invoke'
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandStructural } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
 import type { DocNode } from '@/editor/types'
@@ -37,6 +39,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { undoHolds } from '@/stores/undo-holds'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
@@ -210,6 +213,33 @@ describe('T3 — /code and /quote from a non-default block state', () => {
     }
 
     expect(committed).toEqual([{ type: 'codeBlock', style: 'bullet' }])
+    expect(styleOf()).toBe('none')
+  })
+
+  it('/code says so when the list style is not cleared', async () => {
+    await setListStyle(BLOCK_ID, 'bullet')
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const ctx = buildCtxWithEditor('item')
+    refuseInvoke(vi.mocked(invoke), ['delete_property'])
+
+    await result.current.exact['code']?.(ctx, { id: 'code', label: 'code' })
+
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('blockTree.clearListStyleFailed')
+    expect(styleOf()).toBe('bullet')
+  })
+
+  it.each(['code', 'quote'] as const)('an undo waits for /%s to clear the style', async (id) => {
+    await setListStyle(BLOCK_ID, 'bullet')
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const ctx = buildCtxWithEditor('item')
+
+    // The save answers a task later, as the backend does.
+    const unregister = registerActiveDraftFlush(BLOCK_ID, () => new Promise((r) => setTimeout(r)))
+    onTestFinished(unregister)
+
+    void result.current.exact[id]?.(ctx, { id, label: id })
+    await Promise.all(undoHolds(ctx.rootParentId))
+
     expect(styleOf()).toBe('none')
   })
 })

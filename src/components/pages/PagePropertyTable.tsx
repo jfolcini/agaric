@@ -34,6 +34,7 @@ import {
   opensDraftRow,
   APP_MANAGED_BUILTIN_KEYS,
   SYSTEM_MANAGED_PROPERTY_KEYS,
+  withUnfilledRows,
 } from '@/lib/property-save-utils'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
@@ -101,14 +102,11 @@ export function PagePropertyTable({
   if (adopted.pageId !== pageId || adopted.rows !== storedRows) {
     const samePage = adopted.pageId === pageId
     setAdopted({ pageId, rows: storedRows })
-    if (!samePage) setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
-    if (storedRows) {
-      setProperties((prev) => [
-        ...storedRows,
-        ...(samePage
-          ? prev.filter((p) => draftKeys.has(p.key) && !storedRows.some((s) => s.key === p.key))
-          : []),
-      ])
+    if (!samePage) {
+      setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
+      setProperties(storedRows ?? [])
+    } else if (storedRows) {
+      setProperties((shown) => withUnfilledRows(storedRows, shown))
     }
   }
 
@@ -257,7 +255,7 @@ export function PagePropertyTable({
           }),
         )
         const updated = unwrap(await commands.getProperties(pageId))
-        setProperties(updated)
+        setProperties((shown) => withUnfilledRows(updated, shown))
       } catch (err) {
         reportIpcErrorWithReason('PagePropertyTable', 'pageProperty.addFailed', err, t, {
           pageId,
@@ -338,7 +336,7 @@ export function PagePropertyTable({
                         void (async () => {
                           forgetDraft(prop.key)
                           const updated = unwrap(await commands.getProperties(pageId))
-                          setProperties(updated)
+                          setProperties((shown) => withUnfilledRows(updated, shown))
                         })()
                       }
                     />
@@ -356,7 +354,7 @@ export function PagePropertyTable({
                     void commands
                       .getProperties(pageId)
                       .then(unwrap)
-                      .then(setProperties)
+                      .then((updated) => setProperties((shown) => withUnfilledRows(updated, shown)))
                       .catch((err: unknown) => {
                         logger.warn(
                           'PagePropertyTable',

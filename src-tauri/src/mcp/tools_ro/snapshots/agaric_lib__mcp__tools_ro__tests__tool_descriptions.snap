@@ -456,7 +456,7 @@ expression: wire
         minimum: 1
         type: integer
       sort:
-        description: "[{source: {type: Column, name: created|lastEdited|position|priority|title}, desc?}]. Default: newest first."
+        description: "[{source: {type: Column, name: created|lastEdited|position|priority|title|content|taskState|dueDate|scheduledDate} or {type: Property, key}, desc?}]. A block without the value is last either way. Default: newest first."
         type: array
       space_id:
         description: ULID of the space to query.

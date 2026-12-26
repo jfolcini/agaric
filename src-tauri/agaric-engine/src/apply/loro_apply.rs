@@ -10,11 +10,12 @@ use super::*;
 /// Any other tombstoned block resolves with `in_trash` alone.
 pub async fn resolve_doc_space(
     conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
     block_id: &agaric_core::ulid::BlockId,
     in_trash: bool,
 ) -> Result<Option<agaric_store::space::SpaceId>, AppError> {
     if let Some(space) = resolve_op_space(&mut *conn, block_id, in_trash).await? {
-        return Ok(Some(space));
+        return Ok(Some(doc_with(registry, block_id, None, space)));
     }
     let id = block_id.as_str();
     let registered =
@@ -22,6 +23,27 @@ pub async fn resolve_doc_space(
             .fetch_optional(&mut *conn)
             .await?;
     Ok(registered.map(|s| agaric_store::space::SpaceId::from_trusted(&s)))
+}
+
+/// `space`'s doc, or the one that holds `block_id` when that one does not: a
+/// pull cut off after the doc of the space a page moved to files the page's
+/// blocks there, and one this device had put on it is still in the old doc.
+/// With `parent`, the doc is to hold both.
+pub fn doc_with(
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    block_id: &agaric_core::ulid::BlockId,
+    parent: Option<&agaric_core::ulid::BlockId>,
+    space: agaric_store::space::SpaceId,
+) -> agaric_store::space::SpaceId {
+    let mut holders = registry.spaces_containing(block_id.as_str());
+    if let Some(parent) = parent {
+        let with_parent = registry.spaces_containing(parent.as_str());
+        holders.retain(|holder| with_parent.contains(holder));
+    }
+    if holders.contains(&space) {
+        return space;
+    }
+    holders.into_iter().next().unwrap_or(space)
 }
 
 /// `block_id`'s text in the doc an edit of it is diffed against, or `None`
@@ -38,7 +60,8 @@ pub async fn engine_block_content(
     device_id: &str,
     block_id: &agaric_core::ulid::BlockId,
 ) -> Result<Option<String>, AppError> {
-    let Some(space_id) = resolve_doc_space(&mut *conn, block_id, false).await? else {
+    let Some(space_id) = resolve_doc_space(&mut *conn, &state.registry, block_id, false).await?
+    else {
         return Ok(None);
     };
     state.registry.with_engine(&space_id, device_id, |engine| {
@@ -163,6 +186,7 @@ pub async fn apply_create_block_via_loro(
         }
         return apply_create_block_sql_only(conn, p.clone()).await;
     };
+    let space_id = doc_with(&state.registry, &resolution_anchor, None, space_id);
 
     // A deferred re-rank reads the group at its flush: reading it per create
     // is what makes N creates into one group quadratic.
@@ -260,7 +284,9 @@ pub async fn apply_edit_block_via_loro(
     use crate::loro::engine::BlockSnapshot;
     use crate::loro::projection;
 
-    let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, replay).await? else {
+    let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
+    else {
         super::sql_only_fallback::record(
             "edit_block",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
@@ -294,49 +320,14 @@ pub async fn apply_edit_block_via_loro(
         }
     };
     let Some(snapshot) = snapshot else {
-        edit_reaches_sql_alone(&mut *conn, "edit_block", p.block_id.as_str(), replay).await?;
+        super::sql_only_fallback::record(
+            "edit_block",
+            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
+        );
         return apply_edit_block_sql_only(conn, p.clone()).await;
     };
 
     projection::project_edit_block_to_sql(conn, &snapshot).await?;
-    Ok(())
-}
-
-/// An edit of `block_id` found no engine node for it and reaches SQL alone.
-///
-/// A block whose purge waits for the sweep is one: the import that brought
-/// the purge took it out of its engine. A local edit marks it in its own
-/// transaction, so the sweep keeps the block instead of purging text the
-/// purging device never saw (`sync_deferred_purges.edited`). A replayed op is
-/// not marked: it first ran before the purge arrived.
-async fn edit_reaches_sql_alone(
-    conn: &mut sqlx::SqliteConnection,
-    op: &'static str,
-    block_id: &str,
-    replay: bool,
-) -> Result<(), AppError> {
-    super::sql_only_fallback::record(
-        op,
-        super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-    );
-    if !replay {
-        mark_written_awaiting_purge(conn, block_id).await?;
-    }
-    Ok(())
-}
-
-/// Record that `block_id`, if it awaits a purge another device made, was
-/// written here since (`sync_deferred_purges.edited`): the sweep keeps it.
-async fn mark_written_awaiting_purge(
-    conn: &mut sqlx::SqliteConnection,
-    block_id: &str,
-) -> Result<(), AppError> {
-    sqlx::query!(
-        "UPDATE sync_deferred_purges SET edited = 1 WHERE block_id = ?",
-        block_id,
-    )
-    .execute(conn)
-    .await?;
     Ok(())
 }
 
@@ -378,26 +369,6 @@ pub async fn apply_set_property_via_loro(
     // `resolve_block_space` would return `None` and the op would take a
     // (legitimate but now avoidable) SpaceUnresolved fallback.
     if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
-        // Capture the block's CURRENTLY-resolved registered space BEFORE
-        // the projection overwrites `blocks.space_id` to the target space.
-        // `resolve_block_space` reads `COALESCE(blocks.space_id, page.space_id)`,
-        // so pre-projection it yields the OLD space (or `None` for a first-time
-        // assignment during the no-space window / an unregistered target)
-        // and post-projection the NEW space. We need the OLD one to know whether
-        // this is a genuine cross-space reassignment (below).
-        // Not on boot replay, where SQL already holds the ops after
-        // this one and so names a later space, or none for a page deleted
-        // later. The old docs are then the engines still holding the block.
-        let old_spaces = if replay {
-            state.registry.spaces_containing(p.block_id.as_str())
-        } else {
-            // The page may be in the Trash: an undo moves it back from there.
-            resolve_op_space(&mut *conn, &p.block_id, true)
-                .await?
-                .into_iter()
-                .collect()
-        };
-
         projection::project_set_property_to_sql(conn, p).await?;
         if let Some(new_space) = resolve_op_space(&mut *conn, &p.block_id, true).await? {
             // A GENUINE reassignment — the block was already a member of a
@@ -415,31 +386,24 @@ pub async fn apply_set_property_via_loro(
             // op converges to "these blocks live only in the new space" — the
             // same convergence contract as a normal PurgeBlock.
             //
-            // Gate: only when the block resolved to a DIFFERENT registered space
-            // beforehand. A first-time assignment (no old space, the
-            // no-space window) or a same-space no-op (`old == new`, incl. an
-            // unregistered target that the projection left unchanged) prunes
-            // nothing — behaviour there is unchanged.
+            // Gate: only a doc other than the new one that holds the block. A
+            // first-time assignment (no doc has it) or a same-space no-op
+            // prunes nothing. The docs answer and not the rows: on boot replay
+            // SQL already holds the later ops, and between two pulls a block
+            // another device moved can be in its old doc and its new one.
             //
             // The prune calls the engine method DIRECTLY, not
             // `apply_purge_block_via_loro` (which additionally runs the SQL
             // purge cascade): the SQL rows must SURVIVE — they now belong to
             // the new space — so only the OLD doc's CRDT membership is removed.
-            move_into_space_doc(
-                conn,
-                state,
-                device_id,
-                p,
-                &old_spaces,
-                &new_space,
-                replayed_at,
-            )
-            .await?;
+            move_into_space_doc(conn, state, device_id, p, &new_space, replayed_at).await?;
         }
         return Ok(());
     }
 
-    let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, replay).await? else {
+    let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
+    else {
         // `is_space` is the op that registers the space, so its block cannot
         // resolve before this op projects it; `create_space` seeds the block
         // into its doc right after. Not counted, as a new page's create is not.
@@ -484,7 +448,10 @@ pub async fn apply_set_property_via_loro(
         }
     };
     if !engine_applied {
-        edit_reaches_sql_alone(&mut *conn, "set_property", p.block_id.as_str(), replay).await?;
+        super::sql_only_fallback::record(
+            "set_property",
+            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
+        );
         return apply_set_property_sql_only(conn, p.clone()).await;
     }
 
@@ -493,7 +460,7 @@ pub async fn apply_set_property_via_loro(
 }
 
 /// The engine half of a `space` op that resolved to `new_space`: take the
-/// block's subtree out of each other doc in `old_spaces`, seed it into the
+/// block's subtree out of each other doc, seed it into the
 /// new one, and stamp the time of a move there
 /// ([`crate::loro::engine::LoroEngine::stamp_moved_at`]).
 async fn move_into_space_doc(
@@ -501,23 +468,45 @@ async fn move_into_space_doc(
     state: &crate::loro::shared::LoroState,
     device_id: &str,
     p: &SetPropertyPayload,
-    old_spaces: &[agaric_store::space::SpaceId],
     new_space: &agaric_store::space::SpaceId,
     replayed_at: Option<i64>,
 ) -> Result<(), AppError> {
     let engines = (&state.registry, &state.revert);
-    // Read before the prune takes the copy that carries it.
-    let last_move = state.registry.latest_moved_at_under(p.block_id.as_str());
-    let mut moved = false;
-    for old_space in old_spaces.iter().filter(|old| *old != new_space) {
-        prune_subtree_from_space_doc(conn, engines, device_id, p.block_id.as_str(), old_space)
-            .await?;
-        moved = true;
+    let block = p.block_id.as_str();
+    let copies = state.registry.copies_of(block);
+    // No doc holds a page another device moved until the new one lands.
+    let waits = copies.is_empty()
+        && sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM sync_deferred_purges WHERE block_id = ?) AS "row!: bool""#,
+            block,
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+    let mut moved = None;
+    if waits || copies.iter().any(|(old, _)| old != new_space) {
+        // Later than the move it follows whatever this device's clock
+        // reads, so the newest copy is the one that wins.
+        let now = replayed_at.unwrap_or_else(agaric_store::db::now_ms);
+        let at = move_time_after(&state.registry, block, now)?;
+        moved = Some((at, state.registry.docs_that_had(block)));
+    }
+    let newest = crate::loro::registry::latest_move(&copies);
+    if let (Some(newest), Some((at, _))) = (newest, &moved) {
+        // Boxed for `clippy::large_futures`: nearly no move has one to drop.
+        let newest = (block, newest);
+        Box::pin(drop_stale_copies(conn, engines, device_id, newest, *at)).await?;
+    }
+    for (old_space, _) in &copies {
+        if old_space != new_space {
+            let left_at = moved.as_ref().map(|(at, _)| (*at, None));
+            prune_subtree_from_space_doc(conn, engines, device_id, block, old_space, left_at)
+                .await?;
+        }
     }
     // A block cannot hang under a block of another space's doc: it enters
     // the new one at the root, as the nested pages it leaves behind stay in
     // the old one.
-    let (block, space) = (p.block_id.as_str(), new_space.as_str());
+    let space = new_space.as_str();
     let rerooted = sqlx::query!(
         "UPDATE blocks SET parent_id = NULL \
          WHERE id = ?1 AND parent_id IN (SELECT id FROM blocks WHERE space_id IS NOT ?2)",
@@ -528,6 +517,11 @@ async fn move_into_space_doc(
     .await?
     .rows_affected()
         == 1;
+    let unheld = if waits {
+        unheld_of_page(conn, &state.registry, block).await?
+    } else {
+        Vec::new()
+    };
     hydrate_page_subtree_into_engine(
         conn,
         engines,
@@ -541,134 +535,147 @@ async fn move_into_space_doc(
     if rerooted {
         tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
     }
-    if moved {
-        // Later than the move it follows whatever this device's clock
-        // reads, so the newest copy is the one that wins.
-        let now = replayed_at.unwrap_or_else(agaric_store::db::now_ms);
-        let at = match last_move {
-            Some(last) => now.max(last.checked_add(1).ok_or_else(|| {
-                AppError::validation("a page's move time is out of range".to_owned())
-            })?),
-            None => now,
-        };
-        state
-            .registry
-            .for_space_recording(new_space, device_id, &state.revert)?
-            .engine_mut()
-            .stamp_moved_at(p.block_id.as_str(), at)?;
+    if waits {
+        forget_writes(conn, &unheld).await?;
+    }
+    if let Some((at, docs)) = moved {
+        stamp_move(engines, device_id, block, new_space, at, docs)?;
     }
     Ok(())
 }
 
-/// What [`carry_kept_block_to_its_page`] did with a block.
-#[derive(Debug, PartialEq, Eq)]
-pub enum KeptBlock {
-    /// It is under no Trash page.
-    NotKept,
-    /// It stays under this Trash page: no other doc holds the block it was
-    /// written under, which was purged for good.
-    Stays(String),
-    /// It went to its page's doc. Names the Trash page when that emptied
-    /// and removed it.
-    Carried(Option<String>),
+/// Drop the writes on record for `seeded`: the rows the seed read have them.
+/// A block that was dragged there out of a doc still has its old place in that
+/// one, so it is none of them.
+async fn forget_writes(
+    conn: &mut sqlx::SqliteConnection,
+    seeded: &[String],
+) -> Result<(), AppError> {
+    let seeded = serde_json::to_string(seeded)?;
+    sqlx::query!(
+        "UPDATE sync_deferred_purges SET writes = '[]' \
+         WHERE block_id IN (SELECT value FROM json_each(?))",
+        seeded,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
-/// Take `block_id` out of the Trash page a synced purge left it under in
-/// `from`'s doc (`loro/engine/keep.rs`) and put it where this device wrote
-/// it: under the block its latest placement op names, in the doc that holds
-/// that block now. The purge was its page moving to another space, on a
-/// device that had not received the block.
-pub async fn carry_kept_block_to_its_page(
+/// `page` and those of its blocks that no doc holds.
+async fn unheld_of_page(
+    conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    page: &str,
+) -> Result<Vec<String>, AppError> {
+    let group = sqlx::query_scalar!(
+        r#"SELECT id AS "id!" FROM blocks WHERE id = ?1 OR page_id = ?1"#,
+        page,
+    )
+    .fetch_all(conn)
+    .await?;
+    let unheld = |id: &String| registry.spaces_containing(id).is_empty();
+    Ok(group.into_iter().filter(unheld).collect())
+}
+
+/// `page` is about to leave `space_id`, the doc it was last moved to, at `at`.
+/// Of it and each block under it there that other docs have too, keep the copy
+/// moved last. The user moves the page between the two halves of a pull that
+/// was cut off; what this device wrote on the other copies is recorded for the
+/// end of the next one.
+async fn drop_stale_copies(
     conn: &mut sqlx::SqliteConnection,
     engines: EngineWrite<'_>,
     device_id: &str,
-    block_id: &agaric_core::ulid::BlockId,
-    from: &agaric_store::space::SpaceId,
-) -> Result<KeptBlock, AppError> {
-    let (registry, revert) = engines;
-    let block = block_id.as_str();
-    let trash_page = registry.with_engine(from, device_id, |engine| {
-        let Some(parent) = engine.read_parent(block)? else {
-            return Ok(None);
+    (page, space_id): (&str, &agaric_store::space::SpaceId),
+    at: i64,
+) -> Result<(), AppError> {
+    let (registry, _) = engines;
+    let blocks = registry.with_engine(space_id, device_id, |engine| engine.subtree_ids(page))?;
+    let blocks: Vec<&str> = blocks.iter().map(String::as_str).collect();
+    // Parents first, and each takes along what is under it.
+    let doubled: std::collections::HashSet<&str> =
+        registry.held_by_several(&blocks).into_iter().collect();
+    for block in blocks.into_iter().filter(|block| doubled.contains(block)) {
+        let copies = registry.copies_of(block);
+        let Some(newest) = crate::loro::registry::latest_move(&copies) else {
+            continue;
         };
-        let is_page = engine
-            .read_block(&parent)?
-            .is_some_and(|above| above.block_type == "page");
-        let trashed = is_page && engine.read_deleted_at(&parent)?.is_some();
-        Ok::<_, AppError>(trashed.then_some(parent))
-    })??;
-    let Some(trash_page) = trash_page else {
-        return Ok(KeptBlock::NotKept);
-    };
-    let Some(parent) = latest_recorded_parent(conn, block).await? else {
-        return Ok(KeptBlock::Stays(trash_page));
-    };
-    // The op log names that page as its parent: the user trashed the page,
-    // and no purge put the block there.
-    if parent == trash_page {
-        return Ok(KeptBlock::NotKept);
+        // One dragged off the page elsewhere does not leave with it.
+        let left_at = if newest == space_id {
+            Some(at)
+        } else {
+            registry.with_engine(newest, device_id, |engine| engine.moved_at(block))?
+        };
+        for (stale, _) in copies.iter().filter(|(space_id, _)| space_id != newest) {
+            let copy = (block, stale, newest);
+            super::awaiting_move::record_what_the_newest_copy_lacks(
+                conn, registry, device_id, copy,
+            )
+            .await?;
+            let saw = super::awaiting_move::what_put_it_there(registry, device_id, block, newest)?
+                .map(|(_, saw)| saw);
+            let left = left_at.map(|at| (at, saw));
+            let mut under = Vec::new();
+            for id in registry.with_engine(stale, device_id, |engine| engine.subtree_ids(block))? {
+                let parent = registry.with_engine(stale, device_id, |e| e.read_parent(&id))??;
+                under.extend(parent.filter(|_| id != block).map(|parent| (id, parent)));
+            }
+            prune_subtree_from_space_doc(conn, engines, device_id, block, stale, left).await?;
+            // What only this copy had goes with the kept one.
+            for (id, parent) in under {
+                if registry.spaces_containing(&id).is_empty() {
+                    let id = agaric_core::ulid::BlockId::from_trusted(&id);
+                    seed_block_under(conn, engines, device_id, &id, &parent).await?;
+                }
+            }
+        }
     }
-    let Some(to) = registry
-        .spaces_containing(&parent)
-        .into_iter()
-        .find(|space| space != from)
-    else {
-        return Ok(KeptBlock::Stays(trash_page));
-    };
-    let trash_page_id = trash_page.as_str();
-    restore_rows_under(conn, block, &parent, trash_page_id).await?;
-    prune_subtree_from_space_doc(conn, engines, device_id, block, from).await?;
-    hydrate_page_subtree_into_engine(
-        conn,
-        engines,
-        device_id,
-        block_id,
-        &to,
-        SeedRank::Stamp,
-        None,
-    )
-    .await?;
-    agaric_store::block_descendants::rederive_page_and_space_ids(conn, block).await?;
-    tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
-    let emptied = registry.with_engine(from, device_id, |engine| {
-        Ok::<_, AppError>(
-            engine
-                .children_ordered_block_ids(Some(trash_page_id))?
-                .is_empty(),
-        )
-    })??;
-    if emptied {
-        registry
-            .for_space_recording(from, device_id, revert)?
-            .engine_mut()
-            .apply_purge_block(trash_page_id)?;
-        crate::loro::projection::project_purge_blocks_to_sql(conn, &[trash_page_id]).await?;
-    }
-    Ok(KeptBlock::Carried(emptied.then_some(trash_page)))
+    Ok(())
 }
 
-/// The block the latest op that placed `block` put it under.
-async fn latest_recorded_parent(
-    conn: &mut sqlx::SqliteConnection,
-    block: &str,
-) -> Result<Option<String>, AppError> {
-    let placed = sqlx::query!(
-        r#"SELECT op_type AS "op_type!: String", payload AS "payload!: String" FROM op_log
-            WHERE block_id = ? AND op_type IN ('create_block', 'move_block')
-            ORDER BY created_at DESC, seq DESC, device_id DESC LIMIT 1"#,
-        block,
-    )
-    .fetch_optional(&mut *conn)
-    .await?;
-    let Some(placed) = placed else {
-        return Ok(None);
+/// Record on `block_id`, just seeded into `space_id`'s doc, the move that
+/// brought it there: when, and what this device had of each of `docs`.
+pub fn stamp_move(
+    (registry, revert): EngineWrite<'_>,
+    device_id: &str,
+    block_id: &str,
+    space_id: &agaric_store::space::SpaceId,
+    at: i64,
+    docs: Vec<(agaric_store::space::SpaceId, Vec<u8>)>,
+) -> Result<(), AppError> {
+    let docs = docs
+        .into_iter()
+        .map(|(space_id, vv)| (space_id.as_str().to_owned(), vv))
+        .collect();
+    let mut guard = registry.for_space_recording(space_id, device_id, revert)?;
+    let engine = guard.engine_mut();
+    engine.stamp_moved_at(block_id, at)?;
+    engine.note_what_the_move_saw(block_id, docs)
+}
+
+/// `now`, or the first time after the last move of `block_id` when that is
+/// later.
+pub fn move_time_after(
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    block_id: &str,
+    now: i64,
+) -> Result<i64, AppError> {
+    let under = registry.latest_moved_at_under(block_id);
+    let Some(last) = under.max(registry.last_moved_at(block_id)) else {
+        return Ok(now);
     };
-    Ok(Some(recorded_slot(&placed.op_type, &placed.payload)?.0))
+    let after = last
+        .checked_add(1)
+        .ok_or_else(|| AppError::validation("a page's move time is out of range".to_owned()))?;
+    Ok(now.max(after))
 }
 
 /// Seed `block_id`, which no doc holds, with the blocks under it, under
 /// `parent` in the doc that holds `parent`. Returns whether one does: a
-/// parent no doc holds was purged for good, and the block with it.
+/// parent no doc holds was purged for good, and the block with it. The block
+/// takes the time of the move that brought `parent` there, as if that move
+/// had taken it along.
 pub async fn seed_block_under(
     conn: &mut sqlx::SqliteConnection,
     engines: EngineWrite<'_>,
@@ -687,6 +694,12 @@ pub async fn seed_block_under(
     )
     .execute(&mut *conn)
     .await?;
+    // The rows of the group are as the last import left them, and the seed
+    // ranks from its slot on.
+    let group = engines.0.with_engine(&to, device_id, |engine| {
+        engine.children_ordered_block_ids(Some(parent))
+    })??;
+    crate::loro::projection::reproject_dense_positions(conn, &group).await?;
     hydrate_page_subtree_into_engine(
         conn,
         engines,
@@ -697,42 +710,16 @@ pub async fn seed_block_under(
         None,
     )
     .await?;
+    {
+        let mut guard = engines.0.for_space_recording(&to, device_id, engines.1)?;
+        let engine = guard.engine_mut();
+        if let Some(at) = engine.moved_at(parent) {
+            engine.stamp_moved_at(block, at)?;
+        }
+    }
     agaric_store::block_descendants::rederive_page_and_space_ids(conn, block).await?;
     tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
     Ok(true)
-}
-
-/// `block`'s rows as a create under `parent` leaves them: live, and last
-/// among its children. Only what `trash_page`'s delete took comes back.
-async fn restore_rows_under(
-    conn: &mut sqlx::SqliteConnection,
-    block: &str,
-    parent: &str,
-    trash_page: &str,
-) -> Result<(), AppError> {
-    sqlx::query!(
-        "WITH RECURSIVE subtree(id, depth) AS ( \
-             SELECT id, 0 FROM blocks WHERE id = ?1 \
-             UNION ALL \
-             SELECT b.id, s.depth + 1 FROM blocks b \
-             JOIN subtree s ON b.parent_id = s.id WHERE s.depth < 100 \
-         ) \
-         UPDATE blocks SET deleted_at = NULL \
-          WHERE id IN (SELECT id FROM subtree) \
-            AND deleted_at IS (SELECT deleted_at FROM blocks WHERE id = ?2)",
-        block,
-        trash_page,
-    )
-    .execute(&mut *conn)
-    .await?;
-    sqlx::query!(
-        "UPDATE blocks SET parent_id = ?, position = NULL WHERE id = ?",
-        parent,
-        block,
-    )
-    .execute(&mut *conn)
-    .await?;
-    Ok(())
 }
 
 /// Drop `block_id`'s subtree from `old_space`'s doc before it is seeded
@@ -745,13 +732,15 @@ async fn restore_rows_under(
 /// between sibling groups, so every group it changed is reprojected to its
 /// dense rank in the same tx, exactly as the destination group is by the
 /// hydration that follows. A block absent from the old engine (projected
-/// SQL-only) has no group there to reproject.
+/// SQL-only) has no group there to reproject. `left_at` is what
+/// `LoroEngine::mark_left_at` takes of the move it leaves for.
 pub async fn prune_subtree_from_space_doc(
     conn: &mut sqlx::SqliteConnection,
     (registry, revert): EngineWrite<'_>,
     device_id: &str,
     block_id: &str,
     old_space: &agaric_store::space::SpaceId,
+    left_at: Option<(i64, Option<crate::loro::engine::MoveSaw>)>,
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
@@ -760,6 +749,9 @@ pub async fn prune_subtree_from_space_doc(
         let engine = guard.engine_mut();
         let old_parent = engine.read_block(block_id)?.map(|s| s.parent_id);
         let detached = engine.detach_nested_pages(block_id)?;
+        if let Some((at, saw)) = left_at.filter(|_| old_parent.is_some()) {
+            engine.mark_left_at(block_id, at, saw)?;
+        }
         engine.apply_purge_block(block_id)?;
         let mut groups: Vec<Vec<String>> = Vec::new();
         if let Some(parent) = &old_parent {
@@ -1222,6 +1214,9 @@ fn seed_nodes_into_engine(
         }) {
             continue;
         }
+        // What another device wrote on a copy that had left this doc is still
+        // in the maps kept by block, and that device carries it itself.
+        engine.apply_purge_block(&n.id)?;
         match (sql_ranks, parent_id) {
             (Some(ranks), _) => engine.apply_seed_block(
                 &n.id,
@@ -1559,7 +1554,8 @@ pub async fn apply_delete_block_via_loro(
 
     // Not `replay`: a replayed delete of a block its engine holds takes the
     // engine's cascade instead (`kernel::apply_delete_block_op`).
-    let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, false).await? else {
+    let Some(space_id) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, false).await?
+    else {
         super::sql_only_fallback::record(
             "delete_block",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
@@ -1801,6 +1797,8 @@ pub async fn apply_move_block_via_loro(
         return apply_move_block_sql_only(conn, p.clone()).await;
     };
 
+    let parent = p.new_parent_id.as_ref();
+    let space_id = doc_with(&state.registry, &p.block_id, parent, space_id);
     let engine_result: Option<MoveEngineResult> =
         move_block_in_engine(state, device_id, &space_id, p)?;
     let Some((snapshot, old_parent, old_siblings, new_siblings)) = engine_result else {
@@ -1919,13 +1917,16 @@ pub async fn apply_restore_block_via_loro(
     // Not `replay`: a restore may target a block under a parent that was
     // already tombstoned when it first ran (the restore takes that parent too), so a
     // tombstone on the anchor does not mean a later op stamped it.
-    let Some(space_id) = resolve_doc_space(&mut *conn, &resolution_anchor, false).await? else {
+    let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &resolution_anchor, false).await?
+    else {
         super::sql_only_fallback::record(
             "restore_block",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
         );
         return apply_restore_block_sql_only(conn, p.clone()).await;
     };
+    let space_id = doc_with(&state.registry, &p.block_id, None, space_id);
 
     {
         let mut guard = state
@@ -2418,7 +2419,9 @@ pub async fn apply_add_tag_via_loro(
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
-    let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, replay).await? else {
+    let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
+    else {
         super::sql_only_fallback::record(
             "add_tag",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
@@ -2435,9 +2438,6 @@ pub async fn apply_add_tag_via_loro(
         drop(guard);
     }
 
-    if !replay {
-        mark_written_awaiting_purge(&mut *conn, p.block_id.as_str()).await?;
-    }
     projection::project_add_tag_to_sql(conn, p.block_id.as_str(), p.tag_id.as_str()).await?;
     tag_inheritance::propagate_tag_to_descendants(
         &mut *conn,
@@ -2464,7 +2464,9 @@ pub async fn apply_remove_tag_via_loro(
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
-    let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, replay).await? else {
+    let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
+    else {
         super::sql_only_fallback::record(
             "remove_tag",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
@@ -2498,7 +2500,9 @@ pub async fn apply_add_page_alias_via_loro(
     replay: bool,
 ) -> Result<(), AppError> {
     let page_id = p.page_id.as_str();
-    if let Some(space_id) = resolve_doc_space(&mut *conn, &p.page_id, replay).await? {
+    if let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.page_id, replay).await?
+    {
         let mut guard = state
             .registry
             .for_space_recording(&space_id, device_id, &state.revert)?;
@@ -2522,7 +2526,9 @@ pub async fn apply_remove_page_alias_via_loro(
     replay: bool,
 ) -> Result<(), AppError> {
     let page_id = p.page_id.as_str();
-    if let Some(space_id) = resolve_doc_space(&mut *conn, &p.page_id, replay).await? {
+    if let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.page_id, replay).await?
+    {
         let mut guard = state
             .registry
             .for_space_recording(&space_id, device_id, &state.revert)?;
@@ -2547,10 +2553,11 @@ pub async fn apply_add_attachment_via_loro(
     device_id: &str,
     p: &AddAttachmentPayload,
     created_at: i64,
-    replay: bool,
 ) -> Result<(), AppError> {
     // The undo of a removal puts the file back on a block in the Trash too.
-    if let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, true).await? {
+    if let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, true).await?
+    {
         let fields = crate::loro::engine::AttachmentFields::from_payload(p, created_at);
         let mut guard = state
             .registry
@@ -2565,9 +2572,6 @@ pub async fn apply_add_attachment_via_loro(
             "add_attachment",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
         );
-    }
-    if !replay {
-        mark_written_awaiting_purge(&mut *conn, p.block_id.as_str()).await?;
     }
     apply_add_attachment_tx(conn, p.clone(), created_at).await
 }
@@ -2649,7 +2653,9 @@ async fn resolve_attachment_doc(
     .await?;
     if let Some(block_id) = block_id {
         let block = agaric_core::ulid::BlockId::from_trusted(&block_id);
-        if let Some(space_id) = resolve_doc_space(&mut *conn, &block, replay).await? {
+        if let Some(space_id) =
+            resolve_doc_space(&mut *conn, &state.registry, &block, replay).await?
+        {
             return Ok(Some((space_id, block_id)));
         }
     }
@@ -2661,7 +2667,7 @@ async fn resolve_attachment_doc(
 /// Engine apply removes the key from the block's properties map
 /// (idempotent — engine no-ops on missing key). SQL projection runs
 /// the per-key match (reserved key → UPDATE column to NULL;
-/// non-reserved key → DELETE block_properties row). No
+/// `space` → nothing; other key → DELETE block_properties row). No
 /// tag-inheritance fanout — properties don't propagate. An
 /// unresolvable space falls back to the SQL-only path.
 pub async fn apply_delete_property_via_loro(
@@ -2673,7 +2679,9 @@ pub async fn apply_delete_property_via_loro(
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
-    let Some(space_id) = resolve_doc_space(&mut *conn, &p.block_id, replay).await? else {
+    let Some(space_id) =
+        resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
+    else {
         super::sql_only_fallback::record(
             "delete_property",
             super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,

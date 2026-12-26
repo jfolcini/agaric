@@ -64,6 +64,6 @@ export function openAction(pageId: string): OpenAction | undefined {
 }
 
 /** The holds an undo or redo of `pageId` pressed now waits for. */
-export function undoHolds(pageId: string): readonly Promise<void>[] {
+export function undoHolds(pageId: string | null): readonly Promise<void>[] {
   return [...(held.get(pageId) ?? [])]
 }

@@ -59,7 +59,6 @@ pub fn open_data_folder_inner(app_data_dir: &Path) -> Result<(), AppError> {
 /// milliseconds; `null` before the first one. Delegates to
 /// [`daily_snapshot::last_daily_snapshot_ms`].
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub fn get_last_snapshot_ms<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -72,7 +71,6 @@ pub fn get_last_snapshot_ms<R: tauri::Runtime>(
 /// Tauri command: open the vault's folder in the system's file manager.
 /// Delegates to [`open_data_folder_inner`].
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub fn open_data_folder<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), AppError> {
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
@@ -82,7 +80,6 @@ pub fn open_data_folder<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(
 /// Tauri command: the daily snapshots, newest first. Delegates to
 /// [`list_daily_snapshots_inner`].
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub fn list_daily_snapshots<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -94,7 +91,6 @@ pub fn list_daily_snapshots<R: tauri::Runtime>(
 /// Tauri command: restore the snapshot taken on `day` at the next launch.
 /// Delegates to [`request_snapshot_restore_inner`].
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub fn request_snapshot_restore<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

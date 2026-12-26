@@ -32,6 +32,7 @@ use agaric_store::op_log::OpRecord;
 use agaric_store::tag_inheritance;
 
 pub mod attachments;
+pub mod awaiting_move;
 pub mod kernel;
 pub mod loro_apply;
 pub mod pages_cache;

@@ -429,7 +429,6 @@ pub async fn get_mirror_status_inner(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn pick_mirror_folder() -> Result<Option<String>, AppError> {
     pick_mirror_folder_inner()
@@ -438,7 +437,6 @@ pub async fn pick_mirror_folder() -> Result<Option<String>, AppError> {
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn set_mirror_folder(
     pool: State<'_, WritePool>,
@@ -453,7 +451,6 @@ pub async fn set_mirror_folder(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn set_mirror_read_back(
     pool: State<'_, WritePool>,
@@ -468,7 +465,6 @@ pub async fn set_mirror_read_back(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn set_mirror_copy_files(
     pool: State<'_, WritePool>,
@@ -482,7 +478,6 @@ pub async fn set_mirror_copy_files(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn set_mirror_ask_mass_change(
     pool: State<'_, WritePool>,
@@ -496,7 +491,6 @@ pub async fn set_mirror_ask_mass_change(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn set_mirror_space(
     pool: State<'_, WritePool>,
@@ -511,7 +505,6 @@ pub async fn set_mirror_space(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn get_mirror_status(
     pool: State<'_, ReadPool>,
@@ -524,7 +517,6 @@ pub async fn get_mirror_status(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn preview_mirror_adoption(
     pool: State<'_, ReadPool>,
@@ -547,7 +539,6 @@ pub async fn preview_mirror_adoption(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn adopt_mirror_folder(
     pool: State<'_, WritePool>,
@@ -572,7 +563,6 @@ pub async fn adopt_mirror_folder(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn list_adoption_folder(
     folder: String,
@@ -582,7 +572,6 @@ pub async fn list_adoption_folder(
 }
 
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub async fn read_adoption_file(folder: String, path: String) -> Result<String, AppError> {
     read_adoption_file_inner(&folder, &path).map_err(sanitize_internal_error)

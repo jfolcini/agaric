@@ -1,3 +1,4 @@
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 use agaric_core::error::ValidationCode;
 use agaric_store::op::{
@@ -12,7 +13,8 @@ use super::super::*;
 // The create-block / set-property tx cores moved to the neutral
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
-use agaric_engine::apply::loro_apply::engine_block_content;
+use agaric_engine::apply::awaiting_move::{record_one_of_several, record_restored};
+use agaric_engine::apply::loro_apply::{doc_with, engine_block_content, resolve_doc_space};
 use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx, set_property_value_in_tx};
 use agaric_store::space::{SpaceId, SpaceScope};
 
@@ -119,7 +121,7 @@ pub async fn create_block_inner_with_id(
     )
     .await?;
     tx.enqueue_background(op_record);
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(block)
 }
 
@@ -482,7 +484,7 @@ pub async fn edit_block_inner_with_base(
         base_text.as_deref(),
     )
     .await?;
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     Ok(row)
 }
 
@@ -593,6 +595,7 @@ async fn write_edit_in_tx(
         reject_spaced_tag_name(&to_text)?;
     }
     reject_duplicate_name(tx, &existing.block_type, &block_id, &to_text).await?;
+    tx.note_text_before(&block_id, existing.content.as_deref());
     let block_type = existing.block_type;
     let parent_id = existing.parent_id;
     let position = existing.position;
@@ -1251,6 +1254,7 @@ type DeleteEngineFanout = (
 async fn append_delete_ops_in_tx(
     tx: &mut CommandTx,
     device_id: &str,
+    registry: &agaric_engine::loro::registry::LoroEngineRegistry,
     live_roots: &[(String, String)],
     now: i64,
 ) -> Result<Vec<DeleteEngineFanout>, AppError> {
@@ -1301,7 +1305,7 @@ async fn append_delete_ops_in_tx(
         // both resolved while the rows are still `deleted_at IS NULL`.
         let cohort = crate::materializer::collect_delete_cohort(tx, &payload).await?;
         let delete_space_id =
-            agaric_store::space::resolve_block_space(&mut ***tx, &payload.block_id).await?;
+            resolve_doc_space(&mut *tx, registry, &payload.block_id, false).await?;
         delete_fanout.push((op_record, cohort, delete_space_id));
     }
     Ok(delete_fanout)
@@ -1413,7 +1417,9 @@ pub async fn delete_blocks_by_ids_inner(
     // `created_at` and the cascade `deleted_at` so they match exactly.
     let now = crate::db::next_delete_ms();
 
-    let delete_fanout = append_delete_ops_in_tx(&mut tx, device_id, &live_roots, now).await?;
+    let registry = &materializer.loro_state().registry;
+    let delete_fanout =
+        append_delete_ops_in_tx(&mut tx, device_id, registry, &live_roots, now).await?;
 
     // Stamp the UNION of the pre-captured per-root cohorts. The cohorts were
     // collected above (pre-UPDATE, same tx) by `collect_delete_cohort`, whose
@@ -1492,12 +1498,14 @@ pub async fn delete_blocks_by_ids_inner(
     // Phantom the freshness gate refuses to ship. A cohort row whose
     // space did not resolve is a no-op inside the helper; the SQL cascade
     // above stands as the durable outcome.
+    let state = materializer.loro_state();
     for (op_record, cohort, delete_space_id) in &delete_fanout {
+        record_one_of_several(&mut tx, &state.registry, op_record).await?;
         crate::materializer::dispatch_delete_descendants(
             op_record,
             cohort,
             delete_space_id.as_ref(),
-            materializer.loro_state(),
+            state,
         );
     }
 
@@ -1532,7 +1540,6 @@ pub async fn delete_blocks_by_ids_inner(
 /// evict the nested pages the cascade swept out of the `[[` picker's cache),
 /// and the op refs, one per root in the order given, for the undo stack.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -1689,7 +1696,6 @@ pub async fn move_blocks_to_space_inner(
 /// blocks actually moved. `acknowledged_loss` is what `preview_space_move`
 /// listed and the user confirmed; `None` when it listed nothing.
 #[tauri::command]
-#[specta::specta]
 pub async fn move_blocks_to_space(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -1868,8 +1874,10 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
             continue;
         };
         for cohort_id in cohort {
+            let block_id = BlockId::from_trusted(cohort_id);
+            let doc = doc_with(&state.registry, &block_id, None, space_id.clone());
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-                block_id: BlockId::from_trusted(cohort_id),
+                block_id,
                 space_id: None,
                 descendants: Vec::new(),
                 page_id: None,
@@ -1882,7 +1890,7 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
                 &op_id,
                 &payload,
                 &op_record.device_id,
-                space_id,
+                &doc,
                 &op_record.created_at.to_string(),
                 state,
             );
@@ -1938,8 +1946,7 @@ struct TrashCascadeRoot {
     block_type: String,
 }
 
-/// C9 — derive cascade roots from the op-log when one exists,
-/// falling back to the structural heuristic only for op-less tombstones.
+/// C9 — derive cascade roots from the op log, and from the tree.
 ///
 /// Production deletes go through `delete_block_inner`, which appends one
 /// `DeleteBlock` op per root with `op.created_at == blocks.deleted_at`
@@ -1960,12 +1967,10 @@ struct TrashCascadeRoot {
 /// monotonic across pool connections, so a pure structural test could
 /// never be made collision-safe; the op id is authoritative.
 ///
-/// The structural fallback (the `OR NOT EXISTS(delete_block op)` branch)
-/// is retained ONLY for tombstones with no `delete_block` op at all —
-/// op-less soft-deletes from recovery, legacy data, or the low-level
-/// `cascade_soft_delete` primitive (which does not append to `op_log`).
-/// For those there is no op id to key on, so the original parent-vs-self
-/// `deleted_at` comparison remains the best available signal.
+/// The structural test beside it is the one `list_trash` shows entries by. It
+/// names the tombstones no op here has the time of: another device's delete,
+/// whether or not this one deleted the block too, and op-less ones from
+/// recovery or legacy data.
 /// #2037 pt2: select `block_type` so each per-root dispatch can narrow
 /// the rebuild fan-out for a CONTENT root.
 async fn select_trash_cascade_roots_in_tx(
@@ -1982,18 +1987,10 @@ async fn select_trash_cascade_roots_in_tx(
                AND o.block_id = b.id \
                AND o.created_at = b.deleted_at \
            ) \
-           OR ( \
-             NOT EXISTS ( \
-               SELECT 1 FROM op_log o \
-               WHERE o.op_type = 'delete_block' AND o.block_id = b.id \
-             ) \
-             AND ( \
-               b.parent_id IS NULL \
-               OR NOT EXISTS ( \
-                 SELECT 1 FROM blocks p \
-                 WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
-               ) \
-             ) \
+           OR b.parent_id IS NULL \
+           OR NOT EXISTS ( \
+             SELECT 1 FROM blocks p \
+             WHERE p.id = b.parent_id AND p.deleted_at = b.deleted_at \
            ) \
          )"
     )
@@ -2010,10 +2007,8 @@ async fn select_trash_cascade_roots_in_tx(
 /// # Cascade-root derivation (C9, #345 — fixed)
 ///
 /// Cascade roots are derived from the `delete_block` op-log entries
-/// (`op.created_at = blocks.deleted_at`) when one exists, falling back to
-/// the structural `deleted_at`-equality heuristic only for op-less
-/// tombstones (recovery / legacy / the low-level `cascade_soft_delete`
-/// primitive, which does not append to `op_log`). This closes the prior
+/// (`op.created_at = blocks.deleted_at`) when one exists, and from the tree
+/// beside them (`select_trash_cascade_roots_in_tx`). This closes the prior
 /// same-millisecond collision window where two distinct cascade-delete
 /// events whose roots shared a timestamp were conflated into a single root,
 /// emitting one fewer `RestoreBlock` op than performed and leaving a peer's
@@ -2047,8 +2042,7 @@ pub async fn restore_all_deleted_inner(
     // fan-out resolves its target space from the ROOT op's block, so a flat list
     // would drive one space's engine with another space's ids ("empty trash" is
     // cross-space by construction).
-    let mut restore_fanout: Vec<(Arc<op_log::OpRecord>, Vec<String>)> =
-        Vec::with_capacity(roots.len());
+    let mut restore_fanout: Vec<RestoredRoot> = Vec::with_capacity(roots.len());
     // Append one RestoreBlock op per root for sync compatibility.
     for root in &roots {
         // The selecting query filters `WHERE deleted_at IS NOT NULL`, so this
@@ -2083,7 +2077,7 @@ pub async fn restore_all_deleted_inner(
         // separately-trashed descendant carries its own and is itself a root),
         // so the union of these cohorts is the set the UPDATE clears.
         let cohort = crate::materializer::collect_restore_cohort(&mut tx, &inner_payload).await?;
-        restore_fanout.push((op_record, cohort));
+        restore_fanout.push((op_record, cohort, Vec::new()));
     }
 
     // Bulk restore: clear deleted_at on ALL deleted blocks (in the
@@ -2119,7 +2113,7 @@ pub async fn restore_all_deleted_inner(
         agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut tx, &root.id).await?;
     }
     // The roots' cohorts are every tombstone the UPDATE cleared.
-    let restored: Vec<&String> = restore_fanout.iter().flat_map(|(_, c)| c).collect();
+    let restored: Vec<&String> = restore_fanout.iter().flat_map(|(_, c, _)| c).collect();
     // After the `page_id` backfill above, which it reads. Nothing vault-wide
     // follows to do it.
     agaric_store::cache::rederive_space_ids_in_tx(&mut tx, &restored).await?;
@@ -2132,38 +2126,12 @@ pub async fn restore_all_deleted_inner(
     // so the upward walk is vacuous on this path (which is what hid
     // #3818 on the batch path that copied it). Overlapping cohorts are
     // harmless: engine `apply_restore_block` is idempotent.
-    for (op_record, cohort) in &restore_fanout {
-        crate::materializer::dispatch_restored(
-            &mut tx,
-            op_record,
-            cohort,
-            &[],
-            None,
-            materializer.loro_state(),
-        )
-        .await;
-        crate::materializer::seed_restored_cohort_repairs_tx(&mut tx, cohort, &[]).await?;
-    }
+    restore_in_engine(&mut tx, materializer.loro_state(), &restore_fanout).await?;
 
     // Commit + drain enqueued background dispatches in FIFO order.
     tx.commit_and_dispatch(materializer).await?;
 
-    // The link repair of each root's cohort, as the single restore
-    // runs it.
-    for (_, cohort) in &restore_fanout {
-        crate::materializer::reindex_restored_cohort_links(pool, cohort, &[]).await;
-    }
-    // The FTS rows of every restored cohort, in ONE pass. Unlike the
-    // link repair above, `reindex_fts_for_ids` pays a
-    // `load_ref_maps` — a full scan of every tag and page block — per CALL,
-    // so a per-root call would cost N of them to reach the same answer. The
-    // helper dedupes what it is handed, so overlapping cohorts are free.
-    let restored_union: Vec<&str> = restore_fanout
-        .iter()
-        .flat_map(|(_, cohort)| cohort.iter())
-        .map(String::as_str)
-        .collect();
-    crate::materializer::reindex_restored_cohort_fts(pool, &restored_union).await;
+    repair_restored_batch_links_and_fts(pool, &restore_fanout).await;
 
     Ok(BulkTrashResponse {
         affected_count: count,
@@ -2179,8 +2147,8 @@ pub async fn restore_all_deleted_inner(
 ///
 /// Same as `restore_all_deleted_inner`: cascade roots are derived from the
 /// `delete_block` op-log entries (`op.created_at = blocks.deleted_at`) when
-/// one exists, falling back to the structural heuristic only for op-less
-/// tombstones. This closes the prior same-millisecond collision window where
+/// one exists, and from the tree beside them.
+/// This closes the prior same-millisecond collision window where
 /// two delete events sharing a timestamp emitted a single `PurgeBlock` op
 /// instead of two, leaving a peer with one subtree intact after replay.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
@@ -2388,7 +2356,7 @@ async fn append_restore_ops_in_tx(
     device_id: &str,
     roots: &[TrashCascadeRoot],
     now: i64,
-) -> Result<Vec<(Arc<op_log::OpRecord>, Vec<String>, Vec<String>)>, AppError> {
+) -> Result<Vec<RestoredRoot>, AppError> {
     // One RestoreBlock op per root for sync compatibility (mirrors
     // `restore_all_deleted_inner`).
     //
@@ -2407,8 +2375,7 @@ async fn append_restore_ops_in_tx(
     // The third element is the restored ANCESTOR chain, filled in by the
     // caller's upward-restore loop (which runs after the cohort UPDATE) and
     // fanned out alongside the cohort.
-    let mut restore_fanout: Vec<(Arc<op_log::OpRecord>, Vec<String>, Vec<String>)> =
-        Vec::with_capacity(roots.len());
+    let mut restore_fanout: Vec<RestoredRoot> = Vec::with_capacity(roots.len());
     for root in roots {
         // The selecting query filters `WHERE deleted_at IS NOT NULL`, so this
         // is a structural invariant. Return a graceful AppError instead of
@@ -2442,12 +2409,28 @@ async fn append_restore_ops_in_tx(
     Ok(restore_fanout)
 }
 
-/// [`restore_blocks_by_ids_inner`]'s post-commit repair: every root's link
+/// A restore's op, the cohort it brings back and the ancestors above it.
+type RestoredRoot = (Arc<op_log::OpRecord>, Vec<String>, Vec<String>);
+
+/// Bring each restored root's cohort and ancestors back in the engine, or keep
+/// the restore for a root that waits for its page's new doc.
+async fn restore_in_engine(
+    tx: &mut CommandTx,
+    state: &agaric_engine::loro::shared::LoroState,
+    restore_fanout: &[RestoredRoot],
+) -> Result<(), AppError> {
+    for (op_record, cohort, ancestors) in restore_fanout {
+        let restored = [&cohort[..], ancestors].concat();
+        record_restored(tx, &state.registry, &restored).await?;
+        crate::materializer::dispatch_restored(tx, op_record, cohort, ancestors, None, state).await;
+        crate::materializer::seed_restored_cohort_repairs_tx(tx, cohort, ancestors).await?;
+    }
+    Ok(())
+}
+
+/// The restores' post-commit repair: every root's link
 /// repair, and one FTS re-index over the union.
-async fn repair_restored_batch_links_and_fts(
-    pool: &SqlitePool,
-    restore_fanout: &[(Arc<op_log::OpRecord>, Vec<String>, Vec<String>)],
-) {
+async fn repair_restored_batch_links_and_fts(pool: &SqlitePool, restore_fanout: &[RestoredRoot]) {
     for (_, cohort, ancestors) in restore_fanout {
         crate::materializer::reindex_restored_cohort_links(pool, cohort, ancestors).await;
     }
@@ -2598,18 +2581,7 @@ async fn restore_roots(
     // After the cohort UPDATE and the upward walk: the fan-out resolves the
     // space from the seed, which `resolve_block_space` answers only once the
     // row is live again.
-    for (op_record, cohort, ancestors) in &restore_fanout {
-        crate::materializer::dispatch_restored(
-            &mut tx,
-            op_record,
-            cohort,
-            ancestors,
-            None,
-            materializer.loro_state(),
-        )
-        .await;
-        crate::materializer::seed_restored_cohort_repairs_tx(&mut tx, cohort, ancestors).await?;
-    }
+    restore_in_engine(&mut tx, materializer.loro_state(), &restore_fanout).await?;
 
     // Commit + drain enqueued background dispatches.
     tx.commit_and_dispatch(materializer).await?;
@@ -2828,8 +2800,8 @@ async fn purge_roots(
     // at that point is to seed `block_cleanup::purge_subtree_tables` from an
     // unbounded cohort rather than from `cte`, not to weaken the refusal.
     // `purge_all_deleted_inner` is unaffected: its
-    // roots come from its own op-log-derived query (structural fallback and
-    // all, see the comment above it), but the satellite-table cascade it
+    // roots come from its own query (the op log's roots and the tree's, see
+    // the comment above it), but the satellite-table cascade it
     // hands to `purge_subtree_tables` is seeded from a flat "every
     // soft-deleted block" selection rather than a recursive CTE — so that
     // cascade has no depth cap to saturate and carries no probe.
@@ -2947,12 +2919,12 @@ pub(crate) async fn delete_property_in_tx(
 
     // 3. #1257 route the clear/delete through the SAME engine-apply +
     // projection the boot-replay / sync `ApplyOp` path uses, IN this CommandTx,
-    // INSTEAD of the inline reserved-column / `space` fan-out / `block_properties`
-    // DELETE branches. `apply_delete_property_via_loro` resolves the block's
+    // INSTEAD of the inline reserved-column / `block_properties` DELETE
+    // branches. `apply_delete_property_via_loro` resolves the block's
     // space, removes the key from the per-space Loro engine (sync guard, dropped
     // before any `.await`), then `project_delete_property_to_sql` runs the
-    // IDENTICAL per-key SQL (reserved → column NULL; `space` → the
-    // `space_id` page-group clear; non-reserved → `DELETE FROM block_properties`).
+    // IDENTICAL per-key SQL (reserved → column NULL; non-reserved →
+    // `DELETE FROM block_properties`).
     // We do NOT call `apply_op_tx` / `advance_apply_cursor`: the snapshot pass,
     // not the command, moves the apply cursor past LOCAL ops (see
     // `apply_op_projected`). If the block's space cannot be resolved the helper
@@ -2976,7 +2948,6 @@ pub(crate) async fn delete_property_in_tx(
 /// flattened, strict superset of the previous `BlockRow` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
-#[specta::specta]
 pub async fn create_block(
     ctx: State<'_, WriteCtx>,
     block_type: String,
@@ -3010,7 +2981,6 @@ pub async fn create_block(
 /// `to_text` when the edit was rebased.
 /// #2468: the response carries the produced op ref(s) — see [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn edit_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3035,7 +3005,6 @@ pub async fn edit_block(
 /// — the frontend cannot see the cascade, so it cannot evict the nested pages
 /// the cascade swept out of the `[[` picker's cache without being told.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3054,7 +3023,6 @@ pub async fn delete_block(
 /// The response carries the produced op ref, so the restore is an undo step of
 /// its own, as for [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3073,7 +3041,6 @@ pub async fn restore_block(
 
 /// Tauri command: permanently purge a soft-deleted block. Delegates to [`purge_block_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn purge_block(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -3086,7 +3053,6 @@ pub async fn purge_block(
 /// Restore a list of soft-deleted blocks in one IPC.
 /// Delegates to [`restore_blocks_by_ids_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn restore_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -3099,7 +3065,6 @@ pub async fn restore_blocks_by_ids(
 /// Permanently purge a list of soft-deleted blocks in one IPC.
 /// Delegates to [`purge_blocks_by_ids_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn purge_blocks_by_ids(
     ctx: State<'_, WriteCtx>,
     block_ids: Vec<BlockId>,
@@ -3239,7 +3204,7 @@ pub async fn create_blocks_batch_inner(
         created.push(block.await?);
     }
 
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
 
     Ok(created)
 }
@@ -3353,7 +3318,6 @@ async fn create_spec_in_tx(
 /// appended op in append order) so the frontend undo stack can address the
 /// batch by exact ref, as for [`create_block`].
 #[tauri::command]
-#[specta::specta]
 pub async fn create_blocks_batch(
     ctx: State<'_, WriteCtx>,
     specs: Vec<CreateBlockSpec>,

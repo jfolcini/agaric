@@ -308,7 +308,6 @@ async fn count_page_link_edges(
 /// edges first); the response carries the true `total` and a `truncated`
 /// flag so the FE can show a "showing N of M" affordance.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_page_links(
     pool: State<'_, ReadPool>,
     scope: SpaceScope,

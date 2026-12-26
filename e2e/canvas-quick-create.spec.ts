@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   axeViolations,
+  caretSettled,
   expect,
   ipc,
   openPage,
@@ -75,7 +76,7 @@ const dot = (page: Page, cardId: string, side: string): Locator =>
 /** The editor is open, focused, and done taking the focus (see `canvas-edit.spec.ts`). */
 async function editing(page: Page): Promise<void> {
   await expect(editor(page)).toBeFocused()
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  await caretSettled(page)
 }
 
 /** Where the canvas draws a card, in world pixels. */

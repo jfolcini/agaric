@@ -140,21 +140,6 @@ describe('BINARY memcmps UTF-8 bytes, not UTF-16 code units', () => {
     // `ORDER BY COALESCE(b.content, '') ASC, b.id ASC` (`list_spaces_inner`).
     expect(rows.map((r) => r.name)).toEqual([KATAKANA, APPLE])
   })
-
-  it('a run_advanced_query title sort orders by UTF-8 bytes', () => {
-    // Apple first, so the code-unit answer is also the insertion order.
-    page(id('P2'), APPLE)
-    page(id('P1'), KATAKANA)
-
-    const rows = (
-      dispatch('run_advanced_query', {
-        request: { spaceId: SPACE, sort: [{ source: { type: 'Column', name: 'title' } }] },
-      }) as { rows: Array<Record<string, unknown>> }
-    ).rows
-
-    // `ORDER BY pc.title_sort_key` (`query/engine.rs`), which is BINARY.
-    expect(rows.map((r) => r['content'])).toEqual([KATAKANA, APPLE])
-  })
 })
 
 describe('the sibling rank tiebreak is BINARY, not ICU', () => {

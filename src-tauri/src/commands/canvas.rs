@@ -133,7 +133,6 @@ pub struct CanvasWriteOps {
 /// Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
 /// appended for the undo stack.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_canvas_properties(
     ctx: State<'_, WriteCtx>,
     writes: Vec<CanvasWrite>,

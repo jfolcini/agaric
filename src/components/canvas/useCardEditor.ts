@@ -51,6 +51,7 @@ import {
   INERT_BLOCK_KEYBOARD_CALLBACKS,
   useBlockKeyboard,
 } from '@/editor/use-block-keyboard'
+import { useFocusOnMount } from '@/editor/use-focus-on-mount'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -190,6 +191,7 @@ export function useCardEditor(
 
   const focused = useBlockStore((s) => s.focusedBlockId)
   const editingId = focused !== null && store.cards.has(focused) ? focused : null
+  useFocusOnMount(rovingEditor, editingId)
 
   const keys = useMemo<BlockKeyboardCallbacks>(
     () => ({

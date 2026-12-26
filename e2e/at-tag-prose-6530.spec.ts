@@ -10,6 +10,7 @@ import {
   test,
   waitForBoot,
   waitForStableBlockRows,
+  activeSuggestionList,
 } from './helpers'
 
 /**
@@ -74,6 +75,7 @@ test.describe('An @ in prose stays text (#6530) @editor', () => {
     const editor = await focusBlockById(page, GS1)
     await editor.press('End')
     await page.keyboard.type(' @work', { delay: 30 })
+    await expect(activeSuggestionList(page)).toContainText('work')
     await page.keyboard.press('Enter')
     await expect(editor.locator('[data-testid="tag-ref-chip"]')).toHaveText('work')
     await page.keyboard.press('Escape')

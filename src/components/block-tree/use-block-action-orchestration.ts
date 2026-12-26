@@ -27,7 +27,7 @@ import type { usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useUndoStore } from '@/stores/undo'
 import { holdUndo } from '@/stores/undo-holds'
-import { classifyUnmountFlush } from '@/stores/unmount-flush'
+import { classifyUnmountFlush, textToSave } from '@/stores/unmount-flush'
 
 /**
  * A text holding nothing typed, in as many top-level blocks as `markdown`.
@@ -934,7 +934,12 @@ export function useBlockActionOrchestration({
     mergeInProgress.current = true
     try {
       const baseText = rovingEditorRef.current.storedMarkdown
-      const typed = rovingEditorRef.current.unmount()
+      const typed = textToSave(
+        rovingEditorRef.current.unmount(),
+        baseText,
+        focusedBlockId,
+        pageStore,
+      )
       const currentContent = typed ?? collapsedVisible[idx]?.content ?? ''
 
       // Neutralize a leading block marker so the joined-in text doesn't re-parse
@@ -992,6 +997,7 @@ export function useBlockActionOrchestration({
     clearFocusedListStyle,
     remountUnsaved,
     saveUnmounted,
+    pageStore,
   ])
 
   const handleMergeById = useCallback(
@@ -1012,7 +1018,9 @@ export function useBlockActionOrchestration({
       try {
         const baseText = rovingEditorRef.current.storedMarkdown
         const editorContent =
-          focusedBlockIdRef.current === blockId ? rovingEditorRef.current.unmount() : null
+          focusedBlockIdRef.current === blockId
+            ? textToSave(rovingEditorRef.current.unmount(), baseText, blockId, pageStore)
+            : null
         const currentContent = editorContent ?? collapsedVisible[idx]?.content ?? ''
 
         // See handleMergeWithPrev: strip a leading block marker so the joined-in
@@ -1038,7 +1046,7 @@ export function useBlockActionOrchestration({
         mergeInProgress.current = false
       }
     },
-    [collapsedVisible, mergeInto, setFocused, remountUnsaved, saveUnmounted],
+    [collapsedVisible, mergeInto, setFocused, remountUnsaved, saveUnmounted, pageStore],
   )
 
   const handleEnterSave = useCallback(async () => {

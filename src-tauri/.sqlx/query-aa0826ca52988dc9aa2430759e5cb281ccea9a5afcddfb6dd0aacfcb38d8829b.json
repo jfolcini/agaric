@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.id AS \"id!: String\", b.deleted_at AS \"deleted_at!: i64\"\n           FROM blocks b\n           WHERE b.block_type = 'page'\n             AND b.deleted_at IS NOT NULL\n             AND b.content GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'\n             AND EXISTS (\n                 SELECT 1 FROM blocks c\n                 WHERE c.parent_id = b.id AND c.deleted_at = b.deleted_at\n             )\n             AND EXISTS (\n                 SELECT 1 FROM blocks k\n                 WHERE k.block_type = 'page' AND k.deleted_at IS NULL\n                   AND k.content = b.content AND k.space_id IS b.space_id AND k.id < b.id\n             )\n             AND EXISTS (\n                 SELECT 1 FROM op_log o\n                 WHERE o.block_id = b.id AND o.op_type = 'delete_block'\n                   AND o.origin = 'housekeeping'\n             )\n             AND NOT EXISTS (\n                 SELECT 1 FROM op_log o\n                 WHERE o.block_id = b.id AND o.op_type = 'delete_block'\n                   AND o.origin <> 'housekeeping'\n             )\n           ORDER BY b.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "deleted_at!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "aa0826ca52988dc9aa2430759e5cb281ccea9a5afcddfb6dd0aacfcb38d8829b"
+}

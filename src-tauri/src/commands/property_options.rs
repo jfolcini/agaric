@@ -125,7 +125,6 @@ pub async fn rename_property_option_inner(
 /// Tauri command: rename an option of a space's select property. Delegates to
 /// [`rename_property_option_inner`]; the response carries the op ref.
 #[tauri::command]
-#[specta::specta]
 pub async fn rename_property_option(
     ctx: State<'_, WriteCtx>,
     space_id: SpaceId,

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE stamps(at) AS (\n               SELECT CAST(?2 AS INTEGER)\n               UNION\n               SELECT again.created_at FROM stamps\n                 JOIN op_log restore ON restore.block_id = ?1\n                  AND restore.op_type = 'restore_block'\n                  AND json_extract(restore.payload, '$.deleted_at_ref') = stamps.at\n                 JOIN op_log again ON again.reverses_device_id = restore.device_id\n                  AND again.reverses_seq = restore.seq\n           )\n           SELECT deleted_at AS \"at!: i64\" FROM blocks\n            WHERE id = ?1 AND deleted_at IN (SELECT at FROM stamps)",
+  "describe": {
+    "columns": [
+      {
+        "name": "at!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "791df17509aa71f578b1ec7efefdccaa0f2c3baa60ea01d03354e75e2f1db2fe"
+}

@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  afterFrame,
   activeMenu,
   activePopover,
   expect,
@@ -64,6 +65,7 @@ async function openDeleteRow(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Page actions', exact: true }).click()
   const row = activeMenu(page).getByRole('menuitem', { name: /^Delete/ })
   await expect(row).toBeVisible()
+  await afterFrame(page)
   return row
 }
 

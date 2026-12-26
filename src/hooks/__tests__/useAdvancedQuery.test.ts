@@ -122,6 +122,14 @@ describe('useAdvancedQuery — D2 inputs', () => {
     })
   })
 
+  it('leaves out a property sort until its property is picked', async () => {
+    const byProperty = (key: string): SortKey => ({ source: { type: 'Property', key } })
+    const sort = [byProperty(''), byProperty('rating')]
+    renderHook(() => useAdvancedQuery({ filters: [], sort }))
+    await waitFor(() => expect(mockedRun).toHaveBeenCalled())
+    expect(mockedRun.mock.calls[0]?.[0]).toMatchObject({ sort: [byProperty('rating')] })
+  })
+
   it('keeps the Relevance sort key when a full-text term IS set', async () => {
     const sort: SortKey[] = [{ source: { type: 'Relevance' } }]
     renderHook(() => useAdvancedQuery({ filters: [], fulltext: 'hi', sort }))

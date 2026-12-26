@@ -61,6 +61,7 @@ import { syncHandlers } from '@/lib/tauri-mock/handlers/sync'
 import { systemHandlers } from '@/lib/tauri-mock/handlers/system'
 import { tagsHandlers } from '@/lib/tauri-mock/handlers/tags'
 import { attachmentBytes, MOCK_APP_VERSION } from '@/lib/tauri-mock/seed'
+import { withTagDefaults } from '@/lib/tauri-mock/tag-defaults'
 
 // Re-exported for the small set of external consumers that import these
 // directly off `handlers.ts` (test-only page-metadata conformance suites) —
@@ -235,5 +236,5 @@ export function dispatch(cmd: string, args: unknown): unknown {
     logger.warn('TauriMock', 'unhandled command', { command: cmd })
     return null
   }
-  return handler(args)
+  return withTagDefaults(cmd, args, () => handler(args))
 }

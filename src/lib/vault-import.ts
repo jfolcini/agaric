@@ -117,8 +117,8 @@ export const SPACE_FILE_PATH = `${AGARIC_DIR}space.json`
  * on one that holds several values, `description` only on one that has
  * one), the title of each file whose
  * path does not read back as it ({@link pathTitle}), keyed by that path, and
- * each tag that has a colour or offers its blocks keys (`tag_properties`),
- * which no note carries (absent from an older export).
+ * each tag that has a colour, offers its blocks keys (`tag_properties`) or
+ * gives defaults under them (`tag_defaults`), which no note carries (absent from an older export).
  */
 export interface SpaceFile {
   name?: string | undefined
@@ -133,11 +133,15 @@ export interface SpaceFile {
   tags?: SpaceTag[]
 }
 
-/** A tag of a {@link SpaceFile}: its name, its colour and the keys it offers, each only when set. */
+/**
+ * A tag of a {@link SpaceFile}: its name, its colour, the keys it offers and
+ * the text of its `tag_defaults`, each only when set.
+ */
 export interface SpaceTag {
   name: string
   color?: string | undefined
   properties?: string[]
+  defaults?: string | undefined
 }
 
 /** `value` as a {@link SpaceTag}, or a thrown `TypeError` when it is not one. */
@@ -146,6 +150,7 @@ function parseSpaceTag(value: unknown): SpaceTag {
     !isRecord(value) ||
     typeof value['name'] !== 'string' ||
     (value['color'] !== undefined && typeof value['color'] !== 'string') ||
+    (value['defaults'] !== undefined && typeof value['defaults'] !== 'string') ||
     (value['properties'] !== undefined &&
       (!Array.isArray(value['properties']) ||
         !value['properties'].every((key) => typeof key === 'string')))
@@ -155,6 +160,7 @@ function parseSpaceTag(value: unknown): SpaceTag {
   return {
     name: value['name'],
     color: value['color'] as string | undefined,
+    defaults: value['defaults'] as string | undefined,
     ...(Array.isArray(value['properties']) ? { properties: value['properties'] as string[] } : {}),
   }
 }
@@ -207,7 +213,7 @@ function parseSpaceFile(text: string): SpaceFile {
  * Restore a folder pick's {@link SPACE_FILE_PATH} into `spaceId`: create each
  * definition the space lacks (one it has is left alone), so the notes' typed
  * values land typed, give each listed tag, made when the space lacks it, the
- * colour and offered keys it lacks, and answer the recorded titles by path.
+ * colour, offered keys and defaults it lacks, and answer the recorded titles by path.
  * Each failure is logged and answered as a warning; the notes import either
  * way.
  */
@@ -267,7 +273,7 @@ export async function restoreSpaceFile(
 }
 
 /**
- * Give the tag `tag` names in `spaceId` the colour and offered keys it lacks;
+ * Give the tag `tag` names in `spaceId` the colour, offered keys and defaults it lacks;
  * creating a tag the space holds answers that tag.
  */
 async function restoreTag(tag: SpaceTag, spaceId: string): Promise<void> {
@@ -275,10 +281,15 @@ async function restoreTag(tag: SpaceTag, spaceId: string): Promise<void> {
     await commands.createBlock('tag', tag.name, null, null, requireActiveScope(spaceId), null),
   )
   const held = new Set(unwrap(await commands.getProperties(id)).map((row) => row.key))
-  if (tag.color !== undefined && !held.has('color')) {
+  const texts = [
+    ['color', tag.color],
+    ['tag_defaults', tag.defaults],
+  ] as const
+  for (const [key, text] of texts) {
+    if (text === undefined || held.has(key)) continue
     unwrap(
-      await commands.setProperty(id, 'color', {
-        value_text: tag.color,
+      await commands.setProperty(id, key, {
+        value_text: text,
         value_num: null,
         value_date: null,
         value_ref: null,

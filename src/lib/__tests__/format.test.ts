@@ -90,12 +90,12 @@ describe('locale tracking (#4555)', () => {
   })
 
   it('renders English under the app default locale', () => {
-    const iso = '2025-03-15T14:30:00Z'
+    const iso = new Date(2025, 2, 15, 14, 30).toISOString()
     expect(formatTimestamp(iso, 'date')).toBe('Mar 15, 2025')
   })
 
   it('tracks a changed app locale, and reverts when it changes back', async () => {
-    const iso = '2025-03-15T14:30:00Z'
+    const iso = new Date(2025, 2, 15, 14, 30).toISOString()
     await i18n.changeLanguage('es')
     expect(formatTimestamp(iso, 'date')).toBe('15 mar 2025')
     await i18n.changeLanguage('en')

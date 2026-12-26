@@ -36,7 +36,7 @@ import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { latestUndoEntry } from '@/stores/undo'
-import { runUnmountFlush } from '@/stores/unmount-flush'
+import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 
 /** The kinds a link appended to a block's text stays inside of. */
 const LINKABLE_BLOCKS: ReadonlySet<string> = new Set([
@@ -87,7 +87,7 @@ export function persistUnmount(
   // the content the editor was mounted with.
   const loaded = re.originalMarkdown
   const base = re.storedMarkdown
-  const changed = re.unmount()
+  const changed = textToSave(re.unmount(), base, prevId, pageStore)
   if (changed === null) {
     // Unchanged: no op appended → existing committed content is canonical.
     void dropDraft(prevId)
@@ -473,6 +473,7 @@ function EditableBlockInner({
       if (
         !(await editRef.current(blockId, contentWithoutLink, {
           merge: false,
+          baseText: content,
           revertOnFailure: true,
         }))
       )
@@ -488,7 +489,7 @@ function EditableBlockInner({
           }),
       })
     },
-    [blockId, rootParentId, t],
+    [blockId, content, rootParentId, t],
   )
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -533,7 +534,7 @@ function EditableBlockInner({
       e.preventDefault()
       const separator = content === '' || /\s$/.test(content) ? '' : ' '
       const linked = `${content}${separator}${blockLinkToken(pageId)}`
-      if (!(await editRef.current(blockId, linked))) {
+      if (!(await editRef.current(blockId, linked, { baseText: content }))) {
         logger.warn('EditableBlock', 'linking a dropped page failed', { blockId, pageId })
       }
     },

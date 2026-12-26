@@ -88,11 +88,14 @@ test.describe('Escape from a block @editor @journal', () => {
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await expect(rows(page)).toHaveText(['task', 'parent', 'child'])
+    // Tab's answer moves the child under its parent.
+    await expect(rows(page).last().getByTestId('indent-guide')).toBeAttached()
     await expect(selectedCheckboxes(page)).toHaveCount(0)
   })
 
   test('Escape selects the block without a bar, a shift or a hidden checkbox', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(rows(page).getByTestId('task-checkbox-todo')).toBeVisible()
     const atRest = await textBoxes(page)
 
     for (const text of ['task', 'parent']) {

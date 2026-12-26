@@ -195,6 +195,18 @@ describe('PageHeaderMenu interaction', () => {
     expect(onOpenOutline).toHaveBeenCalledOnce()
   })
 
+  it('does not scroll back to the first item as it takes the focus', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    renderMenu({ kebabOpen: true })
+    const first = screen.getByRole('menuitem', { name: 'Add alias' })
+    await waitFor(() => {
+      expect(first).toHaveFocus()
+    })
+    const calls = focus.mock.calls.filter((_, i) => focus.mock.contexts[i] === first)
+    expect(calls).toEqual([[{ preventScroll: true }]])
+    focus.mockRestore()
+  })
+
   it('calls onShowInGraph from the "Show in graph" item, reached by arrow key after Open outline', async () => {
     const onShowInGraph = vi.fn()
     const user = userEvent.setup()

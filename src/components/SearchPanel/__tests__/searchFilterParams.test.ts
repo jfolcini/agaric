@@ -13,14 +13,16 @@
  *    sentinel instead of dropping the tag constraint (which would
  *    return EVERY FTS match while the tag chip renders as active).
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   astFilterParams,
   type SearchFilterParams,
+  treeFilterParams,
   UNRESOLVED_TAG_SENTINEL,
 } from '@/components/SearchPanel/searchFilterParams'
-import type { AstFilterProjection } from '@/lib/search-query'
+import { logger } from '@/lib/logger'
+import { type AstFilterProjection, type FilterNode, parse } from '@/lib/search-query'
 
 function emptyProjection(): AstFilterProjection {
   return {
@@ -40,6 +42,47 @@ function emptyProjection(): AstFilterProjection {
     excludedPropertyFilters: [],
   }
 }
+
+describe('treeFilterParams', () => {
+  const tree = (query: string, tags: Record<string, string | string[] | null> = {}) => {
+    const ast = parse(query)
+    if (ast.expr === undefined) throw new Error(`no tree in ${query}`)
+    return treeFilterParams({ ...ast, expr: ast.expr as FilterNode }, new Map(Object.entries(tags)))
+      .filterExpr
+  }
+  const tag = (id: string) => ({ type: 'Leaf', primitive: { type: 'Tag', tag: id } })
+
+  it('sends a tag as its id, a name over nested tags as any of them, an unknown one as nothing', () => {
+    const tags = { work: 'WORK', home: ['GARDEN', 'KITCHEN'], typo: null }
+    expect(tree('tag:#work OR tag:#home OR tag:#typo', tags)).toEqual({
+      type: 'Or',
+      children: [
+        tag('WORK'),
+        { type: 'Or', children: [tag('GARDEN'), tag('KITCHEN')] },
+        { type: 'Or', children: [] },
+      ],
+    })
+  })
+
+  it('sends under: as the condition that also holds what a block inherits', () => {
+    expect(tree('under:#work OR tag:#work', { work: 'WORK' })).toEqual({
+      type: 'Or',
+      children: [{ type: 'Leaf', primitive: { type: 'TagUnder', tag: 'WORK' } }, tag('WORK')],
+    })
+  })
+
+  it('finds nothing for a page pattern too long to match, and logs it', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    expect(tree(`path:${'a'.repeat(10_000)} OR state:TODO`)).toEqual({ type: 'Or', children: [] })
+    expect(warn).toHaveBeenCalledWith(
+      'SearchPanel',
+      'could not compile the query',
+      undefined,
+      expect.any(Error),
+    )
+    warn.mockRestore()
+  })
+})
 
 describe('astFilterParams', () => {
   it('collapses empty arrays to undefined and passes null date filters through', () => {

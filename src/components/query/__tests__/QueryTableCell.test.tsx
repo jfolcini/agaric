@@ -18,7 +18,7 @@ import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
 import { QueryResult } from '@/components/query/QueryResult'
 import { QueryResultTable, type TableColumn } from '@/components/query/QueryResultTable'
 import type { PropertyDefinition } from '@/lib/bindings'
-import { formatDatetimeForDisplay } from '@/lib/datetime-value'
+import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
@@ -336,7 +336,8 @@ describe('a query table cell against the mock backend', () => {
   })
 
   describe('a date with a time', () => {
-    const before = formatDatetimeForDisplay('2099-01-15T09:30Z')
+    const stored = localPartsToDatetime('2099-01-15', '09:30')
+    const before = '2099-01-15 09:30'
 
     async function openLent(user: ReturnType<typeof userEvent.setup>) {
       await invoke('create_property_def', {
@@ -348,7 +349,7 @@ describe('a query table cell against the mock backend', () => {
       await invoke('set_property', {
         blockId: SEED_IDS.BLOCK_MTG_1,
         key: 'lent',
-        value: { ...makePropertyRow({ key: 'lent' }), value_date: '2099-01-15T09:30Z' },
+        value: { ...makePropertyRow({ key: 'lent' }), value_date: stored },
       })
       mockedInvoke.mockClear()
       render(<QueryResult expression={`${QUERY} columns:lent`} />)

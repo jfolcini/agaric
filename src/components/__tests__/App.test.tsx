@@ -27,6 +27,7 @@ import { FocusModeProvider } from '@/hooks/useFocusMode'
 import { _resetHardwareKeyboardLatchForTests } from '@/hooks/useHasHardwareKeyboard'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { PrimaryFocusProvider } from '@/hooks/usePrimaryFocus'
 import { announce } from '@/lib/announcer'
 import type { BugReport } from '@/lib/bindings'
 import { i18n, t } from '@/lib/i18n'
@@ -1684,6 +1685,35 @@ describe('App', () => {
       )
     })
 
+    it('goes to the new view from a field outside it, scrolling nothing', async () => {
+      render(<App />)
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      const main = document.getElementById('main-content') as HTMLElement
+      const focus = vi.spyOn(main, 'focus')
+      const field = document.createElement('input')
+      document.body.append(field)
+      field.focus()
+      await toTrash()
+      expect(main).toHaveFocus()
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false })
+      field.remove()
+    })
+
+    it('goes on from the pane to what the new view focuses first', async () => {
+      render(
+        <PrimaryFocusProvider>
+          <App />
+        </PrimaryFocusProvider>,
+      )
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      await toTrash()
+      expect(document.getElementById('main-content')).toHaveFocus()
+      act(() => useNavigationStore.getState().setView('pages'))
+      await waitFor(() =>
+        expect(screen.getByLabelText(t('pageBrowser.searchPlaceholder'))).toHaveFocus(),
+      )
+    })
+
     it('stays in a menu open over it', async () => {
       render(<App />)
       await screen.findByRole('combobox', { name: /Switch space/ })
@@ -2017,6 +2047,103 @@ describe('App', () => {
       expect(main).toBeInTheDocument()
       expect(main?.getAttribute('data-slot')).toBe('scroll-area-viewport')
       expect(main?.getAttribute('tabindex')).toBe('-1')
+    })
+
+    it.each([
+      { opens: 'a block', land: () => useNavigationStore.setState({ selectedBlockId: 'B1' }) },
+      { opens: 'a day', land: () => useJournalStore.setState({ scrollToDate: '2026-01-02' }) },
+    ])(
+      'starts the journal, last left scrolled down, at the top as it opens on $opens',
+      async ({ land }) => {
+        render(<App />)
+        await screen.findByRole('combobox', { name: /Switch space/ })
+        const main = document.querySelector('#main-content') as HTMLElement
+        act(() => {
+          main.scrollTop = 300
+          main.dispatchEvent(new Event('scroll'))
+          useNavigationStore.getState().setView('tags')
+        })
+        act(() => {
+          useNavigationStore.getState().setView('journal')
+          land()
+        })
+        expect(main.scrollTop).toBe(0)
+      },
+    )
+
+    describe('the place a view was last left at', () => {
+      const scrollTo = (main: HTMLElement, top: number) => {
+        main.scrollTop = top
+        main.dispatchEvent(new Event('scroll'))
+      }
+      const mountApp = async (): Promise<HTMLElement> => {
+        useJournalStore.setState({ mode: 'daily', scrollToDate: null, scrollToPanel: null })
+        render(<App />)
+        await screen.findByRole('combobox', { name: /Switch space/ })
+        return document.getElementById('main-content') as HTMLElement
+      }
+      const setView = (view: 'journal' | 'tags' | 'trash') =>
+        act(() => useNavigationStore.getState().setView(view))
+      const setMode = (mode: 'daily' | 'agenda') =>
+        act(() => useJournalStore.getState().setMode(mode))
+
+      it('comes back with it, for the Agenda apart from the rest of the journal', async () => {
+        const main = await mountApp()
+        act(() => scrollTo(main, 300))
+        setMode('agenda')
+        expect(main.scrollTop).toBe(0)
+        act(() => scrollTo(main, 200))
+        setMode('daily')
+        expect(main.scrollTop).toBe(300)
+        setMode('agenda')
+        expect(main.scrollTop).toBe(200)
+        // No other view shares the Agenda's.
+        setView('tags')
+        expect(main.scrollTop).toBe(0)
+      })
+
+      it('stays that of a view a day waiting in the journal is not for', async () => {
+        const main = await mountApp()
+        setView('tags')
+        act(() => scrollTo(main, 300))
+        setView('trash')
+        act(() => {
+          useJournalStore.setState({ scrollToDate: '2026-01-02' })
+        })
+        setView('tags')
+        expect(main.scrollTop).toBe(300)
+      })
+    })
+
+    it('leaves the focus with what a new view has given it to by the next frame', async () => {
+      render(<App />)
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      act(() => useNavigationStore.getState().setView('trash'))
+      const main = document.getElementById('main-content') as HTMLElement
+      const inView = document.createElement('button')
+      main.append(inView)
+      inView.focus()
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+      expect(inView).toHaveFocus()
+
+      // Or to a field that opened over it, as find in page's.
+      act(() => useNavigationStore.getState().setView('pages'))
+      const over = document.createElement('input')
+      document.body.append(over)
+      over.focus()
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+      expect(over).toHaveFocus()
+
+      over.remove()
+      inView.remove()
+      // Not with the button a closing palette gives it back to.
+      act(() => useNavigationStore.getState().setView('tags'))
+      const opener = document.createElement('button')
+      document.body.append(opener)
+      opener.focus()
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+      expect(main).toContainElement(document.activeElement as HTMLElement)
+      opener.remove()
     })
 
     // The main content scroller re-applies the bottom safe-area
