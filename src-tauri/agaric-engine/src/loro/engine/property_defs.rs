@@ -23,7 +23,7 @@ const FIELD_DESCRIPTION: &str = "description";
 /// `def` as the root stores it. `multiple` and `description` are written only
 /// when set, so a definition written before they existed is still the map
 /// this builds.
-fn def_to_loro(def: &PropertyDefState) -> LoroValue {
+pub(super) fn def_to_loro(def: &PropertyDefState) -> LoroValue {
     let options = def
         .options
         .as_deref()
@@ -96,7 +96,7 @@ fn renamed_options(options: Option<&str>, old: &str, new: &str) -> Option<String
 }
 
 /// The slot of `space`'s definition of `key`. A space id holds no `/`.
-fn slot(space: &str, key: &str) -> String {
+pub(super) fn slot(space: &str, key: &str) -> String {
     format!("{space}/{key}")
 }
 
@@ -215,39 +215,37 @@ impl LoroEngine {
     ) -> Result<Vec<(LoroMap, LoroValue)>, AppError> {
         let mut movable = Vec::new();
         let mut err = None;
-        self.doc
-            .get_map(BLOCK_PROPERTIES_ROOT)
-            .for_each(|block_id, voc| {
-                if err.is_some() {
-                    return;
-                }
-                let Some(block_props) = voc.into_container().ok().and_then(|c| c.into_map().ok())
-                else {
+        self.for_each_slot(BLOCK_PROPERTIES_ROOT, |block_id, voc| {
+            if err.is_some() {
+                return;
+            }
+            let Some(block_props) = voc.into_container().ok().and_then(|c| c.into_map().ok())
+            else {
+                err = Some(AppError::validation(format!(
+                    "loro: rename block {block_id} props is not a LoroMap"
+                )));
+                return;
+            };
+            let Some(held) = block_props.get(old_key) else {
+                return;
+            };
+            if !self.is_in_space(block_id, space) {
+                return;
+            }
+            let taken = shown.is_none_or(|shown| shown.contains(block_id))
+                && block_props
+                    .get(new_key)
+                    .is_some_and(|voc| !matches!(voc.into_value(), Ok(LoroValue::Null)));
+            match held.into_value() {
+                Ok(value) if !taken => movable.push((block_props, value)),
+                Ok(_) => {}
+                Err(_) => {
                     err = Some(AppError::validation(format!(
-                        "loro: rename block {block_id} props is not a LoroMap"
+                        "loro: rename {block_id}/{old_key} expected scalar"
                     )));
-                    return;
-                };
-                let Some(held) = block_props.get(old_key) else {
-                    return;
-                };
-                if !self.is_in_space(block_id, space) {
-                    return;
                 }
-                let taken = shown.is_none_or(|shown| shown.contains(block_id))
-                    && block_props
-                        .get(new_key)
-                        .is_some_and(|voc| !matches!(voc.into_value(), Ok(LoroValue::Null)));
-                match held.into_value() {
-                    Ok(value) if !taken => movable.push((block_props, value)),
-                    Ok(_) => {}
-                    Err(_) => {
-                        err = Some(AppError::validation(format!(
-                            "loro: rename {block_id}/{old_key} expected scalar"
-                        )));
-                    }
-                }
-            });
+            }
+        });
         err.map_or(Ok(movable), Err)
     }
 
@@ -302,34 +300,32 @@ impl LoroEngine {
     ) -> Result<Vec<(LoroMap, PropertyValue)>, AppError> {
         let mut holding = Vec::new();
         let mut err = None;
-        self.doc
-            .get_map(BLOCK_PROPERTIES_ROOT)
-            .for_each(|block_id, voc| {
-                if err.is_some() {
-                    return;
-                }
-                let Some(block_props) = voc.into_container().ok().and_then(|c| c.into_map().ok())
-                else {
-                    err = Some(AppError::validation(format!(
-                        "loro: rename option block {block_id} props is not a LoroMap"
-                    )));
-                    return;
-                };
-                let held = block_props
-                    .get(key)
-                    .and_then(|voc| voc.into_value().ok())
-                    .and_then(|held| PropertyValue::from_loro(held).ok());
-                let holds = match &held {
-                    Some(PropertyValue::Str(s)) => s == value,
-                    Some(PropertyValue::List(list)) => list.texts().any(|s| s == value),
-                    _ => false,
-                };
-                if let (Some(held), true) = (held, holds)
-                    && self.is_in_space(block_id, space)
-                {
-                    holding.push((block_props, held));
-                }
-            });
+        self.for_each_slot(BLOCK_PROPERTIES_ROOT, |block_id, voc| {
+            if err.is_some() {
+                return;
+            }
+            let Some(block_props) = voc.into_container().ok().and_then(|c| c.into_map().ok())
+            else {
+                err = Some(AppError::validation(format!(
+                    "loro: rename option block {block_id} props is not a LoroMap"
+                )));
+                return;
+            };
+            let held = block_props
+                .get(key)
+                .and_then(|voc| voc.into_value().ok())
+                .and_then(|held| PropertyValue::from_loro(held).ok());
+            let holds = match &held {
+                Some(PropertyValue::Str(s)) => s == value,
+                Some(PropertyValue::List(list)) => list.texts().any(|s| s == value),
+                _ => false,
+            };
+            if let (Some(held), true) = (held, holds)
+                && self.is_in_space(block_id, space)
+            {
+                holding.push((block_props, held));
+            }
+        });
         err.map_or(Ok(holding), Err)
     }
 
@@ -433,38 +429,36 @@ impl LoroEngine {
     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
         let mut holders = Vec::new();
         let mut err = None;
-        self.doc
-            .get_map(BLOCK_PROPERTIES_ROOT)
-            .for_each(|block_id, voc| {
-                if err.is_some() {
-                    return;
-                }
-                let Some(block_props) = voc.into_container().ok().and_then(|c| c.into_map().ok())
-                else {
-                    err = Some(AppError::validation(format!(
-                        "loro: read_property_holders block {block_id} props is not a LoroMap"
-                    )));
-                    return;
-                };
-                let Some(held) = block_props.get(key) else {
-                    return;
-                };
-                if !self.is_in_space(block_id, space) {
-                    return;
-                }
-                let value = held
-                    .into_value()
-                    .map_err(|_| {
-                        AppError::validation(format!(
-                            "loro: read_property_holders {block_id}/{key} expected scalar"
-                        ))
-                    })
-                    .and_then(PropertyValue::from_loro);
-                match value {
-                    Ok(value) => holders.push((block_id.to_owned(), value)),
-                    Err(e) => err = Some(e),
-                }
-            });
+        self.for_each_slot(BLOCK_PROPERTIES_ROOT, |block_id, voc| {
+            if err.is_some() {
+                return;
+            }
+            let Some(block_props) = voc.into_container().ok().and_then(|c| c.into_map().ok())
+            else {
+                err = Some(AppError::validation(format!(
+                    "loro: read_property_holders block {block_id} props is not a LoroMap"
+                )));
+                return;
+            };
+            let Some(held) = block_props.get(key) else {
+                return;
+            };
+            if !self.is_in_space(block_id, space) {
+                return;
+            }
+            let value = held
+                .into_value()
+                .map_err(|_| {
+                    AppError::validation(format!(
+                        "loro: read_property_holders {block_id}/{key} expected scalar"
+                    ))
+                })
+                .and_then(PropertyValue::from_loro);
+            match value {
+                Ok(value) => holders.push((block_id.to_owned(), value)),
+                Err(e) => err = Some(e),
+            }
+        });
         err.map_or(Ok(holders), Err)
     }
 }

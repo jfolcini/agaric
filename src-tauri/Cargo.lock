@@ -167,6 +167,7 @@ dependencies = [
  "chrono",
  "insta",
  "loro",
+ "loro-common",
  "parking_lot 0.13.0",
  "proptest",
  "regex",

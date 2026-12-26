@@ -3,10 +3,12 @@
 //! Every device mints Personal and Work under the same ULID, so a device that
 //! created their tree nodes itself would hold a second node for the block
 //! after its first merge. Instead each block comes from a fixed Loro change,
-//! made once under [`SeededGenesis::peer`] and committed as bytes: every
-//! device imports the same change, so their docs share one node, each space's
-//! under a peer of its own, as one doc holds both, and a rename
-//! or recolour after it is an ordinary edit by the device that made it.
+//! made once under [`SEEDED_GENESIS_PEER`] and committed as bytes: every
+//! device imports the same change, so their docs share one node, and a rename
+//! or recolour after it is an ordinary edit by the device that made it. The
+//! change is for the document each space had before format 11, and is joined
+//! as that document is ([`super::join`]), so a new vault and a converted one
+//! share the nodes too.
 //!
 //! The bytes never change. Another change under the same peer and counters
 //! would make two devices' docs disagree about one op, so a new default
@@ -17,14 +19,15 @@ use crate::spaces::{
     SPACE_PERSONAL_DEFAULT_ACCENT, SPACE_PERSONAL_ULID, SPACE_WORK_DEFAULT_ACCENT, SPACE_WORK_ULID,
 };
 
+/// The Loro peer that made the seeded spaces' genesis changes, and nothing else.
+#[cfg(test)]
+const SEEDED_GENESIS_PEER: PeerID = 0x5EED_5EED_0000_7457;
+
 /// A seeded space's block as its genesis leaves it.
 pub struct SeededGenesis {
     pub block_id: &'static str,
     pub name: &'static str,
     pub accent: &'static str,
-    /// The Loro peer that made the genesis change, and nothing else.
-    #[cfg(test)]
-    peer: PeerID,
     bytes: &'static [u8],
 }
 
@@ -34,19 +37,22 @@ pub const SEEDED_GENESES: [SeededGenesis; 2] = [
         block_id: SPACE_PERSONAL_ULID,
         name: "Personal",
         accent: SPACE_PERSONAL_DEFAULT_ACCENT,
-        #[cfg(test)]
-        peer: 0x5EED_5EED_0000_7457,
         bytes: include_bytes!("seeded/personal.loro"),
     },
     SeededGenesis {
         block_id: SPACE_WORK_ULID,
         name: "Work",
         accent: SPACE_WORK_DEFAULT_ACCENT,
-        #[cfg(test)]
-        peer: 0x5EED_5EED_0000_7458,
         bytes: include_bytes!("seeded/work.loro"),
     },
 ];
+
+#[cfg(test)]
+impl SeededGenesis {
+    pub(super) fn bytes(&self) -> &'static [u8] {
+        self.bytes
+    }
+}
 
 impl LoroEngine {
     /// Import `genesis` unless this doc already holds its block, naming the
@@ -65,7 +71,11 @@ impl LoroEngine {
         if self.contains_block(genesis.block_id) {
             return Ok(false);
         }
-        self.import(genesis.bytes)?;
+        let doc = LoroDoc::new();
+        doc.import(genesis.bytes)
+            .map_err(|e| AppError::validation(format!("loro: seed {}: {e}", genesis.name)))?;
+        self.join_space(genesis.block_id, &doc, &VersionVector::default())?;
+        self.finish_join()?;
         if name != genesis.name {
             let meta = self.get_block_map(genesis.block_id, "seed name")?;
             let text: LoroText = meta
@@ -86,8 +96,8 @@ mod tests {
     /// How [`SeededGenesis::bytes`] was made: write this for a new seeded
     /// space's genesis, never for an existing one.
     fn make_genesis(g: &SeededGenesis) -> Vec<u8> {
-        let mut e = LoroEngine::new();
-        e.doc.set_peer_id(g.peer).unwrap();
+        let mut e = LoroEngine::new().of_one_space();
+        e.doc.set_peer_id(SEEDED_GENESIS_PEER).unwrap();
         e.apply_create_block_at(g.block_id, "page", g.name, None, 0)
             .unwrap();
         e.put_property(g.block_id, "is_space", &PropertyValue::Str("true".into()))
@@ -119,7 +129,7 @@ mod tests {
             let peers: Vec<PeerID> = committed.oplog_vv().keys().copied().collect();
             assert_eq!(
                 peers,
-                vec![g.peer],
+                vec![SEEDED_GENESIS_PEER],
                 "{}: the genesis holds ops of its own peer alone",
                 g.name
             );

@@ -29,8 +29,7 @@ impl LoroEngine {
             )));
         }
         let page_map = self
-            .doc
-            .get_map(PAGE_ALIASES_ROOT)
+            .root_of(PAGE_ALIASES_ROOT, page_id)
             .ensure_mergeable_map(page_id)
             .map_err(|e| {
                 AppError::validation(format!("loro: add_page_alias page {page_id}: {e}"))
@@ -93,7 +92,7 @@ impl LoroEngine {
     /// that reads this runs inside the user's commit.
     pub fn page_alias_claims(&self) -> Vec<(String, String)> {
         let mut pages = Vec::new();
-        self.doc.get_map(PAGE_ALIASES_ROOT).for_each(|page_id, _| {
+        self.for_each_slot(PAGE_ALIASES_ROOT, |page_id, _| {
             if self.contains_block(page_id) {
                 pages.push(page_id.to_owned());
             }
@@ -117,7 +116,7 @@ impl LoroEngine {
 
     /// The alias map `page_id` holds, if any.
     fn page_alias_map(&self, page_id: &str) -> Result<Option<LoroMap>, AppError> {
-        let Some(voc) = self.doc.get_map(PAGE_ALIASES_ROOT).get(page_id) else {
+        let Some(voc) = self.root_of(PAGE_ALIASES_ROOT, page_id).get(page_id) else {
             return Ok(None);
         };
         voc.into_container()

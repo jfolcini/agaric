@@ -233,7 +233,7 @@ async fn what_the_other_device_wrote_on_a_moved_page_arrives_in_its_new_space_75
         assert_eq!(
             device.row(&block).await,
             Some((
-                "edited on Bedited on A, after its move".to_owned(),
+                "edited on A, after its moveedited on B".to_owned(),
                 Some(SPACE_PERSONAL_ULID.to_owned())
             )),
             "{}: the edit",

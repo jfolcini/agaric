@@ -602,7 +602,7 @@ impl LoroEngine {
         key: &str,
         value: &PropertyValue,
     ) -> Result<(), AppError> {
-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
+        let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
         // Read first: a doc written before #7838 holds a regular container
         // here, which `ensure_mergeable_map` refuses.
         let block_props: LoroMap = match props_root.get(block_id) {
@@ -663,7 +663,7 @@ impl LoroEngine {
     /// [`Self::apply_delete_property`] without the commit; `false` when there
     /// was nothing to remove.
     pub(super) fn remove_property(&mut self, block_id: &str, key: &str) -> Result<bool, AppError> {
-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
+        let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
         let Some(voc) = props_root.get(block_id) else {
             // No props ever written for this block — idempotent no-op.
             return Ok(false);
@@ -706,7 +706,7 @@ impl LoroEngine {
     /// also **convergent**: two peers concurrently adding the same tag
     /// write the same key and merge to one entry via per-key LWW.
     pub fn apply_add_tag(&mut self, block_id: &str, tag_id: &str) -> Result<(), AppError> {
-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
+        let tags_root = self.root_of(BLOCK_TAGS_ROOT, block_id);
         match tags_slot(&tags_root, block_id, "add_tag")? {
             Some(TagsSlot::Map(tag_map)) => {
                 // Rename-aware re-key. A tag renamed after it was
@@ -877,7 +877,7 @@ impl LoroEngine {
     /// element a concurrent add left behind. Matching by value
     /// also means no name resolution is needed here at all.
     pub fn apply_remove_tag(&mut self, block_id: &str, tag_id: &str) -> Result<(), AppError> {
-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
+        let tags_root = self.root_of(BLOCK_TAGS_ROOT, block_id);
         let mut removed_any = false;
         match tags_slot(&tags_root, block_id, "remove_tag")? {
             // No tag container for this block — idempotent no-op.
@@ -931,7 +931,7 @@ impl LoroEngine {
         block_id: &str,
         tag_ids: &[&str],
     ) -> Result<(), AppError> {
-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
+        let tags_root = self.root_of(BLOCK_TAGS_ROOT, block_id);
         let list = tags_root
             .insert_container(block_id, LoroList::new())
             .map_err(|e| {

@@ -1,6 +1,7 @@
 //! The engine reprojection: rebuild the SQL primary state from the Loro snapshot
 //! in `loro_doc_state`, and the `loro_doc_delta` rows boot reads.
 
+use agaric_engine::loro::snapshot::convert::joined_for_recovery;
 use sqlx::SqlitePool;
 
 use crate::db::now_ms;
@@ -150,9 +151,21 @@ async fn load_saved_engine(
     pool: &SqlitePool,
     with_deltas: bool,
 ) -> Result<Saved, agaric_core::error::AppError> {
-    let saved = agaric_engine::loro::snapshot::load_saved_rows(pool, with_deltas).await?;
+    let saved = agaric_engine::loro::snapshot::load_saved_rows(
+        pool,
+        agaric_engine::loro::snapshot::SavedDocs::Vault,
+        with_deltas,
+    )
+    .await?;
     let Some(rows) = saved.into_iter().next() else {
-        return Ok(Saved::Nothing);
+        // Not converted yet (#7901).
+        return Ok(match joined_for_recovery(pool).await {
+            Ok(joined) => joined.map_or(Saved::Nothing, |joined| Saved::Engine(Box::new(joined))),
+            Err(e) => {
+                tracing::error!(error = %e, "recovery (#2504): the saved documents do not join");
+                Saved::Unreadable
+            }
+        });
     };
     // An empty snapshot column holds no recoverable state.
     let snapshot = rows.snapshot.as_deref().filter(|bytes| !bytes.is_empty());

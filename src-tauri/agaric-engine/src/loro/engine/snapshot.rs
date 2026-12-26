@@ -470,12 +470,12 @@ impl LoroEngine {
             });
         }
 
-        // Structural / fallback path. The kept blocks are moved by ops this
-        // import's diff does not hold, so they take the brute-force path
-        // below, as `migrated` does.
-        let (purged, kept) = self.reindex_purged_and_kept()?;
+        // Structural / fallback path. The kept blocks and the merged twins are
+        // moved by ops this import's diff does not hold, so either takes the
+        // brute-force path below, as `migrated` does.
+        let (purged, kept, merged) = self.reindex_purged_and_kept()?;
 
-        if cap.fallback || migrated || !kept.is_empty() {
+        if cap.fallback || migrated || merged || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
             // inherited-tag cache. No
             // rank-only hint here — the fallback exists precisely because we
@@ -514,13 +514,21 @@ impl LoroEngine {
     }
 
     /// Rebuilds the index after a structural import. Returns the blocks the
-    /// import purged (ids live before it and gone after the rebuild) and the
-    /// Trash pages of the local blocks kept from that purge.
+    /// import purged (ids live before it and gone after the rebuild), the Trash
+    /// pages of the local blocks kept from that purge, and whether it merged any
+    /// twin.
     fn reindex_purged_and_kept(
         &mut self,
-    ) -> Result<(Vec<agaric_core::ulid::BlockId>, Vec<super::KeptLocalText>), AppError> {
+    ) -> Result<
+        (
+            Vec<agaric_core::ulid::BlockId>,
+            Vec<super::KeptLocalText>,
+            bool,
+        ),
+        AppError,
+    > {
         let before = self.index.clone();
-        self.rebuild_index();
+        let merged = self.merge_twins()?;
         let kept = self.keep_unseen_local_blocks(&before)?;
         if !kept.is_empty() {
             self.rebuild_index();
@@ -530,7 +538,7 @@ impl LoroEngine {
             .filter(|id| !self.index.contains_key(*id))
             .map(|s| agaric_core::ulid::BlockId::from_trusted(s))
             .collect();
-        Ok((purged, kept))
+        Ok((purged, kept, merged))
     }
 
     /// Imports `payload` and returns the two things the caller needs from it:
@@ -1080,7 +1088,7 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
         cap.fallback = true;
         return;
     };
-    match name.to_string().as_str() {
+    match filed::root_base(name) {
         // Engine metadata (format-version stamp, sibling-order marker) is not a
         // block — ignore.
         ENGINE_META_ROOT => {}

@@ -1395,6 +1395,12 @@ fn recover_and_bootstrap(
             );
         }
     }
+    // Boot-fatal too: it leaves the vault as it was and says what is wrong.
+    tauri::async_runtime::block_on(agaric_engine::loro::snapshot::convert::convert_saved_docs(
+        &pools.write,
+        &loro_state.registry,
+        device_id,
+    ))?;
     let started = std::time::Instant::now();
     // Boot-fatal, like the epoch load above. Going on without a space's
     // engine would let the first save overwrite the snapshot this build cannot

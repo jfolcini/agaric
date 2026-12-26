@@ -70,8 +70,9 @@ impl LoroEngine {
     /// and for one minted under this device's retired pre-reset peer id,
     /// which no device holds now: like a device that is gone, nobody created it.
     pub fn created_here(&self, block_id: &str) -> bool {
+        let own = || filed::own_before(self.doc.peer_id(), self.converted_spaces.values());
         self.node_for(block_id)
-            .is_some_and(|node| node.peer == self.doc.peer_id())
+            .is_some_and(|node| own().contains(&node.peer))
     }
     /// Lean, content-only companion to [`Self::read_block`] for the edit
     /// hot path.
@@ -184,7 +185,7 @@ impl LoroEngine {
         &self,
         block_id: &str,
     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
+        let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
         let Some(voc) = props_root.get(block_id) else {
             return Ok(Vec::new());
         };
@@ -234,7 +235,7 @@ impl LoroEngine {
         block_id: &str,
         key: &str,
     ) -> Result<Option<PropertyValue>, AppError> {
-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
+        let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
         let Some(voc) = props_root.get(block_id) else {
             return Ok(None);
         };
@@ -297,7 +298,7 @@ impl LoroEngine {
     /// used by the sync-pull projection, engine unit tests and
     /// parity-check paths.
     pub fn read_tags(&self, block_id: &str) -> Result<Vec<String>, AppError> {
-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
+        let tags_root = self.root_of(BLOCK_TAGS_ROOT, block_id);
         let mut out: Vec<String> = Vec::new();
         let mut err: Option<AppError> = None;
         let mut push_unique = |tag_id: String| {
@@ -363,7 +364,7 @@ impl LoroEngine {
     /// import projection and the reconciliation oracle read them.
     pub fn read_tag_edges(&self) -> Result<Vec<(String, String)>, AppError> {
         let mut blocks = Vec::new();
-        self.doc.get_map(BLOCK_TAGS_ROOT).for_each(|block_id, _| {
+        self.for_each_slot(BLOCK_TAGS_ROOT, |block_id, _| {
             if self.contains_block(block_id) {
                 blocks.push(block_id.to_owned());
             }

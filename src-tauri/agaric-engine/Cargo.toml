@@ -47,6 +47,9 @@ specta = { version = "=2.0.0-rc.29", features = ["derive", "chrono04"] }
 # depend on it); agaric-sync mirrors it. Not part of any coupled
 # dep stack per AGENTS.md §"Coupled Dependency Updates".
 loro = "1.19.1"
+# `loro/engine/join.rs` renames mergeable containers, whose marker only this
+# crate reads and writes.
+loro-common = "1.21.0"
 # `loro/engine/mod.rs` derives peer ids + block-content hashes via `xxh3_64`.
 # Version/features mirror the app crate exactly.
 xxhash-rust = { version = "0.8", features = ["xxh3"] }

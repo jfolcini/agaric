@@ -74,14 +74,17 @@ use agaric_store::op::{PropertyList, PropertyListItem};
 ///
 /// # Collision math
 ///
-/// Birthday-bound for `n` independent draws over a 2^64 space:
-/// collision probability ≈ `n² / 2^65`.  For `n = 10_000` devices
-/// that's ≈ 2.7e-12; for `n = 1_000_000` devices ≈ 2.7e-8 — well
+/// Birthday-bound for `n` independent draws over a 2^63 space:
+/// collision probability ≈ `n² / 2^64`.  For `n = 10_000` devices
+/// that's ≈ 5.4e-12; for `n = 1_000_000` devices ≈ 5.4e-8 — well
 /// below "ever happens in practice" thresholds.  Loro's documented
 /// requirement is "Never reuse the same PeerID across concurrent
 /// writers"; the birthday bound is the quantitative case that we won't.
+///
+/// The top bit is clear: it marks what the conversion of an older vault renamed
+/// ([`filed`]).
 pub fn peer_id_from_device_id(device_id: &str) -> PeerID {
-    xxhash_rust::xxh3::xxh3_64(device_id.as_bytes())
+    filed::native_peer(xxhash_rust::xxh3::xxh3_64(device_id.as_bytes()))
 }
 
 /// Map `(device_id, peer_id_epoch)` into a `loro::PeerID`.
@@ -111,8 +114,7 @@ pub fn peer_id_from_device_id(device_id: &str) -> PeerID {
 ///
 /// - `epoch == 0` (the lifetime value for any vault that never went
 ///   through a snapshot RESET) MUST return exactly
-///   `peer_id_from_device_id(device_id)` — existing vaults keep their
-///   wire-visible `PeerID` with no migration.
+///   `peer_id_from_device_id(device_id)`.
 /// - For `epoch > 0` the salted byte layout below
 ///   (`device_id ‖ 0x00 ‖ "loro-peer-epoch" ‖ 0x00 ‖ epoch_le_u64`)
 ///   is a pinned wire-format contract: a device that re-derives its
@@ -135,7 +137,7 @@ pub fn peer_id_for_epoch(device_id: &str, epoch: u64) -> PeerID {
     buf.extend_from_slice(b"loro-peer-epoch");
     buf.push(0);
     buf.extend_from_slice(&epoch.to_le_bytes());
-    xxhash_rust::xxh3::xxh3_64(&buf)
+    filed::native_peer(xxhash_rust::xxh3::xxh3_64(&buf))
 }
 
 /// **Legacy** top-level LoroMap key holding the per-block sub-maps of
@@ -239,11 +241,22 @@ const PROPERTY_DEFINITIONS_ROOT: &str = "property_definitions";
 /// field maps. See [`attachments`](self::attachments).
 const BLOCK_ATTACHMENTS_ROOT: &str = "block_attachments";
 
+/// The roots that hold one map per block. See [`filed`] for their names.
+const PER_BLOCK_ROOTS: [&str; 4] = [
+    BLOCK_PROPERTIES_ROOT,
+    BLOCK_TAGS_ROOT,
+    PAGE_ALIASES_ROOT,
+    BLOCK_ATTACHMENTS_ROOT,
+];
+
 // Field keys inside a tree node's meta map.  Kept as &'static str constants
 // so the round-trip read path uses the same key strings the writer used.
 const FIELD_BLOCK_ID: &str = "block_id";
 const FIELD_BLOCK_TYPE: &str = "block_type";
 const FIELD_CONTENT: &str = "content";
+/// On a node a space move put in a document of format 10: when, in ms. Read,
+/// never written.
+const FIELD_MOVED_AT: &str = "moved_at";
 /// Legacy sibling-order sort key. Retired as the *ordering source* in
 /// favour of Loro's native fractional index, but still written by the legacy
 /// position-based apply path so historical op-log replay can convert a sparse
@@ -528,6 +541,10 @@ pub struct LoroEngine {
     /// Essentially never populated in practice (op-log replay is seq-ordered
     /// and the UI creates parents first) — a correctness safety net.
     pending_parent: HashMap<String, String>,
+    /// [`Self::of_one_space`]
+    one_space: bool,
+    /// [`Self::find_converted_spaces`]
+    converted_spaces: HashMap<u32, String>,
 }
 
 impl LoroEngine {
@@ -535,10 +552,15 @@ impl LoroEngine {
     /// first commit; for any path that needs a stable peer id (sync,
     /// op-log replay) use [`LoroEngine::with_peer_id`].
     pub fn new() -> Self {
+        let doc = LoroDoc::new();
+        doc.set_peer_id(filed::native_peer(doc.peer_id()))
+            .expect("a document with no operations takes any writer id");
         Self {
-            doc: LoroDoc::new(),
+            doc,
             index: HashMap::new(),
             pending_parent: HashMap::new(),
+            one_space: false,
+            converted_spaces: HashMap::new(),
         }
     }
 
@@ -558,7 +580,7 @@ impl LoroEngine {
 
     /// [`Self::with_peer_id`] with an explicit peer-id epoch.
     ///
-    /// `epoch == 0` is byte-for-byte the legacy [`Self::with_peer_id`]
+    /// `epoch == 0` is the [`Self::with_peer_id`]
     /// mapping; `epoch > 0` derives a fresh `PeerID` via
     /// [`peer_id_for_epoch`] so a post-snapshot-RESET engine never
     /// re-mints `(peer, counter)` ids that collide with the device's
@@ -578,6 +600,8 @@ impl LoroEngine {
             doc,
             index: HashMap::new(),
             pending_parent: HashMap::new(),
+            one_space: false,
+            converted_spaces: HashMap::new(),
         })
     }
 
@@ -599,6 +623,12 @@ impl LoroEngine {
 /// Tree slot/position mechanics, the `block_id -> TreeID` index, and the
 /// pending-parent reconciler.
 mod tree;
+
+/// Which root maps hold a block's properties, tags, aliases and files.
+pub mod filed;
+
+/// The documents of all spaces, joined into one.
+pub mod join;
 
 /// One-time migration of a position-scheme doc to fractional sibling order.
 mod migration;
@@ -1086,7 +1116,7 @@ mod tests {
         use super::peer_id_for_epoch;
         assert_eq!(
             peer_id_for_epoch("01ARZ3NDEKTSV4RRFFQ69G5FAV", 1),
-            0xd95d_315c_0529_08ad_u64,
+            0x595d_315c_0529_08ad_u64,
         );
         assert_eq!(
             peer_id_for_epoch("01ARZ3NDEKTSV4RRFFQ69G5FAV", 2),
