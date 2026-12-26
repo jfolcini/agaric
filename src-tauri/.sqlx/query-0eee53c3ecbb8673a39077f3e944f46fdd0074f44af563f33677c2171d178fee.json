@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.content AS \"now!\", json_extract(o.payload, '$.to_text') AS \"wrote!: String\"\n           FROM op_log o JOIN blocks b ON b.id = ?\n           WHERE o.device_id = ? AND o.seq = ? AND o.op_type = 'edit_block'\n             AND b.content IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "now!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "name": "wrote!: String",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "0eee53c3ecbb8673a39077f3e944f46fdd0074f44af563f33677c2171d178fee"
+}

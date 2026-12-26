@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT seq, reverses_seq, is_undo AS \"is_undo!: bool\" FROM op_log\n           WHERE block_id = ? AND device_id = ?\n             AND op_type = 'edit_block' AND is_replicated = 0\n           ORDER BY seq",
+  "describe": {
+    "columns": [
+      {
+        "name": "seq",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "seq"
+          }
+        }
+      },
+      {
+        "name": "reverses_seq",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "reverses_seq"
+          }
+        }
+      },
+      {
+        "name": "is_undo!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "op_log",
+            "name": "is_undo"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "1d58a61ba118251ed8ea9ab94e6c5167dd7ce45f9bf67ff1ceb11868f0b4b2a0"
+}
