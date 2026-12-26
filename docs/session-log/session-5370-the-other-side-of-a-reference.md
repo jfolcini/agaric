@@ -1,4 +1,4 @@
-# Session 5313 — The other side of a reference
+# Session 5370 — The other side of a reference
 
 Step 4 of #7857: the page of a `#person` shows a *#book · Author* section with the blocks whose `author` is that page, one section per property, read from the values.
 
