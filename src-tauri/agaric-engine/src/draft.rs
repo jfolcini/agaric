@@ -57,9 +57,9 @@ pub enum DraftWrite {
     /// [`MAX_CONTENT_LENGTH`](crate::block_ops::MAX_CONTENT_LENGTH): nothing
     /// is written and the row is kept.
     Oversized(usize),
-    /// The row is deleted and `to_text` appended as the `edit_block` op
+    /// The row is deleted and the text appended as the `edit_block` op
     /// `record`, which the caller projects.
-    Written { record: OpRecord, to_text: String },
+    Written { record: OpRecord },
 }
 
 /// The refusal of a draft of `len` bytes ([`DraftWrite::Oversized`]).
@@ -340,7 +340,7 @@ pub async fn write_draft_in_tx(
         return Ok(DraftWrite::Oversized(to_text.len()));
     }
     let record = flush_draft_in_tx(tx, device_id, block_id, &to_text, overwrites).await?;
-    Ok(DraftWrite::Written { record, to_text })
+    Ok(DraftWrite::Written { record })
 }
 
 /// Append `content` as the block's `edit_block` op and delete its draft row.
