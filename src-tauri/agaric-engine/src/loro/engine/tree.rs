@@ -745,6 +745,13 @@ mod twin_and_move_time_tests {
                 "both devices kept the same node of {id}"
             );
         }
+        let mut replaced = [&delta_a, &delta_b].map(|delta| sorted(&delta.replaced));
+        replaced.sort();
+        assert_eq!(
+            replaced,
+            [vec![], vec!["C", "P"]],
+            "one of them has other nodes than before, for the two blocks both made"
+        );
 
         // Each device's merge reaches the other, and changes nothing there.
         let (from_a, from_b) = (a.export_snapshot().unwrap(), b.export_snapshot().unwrap());
