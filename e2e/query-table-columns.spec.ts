@@ -6,6 +6,8 @@
  * BLOCK_MTG_2 context=@remote, project=beta.
  */
 
+import type { Page } from '@playwright/test'
+
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -50,6 +52,100 @@ test('picked query table columns keep their order after navigating away and back
   await expect(queryResult.getByRole('row').filter({ hasText: 'alpha' })).toContainText(
     'alpha@office',
   )
+})
+
+/** Sixty runs, each with its number as its distance: more than the first page of them. */
+async function seedRuns(page: Page): Promise<string[]> {
+  const { ids } = await seedPage(
+    page,
+    'Runs',
+    Array.from({ length: 60 }, (_, n): [number, string] => [0, `Run ${n + 1}`]),
+  )
+  for (const [n, id] of ids.entries()) {
+    await ipc(page, 'set_property', {
+      blockId: id,
+      key: 'distance',
+      value: {
+        value_text: null,
+        value_num: n + 1,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+  }
+  return ids
+}
+
+test('a heading sorts every match, not the first page of them, and the block keeps it @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await seedRuns(page)
+  await seedPage(page, 'Longest runs', [[0, '{{query type:property key:distance table:true}}']])
+  await openPageByTitle(page, 'Longest runs')
+  const table = page.locator('[data-testid="query-result"] table')
+  const first = table.locator('tbody tr').first()
+  await expect(table.locator('tbody tr')).toHaveCount(50)
+
+  const heading = table.getByRole('button', { name: 'Sort by Distance' })
+  await heading.click()
+  await expect(first).toContainText('Run 1')
+  await expect(table.getByRole('columnheader', { name: 'Sort by Distance' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
+  await heading.click()
+  await expect(first).toContainText('Run 60')
+  // The heading is still there under the pointer and the focus: the table never went away.
+  await expect(heading).toBeFocused()
+
+  await reopenPage(page, 'Longest runs')
+  await expect(first).toContainText('Run 60')
+})
+
+test('a row its edited cell sorts off the page stays until the next cell is done @search @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const ids = await seedRuns(page)
+  await ipc(page, 'set_property', {
+    blockId: ids[29],
+    key: 'shoe',
+    value: {
+      value_text: 'old',
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+  await seedPage(page, 'Runs by distance', [
+    [0, '{{query type:property key:distance table:true sort:distance}}'],
+  ])
+  await openPageByTitle(page, 'Runs by distance')
+  const rows = page.locator('[data-testid="query-result"] tbody tr')
+  const row = rows.filter({ hasText: 'Run 30' })
+  await row.getByRole('button', { name: 'Edit Distance: 30' }).click()
+  await row.getByRole('textbox', { name: 'Distance value' }).fill('99')
+  await row.getByRole('button', { name: 'Edit Shoe: old' }).click()
+  const shoe = row.getByRole('textbox', { name: 'Shoe value' })
+  await shoe.fill('ne')
+  await expect(row).toContainText('99')
+  await shoe.pressSequentially('w')
+  await shoe.press('Enter')
+  // Now it is past the fifty that are loaded.
+  await expect(row).toHaveCount(0)
+  // The one that takes its place comes with its values.
+  await expect(rows.last().getByRole('button', { name: 'Edit Distance: 51' })).toBeVisible()
+  await expect
+    .poll(async () => {
+      const held = await ipc<{ key: string; value_text: string | null }[]>(page, 'get_properties', {
+        blockId: ids[29],
+      })
+      return held.find(({ key }) => key === 'shoe')?.value_text
+    })
+    .toBe('new')
 })
 
 test('a column whose only value is removed stays until the page is opened again @search @editor', async ({

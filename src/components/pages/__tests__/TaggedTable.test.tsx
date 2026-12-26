@@ -13,7 +13,7 @@ import { axe } from 'vitest-axe'
 
 import { answerInvokeFromMock, mockInvokeCommands, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
-import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
+import type { BlockRow, PropertyRow, ResolvedBlock } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
@@ -73,6 +73,22 @@ const titles = () =>
     .getAllByRole('row')
     .slice(1, -1)
     .map((row) => within(row).getAllByRole('button')[0]?.textContent)
+
+/** The order the table's rows were last asked in. */
+function askedSort(): unknown {
+  const requests = mockedInvoke.mock.calls
+    .filter(([cmd]) => cmd === 'run_advanced_query')
+    .map(([, args]) => (args as { request: { filter: unknown; sort: unknown } }).request)
+  // The list below the table asks too, for what is `Not` in it.
+  return requests.findLast(({ filter }) => !JSON.stringify(filter).includes('"Not"'))?.sort
+}
+
+/** What the tag holds of its table. */
+async function storedTable(): Promise<unknown> {
+  const rows = (await dispatch('get_properties', { blockId: book })) as PropertyRow[]
+  const row = rows.find(({ key }) => key === 'tag_table')
+  return row ? JSON.parse(row.value_text ?? '') : null
+}
 
 const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
 
@@ -202,17 +218,84 @@ describe('a tag with fields', () => {
 
   it('keeps a made page last until a heading sorts', async () => {
     const user = userEvent.setup()
+    await createPage('Amber')
     await createBook('Dune', '1h')
     await createBook('Zed', '2h')
     show()
 
     await user.type(await findField(), 'Amber{Enter}')
     await waitFor(() => expect(titles()).toEqual(['Dune', 'Zed', 'Amber']))
-    await user.click(screen.getByRole('button', { name: /^Sort by Title/ }))
-    expect(titles()).toEqual(['Amber', 'Dune', 'Zed'])
+    // The mock lists by id whatever the sort, and Amber was made first.
+    await user.click(screen.getByRole('button', { name: 'Sort by Title' }))
+    await waitFor(() => expect(titles()).toEqual(['Amber', 'Dune', 'Zed']))
 
     await user.type(await findField(), 'Beloved{Enter}')
     await waitFor(() => expect(titles()).toEqual(['Amber', 'Dune', 'Zed', 'Beloved']))
+  })
+
+  it('no longer sorts by a property the tag has not, whose heading is gone', async () => {
+    await createBook('Dune', '1h')
+    const by = (key: string) => ({ source: { type: 'Property', key }, desc: true })
+    const table = JSON.stringify({ sort: [by('rating'), by('effort')] })
+    await dispatch('set_property', {
+      blockId: book,
+      key: 'tag_table',
+      value: { value_text: table },
+    })
+    show()
+    await screen.findByRole('button', { name: 'Sort by Effort' })
+    await waitFor(() => expect(askedSort()).toEqual([by('effort')]))
+  })
+
+  it('keeps its sort on the tag, and asks for it when it is opened again', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    const { unmount } = show()
+    const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
+    expect(askedSort()).toEqual([{ source: { type: 'Column', name: 'created' }, desc: true }])
+
+    await user.click(effort)
+    await user.click(effort)
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('button', { name: 'Sort by Title' }))
+    await user.keyboard('{/Shift}')
+    const sort = [
+      { source: { type: 'Property', key: 'effort' }, desc: true },
+      { source: { type: 'Column', name: 'content' }, desc: false },
+    ]
+    await waitFor(async () => expect(await storedTable()).toEqual({ sort }))
+    unmount()
+    queryClient.clear()
+    mockedInvoke.mockClear()
+
+    show()
+    const again = await screen.findByRole('button', { name: 'Sort by Effort, 1 of 2' })
+    expect(again.closest('th')).toHaveAttribute('aria-sort', 'descending')
+    await waitFor(() => expect(askedSort()).toEqual(sort))
+  })
+
+  it('holds nothing on the tag once no heading sorts', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    show()
+    const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
+    await user.click(effort)
+    await waitFor(async () => expect(await storedTable()).not.toBeNull())
+    await user.click(effort)
+    await user.click(effort)
+    await waitFor(async () => expect(await storedTable()).toBeNull())
+    expect(effort.closest('th')).toHaveAttribute('aria-sort', 'none')
+  })
+
+  it('says so and shows its old order when the sort cannot be saved', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    show()
+    const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
+    refuseInvoke(mockedInvoke, ['set_property'])
+    await user.click(effort)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('taggedItems.tableSaveFailed')))
+    await waitFor(() => expect(effort.closest('th')).toHaveAttribute('aria-sort', 'none'))
   })
 
   it('shows a page that was there already though it is not among the rows loaded', async () => {
@@ -337,18 +420,14 @@ describe('a tag with fields', () => {
     expect(onNavigate).toHaveBeenLastCalledWith(SEED_IDS.PAGE_MEETINGS, 'Meetings', block)
   })
 
-  it('shows and sorts by the values, also of a page made here', async () => {
+  it('shows the values of a page made here', async () => {
     const user = userEvent.setup()
-    await createBook('Dune', '4h')
     const old = await createPage('Old one')
     await dispatch('set_property', { blockId: old, key: 'effort', value: { value_text: '1h' } })
     show()
-    await screen.findByRole('button', { name: 'Edit Effort: 4h' })
 
     await user.type(await findField(), 'Old one{Enter}')
     expect(await screen.findByRole('button', { name: 'Edit Effort: 1h' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Sort by Effort/ }))
-    expect(titles()).toEqual(['Old one', 'Dune'])
   })
 
   it('leaves out a page tagged here once it is in the Trash, and keeps the others', async () => {

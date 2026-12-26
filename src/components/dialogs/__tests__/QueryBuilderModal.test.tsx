@@ -807,11 +807,13 @@ describe('QueryBuilderModal', () => {
         <QueryBuilderModal
           {...defaultProps}
           onSave={onSave}
-          initialExpression="type:tag expr:work table:true columns:owner,due_date"
+          initialExpression="type:tag expr:work table:true columns:owner,due_date sort:owner:desc"
         />,
       )
       await user.click(screen.getByRole('button', { name: /update query/i }))
-      expect(onSave).toHaveBeenCalledWith('type:tag expr:work table:true columns:owner,due_date')
+      expect(onSave).toHaveBeenCalledWith(
+        'type:tag expr:work table:true columns:owner,due_date sort:owner:desc',
+      )
     })
 
     it('keeps it when a structured query is saved', async () => {
