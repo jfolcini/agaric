@@ -51,7 +51,7 @@ Pick a row other than the default only when the item clearly sits in it; unsure,
 
 ## 2. Build
 
-Split by domain or file boundary: up to 6 builders at once, each owning at most 6 files, never one handed "refactor X across the codebase". Each item gets its own `claude/<issue>-<slug>` branch and PR, up to 10 open at once; a cloud session's designated branch is one of them. A builder whose code depends on another open PR is cut from that PR's branch, and its reviewer gets `--base`. While builders run, plan the next item.
+Split by domain or file boundary, each builder owning at most 6 files, never one handed "refactor X across the codebase". In a cloud session, start a builder for every item whose files no other builder owns: each has its own container, and the cap on open PRs below is what keeps CI from filling up. Elsewhere run up to 6 at once, since they share one machine's memory and disk. Each item gets its own `claude/<issue>-<slug>` branch and PR, up to 10 open at once; a cloud session's designated branch is one of them. A builder whose code depends on another open PR is cut from that PR's branch, and its reviewer gets `--base`. While builders run, plan the next item.
 
 ### Subagent builders
 
