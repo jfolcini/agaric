@@ -336,7 +336,7 @@ async fn what_this_device_did_to_a_page_that_moved_follows_it_7586() {
 /// old space, ran `wrote` on that, and its pull ended: its pool and docs.
 async fn b_wrote_on_the_copy_that_loses(
     dir: &TempDir,
-    wrote: impl FnOnce(&mut LoroEngine),
+    wrote: impl AsyncFnOnce(&SqlitePool, &mut LoroEngine),
 ) -> (SqlitePool, LoroEngineRegistry) {
     let pool = pool_with_both_spaces(dir).await;
     let (from, to) = (SpaceId::from_trusted(EARLIER), SpaceId::from_trusted(LATER));
@@ -357,10 +357,12 @@ async fn b_wrote_on_the_copy_that_loses(
     let b = LoroEngineRegistry::new();
     pull(&pool, &b, &a, EARLIER).await;
     wrote(
+        &pool,
         b.for_space(&from, "device-B")
             .expect("for_space")
             .engine_mut(),
-    );
+    )
+    .await;
     copy_to(&to);
     let saw = a.loro_vv(&from).expect("the old doc's version");
     {
@@ -386,7 +388,7 @@ async fn b_wrote_on_the_copy_that_loses(
 async fn a_text_written_on_the_copy_that_loses_goes_on_the_one_kept() {
     let texts = [(PAGE, "Plan of B"), (KID, "edited on B")];
     let dir = TempDir::new().expect("tempdir");
-    let (pool, _) = b_wrote_on_the_copy_that_loses(&dir, |engine| {
+    let (pool, _) = b_wrote_on_the_copy_that_loses(&dir, async |_, engine| {
         for (id, text) in texts {
             engine.apply_edit_via_diff_splice(id, text).expect("edit");
         }
@@ -402,12 +404,51 @@ async fn a_text_written_on_the_copy_that_loses_goes_on_the_one_kept() {
     }
 }
 
+/// The kept copy never had the block, so it goes there whole.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_only_the_copy_that_loses_has_goes_under_the_one_kept() {
+    let dir = TempDir::new().expect("tempdir");
+    let (pool, b) = b_wrote_on_the_copy_that_loses(&dir, async |pool, engine| {
+        engine
+            .apply_create_block_at(ADDED, "content", "added on B", Some(PAGE), usize::MAX)
+            .expect("create");
+        placed_under_the_page(pool, ADDED, true).await;
+    })
+    .await;
+
+    assert_eq!(holders(&b, ADDED), vec![LATER]);
+    let held = b
+        .for_space(&SpaceId::from_trusted(LATER), "device-B")
+        .expect("for_space")
+        .engine_mut()
+        .read_block(ADDED)
+        .expect("read")
+        .expect("the new space's doc holds it");
+    assert_eq!(held.content, "added on B");
+    assert_eq!(held.parent_id.as_deref(), Some(PAGE));
+    let live: (String, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT content, parent_id, space_id FROM blocks WHERE id = ? AND deleted_at IS NULL",
+    )
+    .bind(ADDED)
+    .fetch_one(&pool)
+    .await
+    .expect("its live row");
+    assert_eq!(
+        live,
+        (
+            "added on B".to_owned(),
+            Some(PAGE.to_owned()),
+            Some(LATER.to_owned())
+        )
+    );
+}
+
 /// The kept copy's doc has the page's block live, and its row goes to the
 /// Trash with the page: the doc follows the row.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_delete_of_the_copy_that_loses_takes_the_kept_one_with_what_is_under_it() {
     let dir = TempDir::new().expect("tempdir");
-    let (pool, b) = b_wrote_on_the_copy_that_loses(&dir, |engine| {
+    let (pool, b) = b_wrote_on_the_copy_that_loses(&dir, async |_, engine| {
         engine.apply_delete_block(PAGE, "50").expect("delete");
     })
     .await;
