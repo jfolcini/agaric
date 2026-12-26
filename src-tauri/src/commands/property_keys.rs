@@ -20,7 +20,7 @@ use agaric_engine::loro::shared::LoroState;
 use agaric_store::op::{
     OpPayload, PropertyDefState, PropertyDefWrite, PropertyList, PropertyListItem,
     PropertyValueFields, PropertyValueWrite, RenamePropertyKeyPayload, RewritePropertiesPayload,
-    RewriteReason, SetPropertyPayload, TAG_PROPERTIES_KEY, is_internal_property_key,
+    RewriteReason, SetPropertyPayload, TAG_DEFAULTS_KEY, is_internal_property_key,
 };
 use agaric_store::space::SpaceId;
 
@@ -98,10 +98,11 @@ pub(crate) async fn declared_def(
         .ok_or_else(|| AppError::NotFound(format!("property definition '{key}'")))
 }
 
-/// Write `new_key` for `old_key` in what each of `space_id`'s tags lists and
-/// gives a default for, where it lists `old_key`. A tag that lists both keeps
-/// what it has under `new_key`. The Trash's tags follow, as its blocks' values
-/// do: once one is purged, an undo of its op is refused, and the rename's with it.
+/// Write `new_key` for `old_key` in what each of `space_id`'s tags lists, gives
+/// a default for (where it lists `old_key`) and is chosen under. A tag that has
+/// both keeps what it has under `new_key`. The Trash's tags follow, as its
+/// blocks' values do: once one is purged, an undo of its op is refused, and the
+/// rename's with it.
 async fn move_tag_key(
     tx: &mut CommandTx,
     state: &LoroState,
@@ -117,7 +118,7 @@ async fn move_tag_key(
            JOIN blocks t ON t.id = bp.block_id
            LEFT JOIN block_properties listed
              ON listed.block_id = bp.block_id AND listed.key = 'tag_properties'
-           WHERE bp.key IN ('tag_properties', 'tag_defaults')
+           WHERE bp.key IN ('tag_properties', 'tag_defaults', 'tag_referenced_by')
              AND t.block_type = 'tag' AND t.space_id = ?1
            ORDER BY bp.block_id, bp.key"#,
         space_id,
@@ -131,16 +132,7 @@ async fn move_tag_key(
             value_list: row.value_list,
             ..Default::default()
         };
-        let moved = if row.key == TAG_PROPERTIES_KEY {
-            prior
-                .value_list
-                .as_ref()
-                .and_then(|list| moved_list(list, old_key, new_key))
-                .map(|list| PropertyValueFields {
-                    value_list: Some(list),
-                    ..Default::default()
-                })
-        } else {
+        let moved = if row.key == TAG_DEFAULTS_KEY {
             prior
                 .value_text
                 .as_deref()
@@ -148,6 +140,15 @@ async fn move_tag_key(
                 .and_then(|text| moved_defaults(text, old_key, new_key, lists(new_key)))
                 .map(|text| PropertyValueFields {
                     value_text: Some(text),
+                    ..Default::default()
+                })
+        } else {
+            prior
+                .value_list
+                .as_ref()
+                .and_then(|list| moved_list(list, old_key, new_key))
+                .map(|list| PropertyValueFields {
+                    value_list: Some(list),
                     ..Default::default()
                 })
         };

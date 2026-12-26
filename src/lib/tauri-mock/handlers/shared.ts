@@ -668,7 +668,7 @@ export function assertSelectOption(spaceId: string | null, key: string, text: st
  * (`block_ops.rs`): a list has an item, none of them blank; a definition that
  * holds a list takes one, and so does an undeclared key the app does not keep
  * for itself; and each item is held to the definition's type as a single
- * value is. A tag's `tag_properties` takes a list of keys a user can
+ * value is. A tag's `tag_properties` and `tag_referenced_by` take a list of keys a user can
  * set: neither a built-in nor one the app keeps for itself.
  */
 export function assertValidListValue(
@@ -680,7 +680,7 @@ export function assertValidListValue(
   if (list.some((item) => typeof item === 'string' && item.replace(RUST_TRIM, '') === '')) {
     throw validationRejection('set_property.value_list.item_empty')
   }
-  if (key === 'tag_properties') return assertTagPropertiesList(list)
+  if (isKeyList(key)) return assertKeyList(key, list)
   if (def === undefined && !isInternalPropertyKey(key)) return
   if (def?.['multiple'] !== true) {
     throw validationRejection(`Property '${key}' holds one value, not a list.`)
@@ -710,12 +710,17 @@ export function assertValidListValue(
   }
 }
 
-/** `validate_tag_properties` (`block_ops.rs`): each item a key a user can set. */
-function assertTagPropertiesList(list: readonly unknown[]): void {
+/** Whether `key` is one of a tag's lists of keys (`validate_list_value`). */
+export function isKeyList(key: string): boolean {
+  return key === 'tag_properties' || key === 'tag_referenced_by'
+}
+
+/** `validate_key_list` (`block_ops.rs`): each item a key a user can set. */
+function assertKeyList(key: string, list: readonly unknown[]): void {
   for (const item of list) {
     if (typeof item !== 'string' || !isUserPropertyKey(item)) {
       throw validationRejection(
-        `Property 'tag_properties' lists property keys a user can set, got the item ${JSON.stringify(item)}.`,
+        `Property '${key}' lists property keys a user can set, got the item ${JSON.stringify(item)}.`,
       )
     }
   }
