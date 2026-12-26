@@ -24,6 +24,7 @@ export const references: Record<string, string> = {
   'references.filtersAppliedBadge': '{{count}}',
   'references.filtersAppliedAriaLabel_one': '{{count}} filtro aplicado',
   'references.filtersAppliedAriaLabel_other': '{{count}} filtros aplicados',
+  'referencing.loadFailed': 'Não foi possível carregar {{title}}',
   'outgoingLinks.header': 'Links de saída',
   'outgoingLinks.empty': 'Nenhum bloco desta página aponta para outro lugar.',
   'outgoingLinks.loadFailed': 'Não foi possível carregar os links de saída',
@@ -289,6 +290,8 @@ export const references: Record<string, string> = {
   'searchQuery.wordsInRelated': "'{{words}}' não é um filtro, e {{word}}:(…) aceita apenas filtros",
   'searchQuery.relatedNotInSearch':
     '{{word}}:(…) funciona em um bloco de consulta, não na caixa de pesquisa',
+  'searchQuery.thisPageNotInSearch':
+    'this-page funciona em um bloco de consulta, não na caixa de pesquisa',
   'searchQuery.unknownBlockType':
     "tipo de bloco desconhecido '{{value}}': use content, page, tag ou todo",
   'searchQuery.pageExpected':

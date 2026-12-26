@@ -1247,6 +1247,16 @@ fn agg_alias(i: usize) -> String {
     format!("a{i}")
 }
 
+/// `, CAST(<expr>) AS aN` per aggregate — each decodes uniformly as a
+/// nullable f64 (see the global query for the COUNT-is-INTEGER rationale).
+fn agg_columns(terms: &[AggTerm]) -> String {
+    terms
+        .iter()
+        .enumerate()
+        .map(|(i, t)| format!(", CAST({} AS REAL) AS {}", t.expr, agg_alias(i)))
+        .collect()
+}
+
 /// Bind a single [`Bind`] onto an untyped `query` chain (the aggregate query
 /// reads a dynamic column count, so it uses the untyped `sqlx::query`).
 fn bind_raw<'q>(
@@ -1756,6 +1766,7 @@ async fn nested_groups(
     Ok(buckets
         .iter()
         .map(|bucket| {
+            // Empty when a write between the two reads took the group's last block.
             let (count, groups) = inside.remove(&bucket.gkey).unwrap_or_default();
             QueryGroup {
                 groups,
@@ -1904,13 +1915,7 @@ async fn fetch_group_buckets(
     // group-key bind, advancing `next_pos`, so the HAVING / LIMIT slots below
     // are numbered past them. Empty specs → no extra columns and no binds.
     let (agg_terms, agg_binds) = resolve_aggregates(specs, &mut next_pos);
-    // `, CAST(<expr>) AS aN` per aggregate — each decodes uniformly as a
-    // nullable f64 (see the global query for the COUNT-is-INTEGER rationale).
-    let agg_select: String = agg_terms
-        .iter()
-        .enumerate()
-        .map(|(i, t)| format!(", CAST({} AS REAL) AS {}", t.expr, agg_alias(i)))
-        .collect();
+    let agg_select = agg_columns(&agg_terms);
     let (gsort_expr, order) = group_order(sort, &agg_terms);
     let (having, cursor_binds) = cursor
         .map(|c| group_keyset(c, sort, &mut next_pos))
@@ -2002,11 +2007,7 @@ async fn fetch_subgroups(
     use sqlx::Row as _;
     let mut next_pos = path.first_free_pos(ctx);
     let (agg_terms, agg_binds) = resolve_aggregates(specs, &mut next_pos);
-    let agg_select: String = agg_terms
-        .iter()
-        .enumerate()
-        .map(|(i, t)| format!(", CAST({} AS REAL) AS {}", t.expr, agg_alias(i)))
-        .collect();
+    let agg_select = agg_columns(&agg_terms);
     let (gsort_expr, order) = group_order(sort, &agg_terms);
     let keys_pos = next_pos;
     let limit_pos = next_pos + 1;
