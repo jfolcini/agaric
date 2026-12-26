@@ -6,7 +6,8 @@ What was not obvious:
 
 - **The headings' filters hold in every layout.** They are part of what the view finds, so their chips stand above the list and the board too, where they would otherwise hide rows without a word.
 - **The heading's sort is the controls bar's.** There was one already; the table writes it.
-- **A table has no groups.** A group key set for a board stays for the way back; the bar says the table shows none, and the summary leaves it out.
+- **A table has no groups.** A group key set for a board stays for the way back; the bar says the table shows none, and the summary leaves it out. So do the second key and the groups' order (#7944): the view keeps them, and the list has them again.
+- **`QueryResult` is compiled now.** The React Compiler skipped it for the disabled dependency rule of one effect; that effect moved to `use-row-properties.ts`, and the build compiles `.tsx` only.
 - **A copy carries the order now, from a list too.** The block runs it, and the toast's "without its order" was only true because the line did not say it. What no word can say (*created*, a key with a comma) goes in the coded form, which has no place for search words, so a view with both still loses it and the toast names it.
 - **Rows stand still while a cell is edited**, as on a tag's page: a write can take the row out of the results.
 - **A read in progress must not take the presses.** The view made its results inert while they were read again, and every cell's write starts a read: the review lost nine of ten presses on the next cell. A table's results are dimmed only.

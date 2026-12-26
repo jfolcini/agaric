@@ -220,7 +220,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const summary = useResolveStore((s) =>
     querySummary(
       builder,
-      controls,
+      { ...controls, view: layout },
       t,
       (primitive) => builderLeafLabel(primitive, t, s.resolveTitle),
       (filter) => columnFilterText(filter, t, s.resolveTitle),

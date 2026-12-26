@@ -177,3 +177,45 @@ test(
     await expect.poll(() => groupHeaders(page)).toEqual(groups)
   },
 )
+
+test(
+  'groups by page and then by state, the smallest first, kept after leaving (#7858) @search',
+  { tag: '@real-only' },
+  async ({ page }) => {
+    const notes = SEED_IDS.PAGE_QUICK_NOTES
+    const start = SEED_IDS.PAGE_GETTING_STARTED
+    await seedSearchBlocks(page, [
+      { content: 'nstword one', todo: 'TODO', parentId: notes },
+      { content: 'nstword two', todo: 'DONE', parentId: notes },
+      { content: 'nstword six', todo: 'DONE', parentId: notes },
+      { content: 'nstword ten', todo: 'TODO', parentId: start },
+      { content: 'nstword win', todo: 'TODO', parentId: start },
+    ])
+    await scopeTo(page, 'nstword', 5)
+    await chooseSelectOption(page, 'Group by', 'Page')
+    await chooseSelectOption(page, 'Then by', 'State')
+    const bySize = [
+      'Quick Notes | 3 blocks',
+      'DONE | 2 blocks',
+      'TODO | 1 block',
+      'Getting Started | 2 blocks',
+      'TODO | 2 blocks',
+    ]
+    await expect.poll(() => groupHeaders(page)).toEqual(bySize)
+
+    await chooseSelectOption(page, 'Order of the groups', 'Ascending')
+    const smallestFirst = [
+      'Getting Started | 2 blocks',
+      'TODO | 2 blocks',
+      'Quick Notes | 3 blocks',
+      'TODO | 1 block',
+      'DONE | 2 blocks',
+    ]
+    await expect.poll(() => groupHeaders(page)).toEqual(smallestFirst)
+
+    await navigateToView(page, 'Journal')
+    await navigateToView(page, 'Advanced query')
+    await expect.poll(() => groupHeaders(page)).toEqual(smallestFirst)
+    await expect(page.getByText('grouped by Page › State · groups sorted by')).toBeVisible()
+  },
+)

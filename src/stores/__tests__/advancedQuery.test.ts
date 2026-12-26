@@ -522,11 +522,17 @@ describe('serializeQuerySpec / parseQuerySpec', () => {
     })
   })
 
-  it('keeps a table, its columns and its filters through a save and a load (#7856)', () => {
+  it('keeps a table, its columns and filters, and the groups its list has, through a save and a load (#7856)', () => {
     const store = useAdvancedQueryStore.getState()
     store.setView('S1', 'table')
     store.setColumns('S1', ['rating', 'author'])
     store.setColumnFilters('S1', [{ column: 'rating', op: 'gte', values: ['4'] }])
+    const byPageAndState: GroupSpec = {
+      key: { type: 'Page' },
+      inner: { type: 'State' },
+      sort: { aggregate: null, desc: true },
+    }
+    store.setGroupBy('S1', byPageAndState)
     const controls = selectAdvancedQueryControlsForSpace(useAdvancedQueryStore.getState(), 'S1')
     const saved = serializeQuerySpec(
       { kind: 'group', id: 0, op: 'And', negated: false, children: [] },
@@ -534,6 +540,7 @@ describe('serializeQuerySpec / parseQuerySpec', () => {
     )
     expect(saved).toMatchObject({
       view: 'table',
+      group_by: byPageAndState,
       columns: ['rating', 'author'],
       filters: [{ column: 'rating', op: 'gte', values: ['4'] }],
     })
