@@ -1321,6 +1321,21 @@ async fn a_tag_an_agent_gives_brings_its_default_7857() {
     .expect("batch");
     assert_eq!(stage(other.id.to_string()).await.as_deref(), Some("draft"));
 
+    let trashed = mk_in_space_content_block(&pool, &mat, &space, "t").await;
+    call(
+        "batch",
+        json!({
+            "ops": [
+                { "op": "add_tag", "block_id": trashed.id, "tag_id": tag },
+                { "op": "delete_block", "block_id": trashed.id },
+            ],
+            "space_id": space,
+        }),
+    )
+    .await
+    .expect("a batch that tags a block and trashes it");
+    assert_eq!(stage(trashed.id.to_string()).await, None);
+
     let appended = call(
         "append_block",
         json!({ "parent_id": block.id, "content": format!("#[{tag}]"), "space_id": space }),

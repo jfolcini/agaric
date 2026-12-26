@@ -229,6 +229,14 @@ mod tests {
     }
 
     #[test]
+    fn a_change_that_names_no_block_is_a_change() {
+        let feed = ChangeFeed::default();
+        feed.record([(&[ChangeDomain::PropertyDefs][..], None)]);
+        let taken = feed.take_if_quiet(feed.writes()).expect("no commit since");
+        assert!(!taken.is_empty(), "its domain is there to read again");
+    }
+
+    #[test]
     fn a_commit_of_no_ops_records_nothing() {
         let feed = ChangeFeed::default();
         feed.record([]);

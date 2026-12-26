@@ -1259,6 +1259,66 @@ mod tests {
         }
     }
 
+    /// Another block waits for its page. A move between two blocks one doc
+    /// holds is in that doc, and waits for nothing.
+    #[tokio::test]
+    async fn a_move_within_one_doc_is_not_recorded_while_another_block_waits() {
+        const SPACE: &str = "01HZ0000000000000000SPCXX1";
+        const PARENT: &str = "01HZ0000000000000000MVPAR1";
+        const MOVED: &str = "01HZ0000000000000000MVBKK1";
+        const WAITS: &str = "01HZ0000000000000000MVWAT1";
+        let (pool, _dir) = agaric_store::test_support::test_pool().await;
+        for id in [SPACE, PARENT, MOVED, WAITS] {
+            agaric_store::test_support::insert_block(&pool, id, "content", "", None, None).await;
+        }
+        for sql in [
+            "INSERT INTO spaces (id) SELECT id FROM blocks WHERE id LIKE '%SPCXX1'",
+            "UPDATE blocks SET space_id = (SELECT id FROM spaces) WHERE id NOT LIKE '%SPCXX1'",
+            "INSERT INTO sync_deferred_purges (block_id) \
+             SELECT id FROM blocks WHERE id LIKE '%MVWAT1'",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        let state = crate::loro::shared::LoroState::new();
+        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+        state
+            .registry
+            .with_engine(&space, "dev", |engine| {
+                for id in [PARENT, MOVED] {
+                    engine
+                        .apply_create_block(id, "content", "", None, 0)
+                        .unwrap();
+                }
+            })
+            .unwrap();
+        let to = agaric_store::op::OpPayload::MoveBlock(MoveBlockPayload {
+            block_id: agaric_core::ulid::BlockId::from_trusted(MOVED),
+            new_parent_id: Some(agaric_core::ulid::BlockId::from_trusted(PARENT)),
+            new_position: 1,
+            new_index: Some(0),
+            prior: None,
+        });
+        let record = agaric_store::op_log::append_local_op_at(&pool, "dev", to, 9)
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+
+        apply_op_tx(&mut conn, &record, None, &state).await.unwrap();
+
+        let parent: Option<String> =
+            sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+                .bind(MOVED)
+                .fetch_one(&mut *conn)
+                .await
+                .unwrap();
+        assert_eq!(parent.as_deref(), Some(PARENT));
+        let waiting: Vec<String> = sqlx::query_scalar("SELECT block_id FROM sync_deferred_purges")
+            .fetch_all(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(waiting, [WAITS]);
+    }
+
     /// A pull cut off after the doc of the space a page moved to files its
     /// blocks there while they are still in the old doc: a delete then marks
     /// what is under its block in the old one too.
