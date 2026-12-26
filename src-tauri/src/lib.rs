@@ -23,6 +23,8 @@
 mod android_jni;
 #[cfg(target_os = "linux")]
 pub mod appimage_integration;
+#[cfg(target_os = "macos")]
+mod macos_terminate;
 #[cfg(target_os = "linux")]
 mod skip_library_teardown;
 #[cfg(target_os = "linux")]

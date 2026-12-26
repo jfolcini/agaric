@@ -124,7 +124,8 @@ name: Scheduled deep checks
 #                    the job `release.yml` builds them with
 #                    (`_desktop-build.yml`), starts each app and waits until
 #                    its web view has loaded; on Windows it also runs the
-#                    tests only Windows compiles. `desktop-handover` then
+#                    tests only Windows compiles, on the Mac it quits the app
+#                    as the Dock and a logout do. `desktop-handover` then
 #                    receives the files as the release's attesting job does.
 #                    Nothing else builds or starts either system before a
 #                    release tag. Weekly only.
@@ -3351,8 +3352,9 @@ jobs:
   # desktop-boot (#7646, the spike #4080 asked for) — Windows and the Intel Mac,
   # which no other run builds before a release tag. The job is the one
   # `release.yml` builds its bundles with (`_desktop-build.yml`), plus starting
-  # each app. The Intel leg rather than the arm64 one: codesign refuses only the
-  # Intel app when its binaries are signed in the wrong order, which broke 1.0.11.
+  # each app and, on the Mac, quitting it as macOS does (#7829). The Intel leg
+  # rather than the arm64 one: codesign refuses only the Intel app when its
+  # binaries are signed in the wrong order, which broke 1.0.11.
   #
   # Not covered: installing the bundles (the Windows leg starts the built
   # executable, the Mac leg the bundled app), and an Intel processor (the runner

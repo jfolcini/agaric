@@ -30,7 +30,8 @@ on:
       deep-checks:
         description: >-
           Also start the Windows and macOS apps and wait until their web view
-          has loaded, and on Windows run the tests only Windows compiles.
+          has loaded, on Windows run the tests only Windows compiles, and on
+          macOS quit the app as the Dock and a logout do.
         type: boolean
         default: false
     outputs:
@@ -900,6 +901,65 @@ jobs:
           sleep 20
           kill -0 "$pid" 2>/dev/null || fail 'the app ended within 20 s of its boot'
           kill "$pid"
+          # The next start would hand over to an app that is still ending.
+          wait "$pid" || true
+
+      # The Dock's Quit, logging out and shutting down (`macos_terminate.rs`). An
+      # app that never answers them blocks the logout.
+      - name: Quit the app as macOS does
+        if: inputs.deep-checks && runner.os == 'macOS'
+        env:
+          APP: src-tauri/target/${{ matrix.target }}/release/bundle/macos/Agaric.app/Contents/MacOS/agaric
+          AGARIC_E2E_SANDBOX: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          fail() {
+            echo "::error::$name: $1"
+            cat "$name.out" "$AGARIC_DATA_DIR"/logs/agaric.log* || true
+            exit 1
+          }
+          quit() {
+            osascript -l JavaScript -e 'function run([pid]) {
+              ObjC.import("AppKit")
+              return $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(pid)).terminate
+            }' "$pid" < /dev/null
+          }
+          # What happens to the page before the quit, how often macOS asks, and
+          # the seconds in which the app has to end.
+          while read -r name signal asks min max; do
+            export AGARIC_DATA_DIR="$RUNNER_TEMP/quit-$name"
+            "$GITHUB_WORKSPACE/$APP" > "$name.out" 2>&1 &
+            pid=$!
+            start=$SECONDS
+            until grep -qs 'boot resolved.*ready' "$AGARIC_DATA_DIR"/logs/agaric.log*; do
+              [ $((SECONDS - start)) -lt 60 ] || fail 'no end of the boot after 60 s'
+              sleep 1
+            done
+            sleep 5
+            [ "$signal" = none ] || pkill "-$signal" -f com.apple.WebKit.WebContent || fail 'the page has no process'
+            start=$SECONDS
+            for ((ask = 0; ask < asks; ask++)); do
+              quit
+              sleep 1
+            done
+            while kill -0 "$pid" 2>/dev/null; do
+              [ $((SECONDS - start)) -lt 30 ] || fail 'macOS still waits after 30 s'
+              sleep 0.2
+            done
+            took=$((SECONDS - start))
+            wait "$pid" || fail "the app ended with status $?"
+            pkill -KILL -f com.apple.WebKit.WebContent || true
+            grep -h 'macOS asks the app to end' "$AGARIC_DATA_DIR"/logs/agaric.log* || fail 'macOS did not ask'
+            echo "$name: ended after $took s"
+            { [ "$took" -ge "$min" ] && [ "$took" -le "$max" ]; } || fail "not within $min to $max s"
+          done <<'CASES'
+          saved   none 1 0 7
+          frozen  STOP 1 9 14
+          crashed KILL 1 0 14
+          twice   STOP 2 0 7
+          CASES
 
       # Under the names the release has always had: the bundler's own, and for
       # the macOS updater payload, which the bundler leaves a directory, the

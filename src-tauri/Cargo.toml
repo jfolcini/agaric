@@ -385,6 +385,16 @@ webkit2gtk = { version = "3", features = ["v2_20"] }
 # wry resolve, so nothing new is built.
 gtk = "0.19"
 
+# `macos_terminate.rs` answers `applicationShouldTerminate:`. The versions `tao`
+# resolves, so nothing new is built.
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = { version = "0.3", default-features = false, features = ["std"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "NSApplication",
+    "NSResponder",
+] }
+
 # Desktop-only Tauri plugins (#760).  Every registration is gated behind
 # `#[cfg(desktop)]` / `#[cfg(not(mobile))]` in lib.rs (Tauri's `desktop`
 # cfg = not(android | iOS), which is exactly this target expression), so
