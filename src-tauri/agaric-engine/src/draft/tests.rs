@@ -965,11 +965,12 @@ async fn written_and_left(pool: &SqlitePool) -> (Vec<String>, bool) {
     (texts, left)
 }
 
-fn written_text(written: &DraftWrite) -> Option<&str> {
-    match written {
-        DraftWrite::Written { to_text, .. } => Some(to_text),
-        _ => None,
-    }
+fn written_text(written: &DraftWrite) -> Option<String> {
+    let DraftWrite::Written { record } = written else {
+        return None;
+    };
+    let payload: EditBlockPayload = serde_json::from_str(&record.payload).unwrap();
+    Some(payload.to_text)
 }
 
 #[tokio::test]
@@ -1000,7 +1001,7 @@ async fn a_draft_with_a_base_replays_its_change_on_the_current_text() {
 
     let written = write_back(&pool).await;
 
-    assert_eq!(written_text(&written), Some("ONE two three"));
+    assert_eq!(written_text(&written).as_deref(), Some("ONE two three"));
     assert_eq!(
         written_and_left(&pool).await,
         (vec!["ONE two three".to_owned()], false)
@@ -1015,7 +1016,7 @@ async fn a_draft_without_a_base_is_written_whole() {
 
     let written = write_back(&pool).await;
 
-    assert_eq!(written_text(&written), Some("one two three"));
+    assert_eq!(written_text(&written).as_deref(), Some("one two three"));
     assert_eq!(
         written_and_left(&pool).await,
         (vec!["one two three".to_owned()], false)
@@ -1031,7 +1032,7 @@ async fn a_draft_that_changed_the_same_text_is_written_whole() {
 
     let written = write_back(&pool).await;
 
-    assert_eq!(written_text(&written), Some("uno two"));
+    assert_eq!(written_text(&written).as_deref(), Some("uno two"));
 }
 
 #[tokio::test]
@@ -1060,7 +1061,7 @@ async fn a_peers_later_edit_does_not_supersede_a_draft() {
 
     let written = write_back(&pool).await;
 
-    assert_eq!(written_text(&written), Some("ONE two three"));
+    assert_eq!(written_text(&written).as_deref(), Some("ONE two three"));
     assert_eq!(
         written_and_left(&pool).await,
         (vec!["ONE two three".to_owned()], false)
@@ -1094,7 +1095,7 @@ async fn a_draft_at_the_content_limit_is_written_and_one_byte_over_is_kept() {
     draft_over(&pool, "", &"y".repeat(max + 1), None).await;
     let over = write_back(&pool).await;
 
-    assert_eq!(written_text(&at_the_limit).map(str::len), Some(max));
+    assert_eq!(written_text(&at_the_limit).map(|t| t.len()), Some(max));
     assert!(
         matches!(over, DraftWrite::Oversized(len) if len == max + 1),
         "{over:?}"
