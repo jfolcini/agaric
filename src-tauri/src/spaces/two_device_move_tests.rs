@@ -199,13 +199,15 @@ impl Device {
         }
     }
 
-    /// A completed pull of `spaces` from `from`, in the order given.
+    /// A completed pull of `spaces` from `from`, in the order given. The
+    /// integrity check then finds nothing here.
     pub(super) async fn pull(&self, from: &Device, spaces: &[&str]) {
         for space in spaces {
             self.import(from, space).await;
         }
         self.receive_op_log(from).await;
         self.end_session().await;
+        self.assert_no_divergences().await;
     }
 
     /// Write `block`'s move time in `space`'s doc; `None` leaves it without
@@ -221,7 +223,7 @@ impl Device {
 
     /// Every row, view and doc of this device agrees, as *App health* checks.
     /// Not the file counts: no file is sent here, and no cleanup runs.
-    pub(super) async fn assert_no_divergences(&self) {
+    async fn assert_no_divergences(&self) {
         let mut report = crate::commands::reconciliation::settled_reconciliation_report(
             &self.pool,
             &self.mat,
@@ -318,14 +320,12 @@ pub(super) async fn met(a: &Device, b: &Device, spaces: &[&str]) {
 }
 
 /// Both devices pull from each other until a pull changes nothing more: what
-/// a few sync sessions leave. The integrity check then finds nothing on either.
+/// a few sync sessions leave.
 pub(super) async fn settle(a: &Device, b: &Device, spaces: &[&str]) {
     for _ in 0..3 {
         b.pull(a, spaces).await;
         a.pull(b, spaces).await;
     }
-    a.assert_no_divergences().await;
-    b.assert_no_divergences().await;
 }
 
 pub(super) async fn assert_same_notes(a: &Device, b: &Device, spaces: &[&str]) {
@@ -356,21 +356,9 @@ async fn a_page_is_last_edited_when_a_block_a_sync_brought_to_it_was() {
     met(&a, &b, &BOTH).await;
 
     a.move_under(&block, &to).await;
-    let written = b.block(&block, "written under it").await;
+    b.block(&block, "written under it").await;
+    // The pull ends in the integrity check.
     b.pull(&a, &BOTH).await;
-
-    let written_at: i64 = sqlx::query_scalar("SELECT created_at FROM op_log WHERE block_id = ?")
-        .bind(written.as_str())
-        .fetch_one(&b.pool)
-        .await
-        .unwrap();
-    let last_edited: i64 =
-        sqlx::query_scalar("SELECT last_edited_ms FROM pages_cache WHERE page_id = ?")
-            .bind(to.as_str())
-            .fetch_one(&b.pool)
-            .await
-            .unwrap();
-    assert_eq!(last_edited, written_at);
 }
 
 /// A block added under one the other device deleted goes to the Trash with it,
@@ -384,9 +372,8 @@ async fn a_block_the_other_devices_delete_takes_is_not_in_the_search_index() {
 
     b.trash(&block).await;
     a.block(&block, "added under it").await;
+    // The pull ends in the integrity check.
     a.pull(&b, &BOTH).await;
-
-    a.assert_no_divergences().await;
 }
 
 /// A block that inherits a tag inherits none once the other device's delete puts
@@ -402,9 +389,8 @@ async fn a_block_the_other_devices_delete_takes_inherits_no_tag() {
     met(&a, &b, &BOTH).await;
 
     b.trash(&block).await;
+    // The pull ends in the integrity check.
     a.pull(&b, &BOTH).await;
-
-    a.assert_no_divergences().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
