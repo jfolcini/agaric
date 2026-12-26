@@ -361,7 +361,8 @@ mod desktop {
 
     /// Whether macOS may end the app now. If not, `let_go` runs once the app would
     /// end by itself, and at the latest after [`QUIT_LIMIT`], whatever became of
-    /// the page and the window: macOS waits for it with the whole logout.
+    /// the page and the window: macOS waits for it with the whole logout. Asked
+    /// again meanwhile, `let_go` runs at once.
     #[cfg(any(target_os = "macos", test))]
     pub fn may_terminate<R: Runtime>(
         app: &AppHandle<R>,
@@ -377,6 +378,8 @@ mod desktop {
                 tokio::time::sleep(QUIT_LIMIT).await;
                 let_macos_go(&app);
             });
+        } else {
+            let_macos_go(app);
         }
         !wait
     }
@@ -566,10 +569,13 @@ mod tests {
                 .unwrap();
         }
 
-        /// Everything it heard until well after the ten seconds.
-        fn hears(self) -> Vec<(&'static str, u64)> {
-            std::thread::sleep(std::time::Duration::from_secs(13));
-            self.heard.try_iter().collect()
+        /// The first `count` things it heard, or fewer when they take longer than
+        /// the ten seconds and some.
+        fn hears(self, count: usize) -> Vec<(&'static str, u64)> {
+            let limit = std::time::Duration::from_secs(13);
+            std::iter::from_fn(|| self.heard.recv_timeout(limit).ok())
+                .take(count)
+                .collect()
         }
     }
 
@@ -594,11 +600,11 @@ mod tests {
         let macos = MacOs::with(with_window(mock_app()), true);
         macos.asks();
         crate::main_thread::emit(&macos.app, "tray-saved", ());
-        let heard = macos.hears();
-        assert_eq!(heard[0].0, "wait");
-        assert_eq!(heard[1].0, "go");
-        assert!(heard[1].1 < 8, "only the ten seconds let it go: {heard:?}");
-        assert_eq!(heard.len(), 2, "{heard:?}");
+        let heard = macos.hears(2);
+        assert!(
+            matches!(heard[..], [("wait", 0), ("go", 0..8)]),
+            "{heard:?}"
+        );
     }
 
     #[cfg(desktop)]
@@ -606,7 +612,7 @@ mod tests {
     fn macos_waits_ten_seconds_for_a_page_that_never_answers() {
         let macos = MacOs::with(with_window(mock_app()), true);
         macos.asks();
-        assert_let_go_at_the_limit(&macos.hears());
+        assert_let_go_at_the_limit(&macos.hears(2));
     }
 
     /// No window is destroyed here, so nothing but the limit can answer.
@@ -615,7 +621,7 @@ mod tests {
     fn macos_is_answered_though_the_app_does_not_end() {
         let macos = MacOs::with(mock_app(), true);
         macos.asks();
-        assert_let_go_at_the_limit(&macos.hears());
+        assert_let_go_at_the_limit(&macos.hears(2));
     }
 
     #[cfg(desktop)]
@@ -623,15 +629,15 @@ mod tests {
     fn macos_does_not_wait_while_no_page_listens() {
         let macos = MacOs::with(with_window(mock_app()), false);
         macos.asks();
-        assert_eq!(macos.hears(), [("now", 0)]);
+        assert_eq!(macos.hears(1), [("now", 0)]);
     }
 
     #[cfg(desktop)]
     #[test]
-    fn macos_does_not_wait_when_it_asks_a_second_time() {
+    fn a_second_quit_lets_macos_go_at_once() {
         let macos = MacOs::with(with_window(mock_app()), true);
         macos.asks();
         macos.asks();
-        assert_eq!(macos.hears()[..2], [("wait", 0), ("now", 0)]);
+        assert_eq!(macos.hears(3), [("wait", 0), ("go", 0), ("now", 0)]);
     }
 }

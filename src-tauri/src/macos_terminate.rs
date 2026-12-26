@@ -102,9 +102,8 @@ extern "C-unwind" fn quit_again(
     _event: *const AnyObject,
     _reply: *const AnyObject,
 ) {
-    if may_terminate() {
-        let_go();
-    }
+    // Nobody waits for this answer: asking lets go of the first quit.
+    let _ = may_terminate();
 }
 
 /// Let macOS end the app after all. On the main queue rather than Tauri's event

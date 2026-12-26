@@ -922,5 +922,5 @@ rust	src/macos_terminate.rs	delete ! in ask_first	if !added {
 rust	src/macos_terminate.rs	replace may_terminate -> bool with true	MAY_TERMINATE.get().is_none_or(|may| may())
 rust	src/macos_terminate.rs	replace may_terminate -> bool with false	MAY_TERMINATE.get().is_none_or(|may| may())
 rust	src/macos_terminate.rs	replace should_terminate -> NSApplicationTerminateReply with Default::default()	if may_terminate() {
-rust	src/macos_terminate.rs	replace quit_again with ()	if may_terminate() {
+rust	src/macos_terminate.rs	replace quit_again with ()	let _ = may_terminate();
 rust	src/macos_terminate.rs	replace let_go with ()	DispatchQueue::main().exec_async(|| {

@@ -16,7 +16,7 @@ macOS is let go when the app would end by itself (`ExitRequested`), and by a tim
 - The reply goes out on the main dispatch queue, not through Tauri's `run_on_main_thread`. That runs inside `tao`'s event handler with its lock held, and `terminate:` ends in `applicationWillTerminate:`, which takes the same lock.
 - The reply waits for `ExitRequested` and not for the call that destroys the window: that call is only queued, and the window-state plugin would read the hidden window at the exit.
 
-- AppKit drops a second quit while it waits for the answer to the first: the lane's first run saw `applicationShouldTerminate:` called once for two quits, and the app ended after the ten seconds. So once the app has said "later", the quit event goes to a method of ours, which asks `may_terminate` again.
+- AppKit drops a second quit while it waits for the answer to the first: the lane's first run saw `applicationShouldTerminate:` called once for two quits, and the app ended after the ten seconds. So once the app has said "later", the quit event goes to a method of ours, which asks `may_terminate` again, and that lets go of the first quit.
 
 **The lane.** No runner had taken `terminate:`. The Mac leg of `desktop-boot` now starts the bundled app four times and quits it with `NSRunningApplication.terminate`, which sends what the Dock sends (the quit event): with a page that saves, a page process that is stopped, one that is killed, and a stopped one with a second quit.
 
@@ -27,3 +27,5 @@ macOS is let go when the app would end by itself (`ExitRequested`), and by a tim
 **Review.** The independent review found the second quit that waited (fixed as above), the comment on `app_menu`, whose reason had changed (corrected; its *Quit* stays, because a second `Cmd+Q` ends the app at once that way), and the lane starting the app again before the one before had ended (it waits now).
 
 **On the runner** (run 51998430326): a page that saves ended after 2 s, a stopped page after 10 s, a killed one after 11 s, and a stopped one with a second quit after 3 s, where the log shows the second question.
+
+**The reviewer bot's notes**, both taken: the second quit's reply goes through `let_macos_go` like the others, so it is sent once and a Linux test sees it (`a_second_quit_lets_macos_go_at_once`, red before: the first quit was let go after ten seconds); and the `macos_*` tests stop listening once they have heard what they expect.
