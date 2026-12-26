@@ -1,23 +1,25 @@
 /**
  * TaggedTable — what a tag with fields is on, as a table with those fields as
  * columns: the tagged pages, and the tagged blocks that hold a value in one of
- * them. Every cell edits its value in place, as in a query's table.
+ * them. Every cell edits its value in place, as in a query's table. A tag that
+ * others nest under has a switch that lists what carries those too.
  *
  * Newest first until a heading sorts; the tag keeps that, what the headings
- * filter by, and the columns' order and which are hidden. A page made in the
- * last row stands right above it until the next sort or filter, wherever the
- * rows read from the backend have it, or whether they do.
+ * filter by, the switch, and the columns' order and which are hidden. A page
+ * made in the last row stands right above it until the next sort or filter,
+ * wherever the rows read from the backend have it, or whether they do.
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type React from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
+import { useHasNestedTags } from '@/components/pages/use-tag-fields'
 import { shownKeys, useTagTable, withColumns } from '@/components/pages/use-tag-table'
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
 import { ColumnFilterChips } from '@/components/query/ColumnFilterChips'
@@ -26,6 +28,8 @@ import { QueryResultTable } from '@/components/query/QueryResultTable'
 import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { isNotFound, unwrap } from '@/lib/app-error'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
@@ -96,14 +100,16 @@ export function TaggedTable({
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
   const [table, setTable] = useTagTable(tagId)
-  const { filters } = table
+  const { filters, nested } = table
+  const hasNested = useHasNestedTags(tagName)
+  const switchId = useId()
   // A property taken off the tag has no heading left to say it sorts.
   const sort = useMemo(
     () =>
       table.sort.filter(({ source }) => source.type !== 'Property' || keys.includes(source.key)),
     [table.sort, keys],
   )
-  const query = useTaggedRows(tagId, { kind: 'table', keys, sort, filters })
+  const query = useTaggedRows(tagId, { kind: 'table', keys, sort, filters, nested })
   // The ones made since the last sort or filter, which stand last.
   const [madeIds, setMadeIds] = useState<string[]>([])
   const { made, failed: madeFailed, refetch: readMade } = useMadePages(tagId, madeIds)
@@ -139,7 +145,8 @@ export function TaggedTable({
     setMadeIds((ids) => [...ids.filter((id) => id !== pageId), ...(tagged ? [pageId] : [])])
   }, [])
 
-  if (query.isPending) return <LoadingSkeleton count={3} height="h-10" />
+  // The switch comes with the table, not above it once it is there.
+  if (query.isPending || hasNested === undefined) return <LoadingSkeleton count={3} height="h-10" />
   const failed = query.isError && !query.isFetching
   const error = (failed || madeFailed) && (
     <ListErrorState
@@ -155,6 +162,16 @@ export function TaggedTable({
     // Hung by a cell's `px-3`, so the titles start under the page's own.
     <div className="-mx-3" data-testid="tagged-table" data-filtered-table>
       {error && <div className="mx-3 mb-2">{error}</div>}
+      {hasNested && (
+        <div className="mx-3 mb-2 flex items-center gap-2 coarse:min-h-(--touch-target)">
+          <Switch
+            id={switchId}
+            checked={nested}
+            onCheckedChange={(on) => setTable({ ...table, nested: on })}
+          />
+          <Label htmlFor={switchId}>{t('taggedItems.includeNested')}</Label>
+        </div>
+      )}
       <ColumnFilterChips filters={filters} onChange={setFilters} className="mx-3 mb-2" />
       <QueryResultTable
         roomy

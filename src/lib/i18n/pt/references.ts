@@ -160,6 +160,7 @@ export const references: Record<string, string> = {
   'tags.deleteConfirm': 'Excluir etiqueta',
   'tagList.empty': 'Nenhuma etiqueta ainda. Digite um nome acima para criar uma.',
   'taggedItems.title': 'Título',
+  'taggedItems.includeNested': 'Incluir etiquetas aninhadas',
   'taggedItems.alsoTagged': 'Também com esta etiqueta {{n}}',
   'taggedItems.new': 'Nova',
   'taggedItems.newPage': 'Nova página com #{{name}}',

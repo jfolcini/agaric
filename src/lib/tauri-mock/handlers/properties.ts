@@ -17,6 +17,7 @@ import type {
   TaggedWriteCounts,
   UnfitMoveCounts,
   UnfitValueReplacement,
+  SortKey,
 } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
 import {
@@ -188,11 +189,76 @@ export function writePropertyRow(
   })
 }
 
+/** Whether `tag`, or a tag it nests under, lists `key`. */
+function offersKey(tag: Record<string, unknown>, key: string): boolean {
+  const name = foldAsciiUppercase(tag['content'] as string)
+  return [...blocks.values()].some((other) => {
+    const listed = properties.get(other['id'] as string)?.get('tag_properties')?.['value_list']
+    return (
+      Array.isArray(listed) &&
+      listed.includes(key) &&
+      ownerSpaceOf(other) === ownerSpaceOf(tag) &&
+      (other === tag ||
+        (other['block_type'] === 'tag' &&
+          other['deleted_at'] == null &&
+          name.startsWith(`${foldAsciiUppercase(other['content'] as string)}/`)))
+    )
+  })
+}
+
+/** `value` as `serde_json` writes it, the keys of every object in order. */
+const sortedJson = (value: unknown): string =>
+  JSON.stringify(value, (_, part: unknown) =>
+    typeof part === 'object' && part !== null && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => compareUtf8Bytes(a, b)))
+      : part,
+  )
+
+/** `moved_table` (`commands/property_keys.rs`); `null` when `text` does not name `oldKey`. */
+function movedTable(
+  text: unknown,
+  oldKey: string,
+  newKey: string,
+  offersNew: boolean,
+): string | null {
+  if (typeof text !== 'string') return null
+  const table = JSON.parse(text) as Record<string, unknown>
+  const dropped = offersNew ? oldKey : newKey
+  let named = false
+  const follow = <T>(part: string, keyOf: (item: T) => unknown, withKey: (item: T) => T): void => {
+    const items = table[part]
+    if (!Array.isArray(items)) return
+    named ||= items.some((item) => keyOf(item) === oldKey)
+    const moved = items
+      .filter((item) => part === 'filters' || keyOf(item) !== dropped)
+      .map((item) => (keyOf(item) === oldKey ? withKey(item) : item))
+    table[part] = [...new Map(moved.map((item) => [sortedJson(item), item])).values()]
+  }
+  follow<SortKey>(
+    'sort',
+    ({ source }) => (source.type === 'Property' ? source.key : null),
+    (item) => ({ ...item, source: { type: 'Property', key: newKey } }),
+  )
+  for (const part of ['order', 'hidden']) {
+    follow<string>(
+      part,
+      (key) => key,
+      () => newKey,
+    )
+  }
+  follow<{ column: string }>(
+    'filters',
+    ({ column }) => column,
+    (item) => ({ ...item, column: newKey }),
+  )
+  return named ? sortedJson(table) : null
+}
+
 /**
  * `move_tag_key` (`commands/property_keys.rs`): every tag of `spaceId` that
  * lists `oldKey`, the Trash's included, lists and gives a default for `newKey`
- * in its place, keeping what it has under a `newKey` it lists. Appends the ops
- * to `response`'s.
+ * in its place, keeping what it has under a `newKey` it lists, and shows its
+ * table by it. Appends the ops to `response`'s.
  */
 function withTagKeyMoved(
   response: Record<string, unknown>,
@@ -205,6 +271,8 @@ function withTagKeyMoved(
     const op = writePropertyRow(tagId, key, value)
     refs.push({ device_id: op.device_id, seq: op.seq })
   }
+  // Read before a list changes, as the backend does.
+  const offersNew = new Set([...blocks.values()].filter((tag) => offersKey(tag, newKey)))
   for (const id of [...properties.keys()].toSorted(compareUtf8Bytes)) {
     const tag = blocks.get(id)
     if (tag?.['block_type'] !== 'tag' || ownerSpaceOf(tag) !== spaceId) continue
@@ -229,6 +297,9 @@ function withTagKeyMoved(
         : listed.map((key) => (key === oldKey ? newKey : key))
       write(id, list, { value_list })
     }
+    const table = properties.get(id)?.get('tag_table')?.['value_text']
+    const moved = movedTable(table, oldKey, newKey, offersNew.has(tag))
+    if (moved !== null) write(id, 'tag_table', { value_text: moved })
   }
   return { ...response, op_refs: [...(response['op_refs'] as OpRef[]), ...refs] }
 }

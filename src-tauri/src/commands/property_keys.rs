@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sqlx::{SqliteConnection, SqlitePool};
 use tauri::State;
 use tracing::instrument;
@@ -20,7 +21,7 @@ use agaric_engine::loro::shared::LoroState;
 use agaric_store::op::{
     OpPayload, PropertyDefState, PropertyDefWrite, PropertyList, PropertyListItem,
     PropertyValueFields, PropertyValueWrite, RenamePropertyKeyPayload, RewritePropertiesPayload,
-    RewriteReason, SetPropertyPayload, TAG_DEFAULTS_KEY, is_internal_property_key,
+    RewriteReason, SetPropertyPayload, TAG_DEFAULTS_KEY, TAG_TABLE_KEY, is_internal_property_key,
 };
 use agaric_store::space::SpaceId;
 
@@ -99,8 +100,8 @@ pub(crate) async fn declared_def(
 }
 
 /// Write `new_key` for `old_key` in what each of `space_id`'s tags lists, gives
-/// a default for (where it lists `old_key`) and is chosen under. A tag that has
-/// both keeps what it has under `new_key`. The Trash's tags follow, as its
+/// a default for (where it lists `old_key`), is chosen under and shows its
+/// table by. A tag that has both keeps what it has under `new_key`. The Trash's tags follow, as its
 /// blocks' values do: once one is purged, an undo of its op is refused, and the
 /// rename's with it.
 async fn move_tag_key(
@@ -113,15 +114,27 @@ async fn move_tag_key(
 ) -> Result<(), AppError> {
     let rows = sqlx::query!(
         r#"SELECT bp.block_id, bp.key, bp.value_text, bp.value_list AS "value_list: PropertyList",
-                  listed.value_list AS "listed?: PropertyList"
+                  listed.value_list AS "listed?: PropertyList",
+                  bp.key = 'tag_table' AND EXISTS (
+                      -- By the tag or one it nests under, whose keys are its columns too.
+                      SELECT 1 FROM block_properties op
+                      JOIN blocks o ON o.id = op.block_id
+                      JOIN json_each(op.value_list) j
+                      WHERE op.key = 'tag_properties' AND j.value = ?2 AND o.space_id = ?1
+                        AND (o.id = t.id
+                             OR (o.block_type = 'tag' AND o.deleted_at IS NULL
+                                 AND substr(t.content, 1, length(o.content) + 1)
+                                     = (o.content || '/') COLLATE NOCASE))
+                  ) AS "offers_new!: bool"
            FROM block_properties bp
            JOIN blocks t ON t.id = bp.block_id
            LEFT JOIN block_properties listed
              ON listed.block_id = bp.block_id AND listed.key = 'tag_properties'
-           WHERE bp.key IN ('tag_properties', 'tag_defaults', 'tag_referenced_by')
+           WHERE bp.key IN ('tag_properties', 'tag_defaults', 'tag_referenced_by', 'tag_table')
              AND t.block_type = 'tag' AND t.space_id = ?1
            ORDER BY bp.block_id, bp.key"#,
         space_id,
+        new_key,
     )
     .fetch_all(&mut ***tx)
     .await?;
@@ -132,25 +145,30 @@ async fn move_tag_key(
             value_list: row.value_list,
             ..Default::default()
         };
-        let moved = if row.key == TAG_DEFAULTS_KEY {
-            prior
+        let text = |value_text| PropertyValueFields {
+            value_text: Some(value_text),
+            ..Default::default()
+        };
+        let moved = match row.key.as_str() {
+            TAG_DEFAULTS_KEY => prior
                 .value_text
                 .as_deref()
                 .filter(|_| lists(old_key))
-                .and_then(|text| moved_defaults(text, old_key, new_key, lists(new_key)))
-                .map(|text| PropertyValueFields {
-                    value_text: Some(text),
-                    ..Default::default()
-                })
-        } else {
-            prior
+                .and_then(|given| moved_defaults(given, old_key, new_key, lists(new_key)))
+                .map(text),
+            TAG_TABLE_KEY => prior
+                .value_text
+                .as_deref()
+                .and_then(|table| moved_table(table, old_key, new_key, row.offers_new))
+                .map(text),
+            _ => prior
                 .value_list
                 .as_ref()
                 .and_then(|list| moved_list(list, old_key, new_key))
                 .map(|list| PropertyValueFields {
                     value_list: Some(list),
                     ..Default::default()
-                })
+                }),
         };
         let Some(moved) = moved else { continue };
         let payload = OpPayload::SetProperty(SetPropertyPayload {
@@ -198,6 +216,46 @@ fn moved_defaults(text: &str, old_key: &str, new_key: &str, lists_new: bool) -> 
         defaults.entry(new_key.to_owned()).or_insert(moved);
     }
     serde_json::to_string(&defaults).ok()
+}
+
+/// `text`, how a tag's page shows its table (`use-tag-table.ts`), with
+/// `new_key` for `old_key`; `None` when it does not name `old_key`. Its sort and
+/// columns keep what they have under a `new_key` the tag `offers_new`, and drop
+/// what an earlier property of that name left. Every filter stays: one works,
+/// and its chip shows, whether or not the tag offers its key.
+fn moved_table(text: &str, old_key: &str, new_key: &str, offers_new: bool) -> Option<String> {
+    let mut table: Value = serde_json::from_str(text).ok()?;
+    let dropped = if offers_new { old_key } else { new_key };
+    let mut named = false;
+    for (part, key_at) in [
+        ("sort", "/source/key"),
+        ("order", ""),
+        ("hidden", ""),
+        ("filters", "/column"),
+    ] {
+        let Some(items) = table.get_mut(part).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        let holds = |item: &Value, key: &str| item.pointer(key_at).is_some_and(|k| k == key);
+        named |= items.iter().any(|item| holds(item, old_key));
+        let mut moved: Vec<Value> = Vec::new();
+        for mut item in std::mem::take(items) {
+            if part != "filters" && holds(&item, dropped) {
+                continue;
+            }
+            if holds(&item, old_key)
+                && let Some(key) = item.pointer_mut(key_at)
+            {
+                *key = new_key.into();
+            }
+            // Two filters can become one.
+            if !moved.contains(&item) {
+                moved.push(item);
+            }
+        }
+        *items = moved;
+    }
+    named.then(|| table.to_string())
 }
 
 /// Rename `space_id`'s property `old_key` to `new_key`: the

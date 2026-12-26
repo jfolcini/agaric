@@ -23,9 +23,11 @@ export interface TagTable {
   hidden: string[]
   /** Kept with the rest, so a visit finds the rows as they were left; the chips above say so. */
   filters: ColumnFilter[]
+  /** Whether what carries a tag nested under this one is listed too. */
+  nested: boolean
 }
 
-const PLAIN: TagTable = { sort: [], order: [], hidden: [], filters: [] }
+const PLAIN: TagTable = { sort: [], order: [], hidden: [], filters: [], nested: false }
 
 /** `keys`, the ones the tag offers, as `table` has their columns: in its order, without the hidden. */
 export function shownKeys(keys: readonly string[], { order, hidden }: TagTable): string[] {
@@ -51,12 +53,15 @@ export function readTagTable(value: string | null | undefined): TagTable {
   try {
     const parsed: unknown = JSON.parse(value)
     if (typeof parsed !== 'object' || parsed === null) return PLAIN
-    const { sort, order, hidden, filters } = parsed as Partial<Record<keyof TagTable, unknown>>
+    const { sort, order, hidden, filters, nested } = parsed as Partial<
+      Record<keyof TagTable, unknown>
+    >
     return {
       sort: readSortKeys(sort),
       order: readKeys(order),
       hidden: readKeys(hidden),
       filters: readColumnFilters(filters),
+      nested: nested === true,
     }
   } catch (err) {
     logger.warn('useTagTable', 'a tag table cannot be read; it shows as if none was set', {}, err)
@@ -68,8 +73,8 @@ function readKeys(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : []
 }
 
-const isPlain = (table: TagTable): boolean =>
-  Object.values(table).every((part) => part.length === 0)
+const isPlain = ({ nested, ...parts }: TagTable): boolean =>
+  !nested && Object.values(parts).every((part) => part.length === 0)
 
 const tableRow = (rows: PropertyRow[]): TagTable =>
   readTagTable(rows.find((row) => row.key === TAG_TABLE_KEY)?.value_text)

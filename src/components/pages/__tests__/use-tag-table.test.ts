@@ -27,7 +27,9 @@ it('shows a key the tag offers since then after them, and none it offers no more
 })
 
 it('reads the parts it knows, and shows a table it cannot read as if none was set', () => {
-  expect(readTagTable('{"order":["b",1,"a"],"hidden":"c","sort":3,"filters":{}}')).toEqual({
+  expect(
+    readTagTable('{"order":["b",1,"a"],"hidden":"c","sort":3,"filters":{},"nested":"yes"}'),
+  ).toEqual({
     ...PLAIN,
     order: ['b', 'a'],
   })

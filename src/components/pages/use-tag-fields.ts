@@ -8,6 +8,7 @@ import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
+import { useSpaceTags } from '@/hooks/useSpaceTags'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -112,6 +113,13 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
     queryClient,
   )
   return nested ? data : NONE
+}
+
+/** Whether a tag is nested under `tagName` (`book/novel` under `book`); `undefined` until read. */
+export function useHasNestedTags(tagName: string): boolean | undefined {
+  const { tags, loading } = useSpaceTags(useSpaceStore((s) => s.currentSpaceId))
+  if (loading) return undefined
+  return tags.some((tag) => tag.name.toLowerCase().startsWith(`${tagName.toLowerCase()}/`))
 }
 
 /** Writes `tagId`'s list and says `message` in a toast that offers Undo. */
