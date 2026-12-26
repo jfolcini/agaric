@@ -24,10 +24,6 @@ export const properties: Record<string, string> = {
   'query.resultCount_other': '{{count}} resultados',
   'query.resultCountPartial_one': '{{count}} cargado hasta ahora',
   'query.resultCountPartial_other': '{{count}} cargados hasta ahora',
-  'query.sortPartialNotice_one':
-    'Solo se ha ordenado {{count}} fila cargada — carga más para ordenar todos los resultados.',
-  'query.sortPartialNotice_other':
-    'Ordenado solo entre las {{count}} filas cargadas — carga más para ordenar todos los resultados.',
   'query.advancedQueryLabel_one': 'Consulta avanzada · {{count}} condición',
   'query.advancedQueryLabel_other': 'Consulta avanzada · {{count}} condiciones',
   'advancedQuery.description':
@@ -506,7 +502,7 @@ export const properties: Record<string, string> = {
   'list.rangeSelectHint': 'Consejo: Shift+clic para seleccionar un rango',
   'query.resultsListLabel': 'Resultados de la consulta',
   'queryResult.sortBy': 'Ordenar por {{column}}',
-  'queryResult.sortByPartial': 'Ordenar por {{column}} (solo filas cargadas)',
+  'queryResult.sortByNth': 'Ordenar por {{column}}, {{place}} de {{total}}',
   'queryResult.cell.edit': 'Editar {{column}}: {{value}}',
   'queryResult.cell.set': 'Establecer {{column}}',
   'queryResult.cell.updated': 'Se ha actualizado {{column}}',

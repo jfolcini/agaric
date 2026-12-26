@@ -11,12 +11,9 @@ import { useTranslation } from 'react-i18next'
 import type { QueryColumnPickerProps } from '@/components/query/QueryColumnPicker'
 import type { TableColumn } from '@/components/query/QueryResultTable'
 import type { BlockRow } from '@/lib/bindings'
+import { CUSTOM_COLUMN_PREFIX } from '@/lib/column-sort'
 import { formatPropertyName } from '@/lib/property-utils'
-import {
-  CUSTOM_COLUMN_PREFIX,
-  readQueryColumns,
-  writeQueryColumns,
-} from '@/lib/query-result-columns'
+import { queryMatches, readQueryColumns, writeQueryColumns } from '@/lib/query-result-columns'
 
 /** The task fields that can be columns, in their order, each with its heading's i18n key. */
 const KNOWN_PROPERTY_KEYS: { key: keyof BlockRow; labelKey: string }[] = [
@@ -67,14 +64,15 @@ export function useQueryTableColumns({
   const { t } = useTranslation()
   const chosen = useMemo(() => readQueryColumns(expression), [expression])
   // A derived column stays while the table does, so the one whose last value was just removed
-  // does not vanish under the pointer; a new query starts over.
-  const [seen, setSeen] = useState<{ expression: string; keys: ReadonlySet<string> }>({
-    expression,
+  // does not vanish under the pointer; a query that matches something else starts over.
+  const matches = queryMatches(expression)
+  const [seen, setSeen] = useState<{ matches: string; keys: ReadonlySet<string> }>({
+    matches,
     keys: new Set(),
   })
-  const same = seen.expression === expression
+  const same = seen.matches === matches
   const next = new Set([...(same ? seen.keys : []), ...heldKeys(results, customProps)])
-  if (!same || next.size > seen.keys.size) setSeen({ expression, keys: next })
+  if (!same || next.size > seen.keys.size) setSeen({ matches, keys: next })
   const columns = useMemo(
     () => [
       { key: 'content', label: t('query.column.content') },
