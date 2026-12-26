@@ -34,7 +34,7 @@
 #   rust-nightly     today's nightly; flagged once the pin is 28 days old
 # Every pin names an upstream (scripts/pins.test.mjs). Left floating on
 # purpose: runner images, apt and brew packages; the Gradle files
-# `cargo tauri android init` generates; and the snaps publish-snap.yml's build
+# `cargo tauri android init` generates; and the snaps publish-snap.yml
 # installs (snapcraft, LXD, the base and the GNOME and Mesa content snaps),
 # which the Snap Store serves by channel, with no digest to pin.
 # Platforms: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64
