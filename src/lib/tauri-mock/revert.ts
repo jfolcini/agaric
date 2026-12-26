@@ -15,7 +15,7 @@ import type { AppError } from '@/lib/bindings'
 import { nameKey } from '@/lib/name-tokens'
 import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { deleteCohort, nextCohortMarker, restoreCohort } from '@/lib/tauri-mock/cohort'
-import { rebaseEdit } from '@/lib/tauri-mock/edit-rebase'
+import { takeEditBack } from '@/lib/tauri-mock/edit-rebase'
 import {
   indexLinks,
   linkedTargets,
@@ -142,6 +142,7 @@ function isNextInOrder(target: MockOpLogEntry, blockId: unknown): boolean {
  * What the reverse of the `edit_block` `target` writes over what, in a block
  * that holds `now`, as `keep_what_came_since` (`commands/history.rs`) computes
  * it: another device's edit since stays, unless the two changed the same text.
+ * The length limit of a block is the backend's alone.
  */
 export function editTakenBack(
   target: MockOpLogEntry,
@@ -153,7 +154,7 @@ export function editTakenBack(
   if (from === null || wrote === null || typeof now !== 'string' || now === wrote)
     return { from_text: wrote, to_text: from }
   if (!isNextInOrder(target, payload['block_id'])) return { from_text: wrote, to_text: from }
-  return { from_text: now, to_text: rebaseEdit(wrote, from, now) ?? from }
+  return { from_text: now, to_text: takeEditBack(wrote, from, now) ?? from }
 }
 
 // ---------------------------------------------------------------------------
