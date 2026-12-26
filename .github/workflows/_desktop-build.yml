@@ -1056,13 +1056,13 @@ jobs:
           retention-days: 7
 
       - name: Install cargo-nextest
-        if: inputs.deep-checks && runner.os == 'Windows'
+        if: ${{ !cancelled() && inputs.deep-checks && runner.os == 'Windows' }}
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
 
       - name: Run the tests only Windows compiles
-        if: inputs.deep-checks && runner.os == 'Windows'
+        if: ${{ !cancelled() && inputs.deep-checks && runner.os == 'Windows' }}
         working-directory: src-tauri
         # They are named after the system; nextest fails when the filter finds none.
         run: cargo nextest run -p agaric -p agaric-sync --lib -E 'test(windows)'

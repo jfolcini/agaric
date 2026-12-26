@@ -1,8 +1,7 @@
 // What one job hands to another through an artifact, checked by digest.
 //
-//   handover.mjs list <dir>     one `<sha256>  <name>` line per file of <dir>,
-//                               sorted by name
-//   handover.mjs verify <dir>   exit 1 unless that list is exactly $EXPECTED
+//   handover.mjs list <dir>     one `<sha256>  <name>` line per file of <dir>
+//   handover.mjs verify <dir>   exit 1 unless those lines are exactly $EXPECTED's
 //
 // The job that made the files writes `list` to a job output, and the job that
 // downloads the artifact runs `verify` against it before it uses a file.
@@ -20,7 +19,6 @@ export function list(dir) {
       if (!entry.isFile()) throw new Error(`${join(dir, entry.name)} is not a file`)
       return entry.name
     })
-    .toSorted()
     .map(
       (name) =>
         `${createHash('sha256')
@@ -30,7 +28,7 @@ export function list(dir) {
     .join('')
 }
 
-/** @param {string} dir @param {string} expected */
+/** @param {string} dir @param {string} expected @returns {number} how many files matched */
 export function verify(dir, expected) {
   const parse = (/** @type {string} */ text) =>
     new Map(
@@ -53,13 +51,15 @@ export function verify(dir, expected) {
   if (problems.length > 0) {
     throw new Error(`${dir} is not what was built:\n  ${problems.join('\n  ')}`)
   }
+  return want.size
 }
 
-if (import.meta.filename === process.argv[1]) {
+if (import.meta.main) {
   const [command, dir] = process.argv.slice(2)
   try {
     if (command === 'list' && dir) process.stdout.write(list(dir))
-    else if (command === 'verify' && dir) verify(dir, process.env['EXPECTED'] ?? '')
+    else if (command === 'verify' && dir)
+      console.log(`${verify(dir, process.env['EXPECTED'] ?? '')} files match their sha256`)
     else
       throw new Error('usage: handover.mjs list <dir> | EXPECTED=<list> handover.mjs verify <dir>')
   } catch (error) {

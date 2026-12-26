@@ -62,7 +62,7 @@ The script is best-effort and idempotent: tools already on PATH are skipped (a p
 
 ### Linux
 
-Install what CI installs (the apt lists in `.github/workflows/ci.yml` and `release.yml` are authoritative — `libayatana-appindicator3-dev`, `patchelf` and the `gstreamer1.0-*` packages are needed only for bundling):
+Install what CI installs (the apt lists in `.github/workflows/ci.yml` and `_desktop-build.yml` are authoritative — `libayatana-appindicator3-dev`, `patchelf` and the `gstreamer1.0-*` packages are needed only for bundling):
 
 ```bash
 sudo apt install -y \

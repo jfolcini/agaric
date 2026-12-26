@@ -10,6 +10,15 @@
 - zizmor reads `matrix.target` as an input now that the list comes from the caller, so two `run:` blocks take it through `env`.
 - `.github/AGENTS.md` says the workflows `release.yml` calls "restore caches but ship nothing"; `_desktop-build.yml` ships and restores none. Text proposed to the maintainer, not written.
 
+Independent review (a session of its own), every finding fixed on the branch:
+
+- The four `attest-desktop` legs start together, and GitHub does not refuse a second draft for a tag, so the old "the losers get a 422" comment was wrong where it now mattered. `max-parallel: 1`; the `|| gh release view` fallback went with the race.
+- `handover.mjs verify` printed nothing, and its entry guard compared paths, which a symlinked checkout makes false: a run that checked nothing would have looked like one that passed. It uses `import.meta.main` and prints how many files matched, which the command's test asserts (red with the guard false). Both jobs that run it take Node from `.github/actions/setup-node`.
+- `list` sorted its lines and nothing read the order; the sort is gone.
+- The two Windows-only test steps had lost `!cancelled()`, so a failed boot check would have skipped them.
+- SECURITY.md now says that the Android job compiles with `id-token: write` and `attestations: write`.
+- Stale copies: `ci.yml`'s pointer to a comment that no longer exists, `fix-appimage-icons.sh`'s header, the apt-list sentence of docs/BUILD.md. `src-tauri/src/lib.rs` still names `release.yml` as what waits for the boot line, which is true through the workflow it calls; left, a Rust file in the diff would run every Rust lane for a comment.
+
 Red first: `node --test scripts/handover.test.mjs` with `verify` a no-op failed the three refusal tests (changed/missing/extra file, empty list, the command's exit code); six pass with it written.
 
 Ran: `node --test scripts/handover.test.mjs`, `prek run --all-files`, `prek run --hook-stage manual --all-files`. Not run here: any of the workflows. A tag alone runs `attest-desktop`, `sign`, `finalize-release-notes` and `publish-release`; the PR lists which job the dispatch proves.

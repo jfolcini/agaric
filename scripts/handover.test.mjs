@@ -21,10 +21,15 @@ const directory = (t, files) => {
 
 const BUILT = { 'b.msi': 'installer', 'a-setup.exe': 'setup', 'c.spdx.json': '{}' }
 
-void test('list names every file with its sha256, sorted by name', (t) => {
-  assert.equal(
-    list(directory(t, BUILT)),
-    `${sha256('setup')}  a-setup.exe\n${sha256('installer')}  b.msi\n${sha256('{}')}  c.spdx.json\n`,
+void test('list names every file with its sha256', (t) => {
+  assert.deepEqual(
+    list(directory(t, BUILT)).split('\n').toSorted(),
+    [
+      '',
+      `${sha256('installer')}  b.msi`,
+      `${sha256('setup')}  a-setup.exe`,
+      `${sha256('{}')}  c.spdx.json`,
+    ].toSorted(),
   )
 })
 
@@ -76,7 +81,9 @@ void test('the command prints the list, and verify reads it from EXPECTED', (t) 
       encoding: 'utf8',
       env: { ...process.env, EXPECTED: expected },
     })
-  assert.equal(run(listed.stdout).status, 0)
+  const accepted = run(listed.stdout)
+  assert.equal(accepted.status, 0)
+  assert.equal(accepted.stdout, '3 files match their sha256\n')
 
   writeFileSync(join(dir, 'b.msi'), 'another installer')
   const refused = run(listed.stdout)
