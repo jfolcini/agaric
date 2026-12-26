@@ -199,7 +199,6 @@ function CellEditor({
           def={listDef}
           refPicker={bag.refPicker}
           ariaLabel={valueLabel}
-          hasCreateNewPage={false}
           onWritten={(refs) => recordBlockWrite(block, refs, done)}
         />
       ) : isDate ? (
@@ -224,7 +223,6 @@ function CellEditor({
           prop={prop}
           onSave={commit}
           valueLabel={valueLabel}
-          hasCreateNewPage={false}
           unfit={isUnfit(prop.key, valueForm(prop), prop.value_text, def)}
           onSelectClose={() => onClose(true)}
         />

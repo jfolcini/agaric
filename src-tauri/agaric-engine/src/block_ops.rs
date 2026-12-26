@@ -40,7 +40,8 @@ use agaric_core::ulid::BlockId;
 use agaric_store::op::{
     BuiltinPropertyDef, CreateBlockPayload, OpPayload, PropertyList, PropertyListItem,
     PropertyValueFields, SPACE_PROPERTY_KEY, SetPropertyPayload, TAG_DEFAULTS_KEY,
-    TAG_PROPERTIES_KEY, builtin_property_def, is_reserved_property_key, validate_set_property,
+    TAG_PROPERTIES_KEY, TAG_REFERENCED_BY_KEY, builtin_property_def, is_reserved_property_key,
+    validate_set_property,
 };
 use agaric_store::op_log;
 use agaric_store::pagination::BlockRow;
@@ -680,8 +681,8 @@ pub async fn load_value_types(
 /// definition that holds several values, which takes nothing else, and by an
 /// undeclared key, which takes any shape, but one the app keeps for itself
 /// ([`agaric_store::op::is_internal_property_key`]) other than
-/// [`TAG_PROPERTIES_KEY`], which takes only a list of user keys
-/// ([`validate_tag_properties`]). [`TAG_DEFAULTS_KEY`] takes no list but the
+/// [`TAG_PROPERTIES_KEY`] and [`TAG_REFERENCED_BY_KEY`], which take only a
+/// list of user keys ([`validate_key_list`]). [`TAG_DEFAULTS_KEY`] takes no list but the
 /// text [`validate_tag_defaults`] reads. Under a definition each
 /// item is then held to its type as a single value is: a number under
 /// `number`, a string otherwise, which is a `YYYY-MM-DD` date under `date`, a
@@ -692,8 +693,8 @@ fn validate_list_value(
     declaration: Option<&PropertyDeclaration>,
 ) -> Result<(), AppError> {
     let key = &payload.key;
-    if key == TAG_PROPERTIES_KEY {
-        return validate_tag_properties(payload.value_list.as_ref());
+    if key == TAG_PROPERTIES_KEY || key == TAG_REFERENCED_BY_KEY {
+        return validate_key_list(key, payload.value_list.as_ref());
     }
     if key == TAG_DEFAULTS_KEY {
         return validate_tag_defaults(payload.value_text.as_deref());
@@ -741,19 +742,19 @@ fn validate_list_value(
     Ok(())
 }
 
-/// A tag's [`TAG_PROPERTIES_KEY`]: a list, each item the text of a
-/// key a user can set, so neither a built-in nor one the app keeps for itself.
-fn validate_tag_properties(list: Option<&PropertyList>) -> Result<(), AppError> {
+/// A tag's `key` that lists keys: each item the text of one a user can set,
+/// so neither a built-in nor one the app keeps for itself.
+fn validate_key_list(key: &str, list: Option<&PropertyList>) -> Result<(), AppError> {
     let Some(list) = list else {
         return Err(AppError::validation(format!(
-            "Property '{TAG_PROPERTIES_KEY}' holds a list; set it with value_list."
+            "Property '{key}' holds a list; set it with value_list."
         )));
     };
     for item in &list.0 {
         let fits = matches!(item, PropertyListItem::Text(k) if is_user_property_key(k));
         if !fits {
             return Err(AppError::validation(format!(
-                "Property '{TAG_PROPERTIES_KEY}' lists property keys a user can set, \
+                "Property '{key}' lists property keys a user can set, \
                  got the item {item:?}."
             )));
         }

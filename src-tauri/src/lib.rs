@@ -215,6 +215,8 @@ macro_rules! agaric_commands {
             $crate::commands::tag_properties::list_suggested_properties,
             $crate::commands::tag_properties::preview_set_property_on_tagged_blocks,
             $crate::commands::tag_properties::set_property_on_tagged_blocks,
+            // The tags whose pages a page-reference key takes.
+            $crate::commands::tag_references::list_reference_classes,
             // A canvas page's marker and its cards' place, look and connectors.
             $crate::commands::canvas::set_canvas_properties,
             // Sync

@@ -164,6 +164,9 @@ vi.mock('lucide-react', () => ({
   IndentDecrease: (props: { className?: string }) => (
     <svg data-testid="indent-decrease-icon" className={props.className} />
   ),
+  FileSearch: () => <svg />,
+  Loader2: () => <svg />,
+  Plus: () => <svg />,
   X: (props: { size: number; className?: string }) => (
     <svg data-testid="x-icon" width={props.size} height={props.size} className={props.className} />
   ),
@@ -204,7 +207,7 @@ vi.mock('@/components/editor/BlockContextMenu', () => ({
     ),
 }))
 
-// Mock tauri setProperty, getPropertyDef, listBlocks
+// Mock tauri setProperty, getPropertyDef, listAllPagesInSpace
 // SortableBlock no longer calls
 // listAttachments — the badge count now flows from BatchAttachmentsProvider
 // (`useBatchAttachments()?.getCount(blockId)`). Tests render SortableBlock
@@ -215,9 +218,7 @@ const mockSetProperty = vi.fn().mockResolvedValue({})
 // vocabulary. The previous `pageOf([def])` / `pageOf([])` envelope helper
 // was retired with the migration.
 const mockGetPropertyDef = vi.fn().mockResolvedValue(null)
-const mockListBlocks = vi
-  .fn()
-  .mockResolvedValue({ items: [], next_cursor: null, has_more: false, total_count: null })
+const mockListAllPages = vi.fn().mockResolvedValue([])
 // The key-rename path in `BlockPropertyEditor` now reads the OLD
 // key's raw typed row via `getProperties` instead of re-writing the
 // flattened display string, so it can carry `value_num`/`value_date`/etc.
@@ -240,7 +241,7 @@ const mockLoadPageSubtree = vi.fn().mockResolvedValue({ blocks: [] })
 // directly instead of the hand-written wrapper. Route the same spy through
 // the bindings surface, wrapped in the `{status:'ok', data}` envelope.
 // Same for `usePropertyDefForEdit` (also rendered for real
-// here), which now calls `commands.getPropertyDef` / `commands.listBlocks`.
+// here), which now calls `commands.getPropertyDef` / `commands.listAllPagesInSpace`.
 // `page-blocks`' `load()` moved to
 // `commands.loadPageSubtree` the same way; its wire args are
 // `(rootBlockId, scope)`.
@@ -258,8 +259,9 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
         mockDeleteProperty(...args).then((data: unknown) => ({ status: 'ok', data })),
       getPropertyDef: (...args: unknown[]) =>
         mockGetPropertyDef(...args).then((data: unknown) => ({ status: 'ok', data })),
-      listBlocks: (...args: unknown[]) =>
-        mockListBlocks(...args).then((data: unknown) => ({ status: 'ok', data })),
+      listReferenceClasses: () => Promise.resolve({ status: 'ok', data: [] }),
+      listAllPagesInSpace: (...args: unknown[]) =>
+        mockListAllPages(...args).then((data: unknown) => ({ status: 'ok', data })),
       loadPageSubtree: (...args: unknown[]) =>
         mockLoadPageSubtree(...args).then((data: unknown) => ({ status: 'ok', data })),
       // The chips read the space's definitions to mark a value that doesn't fit.
@@ -338,6 +340,7 @@ import { SortableBlock } from '@/components/editor/SortableBlock'
 import { unresolvedBlockLabel } from '@/lib/block-title'
 import { getTodayString } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { queryClient } from '@/lib/query-client'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
@@ -3857,11 +3860,12 @@ describe('SortableBlock property key rename', () => {
 describe('SortableBlock ref property picker', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    queryClient.clear()
     mockUseSortable.mockReturnValue(makeSortable())
     mockSetProperty.mockResolvedValue({})
     // The ref-page fetch (`usePropertyDefForEdit`) requires an active
     // space and short-circuits to an empty list otherwise; seed one so
-    // `listBlocks` runs and the page picker populates.
+    // `listAllPagesInSpace` runs and the page picker populates.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   })
 
@@ -3874,15 +3878,10 @@ describe('SortableBlock ref property picker', () => {
       options: null,
       created_at: '2025-01-01T00:00:00Z',
     })
-    mockListBlocks.mockResolvedValue({
-      items: [
-        { id: 'PAGE_1', content: 'Meeting Notes', block_type: 'page' },
-        { id: 'PAGE_2', content: 'Project Plan', block_type: 'page' },
-      ],
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    })
+    mockListAllPages.mockResolvedValue([
+      { id: 'PAGE_1', content: 'Meeting Notes', block_type: 'page' },
+      { id: 'PAGE_2', content: 'Project Plan', block_type: 'page' },
+    ])
 
     render(
       <SortableBlock
@@ -3910,7 +3909,7 @@ describe('SortableBlock ref property picker', () => {
     expect(screen.getByTestId('ref-search-input')).toBeInTheDocument()
 
     // Should show page list
-    expect(screen.getByRole('button', { name: 'Meeting Notes' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Meeting Notes' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Project Plan' })).toBeInTheDocument()
 
     // No select-options-dropdown or plain text input
@@ -3926,16 +3925,11 @@ describe('SortableBlock ref property picker', () => {
       options: null,
       created_at: '2025-01-01T00:00:00Z',
     })
-    mockListBlocks.mockResolvedValue({
-      items: [
-        { id: 'PAGE_A', content: 'Alpha Document', block_type: 'page' },
-        { id: 'PAGE_B', content: 'Beta Report', block_type: 'page' },
-        { id: 'PAGE_C', content: 'Gamma Analysis', block_type: 'page' },
-      ],
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    })
+    mockListAllPages.mockResolvedValue([
+      { id: 'PAGE_A', content: 'Alpha Document', block_type: 'page' },
+      { id: 'PAGE_B', content: 'Beta Report', block_type: 'page' },
+      { id: 'PAGE_C', content: 'Gamma Analysis', block_type: 'page' },
+    ])
 
     render(
       <SortableBlock
@@ -3956,7 +3950,7 @@ describe('SortableBlock ref property picker', () => {
     })
 
     // All three pages visible initially
-    expect(screen.getByRole('button', { name: 'Alpha Document' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Alpha Document' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Beta Report' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Gamma Analysis' })).toBeInTheDocument()
 
@@ -3979,15 +3973,10 @@ describe('SortableBlock ref property picker', () => {
       options: null,
       created_at: '2025-01-01T00:00:00Z',
     })
-    mockListBlocks.mockResolvedValue({
-      items: [
-        { id: 'PAGE_X', content: 'Design Doc', block_type: 'page' },
-        { id: 'PAGE_Y', content: 'Sprint Retro', block_type: 'page' },
-      ],
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    })
+    mockListAllPages.mockResolvedValue([
+      { id: 'PAGE_X', content: 'Design Doc', block_type: 'page' },
+      { id: 'PAGE_Y', content: 'Sprint Retro', block_type: 'page' },
+    ])
 
     render(
       <SortableBlock
@@ -4008,7 +3997,7 @@ describe('SortableBlock ref property picker', () => {
     })
 
     // Click "Sprint Retro"
-    const pageBtn = screen.getByRole('button', { name: 'Sprint Retro' })
+    const pageBtn = await screen.findByRole('button', { name: 'Sprint Retro' })
     await user.click(pageBtn)
 
     // setProperty should have been called with valueRef
@@ -4033,12 +4022,7 @@ describe('SortableBlock ref property picker', () => {
       options: null,
       created_at: '2025-01-01T00:00:00Z',
     })
-    mockListBlocks.mockResolvedValue({
-      items: [{ id: 'PAGE_1', content: 'Some Page', block_type: 'page' }],
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    })
+    mockListAllPages.mockResolvedValue([{ id: 'PAGE_1', content: 'Some Page', block_type: 'page' }])
 
     render(
       <SortableBlock
@@ -4077,12 +4061,7 @@ describe('SortableBlock ref property picker', () => {
       options: null,
       created_at: '2025-01-01T00:00:00Z',
     })
-    mockListBlocks.mockResolvedValue({
-      items: [{ id: 'PAGE_1', content: 'Only Page', block_type: 'page' }],
-      next_cursor: null,
-      has_more: false,
-      total_count: null,
-    })
+    mockListAllPages.mockResolvedValue([{ id: 'PAGE_1', content: 'Only Page', block_type: 'page' }])
 
     render(
       <SortableBlock
@@ -4106,8 +4085,7 @@ describe('SortableBlock ref property picker', () => {
     await user.type(searchInput, 'zzzznonexistent')
 
     // Should show "No pages found"
-    expect(screen.getByTestId('ref-no-results')).toBeInTheDocument()
-    expect(screen.getByText('No pages found')).toBeInTheDocument()
+    expect(await screen.findByText(t('properties.refPickerEmptyTitle'))).toBeInTheDocument()
   })
 })
 
@@ -4323,7 +4301,7 @@ describe('SortableBlock error paths', () => {
     vi.clearAllMocks()
     mockUseSortable.mockReturnValue(makeSortable())
     // Seed an active space so the ref-page fetch actually calls
-    // `listBlocks` (and can exercise its rejection path).
+    // `listAllPagesInSpace` (and can exercise its rejection path).
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   })
 
@@ -4378,7 +4356,7 @@ describe('SortableBlock error paths', () => {
     expect(screen.queryByTestId('ref-picker')).not.toBeInTheDocument()
   })
 
-  it('listBlocks rejection for ref property shows empty ref picker with "No pages found"', async () => {
+  it('a failed page read for a ref property shows an empty ref picker', async () => {
     const user = userEvent.setup()
 
     // listPropertyDefs succeeds, returning a ref-type definition
@@ -4388,8 +4366,8 @@ describe('SortableBlock error paths', () => {
       options: null,
       created_at: '2025-01-01T00:00:00Z',
     })
-    // listBlocks rejects
-    mockListBlocks.mockRejectedValueOnce(new Error('backend unavailable'))
+    // listAllPagesInSpace rejects
+    mockListAllPages.mockRejectedValue(new Error('backend unavailable'))
 
     render(
       <SortableBlock
@@ -4410,28 +4388,8 @@ describe('SortableBlock error paths', () => {
       expect(screen.getByTestId('ref-picker')).toBeInTheDocument()
     })
 
-    // listBlocks was called (active space seeded) and rejected — refPages
-    // falls back to [].
-    // The real `list_blocks` wire shape: the `ListBlocksRequest`
-    // DTO plus a separate active `SpaceScope` (was the wrapper's params object).
-    expect(mockListBlocks).toHaveBeenCalledWith(
-      {
-        parentId: null,
-        blockType: 'page',
-        tagId: null,
-        date: null,
-        dateRange: null,
-        source: null,
-        excludeTodoStates: null,
-        cursor: null,
-        limit: null,
-      },
-      { kind: 'active', space_id: 'SPACE_1' },
-    )
-
-    // Ref picker shows "No pages found" because refPages is empty
-    expect(screen.getByTestId('ref-no-results')).toBeInTheDocument()
-    expect(screen.getByText('No pages found')).toBeInTheDocument()
+    expect(await screen.findByText(t('properties.refPickerEmptyTitle'))).toBeInTheDocument()
+    expect(mockListAllPages).toHaveBeenCalledWith({ kind: 'active', space_id: 'SPACE_1' }, null)
   })
 
   // Replaces the previous `listAttachments rejection does not

@@ -78,5 +78,6 @@ mod tag_defaults_cmd_tests;
 mod tag_page_import_tests;
 mod tag_pages_cmd_tests;
 mod tag_properties_cmd_tests;
+mod tag_references_cmd_tests;
 mod toggle_filter_tests;
 mod undo_redo_tests;

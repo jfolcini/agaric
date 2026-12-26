@@ -13,15 +13,17 @@
 import { useEffect, useState } from 'react'
 
 import { unwrap } from '@/lib/app-error'
-import type { BlockRow } from '@/lib/bindings'
+import type { PageHeading } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { pageIndexQuery } from '@/lib/page-index'
+import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
 export interface UsePropertyDefForEditReturn {
   selectOptions: string[] | null
   isRefProp: boolean
-  refPages: BlockRow[]
+  refPages: PageHeading[]
   refSearch: string
   setRefSearch: (search: string) => void
   /**
@@ -66,7 +68,7 @@ export function usePropertyDefForEdit(
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [selectOptions, setSelectOptions] = useState<string[] | null>(null)
   const [isRefProp, setIsRefProp] = useState(false)
-  const [refPages, setRefPages] = useState<BlockRow[]>([])
+  const [refPages, setRefPages] = useState<PageHeading[]>([])
   const [refSearch, setRefSearch] = useState('')
   // The resolved type is stored WITH the key it was
   // resolved for. Storing a bare `valueType` string let a key switch expose the
@@ -146,25 +148,10 @@ export function usePropertyDefForEdit(
         } else if (def?.value_type === 'ref') {
           setIsRefProp(true)
           setSelectOptions(null)
-          // `listBlocks` lists one space: the space the definition is in.
-          commands
-            .listBlocks(
-              {
-                parentId: null,
-                blockType: 'page',
-                tagId: null,
-                date: null,
-                dateRange: null,
-                source: null,
-                excludeTodoStates: null,
-                cursor: null,
-                limit: null,
-              },
-              { kind: 'active', space_id: spaceId },
-            )
-            .then(unwrap)
-            .then((res) => {
-              if (!stale) setRefPages(res.items)
+          queryClient
+            .query(pageIndexQuery(spaceId))
+            .then((pages) => {
+              if (!stale) setRefPages(pages)
             })
             .catch((err) => {
               logger.warn('SortableBlock', 'ref page resolution failed', undefined, err)
