@@ -360,6 +360,19 @@ describe('a tag with fields', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 
+  it('nests by the letters the backend holds as one: Z and z, not Ä and ä', async () => {
+    const parent = await createTag('Ärzte', ['effort'])
+    const nested = await createTag('ärzte/Zahn', ['context'])
+    const tags = render(<TaggedItemsSection tagId={parent} tagName="Ärzte" />)
+    await screen.findByTestId('tagged-table')
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    tags.unmount()
+
+    show(nested, 'ärzte/Zahn')
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Context', ''])
+  })
+
   it('says a switch that could not be kept, and stays as it was', async () => {
     const user = userEvent.setup()
     await createTag('book/novel', [])

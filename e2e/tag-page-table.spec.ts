@@ -351,7 +351,7 @@ test('Include nested tags adds what carries book/novel, and stays on after going
   await expect(toggle).toHaveCount(0)
 })
 
-test('a renamed property keeps its place, sort and filter in the table, and Undo takes them back @pages @properties', async ({
+test('a renamed property keeps its place, sort and filter in the table, and Undo takes them back @pages', async ({
   page,
 }) => {
   await waitForBoot(page)

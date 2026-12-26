@@ -1,5 +1,5 @@
 {
-  "description": "#7857 — how a tag's page shows its table (`tag_table`, JSON) follows a merged and a renamed key, as a `set_property` after the key's own op: its sort, its columns, the hidden ones and its filters. `book` offers only the merged key, so `phase` takes its place and what the table had under `phase` from before goes. `Series/part` also offers the target, which `series` lists, so its table keeps that key's sort and column and drops the merged one's. Filters all stay, once each. A rename to `step` then does the same. `film` offers neither key: the merge leaves its table alone, and its filter by `phase` follows the rename. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#7857 — how a tag's page shows its table (`tag_table`, JSON) follows a merged and a renamed key, as a `set_property` after the key's own op: its sort, its columns, the hidden ones and its filters. `book` offers only the merged key, so `phase` takes its place and what the table had under `phase` from before goes. `Series/part` also offers the target, which `series` lists, so its table keeps that key's column and drops the merged one's; its sort by the merged key alone is one by the target. Filters all stay, once each. A rename to `step` then does the same. `film` offers neither key: the merge leaves its table alone, and its filter by `phase` follows the rename. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -333,7 +333,7 @@
         "blockId": "S4",
         "key": "tag_table",
         "value": {
-          "value_text": "{\"sort\":[{\"source\":{\"type\":\"Property\",\"key\":\"phase\"},\"desc\":true},{\"source\":{\"type\":\"Property\",\"key\":\"stage\"},\"desc\":true},{\"source\":{\"type\":\"Column\",\"name\":\"content\"},\"desc\":false}],\"order\":[\"stage\"],\"hidden\":[\"phase\"],\"filters\":[{\"column\":\"phase\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"stage\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"stage\",\"op\":\"is\",\"values\":[\"b\"]}],\"nested\":false}"
+          "value_text": "{\"sort\":[{\"source\":{\"type\":\"Property\",\"key\":\"stage\"},\"desc\":true},{\"source\":{\"type\":\"Column\",\"name\":\"content\"},\"desc\":false}],\"order\":[\"stage\"],\"hidden\":[\"phase\"],\"filters\":[{\"column\":\"phase\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"stage\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"stage\",\"op\":\"is\",\"values\":[\"b\"]}],\"nested\":false}"
         }
       },
       "command": "set_property",

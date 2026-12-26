@@ -1315,7 +1315,7 @@ async fn a_rename_moves_the_key_in_a_tags_table_7857() {
 }
 
 /// A tag that offers both keys, its own or a parent's, keeps the table it has
-/// for the one merged into. A filter works by a key its tag does not offer too,
+/// for the one merged into; a sort only by the other becomes its. A filter works by a key its tag does not offer too,
 /// so none goes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_merge_keeps_the_targets_place_in_a_tags_table_7857() {
@@ -1335,10 +1335,13 @@ async fn a_merge_keeps_the_targets_place_in_a_tags_table_7857() {
         ("film/short", &["stage"]),
         ("music/live", &["stage"]),
         ("other", &["pages"]),
+        ("sorted", &["stage", "phase"]),
     ] {
         let tag = tag_listing(&pool, &mat, name, keys, None).await;
         let stored = if name == "other" {
             table(&["phase"], &["pages"], &["phase"], &[("phase", "a")])
+        } else if name == "sorted" {
+            table(&["stage"], &["stage"], &["stage"], &[])
         } else {
             let filters = [("stage", "a"), ("phase", "a"), ("stage", "b")];
             table(&["stage", "phase"], &["stage"], &["phase"], &filters)
@@ -1384,6 +1387,7 @@ async fn a_merge_keeps_the_targets_place_in_a_tags_table_7857() {
             moved.clone(),
             moved,
             untouched,
+            table(&["phase"], &[], &[], &[]),
         ]
     );
 }

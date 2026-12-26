@@ -221,11 +221,11 @@ fn moved_defaults(text: &str, old_key: &str, new_key: &str, lists_new: bool) -> 
 /// `text`, how a tag's page shows its table (`use-tag-table.ts`), with
 /// `new_key` for `old_key`; `None` when it does not name `old_key`. Its sort and
 /// columns keep what they have under a `new_key` the tag `offers_new`, and drop
-/// what an earlier property of that name left. Every filter stays: one works,
+/// what an earlier property of that name left; a sort by `old_key` alone is one
+/// by `new_key`. Every filter stays: one works,
 /// and its chip shows, whether or not the tag offers its key.
 fn moved_table(text: &str, old_key: &str, new_key: &str, offers_new: bool) -> Option<String> {
     let mut table: Value = serde_json::from_str(text).ok()?;
-    let dropped = if offers_new { old_key } else { new_key };
     let mut named = false;
     for (part, key_at) in [
         ("sort", "/source/key"),
@@ -238,9 +238,15 @@ fn moved_table(text: &str, old_key: &str, new_key: &str, offers_new: bool) -> Op
         };
         let holds = |item: &Value, key: &str| item.pointer(key_at).is_some_and(|k| k == key);
         named |= items.iter().any(|item| holds(item, old_key));
+        let dropped = match part {
+            "filters" => None,
+            "sort" if !items.iter().any(|item| holds(item, new_key)) => None,
+            _ if offers_new => Some(old_key),
+            _ => Some(new_key),
+        };
         let mut moved: Vec<Value> = Vec::new();
         for mut item in std::mem::take(items) {
-            if part != "filters" && holds(&item, dropped) {
+            if dropped.is_some_and(|key| holds(&item, key)) {
                 continue;
             }
             if holds(&item, old_key)

@@ -223,14 +223,16 @@ function movedTable(
 ): string | null {
   if (typeof text !== 'string') return null
   const table = JSON.parse(text) as Record<string, unknown>
-  const dropped = offersNew ? oldKey : newKey
   let named = false
   const follow = <T>(part: string, keyOf: (item: T) => unknown, withKey: (item: T) => T): void => {
     const items = table[part]
     if (!Array.isArray(items)) return
     named ||= items.some((item) => keyOf(item) === oldKey)
+    const kept =
+      part === 'filters' || (part === 'sort' && !items.some((item) => keyOf(item) === newKey))
+    const dropped = offersNew ? oldKey : newKey
     const moved = items
-      .filter((item) => part === 'filters' || keyOf(item) !== dropped)
+      .filter((item) => kept || keyOf(item) !== dropped)
       .map((item) => (keyOf(item) === oldKey ? withKey(item) : item))
     table[part] = [...new Map(moved.map((item) => [sortedJson(item), item])).values()]
   }
