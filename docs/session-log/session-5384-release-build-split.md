@@ -18,7 +18,7 @@ Independent review (a session of its own), every finding fixed on the branch:
 - `list` sorted its lines and nothing read the order; the sort is gone.
 - The two Windows-only test steps had lost `!cancelled()`, so a failed boot check would have skipped them.
 - SECURITY.md now says that the Android job compiles with `id-token: write` and `attestations: write`.
-- Stale copies: `ci.yml`'s pointer to a comment that no longer exists, `fix-appimage-icons.sh`'s header, the apt-list sentence of docs/BUILD.md. `src-tauri/src/lib.rs` still names `release.yml` as what waits for the boot line, which is true through the workflow it calls; left, a Rust file in the diff would run every Rust lane for a comment.
+- Stale copies: `ci.yml`'s pointer to a comment that no longer exists, `fix-appimage-icons.sh`'s header, the apt-list sentence of docs/BUILD.md (the list is in `scripts/in-jammy.sh`; neither workflow it named held it). `src-tauri/src/lib.rs` still names `release.yml` as what waits for the boot line, which is true through the workflow it calls; left, a Rust file in the diff would run every Rust lane for a comment.
 
 Red first: `node --test scripts/handover.test.mjs` with `verify` a no-op failed the three refusal tests (changed/missing/extra file, empty list, the command's exit code); six pass with it written.
 
