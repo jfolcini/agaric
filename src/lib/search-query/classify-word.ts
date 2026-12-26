@@ -9,8 +9,8 @@ import { looksLikeUnknownPrefix, recognise } from '@/lib/search-query/registry'
 import type { RawToken } from '@/lib/search-query/tokenize'
 import {
   type FilterToken,
+  RELATION,
   RELATION_WORDS,
-  type RelationWord,
   type SearchQueryAST,
 } from '@/lib/search-query/types'
 
@@ -22,7 +22,7 @@ export function isOrWord(tok: RawToken): boolean {
 /** `on-page:(…)`: the query between its parentheses, read as a query of its own. */
 function relatedToken(
   { text, span, nestedEnd }: Extract<RawToken, { kind: 'word' }>,
-  by: RelationWord,
+  by: string,
   parse: ParseQuery,
 ): FilterToken {
   const invalid = (error: string): FilterToken => ({ kind: 'invalid', source: text, error, span })
@@ -37,6 +37,8 @@ function relatedToken(
   return { kind: 'related', by, raw, query, at, span }
 }
 
+const RELATION_START = new RegExp(`^(${RELATION}):\\(`)
+
 /** Reads the query inside `on-page:(…)`; handed in, for `parse` is built on this module. */
 export type ParseQuery = (input: string) => SearchQueryAST
 
@@ -49,7 +51,9 @@ export function classifyWord(
   // moves free text after the chips, where a boundary `"` would close
   // the chip's quote and swallow everything in between.
   if (tok.unclosedQuote) return null
-  const by = RELATION_WORDS.find((word) => tok.text.startsWith(`${word}:`))
+  const by =
+    RELATION_START.exec(tok.text)?.[1] ??
+    RELATION_WORDS.find((word) => tok.text.startsWith(`${word}:`))
   if (by) return relatedToken(tok, by, parse)
   const matched = recognise(tok.text, tok.span)
   if (matched) return matched

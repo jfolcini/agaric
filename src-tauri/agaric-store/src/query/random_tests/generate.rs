@@ -271,7 +271,8 @@ pub(super) fn vault() -> impl Strategy<Value = Vault> {
 /// Make the rows a vault the app could hold: a block is in its page's space
 /// and in the Trash with what it sits under, only content has a parent or
 /// text to write tags in, only it and the first page link, and no tag, link
-/// or single reference names a missing row, nor a tag or link another space's.
+/// or single reference names a missing row, nor a tag another space's. A link does, as
+/// one to a page since moved.
 fn settle(drawn: impl Iterator<Item = (usize, Row)>) -> Vault {
     let drawn: BTreeMap<usize, Row> = drawn.collect();
     let mut rows: BTreeMap<usize, Row> = BTreeMap::new();
@@ -302,8 +303,9 @@ fn settle(drawn: impl Iterator<Item = (usize, Row)>) -> Vault {
     let spaces: BTreeMap<usize, usize> = rows.iter().map(|(s, r)| (*s, r.space)).collect();
     for row in rows.values_mut() {
         let space = row.space;
+        row.links.retain(|other| spaces.contains_key(other));
         for uses in [&mut row.tags, &mut row.inline_tags, &mut row.links] {
-            uses.retain(|other| spaces.get(other) == Some(&space));
+            uses.retain(|other| kind(*other) != Kind::Tag || spaces.get(other) == Some(&space));
             *uses = std::mem::take(uses)
                 .into_iter()
                 .collect::<BTreeSet<_>>()
@@ -514,7 +516,16 @@ fn primitive() -> impl Strategy<Value = FilterPrimitive> {
 }
 
 fn relation() -> impl Strategy<Value = Relation> {
-    Just(Relation::Page)
+    prop_oneof![
+        Just(Relation::Page),
+        Just(Relation::LinksTo),
+        Just(Relation::LinkedFrom),
+        prop::sample::select(vec!["author", "people", "note", "names", "nobody"]).prop_map(|key| {
+            Relation::Property {
+                key: key.to_owned(),
+            }
+        }),
+    ]
 }
 
 /// A tree of up to four levels over every primitive.

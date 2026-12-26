@@ -324,10 +324,15 @@ fn describe_primitive(p: &FilterPrimitive, page_titles: &HashMap<String, String>
         FilterPrimitive::HasParentMatching { matcher } => {
             format!("has-parent-matching:[{}]", describe(matcher, page_titles))
         }
-        FilterPrimitive::Related {
-            by: Relation::Page,
-            matcher,
-        } => format!("on-page:[{}]", describe(matcher, page_titles)),
+        FilterPrimitive::Related { by, matcher } => {
+            let word = match by {
+                Relation::Page => "on-page".to_string(),
+                Relation::LinksTo => "links-to".to_string(),
+                Relation::LinkedFrom => "linked-from".to_string(),
+                Relation::Property { key } => format!("prop:{key}"),
+            };
+            format!("{word}:[{}]", describe(matcher, page_titles))
+        }
         // Dates / search toggles / structural markers: the allowed-key token is
         // a fine label (carries no cross-vault ref).
         other => other.allowed_key().to_string(),

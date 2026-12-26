@@ -1091,6 +1091,10 @@ describe('filterToQueryText: the text the builder saves', () => {
     const relation = fc.constantFrom(
       { type: 'HasParentMatching' as const },
       { type: 'Related' as const, by: { type: 'Page' as const } },
+      { type: 'Related' as const, by: { type: 'LinksTo' as const } },
+      { type: 'Related' as const, by: { type: 'LinkedFrom' as const } },
+      { type: 'Related' as const, by: { type: 'Property' as const, key: 'k' } },
+      { type: 'Related' as const, by: { type: 'Property' as const, key: 'my key' } },
     )
     const { tree } = fc.letrec<{ tree: FilterExpr }>((tie) => ({
       tree: fc.oneof(
