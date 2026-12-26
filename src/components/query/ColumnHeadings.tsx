@@ -78,6 +78,7 @@ function moved(keys: readonly string[], from: number, to: number): string[] {
 interface HeadingDrag {
   columnKey: string
   title: string
+  index: number
 }
 
 /**
@@ -193,7 +194,7 @@ function Heading(props: OneHeadingProps): React.ReactElement {
     isOver,
     active,
   } = useDroppable({ id, data, disabled: !onColumns })
-  const from = (active?.data.current as { index: number } | undefined)?.index ?? index
+  const from = (active?.data.current as HeadingDrag | undefined)?.index ?? index
   const place = sortPlace(sort, col.key)
   const desc = sort[place]?.desc === true
   // Which one orders first shows only when there are several.
