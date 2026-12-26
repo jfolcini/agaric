@@ -49,11 +49,11 @@ export interface AddFilterPopoverProps {
    */
   showAdvancedFacets?: boolean
   /**
-   * Renders the `HasParentMatching` form (the nested mini-builder), handed in
-   * rather than imported: `HasParentMatchingEditor` and `FilterGroup` both
+   * Renders the form of a filter on another block (the nested mini-builder), handed in
+   * rather than imported: `MatcherEditor` and `FilterGroup` both
    * reach back here, which would close an import cycle.
    */
-  renderHasParentEditor?: (props: { onApply: (matcher: FilterExpr) => void }) => React.ReactNode
+  renderMatcherEditor?: (props: { onApply: (matcher: FilterExpr) => void }) => React.ReactNode
 }
 
 /** The `State` value that stands for `is_null` in its form. */
@@ -160,7 +160,7 @@ function sharedItems(t: TFunction, onAddFilter: AddFilter, onBlocks: boolean): A
 function blockItems(
   t: TFunction,
   onAddFilter: AddFilter,
-  renderHasParentEditor: AddFilterPopoverProps['renderHasParentEditor'],
+  renderMatcherEditor: AddFilterPopoverProps['renderMatcherEditor'],
 ): AddFilterItem[] {
   const items: AddFilterItem[] = [
     {
@@ -267,7 +267,19 @@ function blockItems(
       ),
     },
   ]
-  if (renderHasParentEditor) {
+  if (renderMatcherEditor) {
+    items.push({
+      key: 'onPage',
+      icon: FILTER_ICONS.sourcePage,
+      label: t('pageBrowser.filter.facetOnPage'),
+      example: t('filters.example.tag'),
+      description: t('pageBrowser.filter.facetOnPageDesc'),
+      form: (close) =>
+        renderMatcherEditor({
+          onApply: (matcher) =>
+            adding(onAddFilter, close)({ type: 'Related', by: { type: 'Page' }, matcher }),
+        }),
+    })
     items.push({
       key: 'hasParent',
       icon: FILTER_ICONS.hasParent,
@@ -275,7 +287,7 @@ function blockItems(
       example: t('filterState.todo'),
       description: t('pageBrowser.filter.facetHasParentMatchingDesc'),
       form: (close) =>
-        renderHasParentEditor({
+        renderMatcherEditor({
           onApply: (matcher) => adding(onAddFilter, close)({ type: 'HasParentMatching', matcher }),
         }),
     })
@@ -319,14 +331,14 @@ export function AddFilterPopover({
   warnManyFilters,
   hidePagesFacets,
   showAdvancedFacets = false,
-  renderHasParentEditor,
+  renderMatcherEditor,
 }: AddFilterPopoverProps): React.ReactElement {
   const { t } = useTranslation()
   return (
     <AddFilterMenu
       items={[
         ...sharedItems(t, onAddFilter, showAdvancedFacets),
-        ...(showAdvancedFacets ? blockItems(t, onAddFilter, renderHasParentEditor) : []),
+        ...(showAdvancedFacets ? blockItems(t, onAddFilter, renderMatcherEditor) : []),
         ...(hidePagesFacets ? [] : pageItems(t, onAddFilter)),
       ]}
       note={warnManyFilters ? t('pageBrowser.filter.manyFiltersWarning') : undefined}

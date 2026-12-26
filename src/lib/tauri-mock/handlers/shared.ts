@@ -25,7 +25,7 @@ import {
   writeTaskFields,
 } from '@/editor/source-buffer-document'
 import { utf8ToBase64Url } from '@/lib/base64url'
-import type { AppError, PageResponse, PageSort, commands } from '@/lib/bindings'
+import type { AppError, PageResponse, PageSort, Relation, commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { isCanonicalDatetime, localDayStartUtc } from '@/lib/datetime-value'
 import { CROCKFORD_BASE32, ulidToDate } from '@/lib/format'
@@ -1252,6 +1252,23 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
       )
     )
   },
+  Related: (r, f) =>
+    // `compile_related_at`: a live row the relation leads to, judged on its own columns.
+    relatedRows(r, f['by'] as Relation).some(
+      (b) =>
+        b['deleted_at'] == null &&
+        metaRowMatchesExpr(buildPageMetaRow(b, [], []), f['matcher'] as Record<string, unknown>),
+    ),
+}
+
+/** The rows `by` leads to from `r`. */
+function relatedRows(r: PageMetaRow, by: Relation): Array<Record<string, unknown>> {
+  switch (by.type) {
+    case 'Page': {
+      const page = blocks.get(r.pageId ?? '')
+      return page ? [page] : []
+    }
+  }
 }
 
 /**
@@ -1405,13 +1422,14 @@ const QUERY_PRIMITIVE_TYPES: ReadonlySet<string> = new Set([
   'LinksTo',
   'LinkedFrom',
   'HasParentMatching',
+  'Related',
   'ChildOf',
 ])
 
 /**
  * `gate_leaves` (`agaric-store/src/query/engine.rs`): refuse, at the first
  * offender in tree order, a leaf the advanced-query surface does not admit or
- * a malformed `Created` bound, including inside a `HasParentMatching` matcher.
+ * a malformed `Created` bound, including inside the filter a leaf holds.
  */
 export function assertQueryFilterLeaves(expr: Record<string, unknown>): void {
   switch (expr['type'] as string) {
@@ -1429,7 +1447,7 @@ export function assertQueryFilterLeaves(expr: Record<string, unknown>): void {
         resolveRangeBound(p['after'])
         resolveRangeBound(p['before'])
       }
-      if (type === 'HasParentMatching') {
+      if ('matcher' in p) {
         assertQueryFilterLeaves((p['matcher'] as Record<string, unknown> | undefined) ?? {})
       }
       return

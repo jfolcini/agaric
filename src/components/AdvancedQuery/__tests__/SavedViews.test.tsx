@@ -407,12 +407,12 @@ describe('SavedViews', () => {
 
   it.each([
     [
-      'words beside a condition on the parent',
+      'words beside an age without a word',
       {
         ...TODO_SPEC,
         filter: {
           type: 'Leaf',
-          primitive: { type: 'HasParentMatching', matcher: TODO_SPEC.filter },
+          primitive: { type: 'LastEdited', spec: { type: 'OlderThan', days: 45 } },
         } as const,
       },
       'Search words and these conditions do not fit in one block',

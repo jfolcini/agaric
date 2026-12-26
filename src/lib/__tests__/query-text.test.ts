@@ -719,7 +719,12 @@ describe('filterToQueryText: the text the builder saves', () => {
 
   /** `filter` with nested nodes of one kind flattened, a single child unwrapped and children sorted. */
   function sortedTree(filter: FilterExpr): unknown {
-    if (filter.type === 'Leaf') return filter
+    if (filter.type === 'Leaf') {
+      const { primitive } = filter
+      return 'matcher' in primitive
+        ? { ...primitive, matcher: sortedTree(primitive.matcher) }
+        : filter
+    }
     if (filter.type === 'Not') return { not: sortedTree(filter.child) }
     const children = filter.children
       .map(sortedTree)
@@ -919,7 +924,10 @@ describe('filterToQueryText: the text the builder saves', () => {
       built({ type: 'BlockType', values: ['canvas'], exclude: false }),
     ],
     ['a page that is not an id', built({ type: 'LinksTo', target: 'work' })],
-    ['a parent', built({ type: 'HasParentMatching', matcher: asLeaf(todo) })],
+    [
+      'a parent whose own filter has no text',
+      built({ type: 'HasParentMatching', matcher: asLeaf({ type: 'Tag', tag: 'work' }) }),
+    ],
     // The text would read these back as another filter.
     ['text holding a Markdown escape', built(text('a\\*b'))],
     [
@@ -1080,6 +1088,10 @@ describe('filterToQueryText: the text the builder saves', () => {
         .map(([type, days]) => ({ type: 'LastEdited' as const, spec: { type, days } })),
     )
     // Trees of And and Or over those leaves, as the builder's groups nest.
+    const relation = fc.constantFrom(
+      { type: 'HasParentMatching' as const },
+      { type: 'Related' as const, by: { type: 'Page' as const } },
+    )
     const { tree } = fc.letrec<{ tree: FilterExpr }>((tie) => ({
       tree: fc.oneof(
         { depthSize: 'small', withCrossShrink: true },
@@ -1102,11 +1114,13 @@ describe('filterToQueryText: the text the builder saves', () => {
           )
           .map(([type, children]): FilterExpr => ({ type, children })),
         tie('tree').map((child): FilterExpr => ({ type: 'Not', child })),
+        fc.tuple(relation, tie('tree')).map(([by, matcher]) => asLeaf({ ...by, matcher })),
       ),
     }))
     let written = 0
     let writtenWithOr = 0
     let writtenWithNot = 0
+    let writtenWithRelation = 0
     await fc.assert(
       fc.property(
         fc.oneof(
@@ -1123,6 +1137,7 @@ describe('filterToQueryText: the text the builder saves', () => {
           written += 1
           if (queryText.includes(' OR ')) writtenWithOr += 1
           if (queryText.includes('NOT ')) writtenWithNot += 1
+          if (queryText.includes(':(')) writtenWithRelation += 1
           expect(isLegacyQueryText(queryText)).toBe(false)
           const read = compileQueryTextWithTags(queryText, [])
           if (!read.ok) throw new Error(`"${queryText}" did not compile`)
@@ -1135,5 +1150,6 @@ describe('filterToQueryText: the text the builder saves', () => {
     expect(written).toBeGreaterThan(100)
     expect(writtenWithOr).toBeGreaterThan(20)
     expect(writtenWithNot).toBeGreaterThan(20)
+    expect(writtenWithRelation).toBeGreaterThan(20)
   })
 })

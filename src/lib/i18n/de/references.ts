@@ -288,6 +288,11 @@ export const references: Record<string, string> = {
     'Freitext kann nicht Teil eines OR von Filtern oder einer Gruppe davon sein; setze die Filter oder alle Wörter in eigene Klammern',
   'searchQuery.wordGroupNotAlone': 'Wörter in Klammern müssen alle Wörter der Abfrage sein',
   'searchQuery.notBeforeWords': 'NOT kann keine Wörter in Klammern negieren',
+  'searchQuery.relatedNeedsQuery':
+    "schreibe nach '{{word}}:' einen Filter in Klammern, etwa {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated': "'{{words}}' ist kein Filter, und {{word}}:(…) nimmt nur Filter",
+  'searchQuery.relatedNotInSearch':
+    '{{word}}:(…) funktioniert in einem Abfrageblock, nicht im Suchfeld',
   'searchQuery.unknownBlockType':
     "unbekannter Blocktyp '{{value}}': verwende content, page, tag oder todo",
   'searchQuery.pageExpected':

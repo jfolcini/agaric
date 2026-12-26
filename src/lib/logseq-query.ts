@@ -15,7 +15,7 @@
 import { closesFence, documentFenceOpener, type FenceRun } from '@/editor/source-buffer-document'
 import { dashedTagName, tagPageTitle } from '@/lib/name-tokens'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
-import { needsTree, parse, serialize } from '@/lib/search-query'
+import { needsTree, parseQuery, serialize } from '@/lib/search-query'
 import { readOrdered, readsAsTyped } from '@/lib/search-query/property-value'
 import type { FilterNode, FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 
@@ -210,6 +210,7 @@ function negate(node: Node): Node {
             case 'notState':
             case 'notTag':
             case 'pathExclude':
+            case 'related':
             case 'scheduled':
             case 'tag':
             case 'under': {
@@ -348,7 +349,7 @@ export function translateLogseqQuery(
     if (sexp === null) return null
     const ast = toAst(normalise(clause(sexp, tags, tagPages)))
     const text = serialize(ast)
-    const back = parse(text)
+    const back = parseQuery(text)
     const lost =
       back.filters.length !== ast.filters.length ||
       back.filters.some((token) => token.kind === 'invalid') ||

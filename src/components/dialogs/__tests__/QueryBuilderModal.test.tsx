@@ -686,7 +686,7 @@ describe('QueryBuilderModal', () => {
       expect(onSave).toHaveBeenCalledWith(text)
     })
 
-    it('saves a condition on the parent as a v2 payload, and says it is not text', async () => {
+    it('saves an age without a word as a v2 payload, and says it is not text', async () => {
       const user = userEvent.setup()
       const onSave = vi.fn()
       const filter = {
@@ -694,7 +694,10 @@ describe('QueryBuilderModal', () => {
         children: [
           {
             type: 'Leaf' as const,
-            primitive: { type: 'HasParentMatching' as const, matcher: todo },
+            primitive: {
+              type: 'LastEdited' as const,
+              spec: { type: 'OlderThan' as const, days: 45 },
+            },
           },
           tagged,
         ],

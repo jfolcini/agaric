@@ -11,7 +11,8 @@ import type { SavedQuerySpec } from '@/stores/advancedQuery'
 const TODO: FilterPrimitive = { type: 'State', values: ['TODO'], is_null: false, exclude: false }
 const leaf = (primitive: FilterPrimitive): FilterExpr => ({ type: 'Leaf', primitive })
 const all = (...children: FilterExpr[]): FilterExpr => ({ type: 'And', children })
-const UNDER_TODO = all(leaf({ type: 'HasParentMatching', matcher: leaf(TODO) }))
+/** An age only the coded form can name. */
+const OLD = all(leaf({ type: 'LastEdited', spec: { type: 'OlderThan', days: 45 } }))
 
 const view = (spec: Partial<SavedQuerySpec>): SavedQuerySpec => ({
   filter: all(leaf(TODO)),
@@ -80,7 +81,7 @@ describe('viewQueryBlock', () => {
   })
 
   it.each<[string, FilterExpr]>([
-    ['a condition on the parent', UNDER_TODO],
+    ['an age without a word', OLD],
     [
       'a value with quotes',
       all(
@@ -112,12 +113,12 @@ describe('viewQueryBlock', () => {
       line: '{{query state:TODO}}',
       leftOut: ['order', 'groups', 'summaries', 'board'],
     })
-    expect(named({ ...everything, filter: UNDER_TODO }).leftOut).toHaveLength(4)
+    expect(named({ ...everything, filter: OLD }).leftOut).toHaveLength(4)
   })
 
   it('has no line for words beside conditions only the coded form holds', () => {
-    expect(viewQueryBlock(view({ filter: UNDER_TODO, fulltext: 'budget' }))).toBe('copyUnfit')
-    expect(blockOf(view({ filter: UNDER_TODO, fulltext: '  ' })).line).toContain('v2:')
+    expect(viewQueryBlock(view({ filter: OLD, fulltext: 'budget' }))).toBe('copyUnfit')
+    expect(blockOf(view({ filter: OLD, fulltext: '  ' })).line).toContain('v2:')
   })
 
   it.each([
@@ -158,7 +159,7 @@ describe('viewQueryBlock', () => {
     const conditions = all(
       leaf({ type: 'State', values: ['TODO'], is_null: false, exclude: false }),
     )
-    for (const filter of [conditions, UNDER_TODO]) {
+    for (const filter of [conditions, OLD]) {
       expect(viewQueryBlock(view({ filter, fulltext: '[[Quick]]' }))).toBe('copyUnfitWords')
       expect(viewQueryBlock(view({ filter, fulltext: 'state:TODO' }))).toBe('copyUnfitWords')
     }
