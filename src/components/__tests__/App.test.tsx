@@ -157,7 +157,11 @@ const mockedUseIsTouch = vi.mocked(useIsTouch)
 const emptyPage = { items: [], next_cursor: null, has_more: false, total_count: null }
 // What a command no test stubs answers: the flat-list commands an empty list, the rest an
 // empty page. An object where a list belongs crashed `PageHeader` behind its error boundary.
-const FLAT_LIST_COMMANDS = new Set(['list_all_tags_in_space', 'get_properties'])
+const FLAT_LIST_COMMANDS = new Set([
+  'list_all_tags_in_space',
+  'get_properties',
+  'list_referencing_keys',
+])
 const unstubbed = (cmd: string) => (FLAT_LIST_COMMANDS.has(cmd) ? [] : emptyPage)
 
 beforeEach(() => {

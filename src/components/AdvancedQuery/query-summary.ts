@@ -9,6 +9,7 @@ import { groupSortText } from '@/components/AdvancedQuery/GroupSortField'
 import { pageFilterSummary } from '@/components/PageBrowser/PageBrowserFilterRow'
 import { groupKeys } from '@/hooks/useAdvancedQuery'
 import type { FilterPrimitive, GroupKey, SortKey } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
 import { displayPageTitle } from '@/lib/date-utils'
 import type { AdvancedQueryControls, BuilderGroupNode, BuilderNode } from '@/stores/advancedQuery'
 
@@ -42,7 +43,8 @@ export function isEmptyQuery(builder: BuilderGroupNode, controls: AdvancedQueryC
     controls.fulltext.trim() === '' &&
     controls.sort.length === 0 &&
     controls.groupBy == null &&
-    controls.aggregates.length === 0
+    controls.aggregates.length === 0 &&
+    controls.columnFilters.length === 0
   )
 }
 
@@ -108,21 +110,26 @@ function groupText(key: GroupKey, t: TFunction): string {
   return t(`advancedQuery.group.${key.type.charAt(0).toLowerCase()}${key.type.slice(1)}`)
 }
 
-/** The query's conditions, full-text term, sort and grouping, joined by ` · `. */
+/** The query's conditions, what its headings filter by, its full-text term, sort and grouping, joined by ` · `. */
 export function querySummary(
   builder: BuilderGroupNode,
   controls: AdvancedQueryControls,
   t: TFunction,
   leafLabel: (primitive: FilterPrimitive) => string,
+  columnFilterLabel: (filter: ColumnFilter) => string,
 ): string {
-  const parts = [filterText(builder, t, leafLabel)]
+  const parts = controls.columnFilters.map(columnFilterLabel)
+  // An empty builder says that every block matches, which a heading's filter makes untrue.
+  const saysAll = builder.children.length === 0 && builder.op === 'And' && !builder.negated
+  if (parts.length === 0 || !saysAll) parts.unshift(filterText(builder, t, leafLabel))
   const text = controls.fulltext.trim()
   if (text !== '') parts.push(t('advancedQuery.summary.text', { text }))
   if (controls.sort.length > 0) {
     const keys = controls.sort.map((key) => sortText(key, t)).join(', ')
     parts.push(t('advancedQuery.summary.sort', { keys }))
   }
-  if (controls.groupBy != null) {
+  // A table has no groups.
+  if (controls.groupBy != null && controls.view !== 'table') {
     const { aggregates, view } = controls
     // A board has one key and orders its columns by the key's values.
     const groupBy = view === 'board' ? { key: controls.groupBy.key } : controls.groupBy

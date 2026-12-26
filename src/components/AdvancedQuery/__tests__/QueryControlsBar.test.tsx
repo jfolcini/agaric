@@ -430,6 +430,18 @@ describe('QueryControlsBar — view (#6542)', () => {
     expect(screen.queryByText(t('advancedQuery.view.boardHint'))).not.toBeInTheDocument()
   })
 
+  it('offers the table always, and says that it shows no groups', () => {
+    const byTag = { ...baseProps, view: 'table', groupBy: { key: { type: 'Tag' } } } as const
+    const { rerender } = render(<QueryControlsBar {...byTag} boardAvailable={false} />)
+    expect(segment(t('advancedQuery.view.table'))).toBeChecked()
+    // And why there is no board for them.
+    expect(view()).toHaveAccessibleDescription(
+      `${t('advancedQuery.view.tableHint')} ${t('advancedQuery.view.boardHint')}`,
+    )
+    rerender(<QueryControlsBar {...baseProps} view="table" boardAvailable />)
+    expect(view()).not.toHaveAccessibleDescription()
+  })
+
   it('emits the chosen view, and nothing for a press on the one already chosen', async () => {
     const user = userEvent.setup()
     const onViewChange = vi.fn()
@@ -481,12 +493,14 @@ describe('QueryControlsBar — groups inside groups, and their order (#7858)', (
     )
   }
 
-  it('offers neither without a grouping, nor on a board', () => {
+  it('offers neither without a grouping, nor on a board or a table', () => {
     const { rerender } = render(<QueryControlsBar {...baseProps} />)
     expect(screen.queryByLabelText('Then by')).not.toBeInTheDocument()
-    rerender(<QueryControlsBar {...baseProps} groupBy={byPage} view="board" boardAvailable />)
-    expect(screen.queryByLabelText('Then by')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Sort groups by')).not.toBeInTheDocument()
+    for (const view of ['board', 'table'] as const) {
+      rerender(<QueryControlsBar {...baseProps} groupBy={byPage} view={view} boardAvailable />)
+      expect(screen.queryByLabelText('Then by')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Sort groups by')).not.toBeInTheDocument()
+    }
   })
 
   it('adds a second key and an order, and keeps them when the first key changes', async () => {

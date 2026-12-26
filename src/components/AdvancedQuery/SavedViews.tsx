@@ -86,7 +86,7 @@ function CopyAsBlockItem({
       notify.success(
         parts.length === 0
           ? t('advancedQuery.savedViews.copied')
-          : t('advancedQuery.savedViews.copiedPlain', {
+          : t('advancedQuery.savedViews.copiedWithout', {
               parts: new Intl.ListFormat(i18n.language).format(parts),
             }),
       )

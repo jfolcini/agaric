@@ -26,6 +26,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { isValidation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type {
@@ -102,6 +103,8 @@ interface UseAdvancedQueryResult {
   totalCount: number | null
   /** Map of parent page IDs to their resolved titles. */
   pageTitles: Map<string, string>
+  /** When the rows were last read, which moves on every fetch, not only on one that changed them. */
+  resultsUpdatedAt: number
   handleLoadMore: () => void
   /** Re-run from the first page (e.g. a retry after an error). */
   fetchResults: () => void
@@ -265,6 +268,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
 
   const {
     data,
+    dataUpdatedAt,
     error: queryError,
     isFetching,
     isFetchingNextPage,
@@ -427,9 +431,13 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         : t('query.failed')
   }
 
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const handleLoadMore = useLoadMore({
+    hasNextPage,
+    isFetching,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch,
+  })
 
   const fetchResults = useCallback(() => {
     void refetch()
@@ -450,6 +458,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     loadingMore: isFetchingNextPage,
     totalCount,
     pageTitles,
+    resultsUpdatedAt: dataUpdatedAt,
     handleLoadMore,
     fetchResults,
   }
