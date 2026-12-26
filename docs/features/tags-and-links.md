@@ -82,6 +82,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A block moves up once it holds a value and down once it holds none, when the cell being edited has closed.
   A title opens the page or the block, a task has its checkbox before the title, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
   The newest come first until a heading sorts, which the tag keeps, as [a query's table](#inline-query-blocks) sorts.
+  Its headings also move and hide columns as there, and the columns button after the `+` brings a hidden one back; the tag keeps all of it, and still offers a hidden property to its blocks.
   A page made with **New**, the table's last row, stands right above it until you sort or open the tag again.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
@@ -257,6 +258,8 @@ The query fills an empty block, or replaces the query a block already is; from a
 Results load more on demand and stay in the active space.
 A heading of a table sorts the whole result by its column, up, then down, then not at all; `Shift` + click or `Shift` + `Enter` adds a column, which orders the rows the others leave level.
 Numbers go by size, dates by time, options in the order of the property, a page by its title, text without regard to case; a row without a value is last either way.
+A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
+A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
 The sort is saved in the block, as its columns are.
 An older text query that compares a priority or a state with anything but `=` has headings that do not sort.
 
@@ -275,7 +278,7 @@ A token it cannot read (a misspelt state, a half-typed date, a tag or page the s
 *Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
-A table takes its columns from what the loaded rows hold, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
+A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
 *Columns from the results* goes back to the automatic columns.
 *State*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
 Content comes first and the page last either way, with no page column when every row is a page itself.

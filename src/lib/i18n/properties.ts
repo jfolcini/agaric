@@ -830,6 +830,19 @@ export const properties: Record<string, string> = {
   // rows first, second and so on, {{total}} = how many there are.
   'queryResult.sortByNth': 'Sort by {{column}}, {{place}} of {{total}}',
 
+  // Translators: Table heading menu: {{column}} = the column's name. "menu" is the screen-reader
+  // label of its button; "sortAlso" adds this column under the ones that sort already; "moved" is
+  // read out after a move ({{place}} = its new position from the left, {{total}} = how many).
+  'queryResult.heading.menu': 'Options for {{column}}',
+  'queryResult.heading.sortAscending': 'Sort ascending',
+  'queryResult.heading.sortDescending': 'Sort descending',
+  'queryResult.heading.sortAlso': 'Also sort by this',
+  'queryResult.heading.sortRemove': 'Remove from the sort',
+  'queryResult.heading.moveLeft': 'Move left',
+  'queryResult.heading.moveRight': 'Move right',
+  'queryResult.heading.hide': 'Hide',
+  'queryResult.heading.moved': '{{column}} is column {{place}} of {{total}}',
+
   // Translators: Query block table cells (task state, properties): screen-reader label of an
   // editable cell ({{column}} = column name, {{value}} = its value), and the toast after an edit.
   'queryResult.cell.edit': 'Edit {{column}}: {{value}}',

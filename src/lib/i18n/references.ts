@@ -352,6 +352,8 @@ export const references: Record<string, string> = {
   'taggedItems.loadFailed': 'Failed to load what this tag is on.',
   // Translators: Tag page: a toast when a change to its table (its order) was not saved.
   'taggedItems.tableSaveFailed': 'Failed to save the table.',
+  // Translators: Table of a tag, columns menu: back to every property the tag lists, in its order.
+  'taggedItems.columnsOfTag': 'Columns as the tag lists them',
 
   // Translators: A tag's own page, an expanded block: shown when it has no child blocks, or when
   // some are hidden ({{count}} = hidden blocks).
