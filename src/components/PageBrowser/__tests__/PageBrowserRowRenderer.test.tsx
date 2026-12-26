@@ -283,8 +283,8 @@ describe('PageBrowserRowRenderer — duplicate titles (#4709)', () => {
     // gave at most a handful of distinct labels across all 15, which is a cue
     // that looks like an answer and is not one. ULIDs are ms-precision, so
     // two pages minted hours apart on one day are distinguishable.
-    const morning = cue(Date.UTC(2026, 4, 5, 8))
-    const evening = cue(Date.UTC(2026, 4, 5, 19))
+    const morning = cue(new Date(2026, 4, 5, 8).getTime())
+    const evening = cue(new Date(2026, 4, 5, 19).getTime())
     expect(morning).toBeTruthy()
     expect(evening).toBeTruthy()
     expect(morning).not.toBe(evening)
