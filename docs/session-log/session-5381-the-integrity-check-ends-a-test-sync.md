@@ -16,7 +16,7 @@ Each fix was then broken alone, and the tests named went red on the divergence p
 | `agaric-sync/src/sync_protocol/carry_writes.rs` | `agaric_store::cache::raise_last_edited_where_blocks_went(tx, &changed).await?;` | `let _ = &changed;` |
 | `agaric-sync/src/sync_protocol/loro_sync.rs` | `if !reprojected.stamped.is_empty() {` | `if true {`, then the same with `false` |
 | `agaric-sync/src/sync_protocol/loro_sync.rs` | `swept.iter()` in `reproject_rows` | `swept.iter().take(0)` |
-| `agaric-engine/src/loro/engine/aliases.rs` | `pages.retain(\|page_id\| self.contains_block(page_id));` | `pages.retain(\|_\| true);` | A mutant runs its own crate's tests only, so the store and the sync crate each got one: `rebuild_page_ids_raises_last_edited_of_the_page_a_block_went_to` and `apply_remote_of_a_delete_drops_what_the_blocks_under_it_inherit`, which also holds that a block the import only edits keeps what its children inherit.
+| `agaric-engine/src/loro/engine/aliases.rs` | `pages.retain(\|page_id\| self.contains_block(page_id));` | `pages.retain(\|_\| true);` | A mutant runs its own crate's tests only, so the store and the sync crate each got one: `rebuild_page_ids_raises_last_edited_of_the_page_a_block_went_to` and `apply_remote_of_a_delete_drops_what_the_blocks_under_it_inherit`, which also holds that a block the import only edits keeps what its children inherit. `just mutants-diff` ran 15 mutants and caught 14; the one missed replaced `rederive_under` whole, which no test of the sync crate reached, and `rederive_under_gives_a_moved_block_its_page_and_the_page_its_last_edit` catches it now.
 
 Left out of the commit:
 
