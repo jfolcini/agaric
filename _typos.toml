@@ -39,6 +39,11 @@ extend-exclude = [
     "docs/TRANSLATING.md",
 ]
 
+# The Microsoft Store listing's translations, which follow its English text.
+[type.msstore-listing]
+extend-glob = ["listing.md"]
+extend-ignore-re = ['(?s)\n## German\n.*']
+
 [default.extend-words]
 # SQL keyword fragments. `INSERTs`, `DELETEd`, `UPDATEd`, `SELECTs`,
 # `UNIONs`, `HEALTHy` are common in code comments and test names; the
