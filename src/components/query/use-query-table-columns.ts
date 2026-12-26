@@ -16,6 +16,7 @@ import { formatPropertyName } from '@/lib/property-utils'
 import {
   queryMatches,
   readQueryColumns,
+  readQueryFilters,
   readQuerySort,
   writeQueryColumns,
   writeQuerySort,
@@ -77,7 +78,12 @@ export function useQueryTableColumns({
     keys: new Set(),
   })
   const same = seen.matches === matches
-  const next = new Set([...(same ? seen.keys : []), ...heldKeys(results, customProps)])
+  const next = new Set([
+    ...(same ? seen.keys : []),
+    ...heldKeys(results, customProps),
+    // Asked to be empty, it is held by no row, and its heading still offers the rest.
+    ...readQueryFilters(expression).map(({ column }) => column),
+  ])
   if (!same || next.size > seen.keys.size) setSeen({ matches, keys: next })
   const columns = useMemo(
     () => [

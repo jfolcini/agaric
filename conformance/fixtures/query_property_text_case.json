@@ -1,0 +1,1359 @@
+{
+  "description": "#7856 — a text property *is* another text whatever the case of its ASCII letters, as *contains* folds them, on every surface with its own comparison: `run_advanced_query` (the compiler Pages and Search share), `list_backlinks_grouped`, `filtered_blocks_query` and `query_by_property`. The options of a select are told apart by case. A letter outside a to z is too, in both. Re-author `expected*` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Target",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Books",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B2",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card 3 [[000000000000000000000000S1]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card 4 [[000000000000000000000000S1]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card 5 [[000000000000000000000000S1]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card 6 [[000000000000000000000000S1]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card 7 [[000000000000000000000000S1]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B2",
+        "parent_id": "B2",
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 20,
+      "ops": [
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "key": "series",
+          "op_type": "set_property"
+        },
+        {
+          "key": "series",
+          "op_type": "set_property"
+        },
+        {
+          "key": "series",
+          "op_type": "set_property"
+        },
+        {
+          "key": "series",
+          "op_type": "set_property"
+        },
+        {
+          "key": "names",
+          "op_type": "set_property"
+        },
+        {
+          "key": "names",
+          "op_type": "set_property"
+        },
+        {
+          "key": "names",
+          "op_type": "set_property"
+        },
+        {
+          "key": "shelf",
+          "op_type": "set_property"
+        },
+        {
+          "key": "shelf",
+          "op_type": "set_property"
+        },
+        {
+          "key": "moods",
+          "op_type": "set_property"
+        },
+        {
+          "key": "moods",
+          "op_type": "set_property"
+        }
+      ]
+    },
+    "page_links": [
+      {
+        "kind": "page_link",
+        "source_id": "B3",
+        "source_page_id": "B2",
+        "target_id": "B1"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B4",
+        "source_page_id": "B2",
+        "target_id": "B1"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B5",
+        "source_page_id": "B2",
+        "target_id": "B1"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B6",
+        "source_page_id": "B2",
+        "target_id": "B1"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B7",
+        "source_page_id": "B2",
+        "target_id": "B1"
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "B3",
+        "key": "moods",
+        "value": ["calm"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B3",
+        "key": "names",
+        "value": ["Ann", "Bob"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B3",
+        "key": "series",
+        "value": "Dune",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B3",
+        "key": "shelf",
+        "value": "home",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B4",
+        "key": "moods",
+        "value": ["Calm"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B4",
+        "key": "names",
+        "value": ["ANN"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B4",
+        "key": "series",
+        "value": "dune",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B4",
+        "key": "shelf",
+        "value": "Home",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "names",
+        "value": ["Bob"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B5",
+        "key": "series",
+        "value": "École",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B6",
+        "key": "series",
+        "value": "école",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_series",
+      "returns": ["series#value_type=text#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_names",
+      "returns": ["names#value_type=text#options=null#builtin=false#multiple=true"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_shelf",
+      "returns": ["shelf#value_type=select#options=[\"home\",\"Home\"]#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "declare_moods",
+      "returns": ["moods#value_type=select#options=[\"calm\",\"Calm\"]#builtin=false#multiple=true"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_eq",
+      "rows": ["B4", "B3"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_ne",
+      "rows": ["B7", "B6", "B5", "B2", "B1"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_contains_agrees",
+      "rows": ["B4", "B3"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_eq_accent",
+      "rows": ["B6"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_contains_accent_agrees",
+      "rows": ["B6"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_list_eq",
+      "rows": ["B4", "B3"],
+      "total_count": 2
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_list_ne",
+      "rows": ["B7", "B6", "B5", "B2", "B1"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_select_eq",
+      "rows": ["B4"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_select_ne",
+      "rows": ["B7", "B6", "B5", "B3", "B2", "B1"],
+      "total_count": 6
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "advanced_select_list_eq",
+      "rows": ["B3"],
+      "total_count": 1
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "backlinks_eq",
+      "rows": [
+        "B2#page_title=Books#truncated=false",
+        "B2->B3#parent_id=B2#page_id=B2#position=1#deleted_at=null",
+        "B2->B4#parent_id=B2#page_id=B2#position=2#deleted_at=null",
+        "filtered#count=2#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "backlinks_neq",
+      "rows": [
+        "B2#page_title=Books#truncated=false",
+        "B2->B5#parent_id=B2#page_id=B2#position=3#deleted_at=null",
+        "B2->B6#parent_id=B2#page_id=B2#position=4#deleted_at=null",
+        "filtered#count=2#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "backlinks_list_eq",
+      "rows": [
+        "B2#page_title=Books#truncated=false",
+        "B2->B3#parent_id=B2#page_id=B2#position=1#deleted_at=null",
+        "B2->B4#parent_id=B2#page_id=B2#position=2#deleted_at=null",
+        "filtered#count=2#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "backlinks_list_neq",
+      "rows": [
+        "B2#page_title=Books#truncated=false",
+        "B2->B5#parent_id=B2#page_id=B2#position=3#deleted_at=null",
+        "filtered#count=1#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "backlinks_select_eq",
+      "rows": [
+        "B2#page_title=Books#truncated=false",
+        "B2->B4#parent_id=B2#page_id=B2#position=2#deleted_at=null",
+        "filtered#count=1#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "backlinks_select_neq",
+      "rows": [
+        "B2#page_title=Books#truncated=false",
+        "B2->B3#parent_id=B2#page_id=B2#position=1#deleted_at=null",
+        "filtered#count=1#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "backlinks_select_list_neq",
+      "rows": [
+        "B2#page_title=Books#truncated=false",
+        "B2->B4#parent_id=B2#page_id=B2#position=2#deleted_at=null",
+        "filtered#count=1#truncated=false"
+      ],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "filtered_eq",
+      "rows": ["B3", "B4"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "filtered_list_eq",
+      "rows": ["B3", "B4"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "filtered_select_eq",
+      "rows": ["B4"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "filtered_select_list_eq",
+      "rows": ["B3"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "by_property_eq",
+      "rows": [
+        "B3#parent_id=B2#page_id=B2#position=1#deleted_at=null",
+        "B4#parent_id=B2#page_id=B2#position=2#deleted_at=null"
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "by_property_eq_accent",
+      "rows": ["B6#parent_id=B2#page_id=B2#position=4#deleted_at=null"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "by_property_neq",
+      "rows": [
+        "B5#parent_id=B2#page_id=B2#position=3#deleted_at=null",
+        "B6#parent_id=B2#page_id=B2#position=4#deleted_at=null"
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "by_property_select_eq",
+      "rows": ["B4#parent_id=B2#page_id=B2#position=2#deleted_at=null"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "by_property_select_neq",
+      "rows": ["B3#parent_id=B2#page_id=B2#position=1#deleted_at=null"],
+      "total_count": null
+    }
+  ],
+  "name": "query_property_text_case",
+  "ops": [
+    {
+      "args": {
+        "key": "series",
+        "multiple": false,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      },
+      "command": "create_property_def",
+      "name": "declare_series",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "names",
+        "multiple": true,
+        "options": null,
+        "spaceId": "$SPACE",
+        "valueType": "text"
+      },
+      "command": "create_property_def",
+      "name": "declare_names",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "shelf",
+        "multiple": false,
+        "options": "[\"home\",\"Home\"]",
+        "spaceId": "$SPACE",
+        "valueType": "select"
+      },
+      "command": "create_property_def",
+      "name": "declare_shelf",
+      "via": "command"
+    },
+    {
+      "args": {
+        "key": "moods",
+        "multiple": true,
+        "options": "[\"calm\",\"Calm\"]",
+        "spaceId": "$SPACE",
+        "valueType": "select"
+      },
+      "command": "create_property_def",
+      "name": "declare_moods",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "toText": "card 3 [[000000000000000000000000S1]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "toText": "card 4 [[000000000000000000000000S1]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "toText": "card 5 [[000000000000000000000000S1]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "toText": "card 6 [[000000000000000000000000S1]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "toText": "card 7 [[000000000000000000000000S1]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "series",
+        "value": {
+          "value_text": "Dune"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "series",
+        "value": {
+          "value_text": "dune"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "series",
+        "value": {
+          "value_text": "École"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "key": "series",
+        "value": {
+          "value_text": "école"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "names",
+        "value": {
+          "value_list": ["Ann", "Bob"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "names",
+        "value": {
+          "value_list": ["ANN"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "names",
+        "value": {
+          "value_list": ["Bob"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "shelf",
+        "value": {
+          "value_text": "home"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "shelf",
+        "value": {
+          "value_text": "Home"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "moods",
+        "value": {
+          "value_list": ["calm"]
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "moods",
+        "value": {
+          "value_list": ["Calm"]
+        }
+      },
+      "command": "set_property"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "series",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Text",
+                  "value": "DUNE"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`Dune` and `dune`: S3, S4.",
+      "name": "advanced_eq"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "series",
+              "predicate": {
+                "type": "Ne",
+                "value": {
+                  "type": "Text",
+                  "value": "dUNE"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "Neither: S1, S2, S5, S6, S7.",
+      "name": "advanced_ne"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "series",
+              "predicate": {
+                "type": "Contains",
+                "value": {
+                  "type": "Text",
+                  "value": "DUNE"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "*contains* finds the two *is* finds.",
+      "name": "advanced_contains_agrees"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "series",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Text",
+                  "value": "éCOLE"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "`É` is not `é`, whatever the rest: S6 alone.",
+      "name": "advanced_eq_accent"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "series",
+              "predicate": {
+                "type": "Contains",
+                "value": {
+                  "type": "Text",
+                  "value": "éCOLE"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "*contains* tells `É` from `é` too: S6 alone.",
+      "name": "advanced_contains_accent_agrees"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "names",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Text",
+                  "value": "ann"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "An item in either case: S3, S4.",
+      "name": "advanced_list_eq"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "names",
+              "predicate": {
+                "type": "Ne",
+                "value": {
+                  "type": "Text",
+                  "value": "ann"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "No item in either case: S1, S2, S5, S6, S7.",
+      "name": "advanced_list_ne"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "shelf",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Text",
+                  "value": "Home"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "An option is told apart by case: S4 alone.",
+      "name": "advanced_select_eq"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "shelf",
+              "predicate": {
+                "type": "Ne",
+                "value": {
+                  "type": "Text",
+                  "value": "Home"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "All but S4, S3's `home` included.",
+      "name": "advanced_select_ne"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "key": "moods",
+              "predicate": {
+                "type": "Eq",
+                "value": {
+                  "type": "Text",
+                  "value": "calm"
+                }
+              },
+              "type": "HasProperty"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "A list of options too: S3 alone.",
+      "name": "advanced_select_list_eq"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "key": "series",
+            "op": "Eq",
+            "type": "PropertyText",
+            "value": "DUNE"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "S3 and S4.",
+      "name": "backlinks_eq"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "key": "series",
+            "op": "Neq",
+            "type": "PropertyText",
+            "value": "DUNE"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "A text, and not this one: S5, S6.",
+      "name": "backlinks_neq"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "key": "names",
+            "op": "Eq",
+            "type": "PropertyText",
+            "value": "ann"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "S3 and S4.",
+      "name": "backlinks_list_eq"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "key": "names",
+            "op": "Neq",
+            "type": "PropertyText",
+            "value": "ann"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "S5.",
+      "name": "backlinks_list_neq"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "key": "shelf",
+            "op": "Eq",
+            "type": "PropertyText",
+            "value": "Home"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "S4 alone.",
+      "name": "backlinks_select_eq"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "key": "shelf",
+            "op": "Neq",
+            "type": "PropertyText",
+            "value": "Home"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "S3 alone.",
+      "name": "backlinks_select_neq"
+    },
+    {
+      "args": {
+        "blockId": "S1",
+        "filters": [
+          {
+            "key": "moods",
+            "op": "Neq",
+            "type": "PropertyText",
+            "value": "calm"
+          }
+        ],
+        "limit": 10,
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_backlinks_grouped",
+      "comment": "S4 alone.",
+      "name": "backlinks_select_list_neq"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "propertyFilters": [
+          {
+            "key": "series",
+            "operator": "eq",
+            "valueText": "DUNE"
+          }
+        ],
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "filtered_blocks_query",
+      "comment": "S3 and S4.",
+      "name": "filtered_eq"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "propertyFilters": [
+          {
+            "key": "names",
+            "operator": "eq",
+            "valueText": "ann"
+          }
+        ],
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "filtered_blocks_query",
+      "comment": "S3 and S4.",
+      "name": "filtered_list_eq"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "propertyFilters": [
+          {
+            "key": "shelf",
+            "operator": "eq",
+            "valueText": "Home"
+          }
+        ],
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "filtered_blocks_query",
+      "comment": "S4 alone.",
+      "name": "filtered_select_eq"
+    },
+    {
+      "args": {
+        "limit": 100,
+        "propertyFilters": [
+          {
+            "key": "moods",
+            "operator": "eq",
+            "valueText": "calm"
+          }
+        ],
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "filtered_blocks_query",
+      "comment": "S3 alone.",
+      "name": "filtered_select_list_eq"
+    },
+    {
+      "args": {
+        "request": {
+          "key": "series",
+          "limit": 100,
+          "operator": "eq",
+          "valueText": "DUNE"
+        },
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "query_by_property",
+      "comment": "S3 and S4.",
+      "name": "by_property_eq"
+    },
+    {
+      "args": {
+        "request": {
+          "key": "series",
+          "limit": 100,
+          "operator": "eq",
+          "valueText": "éCOLE"
+        },
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "query_by_property",
+      "comment": "S6 alone.",
+      "name": "by_property_eq_accent"
+    },
+    {
+      "args": {
+        "request": {
+          "key": "series",
+          "limit": 100,
+          "operator": "neq",
+          "valueText": "DUNE"
+        },
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "query_by_property",
+      "comment": "S5 and S6.",
+      "name": "by_property_neq"
+    },
+    {
+      "args": {
+        "request": {
+          "key": "shelf",
+          "limit": 100,
+          "operator": "eq",
+          "valueText": "Home"
+        },
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "query_by_property",
+      "comment": "S4 alone.",
+      "name": "by_property_select_eq"
+    },
+    {
+      "args": {
+        "request": {
+          "key": "shelf",
+          "limit": 100,
+          "operator": "neq",
+          "valueText": "Home"
+        },
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "query_by_property",
+      "comment": "S3 alone.",
+      "name": "by_property_select_neq"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Target",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "page",
+        "content": "Books",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S4",
+        "parent_id": "S2",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S5",
+        "parent_id": "S2",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S6",
+        "parent_id": "S2",
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S7",
+        "parent_id": "S2",
+        "position": 5
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

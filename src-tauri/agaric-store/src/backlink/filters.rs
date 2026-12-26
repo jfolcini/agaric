@@ -5,7 +5,7 @@ use futures_util::future::try_join_all;
 use rustc_hash::FxHashSet;
 use sqlx::SqlitePool;
 
-use super::projection::{BacklinkProjection, list_items_match, list_items_on_day};
+use super::projection::{BacklinkProjection, list_items_match, list_items_on_day, text_equality};
 use super::types::{BacklinkFilter, CompareOp};
 use super::{FTS_ROW_CAP, SMALL_IN_LIMIT};
 use crate::filters::datetime_operand::LocalDay;
@@ -236,13 +236,18 @@ async fn resolve_property_string(
         _ => value.to_string(),
     };
     let escape_clause = if needs_escape { " ESCAPE '\\'" } else { "" };
-    let list = list_items_match(false, sql_op, &format!("?2{escape_clause}"));
+    let text = (column == "value_text")
+        .then(|| text_equality(sql_op, "?2"))
+        .flatten();
+    let test = text.unwrap_or_else(|| {
+        let list = list_items_match(false, sql_op, &format!("?2{escape_clause}"));
+        format!("((bp.{column} IS NOT NULL AND bp.{column} {sql_op} ?2{escape_clause}) OR {list})")
+    });
     let sql = format!(
         "SELECT bp.block_id \
          FROM block_properties bp \
          JOIN blocks b ON b.id = bp.block_id \
-         WHERE bp.key = ?1 AND ((bp.{column} IS NOT NULL \
-           AND bp.{column} {sql_op} ?2{escape_clause}) OR {list}) \
+         WHERE bp.key = ?1 AND {test} \
            AND b.deleted_at IS NULL"
     );
     let rows = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(sql.as_str()))

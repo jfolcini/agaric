@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useToday } from '@/hooks/useToday'
 import { unwrap } from '@/lib/app-error'
 import type {
   AdvancedQueryResponse,
@@ -12,6 +13,7 @@ import type {
   SortKey,
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { type ColumnFilter, withColumnFilters } from '@/lib/column-filter'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
@@ -32,12 +34,13 @@ const NOTHING: AdvancedQueryResponse = {
 /**
  * Which of a tag's rows: its pages, its blocks, or, for a tag with fields
  * (`keys`), its table (the pages, and the blocks with a value in a field), in
- * its own order when `sort` gives one, and the blocks that leaves.
+ * its own order when `sort` gives one and only those `filters` keep, and the
+ * blocks with no value in a field.
  */
 export type TaggedPart =
   | { kind: 'page' | 'content' }
   | { kind: 'rest'; keys: readonly string[] }
-  | { kind: 'table'; keys: readonly string[]; sort: SortKey[] }
+  | { kind: 'table'; keys: readonly string[]; sort: SortKey[]; filters: ColumnFilter[] }
 
 type TaggedPage = AdvancedQueryResponse & {
   properties: Record<string, PropertyRow[]>
@@ -81,22 +84,27 @@ async function rowPageTitles(
 /** The rows of `part` that carry `tagId` directly; the table's come with their properties. */
 export function useTaggedRows(tagId: string, part: TaggedPart) {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  const today = useToday()
   const query = useInfiniteQuery(
     {
-      queryKey: [...TAGGED_ITEMS_KEY, currentSpaceId, tagId, part],
+      // The day too: a filter such as *this week* asks for another then.
+      queryKey: [...TAGGED_ITEMS_KEY, currentSpaceId, tagId, part, today],
       queryFn: async ({ pageParam }): Promise<TaggedPage> => {
         if (currentSpaceId == null) return { ...NOTHING, properties: {}, titles: new Map() }
         try {
           const response = unwrap(
             await commands.runAdvancedQuery({
               spaceId: currentSpaceId,
-              filter: {
-                type: 'And',
-                children: [
-                  { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } },
-                  ...partFilter(part),
-                ],
-              },
+              filter: withColumnFilters(
+                {
+                  type: 'And',
+                  children: [
+                    { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } },
+                    ...partFilter(part),
+                  ],
+                },
+                'filters' in part ? part.filters : [],
+              ),
               sort: 'sort' in part && part.sort.length > 0 ? part.sort : NEWEST_FIRST,
               cursor: pageParam ?? null,
               limit: PAGINATION_LIMIT,
