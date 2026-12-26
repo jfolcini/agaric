@@ -326,7 +326,6 @@ pub async fn set_property_on_tagged_blocks_inner(
 
 /// Tauri command: [`list_suggested_properties_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_suggested_properties(
     pool: State<'_, ReadPool>,
     block_id: BlockId,
@@ -338,7 +337,6 @@ pub async fn list_suggested_properties(
 
 /// Tauri command: [`preview_set_property_on_tagged_blocks_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn preview_set_property_on_tagged_blocks(
     pool: State<'_, ReadPool>,
     write: TaggedBlocksWrite,
@@ -351,7 +349,6 @@ pub async fn preview_set_property_on_tagged_blocks(
 /// Tauri command: [`set_property_on_tagged_blocks_inner`], with the refs of
 /// the ops it appended for the toast's Undo.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_property_on_tagged_blocks(
     ctx: State<'_, WriteCtx>,
     write: TaggedBlocksWrite,

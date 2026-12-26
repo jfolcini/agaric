@@ -22,7 +22,6 @@ use agaric_core::error::AppError;
 /// Used by the frontend to backfill the degraded-boot signal on mount, in
 /// case its `recovery:degraded` listener registered after boot emitted.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_recovery_status(
     state: tauri::State<'_, RecoveryStatusState>,
 ) -> Result<RecoveryStatus, AppError> {
@@ -48,7 +47,6 @@ pub struct BootFailure(pub String);
 /// vault is still refused: the frontend asks it between those refusals, and
 /// shows the answer in place of waiting on a start that has already failed.
 #[tauri::command]
-#[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
 pub fn get_boot_failure<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

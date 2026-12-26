@@ -92,6 +92,7 @@ use crate::commands::pages::markdown::{
     apply_page_source_inner, edit_block_resolving_names, edit_block_resolving_names_in_tx,
 };
 use crate::commands::properties::{set_property_inner_in_tx, set_property_list_in_tx};
+use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::commands::tags::{add_tag_in_tx, remove_tag_inner_in_tx};
 use crate::commands::{
     DeletePropertyResponse, DeleteResponse, MAX_ATTACHMENT_SIZE, MovedBlocks, PropertyLoss,
@@ -2539,7 +2540,7 @@ async fn run_batch(
         tx = next;
         results.push(result);
     }
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
     remove_deleted_fts(pool, &deletes).await;
     Ok(results)
 }

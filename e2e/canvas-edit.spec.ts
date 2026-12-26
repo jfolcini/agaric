@@ -4,7 +4,9 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionPopup,
   axeViolations,
+  caretSettled,
   expect,
+  holdFrames,
   ipc,
   openPage,
   pasteText,
@@ -110,7 +112,7 @@ async function zoomTo(page: Page, target: number): Promise<void> {
  */
 async function editing(page: Page): Promise<void> {
   await expect(editor(page)).toBeFocused()
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  await caretSettled(page)
 }
 
 /** Where `within`, the open editor unless given, draws the gap before character `offset` of its text, on screen. */
@@ -339,6 +341,27 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     expect(parent_id).toBe(pageId)
   })
 
+  test('keys typed right after the double-click that opens a card go to its text', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await seedBoard(page)
+    await openPage(page, BOARD)
+    // A first edit loads the editor.
+    await card(page, 'Beta card').dblclick()
+    await editing(page)
+    await page.keyboard.press('Escape')
+    await expect(editor(page)).toHaveCount(0)
+
+    const drawFrames = await holdFrames(page)
+    await card(page, 'Alpha card').dblclick()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' typed')
+    await expect(editor(page)).toHaveText('Alpha card typed')
+    await drawFrames()
+    await expect(editor(page)).toHaveText('Alpha card typed')
+  })
+
   test('a double-click opens the editor with its caret where it landed', async ({ page }) => {
     await waitForBoot(page)
     const { pageId } = await seedBoard(page)
@@ -459,9 +482,9 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
 
     // Alpha's rect is a margin and more inside the viewport, its last lines below the edge.
     const alpha = card(page, 'line 1')
+    await expect.poll(async () => (await boxOf(alpha)).height).toBeGreaterThan(200)
     await panTopTo(alpha, within.bottom - 150)
     const drawn = await boxOf(alpha)
-    expect(drawn.height).toBeGreaterThan(200)
     await page.mouse.click(drawn.x + 20, drawn.y + 20)
     await page.keyboard.press('F2')
     await editing(page)

@@ -5,8 +5,9 @@
 //!
 //! Usage: `gen_release_vault <empty output dir>`. Writes `notes.db`,
 //! `attachments/`, `device-id`, `export-projects.txt` (the tag's own Markdown
-//! export of the "Projects" page) and `counts.txt` (how many blocks and ops
-//! the tag left, and the seq its compaction purged through).
+//! export of the "Projects" page), `counts.txt` (how many blocks and ops the
+//! tag left), and `late/`: two paired devices' databases, each with work the
+//! app was killed before it saved or synced.
 
 use agaric_core::ulid::BlockId;
 use agaric_lib::commands::{
@@ -20,6 +21,7 @@ use agaric_lib::materializer::Materializer;
 use agaric_lib::ulid::verify_active;
 use agaric_store::space::{SpaceId, SpaceScope};
 use sqlx::SqlitePool;
+use std::path::Path;
 
 /// The device this vault is paired with: its device id, and the iroh endpoint
 /// id pairing pinned it to (RFC 8032's first test vector, a real ed25519
@@ -98,17 +100,20 @@ impl Vault {
     }
 }
 
-#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
-async fn main() {
-    let out = std::path::PathBuf::from(std::env::args().nth(1).expect("usage: <output dir>"));
-    let device = agaric_sync::device::get_or_create_device_id(&out.join("device-id")).unwrap();
-
-    // The app's boot, in its order: pools (migrations), materializer, crash
-    // recovery, the seeded spaces.
-    let pools = agaric_lib::db::init_pools(&out.join("notes.db"))
-        .await
-        .unwrap();
+/// The app's boot, in its order: pools (migrations), materializer, the saved
+/// engines, crash recovery, the seeded spaces.
+async fn open(db: &Path, device: String) -> (agaric_lib::db::DbPools, Vault) {
+    let pools = agaric_lib::db::init_pools(db).await.unwrap();
     let mat = Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
+    agaric_engine::loro::snapshot::rehydrate_registry(
+        &pools.write,
+        &mat.loro_state().registry,
+        &device,
+    )
+    .await
+    .unwrap();
+    // Recovery runs once per process; each database here stands for its own.
+    agaric_sync::recovery::reset_recovery_guard();
     agaric_lib::recovery::recover_at_boot(&pools.write, &device, &mat, &mat.loro_state().registry)
         .await
         .unwrap();
@@ -116,11 +121,133 @@ async fn main() {
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
-    let v = Vault {
-        pool: pools.write.clone(),
-        mat,
-        device,
+    let pool = pools.write.clone();
+    (pools, Vault { pool, mat, device })
+}
+
+/// One session in which `to` calls `from` and takes what it lacks.
+async fn pull(to: &Vault, from: &Vault) {
+    use agaric_sync::sync_protocol::{SyncOrchestrator, SyncState};
+    let make = |me: &Vault, other: &Vault| {
+        SyncOrchestrator::new(
+            me.pool.clone(),
+            me.device.clone(),
+            std::sync::Arc::new(me.mat.clone()),
+        )
+        .with_expected_remote_id(other.device.clone())
     };
+    let (mut caller, mut answerer) = (make(to, from), make(from, to));
+    let mut asked = vec![caller.start().await.unwrap()];
+    while !asked.is_empty() {
+        let mut answers = Vec::new();
+        for message in asked.drain(..) {
+            answers.extend(answerer.handle_message(message).await.unwrap());
+            answers.extend(std::iter::from_fn(|| answerer.next_message()));
+        }
+        for message in answers {
+            asked.extend(caller.handle_message(message).await.unwrap());
+            asked.extend(std::iter::from_fn(|| caller.next_message()));
+        }
+    }
+    assert_eq!(caller.session().state, SyncState::Complete);
+    to.mat.flush().await.unwrap();
+}
+
+/// The app killed: nothing saved. The WAL is folded in so that one file holds
+/// what was committed.
+async fn kill(pools: agaric_lib::db::DbPools, v: Vault) {
+    v.mat.shutdown();
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .execute(&pools.write)
+        .await
+        .unwrap();
+    pools.read.close().await;
+    pools.write.close().await;
+}
+
+/// The vault of `db` on two devices that synced, then worked apart and were
+/// killed: `late/notes.db` and `late/peer.db`.
+async fn work_late_on_two_devices(out: &Path, device: String) {
+    let late = out.join("late");
+    std::fs::create_dir(&late).unwrap();
+    std::fs::copy(out.join("notes.db"), late.join("notes.db")).unwrap();
+    let (pools, here) = open(&late.join("notes.db"), device).await;
+    let (peer_pools, there) = open(&late.join("peer.db"), PEER.to_owned()).await;
+    let personal = agaric_lib::spaces::bootstrap::SPACE_PERSONAL_ULID;
+
+    let shared = here.page(personal, "Shared").await;
+    let both = here.block(&shared, "typed on both").await;
+    let task = here.block(&shared, "a task").await;
+    let draft = here.block(&shared, "being typed").await;
+    let trashed = here.page(personal, "Trashed late").await;
+    here.block(&trashed, "goes with its page").await;
+    pull(&there, &here).await;
+    pull(&here, &there).await;
+
+    for (v, text, new) in [
+        (&here, "typed on both, here", "new here"),
+        (&there, "there, typed on both", "new there"),
+    ] {
+        edit_block_inner(&v.pool, &v.device, &v.mat, both.clone(), text.into())
+            .await
+            .unwrap();
+        v.block(&shared, new).await;
+    }
+    // Not on `task`: up to format 9 two devices that each set a block's first
+    // property keep only one of the two.
+    here.property(&both, "author", Some("here"), None, None, None, None)
+        .await;
+    set_due_date_inner(
+        &there.pool,
+        &there.device,
+        &there.mat,
+        verify_active(&there.pool, &task).await.unwrap(),
+        Some("2031-05-06".into()),
+    )
+    .await
+    .unwrap();
+    add_attachment_with_bytes_inner(
+        &here.pool,
+        &here.device,
+        &here.mat,
+        &late,
+        both,
+        "late.txt".into(),
+        "text/plain".into(),
+        b"Attached late.\n".to_vec(),
+    )
+    .await
+    .unwrap();
+    delete_block_inner(&here.pool, &here.device, &here.mat, trashed)
+        .await
+        .unwrap();
+    for v in [&here, &there] {
+        v.mat.flush().await.unwrap();
+    }
+    // Text still in the editor: the row its autosave writes, whose signature
+    // differs between releases.
+    sqlx::query(
+        "INSERT INTO block_drafts \
+         (block_id, content, updated_at, draft_anchor_seq, draft_anchor_device) \
+         VALUES (?1, 'being typed when the app was killed', 0, \
+                 (SELECT MAX(seq) FROM op_log WHERE device_id = ?2), ?2)",
+    )
+    .bind(draft.as_str())
+    .bind(&here.device)
+    .execute(&here.pool)
+    .await
+    .unwrap();
+
+    kill(pools, here).await;
+    kill(peer_pools, there).await;
+}
+
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
+async fn main() {
+    let out = std::path::PathBuf::from(std::env::args().nth(1).expect("usage: <output dir>"));
+    let device = agaric_sync::device::get_or_create_device_id(&out.join("device-id")).unwrap();
+
+    let (pools, v) = open(&out.join("notes.db"), device).await;
     let personal = agaric_lib::spaces::bootstrap::SPACE_PERSONAL_ULID;
     let work = agaric_lib::spaces::bootstrap::SPACE_WORK_ULID;
 
@@ -407,4 +534,6 @@ async fn main() {
         .unwrap();
     pools.read.close().await;
     pools.write.close().await;
+
+    work_late_on_two_devices(&out, v.device).await;
 }

@@ -9,7 +9,7 @@
 
 use super::page_cmd_tests::{dup_child, dup_children, dup_page, page_source, save_source, with};
 use super::prelude::*;
-use agaric_core::date_validation::write_datetime;
+use agaric_core::date_validation::{read_datetime, write_datetime};
 use agaric_store::search_types::{SearchPropertyFilter, SearchScope};
 
 const STORED: &str = "2026-11-14T08:30Z";
@@ -41,6 +41,19 @@ async fn fixture() -> Fixture {
 
 fn local(stored: &str) -> String {
     write_datetime(stored, &chrono::Local).expect("a stored datetime")
+}
+
+/// Noon of `day` where the test runs, as stored: a fixed instant falls on
+/// another day in some zones.
+fn noon(day: &str) -> String {
+    let read = read_datetime(&format!("{day}T12:00"), &chrono::Local);
+    read.expect("noon is a local time").canonical
+}
+
+/// `stored` as a time at an offset of an hour.
+fn an_hour_ahead(stored: &str) -> String {
+    let zone = chrono::FixedOffset::east_opt(3600).unwrap();
+    write_datetime(stored, &zone).expect("a stored datetime")
 }
 
 fn message(err: AppError) -> String {
@@ -384,12 +397,10 @@ async fn a_type_change_reads_and_writes_datetimes_in_local_time_6758() {
     assert_eq!(f.held(&day, "at").await, (Some("2026-11-14".into()), None));
     assert_eq!(f.held(&other, "at").await, (Some("soon".into()), None));
 
-    // Noon UTC is the 14th in every zone a host runs in.
     assert_eq!(f.change("at", "date").await, (2, 1));
-    assert_eq!(
-        f.held(&f.block, "at").await,
-        (None, Some("2026-11-14".into()))
-    );
+    let at = local("2026-11-14T12:00Z");
+    let (its_day, _) = at.split_once('T').unwrap();
+    assert_eq!(f.held(&f.block, "at").await, (None, Some(its_day.into())));
     assert_eq!(f.held(&day, "at").await, (None, Some("2026-11-14".into())));
 
     // A day a date key holds does not fit a datetime: it leaves the column
@@ -574,10 +585,7 @@ async fn markdown_writes_a_datetime_as_local_time_with_its_offset_6758() {
     .await
     .unwrap();
     settle(&f.mat).await;
-    assert!(
-        local(STORED).ends_with(":00") && local(STORED).len() == 22,
-        "an offset, not Z"
-    );
+    assert_eq!(local(STORED).len(), 22, "an offset, not Z");
 
     let md = export_page_markdown_inner(&f.pool, f.page.as_str())
         .await
@@ -620,18 +628,19 @@ async fn markdown_writes_a_datetime_as_local_time_with_its_offset_6758() {
 async fn search_reads_a_datetime_keys_operand_6758() {
     let f = fixture().await;
     let other = dup_child(&f.pool, &f.mat, &f.page, "train").await;
-    f.set(&f.block, "starts", None, Some("2026-11-14T12:00Z"))
+    f.set(&f.block, "starts", None, Some(&noon("2026-11-14")))
         .await
         .unwrap();
-    f.set(&other, "starts", None, Some("2026-11-20T12:00Z"))
+    f.set(&other, "starts", None, Some(&noon("2026-11-20")))
         .await
         .unwrap();
     let (flight, train) = ([f.block.as_str().to_owned()], [other.as_str().to_owned()]);
 
-    assert_eq!(f.found("2026-11-14T13:00+01:00", false).await, flight);
-    assert_eq!(f.found("2026-11-14T12:00Z", false).await, flight);
-    assert_eq!(f.found("2026-11-14T13:00+01:00", true).await, train);
-    // Noon UTC is the 14th in every zone a host runs in.
+    let stored = noon("2026-11-14");
+    let with_offset = an_hour_ahead(&stored);
+    assert_eq!(f.found(&with_offset, false).await, flight);
+    assert_eq!(f.found(&stored, false).await, flight);
+    assert_eq!(f.found(&with_offset, true).await, train);
     assert_eq!(f.found("2026-11-14", false).await, flight);
     assert_eq!(f.found("2026-11-14", true).await, train);
     assert_eq!(f.found("2026-11-16", false).await, Vec::<String>::new());
@@ -648,10 +657,10 @@ async fn the_pages_view_reads_a_datetime_keys_operand_6758() {
     use agaric_store::filters::primitive::{FilterPrimitive, PropertyPredicate, PropertyValue};
     let f = fixture().await;
     let later = dup_page(&f.pool, &f.mat, "Return").await;
-    f.set(&f.page, "starts", None, Some("2026-11-14T12:00Z"))
+    f.set(&f.page, "starts", None, Some(&noon("2026-11-14")))
         .await
         .unwrap();
-    f.set(&later, "starts", None, Some("2026-11-20T12:00Z"))
+    f.set(&later, "starts", None, Some(&noon("2026-11-20")))
         .await
         .unwrap();
     let listed = |predicate: PropertyPredicate| {
@@ -675,7 +684,6 @@ async fn the_pages_view_reads_a_datetime_keys_operand_6758() {
         value: "2026-11-14".into(),
     };
 
-    // Noon UTC is the 14th in every zone a host runs in.
     assert_eq!(
         listed(PropertyPredicate::Eq { value: day() }).await,
         std::slice::from_ref(&f.page)
@@ -685,7 +693,7 @@ async fn the_pages_view_reads_a_datetime_keys_operand_6758() {
         std::slice::from_ref(&later)
     );
     let instant = PropertyValue::Text {
-        value: "2026-11-14T13:00+01:00".into(),
+        value: an_hour_ahead(&noon("2026-11-14")),
     };
     assert_eq!(
         listed(PropertyPredicate::Eq { value: instant }).await,
@@ -742,8 +750,7 @@ async fn an_all_spaces_day_filter_reads_each_rows_form_6906() {
     f.set(&later, "due", None, Some("2026-11-15"))
         .await
         .unwrap();
-    // Noon UTC is the 14th in every zone a host runs in.
-    f.set(&meeting, "due", None, Some("2026-11-14T12:00Z"))
+    f.set(&meeting, "due", None, Some(&noon("2026-11-14")))
         .await
         .unwrap();
     let ids = |blocks: &[&BlockId]| {
@@ -857,11 +864,10 @@ async fn the_older_property_queries_read_a_day_per_row_6906() {
     let f = fixture().await;
     f.declare("due", "date").await.unwrap();
     let train = dup_child(&f.pool, &f.mat, &f.page, "train").await;
-    // Noon UTC is its UTC day in every zone a host runs in.
-    f.set(&f.block, "starts", None, Some("2026-11-14T12:00Z"))
+    f.set(&f.block, "starts", None, Some(&noon("2026-11-14")))
         .await
         .unwrap();
-    f.set(&train, "starts", None, Some("2026-11-20T12:00Z"))
+    f.set(&train, "starts", None, Some(&noon("2026-11-20")))
         .await
         .unwrap();
     f.set(&f.block, "due", None, Some("2026-11-14"))

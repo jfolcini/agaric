@@ -11,7 +11,7 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
 import { toast } from 'sonner'
@@ -675,17 +675,24 @@ describe('BlockPropertyDrawer', () => {
     expect(screen.queryByRole('textbox', { name: 'linked_page value' })).not.toBeInTheDocument()
   })
 
-  it('offers delete for a ref row unless recurrence writes it', async () => {
+  it('offers delete for a ref row unless recurrence or a move writes it', async () => {
     const props = [
       makeProp('linked_page', { value_ref: null }),
       makeProp('repeat-origin', { value_ref: null }),
+      makeProp('space', { value_ref: null }),
     ]
-    setupMock(props, [makeDef('linked_page', 'ref'), makeDef('repeat-origin', 'ref')])
+    setupMock(props, [
+      makeDef('linked_page', 'ref'),
+      makeDef('repeat-origin', 'ref'),
+      makeDef('space', 'ref'),
+    ])
 
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
 
     expect(await screen.findByLabelText('Delete property linked_page')).toBeInTheDocument()
     expect(screen.queryByLabelText('Delete property repeat-origin')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('space value')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Delete property space')).not.toBeInTheDocument()
   })
 
   it('renders ref-type property with resolved page title', async () => {
@@ -1100,6 +1107,33 @@ describe('BlockPropertyDrawer', () => {
         }),
       )
     })
+  })
+
+  it('keeps a draft added before the save of another property answers', async () => {
+    const user = userEvent.setup()
+    setupMock(
+      [makeProp('work', { value_text: 'x' })],
+      [makeDef('work', 'text'), makeDef('assignee', 'text')],
+    )
+    const answers = mockedInvoke.getMockImplementation()
+    const answer = deferred<void>()
+    mockedInvoke.mockImplementation(async (cmd, args) => {
+      if (cmd === 'set_property') await answer.promise
+      return answers?.(cmd, args)
+    })
+    renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
+    await user.type(await screen.findByTestId('property-value-input-work'), 'y')
+    await user.click(screen.getByRole('button', { name: 'Add property' }))
+    await user.click(await screen.findByText('Assignee'))
+    expect(await screen.findByTestId('property-value-input-assignee')).toBeInTheDocument()
+
+    mockedInvoke.mockClear()
+    answer.resolve(undefined)
+    await waitFor(() => {
+      expect(mockedInvoke).toHaveBeenCalledWith('get_properties', { blockId: 'BLOCK_1' })
+    })
+    await act(async () => {})
+    expect(screen.getByTestId('property-value-input-assignee')).toBeInTheDocument()
   })
 
   it('drops an empty text draft on blur without any set_property', async () => {

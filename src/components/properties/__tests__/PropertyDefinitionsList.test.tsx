@@ -11,7 +11,7 @@
  */
 
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -245,6 +245,24 @@ describe('PropertyDefinitionsList', () => {
 
     expect(keyInput).toHaveValue('')
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Property definition created')
+  })
+
+  it('creates only once the list is in, which would otherwise drop the new definition', async () => {
+    const user = userEvent.setup()
+    let answer: (page: PageResponse<PropertyDefinition>) => void = () => {}
+    stubInvoke({
+      list_property_defs: () =>
+        new Promise<PageResponse<PropertyDefinition>>((resolve) => {
+          answer = resolve
+        }),
+    })
+    render(<PropertyDefinitionsList />)
+    await user.type(screen.getByPlaceholderText('Property key'), 'my-prop')
+    const create = screen.getByRole('button', { name: t('propertiesView.create') })
+    expect(create).toBeDisabled()
+
+    act(() => answer(pageOf([])))
+    await waitFor(() => expect(create).toBeEnabled())
   })
 
   // The backend refuses a select definition without options.
