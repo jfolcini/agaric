@@ -1311,7 +1311,9 @@ const QUERY_WHERE: &str = "{type: And|Or, children: [...]}, {type: Not, child} o
     {predicate}, Created {after?, before?}, LastEdited {spec}, \
     LinksTo {target}, LinkedFrom {source} (a page: links held \
     by any block on it), ChildOf {parent}, \
-    HasParentMatching {matcher: <where>}, PathGlob {pattern, \
+    HasParentMatching {matcher: <where>}, \
+    Related {by: {type: Page}, matcher: <where>} (the page \
+    the block is on), PathGlob {pattern, \
     exclude} (blocks on a page whose title matches the glob in \
     any case; one with no wildcard matches anywhere in it). \
     Property predicate: Exists, \
@@ -2409,7 +2411,7 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
 }
 
 /// The property keys a query reads off its own rows: `HasProperty` leaves
-/// (not those inside `HasParentMatching`, which test the parent), a property
+/// (not those inside `HasParentMatching` or `Related`, which test another block), a property
 /// group key and property aggregate targets.
 fn touched_property_keys(
     filter: &FilterExpr,

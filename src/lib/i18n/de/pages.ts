@@ -695,17 +695,20 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetLinksToDesc': 'Blöcke mit einem ausgehenden Link auf eine Seite.',
   'pageBrowser.filter.facetLinkedFrom': 'Verlinkt von',
   'pageBrowser.filter.facetLinkedFromDesc': 'Blöcke mit einem eingehenden Link von einer Seite.',
+  'pageBrowser.filter.facetOnPage': 'Auf einer Seite, die …',
+  'pageBrowser.filter.facetOnPageDesc':
+    'Blöcke auf einer Seite, die einen Filter erfüllt: alle Aufgaben auf Seiten mit dem Tag client.',
   'pageBrowser.filter.facetHasParentMatching': 'Übergeordneter Block passt',
   'pageBrowser.filter.facetHasParentMatchingDesc':
     'Blöcke, deren übergeordneter Block einen verschachtelten Filter erfüllt.',
   'pageBrowser.filter.linkPickPage': 'Seite auswählen…',
   'pageBrowser.filter.linkSearchPages': 'Seiten durchsuchen',
   'pageBrowser.filter.linkNoPages': 'Keine passenden Seiten',
-  'pageBrowser.filter.hasParentMatchingEmpty':
-    'Füge mindestens eine Bedingung für den übergeordneten Block hinzu.',
+  'pageBrowser.filter.matcherEmpty': 'Füge mindestens eine Bedingung hinzu.',
   'pageBrowser.filter.summaryLinksTo': 'verlinkt auf {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'verlinkt von {{source}}',
-  'pageBrowser.filter.summaryHasParentMatching': 'übergeordneter Block passt (…)',
+  'pageBrowser.filter.summaryHasParentMatching': 'übergeordneter Block: {{matcher}}',
+  'pageBrowser.filter.summaryOnPage': 'auf einer Seite mit: {{matcher}}',
   'pageBrowser.filter.stateValuesLabel': 'Status',
   'pageBrowser.filter.stateIsNullLabel': 'Kein Status (nicht gesetzt)',
   'pageBrowser.filter.excludeLabel': 'Passende Blöcke ausschließen',

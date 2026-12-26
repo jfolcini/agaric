@@ -131,6 +131,12 @@ pub enum FilterPrimitive {
     HasParentMatching {
         matcher: Box<crate::filters::FilterExpr>,
     },
+    /// A live block that `by` leads to satisfies the nested `matcher`: "on a
+    /// page that is tagged `#client`".
+    Related {
+        by: Relation,
+        matcher: Box<crate::filters::FilterExpr>,
+    },
     // ── Pages-only ────────────────────────────────────────────────
     /// Pages-only — page has no inbound links AND no outbound links.
     /// (`HasNoInboundLinks` is the looser inbound-only sibling.)
@@ -151,6 +157,15 @@ pub enum FilterPrimitive {
     WholeWord { enabled: bool },
     /// Search-only — FTS5 `snippet()` window spec.
     Snippet { spec: SnippetSpec },
+}
+
+/// How [`FilterPrimitive::Related`] gets from a block to the block its matcher
+/// tests.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "type")]
+pub enum Relation {
+    /// The page the block is on. A page is on itself.
+    Page,
 }
 
 /// Predicate on a `has-property:` primitive.
@@ -675,6 +690,15 @@ pub trait Projection {
     {
         WhereClause::unsupported()
     }
+    /// `related:` — default `unsupported()`; the advanced query implements it.
+    fn compile_related(
+        &self,
+        _by: &Relation,
+        _matcher: &crate::filters::FilterExpr,
+        _alias: &str,
+    ) -> WhereClause {
+        WhereClause::unsupported()
+    }
 
     // Pages-only — default to `unsupported`.
     fn compile_orphan(&self, _alias: &str) -> WhereClause {
@@ -756,6 +780,7 @@ pub trait Projection {
             FilterPrimitive::HasParentMatching { matcher } => {
                 self.compile_has_parent_matching(matcher, alias)
             }
+            FilterPrimitive::Related { by, matcher } => self.compile_related(by, matcher, alias),
             FilterPrimitive::Orphan => self.compile_orphan(alias),
             FilterPrimitive::Stub => self.compile_stub(alias),
             FilterPrimitive::HasNoInboundLinks => self.compile_has_no_inbound_links(alias),
@@ -864,10 +889,30 @@ impl FilterPrimitive {
             // sub-tree (potentially nested); emit it after any index-backed
             // clause that can pre-narrow the candidate rows.
             | FilterPrimitive::HasParentMatching { .. }
+            | FilterPrimitive::Related { .. }
             | FilterPrimitive::Regex { .. }
             | FilterPrimitive::CaseSensitive { .. }
             | FilterPrimitive::WholeWord { .. }
             | FilterPrimitive::Snippet { .. } => 3,
+        }
+    }
+
+    /// The filter this primitive holds for another block, if it holds one.
+    #[must_use]
+    pub fn matcher(&self) -> Option<&crate::filters::FilterExpr> {
+        match self {
+            FilterPrimitive::HasParentMatching { matcher }
+            | FilterPrimitive::Related { matcher, .. } => Some(matcher),
+            _ => None,
+        }
+    }
+
+    /// [`matcher`](Self::matcher), to rewrite in place.
+    pub fn matcher_mut(&mut self) -> Option<&mut crate::filters::FilterExpr> {
+        match self {
+            FilterPrimitive::HasParentMatching { matcher }
+            | FilterPrimitive::Related { matcher, .. } => Some(matcher),
+            _ => None,
         }
     }
 
@@ -897,6 +942,7 @@ impl FilterPrimitive {
             FilterPrimitive::LinksTo { .. } => "links-to",
             FilterPrimitive::LinkedFrom { .. } => "linked-from",
             FilterPrimitive::HasParentMatching { .. } => "has-parent-matching",
+            FilterPrimitive::Related { .. } => "related",
             FilterPrimitive::Orphan => "orphan",
             FilterPrimitive::Stub => "stub",
             FilterPrimitive::HasNoInboundLinks => "has-no-inbound-links",
@@ -2049,6 +2095,10 @@ mod tests {
                     },
                 }),
             },
+            FilterPrimitive::Related {
+                by: Relation::Page,
+                matcher: Box::new(crate::filters::FilterExpr::leaf(FilterPrimitive::Orphan)),
+            },
             FilterPrimitive::Orphan,
             FilterPrimitive::Stub,
             FilterPrimitive::HasNoInboundLinks,
@@ -2088,6 +2138,7 @@ mod tests {
                 | FilterPrimitive::LinksTo { .. }
                 | FilterPrimitive::LinkedFrom { .. }
                 | FilterPrimitive::HasParentMatching { .. }
+                | FilterPrimitive::Related { .. }
                 | FilterPrimitive::Orphan
                 | FilterPrimitive::Stub
                 | FilterPrimitive::HasNoInboundLinks

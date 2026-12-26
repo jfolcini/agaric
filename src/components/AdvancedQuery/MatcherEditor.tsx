@@ -1,24 +1,23 @@
 /**
- * HasParentMatchingEditor — the nested mini-builder for the `HasParentMatching`
- * relational leaf.
+ * MatcherEditor — the nested mini-builder for the filters another block has to
+ * pass: `HasParentMatching` (the parent) and `Related` (the block's page).
  *
- * The `HasParentMatching` primitive's value is itself a nested `FilterExpr`
- * (the predicate the block's PARENT row must satisfy). Rather than invent a
+ * Their value is itself a nested `FilterExpr`. Rather than invent a
  * second filter UI, this editor REUSES the recursive {@link FilterGroup} builder
  * as a self-contained sub-builder: a local `BuilderGroupNode` held in React
  * state (with its own monotonic id counter, independent of the global
  * `nextAddId`), driven by the same pure tree-edit helpers the per-space store
  * actions use. *Add* compiles the local tree to a wire `FilterExpr` via
  * `builderTreeToFilterExpr` and hands it back so the parent popover can emit
- * `{ type: 'HasParentMatching', matcher }`.
+ * the leaf around it.
  *
  * Because the embedded sub-builder carries its own `AddFilterPopover` (which
- * offers the full advanced vocabulary, including `HasParentMatching` again), the
- * parent matcher can nest arbitrarily — the engine bounds the recursion via
+ * offers the full advanced vocabulary, these filters again included), a
+ * matcher can nest arbitrarily — the engine bounds the recursion via
  * `FilterExpr::MAX_DEPTH`.
  *
  * Import-cycle note: this editor does NOT import `FilterGroup` directly. Doing so
- * would close the cycle `FilterGroup → AddFilterPopover → HasParentMatchingEditor
+ * would close the cycle `FilterGroup → AddFilterPopover → MatcherEditor
  * → FilterGroup` (the `import-cycles` guard counts static AND dynamic edges).
  * Instead the recursive sub-builder is supplied via the `renderBuilder` render
  * prop — `FilterGroup` injects a closure that renders itself, so the recursion
@@ -48,7 +47,7 @@ import {
  * `FilterGroupProps` this editor drives. Kept structural (not an import of
  * `FilterGroup`'s prop type) so this module has no edge into `FilterGroup.tsx`.
  */
-export interface HasParentBuilderProps {
+export interface MatcherBuilderProps {
   node: BuilderGroupNode
   path: BuilderPath
   depth: number
@@ -59,7 +58,7 @@ export interface HasParentBuilderProps {
   onToggleNegate: (path: BuilderPath) => void
 }
 
-export interface HasParentMatchingEditorProps {
+export interface MatcherEditorProps {
   /** *Add*: hands back the compiled matcher so the parent emits the leaf. */
   onApply: (matcher: FilterExpr) => void
   /**
@@ -67,13 +66,10 @@ export interface HasParentMatchingEditorProps {
    * renders `FilterGroup` itself) so this editor never imports `FilterGroup` —
    * breaking the import cycle while keeping the nested-builder UX identical.
    */
-  renderBuilder: (props: HasParentBuilderProps) => React.ReactNode
+  renderBuilder: (props: MatcherBuilderProps) => React.ReactNode
 }
 
-export function HasParentMatchingEditor({
-  onApply,
-  renderBuilder,
-}: HasParentMatchingEditorProps): React.ReactElement {
+export function MatcherEditor({ onApply, renderBuilder }: MatcherEditorProps): React.ReactElement {
   const { t } = useTranslation()
   // Local, self-contained matcher tree. Seeded with a root `And` group whose id
   // is 0 (children start at the local counter's first issue, 1).
@@ -101,10 +97,7 @@ export function HasParentMatchingEditor({
     setTree((prev) => toggleNegateInTree(prev, path))
   }, [])
 
-  // Gate *Add* on a non-empty matcher: an empty `And{[]}` parent matcher is the
-  // TRUE expression ("parent exists"), which is a no-op the user almost never
-  // means; require at least one condition so the affordance can't silently emit
-  // a vacuous leaf.
+  // An empty `And` passes every block, which nobody means by adding this filter.
   const canApply = tree.children.length > 0
 
   const handleApply = useCallback(() => {
@@ -123,7 +116,7 @@ export function HasParentMatchingEditor({
   // monotonic id counter and there is no non-ref way to keep one across
   // renders without triggering a re-render on every id mint.
   return (
-    <div className="flex flex-col gap-2" data-testid="has-parent-matching-editor">
+    <div className="flex flex-col gap-2" data-testid="matcher-editor">
       {/* oxlint-disable-next-line react/refs -- `renderBuilder` receives `handleAddLeaf`/`handleAddGroup`, event handlers that mint ids from a ref; oxlint cannot prove the render prop never calls them synchronously — see the note above and #4406 */}
       {renderBuilder({
         node: tree,
@@ -136,8 +129,8 @@ export function HasParentMatchingEditor({
         onToggleNegate: handleToggleNegate,
       })}
       {!canApply && (
-        <span className="px-1 text-xs text-muted-foreground" data-testid="has-parent-empty-hint">
-          {t('pageBrowser.filter.hasParentMatchingEmpty')}
+        <span className="px-1 text-xs text-muted-foreground" data-testid="matcher-empty-hint">
+          {t('pageBrowser.filter.matcherEmpty')}
         </span>
       )}
       <Button

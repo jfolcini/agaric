@@ -19,7 +19,7 @@ use super::super::{
 use super::model::{DEFINITIONS, Item, Kind, Row, SPACES, Value, Vault, created_ms, id, kind};
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
-    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue,
+    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue, Relation,
 };
 
 const DAY_MS: i64 = 86_400_000;
@@ -129,6 +129,10 @@ impl Vault {
             FilterPrimitive::HasParentMatching { matcher } => row
                 .parent
                 .is_some_and(|parent| self.matches(matcher, parent)),
+            FilterPrimitive::Related { by, matcher } => self
+                .related(slot, by)
+                .into_iter()
+                .any(|other| !self.rows[&other].trashed && self.matches(matcher, other)),
             FilterPrimitive::Orphan
             | FilterPrimitive::Stub
             | FilterPrimitive::HasNoInboundLinks
@@ -138,6 +142,13 @@ impl Vault {
             | FilterPrimitive::Snippet { .. } => {
                 panic!("an advanced query refuses {leaf:?}, so it has no answer")
             }
+        }
+    }
+
+    /// The rows `by` leads to from `slot`.
+    fn related(&self, slot: usize, by: &Relation) -> Vec<usize> {
+        match by {
+            Relation::Page => self.page_of(slot).into_iter().collect(),
         }
     }
 
@@ -490,8 +501,9 @@ pub(super) fn asks_for_templates(filter: &FilterExpr, wanted: bool) -> bool {
                 );
                 (key == "template" || key == "journal-template") && leaves_out != wanted
             }
-            FilterPrimitive::HasParentMatching { matcher } => asks_for_templates(matcher, wanted),
-            _ => false,
+            _ => primitive
+                .matcher()
+                .is_some_and(|matcher| asks_for_templates(matcher, wanted)),
         },
         FilterExpr::And { children } | FilterExpr::Or { children } => {
             children.iter().any(|c| asks_for_templates(c, wanted))

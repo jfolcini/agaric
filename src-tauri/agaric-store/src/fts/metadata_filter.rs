@@ -343,24 +343,30 @@ fn validate_search_expr(expr: &FilterExpr) -> Result<(), AppError> {
     expr.validate_depth()?;
     fn validate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
         match expr {
-            FilterExpr::Leaf { primitive } => match primitive {
-                FilterPrimitive::Tag { .. }
-                | FilterPrimitive::TagUnder { .. }
-                | FilterPrimitive::PathGlob { .. }
-                | FilterPrimitive::State { .. }
-                | FilterPrimitive::Priority { .. }
-                | FilterPrimitive::HasProperty { .. }
-                | FilterPrimitive::BlockType { .. }
-                | FilterPrimitive::LinksTo { .. }
-                | FilterPrimitive::LinkedFrom { .. }
-                | FilterPrimitive::LastEdited { .. }
-                | FilterPrimitive::DueDate { .. }
-                | FilterPrimitive::Scheduled { .. }
-                | FilterPrimitive::Created { .. } => primitive.validate_dates(),
-                _ => Err(AppError::validation(
-                    "filter_expr holds a filter search does not run".into(),
-                )),
-            },
+            FilterExpr::Leaf { primitive } => {
+                let runs_in_search = matches!(
+                    primitive,
+                    FilterPrimitive::Tag { .. }
+                        | FilterPrimitive::TagUnder { .. }
+                        | FilterPrimitive::PathGlob { .. }
+                        | FilterPrimitive::State { .. }
+                        | FilterPrimitive::Priority { .. }
+                        | FilterPrimitive::HasProperty { .. }
+                        | FilterPrimitive::BlockType { .. }
+                        | FilterPrimitive::LinksTo { .. }
+                        | FilterPrimitive::LinkedFrom { .. }
+                        | FilterPrimitive::LastEdited { .. }
+                        | FilterPrimitive::DueDate { .. }
+                        | FilterPrimitive::Scheduled { .. }
+                        | FilterPrimitive::Created { .. }
+                );
+                if !runs_in_search {
+                    return Err(AppError::validation(
+                        "filter_expr holds a filter search does not run".into(),
+                    ));
+                }
+                primitive.validate_dates()
+            }
             FilterExpr::And { children } | FilterExpr::Or { children } => {
                 children.iter().try_for_each(validate_leaves)
             }

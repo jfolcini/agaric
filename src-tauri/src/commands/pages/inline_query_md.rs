@@ -49,7 +49,9 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use regex::Regex;
 
-use agaric_store::filters::{FilterExpr, FilterPrimitive, PropertyPredicate, PropertyValue};
+use agaric_store::filters::{
+    FilterExpr, FilterPrimitive, PropertyPredicate, PropertyValue, Relation,
+};
 use agaric_store::query::SortKey;
 
 /// The structured payload of a `v2:` inline query block. Mirrors the TS
@@ -126,7 +128,7 @@ fn is_ulid(s: &str) -> bool {
 
 /// Apply `f` to every ULID-bearing ref field in the tree, tagged by
 /// [`RefKind`]. Recurses `And`/`Or` children, the `Not` child, and the nested
-/// `HasParentMatching` matcher. The tree depth is bounded by the engine's own
+/// matchers of `HasParentMatching` and `Related`. The tree depth is bounded by the engine's own
 /// `FilterExpr::MAX_DEPTH` for any payload that ran through the compiler; a
 /// hand-crafted deeper payload would only over-recurse this read/rewrite (no
 /// SQL), and is not a correctness concern here.
@@ -177,11 +179,13 @@ fn walk_primitive<F: FnMut(RefKind, &mut String)>(p: &mut FilterPrimitive, f: &m
                 f(RefKind::Page, value);
             }
         }
-        // Nested parent matcher — recurse.
-        FilterPrimitive::HasParentMatching { matcher } => walk_refs(matcher, f),
-        // Every other primitive carries no cross-vault ULID ref (globs, dates,
-        // priorities, states, block types, snippet/regex toggles, `Space`).
-        _ => {}
+        // Every other primitive carries no cross-vault ULID ref of its own (globs,
+        // dates, priorities, states, block types, snippet/regex toggles, `Space`).
+        _ => {
+            if let Some(matcher) = p.matcher_mut() {
+                walk_refs(matcher, f);
+            }
+        }
     }
 }
 
@@ -351,6 +355,10 @@ fn describe_primitive(p: &FilterPrimitive, page_titles: &HashMap<String, String>
         FilterPrimitive::HasParentMatching { matcher } => {
             format!("has-parent-matching:[{}]", describe(matcher, page_titles))
         }
+        FilterPrimitive::Related {
+            by: Relation::Page,
+            matcher,
+        } => format!("on-page:[{}]", describe(matcher, page_titles)),
         // Dates / search toggles / structural markers: the allowed-key token is
         // a fine label (carries no cross-vault ref).
         other => other.allowed_key().to_string(),

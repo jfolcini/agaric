@@ -28,6 +28,7 @@ import {
   classifyWord,
   flagShadowedDates,
   flagTagBesideUnder,
+  type ParseQuery,
 } from '@/lib/search-query/classify-word'
 import { needsTree } from '@/lib/search-query/serialize'
 import { type RawToken, tokenize } from '@/lib/search-query/tokenize'
@@ -80,9 +81,23 @@ function symbols(tokens: RawToken[]): Sym[] {
       s++
     }
     let e = text.length
-    while (e > s && text[e - 1] === ')') e--
+    while (e > (tok.nestedEnd ?? s) && text[e - 1] === ')') e--
     const core = text.slice(s, e)
-    if (core !== '') out.push(coreSym(core, [at + s, at + e], tok.unclosedQuote === true))
+    if (core !== '') {
+      out.push(
+        tok.nestedEnd === undefined
+          ? coreSym(core, [at + s, at + e], tok.unclosedQuote === true)
+          : {
+              t: 'atom',
+              tok: {
+                kind: 'word',
+                text: core,
+                span: [at + s, at + e],
+                nestedEnd: tok.nestedEnd - s,
+              },
+            },
+      )
+    }
     for (let k = e; k < text.length; k++) out.push({ t: 'close', span: [at + k, at + k + 1] })
   }
   return out
@@ -110,13 +125,14 @@ function parseItems(
   from: number,
   depth: number,
   input: string,
+  parse: ParseQuery,
 ): { items: Item[]; next: number; close: Span | null } {
   const items: Item[] = []
   let pos = from
   while (pos < syms.length) {
     const sym = syms[pos] as Sym
     if (sym.t === 'open') {
-      const inner = parseItems(syms, pos + 1, depth + 1, input)
+      const inner = parseItems(syms, pos + 1, depth + 1, input, parse)
       if (inner.close) {
         items.push({ t: 'group', open: sym.span, close: inner.close, items: inner.items })
       } else {
@@ -141,7 +157,7 @@ function parseItems(
       items.push({ t: 'or', span: sym.span })
       pos++
     } else {
-      const token = sym.tok.kind === 'word' ? classifyWord(sym.tok) : null
+      const token = sym.tok.kind === 'word' ? classifyWord(sym.tok, parse) : null
       items.push(token ? { t: 'filter', token } : { t: 'word', tok: sym.tok })
       pos++
     }
@@ -172,10 +188,10 @@ function withNots(items: Item[]): Item[] {
 }
 
 /** Whether a `NOT` in the query negates a filter or a group of them. */
-export function negatesFilters(tokens: RawToken[], input: string): boolean {
+export function negatesFilters(tokens: RawToken[], input: string, parse: ParseQuery): boolean {
   const holdsNot = (item: Item): boolean =>
     item.t === 'not' || (item.t === 'group' && item.items.some(holdsNot))
-  return parseItems(symbols(tokens), 0, 0, input).items.some(holdsNot)
+  return parseItems(symbols(tokens), 0, 0, input, parse).items.some(holdsNot)
 }
 
 const hasFilterOrGroup = (items: Item[]): boolean =>
@@ -352,9 +368,9 @@ function andRuns(node: FilterNode, out: number[][]): number[][] {
 }
 
 /** Classify the tokens of a query holding `OR` or a negated filter (tokenised with `parenClose`). */
-export function classifyOr(tokens: RawToken[], input: string): SearchQueryAST {
+export function classifyOr(tokens: RawToken[], input: string, parse: ParseQuery): SearchQueryAST {
   const ctx: Ctx = { input, tokens: [], consumed: [], quoted: [] }
-  const { items } = parseItems(symbols(tokens), 0, 0, input)
+  const { items } = parseItems(symbols(tokens), 0, 0, input, parse)
   const root = topLevel(ctx, items)
 
   const filters = ctx.tokens.toSorted((a, b) => a.span[0] - b.span[0])

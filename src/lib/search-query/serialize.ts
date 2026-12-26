@@ -108,6 +108,9 @@ export function tokenSource(t: FilterToken): string {
       const prefix = `${t.kind === 'prop' ? 'prop' : 'not-prop'}:${t.key}${t.op ?? '='}`
       return prefix + (t.quoted ? `"${t.value}"` : quoteValueIfNeeded(t.value, prefix))
     }
+    case 'related': {
+      return `${t.by}:(${t.raw})`
+    }
     case 'invalid': {
       return t.source
     }

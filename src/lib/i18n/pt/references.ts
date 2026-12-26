@@ -283,6 +283,11 @@ export const references: Record<string, string> = {
   'searchQuery.wordGroupNotAlone':
     'as palavras entre parênteses devem ser todas as palavras da consulta',
   'searchQuery.notBeforeWords': 'NOT não pode negar palavras entre parênteses',
+  'searchQuery.relatedNeedsQuery':
+    "escreva um filtro entre parênteses depois de '{{word}}:', como {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated': "'{{words}}' não é um filtro, e {{word}}:(…) aceita apenas filtros",
+  'searchQuery.relatedNotInSearch':
+    '{{word}}:(…) funciona em um bloco de consulta, não na caixa de pesquisa',
   'searchQuery.unknownBlockType':
     "tipo de bloco desconhecido '{{value}}': use content, page, tag ou todo",
   'searchQuery.pageExpected':

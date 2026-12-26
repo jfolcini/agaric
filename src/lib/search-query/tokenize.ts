@@ -15,9 +15,18 @@
  * so the divergence is intentional — do not "re-sync" them.
  */
 
+import { RELATION_WORDS } from '@/lib/search-query/types'
+
 /** A raw lexical token. */
 export type RawToken =
-  | { kind: 'word'; text: string; span: [number, number]; unclosedQuote?: true }
+  | {
+      kind: 'word'
+      text: string
+      span: [number, number]
+      unclosedQuote?: true
+      /** Where in `text` the parentheses of `on-page:(…)` end, past the last one. */
+      nestedEnd?: number
+    }
   | { kind: 'quoted'; text: string; span: [number, number] }
 
 /**
@@ -35,6 +44,8 @@ export type RawToken =
  *   close exists, the `"` is kept as a literal and the word ends at
  *   the next whitespace (e.g. `say"hello` still tokenises as one word).
  * - A `[[` after a `:` or `=` mid-word runs to its `]]`, spaces included.
+ * - `on-page:(` (any of `RELATION_WORDS`) runs to its `)`, so the query between
+ *   the parentheses is part of the word.
  *
  * - A word whose mid-word `"` found no close is flagged `unclosedQuote`:
  *   its extent depends on the text that follows it, because a later
@@ -63,6 +74,7 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
     }
     const start = i
     let unclosedQuote = false
+    let nestedEnd: number | undefined
     if (ch === '"') {
       // Find a *closing* `"` that sits at a token boundary
       // (followed by whitespace or end-of-input). A `"` glued to more
@@ -89,6 +101,14 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
     while (i < n) {
       const c = input[i]
       if (isWhitespace(c)) break
+      if (c === '(' && RELATION_START.test(input.slice(start, i))) {
+        const close = findCloseParen(input, i)
+        if (close !== -1) {
+          i = close + 1
+          nestedEnd = i - start
+          continue
+        }
+      }
       // `prop:author=[[Two Words]]`: the brackets hold their spaces.
       if (c === '[' && input[i + 1] === '[' && /[:=]/.test(input.charAt(i - 1))) {
         const close = input.indexOf(']]', i)
@@ -108,13 +128,39 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
       i++
     }
     const text = input.slice(start, i)
-    tokens.push(
-      unclosedQuote
-        ? { kind: 'word', text, span: [start, i], unclosedQuote }
-        : { kind: 'word', text, span: [start, i] },
-    )
+    tokens.push({
+      kind: 'word',
+      text,
+      span: [start, i],
+      ...(unclosedQuote && { unclosedQuote }),
+      ...(nestedEnd !== undefined && { nestedEnd }),
+    })
   }
   return tokens
+}
+
+/** A word up to the `(` that holds a query, after the `(`s of the groups it opens. */
+const RELATION_START = new RegExp(`^\\(*(?:${RELATION_WORDS.join('|')}):$`)
+
+/** The `)` closing the `(` at `open`, or `-1`. One in a quoted value or in `[[…]]` closes nothing. */
+function findCloseParen(input: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < input.length; i++) {
+    const c = input[i]
+    if (c === '"') {
+      const close = findCloseAtBoundary(input, i, true)
+      if (close !== -1) i = close
+    } else if (c === '[' && input[i + 1] === '[') {
+      const close = input.indexOf(']]', i + 2)
+      if (close !== -1) i = close + 1
+    } else if (c === '(') {
+      depth++
+    } else if (c === ')') {
+      depth--
+      if (depth === 0) return i
+    }
+  }
+  return -1
 }
 
 /**
