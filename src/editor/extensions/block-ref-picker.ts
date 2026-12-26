@@ -90,9 +90,10 @@ export const BlockRefPicker = Extension.create<BlockRefPickerOptions>({
     const extensionOptions = this.options
     const editor = this.editor
     return [
-      // Match ((text)) — auto-resolve to a block ref on typing the closing ))
+      // Match ((text)) — auto-resolve to a block ref on typing the closing )).
+      // An earlier `((` left open is not this ref's: it can be a pick still loading.
       new InputRule({
-        find: /\(\(([^)]+)\)\)$/,
+        find: /\(\(((?:(?!\(\()[^)])+)\)\)$/,
         handler: ({ range, match }) => {
           const innerText = (match[1] ?? '').trim()
           if (!innerText) return

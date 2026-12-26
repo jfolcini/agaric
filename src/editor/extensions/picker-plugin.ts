@@ -101,7 +101,7 @@ interface PendingText {
   /** Where the text starts; `null` once it was deleted across, as a block switch does. */
   from: number | null
   readonly size: number
-  /** Whether a held pick's popup is open, as it is until more is typed after the text. */
+  /** Whether a held pick's popup is open, as it is until the caret leaves the text. */
   popupOpen: boolean
 }
 
@@ -123,7 +123,7 @@ function isPending(editor: Editor, range: Range): boolean {
 
 function trackPendingText(editor: Editor, range: Range, popupOpen = false) {
   const pending: PendingText = { from: range.from, size: range.to - range.from, popupOpen }
-  // A held pick is over once its text is part of a typed token, as `[[Name` closed by `]]` is.
+  // A text is not pending by itself once a typed token takes it in, as `[[Name` closed by `]]` is.
   const overlapped: PendingText[] = pendingTextsIn(editor, range)
   for (const text of overlapped) text.from = null
   const texts = pendingTexts.get(editor) ?? new Set()
@@ -132,7 +132,8 @@ function trackPendingText(editor: Editor, range: Range, popupOpen = false) {
     if (pending.from === null) return
     const mapped = transaction.mapping.mapResult(pending.from)
     pending.from = mapped.deletedAcross ? null : mapped.pos
-    if (transaction.selection.from > mapped.pos + pending.size) pending.popupOpen = false
+    const caret = transaction.selection.from
+    if (caret <= mapped.pos || caret > mapped.pos + pending.size) pending.popupOpen = false
   }
   editor.on('transaction', onTransaction)
   return {
@@ -156,7 +157,7 @@ function rangeOfPending(editor: Editor, { from, size }: PendingText, typed: stri
 
 /**
  * Enter or Tab was pressed on the query over `range` while its `items` load.
- * Once more is typed after it the popup is closed, and the first of them takes
+ * Once the caret has left it the popup is closed, and the first of them takes
  * the query's place here; until then the pick is the popup's. An editor that
  * lost focus keeps the text: picking would take the focus back.
  */
@@ -171,7 +172,8 @@ function holdPick(
     stop()
     const at = rangeOfPending(editor, pending, typed)
     if (!at || !first || pending.popupOpen || !editor.view.hasFocus()) return
-    const caret = editor.state.selection.getBookmark()
+    const { selection } = editor.state
+    const caret = selection.getBookmark()
     // A picker's command inserts at the caret, which has moved on: its chain starts back at the query.
     const chain = editor.chain.bind(editor)
     editor.chain = () => chain().setTextSelection(at.to)
@@ -180,7 +182,9 @@ function holdPick(
     if (!tr) return
     // One undo brings back the typed text.
     closeHistory(tr)
-    editor.view.dispatch(tr.setSelection(caret.map(tr.mapping).resolve(tr.doc)))
+    // Mapped, a caret right in front of the text would land behind its token.
+    const kept = selection.to <= at.from ? caret : caret.map(tr.mapping)
+    editor.view.dispatch(tr.setSelection(kept.resolve(tr.doc)))
   })
   return () => {
     pending.from = null

@@ -298,6 +298,40 @@ describe.each([
     expect(read()).toBe(`see [[${ID}]] #[${OTHER_ID}]`)
   })
 
+  it.each([
+    ['[[', '[[Quick', ' and [[Foo]]', `see [[${ID}]] and [[${OTHER_ID}]]`],
+    ['((', '((Quick', ' and ((Foo))', `see ((${ID})) and ((${OTHER_ID}))`],
+  ])('%s closed by hand after the pick is a token of its own', async (_t, typed, since, both) => {
+    const { editor, read } = await pressed(typed)
+    act(() => typeText(editor, since))
+    await answer('Foo', [{ id: OTHER_ID, label: 'Foo' }])
+    await answer('Quick', QUICK)
+    expect(create).not.toHaveBeenCalled()
+    expect(read()).toBe(both)
+  })
+
+  it.each([
+    ['see [[Foo]] and', ' [[Bar]]', `see \\[\\[Foo\\]\\] and [[${OTHER_ID}]]`],
+    ['see ((Foo)) and', ' ((Bar))', `see ((Foo)) and ((${OTHER_ID}))`],
+  ])('a token closed by hand goes in behind %j', async (text, typed, both) => {
+    const { editor, read } = await open(text)
+    act(() => typeText(editor, typed))
+    await answer('Bar', [{ id: OTHER_ID, label: 'Bar' }])
+    expect(read()).toBe(both)
+  })
+
+  it('goes in when the caret has moved in front of it', async () => {
+    const { editor, read } = await pressed()
+    act(() => {
+      editor.commands.setTextSelection(editor.state.selection.from - '[[Quick'.length)
+    })
+    expect(popups()).toBe(0)
+    act(() => typeText(editor, 'x'))
+    await answer('Quick', QUICK)
+    act(() => typeText(editor, 'y'))
+    expect(read()).toBe(`see xy[[${ID}]]`)
+  })
+
   it('a picker opens in front of the held text', async () => {
     const { editor } = await pressed()
     act(() => {

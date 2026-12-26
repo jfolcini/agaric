@@ -452,7 +452,6 @@ export function createSuggestionRenderer(
       if (autocompletes || event.key === 'Enter') {
         if (latest?.loading) {
           if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false
-          dropHeldPick()
           heldPick = { key: event.key, query: latest.query, cancel: holdPick?.(latest.range) }
           return true
         }

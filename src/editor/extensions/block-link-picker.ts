@@ -384,9 +384,10 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
     return [
       // Match [[text]] — auto-resolve to a block link on typing the closing ]]
       // — unless a `#` makes it the tag `#[[text]]`. A `!` before
-      // it is matched too, to make the link an embed where `embedsAt` holds.
+      // it is matched too, to make the link an embed where `embedsAt` holds. An
+      // earlier `[[` left open is not this link's: it can be a pick still loading.
       new InputRule({
-        find: /(?<!#)!?\[\[([^\]]+)\]\]$/,
+        find: /(?<!#)!?\[\[((?:(?!\[\[)[^\]])+)\]\]$/,
         handler: ({ state, range, match }) => {
           const body = match[1] ?? ''
           const link = parseTypedLink(body)
