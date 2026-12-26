@@ -431,13 +431,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         : t('query.failed')
   }
 
-  const handleLoadMore = useLoadMore({
-    hasNextPage,
-    isFetching,
-    isFetchingNextPage,
-    fetchNextPage,
-    refetch,
-  })
+  const handleLoadMore = useLoadMore({ data, fetchNextPage })
 
   const fetchResults = useCallback(() => {
     void refetch()

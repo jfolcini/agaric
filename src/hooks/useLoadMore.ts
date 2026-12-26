@@ -2,24 +2,31 @@
 
 import { useCallback } from 'react'
 
-interface PagedQuery {
-  hasNextPage: boolean
-  isFetching: boolean
-  isFetchingNextPage: boolean
-  fetchNextPage: (options: { cancelRefetch: boolean }) => Promise<unknown>
-  refetch: (options: { cancelRefetch: boolean }) => Promise<unknown>
+interface Pages {
+  data: { pages: unknown[] } | undefined
+}
+
+interface PagedQuery extends Pages {
+  fetchNextPage: (options: {
+    cancelRefetch: boolean
+  }) => Promise<Pages & { hasNextPage: boolean; isFetchNextPageError: boolean }>
 }
 
 /**
- * Reads the next page once the read under way is done: the next page's own
- * read would cancel that one, and leave the value an edit replaced on screen.
- * Nor does it cancel a read started while it waited, as another sort's.
+ * Reads the next page without cancelling a read under way, which brings the
+ * value of an edit, or another sort. The query then answers with that read and
+ * no page more, so it is asked again.
  */
-export function useLoadMore(query: PagedQuery): () => void {
-  const { hasNextPage, isFetching, isFetchingNextPage, fetchNextPage, refetch } = query
+export function useLoadMore({ data, fetchNextPage }: PagedQuery): () => void {
+  const loaded = data?.pages.length ?? 0
   return useCallback(() => {
-    if (!hasNextPage || isFetchingNextPage) return
-    const read = isFetching ? refetch({ cancelRefetch: false }) : Promise.resolve()
-    void read.then(() => fetchNextPage({ cancelRefetch: false }))
-  }, [hasNextPage, isFetching, isFetchingNextPage, fetchNextPage, refetch])
+    const loadAfter = async (held: number): Promise<void> => {
+      const answer = await fetchNextPage({ cancelRefetch: false })
+      const pages = answer.data?.pages.length ?? 0
+      if (pages <= held && answer.hasNextPage && !answer.isFetchNextPageError) {
+        await loadAfter(pages)
+      }
+    }
+    void loadAfter(loaded)
+  }, [loaded, fetchNextPage])
 }

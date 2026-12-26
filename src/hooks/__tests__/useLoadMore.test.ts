@@ -53,6 +53,92 @@ beforeEach(() => {
   useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
 })
 
+interface Answer {
+  failed?: boolean
+  last?: boolean
+}
+
+/** A query block over the first of many pages; `answer` lets the next read end. */
+async function firstPage() {
+  const waiting: ((answer: Answer) => void)[] = []
+  let held = false
+  run.mockImplementation(async ({ cursor }: { cursor?: string }) => {
+    const { failed = false, last = false } = held
+      ? await new Promise<Answer>((resolve) => waiting.push(resolve))
+      : {}
+    if (failed) throw new Error('busy')
+    const row = { id: cursor ?? 'FIRST', content: '', page_id: null }
+    return { rows: [row], nextCursor: last ? null : cursor ? 'THIRD' : 'SECOND', hasMore: !last }
+  })
+  const { result } = renderHook(useBlockRows)
+  await waitFor(() => expect(result.current.rows).toHaveLength(1))
+  held = true
+  return {
+    result,
+    answer: async (answer: Answer = {}) => {
+      await waitFor(() => expect(waiting).toHaveLength(1))
+      await act(async () => waiting.pop()?.(answer))
+    },
+  }
+}
+
+const pagesRead = () => run.mock.calls.map(([{ cursor }]) => cursor ?? 'FIRST')
+
+it('keeps a press made before the read under way shows', async () => {
+  const { result, answer } = await firstPage()
+  act(() => {
+    void queryClient.invalidateQueries()
+    result.current.loadMore()
+  })
+  await answer()
+  await answer()
+  await waitFor(() => expect(result.current.rows).toHaveLength(2))
+  expect(pagesRead()).toEqual(['FIRST', 'FIRST', 'SECOND'])
+})
+
+it('keeps a press when another read starts as the one under way ends', async () => {
+  const { result, answer } = await firstPage()
+  act(() => void queryClient.invalidateQueries())
+  await waitFor(() => expect(queryClient.isFetching()).toBe(1))
+  act(() => result.current.loadMore())
+  const stop = queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return
+    stop()
+    void queryClient.invalidateQueries()
+  })
+  await answer()
+  await answer()
+  await answer()
+  await waitFor(() => expect(result.current.rows).toHaveLength(2))
+  expect(pagesRead()).toEqual(['FIRST', 'FIRST', 'FIRST', 'SECOND'])
+})
+
+it('keeps a press when the read under way fails', async () => {
+  const { result, answer } = await firstPage()
+  act(() => {
+    void queryClient.invalidateQueries()
+    result.current.loadMore()
+  })
+  await answer({ failed: true })
+  await answer()
+  await waitFor(() => expect(result.current.rows).toHaveLength(2))
+})
+
+it.each([
+  ['the next page fails', { failed: true }, 'SECOND'],
+  ['the read under way finds the last page', { last: true }, 'FIRST'],
+])('asks no more when %s', async (_name, end, read) => {
+  const { result, answer } = await firstPage()
+  act(() => {
+    if (read === 'FIRST') void queryClient.invalidateQueries()
+    result.current.loadMore()
+  })
+  await answer(end)
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  expect(result.current.rows).toHaveLength(1)
+  expect(pagesRead()).toEqual(['FIRST', read])
+})
+
 it.each([
   ['an advanced query', useViewRows],
   ['a query block', useBlockRows],
