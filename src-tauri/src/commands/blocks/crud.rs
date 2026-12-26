@@ -2670,8 +2670,8 @@ async fn purge_roots(
     // at that point is to seed `block_cleanup::purge_subtree_tables` from an
     // unbounded cohort rather than from `cte`, not to weaken the refusal.
     // `purge_all_deleted_inner` is unaffected: its
-    // roots come from its own op-log-derived query (structural fallback and
-    // all, see the comment above it), but the satellite-table cascade it
+    // roots come from its own query (the op log's roots and the tree's, see
+    // the comment above it), but the satellite-table cascade it
     // hands to `purge_subtree_tables` is seeded from a flat "every
     // soft-deleted block" selection rather than a recursive CTE — so that
     // cascade has no depth cap to saturate and carries no probe.
@@ -2789,12 +2789,12 @@ pub(crate) async fn delete_property_in_tx(
 
     // 3. #1257 route the clear/delete through the SAME engine-apply +
     // projection the boot-replay / sync `ApplyOp` path uses, IN this CommandTx,
-    // INSTEAD of the inline reserved-column / `space` fan-out / `block_properties`
-    // DELETE branches. `apply_delete_property_via_loro` removes the key
+    // INSTEAD of the inline reserved-column / `block_properties` DELETE
+    // branches. `apply_delete_property_via_loro` removes the key
     // from the engine (sync guard, dropped
     // before any `.await`), then `project_delete_property_to_sql` runs the
-    // IDENTICAL per-key SQL (reserved → column NULL; `space` → the
-    // `space_id` page-group clear; non-reserved → `DELETE FROM block_properties`).
+    // IDENTICAL per-key SQL (reserved → column NULL; non-reserved →
+    // `DELETE FROM block_properties`).
     // We do NOT call `apply_op_tx` / `advance_apply_cursor`: the snapshot pass,
     // not the command, moves the apply cursor past LOCAL ops (see
     // `apply_op_projected`).

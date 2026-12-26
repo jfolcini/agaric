@@ -570,3 +570,40 @@ async fn a_block_another_device_kept_has_what_this_one_typed_in_it() {
 async fn a_block_two_devices_kept_has_what_both_typed_in_it() {
     typed_on_two_devices_and_purged_on_a_third(true).await;
 }
+
+/// A typed in a block and put it in the Trash, B typed in it, and C deletes it
+/// for good. The page B keeps it on has a Trash time of its own, and the block
+/// has that one too, so taking the page out of the Trash brings the block along.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_trashed_before_its_purge_arrived_is_kept_at_the_time_of_its_page() {
+    let (a, b, c) = (
+        Device::new("device-A").await,
+        Device::new("device-B").await,
+        Device::new("device-C").await,
+    );
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "milk").await;
+    met(&a, &b).await;
+    met(&a, &c).await;
+
+    a.edit(&block, "oat milk").await;
+    a.delete(&block).await;
+    b.edit(&block, "milk, two").await;
+    c.purge(&block).await;
+    b.pull(&c).await;
+    for (to, from) in [(&a, &b), (&b, &a), (&c, &a)] {
+        to.pull(from).await;
+    }
+
+    for device in [&a, &b, &c] {
+        let kept: (String, bool) = sqlx::query_as(
+            "SELECT b.content, b.deleted_at = p.deleted_at \
+             FROM blocks b JOIN blocks p ON p.id = b.parent_id WHERE b.id = ?",
+        )
+        .bind(block.as_str())
+        .fetch_one(&device.pool)
+        .await
+        .unwrap();
+        assert_eq!(kept, ("oat milk, two".to_owned(), true), "{}", device.id);
+    }
+}

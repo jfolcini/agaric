@@ -664,9 +664,8 @@ impl ChainModel {
                     ),
                     _ => (Some(value.clone()), None, None),
                 };
-                // `space` is deliberately NOT recorded in `props`: a
-                // `DeleteProperty(space)` clears `blocks.space_id` for the
-                // whole page group in SQL alone.
+                // `space` is deliberately NOT recorded in `props`: the
+                // command refuses to delete it.
                 if key != SPACE_PROPERTY_KEY {
                     self.props.insert((target.clone(), key.clone()), ());
                 }

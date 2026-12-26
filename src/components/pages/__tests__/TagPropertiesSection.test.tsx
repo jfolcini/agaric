@@ -85,6 +85,11 @@ describe('TagPropertiesSection', () => {
 
     await user.click(await screen.findByRole('button', { name: removeLabel('context') }))
     await waitFor(() => expect(tagKeys()).toEqual(['project']))
+    // One toast per tag: an older one's Undo would take back the later keys too.
+    expect(vi.mocked(toast.success)).toHaveBeenLastCalledWith(
+      t('tagProperties.keyRemoved', { key: 'context' }),
+      expect.objectContaining({ id: `tag_properties:${WORK}` }),
+    )
   })
 
   it('says so when the keys cannot be read, and when a change is not saved', async () => {
@@ -113,8 +118,10 @@ describe('TagPropertiesSection', () => {
     const user = userEvent.setup()
     render(<TagPropertiesSection tagId={WORK} />)
     ;(await screen.findByRole('button', { name: removeLabel('context') })).focus()
+    expect(screen.getByRole('list', { name: t('tagProperties.title') })).toBeInTheDocument()
     await user.keyboard('{Delete}')
     await waitFor(() => expect(tagKeys()).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('list')).not.toBeInTheDocument())
   })
 
   async function createProperty(user: ReturnType<typeof userEvent.setup>, key: string) {
@@ -269,7 +276,10 @@ describe('TagPropertiesSection', () => {
     it('writes a default beside its key, takes it back by Undo and away by its ×', async () => {
       const user = userEvent.setup()
       render(<TagPropertiesSection tagId={WORK} />)
-      const field = within(await editor('context')).getByRole('textbox')
+      const context = within(await editor('context'))
+      expect(context.getByText(t('tagProperties.default'))).toBeInTheDocument()
+      expect(context.queryByRole('button')).not.toBeInTheDocument()
+      const field = context.getByRole('textbox')
       await user.type(field, '@home')
       await user.tab()
       await waitFor(() => expect(defaults()).toEqual({ context: '@home' }))
@@ -371,12 +381,22 @@ describe('TagPropertiesSection', () => {
         key: 'tag_defaults',
         value: { value_text: '{"gone":"x"}' },
       })
+      // A property of the tag's own, read before its defaults.
+      await dispatch('set_property', {
+        blockId: WORK,
+        key: 'about',
+        value: { value_text: 'not JSON' },
+      })
       const user = userEvent.setup()
       render(<TagPropertiesSection tagId={WORK} />)
       await waitFor(() => expect(screen.getAllByText(t('tagProperties.noDefault'))).toHaveLength(2))
       await user.type(within(await editor('note')).getByRole('textbox'), 'n')
       await user.tab()
       await waitFor(() => expect(defaults()).toEqual({ note: 'n' }))
+      // "Set on tagged blocks" starts on the one key it can set.
+      expect(
+        screen.getByLabelText(t('pageProperty.valueLabel', { key: 'note' })),
+      ).toBeInTheDocument()
     })
 
     it('says so when a default is not saved', async () => {

@@ -1146,11 +1146,11 @@ async fn space_id_follows_the_page_through_its_space_ops_5371() {
         .unwrap();
     drop(conn);
     assert_eq!(
-        cached_space(&pool, SP_PAGE).await,
-        None,
-        "a DeleteProperty(space)"
+        cached_space(&pool, SP_PAGE).await.as_deref(),
+        Some(SP_SPACE_B),
+        "a DeleteProperty(space) leaves the page where it is"
     );
-    assert_space_parity(&pool, "after the clear").await;
+    assert_space_parity(&pool, "after the delete").await;
 }
 
 /// The two other writers: a page row born where the page already has

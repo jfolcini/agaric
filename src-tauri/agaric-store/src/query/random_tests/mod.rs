@@ -31,7 +31,7 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use sqlx::SqlitePool;
 
 use super::*;
-use crate::filters::primitive::FilterPrimitive;
+use crate::filters::primitive::{FilterPrimitive, Projection as _};
 use model::Vault;
 
 /// How many vaults each property is tried on, and filters on each: a vault
@@ -149,7 +149,7 @@ fn every_allowed_primitive_is_generated() {
         let filter = generate::filter().new_tree(&mut runner).unwrap().current();
         note_primitives(&filter, &mut drawn);
     }
-    let mut allowed: BTreeSet<&str> = QUERY_ALLOWED_KEYS.iter().copied().collect();
+    let mut allowed: BTreeSet<&str> = QueryProjection::allowed_keys().iter().copied().collect();
     allowed.insert("tag-or-ref");
     assert_eq!(
         drawn, allowed,

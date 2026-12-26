@@ -2530,10 +2530,18 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
 
 /// A date, a range and a version held as text are not numbers.
 #[tokio::test]
-async fn a_text_that_only_starts_with_a_number_is_not_summed() {
+async fn a_text_that_only_looks_like_a_number_is_not_summed() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
-    for (block, value) in [(B1, "-2.5"), (B2, "2026-01-05"), (B3, "1.2.3"), (B4, "1-2")] {
+    let dash = "01DASH0000000000000000000";
+    insert_block(&pool, dash, Some(SPACE), "content", None, None, None).await;
+    for (block, value) in [
+        (B1, "-2.5"),
+        (B2, "2026-01-05"),
+        (B3, "1.2.3"),
+        (B4, "1-2"),
+        (dash, "-"),
+    ] {
         set_property(&pool, block, "misc", value).await;
     }
     let mut request = req(default_filter());
@@ -3020,6 +3028,7 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     const BODY: &str = "01SOURCEBODY0000000000000B";
     const TRASHED: &str = "01SOURCETRASH000000000000D";
     const ELSEWHERE: &str = "01ELSEWHERE00000000000000E";
+    const QUERY: &str = "01SOURCEQUERY000000000000C";
     insert_on_page(&pool, LINK_SOURCE, "page", LINK_SOURCE, false).await;
     insert_on_page(&pool, BODY, "content", LINK_SOURCE, false).await;
     insert_on_page(&pool, TRASHED, "content", LINK_SOURCE, true).await;
@@ -3030,6 +3039,15 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     // A trashed block on the page and another page hold the rest.
     insert_link(&pool, TRASHED, "01B3000000000000000000000").await;
     insert_link(&pool, ELSEWHERE, "01B4000000000000000000000").await;
+    // A query block on the page names a page to look for, which is no link.
+    insert_on_page(&pool, QUERY, "content", LINK_SOURCE, false).await;
+    insert_link(&pool, QUERY, ELSEWHERE).await;
+    sqlx::query("UPDATE blocks SET content = '{{query links-to:[[' || ? || ']]}}' WHERE id = ?")
+        .bind(ELSEWHERE)
+        .bind(QUERY)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let resp = compile_and_run(
         &pool,
@@ -3544,6 +3562,34 @@ async fn malformed_last_edited_range_is_rejected_before_compile_4638() {
             assert!(message.contains("range start"), "got: {message}");
         }
         other => panic!("expected Err(Validation), got {other:?}"),
+    }
+}
+
+/// The compiler compares a due or scheduled date as text and drops a creation
+/// bound it cannot read, so a malformed one would change the answer in silence.
+#[tokio::test]
+async fn a_malformed_date_in_a_filter_is_refused() {
+    use crate::filters::primitive::DatePredicate;
+    let (pool, _dir) = test_pool().await;
+    let typo = || "2026-13-01".to_owned();
+    let on = || DatePredicate::On { date: typo() };
+    for primitive in [
+        FilterPrimitive::DueDate { predicate: on() },
+        FilterPrimitive::Scheduled { predicate: on() },
+        FilterPrimitive::Created {
+            after: Some(typo()),
+            before: None,
+        },
+        FilterPrimitive::Created {
+            after: None,
+            before: Some(typo()),
+        },
+    ] {
+        let refused = compile_and_run(&pool, req(leaf(primitive.clone()))).await;
+        assert!(
+            matches!(refused, Err(AppError::Validation { .. })),
+            "{primitive:?}: {refused:?}"
+        );
     }
 }
 

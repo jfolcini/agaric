@@ -25,6 +25,7 @@ use agaric_sync::sync_events::{RecordingEventSink, SyncEvent, SyncEventSink};
 use agaric_sync::sync_protocol::loro_sync::{
     ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
 };
+use agaric_sync::sync_protocol::{collect_ops_for_peer, get_local_heads, insert_replicated_op};
 
 use super::SpacePlacementSink;
 use crate::commands::{
@@ -179,17 +180,9 @@ impl Device {
 
     /// Store `from`'s op log as audit rows, as a session does beside the doc.
     async fn receive_op_log(&self, from: &Device) {
-        let ops = agaric_store::op_log::get_ops_since(
-            &agaric_store::db::ReadPool(from.pool.clone()),
-            from.id,
-            0,
-        )
-        .await
-        .unwrap();
-        for op in &ops {
-            agaric_engine::dag::ingest_replicated_record(&self.pool, op, "user")
-                .await
-                .unwrap();
+        let heads = get_local_heads(&self.pool).await.unwrap();
+        for op in collect_ops_for_peer(&from.pool, &heads).await.unwrap() {
+            insert_replicated_op(&self.pool, &op).await.unwrap();
         }
     }
 

@@ -25,7 +25,7 @@ import {
   indentTooDeep,
   planSplit,
 } from '@/lib/block-tree-ops'
-import { editBlock, editFrom } from '@/lib/edit-block'
+import { editBlock } from '@/lib/edit-block'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { announceLineWritten } from '@/lib/gesture-coachmark'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
@@ -447,9 +447,7 @@ export function createReducers({
       try {
         if (held) await held
         // Retry pool_busy before rolling back text the user can see.
-        const resp = await retryOnPoolBusy(() =>
-          editBlock(blockId, content, editFrom(base)).then(unwrap),
-        )
+        const resp = await retryOnPoolBusy(() => editBlock(blockId, content, { base }).then(unwrap))
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
         markSaved(blockId)
         adoptWrittenText(save, blockId, content, resp.content)
@@ -501,7 +499,7 @@ export function createReducers({
       let saved = before
       try {
         if (held) await held
-        const resp = await editBlock(blockId, content, editFrom(base)).then(unwrap)
+        const resp = await editBlock(blockId, content, { base }).then(unwrap)
         saved = { text: content, shown: resp.content, lastSaved: resp.content }
         markSaved(blockId)
         adoptWrittenText(save, blockId, content, resp.content)

@@ -1051,23 +1051,6 @@ export const propertiesHandlers = {
         op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
       })
     }
-    // `space` clears the `blocks.space_id` column; its undo restores the space.
-    if (key === 'space') {
-      const fromSpace = (b['space_id'] as string | null | undefined) ?? null
-      if (fromSpace === null)
-        return propertiesChanged([blockId], [], { block_id: blockId, key, op_refs: [] })
-      setPageGroupSpace(blocks, blockId, null)
-      const op = pushOp('delete_property', {
-        block_id: blockId,
-        key,
-        from_value: typedValueOf({ value_ref: fromSpace }),
-      })
-      return propertiesChanged([blockId], [key], {
-        block_id: blockId,
-        key,
-        op_refs: [{ device_id: op.device_id, seq: op.seq }],
-      })
-    }
     // Echoes `(block_id, key)` plus `op_refs`
     // (`WithOps<DeletePropertyResponse>`). Like `delete_property_core`,
     // a key the block does not hold appends nothing.

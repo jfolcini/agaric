@@ -10370,51 +10370,6 @@ async fn undo_restores_every_value_slot_of_a_deleted_property_5918() {
     mat.shutdown();
 }
 
-/// The same for `space`, which `held_property_value` reads from
-/// `blocks.space_id`: a page a peer placed in a space is in it again once the
-/// delete is undone.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_restores_the_space_a_peer_placed_a_page_in_5918() {
-    let a = peer_set_properties_synced_to_a().await;
-    let space_of = |pool: SqlitePool, page: String| async move {
-        sqlx::query_scalar::<_, Option<String>>("SELECT space_id FROM blocks WHERE id = ?")
-            .bind(page)
-            .fetch_one(&pool)
-            .await
-            .unwrap()
-    };
-    let page = a.page.as_str().to_owned();
-    let before = space_of(a.pool.clone(), page.clone()).await;
-    assert!(
-        before.is_some(),
-        "sanity: the peer placed the page in a space"
-    );
-
-    delete_property_inner(&a.pool, DEV, &a.mat, page.clone().into(), "space".into())
-        .await
-        .unwrap();
-    settle(&a.mat).await;
-    assert_eq!(
-        space_of(a.pool.clone(), page.clone()).await,
-        None,
-        "sanity: the delete cleared the page's space"
-    );
-    let deletes = op_refs_of_type(&a.pool, "delete_property", &page).await;
-    assert_eq!(deletes.len(), 1, "sanity: one delete op");
-
-    revert_ops_inner(&a.pool, DEV, &a.mat, deletes)
-        .await
-        .expect("#5918: undoing the delete of a peer's space must not fail");
-    settle(&a.mat).await;
-
-    assert_eq!(
-        space_of(a.pool.clone(), page).await,
-        before,
-        "the page is back in the space the peer placed it in"
-    );
-    a.mat.shutdown();
-}
-
 /// A done task made bulleted is two writes, the list style's set and
 /// the task's clear, and the frontend undoes the refs they return as one entry,
 /// newest first. That gives back the task and the stamps cleared with it (their
@@ -12125,6 +12080,79 @@ async fn a_restore_puts_a_block_back_in_the_trash_after_the_clock_was_set_back()
                 .is_some(),
             "{scope}"
         );
+        mat.shutdown();
+    }
+}
+
+/// Two blocks deleted in one millisecond, one on each side of the target, each
+/// go back to what they were at it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_tells_two_deletes_of_one_millisecond_apart() {
+    for scope in ["page", "all"] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = space_page(&pool, &mat).await;
+        let trashed = append_child(&pool, &mat, &page, "in the Trash").await;
+        let live = append_child(&pool, &mat, &page, "live").await;
+        let at = delete_block_inner(&pool, DEV, &mat, trashed.clone())
+            .await
+            .unwrap()
+            .deleted_at;
+        let other = append_child(&pool, &mat, &page, "other").await;
+        let target = newest_op_ref(&pool, "create_block", other.as_str()).await;
+        delete_block_inner(&pool, DEV, &mat, live.clone())
+            .await
+            .unwrap();
+        settle(&mat).await;
+        let mut tx = pool.begin().await.unwrap();
+        op_log::enable_op_log_mutation_bypass(&mut tx)
+            .await
+            .unwrap();
+        for sql in [
+            "UPDATE op_log SET created_at = ?1 WHERE op_type = 'delete_block' AND block_id = ?2",
+            "UPDATE blocks SET deleted_at = ?1 WHERE id = ?2",
+        ] {
+            sqlx::query(sql)
+                .bind(at)
+                .bind(live.as_str())
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+        }
+        op_log::disable_op_log_mutation_bypass(&mut tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        for block in [&trashed, &live] {
+            restore_block_inner(&pool, DEV, &mat, block.clone(), at)
+                .await
+                .unwrap();
+        }
+        settle(&mat).await;
+
+        let result = restore_page_to_op_inner(
+            &pool,
+            DEV,
+            &mat,
+            if scope == "all" {
+                "__all__".into()
+            } else {
+                page.to_string()
+            },
+            target.device_id,
+            target.seq,
+        )
+        .await
+        .unwrap();
+        settle(&mat).await;
+        let mut in_trash = Vec::new();
+        for block in [&trashed, &live] {
+            let row = get_block_inner(&pool, block.clone()).await.unwrap();
+            in_trash.push(row.deleted_at.is_some());
+        }
+        assert_eq!(in_trash, [true, false], "{scope}");
+        // The restore of the one, and the delete of the other.
+        assert_eq!(result.ops_reverted, 2, "{scope}");
         mat.shutdown();
     }
 }

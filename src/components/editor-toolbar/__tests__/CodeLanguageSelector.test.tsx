@@ -32,6 +32,7 @@ import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
+import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { createPageBlockStore } from '@/stores/page-blocks'
@@ -342,8 +343,10 @@ describe('CodeLanguageSelector', () => {
       ).toHaveLength(1)
     })
 
-    it('toasts when saving the code block fails', async () => {
-      const unregister = registerActiveDraftFlush(blockId, () => Promise.reject(new Error('boom')))
+    it('toasts and logs when saving the code block fails', async () => {
+      const boom = new Error('boom')
+      const unregister = registerActiveDraftFlush(blockId, () => Promise.reject(boom))
+      const logged = vi.spyOn(logger, 'error')
       const user = userEvent.setup()
       render(
         <CodeLanguageSelector
@@ -359,6 +362,13 @@ describe('CodeLanguageSelector', () => {
 
       await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('slash.turnIntoFailed')))
       unregister()
+      expect(logged).toHaveBeenCalledExactlyOnceWith(
+        'CodeLanguageSelector',
+        'saving the code block failed',
+        { blockId },
+        boom,
+      )
+      logged.mockRestore()
       expect(mockToggleCodeBlock).toHaveBeenCalledWith({ language: 'rust' })
     })
   })

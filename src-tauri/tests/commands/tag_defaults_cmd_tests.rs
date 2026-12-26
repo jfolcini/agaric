@@ -374,10 +374,22 @@ async fn a_bulk_tag_gives_the_default_where_the_key_is_missing_7857() {
 }
 
 /// A tag in the Trash gives nothing, neither through a tag nested under it
-/// nor through its own `#[ULID]` still in a text.
+/// nor through its own `#[ULID]` still in a text; nor does the tag it was
+/// nested under, or one a page is named as if nested under.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tag_in_the_trash_gives_no_default_7857() {
     let f = fixture().await;
+    let trashed = f.tag("book/essay").await;
+    delete_block_inner(&f.pool, DEV, &f.mat, trashed.clone())
+        .await
+        .unwrap();
+    settle(&f.mat).await;
+    let page = f.page("book/list").await;
+    for id in [trashed, page] {
+        let block = f.block("names one").await;
+        f.edit(&block, &format!("names one #[{id}]")).await;
+        assert_eq!(f.stage(&block).await, None);
+    }
     delete_block_inner(&f.pool, DEV, &f.mat, f.book.clone())
         .await
         .unwrap();
@@ -509,6 +521,14 @@ async fn a_default_is_written_as_its_key_takes_it_7857() {
     let row = get_property_inner(&f.pool, &block, "genres").await.unwrap();
     assert!(row.is_none(), "a key of several values takes no default");
     assert_eq!(f.value(&block, "unlisted").await, None);
+
+    let created = f.block(&f.inline("Emma")).await;
+    let on_agenda: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agenda_cache WHERE block_id = ?")
+        .bind(created.as_str())
+        .fetch_one(&f.pool)
+        .await
+        .unwrap();
+    assert_eq!(on_agenda, 1, "its `started` is on the agenda");
 }
 
 /// A nested tag gives its own default before its parent's; a block that has a
@@ -571,6 +591,9 @@ async fn no_default_by_inheritance_template_or_import_7857() {
     f.set(&view, "saved_view", text("{}")).await.unwrap();
     f.attach(&view, &f.book).await;
     assert_eq!(f.stage(&view).await, None, "a saved view");
+    let tag = f.tag("paper").await;
+    f.attach(&tag, &f.book).await;
+    assert_eq!(f.stage(&tag).await, None, "a tag");
 
     for (title, content) in [("New", "- one #book"), ("New", "- one #book\n- two #book")] {
         import_markdown_inner(

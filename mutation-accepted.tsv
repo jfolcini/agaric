@@ -586,9 +586,6 @@ rust	agaric-engine/src/loro/projection.rs	replace == with != in retype_moves_str
 # snapshot.rs: the threshold only decides how often delta rows are folded into a snapshot, which trades save time for boot time
 rust	agaric-engine/src/loro/snapshot.rs	replace * with /	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
 rust	agaric-engine/src/loro/snapshot.rs	replace * with +	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
-# loro_apply: the root group is ranked again to the ranks it has
-rust	agaric-engine/src/apply/loro_apply.rs	replace && with || in prune_subtree_from_space_doc	if !detached.is_empty() && !matches!(&old_parent, Some(None)) {
-# loro_apply: only a replay reaches this arm; the purge commands purge the docs with `dispatch_purge_engine_fanout`
 # loro_sync: the closure runs inline either way; `block_in_place` only lets a sibling worker run meanwhile
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete match arm Ok(RuntimeFlavor::MultiThread) in cpu_block_in_place	Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(f),
 # loro_sync: the count of rounds only decides whether a warning is logged

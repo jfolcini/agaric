@@ -386,8 +386,9 @@ async fn dispatch_op_set_property_space_sql_only_802() {
         "the space key is column-backed only — no block_properties row"
     );
 
-    // Parity: the engine-less DeleteProperty(space) clears the column for
-    // the page group (the old inline body silently no-op'd here).
+    // A replayed undo of the page's first space leaves the group in it, as the
+    // undo itself did: the undo of the create, next in the log, finds the
+    // page's doc by it.
     let del = make_op_record(
         &pool,
         OpPayload::DeleteProperty(DeletePropertyPayload {
@@ -401,16 +402,16 @@ async fn dispatch_op_set_property_space_sql_only_802() {
         .await
         .expect("engine-less DeleteProperty(space) must succeed");
     mat.flush_foreground().await.unwrap();
-    let cleared: Vec<Option<String>> = sqlx::query_scalar(
+    let kept: Vec<Option<String>> = sqlx::query_scalar(
         "SELECT space_id FROM blocks WHERE id IN ('PAGE-802', 'CHILD-802') ORDER BY id",
     )
     .fetch_all(&pool)
     .await
     .unwrap();
     assert_eq!(
-        cleared,
-        vec![None, None],
-        "DeleteProperty(space) must clear blocks.space_id for the page group"
+        kept,
+        vec![Some("SPACE-802".to_string()); 2],
+        "DeleteProperty(space) must leave the page group in its space"
     );
 
     mat.shutdown();

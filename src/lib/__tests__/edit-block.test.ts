@@ -9,6 +9,7 @@ it.each<[EditFrom, string | null]>([
   [{ base: 'old' }, 'old'],
   // An empty block is a base: text typed there since is kept.
   [{ base: '' }, ''],
+  [{ base: null }, null],
   [{ replaceAll: true }, null],
 ])('sends %o as baseText %o', async (from, baseText) => {
   vi.mocked(invoke).mockImplementation(

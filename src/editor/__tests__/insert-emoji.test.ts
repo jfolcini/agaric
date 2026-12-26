@@ -8,6 +8,7 @@ import Text from '@tiptap/extension-text'
 import { describe, expect, it, vi } from 'vitest'
 
 import { insertEmoji } from '@/editor/insert-emoji'
+import { logger } from '@/lib/logger'
 
 /** An editor holding `content`. */
 function editing(content: string): Editor {
@@ -42,7 +43,12 @@ describe('insertEmoji', () => {
   })
 
   it('returns false (no-op) when there is no editor', () => {
+    const warned = vi.spyOn(logger, 'warn')
     expect(insertEmoji(null, '\u{1F600}')).toBe(false)
+    expect(warned).toHaveBeenCalledExactlyOnceWith('insert-emoji', 'no editor for emoji insert', {
+      char: '\u{1F600}',
+    })
+    warned.mockRestore()
   })
 
   it('returns false for an empty char without touching the editor', () => {
