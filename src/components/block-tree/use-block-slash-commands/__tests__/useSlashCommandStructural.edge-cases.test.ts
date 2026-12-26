@@ -27,8 +27,10 @@ import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { refuseInvoke } from '@/__tests__/helpers/invoke'
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandStructural } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
 import type { DocNode } from '@/editor/types'
@@ -212,6 +214,18 @@ describe('T3 — /code and /quote from a non-default block state', () => {
 
     expect(committed).toEqual([{ type: 'codeBlock', style: 'bullet' }])
     expect(styleOf()).toBe('none')
+  })
+
+  it('/code says so when the list style is not cleared', async () => {
+    await setListStyle(BLOCK_ID, 'bullet')
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const ctx = buildCtxWithEditor('item')
+    refuseInvoke(vi.mocked(invoke), ['delete_property'])
+
+    await result.current.exact['code']?.(ctx, { id: 'code', label: 'code' })
+
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('blockTree.clearListStyleFailed')
+    expect(styleOf()).toBe('bullet')
   })
 
   it.each(['code', 'quote'] as const)('an undo waits for /%s to clear the style', async (id) => {
