@@ -5,7 +5,8 @@
  *
  * A tag with fields (its own and those of the tags it nests under) shows its
  * pages, and the blocks with a value in a field, as a table (`TaggedTable`),
- * and the other blocks below it; a tag without shows two lists.
+ * and the other blocks below it; a tag without shows two lists. The table's
+ * *Include nested tags* adds what carries a tag nested under it to both.
  *
  * Only direct tags count: the tag attached to the row itself or written in it
  * as `#tag` (`TagOrRef`, the union the Tags list counts). A block under a
@@ -35,6 +36,7 @@ import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
 import { TaggedBlockChildren } from '@/components/pages/TaggedBlockChildren'
 import { TaggedTable } from '@/components/pages/TaggedTable'
 import { TAG_FIELDS_KEY, useParentTagKeys, useTagKeys } from '@/components/pages/use-tag-fields'
+import { useTagTable } from '@/components/pages/use-tag-table'
 import {
   TAGGED_ITEMS_KEY,
   type TaggedPart,
@@ -51,6 +53,7 @@ import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useKeyboardNavigableList } from '@/hooks/useKeyboardNavigableList'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { SPACE_TAGS_KEY } from '@/hooks/useSpaceTags'
 import type { BacklinkGroup, BlockRow, QueryResultRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -78,12 +81,15 @@ export function TaggedItemsSection({
   onNavigateToPage,
 }: TaggedItemsSectionProps): React.ReactElement {
   const { t } = useTranslation()
-  // A sync or MCP write can tag or untag anything while this page is open.
+  // A sync or MCP write can tag or untag anything while this page is open, and
+  // any write can make the first tag nested under this one.
   useEffect(
     () =>
       subscribeToNameChanges((change) => {
         if (change.kind === 'invalidated') {
-          void queryClient.invalidateQueries({ queryKey: TAGGED_ITEMS_KEY })
+          for (const queryKey of [TAGGED_ITEMS_KEY, SPACE_TAGS_KEY]) {
+            void queryClient.invalidateQueries({ queryKey })
+          }
         }
       }),
     [],
@@ -174,7 +180,8 @@ function AlsoTagged({
   keys,
   onNavigateToPage,
 }: Omit<PanelProps, 'query'> & { keys: readonly string[] }): React.ReactElement {
-  const query = useTaggedRows(tagId, { kind: 'rest', keys })
+  const [{ nested }] = useTagTable(tagId)
+  const query = useTaggedRows(tagId, { kind: 'rest', keys, nested })
   return (
     <TaggedBlocks tagId={tagId} kind="rest" query={query} onNavigateToPage={onNavigateToPage} />
   )

@@ -120,12 +120,15 @@ name: Scheduled deep checks
 #                    run, or the rebuilt map holds a spec the committed one
 #                    does not; the summary lists those specs. Commit the
 #                    artifact, or run `just e2e-coverage-map`. Weekly only.
-#   desktop-boot   — #7646: builds the Windows and the Intel Mac bundles as
-#                    `release.yml` does, starts each app and waits until its
-#                    web view has loaded; on Windows it also runs the tests
-#                    only Windows compiles, on the Mac it quits the app as the
-#                    Dock and a logout do. Nothing else builds or starts
-#                    either system before a release tag. Weekly only.
+#   desktop-boot   — #7646: builds the Windows and the Intel Mac bundles with
+#                    the job `release.yml` builds them with
+#                    (`_desktop-build.yml`), starts each app and waits until
+#                    its web view has loaded; on Windows it also runs the
+#                    tests only Windows compiles, on the Mac it quits the app
+#                    as the Dock and a logout do. `desktop-handover` then
+#                    receives the files as the release's attesting job does.
+#                    Nothing else builds or starts either system before a
+#                    release tag. Weekly only.
 #   report-scheduled-failures — #3359: the NOTIFICATION path for this whole
 #                    workflow. Every lane above is non-blocking, so before
 #                    this job a red lane was visible only to whoever opened
@@ -3347,12 +3350,11 @@ jobs:
     uses: ./.github/workflows/android-launch-smoke.yml
 
   # desktop-boot (#7646, the spike #4080 asked for) — Windows and the Intel Mac,
-  # which no other run builds before a release tag. The steps are
-  # `release.yml`'s `build-and-release` ones without its secrets and uploads. The
-  # Intel leg rather than the arm64 one: codesign refuses only the Intel app when
-  # its binaries are signed in the wrong order, which broke 1.0.11.
-  #
-  # The Mac leg also quits the app as macOS does (#7829).
+  # which no other run builds before a release tag. The job is the one
+  # `release.yml` builds its bundles with (`_desktop-build.yml`), plus starting
+  # each app and, on the Mac, quitting it as macOS does (#7829). The Intel leg
+  # rather than the arm64 one: codesign refuses only the Intel app when its
+  # binaries are signed in the wrong order, which broke 1.0.11.
   #
   # Not covered: installing the bundles (the Windows leg starts the built
   # executable, the Mac leg the bundled app), and an Intel processor (the runner
@@ -3360,171 +3362,45 @@ jobs:
   desktop-boot:
     needs: select-lanes
     if: needs.select-lanes.outputs.desktop_boot == 'true'
+    uses: ./.github/workflows/_desktop-build.yml
+    with:
+      targets: '["x86_64-pc-windows-msvc", "x86_64-apple-darwin"]'
+      deep-checks: true
+
+  # The receiving end of `release.yml`'s `attest-desktop`, which only a tag
+  # runs: the files arrive, and their sha256s are the ones the build reported.
+  desktop-handover:
+    needs: [select-lanes, desktop-boot]
+    if: needs.select-lanes.outputs.desktop_boot == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: windows-2025-vs2026
-            target: x86_64-pc-windows-msvc
-            app: agaric.exe
-          - platform: macos-15
-            target: x86_64-apple-darwin
-            app: bundle/macos/Agaric.app/Contents/MacOS/agaric
-    runs-on: ${{ matrix.platform }}
-    # `release.yml`'s 90 for the build, and the Windows leg's test build.
-    timeout-minutes: 120
-    permissions:
-      contents: read
+        target: [x86_64-pc-windows-msvc, x86_64-apple-darwin]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Read pins.txt
-        id: pins
-        shell: bash
-        run: bash scripts/pins.sh github-output
-
-      - name: Install Rust toolchain
-        uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/setup-node
         with:
-          toolchain: ${{ steps.pins.outputs.rust }}
-          targets: ${{ matrix.target }}
-
-      - name: Install cargo-auditable
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
-        with:
-          tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
-
-      - name: Embed the crate list in the binaries (cargo auditable)
-        shell: bash
-        run: |
-          p="$(command -v cargo-auditable)"
-          if [ "$RUNNER_OS" = Windows ]; then p="$(cygpath -w "$p")"; fi
-          echo "RUSTC_WORKSPACE_WRAPPER=$p" >> "$GITHUB_ENV"
-          echo 'CARGO_AUDITABLE_ORIG_ARGS={"offline":false,"locked":true,"frozen":false,"config":[]}' >> "$GITHUB_ENV"
-
-      - name: Install Node.js
-        uses: ./.github/actions/setup-node
-        with:
-          # A cache per system, read once a week, would cost the other lanes theirs.
+          npm: false
           package-manager-cache: false
 
-      - name: Install npm dependencies
-        run: npm ci
-
-      - name: Build the bundles
-        env:
-          TARGET: ${{ matrix.target }}
-          # For the `beforeBuildCommand`; `release.yml` says why.
-          CARGO_BUILD_TARGET: ${{ matrix.target }}
-        shell: bash
-        # `-v` shows what WiX, NSIS and codesign print when one of them fails.
-        run: npm run tauri -- build --target "$TARGET" -v
-
-      - name: Start the app and wait for the end of its boot
-        env:
-          APP: src-tauri/target/${{ matrix.target }}/release/${{ matrix.app }}
-          AGARIC_DATA_DIR: ${{ runner.temp }}/agaric-data
-          AGARIC_E2E_SANDBOX: '1'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          "$GITHUB_WORKSPACE/$APP" > app.out 2>&1 &
-          pid=$!
-          fail() {
-            echo "::error::$1"
-            echo '--- stdout and stderr ---'
-            cat app.out
-            echo '--- log ---'
-            cat agaric-data/logs/agaric.log* || true
-            exit 1
-          }
-          # The end of the Rust boot, then the front end's own line, which only a
-          # running web view can send; its other outcome is the retry screen
-          # (`src/stores/boot.ts`).
-          for line in 'boot: space bootstrap, sweep and repairs done' 'boot resolved.*ready'; do
-            until grep -hs "$line" agaric-data/logs/agaric.log*; do
-              kill -0 "$pid" 2>/dev/null || fail "the app ended before it logged '$line'"
-              [ "$SECONDS" -lt 120 ] || fail "no '$line' in the log after 120 s"
-              sleep 1
-            done
-          done
-          sleep 20
-          kill -0 "$pid" 2>/dev/null || fail 'the app ended within 20 s of its boot'
-          kill "$pid"
-          # The next start would hand over to an app that is still ending.
-          wait "$pid" || true
-
-      # The Dock's Quit, logging out and shutting down (`macos_terminate.rs`). An
-      # app that never answers them blocks the logout.
-      - name: Quit the app as macOS does
-        if: ${{ runner.os == 'macOS' }}
-        env:
-          APP: src-tauri/target/${{ matrix.target }}/release/${{ matrix.app }}
-          AGARIC_E2E_SANDBOX: '1'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          fail() {
-            echo "::error::$name: $1"
-            cat "$name.out" "$AGARIC_DATA_DIR"/logs/agaric.log* || true
-            exit 1
-          }
-          quit() {
-            osascript -l JavaScript -e 'function run([pid]) {
-              ObjC.import("AppKit")
-              return $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(pid)).terminate
-            }' "$pid" < /dev/null
-          }
-          # What happens to the page before the quit, how often macOS asks, and
-          # the seconds in which the app has to end.
-          while read -r name signal asks min max; do
-            export AGARIC_DATA_DIR="$RUNNER_TEMP/quit-$name"
-            "$GITHUB_WORKSPACE/$APP" > "$name.out" 2>&1 &
-            pid=$!
-            start=$SECONDS
-            until grep -qs 'boot resolved.*ready' "$AGARIC_DATA_DIR"/logs/agaric.log*; do
-              [ $((SECONDS - start)) -lt 60 ] || fail 'no end of the boot after 60 s'
-              sleep 1
-            done
-            sleep 5
-            [ "$signal" = none ] || pkill "-$signal" -f com.apple.WebKit.WebContent || fail 'the page has no process'
-            start=$SECONDS
-            for ((ask = 0; ask < asks; ask++)); do
-              quit
-              sleep 1
-            done
-            while kill -0 "$pid" 2>/dev/null; do
-              [ $((SECONDS - start)) -lt 30 ] || fail 'macOS still waits after 30 s'
-              sleep 0.2
-            done
-            took=$((SECONDS - start))
-            wait "$pid" || fail "the app ended with status $?"
-            pkill -KILL -f com.apple.WebKit.WebContent || true
-            grep -h 'macOS asks the app to end' "$AGARIC_DATA_DIR"/logs/agaric.log* || fail 'macOS did not ask'
-            echo "$name: ended after $took s"
-            { [ "$took" -ge "$min" ] && [ "$took" -le "$max" ]; } || fail "not within $min to $max s"
-          done <<'CASES'
-          saved   none 1 0 7
-          frozen  STOP 1 9 14
-          crashed KILL 1 0 14
-          twice   STOP 2 0 7
-          CASES
-
-      - name: Install cargo-nextest
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - name: Fetch the files the build job handed over
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
+          name: desktop-${{ matrix.target }}
+          path: ${{ runner.temp }}/release-files
 
-      - name: Run the tests only Windows compiles
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
-        working-directory: src-tauri
-        # They are named after the system; nextest fails when the filter finds none.
-        run: cargo nextest run -p agaric -p agaric-sync --lib -E 'test(windows)'
+      - name: Verify that they are the files that were built
+        env:
+          EXPECTED: ${{ fromJSON(needs.desktop-boot.outputs.files)[matrix.target] }}
+        run: |
+          set -euo pipefail
+          node scripts/handover.mjs verify "$RUNNER_TEMP/release-files"
+          printf '%s\n' "$EXPECTED"
 
   report-scheduled-failures:
     needs:
@@ -3551,6 +3427,7 @@ jobs:
       - stale-pins
       - e2e-coverage-map
       - desktop-boot
+      - desktop-handover
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -914,7 +914,8 @@ pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
 /// `attachments`, the key a file writes a block's files under (#6277
 /// decision 9), `bookmark`, a page's place in the sidebar's bookmarks,
 /// `saved_view`, which makes a page a saved view, `icon`, a page's emoji,
-/// [`TAG_PROPERTIES_KEY`], [`TAG_DEFAULTS_KEY`], [`TAG_REFERENCED_BY_KEY`], and `tag_table`, how a tag's page shows its table. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
+/// [`TAG_PROPERTIES_KEY`], [`TAG_TABLE_KEY`], [`TAG_DEFAULTS_KEY`] and
+/// [`TAG_REFERENCED_BY_KEY`]. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
 /// mirrored by `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
 pub const INTERNAL_PROPERTY_KEYS: [&str; 21] = [
     "repeat",
@@ -943,6 +944,10 @@ pub const INTERNAL_PROPERTY_KEYS: [&str; 21] = [
 /// The keys a tag's blocks are offered as empty rows: a list of user
 /// property keys on the tag block.
 pub const TAG_PROPERTIES_KEY: &str = "tag_properties";
+
+/// How a tag's page shows its blocks as a table: JSON on the tag block, which
+/// `src/components/pages/use-tag-table.ts` reads and writes.
+pub const TAG_TABLE_KEY: &str = "tag_table";
 
 /// The values a block that gets the tag is given under the tag's
 /// [`TAG_PROPERTIES_KEY`]: the text of a JSON object on the tag block, each

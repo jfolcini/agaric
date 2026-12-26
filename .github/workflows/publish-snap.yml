@@ -8,13 +8,14 @@ name: Publish snap
 # token causes start no workflow, so `release: published` never fires here. A
 # Release run concludes `success` only after its last job, publish-release, has
 # published the release, so this runs on that. A manual run builds any
-# published tag, and uploads it only when asked.
+# published tag, and releases it to the store only when asked.
 #
-# Until the `snap-store` environment holds SNAPCRAFT_STORE_CREDENTIALS, the
-# automatic run stops at a notice, and a manual run builds without uploading.
+# `build` makes the snap and starts it, with no secret. `publish` holds the Snap
+# Store login and neither builds nor runs the app: it releases the file `build`
+# handed over, once its sha256 matches.
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] -- the job runs only for a push to this repository and ships only what release.yml attested for the newest release; it checks out the default branch, never the triggering run's code
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- the jobs run only for a push to this repository and ship only what release.yml attested for the newest release; `build` checks out the default branch, never the triggering run's code, and `publish` checks out nothing
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
@@ -31,7 +32,7 @@ on:
 permissions: {}
 
 jobs:
-  snap:
+  build:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -41,38 +42,27 @@ jobs:
     # LXD setup, the GNOME SDK snap, the pack and the start take minutes; the
     # rest is headroom.
     timeout-minutes: 45
-    # Holds SNAPCRAFT_STORE_CREDENTIALS. Only `main` may use it, so a run
-    # dispatched on another branch fails before its first step.
-    environment: snap-store
     permissions:
-      contents: read # check out; read the release and download its .deb
+      contents: read # check out; download the release's .deb
       attestations: read # gh attestation verify
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
+      snap: ${{ steps.record.outputs.snap }}
+      sha256: ${{ steps.record.outputs.sha256 }}
     steps:
       - name: Decide what to build and whether to publish
         id: decide
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_PUBLISH: ${{ inputs.publish }}
-          HAS_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = workflow_run ]; then
-            if [ "$HAS_CREDENTIALS" != true ]; then
-              echo "::notice title=Snap Store not set up::Nothing built or released. Missing: secret SNAPCRAFT_STORE_CREDENTIALS. See docs/BUILD.md § Snap Store."
-              echo "build=false" >>"$GITHUB_OUTPUT"
-              exit 0
-            fi
             tag="$RUN_TAG" publish=true
           else
             tag="$INPUT_TAG" publish="$INPUT_PUBLISH"
-            if [ "$publish" = true ] && [ "$HAS_CREDENTIALS" != true ]; then
-              echo "::warning title=Not released::Missing: secret SNAPCRAFT_STORE_CREDENTIALS. Building only; see docs/BUILD.md § Snap Store."
-              publish=false
-            fi
           fi
           # The `.deb`'s name carries the tag, which scripts/release.sh writes
           # without a `v`.
@@ -80,30 +70,16 @@ jobs:
             echo "::error::'$tag' is not a release tag (x.y.z)."
             exit 1
           fi
-          # Never an old version over a newer one. By version, not
-          # `releases/latest`: re-running an old Release run marks its release
-          # latest again.
-          if [ "$EVENT" = workflow_run ]; then
-            newest="$(gh api "repos/$REPO/releases?per_page=100" --jq \
-              '[.[] | select(.draft or .prerelease | not) | .tag_name | ltrimstr("v")] | max_by(split(".") | map(tonumber))')"
-            if [ "$tag" != "$newest" ]; then
-              echo "::error::$tag is not the newest release ($newest), so nothing is released. To release it anyway, run this workflow by hand."
-              exit 1
-            fi
-          fi
           {
-            echo "build=true"
             echo "publish=$publish"
             echo "tag=$tag"
           } >>"$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.decide.outputs.build == 'true'
         with:
           persist-credentials: false
 
       - name: Download the release's .deb and check its build provenance
-        if: steps.decide.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -118,13 +94,23 @@ jobs:
 
       - name: Build the snap
         id: build
-        if: steps.decide.outputs.build == 'true'
         uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1.3.0
         with:
           path: packaging/snap
 
+      - name: Record the snap's name and sha256
+        id: record
+        env:
+          SNAP: ${{ steps.build.outputs.snap }}
+        run: |
+          set -euo pipefail
+          sha256="$(sha256sum "$SNAP" | cut -d' ' -f1)"
+          {
+            echo "snap=${SNAP##*/}"
+            echo "sha256=$sha256"
+          } >>"$GITHUB_OUTPUT"
+
       - name: Upload the snap
-        if: steps.decide.outputs.build == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: snap
@@ -134,7 +120,6 @@ jobs:
       # Strict confinement and the content snaps that bring WebKitGTK and Mesa
       # exist only once it is installed, so no earlier test of the .deb covers them.
       - name: Install the snap and start it (Xvfb)
-        if: steps.decide.outputs.build == 'true'
         timeout-minutes: 10
         env:
           SNAP: ${{ steps.build.outputs.snap }}
@@ -168,11 +153,60 @@ jobs:
           sudo journalctl --no-pager --grep 'apparmor="DENIED".*snap\.agaric' | tail -50 || true
           exit 1
 
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    # Installing snapcraft and the upload are quick; the rest is for a slow store.
+    timeout-minutes: 20
+    # Holds SNAPCRAFT_STORE_CREDENTIALS. Only `main` may use it, so a run
+    # dispatched on another branch fails here before its first step.
+    environment: snap-store
+    # Reading a public repository's releases and downloading an artifact of the
+    # same run need no permission.
+    permissions: {}
+    steps:
+      # Never an old version over a newer one. By version, not `releases/latest`:
+      # re-running an old Release run marks its release latest again. Here, not
+      # in `build`, so that re-running this job alone checks it again.
+      - name: Check that this is the newest release
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          newest="$(gh api "repos/$REPO/releases?per_page=100" --jq \
+            '[.[] | select(.draft or .prerelease | not) | .tag_name | ltrimstr("v")] | max_by(split(".") | map(tonumber))')"
+          if [ "$TAG" != "$newest" ]; then
+            echo "::error::$TAG is not the newest release ($newest), so nothing is released. To release it anyway, run this workflow by hand."
+            exit 1
+          fi
+
+      - name: Download the snap
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: snap
+          path: snap
+
+      - name: Check that it is the one file `build` made
+        env:
+          SNAP: ${{ needs.build.outputs.snap }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          found="$(cd snap && find . -type f -exec sha256sum {} +)"
+          echo "$found"
+          if [ "$found" != "$SHA256  ./$SNAP" ]; then
+            echo "::error::The artifact is not exactly $SNAP with sha256 $SHA256 (its files are listed above), so nothing is released."
+            exit 1
+          fi
+
       - name: Release to the stable channel
-        if: steps.decide.outputs.publish == 'true'
         uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1.2.0
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:
-          snap: ${{ steps.build.outputs.snap }}
+          snap: snap/${{ needs.build.outputs.snap }}
           release: stable

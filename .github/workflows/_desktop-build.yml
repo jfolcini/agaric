@@ -1,0 +1,1128 @@
+name: Desktop bundles
+
+# Builds the desktop bundles of one commit, as a release ships them, and hands
+# each target's files to the caller as the artifact `desktop-<target>`.
+#
+# This is the job that compiles, so the build scripts and procedural macros of
+# every crate run in it. Its token can only read, it has no `id-token` and no
+# `attestations` permission, and it restores no cache. Keep it so: whatever
+# writes to a release or attests a file belongs in a job of the caller that
+# compiles nothing (`release.yml`'s `attest-desktop`).
+#
+# The caller checks what it downloads against the `files` output
+# (`scripts/handover.mjs verify`), which only this workflow's jobs can write.
+#
+# Callers: `release.yml` (`build-desktop`, the four targets) and the weekly
+# `desktop-boot` lane of `scheduled-deep-checks.yml`, which builds Windows and
+# the Intel Mac with `deep-checks` on. Dispatch that lane on a branch
+# (`lanes=desktop-boot`) to run a change to this file before a tag does.
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: >-
+          JSON array of the Rust target triples to build, out of
+          x86_64-unknown-linux-gnu, x86_64-pc-windows-msvc, x86_64-apple-darwin
+          and aarch64-apple-darwin.
+        type: string
+        required: true
+      deep-checks:
+        description: >-
+          Also start the Windows and macOS apps and wait until their web view
+          has loaded, on Windows run the tests only Windows compiles, and on
+          macOS quit the app as the Dock and a logout do.
+        type: boolean
+        default: false
+    outputs:
+      files:
+        description: >-
+          JSON object: target triple to the `<sha256>  <name>` lines of the
+          files in its `desktop-<target>` artifact (`scripts/handover.mjs list`),
+          empty for a target that was not built.
+        value: ${{ toJSON(jobs.build.outputs) }}
+
+permissions:
+  contents: read
+
+env:
+  NPM_CONFIG_LOGLEVEL: warn
+  NPM_CONFIG_FUND: 'false'
+  NPM_CONFIG_AUDIT: 'false'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+    # Linux compiles in a jammy container (scripts/in-jammy.sh), whose glibc is
+    # the floor the bundles promise. macos-15 is Apple Silicon, so the Intel
+    # target is a cross-compile. Exact image labels, never `*-latest`: a moved
+    # alias changes the image under a release.
+    runs-on: ${{ endsWith(matrix.target, '-linux-gnu') && 'ubuntu-24.04' || endsWith(matrix.target, '-windows-msvc') && 'windows-2025-vs2026' || 'macos-15' }}
+    # 90: Linux builds with no cache (#3573), Windows measured 65 minutes (run
+    # 25966040732), and on the 0.24.0 tag (run 43591828865) macOS aarch64 was
+    # cancelled at 60. 120 with the Windows leg's test build on top.
+    timeout-minutes: ${{ inputs.deep-checks && 120 || 90 }}
+    outputs:
+      x86_64-unknown-linux-gnu: ${{ steps.files.outputs.x86_64-unknown-linux-gnu }}
+      x86_64-pc-windows-msvc: ${{ steps.files.outputs.x86_64-pc-windows-msvc }}
+      x86_64-apple-darwin: ${{ steps.files.outputs.x86_64-apple-darwin }}
+      aarch64-apple-darwin: ${{ steps.files.outputs.aarch64-apple-darwin }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read pins.txt
+        id: pins
+        shell: bash
+        run: bash scripts/pins.sh github-output
+
+      - name: Install Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+        with:
+          # #640: rust-toolchain.toml's exact channel.
+          # The cross `targets` below install onto this exact toolchain.
+          toolchain: ${{ steps.pins.outputs.rust }}
+          targets: ${{ matrix.target }}
+
+      - name: Install cargo-auditable
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
+
+      # Every Rust build after this embeds its exact crate list in the binary
+      # (cargo auditable, through cargo's workspace wrapper); the SBOM step
+      # reads it back from the shipped binaries.
+      - name: Embed the crate list in the binaries (cargo auditable)
+        shell: bash
+        run: |
+          p="$(command -v cargo-auditable)"
+          if [ "$RUNNER_OS" = Windows ]; then p="$(cygpath -w "$p")"; fi
+          echo "RUSTC_WORKSPACE_WRAPPER=$p" >> "$GITHUB_ENV"
+          echo 'CARGO_AUDITABLE_ORIG_ARGS={"offline":false,"locked":true,"frozen":false,"config":[]}' >> "$GITHUB_ENV"
+
+      - name: Prepare apt (free dpkg lock, bound downloads)
+        # Linux-only: this composite action shells out to `sudo`/`apt`, which
+        # don't exist on the windows-2025-vs2026 / macos-15 matrix legs.
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/prepare-apt
+
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        # #4163: `apt-get update` is ADVISORY inside this action -- a mirror
+        # that cannot serve the index no longer reds this job as a code
+        # failure; the INSTALL decides. Measured trace + exit codes in
+        # .github/actions/apt-install/action.yml.
+        #
+        # For the smoke boot: Xvfb, `dbus-run-session`, and the desktop
+        # libraries an AppImage takes from the system by convention. What the
+        # build needs is in scripts/in-jammy.sh.
+        uses: ./.github/actions/apt-install
+        with:
+          packages: xvfb dbus-daemon libegl1 libfontconfig1 libfribidi0 libharfbuzz0b
+
+      - name: Setup Node.js
+        # No package-manager cache on a lane whose output ships (#3573). The
+        # explicit opt-out also prevents setup-node v7 from enabling its
+        # default npm cache after an unrelated package.json edit.
+        uses: ./.github/actions/setup-node
+        with:
+          package-manager-cache: false
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # Apart from the bundling: tauri.conf.json's `beforeBuildCommand`, of
+      # which Linux runs only the sidecar's compile in the container.
+      # CARGO_BUILD_TARGET because prepare-external-bins.mjs falls back to the
+      # host triple without it and stages the externalBin placeholder under the
+      # wrong name on a cross-compiled target.
+      - name: Build frontend
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # It compiles agaric-mcp, which ships in the Linux bundles.
+          if [ "$RUNNER_OS" = Linux ]; then
+            bash scripts/in-jammy.sh node scripts/prepare-external-bins.mjs
+          else
+            node scripts/prepare-external-bins.mjs
+          fi
+          npm run build
+
+      - name: Seed the AppImage tools (sha256-checked)
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/tauri-appimage-tools
+
+      - name: Build the bundles
+        env:
+          TARGET: ${{ matrix.target }}
+          # Cargo and the bundler agree on `target/<triple>/release/`, on a
+          # native target too.
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+          # The disk image keeps its window layout: on CI the bundler skips
+          # that step unless this is set.
+          TAURI_BUNDLER_DMG_IGNORE_CI: 'true'
+          # `bundle.createUpdaterArtifacts` stays unset, so the build needs no
+          # updater key: `release.yml`'s `sign` job signs the finished bundles.
+          # macOS bundles get an ad-hoc signature only (`bundle.macOS` in
+          # tauri.conf.json; why: BUILD.md § Signing posture): there is no
+          # Developer ID and no notarization. Keep every APPLE_* variable out
+          # of this env: without them the bundler imports no certificate, signs
+          # with the "-" identity, and skips notarization with a warning.
+        shell: bash
+        # The lockfile-pinned CLI `npm ci` installed. `-v` shows what
+        # linuxdeploy, WiX, NSIS and codesign print when one of them fails;
+        # without it the bundler reports only `failed to run <tool>`. The
+        # `--config` file drops the `beforeBuildCommand` the step above ran.
+        run: |
+          set -euo pipefail
+          tauri=(npm run tauri --)
+          if [ "$RUNNER_OS" = Linux ]; then
+            tauri=(bash scripts/in-jammy.sh node_modules/.bin/tauri)
+          fi
+          "${tauri[@]}" build --target "$TARGET" -v --config .github/tauri.skip-before-build.conf.json
+
+      # Tauri 2's AppImage bundler emits a .DirIcon symlink with an absolute
+      # path into the build machine's file tree (broken on every other machine)
+      # and points the AppDir-root agaric.png at the 16×16 icon (ignored by
+      # Ubuntu 24's file manager/dock). We repair the AppDir symlinks and
+      # repack the AppImage with linuxdeploy-plugin-appimage, over the
+      # bundler's own file, so only the repacked one is handed on.
+      #
+      # FIX_APPIMAGE_STRICT=1 makes the script fail (rather than
+      # warn-and-continue) if the seeded tool is missing, so the release never
+      # ships the un-repacked AppImage.
+      #
+      # The build passes `--target`, so the bundle output lives under
+      # `src-tauri/target/<triple>/release/bundle/...`, not the unprefixed
+      # `src-tauri/target/release/bundle/...` we'd see on a no-target build.
+      # Every step below has to use the triple-prefixed path or it sees an
+      # empty bundle directory and fails.
+      - name: Snapshot pre-fix AppImage size
+        if: runner.os == 'Linux'
+        id: prefix_size
+        env:
+          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
+          if [ ${#appimages[@]} -eq 0 ]; then
+            echo "ERROR: No pre-fix Agaric_*_amd64.AppImage found in $BUNDLE_DIR" >&2
+            exit 1
+          fi
+          size=$(stat -c %s "${appimages[0]}")
+          echo "Pre-fix AppImage: ${appimages[0]} ($size bytes)"
+          echo "size=$size" >> "$GITHUB_OUTPUT"
+          echo "path=${appimages[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Fix AppImage icon symlinks and repack
+        if: runner.os == 'Linux'
+        env:
+          FIX_APPIMAGE_STRICT: '1'
+          # The repack embeds this, and zsyncmake writes the `.zsync` beside
+          # the AppImage, so AppImageUpdate and the AppImage managers that use
+          # it can update an AppImage from the newest release.
+          LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|jfolcini|agaric|latest|Agaric_*_amd64.AppImage.zsync'
+          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
+        run: |
+          # Pass the triple-prefixed AppDir explicitly; the script's default
+          # only works for a no-target host build.
+          bash scripts/in-jammy.sh bash scripts/fix-appimage-icons.sh "$BUNDLE_DIR/Agaric.AppDir"
+
+      # NAME IS DELIBERATELY NARROW (#4080). This step verifies the icon
+      # wiring and the repack size — nothing here starts the program. It was
+      # written for an icon bug and its four assertions all passed on 0.9.7, a
+      # build that could not reach its first window. The boot check is the
+      # separate step below.
+      - name: Verify repacked AppImage (icon + size only)
+        if: runner.os == 'Linux'
+        env:
+          PRE_FIX_SIZE: ${{ steps.prefix_size.outputs.size }}
+          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPDIR="$BUNDLE_DIR/Agaric.AppDir"
+
+          # 1. .DirIcon must be a relative symlink to Agaric.png.
+          if [ ! -L "$APPDIR/.DirIcon" ]; then
+            echo "ERROR: $APPDIR/.DirIcon is not a symlink" >&2
+            exit 1
+          fi
+          link_target="$(readlink "$APPDIR/.DirIcon")"
+          if [ "$link_target" != "Agaric.png" ]; then
+            echo "ERROR: .DirIcon points to '$link_target', expected 'Agaric.png' (relative)" >&2
+            exit 1
+          fi
+          echo "OK: .DirIcon → Agaric.png"
+
+          # 2. agaric.png at AppDir root must exist (follow the symlink).
+          if [ ! -f "$APPDIR/agaric.png" ]; then
+            echo "ERROR: $APPDIR/agaric.png does not resolve to a regular file" >&2
+            exit 1
+          fi
+
+          # 3. agaric.png must be at least 128×128 (128 / 256 / 512 accepted).
+          # `agaric.png` is a relative symlink that fix-appimage-icons.sh
+          # points at usr/share/icons/hicolor/256x256/apps/agaric.png, so
+          # `file` without `-L` reports "symbolic link to ..." instead of
+          # the resolved PNG dimensions. `file -L` (capital L) follows the
+          # symlink and reports the target's PNG image header.
+          info="$(file -L "$APPDIR/agaric.png")"
+          echo "agaric.png: $info"
+          if ! grep -Eq '(128 x 128|256 x 256|512 x 512)' <<<"$info"; then
+            echo "ERROR: agaric.png is not ≥128×128 (got: $info)" >&2
+            exit 1
+          fi
+          echo "OK: agaric.png is WM-friendly size"
+
+          # 4. The repacked AppImage must exist and be at least as large as the
+          # pre-fix one (a repack smaller than the original almost always means
+          # linuxdeploy-plugin-appimage silently produced a stub).
+          shopt -s nullglob
+          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
+          if [ ${#appimages[@]} -eq 0 ]; then
+            echo "ERROR: No repacked Agaric_*_amd64.AppImage found" >&2
+            exit 1
+          fi
+          post_size=$(stat -c %s "${appimages[0]}")
+          echo "Post-fix AppImage: ${appimages[0]} ($post_size bytes, pre-fix was $PRE_FIX_SIZE bytes)"
+          if [ "$post_size" -lt "$PRE_FIX_SIZE" ]; then
+            echo "ERROR: repacked AppImage ($post_size bytes) is smaller than pre-fix ($PRE_FIX_SIZE bytes)" >&2
+            exit 1
+          fi
+          echo "OK: repacked AppImage ≥ pre-fix size"
+
+      - name: Verify the AppImage bundles the capture plugins
+        # #5718: without them the AppImage finds no camera or microphone.
+        if: runner.os == 'Linux'
+        env:
+          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
+        run: bash scripts/check-appimage-media-plugins.sh "$BUNDLE_DIR/Agaric.AppDir"
+
+      # #4080 Tier 2 — start the artifact we are about to sign and publish.
+      #
+      # 0.9.7 was built, bundled, signed, uploaded and given an updater
+      # `latest.json` with all four platform jobs green, on a binary that
+      # aborted before its first window. Every check we had answered "does it
+      # compile and unpack", never "does it run". This one runs it.
+      #
+      # It runs after the repack and before the files are handed on:
+      # `release.yml`'s `sign` and `publish-release` need this job, so a build
+      # that does not start is never uploaded, signed or published.
+      #
+      # Linux only. The `deep-checks` step below starts the Windows and macOS
+      # apps, in the weekly `desktop-boot` lane of `scheduled-deep-checks.yml`.
+      - name: Smoke-boot the repacked AppImage (Xvfb)
+        if: runner.os == 'Linux'
+        env:
+          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
+          # `bootstrap_spaces_and_sweep` (src-tauri/src/lib.rs) logs this as the
+          # last step of opening the vault: past the migrations, the recovery
+          # and the repairs. It takes well under a second on an empty vault.
+          BOOT_LINE: 'boot: space bootstrap, sweep and repairs done'
+          # A ceiling, not a sleep: the step stops polling once the line
+          # appears. Above a dbus call's 25s default timeout, on which 0.9.9's
+          # boot stalled (#4418).
+          BOOT_SECONDS: '90'
+          # How long the app must stay up after that line: the event loop, and
+          # with it the page and the background tasks, starts after it.
+          MIN_ALIVE_SECONDS: '20'
+          # Annotate (not fail) a boot slower than this. The ceiling bounds how
+          # long we WAIT; this bounds how long we stay QUIET about it.
+          SLOW_BOOT_WARN_SECONDS: '10'
+          # Attempts before calling it a real failure. See the rationale on
+          # the retry driver below: the underlying launch is flaky, and a
+          # single attempt gates publication of the whole release on it.
+          MAX_BOOT_ATTEMPTS: '3'
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          appimages=("$BUNDLE_DIR"/Agaric_*_amd64.AppImage)
+          if [ ${#appimages[@]} -eq 0 ]; then
+            echo "ERROR: No repacked Agaric_*_amd64.AppImage found to boot" >&2
+            exit 1
+          fi
+          APPIMAGE_BIN="${appimages[0]}"
+
+          # One attempt. Returns 0 on a proven boot, 1 otherwise.
+          boot_attempt() {
+            echo "===== boot smoke: attempt ${attempt:-1} of $MAX_BOOT_ATTEMPTS ====="
+            # Throwaway vault. `AGARIC_E2E_SANDBOX=1` makes the relocation
+            # MANDATORY (app_paths.rs), so if the override were ever dropped the
+            # app fails loudly here instead of quietly opening a real vault —
+            # the runner being ephemeral is not the thing keeping this safe.
+            SANDBOX="$(mktemp -d)"
+            export AGARIC_DATA_DIR="$SANDBOX/data"
+            export AGARIC_E2E_SANDBOX=1
+            mkdir -p "$AGARIC_DATA_DIR"
+
+            # Extract-and-run, so the boot needs no FUSE on the runner. It
+            # still exercises the real AppRun, the bundled libraries and the
+            # real binary — it does NOT cover the squashfs mount path, which
+            # is the one launch failure this step cannot see.
+            export APPIMAGE_EXTRACT_AND_RUN=1
+
+            # #4418 — POLL for the boot artifact instead of sleeping the whole
+            # budget, and give the boot room to be slow rather than assuming
+            # it is fast.
+            #
+            # The 0.9.9 failure was exit 124 (ALIVE at the deadline) with only
+            # an AT-SPI dbus failure in boot.log — which is equally consistent
+            # with a boot BLOCKED on a dbus call as with one hung forever. A
+            # dbus method call's default timeout is 25s, i.e. LONGER than the
+            # old 20s budget, so a boot stalled on one was being killed a few
+            # seconds before it would have completed. Polling costs nothing
+            # when the boot is fast (it exits within ~1s of the log appearing,
+            # measured at ~60ms locally) and costs only wall-clock when it is
+            # slow, so the budget can be generous without slowing the job down.
+            #
+            # `dbus-run-session` gives the app a real session bus so the a11y
+            # lookup resolves instead of stalling. It is the one concrete
+            # anomaly CI shows, so it is worth providing rather than guessing
+            # at graphics flags; if the runner image ever drops it we fall back
+            # rather than fail, since it is a mitigation and not a requirement.
+            # LAST attempt: PROBE before deciding to drop the launcher, rather
+            # than dropping it unconditionally. `command -v` only proves the
+            # binary exists, not that it can start a bus, and #4418's own
+            # evidence is that a real session bus is what fixed the original
+            # hang — unconditionally dropping it on the final try would spend
+            # that attempt on exactly the configuration that already failed
+            # twice. A cheap, throwaway probe distinguishes "present but
+            # cannot start a bus" from "present and healthy, the first two
+            # attempts failed for some other reason" directly, so the
+            # fallback engages only when the probe itself proves the bus is
+            # unusable. `timeout` bounds it: a probe that wedges must degrade
+            # to the safe fallback, not hang the step and gate the release the
+            # way this whole retry exists to avoid.
+            #
+            # The probe runs under `xvfb-run -a dbus-run-session -- true` —
+            # the SAME wrapper the real launch below uses (`setsid xvfb-run
+            # -a "${launcher[@]}" …`), not a bare `dbus-run-session -- true`.
+            # A bus that starts standalone but not inside `xvfb-run`'s
+            # environment would pass a standalone probe and still fail the
+            # real attempt (#4454) — vouching for the bus outside the
+            # environment it is actually asserting about is weaker evidence
+            # than it reads.
+            #
+            # Budget bumped 10s -> 15s for the extra Xvfb startup this wrapper
+            # now pays. NEITHER term is a CI measurement, and the two have
+            # different provenance, so do not read 15 as derived: this probe
+            # has never executed in a release at all (#4454), so no run exists
+            # to measure. `dbus-run-session -- true` was timed off-CI at under
+            # 0.1s (n=3); the `xvfb-run` term — forking Xvfb and waiting for it
+            # to accept a connection — is an ESTIMATE of a few seconds and is
+            # measured nowhere. 15 is a deliberately loose bound, not a budget.
+            # If it turns out too tight the failure is visible and degrades
+            # safely rather than hanging: the probe fails, the `::warning::`
+            # below fires, and the attempt falls back to booting without the
+            # session bus. Re-derive from the first release that actually runs
+            # this rather than trusting the number.
+            #
+            # A probe that PASSES is still not a full guarantee, on two axes:
+            # (1) TIME — a probe that passes now does not prove the bus (or
+            # the X server) stays healthy for the rest of the attempt;
+            # (2) SCOPE — the
+            # probe's `xvfb-run` starts its OWN throwaway Xvfb instance and
+            # tears it down immediately, so it proves the bus works under
+            # `xvfb-run` in general, not that it will keep working under the
+            # SPECIFIC Xvfb instance the real launch starts moments later.
+            # Both are strictly more evidence than `command -v` alone, at the
+            # cost of at most a few seconds paid once, on the final attempt
+            # only.
+            if [ "${attempt:-1}" -ge "$MAX_BOOT_ATTEMPTS" ] && [ "$MAX_BOOT_ATTEMPTS" -gt 1 ]; then
+              if ! command -v dbus-run-session >/dev/null 2>&1; then
+                # Binary absent: image drift. The apt pin above should make
+                # this unreachable, so reaching it means the pin no longer
+                # covers what it claims.
+                echo "::warning::Final attempt: dbus-run-session is NOT INSTALLED (image drift — the apt pin no longer provides it); booting WITHOUT it, so a missing session bus degrades to the previous behaviour instead of gating the release." >&2
+                launcher=()
+              elif timeout -k 5 15 xvfb-run -a dbus-run-session -- true >/dev/null 2>&1; then
+                echo "Final attempt: dbus-run-session probed healthy under xvfb-run (started and tore down a real bus in the same wrapper the launch uses); keeping it for this attempt too."
+                launcher=(dbus-run-session --)
+              else
+                # Binary present, probe FAILED under xvfb-run. That is the
+                # #4418 case — a bus that cannot start in the environment
+                # that actually matters — but it is NOT the only thing that
+                # lands here: wrapping the probe in `xvfb-run` also means a
+                # broken or absent Xvfb fails it, and the probe cannot tell
+                # the two apart. Dropping `dbus-run-session` is the right
+                # move either way (it is the #4418 mitigation, and a broken
+                # Xvfb fails the launch below regardless), but the annotation
+                # a maintainer actually reads must not assert a cause the
+                # probe did not establish. Distinguishing "present" from
+                # "absent" is the entire reason the probe replaced a bare
+                # `command -v`, so it still says which of those it saw.
+                echo "::warning::Final attempt: dbus-run-session IS INSTALLED but the live probe FAILED under xvfb-run (the same wrapper the launch uses — so either the bus cannot start there, the #4418 shape, or Xvfb itself is unusable, which would fail the launch anyway; the probe cannot separate them); booting WITHOUT dbus-run-session, so a broken session bus degrades to the previous behaviour instead of gating the release." >&2
+                launcher=()
+              fi
+            else
+              # MAX_BOOT_ATTEMPTS<=1 on the final (only) attempt: the
+              # `[ "$MAX_BOOT_ATTEMPTS" -gt 1 ]` guard above deliberately
+              # keeps that case out of the probe branch (#4454). The probe's
+              # value is comparing a live result against two prior plain
+              # failures; with only one attempt configured there is nothing to
+              # compare against, and paying the xvfb-run + dbus-run-session
+              # startup cost on every single-attempt run (which today means
+              # every manual/debug run — CI's own pin is `'3'`, see
+              # MAX_BOOT_ATTEMPTS above) buys nothing. Silence would still
+              # lose the check without a trace, so say so — but ONLY the
+              # notice is special-cased. The fallback itself is the one shared
+              # `command -v` path below, not a second copy of it: the earlier
+              # version duplicated those five lines, and since this branch
+              # never executes under CI's pinned `'3'`, a drift between the
+              # two copies would have gone uncaught by every release.
+              if [ "${attempt:-1}" -ge "$MAX_BOOT_ATTEMPTS" ]; then
+                echo "::notice::MAX_BOOT_ATTEMPTS=$MAX_BOOT_ATTEMPTS: skipping the live dbus-run-session probe (it only pays for itself as a tiebreaker after prior failed attempts, of which there are none to compare against with only one attempt configured); falling back to a plain command -v check." >&2
+              fi
+              if command -v dbus-run-session >/dev/null 2>&1; then
+                launcher=(dbus-run-session --)
+              else
+                echo "::warning::dbus-run-session unavailable on this runner; booting without a session bus. The a11y/dbus stall this mitigates is unguarded for this run." >&2
+                launcher=()
+              fi
+            fi
+
+            set +e
+            # `setsid` so the whole tree — xvfb-run -> dbus-run-session -> AppRun
+            # -> the app — lands in one process group. Killing `$!` alone would
+            # only reap `xvfb-run`, two levels above the process that hung, and
+            # a hung app would survive into the next attempt and outlive the step.
+            # Echo the env from INSIDE the child before exec'ing the AppImage.
+            # `xvfb-run` and `dbus-run-session` set DISPLAY / DBUS_SESSION_BUS_ADDRESS
+            # only for their child, so printing them from the step shell reported
+            # `<unset>` on every failure — reading as "the dbus mitigation never
+            # applied" when it may have worked perfectly. A diagnostic that always
+            # says the same thing tells you nothing.
+            # shellcheck disable=SC2016  # single quotes are REQUIRED: these must
+            # expand inside the child, after xvfb-run/dbus-run-session have set
+            # them. Expanding here would print the step shell's values — the bug.
+            setsid xvfb-run -a "${launcher[@]}" \
+              bash -c 'echo "[child-env] DISPLAY=${DISPLAY:-<unset>} DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-<unset>}"; exec "$0"' \
+              "$APPIMAGE_BIN" > "$SANDBOX/boot.log" 2>&1 &
+            app_pid=$!
+            # `$!` is the pid bash FORKED; it only becomes a group leader once it
+            # has execve'd setsid AND the setsid() syscall has returned. This `ps`
+            # races that. If it wins, `pgid` is OUR OWN group — and the reap below
+            # would then SIGKILL the step's shell and everything sharing its group
+            # (the runner does not setsid the step shell, so that reaches upward).
+            # It runs on EVERY attempt, including a fully successful boot, and the
+            # retry loop cannot recover because the shell running it is what died.
+            # The child normally wins this race; the guard is here because the
+            # consequence is severe, it reads as unexplained infra failure rather
+            # than a test failure, and a stubbed xvfb-run always execs fast enough
+            # to hide it — so no local verification can cover it.
+            own_pgid=$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ')
+            pgid=$(ps -o pgid= -p "$app_pid" 2>/dev/null | tr -d ' ')
+            if [ -z "$own_pgid" ]; then
+              # We could not read our OWN group, so the comparison below can never
+              # fire and the guard would be inert precisely when it cannot verify
+              # safety. Refuse the group kill outright rather than trust it.
+              pgid=""
+            elif [ -z "$pgid" ] || [ "$pgid" = "$own_pgid" ]; then
+              pgid=""   # setsid had not taken effect yet — never kill our own group
+            fi
+
+            code=""
+            booted=0
+            waited=0
+            while [ "$waited" -lt "$BOOT_SECONDS" ]; do
+              # `/dev/null` as a second operand is load-bearing: `nullglob` is on,
+              # so before the log exists the glob expands to ZERO words and a bare
+              # `grep -qs PATTERN` would read the step's STDIN. That is benign only
+              # because hosted runners close it; given an open stdin the first poll
+              # blocks forever and the job burns its timeout — the exact outcome
+              # this step exists to prevent.
+              if grep -qsF "$BOOT_LINE" "$AGARIC_DATA_DIR"/logs/agaric.log* /dev/null 2>/dev/null; then
+                booted=1
+                break
+              fi
+              if ! kill -0 "$app_pid" 2>/dev/null; then
+                wait "$app_pid"; code="exited:$?"
+                break
+              fi
+              sleep 1
+              waited=$((waited + 1))
+            done
+
+            # DWELL. The event loop starts after the boot line, so hold for
+            # MIN_ALIVE_SECONDS and re-assert liveness. It detects an EXIT, not a
+            # hang: a process that wedges after the line but stays alive passes.
+            if [ "$booted" = "1" ]; then
+              echo "boot line after ${waited}s; holding ${MIN_ALIVE_SECONDS}s to prove it stays up"
+              # The ceiling would otherwise swallow a slow boot silently.
+              if [ "$waited" -ge "${SLOW_BOOT_WARN_SECONDS:-10}" ]; then
+                echo "::warning::AppImage boot took ${waited}s to open an empty vault (locally under 1s). Passing, but this is a latency regression worth investigating — see #4418."
+              fi
+              held=0
+              while [ "$held" -lt "$MIN_ALIVE_SECONDS" ]; do
+                if ! kill -0 "$app_pid" 2>/dev/null; then
+                  wait "$app_pid"; code="exited-after-boot:$?"
+                  break
+                fi
+                sleep 1
+                held=$((held + 1))
+              done
+              # One final probe AFTER the last sleep. Without it the dwell's last
+              # `kill -0` ran a second early and an exit inside that final second
+              # read as a pass — the comment above promises a re-assertion, so
+              # make it literally true.
+              if [ -z "$code" ] && ! kill -0 "$app_pid" 2>/dev/null; then
+                wait "$app_pid"; code="exited-after-boot:$?"
+              fi
+              [ -z "$code" ] && code="alive" && \
+                echo "OK: still alive ${held}s after the boot line appeared"
+            fi
+            [ -z "$code" ] && code="timeout"
+
+            # #4418 note 1 — SNAPSHOT PROCESS STATE BEFORE KILLING ANYTHING.
+            # The diagnostics below used to `pgrep` after the reap, so in the
+            # `timeout` (hang) case — the one `wchan` exists for — the target was
+            # already dead and it printed "(no processes remain)". This step's
+            # whole justification is that 0.9.9 gave us no kernel-level datum;
+            # capturing after the kill would have reproduced exactly that.
+            #
+            # `wchan` is the payload: for a process blocked rather than crashed,
+            # the kernel function it is waiting in names the cause.
+            # ONE comma-separated argument, not word-split bare pids: procps may
+            # reject the split form, and because the call is guarded by `|| true`
+            # a rejection would leave PROC_SNAPSHOT empty — silently dropping the
+            # `wchan` capture that is this whole change's payload. A diagnostic
+            # that can fail quietly is the failure it was added to prevent.
+            # Match the AppImage BASENAME, not a bare 'agaric': the runner's
+            # workspace is /home/runner/work/agaric/agaric, so an unanchored
+            # match sweeps in every process whose cmdline embeds the repo path
+            # and buries the wchan rows that are the point of this capture.
+            #
+            # That basename arm alone only matches the top-level AppImage
+            # runtime wrapper. With APPIMAGE_EXTRACT_AND_RUN=1 the runtime
+            # extracts to /tmp/appimage_extracted_<hex> and execs
+            # <dir>/AppRun, which execs <dir>/usr/bin/agaric — neither
+            # cmdline contains the AppImage's basename, so the real app
+            # process (the one the wchan capture exists for) was silently
+            # dropped from the snapshot. Add an `appimage_extracted` arm to
+            # catch AppRun and the app under it. It stays as narrow as the
+            # basename arm: that substring is distinctive to the extraction
+            # tmpdir and never appears in the runner's own workspace path
+            # (/home/runner/work/agaric/agaric), so it does not reopen the
+            # noise problem the basename-only match was introduced to close.
+            #
+            # Unverifiable from this repo: this arm assumes the AppImage's
+            # generated AppRun execs the app by ABSOLUTE path, so the child
+            # process's cmdline still contains the extraction tmpdir and
+            # matches `appimage_extracted` here. That is what Tauri's
+            # bundled AppRun does today. If it ever exec'd the binary by a
+            # RELATIVE path instead, only the AppRun process itself would
+            # match this pattern — not `usr/bin/agaric`, the process this
+            # whole snapshot exists to capture `wchan` for — and that gap
+            # would not be visible from this file alone.
+            #
+            # The basename is escaped before interpolation into this ERE.
+            # An unescaped basename would treat version dots
+            # (`Agaric_X.Y.Z_amd64.AppImage`) as `.` wildcards — harmless,
+            # since a wildcard still matches the literal character it
+            # stands in for — but a version carrying an actual ERE
+            # quantifier is worse than a wildcard: semver build metadata
+            # (`Agaric_0.9.9+build_amd64.AppImage`) has a literal `+`, and
+            # `9+` would consume it as "one or more 9s", so the arm stops
+            # matching the literal path entirely and silently narrows the
+            # snapshot to whatever the `appimage_extracted` arm still
+            # catches. Escape every ERE metacharacter, not just dots.
+            # shellcheck disable=SC2016  # single quotes are REQUIRED: this
+            # is a literal sed pattern, not a shell expansion — expanding
+            # `$(){}` here would run them as the step shell's own syntax
+            # instead of handing sed a literal character class.
+            _appimage_basename_re="$(printf '%s' "$(basename "$APPIMAGE_BIN")" | sed 's/[]+*.?^$(){}|[\]/\\&/g')"
+            snap_pids="$(pgrep -f "$_appimage_basename_re|appimage_extracted|[Xx]vfb|dbus-run-session" | paste -sd, - || true)"
+            if [ -n "$snap_pids" ]; then
+              PROC_SNAPSHOT="$(ps -o pid,stat,etimes,wchan:24,comm -p "$snap_pids" 2>&1)" \
+                || PROC_SNAPSHOT="(ps failed for pids '$snap_pids': $PROC_SNAPSHOT)"
+            else
+              PROC_SNAPSHOT="(no agaric/appimage_extracted/Xvfb/dbus processes matched at snapshot time)"
+            fi
+
+            # #4418 note 5 — re-probe the group before giving up on it. The guard
+            # above clears `pgid` when `ps` beat setsid()'s return, but by now the
+            # child HAS execve'd into the new group, so a second read usually finds
+            # it. Killing `$app_pid` alone in that window would orphan
+            # dbus-run-session -> AppRun -> app into the next attempt and past the
+            # step — leaking the very tree the reap exists to collect.
+            # Only re-probe when we can still VERIFY the answer. If `own_pgid` is
+            # unreadable the comparison below can never fire, so re-probing would
+            # silently undo the refusal set above and let the group kill proceed
+            # unverified — these two guards, added in separate review rounds,
+            # were cancelling each other out.
+            if [ -z "$pgid" ] && [ -n "$own_pgid" ]; then
+              pgid=$(ps -o pgid= -p "$app_pid" 2>/dev/null | tr -d ' ')
+              [ "$pgid" = "$own_pgid" ] && pgid=""
+            fi
+
+            # Reap the GROUP, not just the leader.
+            if [ -n "$pgid" ]; then
+              kill -TERM "-$pgid" 2>/dev/null
+              sleep 1
+              kill -KILL "-$pgid" 2>/dev/null
+            else
+              # No usable group: still reap the leader so a hung app cannot leak
+              # into the next attempt or outlive the step.
+              kill -TERM "$app_pid" 2>/dev/null
+              sleep 1
+              kill -KILL "$app_pid" 2>/dev/null
+            fi
+            wait "$app_pid" 2>/dev/null
+            set -e
+
+            echo "----- first 200 lines of boot output -----"
+            sed -n '1,200p' "$SANDBOX/boot.log" || true
+            echo "------------------------------------------"
+
+            # CHECK 1 — the vault opened: the app logged BOOT_LINE. The log lands
+            # under the throwaway AGARIC_DATA_DIR, so finding it also proves the
+            # sandbox override took effect.
+            #
+            # NOTE the glob. `build_log_file_appender` uses a DAILY rotation with
+            # `filename_prefix("agaric.log")`, so tracing-appender appends the
+            # date: the file on disk is `agaric.log.YYYY-MM-DD`, never plain
+            # `agaric.log`. A hardcoded `agaric.log` here would fail every
+            # release with a message blaming boot for a naming mistake.
+            app_logs=("$AGARIC_DATA_DIR"/logs/agaric.log*)
+            if [ ${#app_logs[@]} -eq 0 ]; then
+              echo "ERROR: no log file under $AGARIC_DATA_DIR/logs after ${waited}s" >&2
+              echo "       (budget ${BOOT_SECONDS}s; a shorter time means the process ended" >&2
+              echo "       early rather than the budget expiring)." >&2
+              echo "       Outcome was '$code' — see below for the full vocabulary." >&2
+              echo "       Read the boot output dumped above FIRST: if it shows xvfb-run or" >&2
+              echo "       the AppImage failing to start, the process never reached Rust at" >&2
+              echo "       all and none of the boot-phase readings below apply." >&2
+              echo "       Otherwise '\$code' is the tell — it is a STRING now, not an" >&2
+              echo "       exit status: 'timeout' = alive at the deadline but never produced" >&2
+              echo "       the artifact; 'exited:N' = ended on its own before booting" >&2
+              echo "       (134 = SIGABRT under panic=abort, 101 = an early panic on an" >&2
+              echo "       unwinding build, 0 = a quiet false start)." >&2
+              echo "       ('alive' and 'exited-after-boot:N' should not be reachable here —" >&2
+              echo "       both require booted=1, which requires the log line to have been" >&2
+              echo "       read at least once; getting here with either would mean the app" >&2
+              echo "       deleted its own log file sometime in the up-to-${MIN_ALIVE_SECONDS}s dwell" >&2
+              echo "       before the reap. Practically unreachable, not structurally" >&2
+              echo "       impossible.) There is no" >&2
+              echo "       124 any more — \$code never carries a timeout(1) status. Or the" >&2
+              echo "       sandbox override was not honoured. Sandbox tree:" >&2
+              find "$SANDBOX" -maxdepth 3 >&2 || true
+              # #4418 — the 0.9.9 failure left nothing to diagnose with: the
+              # captured boot.log held one dbus warning and the step stopped.
+              # Dump what distinguishes "hung before graphics init" from
+              # "hung after" so the NEXT occurrence is answerable without a
+              # local reproduction (which did not reproduce it).
+              echo "       --- full boot.log ($(wc -c < "$SANDBOX/boot.log") bytes) ---" >&2
+              cat "$SANDBOX/boot.log" >&2 || true
+              echo "       --- environment ---" >&2
+              echo "       XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<unset>} (step shell's own value —" >&2
+              echo "        carried here in case the child never reached its [child-env] echo" >&2
+              echo "        in the boot.log dump above, e.g. xvfb-run itself failed to start)" >&2
+              echo "       (the app's own DISPLAY/DBUS are on the [child-env] line of" >&2
+              echo "        boot.log above — the step shell's values are NOT the app's)" >&2
+              echo "       --- process state captured BEFORE the reap ---" >&2
+              printf '%s\n' "$PROC_SNAPSHOT" | sed 's/^/       /' >&2
+              return 1
+            fi
+            if ! grep -qhF "$BOOT_LINE" "${app_logs[@]}"; then
+              echo "ERROR: ${app_logs[*]} has no '$BOOT_LINE' line: the boot ended ('$code')" >&2
+              echo "       or stopped after the last line below." >&2
+              tail -c 4000 "${app_logs[@]}" >&2 || true
+              # A hang lands here too, and needs the process state to be answerable.
+              if [ "$code" = "timeout" ]; then
+                echo "       Process was ALIVE at the deadline: a hang. Full diagnostics:" >&2
+                echo "       --- full boot.log ($(wc -c < "$SANDBOX/boot.log") bytes) ---" >&2
+                cat "$SANDBOX/boot.log" >&2 || true
+                echo "       --- environment ---" >&2
+                echo "       XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<unset>} (step shell's own value —" >&2
+                echo "        carried here in case the child never reached its [child-env] echo" >&2
+                echo "        in the boot.log dump above)" >&2
+                echo "       (the app's own DISPLAY/DBUS are on the [child-env] line of" >&2
+                echo "        boot.log above — the step shell's values are NOT the app's)" >&2
+                echo "       --- process state captured BEFORE the reap ---" >&2
+                printf '%s\n' "$PROC_SNAPSHOT" | sed 's/^/       /' >&2
+              fi
+              return 1
+            fi
+            echo "OK: the boot finished and logged '$BOOT_LINE'"
+
+            # CHECK 2 — and it did not exit on its own.
+            #
+            # A desktop app that really booted stays up. Every "exited"
+            # outcome is a failure however tidy the code, **exit 0 included**:
+            # a silent, instant, successful-looking exit is precisely the shape
+            # a false green takes here — a single-instance handoff produces
+            # exactly that, and did, when this check was first tried by hand
+            # against 0.9.8.
+            #
+            # The old form asserted this by requiring `timeout` to report 124.
+            # Polling asserts the same property directly (`kill -0` at the
+            # moment the artifact appears), which is strictly sharper: 124 only
+            # said "alive at 20s", whereas this says "alive at the moment it
+            # finished booting", and it no longer conflates "still healthy"
+            # with "we waited the full budget".
+            case "$code" in
+              alive)
+                : # artifact appeared AND the app survived MIN_ALIVE_SECONDS past it
+                ;;
+              exited-after-boot:*)
+                # Opened the vault, then died: the case the dwell exists for.
+                echo "ERROR: opened the vault, then exited (${code#exited-after-boot:})" >&2
+                echo "       within ${MIN_ALIVE_SECONDS}s of starting its event loop —" >&2
+                echo "       134 = SIGABRT under panic=abort." >&2
+                # The dump above is capped at 200 lines, and the interesting output
+                # of a late-phase failure is at the END. This is the case the dwell
+                # was added to catch, so give it the whole log.
+                echo "       --- full boot.log ($(wc -c < "$SANDBOX/boot.log") bytes) ---" >&2
+                cat "$SANDBOX/boot.log" >&2 || true
+                return 1
+                ;;
+              timeout)
+                echo "ERROR: no boot artifact after ${BOOT_SECONDS}s and the process was" >&2
+                echo "       still alive — a hang, not a crash and not a slow boot." >&2
+                echo "       Diagnostics were dumped by CHECK 1 above." >&2
+                return 1
+                ;;
+              exited:0)
+                echo "ERROR: exited 0 before producing a boot artifact. A booted app stays" >&2
+                echo "       up; a quiet immediate success here means it never really started." >&2
+                return 1
+                ;;
+              exited:134 | exited:101)
+                # 134 is the one that actually fires for a RELEASE AppImage:
+                # `[profile.release]` sets `panic = "abort"`, so a panic raises
+                # SIGABRT and the shell reports 128+6 = 134, never 101. 101 is
+                # kept for a debug/unwinding build run through this by hand.
+                echo "ERROR: Rust panic during boot (${code#exited:} — 134 = SIGABRT under" >&2
+                echo "       panic=abort, 101 = an unwinding build)." >&2
+                return 1
+                ;;
+              exited:137)
+                echo "ERROR: killed by SIGKILL (137); an OOM kill on the runner is the usual" >&2
+                echo "       cause." >&2
+                return 1
+                ;;
+              *)
+                echo "ERROR: process ended unexpectedly (${code})" >&2
+                return 1
+                ;;
+            esac
+
+            # Success only: a failed attempt already returned above and keeps its
+            # tree so the diagnostics stay inspectable.
+            rm -rf "$SANDBOX"
+            return 0
+          }
+
+          # #4418 — retry, because a single attempt gates the release on an
+          # operation that is demonstrably flaky.
+          #
+          # This step is not the only place the real GUI is launched under
+          # Xvfb on a runner: `e2e-tauri-weekly.yml`'s "Run WebdriverIO
+          # real-backend specs (Xvfb)" does the same thing and failed 3 of its
+          # last 5 runs (2026-08-10, 08-17, 08-24). The 0.9.9 release then hit
+          # the same shape here on this step's FIRST ever release run — #4081
+          # landed 2026-08-18, one day after the 0.9.8 bump, so no earlier
+          # release exercised it.
+          #
+          # What that failure cost is why this matters more than a red check:
+          # `sign` and `publish-release` both gate on this job
+          # succeeding. One flaky launch left 0.9.9 unpublishable.
+          #
+          # The hang itself is NOT fixed here and this does not pretend to.
+          # Reproducing the CI failure locally did not work: in an ubuntu-24.04
+          # container with the release job's own runtime deps, this exact
+          # invocation boots in ~60ms, with or without the WebKitGTK headless
+          # flags. The one asymmetry worth recording for whoever does chase it
+          # is that CI's boot.log contained ONLY the AT-SPI dbus warning — no
+          # libEGL lines at all — so CI hung EARLIER than graphics init, before
+          # anything the local reproduction reached. Root-causing that belongs
+          # with the weekly-e2e flake; they are very likely the same bug.
+          attempt=1
+          until boot_attempt; do
+            if [ "$attempt" -ge "$MAX_BOOT_ATTEMPTS" ]; then
+              echo "ERROR: boot smoke failed on all $MAX_BOOT_ATTEMPTS attempts." >&2
+              echo "       Not a flake at this point — treat it as a real boot failure." >&2
+              exit 1
+            fi
+            echo "--- attempt $attempt failed; retrying ($((attempt + 1))/$MAX_BOOT_ATTEMPTS) ---" >&2
+            attempt=$((attempt + 1))
+          done
+          if [ "$attempt" -gt 1 ]; then
+            # #4418 note 5 — a retry that succeeds is still a signal. Without an
+            # annotation, a launch failing one attempt in two reports green ~87%
+            # of the time and the only trace is buried in the raw step log. The
+            # flake this step exists to survive would then be invisible, which is
+            # how e2e-tauri-weekly's 3-in-5 failure rate went unnoticed.
+            echo "::warning::AppImage boot smoke needed $attempt attempts (of $MAX_BOOT_ATTEMPTS). The launch is flaky on this runner even though the step passed — see #4418."
+          fi
+          echo "OK: boot smoke passed on attempt $attempt of $MAX_BOOT_ATTEMPTS"
+
+      - name: Start the app and wait for the end of its boot (Windows, macOS)
+        if: inputs.deep-checks && runner.os != 'Linux'
+        env:
+          APP: src-tauri/target/${{ matrix.target }}/release/${{ runner.os == 'Windows' && 'agaric.exe' || 'bundle/macos/Agaric.app/Contents/MacOS/agaric' }}
+          AGARIC_DATA_DIR: ${{ runner.temp }}/agaric-data
+          AGARIC_E2E_SANDBOX: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/$APP" > app.out 2>&1 &
+          pid=$!
+          fail() {
+            echo "::error::$1"
+            echo '--- stdout and stderr ---'
+            cat app.out
+            echo '--- log ---'
+            cat agaric-data/logs/agaric.log* || true
+            exit 1
+          }
+          # The end of the Rust boot, then the front end's own line, which only a
+          # running web view can send; its other outcome is the retry screen
+          # (`src/stores/boot.ts`).
+          for line in 'boot: space bootstrap, sweep and repairs done' 'boot resolved.*ready'; do
+            until grep -hs "$line" agaric-data/logs/agaric.log*; do
+              kill -0 "$pid" 2>/dev/null || fail "the app ended before it logged '$line'"
+              [ "$SECONDS" -lt 120 ] || fail "no '$line' in the log after 120 s"
+              sleep 1
+            done
+          done
+          sleep 20
+          kill -0 "$pid" 2>/dev/null || fail 'the app ended within 20 s of its boot'
+          kill "$pid"
+          # The next start would hand over to an app that is still ending.
+          wait "$pid" || true
+
+      # The Dock's Quit, logging out and shutting down (`macos_terminate.rs`). An
+      # app that never answers them blocks the logout.
+      - name: Quit the app as macOS does
+        if: inputs.deep-checks && runner.os == 'macOS'
+        env:
+          APP: src-tauri/target/${{ matrix.target }}/release/bundle/macos/Agaric.app/Contents/MacOS/agaric
+          AGARIC_E2E_SANDBOX: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          fail() {
+            echo "::error::$name: $1"
+            cat "$name.out" "$AGARIC_DATA_DIR"/logs/agaric.log* || true
+            exit 1
+          }
+          quit() {
+            osascript -l JavaScript -e 'function run([pid]) {
+              ObjC.import("AppKit")
+              return $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(pid)).terminate
+            }' "$pid" < /dev/null
+          }
+          # What happens to the page before the quit, how often macOS asks, and
+          # the seconds in which the app has to end.
+          while read -r name signal asks min max; do
+            export AGARIC_DATA_DIR="$RUNNER_TEMP/quit-$name"
+            "$GITHUB_WORKSPACE/$APP" > "$name.out" 2>&1 &
+            pid=$!
+            start=$SECONDS
+            until grep -qs 'boot resolved.*ready' "$AGARIC_DATA_DIR"/logs/agaric.log*; do
+              [ $((SECONDS - start)) -lt 60 ] || fail 'no end of the boot after 60 s'
+              sleep 1
+            done
+            sleep 5
+            [ "$signal" = none ] || pkill "-$signal" -f com.apple.WebKit.WebContent || fail 'the page has no process'
+            start=$SECONDS
+            for ((ask = 0; ask < asks; ask++)); do
+              quit
+              sleep 1
+            done
+            while kill -0 "$pid" 2>/dev/null; do
+              [ $((SECONDS - start)) -lt 30 ] || fail 'macOS still waits after 30 s'
+              sleep 0.2
+            done
+            took=$((SECONDS - start))
+            wait "$pid" || fail "the app ended with status $?"
+            pkill -KILL -f com.apple.WebKit.WebContent || true
+            grep -h 'macOS asks the app to end' "$AGARIC_DATA_DIR"/logs/agaric.log* || fail 'macOS did not ask'
+            echo "$name: ended after $took s"
+            { [ "$took" -ge "$min" ] && [ "$took" -le "$max" ]; } || fail "not within $min to $max s"
+          done <<'CASES'
+          saved   none 1 0 7
+          frozen  STOP 1 9 14
+          crashed KILL 1 0 14
+          twice   STOP 2 0 7
+          CASES
+
+      # Under the names the release has always had: the bundler's own, and for
+      # the macOS updater payload, which the bundler leaves a directory, the
+      # disk image's name (`Agaric_<version>_<arch>.app.tar.gz`).
+      # Windows code signing is not wired yet: the application to SignPath
+      # Foundation is pending (README § Code signing policy), so the `.msi` and
+      # the `.exe` go out unsigned.
+      - name: Collect the files of the release
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          bundle="src-tauri/target/$TARGET/release/bundle"
+          out="$RUNNER_TEMP/release-files"
+          mkdir "$out"
+          # take <kind> <matches...>: exactly one file, or nothing is handed on.
+          take() {
+            if [ "$#" -ne 2 ]; then
+              echo "::error::expected one $1 under $bundle, found $(($# - 1))"
+              exit 1
+            fi
+            cp "$2" "$out/"
+          }
+          case "$RUNNER_OS" in
+            Linux)
+              take .AppImage "$bundle"/appimage/Agaric_*_amd64.AppImage
+              # The repack writes it only when zsyncmake (apt package zsync) is
+              # installed and LDAI_UPDATE_INFORMATION is set.
+              take .AppImage.zsync "$bundle"/appimage/Agaric_*_amd64.AppImage.zsync
+              take .deb "$bundle"/deb/*.deb
+              take .rpm "$bundle"/rpm/*.rpm
+              ;;
+            Windows)
+              take .msi "$bundle"/msi/*.msi
+              take -setup.exe "$bundle"/nsis/*-setup.exe
+              ;;
+            macOS)
+              take .dmg "$bundle"/dmg/Agaric_*.dmg
+              dmg=("$out"/*.dmg)
+              apps=("$bundle"/macos/*.app)
+              if [ "${#apps[@]}" -ne 1 ]; then
+                echo "::error::expected one .app under $bundle/macos, found ${#apps[@]}"
+                exit 1
+              fi
+              tar -czf "${dmg[0]%.dmg}.app.tar.gz" -C "$bundle/macos" "$(basename "${apps[0]}")"
+              ;;
+          esac
+
+      # SPDX-JSON and CycloneDX-JSON, so a downstream consumer gets whichever
+      # it supports, and the OpenVEX written from that SBOM. They go out with
+      # the bundles; the target triple keeps the four sets' names apart.
+      - name: Generate SBOMs (SPDX-JSON + CycloneDX-JSON) and OpenVEX
+        uses: ./.github/actions/syft-sbom
+        with:
+          source: dir:src-tauri/target/${{ matrix.target }}/release/bundle
+          output-prefix: ${{ runner.temp }}/release-files/agaric-${{ matrix.target }}
+          binaries: >-
+            src-tauri/target/${{ matrix.target }}/release/agaric${{ runner.os == 'Windows' && '.exe' || '' }}
+            src-tauri/target/${{ matrix.target }}/release/agaric-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
+
+      # Build-time secret scan against the produced bundles.
+      # `gitleaks` catches secrets in source; this catches the orthogonal
+      # case where a secret embedded in a CI env var (e.g.,
+      # GITHUB_TOKEN) silently leaks into the compiled binary.
+      # Linux-only for now (uses GNU `strings` + `grep -E`); cross-platform
+      # promotion via TruffleHog is a follow-up.
+      - name: Build-time secret scan (Linux)
+        if: runner.os == 'Linux'
+        env:
+          BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          # High-confidence patterns. The list deliberately favours
+          # signature/prefix anchors over generic "looks like a base64
+          # blob" heuristics to keep the false-positive rate near zero.
+          #
+          # The PEM `-----BEGIN ... PRIVATE KEY-----` header alone is NOT
+          # a reliable signal in a compiled binary. `strings` cannot
+          # distinguish a real embedded key from a *validation literal* —
+          # the same header text compiled in as a constant so that code can
+          # assert a PEM it generated, loaded or received starts with the
+          # expected magic. The two are byte-identical to a scanner, and any
+          # cert/key-handling code is liable to carry one, so this is a
+          # standing property of the pattern rather than a one-off: the
+          # regex was tightened for exactly such a literal shortly before
+          # the 0.1.30 release, and while the module that held it has since
+          # been deleted, that changes nothing about the heuristic — the
+          # next one reads the same. Real embedded keys carry the header +
+          # base64 body + matching footer in one contiguous run, so the
+          # regex below requires the header AND footer to appear together;
+          # a validation-only literal cannot satisfy both. PEM keys leaked
+          # into source files (the much more common attack surface) are
+          # already caught by the gitleaks prek hook before they ever
+          # reach a release branch.
+          #
+          # Minisign / Tauri updater key (#815): the very secret this
+          # comment block cites was previously undetectable — the
+          # patterns covered AWS/GitHub/OpenAI/PEM only. A leaked
+          # TAURI_SIGNING_PRIVATE_KEY shows up in one of two shapes:
+          # decoded, as the key file's `untrusted comment: ... secret
+          # key` header line; or as the base64 the env var actually
+          # holds, whose prefix encodes the `untrusted comment:` header.
+          # Two base64 anchors because the header text depends on the
+          # generator: the C minisign tool writes `untrusted comment:
+          # minisign encrypted secret key`, while `cargo tauri signer
+          # generate` (rust-minisign crate, SECRETKEY_DEFAULT_COMMENT)
+          # writes `untrusted comment: rsign encrypted secret key` —
+          # this repo's key is Tauri-generated, so the rsign anchor is
+          # the one that matters. Both anchors are cut at a 3-byte
+          # boundary (33/36 chars) so they are stable base64 prefixes,
+          # and both end in `...IGVuY3J5cHRl` (` encrypted`, cut before its
+          # `d`) so they can
+          # NOT match the updater *public* key (`...IHB1YmxpYyBr` =
+          # ` public k`), which is legitimately embedded in every binary
+          # via tauri.conf.json's `plugins.updater.pubkey`.
+          PATTERNS='(AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|gho_[0-9A-Za-z]{36}|ghu_[0-9A-Za-z]{36}|ghr_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{82}|sk-[0-9A-Za-z]{48}|-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----[A-Za-z0-9+/= ]+-----END (RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----|untrusted comment: [A-Za-z ]*secret key|dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIGVuY3J5cHRl|dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRl)'
+          found=0
+          while IFS= read -r f; do
+            if grep -E -m 1 "$PATTERNS" < <(strings "$f" 2>/dev/null) > /dev/null; then
+              echo "::error file=$f::Potential secret embedded in release bundle"
+              found=1
+            fi
+          done < <(find "$BUNDLE_DIR" -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -executable \) 2>/dev/null || true)
+          if [ "$found" -ne 0 ]; then
+            echo "::error::One or more release bundles match a secret pattern. Investigate before publishing."
+            exit 1
+          fi
+          echo "No secret patterns matched in release bundles."
+
+      # The caller's `scripts/handover.mjs verify` reads this list.
+      - name: List the files with their sha256
+        id: files
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "$TARGET<<LIST_END"
+            node scripts/handover.mjs list "$RUNNER_TEMP/release-files"
+            echo LIST_END
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Hand the files to the caller
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.target }}
+          path: ${{ runner.temp }}/release-files
+          if-no-files-found: error
+          # Its reader runs right after this job; a week covers a re-run of it.
+          retention-days: 7
+
+      - name: Install cargo-nextest
+        if: ${{ !cancelled() && inputs.deep-checks && runner.os == 'Windows' }}
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
+
+      - name: Run the tests only Windows compiles
+        if: ${{ !cancelled() && inputs.deep-checks && runner.os == 'Windows' }}
+        working-directory: src-tauri
+        # They are named after the system; nextest fails when the filter finds none.
+        run: cargo nextest run -p agaric -p agaric-sync --lib -E 'test(windows)'

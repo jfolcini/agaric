@@ -314,6 +314,88 @@ test('a nested tag also has its parents’ columns, and + adds one of its own @p
   await expect(headings).toHaveText(['Title', 'Effort', 'Author', 'Rating', ''])
 })
 
+test('Include nested tags adds what carries book/novel, and stays on after going away @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [AUTHOR])
+  const novel = await createTag(page, 'book/novel', [])
+  const atlas = await createPage(page, 'Atlas')
+  await tag(page, atlas, book)
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, novel)
+  const lent = await createBlock(page, 'Lent to a friend', dune)
+  await tag(page, lent, novel)
+
+  let table = await openTag(page, 'book')
+  const toggle = page.getByRole('switch', { name: 'Include nested tags' })
+  await expect(toggle).not.toBeChecked()
+  await expect(titles(table)).toHaveText(['Atlas'])
+  await expect(alsoTagged(page)).toHaveCount(0)
+
+  await toggle.press('Space')
+  await expect(toggle).toBeChecked()
+  await expect(toggle).toBeFocused()
+  await expect(titles(table)).toHaveText(['Dune', 'Atlas'])
+  await expect(alsoTagged(page)).toContainText('Lent to a friend')
+
+  table = await openTag(page, 'book')
+  await expect(toggle).toBeChecked()
+  await expect(titles(table)).toHaveText(['Dune', 'Atlas'])
+  await toggle.click()
+  await expect(titles(table)).toHaveText(['Atlas'])
+  await expect(alsoTagged(page)).toHaveCount(0)
+
+  // Nothing is nested under the nested tag.
+  await openTag(page, 'book/novel')
+  await expect(toggle).toHaveCount(0)
+})
+
+test('a renamed property keeps its place, sort and filter in the table, and Undo takes them back @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [
+    { key: 'shelf', type: 'text' },
+    { key: 'pages', type: 'number' },
+  ])
+  for (const [name, shelf] of [
+    ['Atlas', 'oak'],
+    ['Dune', 'pine'],
+    ['Emma', 'oak, top'],
+  ] as const) {
+    const id = await createPage(page, name)
+    await setProperty(page, id, 'shelf', { value_text: shelf })
+    await tag(page, id, book)
+  }
+  const shelf = { type: 'Property', key: 'shelf' }
+  await setProperty(page, book, 'tag_table', {
+    value_text: JSON.stringify({
+      sort: [{ source: shelf, desc: true }],
+      order: ['pages', 'shelf'],
+      hidden: [],
+      filters: [{ column: 'shelf', op: 'contains', values: ['oak'] }],
+      nested: false,
+    }),
+  })
+  const headings = page.getByTestId('tagged-table').getByRole('columnheader')
+
+  const { op_refs: ops } = await ipc<{ op_refs: unknown[] }>(page, 'rename_property_key', {
+    spaceId: SPACE,
+    oldKey: 'shelf',
+    newKey: 'place',
+  })
+  let table = await openTag(page, 'book')
+  await expect(headings).toHaveText(['Title', 'Pages', 'Place', ''])
+  await expect(headings.nth(2)).toHaveAttribute('aria-sort', 'descending')
+  await expect(titles(table)).toHaveText(['Emma', 'Atlas'])
+
+  await ipc(page, 'undo_ops', { ops })
+  table = await openTag(page, 'book')
+  await expect(headings).toHaveText(['Title', 'Pages', 'Shelf', ''])
+  await expect(titles(table)).toHaveText(['Emma', 'Atlas'])
+})
+
 test('a long title uses the room its column has @pages', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await waitForBoot(page)

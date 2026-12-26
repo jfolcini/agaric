@@ -104,7 +104,7 @@ pub(super) async fn recover_single_draft(
             // `block_drafts` row stays, but nothing reads one back. `Err`, not
             // `Ok(false)`, because the caller deletes the row on either `Ok`.
             DraftWrite::Oversized(len) => Err(agaric_engine::draft::oversized_draft(len)),
-            DraftWrite::Written { record, .. } => {
+            DraftWrite::Written { record } => {
                 apply_op_projected(&mut tx, &record, state, false).await?;
                 // As a command's commit does for its ops.
                 raise_pages_last_edited_ms(

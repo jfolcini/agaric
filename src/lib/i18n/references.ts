@@ -344,6 +344,9 @@ export const references: Record<string, string> = {
   // title), the one line shown when nothing at all carries the tag ({{tag}} = the tag as
   // it is typed in a note, like "#book"), error.
   'taggedItems.title': 'Title',
+  // Translators: Switch above a tag's table: it then also lists what carries a tag nested under it
+  // ("book/novel" on the page of "book").
+  'taggedItems.includeNested': 'Include nested tags',
   'taggedItems.alsoTagged': 'Also tagged {{n}}',
   'taggedItems.new': 'New',
   'taggedItems.newPage': 'New page with #{{name}}',
