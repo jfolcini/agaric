@@ -1045,7 +1045,8 @@ describe('filterToQueryText: the text the builder saves', () => {
           key,
           fc.oneof(
             value.map((v) => ({ type: 'Text' as const, value: v })),
-            fc.double({ noNaN: true }).map((v) => ({ type: 'Num' as const, value: v })),
+            // `+ 0` makes -0 the 0 it is in the JSON the backend reads.
+            fc.double({ noNaN: true }).map((v) => ({ type: 'Num' as const, value: v + 0 })),
             date.map((v) => ({ type: 'Date' as const, value: v })),
             fc.constantFrom(PAGE, 'A page').map((v) => ({ type: 'Ref' as const, value: v })),
           ),
