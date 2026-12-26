@@ -206,6 +206,7 @@ describe('JournalPage / BlockTree integration — auto-create race', () => {
       // — give it an empty record so BlockTree's `useExtraBlockProperties`
       // doesn't log "Cannot read properties of null (reading 'filter')".
       if (cmd === 'get_batch_properties') return {}
+      if (cmd === 'list_referencing_keys') return []
       // Catch-all empty pagination response covers `list_blocks`,
       // `query_by_property`, and the various agenda/source counters
       // JournalPage fires on mount.
@@ -288,6 +289,7 @@ describe('JournalPage / BlockTree integration — auto-create race', () => {
       }
       if (cmd === 'get_properties') return []
       if (cmd === 'get_batch_properties') return {}
+      if (cmd === 'list_referencing_keys') return []
       return emptyPage
     })
 
@@ -303,6 +305,8 @@ describe('JournalPage / BlockTree integration — auto-create race', () => {
       await new Promise((r) => setTimeout(r, 0))
     })
 
+    // A crash outside `act` empties the page without failing the test.
+    expect(container).not.toBeEmptyDOMElement()
     const results = await axe(container)
     expect(results).toHaveNoViolations()
   })

@@ -47,7 +47,7 @@ export function useRowProperties(
     return () => {
       cancelled = true
     }
-    // oxlint-disable-next-line react/exhaustive-deps -- keyed on every read, not on `results`: a property-only change leaves the ids, and so `results`, alone
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on every read, not on `results`: a property-only change leaves the ids, and so `results`, alone
   }, [enabled, updatedAt, t, blockId])
   return properties
 }
