@@ -201,6 +201,19 @@ describe.each([
     expect(read()).toBe(`see \\[\\[Quick${since}.`)
   })
 
+  it('with nothing typed since, one undo takes back what it does for any pick', async () => {
+    // Undo takes changes made close together as one.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+    onTestFinished(() => now.mockRestore())
+    const { editor, read } = await pressed()
+    await answer('Quick', QUICK)
+    expect(read()).toBe(`see [[${ID}]]`)
+    act(() => {
+      editor.commands.undo()
+    })
+    expect(read()).toBe('see ')
+  })
+
   it('makes the page of a Create row, the caret after what was typed since', async () => {
     const { editor, read } = await pressed('[[New')
     act(() => typeText(editor, ' and'))

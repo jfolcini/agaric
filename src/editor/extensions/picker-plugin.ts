@@ -158,8 +158,9 @@ function rangeOfPending(editor: Editor, { from, size }: PendingText, typed: stri
 /**
  * Enter or Tab was pressed on the query over `range` while its `items` load.
  * Once the caret has left it the popup is closed, and the first of them takes
- * the query's place here; until then the pick is the popup's. An editor that
- * lost focus keeps the text: picking would take the focus back.
+ * the query's place here; until then the pick is the popup's, and undone as any
+ * other. An editor that lost focus keeps the text: picking would take the focus
+ * back.
  */
 function holdPick(
   { editor, command }: PickerPluginConfig,
