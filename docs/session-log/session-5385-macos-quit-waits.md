@@ -16,7 +16,9 @@ macOS is let go when the app would end by itself (`ExitRequested`), and by a tim
 - The reply goes out on the main dispatch queue, not through Tauri's `run_on_main_thread`. That runs inside `tao`'s event handler with its lock held, and `terminate:` ends in `applicationWillTerminate:`, which takes the same lock.
 - The reply waits for `ExitRequested` and not for the call that destroys the window: that call is only queued, and the window-state plugin would read the hidden window at the exit.
 
-**The lane.** No runner had taken `terminate:`. The Mac leg of `desktop-boot` now starts the bundled app four times and quits it with `NSRunningApplication.terminate`, which sends what the Dock sends: with a page that saves, a page process that is stopped, one that is killed, and a stopped one with a second quit.
+- AppKit drops a second quit while it waits for the answer to the first: the lane's first run saw `applicationShouldTerminate:` called once for two quits, and the app ended after the ten seconds. So once the app has said "later", the quit event goes to a method of ours, which asks `may_terminate` again.
+
+**The lane.** No runner had taken `terminate:`. The Mac leg of `desktop-boot` now starts the bundled app four times and quits it with `NSRunningApplication.terminate`, which sends what the Dock sends (the quit event): with a page that saves, a page process that is stopped, one that is killed, and a stopped one with a second quit.
 
 **Reds**, with `may_terminate` answering "now", which is what macOS got before: `cargo nextest run -p agaric --lib -E 'test(tray::tests::macos)'` failed four of its five tests on the missing `wait`. The fifth, *does not wait while no page listens*, pins what stays.
 
