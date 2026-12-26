@@ -1090,8 +1090,8 @@ jobs:
         # and test durations `outcomes.json` records, on the slowest runner of
         # the last weekly run: sized by the average, a slow runner truncates.
         # The figures and the arithmetic are in the logs of sessions 5095b,
-        # 5099, 5253 and 5356. A package grows until its slice no longer fits, and its
-        # shard goes red.
+        # 5099, 5253 and 5356. A package grows until its slice no longer fits,
+        # and its shard goes red.
         #
         # `-p` runs only the examined package's tests, so a mutant that only
         # another package's test would catch is listed as a survivor: the tests
