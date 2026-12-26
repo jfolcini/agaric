@@ -116,4 +116,23 @@ test.describe('Query filters on another block @search @editor', () => {
     await reopenPage(page, PAGE)
     await expect(items).toHaveText([/Globex/])
   })
+  test('one text on two pages lists what links to each: this-page', async ({ page }) => {
+    await waitForBoot(page)
+    const { Acme, Globex } = await seed(page)
+    await seedSearchBlocks(page, [
+      { content: `visit [[${Acme}]]` },
+      { content: `phone [[${Globex}]]` },
+    ])
+    for (const [title, found] of [
+      ['Acme', /visit/],
+      ['Globex', /phone/],
+    ] as const) {
+      await openPage(page, title)
+      const result = await writeQueryBlock(page, 'links-to:this-page')
+      const items = result.getByTestId('query-result-item')
+      await expect(items).toHaveText([found])
+      await reopenPage(page, title)
+      await expect(items).toHaveText([found])
+    }
+  })
 })

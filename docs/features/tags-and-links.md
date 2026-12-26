@@ -275,13 +275,15 @@ A filter the search syntax cannot express (a value that holds a `"`, or two *Sta
 
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 A filter can also be on another block: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)); the *Advanced* tab has it as *On a page that…*, beside the same for a page the block links to, is linked from or names in a property.
-Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
+`this-page` is the page the block is on, so one [template](views.md#templates) can serve every client: `state:TODO prop:client=this-page` ([This page](../SEARCH.md#this-page)).
+Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`, `prop:review<=today`) is read when the query runs.
+The dialog opens a query with such a word as text, since its form would save the page or the day it means now.
 A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
 A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error.
-*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
+*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative date, `this-page`, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
 A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
