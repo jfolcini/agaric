@@ -132,6 +132,9 @@ async fn a_property_defined_in_a_space_another_device_purged_is_gone_7901() {
     a.purge(&space).await;
     assert_eq!(a.spaces_defining("bed").await, Vec::<String>::new());
     settle(&a, &b).await;
+    for device in [&a, &b] {
+        assert_eq!(device.spaces_defining("bed").await, Vec::<String>::new());
+    }
     restart(&mut a, true).await;
     restart(&mut b, true).await;
     settle(&a, &b).await;
