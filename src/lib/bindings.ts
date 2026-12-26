@@ -1998,6 +1998,12 @@ export type BlocksChangedEvent = {
 	 *  sent once their background rebuilds have settled. Absent means false.
 	 */
 	local_command?: boolean,
+	/**
+	 *  The blocks those commits gave their tags' defaults. The page
+	 *  stores hold what a command answers, and this is not in it, so the
+	 *  frontend reads these blocks' properties again.
+	 */
+	defaults_given?: string[],
 };
 
 /**  Metadata returned by [`collect_bug_report_metadata`]. */
@@ -2392,7 +2398,8 @@ export type Draft = {
 	 *  #1256: MONOTONIC supersession anchor. The local device's op-log
 	 *  high-water (`MAX(seq)`) at the moment this draft was saved — "every op
 	 *  up to this seq is already reflected in the draft's view." Recovery
-	 *  treats the draft as superseded iff a block-scoped op exists with
+	 *  treats the draft as superseded iff a block-scoped op this device wrote,
+	 *  not one a peer sent back (`is_replicated = 1`), exists with
 	 *  `seq > draft_anchor_seq` on the same device (migration 0092).
 	 *  `0` (the backfill default) means "no local op preceded this draft", so
 	 *  any existing op supersedes it.
@@ -2525,10 +2532,9 @@ export type FilterPrimitive =
  */
 { type: "Created"; after: string | null; before: string | null } | 
 /**
- *  #1455 — block has an OUTBOUND link to the concrete `target` block id:
- *  `EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND
- *  l.target_id = ?)`. The richer "target is itself a `FilterExpr`" form
- *  is a deliberate follow-up; this leaf takes a concrete id.
+ *  #1455 — block has an OUTBOUND link to the concrete `target` block id. The
+ *  richer "target is itself a `FilterExpr`" form is a deliberate follow-up;
+ *  this leaf takes a concrete id.
  */
 { type: "LinksTo"; target: string } | 
 /**
@@ -4077,7 +4083,13 @@ export type PropertyPredicate =
  *  #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
  *  '\'`). Meaningless on a `Num` value → `1=0`.
  */
-{ type: "StartsWith"; value: PropertyValue };
+{ type: "StartsWith"; value: PropertyValue } | 
+/**
+ *  Property value is from `from` to `to`, both included. For a list, one
+ *  item is: `Gte` and `Lte` AND-ed would take an item each. Two operands of
+ *  different kinds match nothing.
+ */
+{ type: "Between"; from: PropertyValue; to: PropertyValue };
 
 export type PropertyRow = {
 	key: string,

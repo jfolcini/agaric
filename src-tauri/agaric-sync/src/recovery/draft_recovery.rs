@@ -2,7 +2,9 @@ use sqlx::SqlitePool;
 use std::collections::HashSet;
 
 use agaric_core::error::AppError;
+use agaric_engine::apply::kernel::apply_op_projected;
 use agaric_engine::draft::DraftWrite;
+use agaric_store::cache::raise_pages_last_edited_ms;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -33,20 +35,7 @@ fn check_block_id_shape(block_id: &str) -> Result<(), AppError> {
 /// path in `commands::edit_block_inner`. This ensures `blocks.content` is
 /// always consistent with the op_log after recovery.
 ///
-/// ## Materializer note
-///
-/// `recover_at_boot` receives the already-created materializer, and the
-/// boot-time op-log replay (step 1.5) has fully drained the foreground
-/// queue before the draft loop runs. The synthetic op is therefore
-/// dispatched as a foreground `ApplyOp` after the recovery tx commits, so
-/// the per-space `LoroEngine` (authoritative per `loro/snapshot.rs`)
-/// observes the recovered content and the apply cursor advances over the
-/// synthetic seq. Without this dispatch the engine misses the recovered
-/// text permanently once a later op's `MAX`-semantics cursor advance leaps
-/// past the synthetic seq — risking old-text resurrection on a later CRDT
-/// merge or `save_all_engines`. Background cache rebuilds (tags, pages,
-/// FTS, block_links) are still handled separately by
-/// `refresh_caches_for_recovered_drafts`.
+/// The derived caches are left to `refresh_caches_for_recovered_drafts`.
 pub(super) async fn recover_single_draft(
     pool: &SqlitePool,
     device_id: &str,
@@ -92,72 +81,55 @@ pub(super) async fn recover_single_draft(
     check_block_id_shape(draft.block_id.as_str())?;
     let prev_edit = find_prev_edit(pool, draft.block_id.as_str(), device_id).await?;
 
-    // The synthetic op and the `blocks.content` update land in one IMMEDIATE
-    // transaction — same pattern as commands::edit_block_inner. The direct
-    // content UPDATE keeps SQL consistent with op_log even if the engine
-    // dispatch below fails.
+    // The op, the block's text and the engine's delta commit together, as in
+    // `commands::flush_draft_inner`: the next boot builds the engines from their
+    // saved rows, so an op that committed ahead of its delta would be in none.
+    let state = materializer.loro_state();
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "draft_recovery").await?;
-    let written = agaric_engine::draft::write_draft_in_tx(
-        &mut tx,
-        materializer.loro_state(),
-        device_id,
-        draft,
-        (prev_edit, None),
-    )
-    .await?;
-    let record = match written {
-        DraftWrite::Superseded => {
-            tx.commit().await?;
-            return Ok(false);
-        }
-        // Never append an over-cap op. `edit_block_inner` and the flush
-        // paths reject this content, so recovery must not smuggle it into the
-        // op log and on to peers. This LOSES that text, deliberately. The
-        // `block_drafts` row stays, but nothing reads one back. `Err`, not
-        // `Ok(false)`, because the caller deletes the row on either `Ok`.
-        DraftWrite::Oversized(len) => {
-            return Err(agaric_engine::draft::oversized_draft(len));
-        }
-        DraftWrite::Written { record, to_text } => {
-            agaric_engine::block_ops::set_block_content(&mut tx, draft.block_id.as_str(), &to_text)
+    let revert = agaric_engine::loro::revert::RevertScope::arm(state);
+    let written = async {
+        let written = agaric_engine::draft::write_draft_in_tx(
+            &mut tx,
+            state,
+            device_id,
+            draft,
+            (prev_edit, None),
+        )
+        .await?;
+        match written {
+            DraftWrite::Superseded => Ok(false),
+            // Never append an over-cap op. `edit_block_inner` and the flush
+            // paths reject this content, so recovery must not smuggle it into the
+            // op log and on to peers. This LOSES that text, deliberately. The
+            // `block_drafts` row stays, but nothing reads one back. `Err`, not
+            // `Ok(false)`, because the caller deletes the row on either `Ok`.
+            DraftWrite::Oversized(len) => Err(agaric_engine::draft::oversized_draft(len)),
+            DraftWrite::Written { record, .. } => {
+                apply_op_projected(&mut tx, &record, state, false).await?;
+                // As a command's commit does for its ops.
+                raise_pages_last_edited_ms(
+                    &mut tx,
+                    &[(draft.block_id.as_str(), record.created_at)],
+                )
                 .await?;
-            record
+                Ok(true)
+            }
         }
-    };
-    tx.commit().await?;
-
-    // Dispatch the synthetic record to the materializer as a
-    // foreground ApplyOp so the Loro engine applies the recovered content
-    // and the apply cursor advances over the synthetic seq. The apply is
-    // idempotent over the direct SQL write above (the EditBlock projection
-    // writes the same content).
-    //
-    // If the enqueue fails, the op is committed to op_log but the
-    // engine never observes it — it sits with `seq > cursor`, unapplied.
-    // Returning `Ok(true)` here would let the caller push this block into
-    // `drafts_recovered` and report a phantom success while the engine is
-    // silently stale. Instead we escalate to `error!` and return `Err`, so
-    // the caller funnels it into `draft_errors` (an honest failure report).
-    // The committed op_log row is NOT rolled back — the SQL recovery is
-    // intact and a later boot replay can still apply it; only the
-    // success-claim is withheld.
-    if let Err(e) = materializer
-        .enqueue_foreground(agaric_engine::materializer::MaterializeTask::ApplyOp(
-            std::sync::Arc::new(record),
-        ))
-        .await
-    {
-        tracing::error!(
-            block_id = %draft.block_id,
-            error = %e,
-            "draft recovery: failed to enqueue synthetic edit op for engine \
-             apply — the Loro engine has not observed the recovered content; \
-             reporting recovery as failed rather than a phantom success (#1322)"
-        );
-        return Err(AppError::Channel(format!(
-            "draft recovery: failed to enqueue synthetic edit op for block {}: {e}",
-            draft.block_id
-        )));
+    }
+    .await;
+    let pending = revert.detach();
+    match written {
+        Ok(written) => {
+            agaric_engine::loro::delta::commit_with_deltas(tx, &state.registry, pending).await?;
+            if !written {
+                return Ok(false);
+            }
+        }
+        Err(e) => {
+            // Rewound before `tx` drops and releases the write lock.
+            pending.revert();
+            return Err(e);
+        }
     }
 
     tracing::info!(block_id = %draft.block_id, "recovered unflushed draft");

@@ -114,12 +114,32 @@ function FilterSyntaxBody() {
             <td>{t('search.help.filter.cell.edited')}</td>
           </tr>
           <tr>
+            <td className="pr-3">created:RANGE</td>
+            <td>{t('search.help.filter.cell.created')}</td>
+          </tr>
+          <tr>
             <td className="pr-3">prop:KEY=VALUE</td>
             <td>{t('search.help.filter.cell.prop')}</td>
           </tr>
           <tr>
+            <td className="pr-3">prop:KEY&gt;=VALUE</td>
+            <td>{t('search.help.filter.cell.propCompare')}</td>
+          </tr>
+          <tr>
             <td className="pr-3">not-prop:KEY=VALUE</td>
             <td>{t('search.help.filter.cell.notProp')}</td>
+          </tr>
+          <tr>
+            <td className="pr-3">block-type:VALUE</td>
+            <td>{t('search.help.filter.cell.blockType')}</td>
+          </tr>
+          <tr>
+            <td className="pr-3">links-to:[[NAME]]</td>
+            <td>{t('search.help.filter.cell.linksTo')}</td>
+          </tr>
+          <tr>
+            <td className="pr-3">linked-from:[[NAME]]</td>
+            <td>{t('search.help.filter.cell.linkedFrom')}</td>
           </tr>
           <tr>
             <td className="pr-3">"phrase"</td>
@@ -128,6 +148,10 @@ function FilterSyntaxBody() {
           <tr>
             <td className="pr-3">AND / OR / NOT</td>
             <td>{t('search.help.filter.cell.boolean')}</td>
+          </tr>
+          <tr>
+            <td className="pr-3">OR / NOT / ( )</td>
+            <td>{t('search.help.filter.cell.booleanFilters')}</td>
           </tr>
         </tbody>
       </table>

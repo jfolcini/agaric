@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { FilterChipRow } from '@/components/search/FilterChipRow'
-import type { FilterToken } from '@/lib/search-query'
+import { type FilterToken, parse } from '@/lib/search-query'
 
 describe('FilterChipRow', () => {
   it('renders nothing when there are no filters and no trailing slot', () => {
@@ -26,6 +26,18 @@ describe('FilterChipRow', () => {
     render(<FilterChipRow filters={filters} onRemove={vi.fn()} onClearAll={vi.fn()} />)
     expect(screen.getByText('tag:#urgent')).toBeInTheDocument()
     expect(screen.getByText('path:Journal/*')).toBeInTheDocument()
+  })
+
+  it('says NOT on the chips a NOT turns around, and only on those', async () => {
+    const { filters, expr } = parse('tag:#a NOT (state:TODO OR NOT state:DONE) NOT priority:1')
+    const { container } = render(
+      <FilterChipRow filters={filters} expr={expr} onRemove={vi.fn()} onClearAll={vi.fn()} />,
+    )
+    for (const label of ['tag:#a', 'NOT state:TODO', 'state:DONE', 'NOT priority:1']) {
+      expect(screen.getByRole('group', { name: `Filter: ${label}` })).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: 'Remove filter NOT priority:1' })).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('as a line shows the chips and the error of an invalid one, and is absent without one', async () => {

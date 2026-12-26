@@ -57,6 +57,9 @@ describe('parseEditedValue', () => {
     '2026-02-30',
     '>7d',
     '>=',
+    '2026-12-03..2026-12-01',
+    '2026-12-01..',
+    '1..5',
     '=>2026-01-01',
     '<>2026-01-01',
     'x2026-01-01',
@@ -72,6 +75,7 @@ describe('parseEditedValue', () => {
     ['>=2026-12-01', '2026-12-01T05:00:00.000Z', LAST],
     ['<2026-12-01', FIRST, '2026-12-01T04:59:59.999Z'],
     ['<=2026-12-01', FIRST, '2026-12-02T04:59:59.999Z'],
+    ['2026-12-01..2026-12-03', '2026-12-01T05:00:00.000Z', '2026-12-04T04:59:59.999Z'],
   ])('%s is a window of local days', (value, start, end) => {
     inNewYork(() => {
       expect(parseEditedValue(value)).toEqual({ type: 'Range', start, end })
@@ -89,8 +93,10 @@ describe('parseEditedValue', () => {
   })
 
   it('stays inside the years the engine reads', () => {
-    expect(parseEditedValue('0000-01-01')).toEqual({ type: 'Range', start: FIRST, end: FIRST })
-    expect(parseEditedValue('>9999-12-31')).toEqual({ type: 'Range', start: LAST, end: LAST })
+    inNewYork(() => {
+      expect(parseEditedValue('0000-01-01')).toEqual({ type: 'Range', start: FIRST, end: FIRST })
+      expect(parseEditedValue('>9999-12-31')).toEqual({ type: 'Range', start: LAST, end: LAST })
+    })
   })
 
   it.each([

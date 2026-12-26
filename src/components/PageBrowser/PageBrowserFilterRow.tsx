@@ -113,6 +113,13 @@ function hasPropertySummary(
   if (predicate.type === 'Exists') return t('pageBrowser.filter.summaryHasProperty', { key })
   if (predicate.type === 'NotExists') return t('pageBrowser.filter.summaryNotHasProperty', { key })
 
+  if (predicate.type === 'Between') {
+    return t('pageBrowser.filter.summaryProperty', {
+      key,
+      op: '=',
+      value: `${predicate.from.value}..${predicate.to.value}`,
+    })
+  }
   // The glyph comes from the total `PROPERTY_OP_CHIP` table, which cannot
   // silently absorb a ninth operator (see its doc comment).
   const chip = PROPERTY_OP_CHIP[predicate.type]

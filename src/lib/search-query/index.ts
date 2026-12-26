@@ -17,7 +17,7 @@ export { ensureRegistered } from '@/lib/search-query/register'
 export { looksLikeUnknownPrefix, recognise, registerTokenPrefix } from '@/lib/search-query/registry'
 export {
   addFilter,
-  holdsOr,
+  needsTree,
   removeFilterAt,
   serialize,
   tokenSource,

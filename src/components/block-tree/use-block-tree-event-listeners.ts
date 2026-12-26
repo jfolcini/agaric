@@ -57,7 +57,7 @@ import { notify } from '@/lib/notify'
 import { type BlockCommandHandler, registerBlockCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { clearTaskStates, type PageBlockState } from '@/stores/page-blocks'
-import { holdUndoWhile } from '@/stores/undo-holds'
+import { holdUndoWhile, undoHolds } from '@/stores/undo-holds'
 
 /** Known callout variants (mirrors `CALLOUT_CONFIG` in RichContentRenderer). */
 const CALLOUT_TYPES = new Set(['info', 'warning', 'tip', 'error', 'note'])
@@ -267,8 +267,13 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       const saved = pageStore.getState().blocksById.get(blockId)
       if (!style || !saved || contentShowsListMarker(saved.content ?? '')) return
       if ((saved.todo_state ?? null) !== null) return
+      // The change's own writes. Until its save answers, the text given back still
+      // equals the text last saved, so a flush saves nothing, and `/code` clears the
+      // style once more after its save.
+      const writes = undoHolds(rootParentId)
       void holdUndoWhile(rootParentId, async () => {
         try {
+          await Promise.all(writes)
           await flushActiveDraft()
           notifyUndo(rootParentId, await setListStyle(blockId, style))
         } catch (err) {

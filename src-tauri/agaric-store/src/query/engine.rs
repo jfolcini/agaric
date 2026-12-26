@@ -177,6 +177,7 @@ impl QueryCursor {
 }
 
 /// The definitions of the property keys `sort` names, the built-in ones first.
+/// A key kept in a block column sorts by that column and needs none.
 async fn read_sort_definitions(
     pool: &SqlitePool,
     space_id: &str,
@@ -187,6 +188,9 @@ async fn read_sort_definitions(
         let SortSource::Property { key } = &key.source else {
             continue;
         };
+        if property_column(key).is_some() {
+            continue;
+        }
         let def = match crate::op::builtin_property_def(key) {
             Some(def) => SortDefinition {
                 value_type: Some(def.value_type.to_string()),
@@ -250,7 +254,8 @@ fn property_sort_expr(
     ));
     let value = format!(
         "COALESCE(sp{n}.value_num, sp{n}.value_bool, sp{n}.value_date, \
-         NULLIF(sp{n}.value_text, ''), sr{n}.content, {item})"
+         NULLIF(sp{n}.value_text, ''), \
+         IIF(sr{n}.id IS NULL, {item}, NULLIF(sr{n}.content, '')))"
     );
     let ranked = match &def.options {
         Some(options) => option_rank(&value, bind(&mut sort.binds, options)),
@@ -355,6 +360,20 @@ fn resolve_sort(
             desc: key.desc,
             is_rank: false,
         });
+        if matches!(
+            key.source,
+            SortSource::Column {
+                name: SortColumn::Title
+            }
+        ) {
+            // Titles that differ only in case or accents share a key: each
+            // page keeps its blocks together, whatever the next term is.
+            resolved.terms.push(SortTerm {
+                expr: "b.page_id".to_string(),
+                desc: true,
+                is_rank: false,
+            });
+        }
     }
     if resolved.terms.is_empty() && has_fulltext {
         resolved.terms.push(relevance(false));
@@ -448,16 +467,7 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
             // reject it here like the Pages and Search surfaces do.
             // The compiler drops a malformed `created` bound, widening the
             // match, and compares due/scheduled dates lexically.
-            match primitive {
-                FilterPrimitive::LastEdited { spec } => spec.validate()?,
-                FilterPrimitive::DueDate { predicate }
-                | FilterPrimitive::Scheduled { predicate } => predicate.validate()?,
-                FilterPrimitive::Created { after, before } => {
-                    crate::backlink::filters::resolve_range_bound(after.as_ref())?;
-                    crate::backlink::filters::resolve_range_bound(before.as_ref())?;
-                }
-                _ => {}
-            }
+            primitive.validate_dates()?;
             // `has-parent-matching` carries a nested FilterExpr (the
             // parent matcher); its leaves must be gated too, or an unsupported
             // key could slip in via the sub-expression.

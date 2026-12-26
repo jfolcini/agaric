@@ -35,6 +35,8 @@ mod everyday_history_tests;
 #[cfg(test)]
 mod kept_at_a_purge_tests;
 #[cfg(test)]
+mod merged_day_tests;
+#[cfg(test)]
 mod move_sync_proptest;
 #[cfg(test)]
 mod session_save_tests;
@@ -54,3 +56,5 @@ mod two_device_move_tests;
 mod undo_in_trash_tests;
 #[cfg(test)]
 mod undo_keeps_moved_block_tests;
+#[cfg(test)]
+mod undo_keeps_their_text_tests;

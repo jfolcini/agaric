@@ -2732,3 +2732,31 @@ export async function pickTagAction(
   await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click()
   await page.getByRole('menuitem', { name: action, exact: true }).click()
 }
+
+interface HeldAnswerWindow {
+  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
+  __answerHeld?: () => void
+}
+
+/** `command` writes at once, and answers only on `answerHeld`; with `toText`, where its text starts so. */
+export async function holdAnswer(page: Page, command: string, toText = ''): Promise<void> {
+  await page.evaluate(
+    ([held, start]) => {
+      const w = window as unknown as HeldAnswerWindow
+      const { invoke } = w.__TAURI_INTERNALS__
+      const answered = new Promise<void>((resolve) => {
+        w.__answerHeld = resolve
+      })
+      w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
+        const answer = await invoke(cmd, args, opts)
+        const text = (args as { toText?: string } | undefined)?.toText ?? ''
+        if (cmd === held && text.startsWith(start)) await answered
+        return answer
+      }
+    },
+    [command, toText] as const,
+  )
+}
+
+export const answerHeld = (page: Page) =>
+  page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())

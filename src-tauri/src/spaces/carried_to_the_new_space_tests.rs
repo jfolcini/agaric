@@ -557,6 +557,34 @@ async fn a_block_dragged_from_another_page_under_a_new_one_follows_the_page_7775
     let _ = one;
 }
 
+/// What A wrote under the block B dragged comes with the import that takes the
+/// page out of its old doc.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_the_mover_wrote_under_a_dragged_block_follows_the_page() {
+    let (a, b, page, [_one]) = plan().await;
+    let other = a.page("Other", WORK).await;
+    let dragged = a.block(&other, "dragged").await;
+    let under = a.block(&dragged, "under it").await;
+    met(&a, &b, &BOTH).await;
+
+    let new = b.block(&page, "new").await;
+    b.drag(&dragged, &new, 0).await;
+    a.edit(&under, "under it, edited on A").await;
+    a.block(&dragged, "added on A").await;
+    a.move_page(&page, PERSONAL).await;
+
+    let outline = [
+        "1",
+        "new",
+        "  dragged",
+        "    under it, edited on A",
+        "    added on A",
+    ];
+    b.pull(&a, &BOTH).await;
+    assert_eq!(b.outline(&page).await, outline);
+    ends_as(&a, &b, &page, &outline).await;
+}
+
 /// The device that moved the page hears of the drag before the one that
 /// dragged has heard of the move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1852,6 +1880,132 @@ async fn a_page_moved_between_two_docs_leaves_the_block_dragged_off_it_whole_777
         assert_eq!(device.outline(&page).await, ["1"], "{}", device.id);
         let dragged = ["edited on B", "  kid", "    added under it", "  added on B"];
         assert_eq!(device.outline(&other).await, dragged, "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+// The Trash.
+
+/// A deleted the block for good, B had written on it. Between two docs of a
+/// pull B deletes it: what B wrote is kept in the Trash all the same, on both
+/// devices.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_deleted_while_its_purge_waits_is_kept_in_both_trashes_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    a.trash(&one).await;
+    crate::commands::purge_block_inner(&a.pool, a.id, &a.mat, one.clone())
+        .await
+        .unwrap();
+    b.edit(&one, "edited on B").await;
+    b.import(&a, WORK).await;
+    b.trash(&one).await;
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(
+            deferred_purges(&device.pool).await,
+            [""; 0],
+            "{}",
+            device.id
+        );
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+        assert!(device.trash_times().await.contains_key("edited on B"));
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// Both deleted the block, and the Trash of B has it under A's time. Emptied
+/// there, it is gone on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_both_devices_deleted_goes_when_the_trash_is_emptied_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    b.trash(&one).await;
+    a.trash(&one).await;
+    b.pull(&a, &BOTH).await;
+
+    let emptied = crate::commands::purge_all_deleted_inner(&b.pool, b.id, &b.mat).await;
+    assert_eq!(emptied.unwrap().affected_count, 1);
+    b.mat.flush_background().await.unwrap();
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.row(&one).await, None, "{}", device.id);
+        assert_eq!(device.holders(&one), [""; 0], "{}", device.id);
+        assert_eq!(device.outline(&page).await, ["2"], "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// Deleted, restored from the Trash, and both undone one after the other: the
+/// block is back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_is_undone_after_the_restore_of_it_was_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let at = b.delete(&one).await;
+    b.restore(&one, at).await;
+    b.undo_last("restore_block").await;
+    assert_eq!(b.outline(&page).await, ["2"]);
+
+    b.undo_last("delete_block").await;
+    assert_eq!(b.outline(&page).await, ["1", "2"]);
+    settle(&a, &b, &BOTH).await;
+    assert_eq!(a.outline(&page).await, ["1", "2"]);
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// B adds a block, A deletes it, and B undoes the add: the block keeps the time
+/// it went to the Trash on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undone_add_of_a_block_in_the_trash_keeps_its_trash_time_7775() {
+    let (a, b, page, [_]) = plan().await;
+    let new = b.block(&page, "added on B").await;
+    settle(&a, &b, &BOTH).await;
+    let at = a.delete(&new).await;
+    settle(&a, &b, &BOTH).await;
+
+    b.undo_last("create_block").await;
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        let times = device.trash_times().await;
+        assert_eq!(times.get("added on B"), Some(&at), "{}", device.id);
+    }
+    assert_same_notes(&a, &b, &BOTH).await;
+}
+
+/// A's delete was restored on B, who deleted the block again. A restores it and
+/// reverts its own delete and restore in one go: the block is there as before
+/// both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_and_a_restore_are_reverted_together_after_another_delete_7775() {
+    let (a, b, page, [one, _]) = plan().await;
+    let at = a.delete(&one).await;
+    settle(&a, &b, &BOTH).await;
+    b.restore(&one, at).await;
+    let again = b.delete(&one).await;
+    settle(&a, &b, &BOTH).await;
+    a.restore(&one, again).await;
+
+    let own: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT device_id, seq FROM op_log WHERE block_id = ? AND device_id = ? \
+         AND op_type IN ('delete_block', 'restore_block')",
+    )
+    .bind(one.as_str())
+    .bind(a.id)
+    .fetch_all(&a.pool)
+    .await
+    .unwrap();
+    assert_eq!(own.len(), 2);
+    let own = own
+        .into_iter()
+        .map(|(device_id, seq)| agaric_store::op::OpRef { device_id, seq })
+        .collect();
+    crate::commands::revert_ops_inner(&a.pool, a.id, &a.mat, own)
+        .await
+        .unwrap();
+
+    settle(&a, &b, &BOTH).await;
+    for device in [&a, &b] {
+        assert_eq!(device.outline(&page).await, ["1", "2"], "{}", device.id);
     }
     assert_same_notes(&a, &b, &BOTH).await;
 }

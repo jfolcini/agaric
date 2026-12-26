@@ -16,8 +16,24 @@ import { parseEditedValue } from '@/lib/last-edited'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { validateGlob } from '@/lib/search-query/glob-validate'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
+import {
+  pageRef,
+  readOrdered,
+  readRange,
+  readsAsTyped,
+  shiftDay,
+} from '@/lib/search-query/property-value'
 import { registerTokenPrefix, type ValueParser } from '@/lib/search-query/registry'
-import type { DateOp, FilterToken, NamedDateRange } from '@/lib/search-query/types'
+import {
+  BLOCK_TYPES,
+  type CreatedValue,
+  type DateFilterValue,
+  type DateOp,
+  type FilterToken,
+  type NamedDateRange,
+  PROP_OPERATOR,
+  type PropOp,
+} from '@/lib/search-query/types'
 import { prefixed, ValidationCode } from '@/lib/search-query/validation-codes'
 import { isTodoState } from '@/lib/task-states'
 
@@ -46,8 +62,8 @@ function isKnownPriority(value: string): boolean {
 }
 
 /**
- * Factory for the `state:` / `not-state:` / `priority:` / `not-priority:`
- * recogniser family — four token prefixes that share one shape: reject an
+ * Factory for the `state:` / `priority:` / `block-type:` recognisers and their
+ * `not-` forms — token prefixes that share one shape: reject an
  * empty value, reject an out-of-vocabulary value, otherwise emit a
  * `{ kind, value, span }` token. Single-sourced here so the empty-value
  * contract and the `unknown <noun>` message can only be edited in one place.
@@ -55,12 +71,17 @@ function isKnownPriority(value: string): boolean {
  * `prefix` is the full token prefix including the trailing `:` (e.g.
  * `state:`), so it reconstructs both the `source` (`${prefix}${value}`) and
  * the `<prefix> value required` copy. `noun` is the display word in the
- * unknown-value error (`state` / `priority`).
+ * unknown-value error (`state` / `priority` / `block type`).
  */
-function simpleValueRecogniser<K extends 'state' | 'notState' | 'priority' | 'notPriority'>(
+function simpleValueRecogniser<
+  K extends 'state' | 'notState' | 'priority' | 'notPriority' | 'blockType' | 'notBlockType',
+>(
   prefix: string,
   kind: K,
-  unknownKey: 'searchQuery.unknownState' | 'searchQuery.unknownPriority',
+  unknownKey:
+    | 'searchQuery.unknownState'
+    | 'searchQuery.unknownPriority'
+    | 'searchQuery.unknownBlockType',
   isKnown: (value: string) => boolean,
 ): ValueParser {
   return (value, span) => {
@@ -96,6 +117,10 @@ function stripSurroundingQuotes(value: string): string {
     return value.slice(1, -1)
   }
   return value
+}
+
+function invalid(source: string, error: string, span: [number, number]): FilterToken {
+  return { kind: 'invalid', source, error, span }
 }
 
 const TAG_PREFIXES = { tag: 'tag:', under: 'under:', notTag: 'not-tag:' } as const
@@ -212,9 +237,35 @@ export function ensureRegistered(): void {
     ),
   )
 
+  for (const [prefix, kind] of [
+    ['block-type:', 'blockType'],
+    ['not-block-type:', 'notBlockType'],
+  ] as const) {
+    registerTokenPrefix(
+      prefix,
+      simpleValueRecogniser(prefix, kind, 'searchQuery.unknownBlockType', (value) =>
+        BLOCK_TYPES.includes(value),
+      ),
+    )
+  }
+
+  // A page is always in brackets, so a title with spaces needs no other quoting.
+  for (const [prefix, kind] of [
+    ['links-to:', 'linksTo'],
+    ['linked-from:', 'linkedFrom'],
+  ] as const) {
+    registerTokenPrefix(prefix, (value, span) => {
+      const page = pageRef(value)
+      return page
+        ? { kind, value: page, span }
+        : invalid(`${prefix}${value}`, t('searchQuery.pageExpected', { prefix }), span)
+    })
+  }
+
   // Due: / scheduled: share the date-value parser.
   registerTokenPrefix('due:', (value, span) => parseDateToken(value, span, 'due'))
   registerTokenPrefix('scheduled:', (value, span) => parseDateToken(value, span, 'scheduled'))
+  registerTokenPrefix('created:', parseCreatedToken)
 
   registerTokenPrefix('edited:', (value, span) => {
     const spec = parseEditedValue(value)
@@ -245,6 +296,7 @@ export function ensureRegistered(): void {
  * - absolute date (treated as `=YYYY-MM-DD`): `2026-05-17`
  * - comparison form: `<2026-06-01`, `<=2026-06-01`, `=2026-06-01`,
  *   `>=2026-01-01`, `>2026-01-01`
+ * - range, both days included: `2026-01-01..2026-01-31`
  *
  * Validation is strict: an unknown bucket keyword or an unparseable
  * date yields an `invalid` chip whose error text carries the shared
@@ -297,53 +349,69 @@ function parseDateToken(
       span,
     }
   }
-  // Comparison form? Operators (longest first to avoid `<` shadowing `<=`).
+  const read = readDays(value)
+  return typeof read === 'string'
+    ? invalid(`${kind}:${value}`, prefixed(ValidationCode.InvalidDateFilter, read), span)
+    : { kind, raw: value, value: read, span }
+}
+
+/** A date, a comparison with one, or a range of them; else why it is none. */
+function readDays(value: string): Exclude<DateFilterValue, { kind: 'named' }> | string {
+  // Operators longest first, so `<` does not shadow `<=`.
   const ops: ReadonlyArray<DateOp> = ['<=', '>=', '<', '>', '=']
-  for (const op of ops) {
-    if (value.startsWith(op)) {
-      const rest = value.slice(op.length)
-      if (!isIsoDate(rest)) {
-        return {
-          kind: 'invalid',
-          source: `${kind}:${value}`,
-          error: prefixed(
-            ValidationCode.InvalidDateFilter,
-            t('searchQuery.dateExpectedAfterOperator', { op, rest }),
-          ),
-          span,
-        }
-      }
-      return {
-        kind,
-        raw: value,
-        value: { kind: 'op', op, date: rest },
-        span,
-      }
+  const op = ops.find((o) => value.startsWith(o))
+  if (op !== undefined) {
+    const rest = value.slice(op.length)
+    return isIsoDate(rest)
+      ? { kind: 'op', op, date: rest }
+      : t('searchQuery.dateExpectedAfterOperator', { op, rest })
+  }
+  if (isIsoDate(value)) return { kind: 'op', op: '=', date: value }
+  if (!value.includes('..')) return t('searchQuery.unknownDate', { value })
+  const range = readRange(value)
+  return range !== null && range !== 'invalid' && range.from.type === 'Date'
+    ? { kind: 'range', from: range.from.value, to: String(range.to.value) }
+    : t('searchQuery.rangeInvalid', { value })
+}
+
+/** The days a `created:` date keeps, from the start of the first to the start of the one after the last. */
+function createdDays(read: Exclude<DateFilterValue, { kind: 'named' }>): CreatedValue {
+  if (read.kind === 'range') return { after: read.from, before: shiftDay(read.to, 1) }
+  const next = shiftDay(read.date, 1)
+  switch (read.op) {
+    case '<': {
+      return { after: null, before: read.date }
+    }
+    case '<=': {
+      return { after: null, before: next }
+    }
+    case '=': {
+      return { after: read.date, before: next }
+    }
+    case '>=': {
+      return { after: read.date, before: null }
+    }
+    case '>': {
+      return { after: next, before: null }
     }
   }
-  // Bare ISO date — treat as `=YYYY-MM-DD`.
-  if (isIsoDate(value)) {
-    return {
-      kind,
-      raw: value,
-      value: { kind: 'op', op: '=', date: value },
-      span,
-    }
-  }
-  return {
-    kind: 'invalid',
-    source: `${kind}:${value}`,
-    error: prefixed(ValidationCode.InvalidDateFilter, t('searchQuery.unknownDate', { value })),
-    span,
-  }
+}
+
+/** `created:` takes the dates `due:` does, but none of its words. */
+function parseCreatedToken(value: string, span: [number, number]): FilterToken {
+  const source = `created:${value}`
+  if (value === '') return invalid(source, t('searchQuery.valueRequired', { prefix: source }), span)
+  const read = readDays(value)
+  return typeof read === 'string'
+    ? invalid(source, prefixed(ValidationCode.InvalidDateFilter, read), span)
+    : { kind: 'created', raw: value, value: createdDays(read), span }
 }
 
 /**
  * Parse the value portion of a `prop:` / `not-prop:` token.
  *
- * Shape: `key=value`. The `=` is mandatory (a bare `prop:key` falls
- * back to an invalid chip — the plan's "v1 always pairs key with
- * value" rule). An empty value (`prop:key=`) is permitted and matches
+ * Shape: `key=value`, or another comparison in place of the `=`. The
+ * comparison is mandatory. An empty value after `=` (`prop:key=`) matches
  * "block has this key at all" (documented in `docs/SEARCH.md`).
  */
 function parsePropToken(
@@ -355,35 +423,48 @@ function parsePropToken(
   // reconstructing `kind === 'prop' ? 'prop' : 'not-prop'` at every
   // error site below.
   const label = kind === 'prop' ? 'prop' : 'not-prop'
+  const source = `${label}:${value}`
   if (value.length === 0) {
-    return {
-      kind: 'invalid',
-      source: `${label}:${value}`,
-      error: t('searchQuery.propKeyValueRequired', { prefix: label }),
-      span,
-    }
+    return invalid(source, t('searchQuery.propKeyValueRequired', { prefix: label }), span)
   }
-  const eq = value.indexOf('=')
-  if (eq < 0) {
-    return {
-      kind: 'invalid',
-      source: `${label}:${value}`,
-      error: t('searchQuery.propExpectedKeyEqualsValue', { prefix: label }),
-      span,
-    }
+  const match = PROP_OPERATOR.exec(value)
+  if (!match) {
+    return invalid(source, t('searchQuery.propExpectedKeyEqualsValue', { prefix: label }), span)
   }
-  const key = value.slice(0, eq)
-  let propValue = value.slice(eq + 1)
+  const key = value.slice(0, match.index)
+  const operator = match[0]
+  const raw = value.slice(match.index + operator.length)
   if (key.length === 0) {
-    return {
-      kind: 'invalid',
-      source: `${label}:${value}`,
-      error: t('searchQuery.propKeyEmpty', { prefix: label }),
-      span,
-    }
+    return invalid(source, t('searchQuery.propKeyEmpty', { prefix: label }), span)
   }
   // `prop:key="value with spaces"`: strip the surrounding
   // quotes (shared helper; see `stripSurroundingQuotes`).
-  propValue = stripSurroundingQuotes(propValue)
-  return { kind, key, value: propValue, span }
+  const text = stripSurroundingQuotes(raw)
+  const quoted = text !== raw && readsAsTyped(text)
+  const op = operator === '=' ? undefined : (operator as PropOp)
+  const error = propValueError(`${label}:${key}${operator}`, op, raw)
+  if (error !== null) return invalid(source, error, span)
+  return {
+    kind,
+    key,
+    ...(op === undefined ? {} : { op }),
+    value: text,
+    ...(quoted ? { quoted } : {}),
+    span,
+  }
+}
+
+/** Why the bare `raw` cannot follow `prefix`, or `null` when it can. */
+function propValueError(prefix: string, op: PropOp | undefined, raw: string): string | null {
+  if (op === '~=' || op === '^=') {
+    return stripSurroundingQuotes(raw) === '' ? t('searchQuery.valueRequired', { prefix }) : null
+  }
+  if (op !== undefined) {
+    return readOrdered(raw) === null
+      ? t('searchQuery.orderedValueExpected', { op, value: raw })
+      : null
+  }
+  // A quoted value is text, and reads as neither.
+  if (readRange(raw) === 'invalid') return t('searchQuery.rangeInvalid', { value: raw })
+  return pageRef(raw) === '' ? t('searchQuery.pageExpected', { prefix }) : null
 }

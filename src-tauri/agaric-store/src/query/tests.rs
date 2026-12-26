@@ -2530,10 +2530,18 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
 
 /// A date, a range and a version held as text are not numbers.
 #[tokio::test]
-async fn a_text_that_only_starts_with_a_number_is_not_summed() {
+async fn a_text_that_only_looks_like_a_number_is_not_summed() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
-    for (block, value) in [(B1, "-2.5"), (B2, "2026-01-05"), (B3, "1.2.3"), (B4, "1-2")] {
+    let dash = "01DASH0000000000000000000";
+    insert_block(&pool, dash, Some(SPACE), "content", None, None, None).await;
+    for (block, value) in [
+        (B1, "-2.5"),
+        (B2, "2026-01-05"),
+        (B3, "1.2.3"),
+        (B4, "1-2"),
+        (dash, "-"),
+    ] {
         set_property(&pool, block, "misc", value).await;
     }
     let mut request = req(default_filter());
@@ -3020,6 +3028,7 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     const BODY: &str = "01SOURCEBODY0000000000000B";
     const TRASHED: &str = "01SOURCETRASH000000000000D";
     const ELSEWHERE: &str = "01ELSEWHERE00000000000000E";
+    const QUERY: &str = "01SOURCEQUERY000000000000C";
     insert_on_page(&pool, LINK_SOURCE, "page", LINK_SOURCE, false).await;
     insert_on_page(&pool, BODY, "content", LINK_SOURCE, false).await;
     insert_on_page(&pool, TRASHED, "content", LINK_SOURCE, true).await;
@@ -3030,6 +3039,15 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     // A trashed block on the page and another page hold the rest.
     insert_link(&pool, TRASHED, "01B3000000000000000000000").await;
     insert_link(&pool, ELSEWHERE, "01B4000000000000000000000").await;
+    // A query block on the page names a page to look for, which is no link.
+    insert_on_page(&pool, QUERY, "content", LINK_SOURCE, false).await;
+    insert_link(&pool, QUERY, ELSEWHERE).await;
+    sqlx::query("UPDATE blocks SET content = '{{query links-to:[[' || ? || ']]}}' WHERE id = ?")
+        .bind(ELSEWHERE)
+        .bind(QUERY)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let resp = compile_and_run(
         &pool,
@@ -3544,6 +3562,34 @@ async fn malformed_last_edited_range_is_rejected_before_compile_4638() {
             assert!(message.contains("range start"), "got: {message}");
         }
         other => panic!("expected Err(Validation), got {other:?}"),
+    }
+}
+
+/// The compiler compares a due or scheduled date as text and drops a creation
+/// bound it cannot read, so a malformed one would change the answer in silence.
+#[tokio::test]
+async fn a_malformed_date_in_a_filter_is_refused() {
+    use crate::filters::primitive::DatePredicate;
+    let (pool, _dir) = test_pool().await;
+    let typo = || "2026-13-01".to_owned();
+    let on = || DatePredicate::On { date: typo() };
+    for primitive in [
+        FilterPrimitive::DueDate { predicate: on() },
+        FilterPrimitive::Scheduled { predicate: on() },
+        FilterPrimitive::Created {
+            after: Some(typo()),
+            before: None,
+        },
+        FilterPrimitive::Created {
+            after: None,
+            before: Some(typo()),
+        },
+    ] {
+        let refused = compile_and_run(&pool, req(leaf(primitive.clone()))).await;
+        assert!(
+            matches!(refused, Err(AppError::Validation { .. })),
+            "{primitive:?}: {refused:?}"
+        );
     }
 }
 
@@ -4098,4 +4144,113 @@ async fn leaving_out_a_page_name_keeps_blocks_on_no_page() {
         .unwrap();
         assert_eq!(ids(&resp), everywhere_else, "{pattern}");
     }
+}
+
+/// `true` and `false` find a checkbox as well as the text, and a day the same
+/// day held as text.
+#[tokio::test]
+async fn a_property_equals_a_checkbox_and_a_day_held_as_text() {
+    use crate::filters::primitive::{PropertyPredicate, PropertyValue};
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let ids_of = ["01B1", "01B2", "01B3", "01B4"].map(|id| format!("{id}{}", "0".repeat(21)));
+    set_property_bool(&pool, &ids_of[0], "done", true).await;
+    set_property_bool(&pool, &ids_of[1], "done", false).await;
+    for (id, value) in [(&ids_of[2], "true"), (&ids_of[3], "2026-03-01")] {
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'done', ?)",
+        )
+        .bind(id)
+        .bind(value)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let run = async |value: PropertyValue| {
+        let request = req(leaf(FilterPrimitive::HasProperty {
+            key: "done".to_owned(),
+            predicate: PropertyPredicate::Eq { value },
+        }));
+        ids(&compile_and_run(&pool, request).await.unwrap())
+    };
+    let text = |value: &str| PropertyValue::Text {
+        value: value.to_owned(),
+    };
+    assert_eq!(run(text("true")).await, set(&[&ids_of[0], &ids_of[2]]));
+    assert_eq!(run(text("false")).await, set(&[&ids_of[1]]));
+    let day = PropertyValue::Date {
+        value: "2026-03-01".to_owned(),
+    };
+    assert_eq!(run(day).await, set(&[&ids_of[3]]));
+}
+
+/// A range holds for one value the property has: the scalar, one item of the
+/// list, or the `blocks` column of a key kept there. A list with an item on
+/// each side of the range has none in it.
+#[tokio::test]
+async fn a_property_range_holds_for_one_value() {
+    use crate::filters::primitive::{PropertyPredicate, PropertyValue};
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let ids_of = ["01B1", "01B2", "01B3", "01B4"].map(|id| format!("{id}{}", "0".repeat(21)));
+    for (id, column, value) in [
+        (&ids_of[0], "value_num", "3"),
+        (&ids_of[1], "value_num", "5"),
+        (&ids_of[2], "value_list", "[0, 9]"),
+        (&ids_of[3], "value_list", "[0, 4]"),
+    ] {
+        let value_sql = if column == "value_num" {
+            "CAST(? AS REAL)"
+        } else {
+            "?"
+        };
+        // dynamic-sql: the column under test, from the literals above
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO block_properties (block_id, key, {column}) \
+             VALUES (?, 'stars', {value_sql})"
+        )))
+        .bind(id)
+        .bind(value)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    sqlx::query("UPDATE blocks SET due_date = '2026-03-01' WHERE id = ?")
+        .bind(&ids_of[0])
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let num = |value: f64| PropertyValue::Num { value };
+    let date = |value: &str| PropertyValue::Date {
+        value: value.to_owned(),
+    };
+    let between = |key: &str, from: PropertyValue, to: PropertyValue| {
+        req(leaf(FilterPrimitive::HasProperty {
+            key: key.to_owned(),
+            predicate: PropertyPredicate::Between { from, to },
+        }))
+    };
+    let run = async |request| ids(&compile_and_run(&pool, request).await.unwrap());
+
+    assert_eq!(
+        run(between("stars", num(3.0), num(5.0))).await,
+        set(&[&ids_of[0], &ids_of[1], &ids_of[3]])
+    );
+    assert_eq!(
+        run(between("stars", num(3.5), num(4.5))).await,
+        set(&[&ids_of[3]])
+    );
+    assert_eq!(
+        run(between("due_date", date("2026-03-01"), date("2026-03-01"))).await,
+        set(&[&ids_of[0]])
+    );
+    assert_eq!(
+        run(between("due_date", date("2026-03-02"), date("2026-03-02"))).await,
+        set(&[])
+    );
+    assert_eq!(
+        run(between("stars", num(0.0), date("2026-12-31"))).await,
+        set(&[])
+    );
 }

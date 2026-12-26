@@ -281,7 +281,15 @@ export const references: Record<string, string> = {
     'texto livre não pode fazer parte de um OR de filtros nem de um grupo deles; coloque os filtros, ou todas as palavras, entre parênteses próprios',
   'searchQuery.wordGroupNotAlone':
     'as palavras entre parênteses devem ser todas as palavras da consulta',
-  'searchQuery.notBeforeFilter': 'NOT não pode negar um filtro; use a forma not- dele',
+  'searchQuery.notBeforeWords': 'NOT não pode negar palavras entre parênteses',
+  'searchQuery.unknownBlockType':
+    "tipo de bloco desconhecido '{{value}}': use content, page, tag ou todo",
+  'searchQuery.pageExpected':
+    "esperada uma página entre [[colchetes duplos]] depois de '{{prefix}}'",
+  'searchQuery.orderedValueExpected':
+    "'{{op}}' compara números e datas YYYY-MM-DD, não '{{value}}'",
+  'searchQuery.rangeInvalid':
+    "'{{value}}' não é um intervalo: escreva dois números ou duas datas, o menor primeiro",
   'searchQuery.emptyGroup': 'parênteses vazios',
   'search.filterSyntaxIntro': 'Filtre com tag:#name ou path:2026-01-*, ou use Adicionar filtro.',
   'search.filterHelpKey': 'Pressione ? para ver a ajuda.',
@@ -527,15 +535,25 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.priority':
     'Uma prioridade: 1, 2 ou 3. none encontra o que não tem prioridade. Escrito duas vezes, qualquer uma das duas.',
   'search.help.filter.cell.due':
-    'Vence nessa data: today, this-week, overdue, …, um dia (2026-01-01) ou a partir de um dia (>=2026-01-01).',
+    'Vence nessa data: today, this-week, overdue, …, um dia (2026-01-01), a partir de um dia (>=2026-01-01) ou entre dois dias (2026-01-01..2026-01-31).',
   'search.help.filter.cell.scheduled': 'O mesmo, para o dia em que a tarefa está agendada.',
   'search.help.filter.cell.edited':
     'Blocos alterados pela última vez nessa data: today, this-week, this-month (as últimas 24 horas, 7 e 30 dias), older (antes disso), 7d, um dia (2026-01-01) ou a partir de um dia (>=2026-01-01).',
+  'search.help.filter.cell.created':
+    'Blocos criados nessa data: um dia (2026-01-01), a partir de um dia (>=2026-01-01) ou entre dois dias (2026-01-01..2026-01-31).',
   'search.help.filter.cell.prop':
     'Blocos cuja propriedade KEY é VALUE. Sem nada depois do =, qualquer valor.',
+  'search.help.filter.cell.propCompare':
+    'O valor comparado: <, <=, >, >=, ~= (contém) ou ^= (começa com). prop:KEY=1..5 vai de 1 a 5, prop:KEY=[[NAME]] é uma página e prop:KEY=true uma caixa marcada.',
   'search.help.filter.cell.notProp': 'Blocos que prop: não encontra.',
+  'search.help.filter.cell.blockType':
+    'page (página), tag (etiqueta) ou content (qualquer outro bloco).',
+  'search.help.filter.cell.linksTo': 'Blocos com um link para a página NAME.',
+  'search.help.filter.cell.linkedFrom': 'Blocos para os quais algo na página NAME tem um link.',
   'search.help.filter.cell.phrase': 'Exatamente estas palavras, nesta ordem.',
   'search.help.filter.cell.boolean': 'gatos OR cachorros, reunião NOT cancelada.',
+  'search.help.filter.cell.booleanFilters':
+    'Também entre filtros: tag:#a OR tag:#b, NOT due:overdue, NOT (state:DONE OR tag:#b).',
   'search.help.filter.datePredicates':
     '<strong>Datas</strong>: <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. As semanas começam no dia definido nas configurações de início da semana.',
   'search.help.filter.propertyFilters':
