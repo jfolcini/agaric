@@ -1,6 +1,6 @@
 # Session 5381 — the integrity check ends a test's sync
 
-*App health* compares every row and derived table with a rebuild. The sync tests compared the two devices with each other, so a fault both had, or one in a derived table, passed. The tests that sync two devices do it through `pull` in `two_device_move_tests.rs`: it now stores the peer's op log, as a session does, and ends in that check, the random histories of `two_device_move_proptest.rs` included.
+*App health* compares every row and derived table with a rebuild. The sync tests compared the two devices with each other, so a fault both had, or one in a derived table, passed. The tests that share the `Device` of `two_device_move_tests.rs` pull through its `pull`: it now stores the peer's op log, as a session does, and ends in that check, the random histories of `two_device_move_proptest.rs` included.
 
 The work started as commit 50d9f4b91 on `claude/sync-tests-check-integrity`, written for 1.1.0 and never reviewed. It was brought onto a later `main` with its production code taken out first: eight tests went red, for three faults of the app.
 
@@ -24,7 +24,7 @@ Left out of the commit:
 
 - Its `taken_to_the_trash`. #7909 put the same lines on `main` meanwhile. `a_block_the_other_devices_delete_takes_is_not_in_the_search_index` stays: it is the test of those lines that reads the search index, through the check. Without them it goes red with seed 8 of `three_devices_lose_nothing_in_everyday_use` and, in the sync crate, `concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_peers`, which reads the changed set.
 - Its `remove_inherited_by`: the store already had the removal a local delete runs.
-- Its `settle_unchecked` for the random test, and the check in `settle` alone: 22 tests pull and never settle. With the check after every pull the random test took 56 s of its 120 s in the reviewer's run (44 s with the check in `settle` only), and on `main`'s CI it is under the 60 s that would list it as slow.
+- Its `settle_unchecked` for the random test, and the check in `settle` alone: many tests pull and never settle. With the check after every pull the two random tests took 40 s to 47 s of their 120 s in the runs here.
 
 Found and left: of those lines from #7909, the half for blocks swept in another space's doc (`swept_elsewhere`) is reached by nine tests, and none goes red when it is taken out. It is `main`'s, and #7901 removes `defer_doubled_blocks` with it.
 
@@ -35,12 +35,3 @@ Decisions:
 - The two alias fixtures claimed aliases for pages the document did not hold; they create the pages now.
 
 For #7901 (one document for the vault): the page-id rebuild's raise, the inherited-tag removal in Pass C and the tests stay. The raise in `rederive_under` and the swept blocks `reproject_rows` returns go with `carry_writes.rs` and the deferred sweep. `claude/one-doc-7-purge-mark` already filters `page_alias_claims` the same way.
-
-The independent review found nothing in production code. Its findings, all fixed here but the last:
-
-- The log's table swallowed the paragraph after it.
-- The log called the search-index test the only one of #7909's lines with a fixed history; the sync crate has another.
-- `docs/architecture/data-and-events.md` still said an op alone raises `last_edited_ms`.
-- The oracle's owner text for `block_tag_inherited` did not name Pass C.
-- The check ran in `settle` only, and 22 tests pull without settling. It runs after every `pull` now.
-- `swept_elsewhere` is still without a test that needs it: left, as above.
