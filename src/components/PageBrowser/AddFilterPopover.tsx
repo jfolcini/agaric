@@ -18,6 +18,7 @@ import { CreatedForm } from '@/components/filters/forms/CreatedForm'
 import { ChoiceRows, ValuesForm } from '@/components/filters/forms/FilterForm'
 import { PathForm } from '@/components/filters/forms/PathForm'
 import { PropertyForm } from '@/components/filters/forms/PropertyForm'
+import { PropertyMatcherForm } from '@/components/filters/forms/PropertyMatcherForm'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { DatePredicateForm, LinkTargetForm } from '@/components/PageBrowser/add-filter/editors'
 import {
@@ -26,7 +27,7 @@ import {
   type PropertyOpKind,
   TODO_STATE_VALUES,
 } from '@/components/PageBrowser/add-filter/vocab'
-import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive, Relation } from '@/lib/bindings'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { EXCLUDE_JOURNAL_PAGES_FILTER } from '@/stores/pageBrowserFilters'
@@ -268,18 +269,46 @@ function blockItems(
     },
   ]
   if (renderMatcherEditor) {
-    items.push({
-      key: 'onPage',
-      icon: FILTER_ICONS.sourcePage,
-      label: t('pageBrowser.filter.facetOnPage'),
-      example: t('filters.example.tag'),
-      description: t('pageBrowser.filter.facetOnPageDesc'),
-      form: (close) =>
-        renderMatcherEditor({
-          onApply: (matcher) =>
-            adding(onAddFilter, close)({ type: 'Related', by: { type: 'Page' }, matcher }),
-        }),
-    })
+    const related = (close: () => void, by: Relation): React.ReactNode =>
+      renderMatcherEditor({
+        onApply: (matcher) => adding(onAddFilter, close)({ type: 'Related', by, matcher }),
+      })
+    items.push(
+      {
+        key: 'onPage',
+        icon: FILTER_ICONS.sourcePage,
+        label: t('pageBrowser.filter.facetOnPage'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetOnPageDesc'),
+        form: (close) => related(close, { type: 'Page' }),
+      },
+      {
+        key: 'linksToMatching',
+        icon: FILTER_ICONS.linksTo,
+        label: t('pageBrowser.filter.facetLinksToMatching'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetLinksToMatchingDesc'),
+        form: (close) => related(close, { type: 'LinksTo' }),
+      },
+      {
+        key: 'linkedFromMatching',
+        icon: FILTER_ICONS.linkedFrom,
+        label: t('pageBrowser.filter.facetLinkedFromMatching'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetLinkedFromMatchingDesc'),
+        form: (close) => related(close, { type: 'LinkedFrom' }),
+      },
+      {
+        key: 'propertyMatching',
+        icon: FILTER_ICONS.property,
+        label: t('pageBrowser.filter.facetPropertyMatching'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetPropertyMatchingDesc'),
+        form: (close) => (
+          <PropertyMatcherForm renderEditor={(key) => related(close, { type: 'Property', key })} />
+        ),
+      },
+    )
     items.push({
       key: 'hasParent',
       icon: FILTER_ICONS.hasParent,

@@ -1,6 +1,6 @@
 /**
  * MatcherEditor — the nested mini-builder for the filters another block has to
- * pass: `HasParentMatching` (the parent) and `Related` (the block's page).
+ * pass: `HasParentMatching` (the parent) and `Related` (what a `Relation` leads to).
  *
  * Their value is itself a nested `FilterExpr`. Rather than invent a
  * second filter UI, this editor REUSES the recursive {@link FilterGroup} builder

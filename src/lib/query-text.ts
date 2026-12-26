@@ -24,7 +24,7 @@
 
 import { ULID_RE } from '@/editor/markdown-common'
 import { isEscapableChar } from '@/editor/markdown-parse/parser'
-import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive, Relation } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { type FilterToken, parseQuery, type SearchQueryAST, tokenize } from '@/lib/search-query'
@@ -42,7 +42,6 @@ import { prepareGlobs } from '@/lib/search-query/glob-validate'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
 import { readRange, readsAsTyped, shiftDay } from '@/lib/search-query/property-value'
 import { quoteValueIfNeeded } from '@/lib/search-query/serialize'
-import type { RelationWord } from '@/lib/search-query/types'
 
 /** The keys only the older query text reads (`parseQueryExpression` and its resolver). */
 const LEGACY_ONLY_KEYS: ReadonlySet<string> = new Set([
@@ -412,9 +411,26 @@ function leafWords(leaf: FilterPrimitive): string[] {
 function relatedWords(
   leaf: Extract<FilterPrimitive, { type: 'HasParentMatching' | 'Related' }>,
 ): string[] {
-  const by: RelationWord = leaf.type === 'Related' ? 'on-page' : 'parent'
+  const by = leaf.type === 'Related' ? relationWord(leaf.by) : 'parent'
   const words = exprWords(leaf.matcher)
   return words === null ? [] : [`${by}:(${words})`]
+}
+
+function relationWord(by: Relation): string {
+  switch (by.type) {
+    case 'Page': {
+      return 'on-page'
+    }
+    case 'LinksTo': {
+      return 'links-to'
+    }
+    case 'LinkedFrom': {
+      return 'linked-from'
+    }
+    case 'Property': {
+      return `prop:${by.key}`
+    }
+  }
 }
 
 function valueWords(leaf: Extract<FilterPrimitive, { type: 'State' | 'Priority' }>): string[] {

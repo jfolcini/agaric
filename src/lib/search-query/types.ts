@@ -78,10 +78,11 @@ export interface SearchPropertyFilter {
   value: string
 }
 
-/** The filters that hold a query for another block, by their word. */
+/** The words only a filter that holds a query for another block starts with. */
 export const RELATION_WORDS = ['on-page', 'parent'] as const
 
-export type RelationWord = (typeof RELATION_WORDS)[number]
+/** What stands before the `:(` of such a filter: a word, or `prop:` and a property's key. */
+export const RELATION = `(?:${RELATION_WORDS.join('|')}|links-to|linked-from|prop:[^\\s"()[\\]=<>]+)`
 
 /** A single recognised filter token in the parsed query. */
 export type FilterToken =
@@ -120,11 +121,11 @@ export type FilterToken =
   | { kind: 'blockType' | 'notBlockType'; value: string; span: [number, number] }
   // `links-to:[[page]]` / `linked-from:[[page]]` — a page's title or its chip's id
   | { kind: 'linksTo' | 'linkedFrom'; value: string; span: [number, number] }
-  // `on-page:(…)`, `parent:(…)` — another block passes the query between the parentheses,
-  // `raw` as written; `at` is where `raw` starts
+  // `on-page:(…)`, `prop:author:(…)` — another block passes the query between the parentheses,
+  // `by` and `raw` as written; `at` is where `raw` starts
   | {
       kind: 'related'
-      by: RelationWord
+      by: string
       raw: string
       query: SearchQueryAST
       at: number

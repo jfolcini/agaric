@@ -573,6 +573,11 @@ export const commands = {
 	 */
 	setPropertyOnTaggedBlocks: (write: TaggedBlocksWrite, acknowledged: TaggedWriteCounts, options?: InvokeOptions) => typedError<WithOps<TaggedWriteCounts>, AppError>(__TAURI_INVOKE("set_property_on_tagged_blocks", { write, acknowledged }, options)),
 	/**
+	 * Tauri command: the tags whose pages a page-reference key takes. Delegates
+	 * to [`list_reference_classes_inner`].
+	 */
+	listReferenceClasses: (spaceId: BlockId, key: string, options?: InvokeOptions) => typedError<ReferenceClass[], AppError>(__TAURI_INVOKE("list_reference_classes", { spaceId, key }, options)),
+	/**
 	 * Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
 	 * appended for the undo stack.
 	 */
@@ -2532,16 +2537,15 @@ export type FilterPrimitive =
  */
 { type: "Created"; after: string | null; before: string | null } | 
 /**
- *  #1455 — block has an OUTBOUND link to the concrete `target` block id. The
- *  richer "target is itself a `FilterExpr`" form is a deliberate follow-up;
- *  this leaf takes a concrete id.
+ *  #1455 — block has an OUTBOUND link to the concrete `target` block id.
+ *  [`Relation::LinksTo`] takes a filter on the page instead.
  */
 { type: "LinksTo"; target: string } | 
 /**
  *  #1455 — block has an INBOUND link FROM the page `source`: a link held
  *  by any live block on that page, its title row included (links are
- *  stored against the block that holds them). The richer FilterExpr-source
- *  form is a follow-up; this leaf takes a concrete page id.
+ *  stored against the block that holds them).
+ *  [`Relation::LinkedFrom`] takes a filter on the page instead.
  */
 { type: "LinkedFrom"; source: string } | 
 /**
@@ -4427,12 +4431,28 @@ export type RecoveryStatus = {
 };
 
 /**
+ *  A tag whose pages a page-reference key takes: `page_ids` are the live pages
+ *  with it or a tag nested under it.
+ */
+export type ReferenceClass = {
+	tag_id: string,
+	name: string,
+	page_ids: string[],
+};
+
+/**
  *  How [`FilterPrimitive::Related`] gets from a block to the block its matcher
  *  tests.
  */
 export type Relation = 
 /**  The page the block is on. A page is on itself. */
-{ type: "Page" };
+{ type: "Page" } | 
+/**  A page the block's text links to, as `LinksTo` reads it. */
+{ type: "LinksTo" } | 
+/**  A page with a link to the block anywhere on it, as `LinkedFrom` reads it. */
+{ type: "LinkedFrom" } | 
+/**  A page the block's `key` property holds, alone or in a list. */
+{ type: "Property"; key: string };
 
 /**
  *  The device-local reminder preferences, stored in `app_settings` so the

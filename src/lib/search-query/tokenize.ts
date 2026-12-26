@@ -15,7 +15,7 @@
  * so the divergence is intentional — do not "re-sync" them.
  */
 
-import { RELATION_WORDS } from '@/lib/search-query/types'
+import { RELATION } from '@/lib/search-query/types'
 
 /** A raw lexical token. */
 export type RawToken =
@@ -44,7 +44,7 @@ export type RawToken =
  *   close exists, the `"` is kept as a literal and the word ends at
  *   the next whitespace (e.g. `say"hello` still tokenises as one word).
  * - A `[[` after a `:` or `=` mid-word runs to its `]]`, spaces included.
- * - `on-page:(` (any of `RELATION_WORDS`) runs to its `)`, so the query between
+ * - `on-page:(` (any `RELATION`) runs to its `)`, so the query between
  *   the parentheses is part of the word.
  *
  * - A word whose mid-word `"` found no close is flagged `unclosedQuote`:
@@ -140,7 +140,7 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
 }
 
 /** A word up to the `(` that holds a query, after the `(`s of the groups it opens. */
-const RELATION_START = new RegExp(`^\\(*(?:${RELATION_WORDS.join('|')}):$`)
+const RELATION_START = new RegExp(`^\\(*${RELATION}:$`)
 
 /** The `)` closing the `(` at `open`, or `-1`. One in a quoted value or in `[[…]]` closes nothing. */
 function findCloseParen(input: string, open: number): number {

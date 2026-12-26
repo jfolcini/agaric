@@ -689,6 +689,15 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetOnPage': 'Em uma página que…',
   'pageBrowser.filter.facetOnPageDesc':
     'Blocos em uma página que satisfaz um filtro: todas as tarefas das páginas com a tag client.',
+  'pageBrowser.filter.facetLinksToMatching': 'Tem link para uma página que…',
+  'pageBrowser.filter.facetLinksToMatchingDesc':
+    'Blocos com um link para uma página que satisfaz um filtro.',
+  'pageBrowser.filter.facetLinkedFromMatching': 'Recebe link de uma página que…',
+  'pageBrowser.filter.facetLinkedFromMatchingDesc':
+    'Blocos que recebem um link de uma página que satisfaz um filtro.',
+  'pageBrowser.filter.facetPropertyMatching': 'A propriedade é uma página que…',
+  'pageBrowser.filter.facetPropertyMatchingDesc':
+    'Blocos cuja propriedade contém uma página que satisfaz um filtro: todos os livros de autores franceses.',
   'pageBrowser.filter.facetHasParentMatching': 'Tem pai correspondente',
   'pageBrowser.filter.facetHasParentMatchingDesc': 'Blocos cujo pai satisfaz um filtro aninhado.',
   'pageBrowser.filter.linkPickPage': 'Escolha uma página…',
@@ -697,6 +706,9 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.matcherEmpty': 'Adicione pelo menos uma condição.',
   'pageBrowser.filter.summaryLinksTo': 'tem link para {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'recebe link de {{source}}',
+  'pageBrowser.filter.summaryLinksToMatching': 'tem link para uma página com: {{matcher}}',
+  'pageBrowser.filter.summaryLinkedFromMatching': 'recebe link de uma página com: {{matcher}}',
+  'pageBrowser.filter.summaryPropertyMatching': '{{key}} é uma página com: {{matcher}}',
   'pageBrowser.filter.summaryHasParentMatching': 'pai: {{matcher}}',
   'pageBrowser.filter.summaryOnPage': 'em uma página com: {{matcher}}',
   'pageBrowser.filter.stateValuesLabel': 'Estados',

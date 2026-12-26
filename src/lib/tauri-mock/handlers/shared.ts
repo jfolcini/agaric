@@ -668,7 +668,7 @@ export function assertSelectOption(spaceId: string | null, key: string, text: st
  * (`block_ops.rs`): a list has an item, none of them blank; a definition that
  * holds a list takes one, and so does an undeclared key the app does not keep
  * for itself; and each item is held to the definition's type as a single
- * value is. A tag's `tag_properties` takes a list of keys a user can
+ * value is. A tag's `tag_properties` and `tag_referenced_by` take a list of keys a user can
  * set: neither a built-in nor one the app keeps for itself.
  */
 export function assertValidListValue(
@@ -680,7 +680,7 @@ export function assertValidListValue(
   if (list.some((item) => typeof item === 'string' && item.replace(RUST_TRIM, '') === '')) {
     throw validationRejection('set_property.value_list.item_empty')
   }
-  if (key === 'tag_properties') return assertTagPropertiesList(list)
+  if (isKeyList(key)) return assertKeyList(key, list)
   if (def === undefined && !isInternalPropertyKey(key)) return
   if (def?.['multiple'] !== true) {
     throw validationRejection(`Property '${key}' holds one value, not a list.`)
@@ -710,12 +710,17 @@ export function assertValidListValue(
   }
 }
 
-/** `validate_tag_properties` (`block_ops.rs`): each item a key a user can set. */
-function assertTagPropertiesList(list: readonly unknown[]): void {
+/** Whether `key` is one of a tag's lists of keys (`validate_list_value`). */
+export function isKeyList(key: string): boolean {
+  return key === 'tag_properties' || key === 'tag_referenced_by'
+}
+
+/** `validate_key_list` (`block_ops.rs`): each item a key a user can set. */
+function assertKeyList(key: string, list: readonly unknown[]): void {
   for (const item of list) {
     if (typeof item !== 'string' || !isUserPropertyKey(item)) {
       throw validationRejection(
-        `Property 'tag_properties' lists property keys a user can set, got the item ${JSON.stringify(item)}.`,
+        `Property '${key}' lists property keys a user can set, got the item ${JSON.stringify(item)}.`,
       )
     }
   }
@@ -1253,20 +1258,40 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
     )
   },
   Related: (r, f) =>
-    // `compile_related_at`: a live row the relation leads to, judged on its own columns.
+    // `compile_related_at`: a live row of the same space the relation leads to, judged on its own columns.
     relatedRows(r, f['by'] as Relation).some(
       (b) =>
         b['deleted_at'] == null &&
+        ownerSpaceOf(b) === ownerSpaceOf({ id: r.id, page_id: r.pageId }) &&
         metaRowMatchesExpr(buildPageMetaRow(b, [], []), f['matcher'] as Record<string, unknown>),
     ),
 }
 
 /** The rows `by` leads to from `r`. */
 function relatedRows(r: PageMetaRow, by: Relation): Array<Record<string, unknown>> {
+  const pages = [...blocks.values()].filter((b) => b['block_type'] === 'page')
   switch (by.type) {
     case 'Page': {
       const page = blocks.get(r.pageId ?? '')
       return page ? [page] : []
+    }
+    case 'LinksTo': {
+      const row = blocks.get(r.id)
+      if (!row || isQueryBlock(row['content'])) return []
+      return pages.filter((page) => linksTo(row, page['id'] as string))
+    }
+    case 'LinkedFrom': {
+      const from = new Set(
+        [...blocks.values()]
+          .filter((b) => b['deleted_at'] == null && !isQueryBlock(b['content']) && linksTo(b, r.id))
+          .map((b) => b['page_id']),
+      )
+      return pages.filter((page) => from.has(page['id']))
+    }
+    case 'Property': {
+      const held = properties.get(r.id)?.get(by.key)
+      const ids = new Set<unknown>([held?.['value_ref'], ...listCandidates(held ?? null, false)])
+      return pages.filter((page) => ids.has(page['id']))
     }
   }
 }

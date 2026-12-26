@@ -162,6 +162,23 @@ async fn filters_over_100k_blocks() {
                 child: Box::new(related(Relation::Page, french())),
             },
         ),
+        (
+            "links-to:(prop:country=France)",
+            related(Relation::LinksTo, french()),
+        ),
+        (
+            "linked-from:(prop:country=France)",
+            related(Relation::LinkedFrom, french()),
+        ),
+        (
+            "prop:author:(prop:country=France)",
+            related(
+                Relation::Property {
+                    key: "author".into(),
+                },
+                french(),
+            ),
+        ),
     ] {
         let request = || {
             serde_json::from_value::<AdvancedQueryRequest>(serde_json::json!({
