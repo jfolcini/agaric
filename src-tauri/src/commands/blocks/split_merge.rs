@@ -2,6 +2,7 @@
 //! transaction of the ops the single commands append.
 
 use agaric_engine::block_ops::create_block_in_tx;
+use agaric_engine::edit_rebase::rebase_edit;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tracing::instrument;
@@ -55,6 +56,16 @@ pub struct MergeResponse {
     pub moves: Vec<MoveResponse>,
 }
 
+/// `after` with the edit that turned `base` into `now` while the editor was
+/// open, unless the split already holds that edit or the split block, which
+/// takes `before`, gets it.
+fn after_unseen_edit(base: &str, before: &str, after: String, now: &str) -> String {
+    if format!("{before}{after}") == now || rebase_edit(base, before, now).is_some() {
+        return after;
+    }
+    rebase_edit(base, &after, now).unwrap_or(after)
+}
+
 /// Split `block_id` at the caret: it keeps `before`, and `after` becomes its
 /// next sibling, in one transaction.
 ///
@@ -81,12 +92,23 @@ pub async fn split_block_inner(
     let placement = live_placement(&mut tx, &block_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("block '{block_id}' (not found or deleted)")))?;
+    let after = match request.base_text.as_deref() {
+        Some(base) => {
+            let now: String =
+                sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
+                    .fetch_one(&mut **tx)
+                    .await?
+                    .unwrap_or_default();
+            after_unseen_edit(base, &request.before, request.after, &now)
+        }
+        None => request.after,
+    };
     let (created, create_op) = create_block_in_tx(
         &mut tx,
         state,
         device_id,
         "content".into(),
-        request.after,
+        after,
         placement.parent_id.map(BlockId::into_string),
         Some(placement.index + 1),
         Some(request.new_block_id),

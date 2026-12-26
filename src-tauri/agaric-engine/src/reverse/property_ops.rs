@@ -343,8 +343,8 @@ async fn find_prior_property(
     // `space` is the one key whose replicated rows count. A peer's
     // `space` assignment is what placed the page in the space doc this device
     // received it through, so this device DID hold that value; barring it made
-    // the reverse of a peer-born page's first local move `DeleteProperty(space)`
-    // — a page in no space — instead of the move back.
+    // the reverse of a peer-born page's first local move `DeleteProperty(space)`,
+    // which moves nothing, instead of the move back.
     // `batch::fetch_prior_property_batch` mirrors this clause.
     let row = sqlx::query!(
         "SELECT op_type, payload FROM op_log \

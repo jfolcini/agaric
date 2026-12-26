@@ -447,7 +447,7 @@ The queue carries **two structurally different payload classes**, and only one o
      Losing this class silently drops a user's write, not a cache entry.
    - Live incoming sync does **not** go through this path — it applies via the CRDT-native `apply_remote` (`src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs`), which imports the Loro update and reprojects to SQL directly, and writes no `ApplyOp` row.
      Its projection does seed class (1) rows, for the cache and FTS rebuilds it owes (`seed_inbound_sync_rebuilds_tx`), so a kill before they run leaves them to the sweeper.
-     `ApplyOp`/`BatchApplyOps` persistence is exercised in production by a replay boot and draft recovery only.
+     `ApplyOp`/`BatchApplyOps` persistence is exercised in production by a replay boot only.
      While such an op is parked, boot keeps replaying: `recover_at_boot` leaves the saved-rows marker absent (`retry_queue::has_parked_apply_ops`).
    - Its counters are `fg_apply_dropped` / `fg_apply_dropped_persisted` (`src-tauri/agaric-engine/src/materializer/metrics.rs`), separate from `bg_dropped` / `bg_dropped_global`; neither is surfaced in the frontend.
 
@@ -571,7 +571,7 @@ Below the threshold it reads the local op-log head, drains the background queue 
 When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES`, or when a full pass is owed, it runs a snapshot pass instead.
 A full pass is owed after a delta could not be saved and after a commit cleared the marker (`LoroEngineRegistry::owe_full_pass`): it writes every engine, not the dirty ones, and deletes every row up to the head it read.
 An absent marker alone does not make a pass due: the next boot replays from the stamps, and a blob saved in between holds ops that replay applies a second time.
-When boot's replay or a draft write-back left an op in the log and in no engine (`LoroEngineRegistry::boot_left_ops_out`), a pass of that session saves its blobs under the lowest stamp the rows already carry and moves none, so the next boot's replay still starts below that op, and `save_engines_then_compact` prunes nothing from the op log.
+When boot's replay left an op in the log and in no engine (`LoroEngineRegistry::boot_left_ops_out`), a pass of that session saves its blobs under the lowest stamp the rows already carry and moves none, so the next boot's replay still starts below that op, and `save_engines_then_compact` prunes nothing from the op log.
 The daily vault snapshot runs the check first, so no copy is taken while a full pass is owed.
 Nothing is saved when a sync session ends: every engine write is durable with its own transaction.
 A snapshot pass (`loro::snapshot::save_engines_and_advance_cursor`, run by the compaction check and before an op-log compaction, #6518) reads the local op-log head before collecting any engine, writes every dirty engine stamped with that head, deletes the `loro_doc_delta` rows those snapshots cover and moves every other row's stamp up to the head, all in one transaction, drains the background queue so no op the cursor is about to pass still owes its index fan-out, and then advances the cursor to the head.
@@ -593,7 +593,7 @@ Boot replays:
 - when a space's rows leave changes pending, because they depend on an engine write that neither a row nor a blob in `loro_sync_inbox` or `loro_sync_quarantine` holds: boot logs an error, drops the marker and every row in one transaction, and builds from the snapshots;
 - after disaster recovery rebuilt SQL from the snapshots (`db/recovery/engine.rs` clears the marker);
 - after a rollback rewound an engine past ops a sync import had added to it, if the app is killed before the next compaction check: a row saved before the rewind may hold those ops, so the next commit clears the marker (`LoroEngineRegistry::take_rewound_past_an_import`) and owes a full pass, and that pass, having replaced every row, sets the marker again unless an op is parked;
-- after a boot that left an op in the log and in no engine: a replay that aborted or whose cursor heal failed, a draft whose op committed and whose engine apply did not run (a draft's op commits before its engine apply, so the marker is cleared while drafts are written back, and a draft that fails before its op commits does not count), or an op parked in `materializer_retry_queue`.
+- after a boot that left an op in the log and in no engine: a replay that aborted or whose cursor heal failed, or an op parked in `materializer_retry_queue`.
 
 `recover_at_boot` sets the marker at its end when none of the last group holds.
 The marker speaks for each op's engine writes, its cascade included, not for the one engine write that follows a commit: a kill between a sync import's projection and the tombstones it swept leaves the marker set and those blocks live in the engine until the next export mirrors them.
