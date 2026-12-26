@@ -127,10 +127,13 @@ function datePredicate(value: DateFilterValue, today: Date): DatePredicate | nul
  * which changes nothing in one that is prepared.
  */
 export function pathPatterns(token: FilterToken): string[] {
-  return token.kind === 'pathInclude' || token.kind === 'pathExclude'
-    ? prepareGlobs([token.value])
-    : []
+  return isPath(token) ? prepareGlobs([token.value]) : []
 }
+
+type PathToken = Extract<FilterToken, { kind: 'pathInclude' | 'pathExclude' }>
+
+const isPath = (token: FilterToken): token is PathToken =>
+  token.kind === 'pathInclude' || token.kind === 'pathExclude'
 
 /** One `State` / `Priority` leaf over `values`, `none` as the null bucket, as search builds it. */
 function membership(
@@ -212,6 +215,8 @@ function propertyCondition(token: PropToken, today: Date, pages: PageIds): Filte
 
 /** What a page no title names matches: an `Or` of nothing. */
 const NOTHING: FilterExpr = { type: 'Or', children: [] }
+
+const EVERYTHING: FilterExpr = { type: 'And', children: [] }
 
 export const leafOf = (primitive: FilterPrimitive): FilterExpr => ({ type: 'Leaf', primitive })
 
@@ -309,7 +314,8 @@ function compileNode(
   if (node.kind === 'token') {
     const token = ast.filters[node.index]
     const run = token ? runConditions([token], tagCondition, today, pages, matchers) : []
-    if (run.length === 0) return null
+    // A page name with no pattern in it leaves nothing out: an AND can drop it, an OR and a NOT cannot.
+    if (run.length === 0) return token && isPath(token) ? EVERYTHING : null
     return run.length === 1 ? (run[0] as FilterExpr) : { type: 'And', children: run }
   }
   const groups = node.children.flatMap((child) => {
@@ -338,12 +344,7 @@ export function compileFilterTree(
   pages: PageIds = NO_PAGES,
   matchers: Matchers = NO_MATCHERS,
 ): FilterExpr {
-  return (
-    compileNode(ast, ast.expr, tagCondition, today, pages, matchers) ?? {
-      type: 'And',
-      children: [],
-    }
-  )
+  return compileNode(ast, ast.expr, tagCondition, today, pages, matchers) ?? EVERYTHING
 }
 
 /** Whether the search box's flat fields cannot hold `token`. */
