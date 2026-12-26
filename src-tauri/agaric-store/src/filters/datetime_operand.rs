@@ -81,23 +81,19 @@ pub fn datetime_predicate<Tz: chrono::TimeZone>(
     predicate: &PropertyPredicate,
     tz: &Tz,
 ) -> Option<PropertyPredicate> {
-    use PropertyPredicate::{Eq, Gt, Gte, Lt, Lte, Ne};
+    use PropertyPredicate::{Between, Eq, Gt, Gte, Lt, Lte, Ne};
+    if let Between { from, to } = predicate {
+        return Some(Between {
+            from: datetime_operand(from, tz)?,
+            to: datetime_operand(to, tz)?,
+        });
+    }
     let (Eq { value } | Ne { value } | Gt { value } | Gte { value } | Lt { value } | Lte { value }) =
         predicate
     else {
         return None;
     };
-    let (PropertyValue::Text { value: operand } | PropertyValue::Date { value: operand }) = value
-    else {
-        return None;
-    };
-    let value = if is_valid_iso_date(operand) {
-        PropertyValue::DatetimeDay(LocalDay::read(operand, tz)?)
-    } else {
-        PropertyValue::Date {
-            value: read_datetime(operand, tz)?.canonical,
-        }
-    };
+    let value = datetime_operand(value, tz)?;
     Some(match predicate {
         Eq { .. } => Eq { value },
         Ne { .. } => Ne { value },
@@ -105,6 +101,20 @@ pub fn datetime_predicate<Tz: chrono::TimeZone>(
         Gte { .. } => Gte { value },
         Lt { .. } => Lt { value },
         _ => Lte { value },
+    })
+}
+
+fn datetime_operand<Tz: chrono::TimeZone>(value: &PropertyValue, tz: &Tz) -> Option<PropertyValue> {
+    let (PropertyValue::Text { value: operand } | PropertyValue::Date { value: operand }) = value
+    else {
+        return None;
+    };
+    Some(if is_valid_iso_date(operand) {
+        PropertyValue::DatetimeDay(LocalDay::read(operand, tz)?)
+    } else {
+        PropertyValue::Date {
+            value: read_datetime(operand, tz)?.canonical,
+        }
     })
 }
 
@@ -224,7 +234,7 @@ mod tests {
     use crate::filters::CompileExpr;
     use crate::filters::primitive::Bind;
     use crate::query::projection::QueryProjection;
-    use PropertyPredicate::{Contains, Eq, Exists, Gt, Gte, Lt, Lte, Ne, StartsWith};
+    use PropertyPredicate::{Between, Contains, Eq, Exists, Gt, Gte, Lt, Lte, Ne, StartsWith};
     use chrono::FixedOffset;
 
     const SPACE: &str = "01SPACE00000000000000000A";
@@ -268,6 +278,21 @@ mod tests {
             assert_eq!(read(Lt { value: value() }), Some(Lt { value: day() }));
             assert_eq!(read(Lte { value: value() }), Some(Lte { value: day() }));
         }
+    }
+
+    /// A range is read at both ends, or, with an end that is no date, at none.
+    #[test]
+    fn both_ends_of_a_range_are_read() {
+        let read = |from, to| datetime_predicate(&Between { from, to }, &new_york());
+        assert_eq!(
+            read(date("2026-11-14"), text("2026-11-14T09:30")),
+            Some(Between {
+                from: day(),
+                to: date("2026-11-14T14:30Z"),
+            })
+        );
+        assert_eq!(read(date("2026-11-14"), text("soon")), None);
+        assert_eq!(read(text("soon"), date("2026-11-14")), None);
     }
 
     /// A full datetime, in any form the reader takes, is compared as stored.
@@ -477,6 +502,18 @@ mod tests {
             matched(&pool, Lte { value: day() }).await,
             "B1 B2 B3 B4 B6 B7 BA BC"
         );
+        // B6 holds an instant on each side of the day, and none in it.
+        assert_eq!(
+            matched(
+                &pool,
+                Between {
+                    from: day(),
+                    to: day()
+                }
+            )
+            .await,
+            "B2 B3 B4 B7 BA BC"
+        );
         assert_eq!(
             matched(
                 &pool,
@@ -526,7 +563,7 @@ mod tests {
         assert_eq!(keys(None, &[]).await, "");
     }
 
-    /// The wiring: an expression's operands are read for the space's keys.
+    /// The wiring: both forms' operands are read for the space's keys.
     #[tokio::test]
     async fn read_datetime_operands_reads_what_the_space_declares() {
         let (pool, _dir) = crate::test_support::test_pool().await;
@@ -542,23 +579,33 @@ mod tests {
         let mut expr = FilterExpr::And {
             children: vec![on("starts"), on("ends"), on("due")],
         };
-        read_datetime_operands(&pool, Some(&[SPACE.to_owned()]), &mut expr)
+        let mut joined = ["starts", "ends", "due"].map(|key| match on(key) {
+            FilterExpr::Leaf { primitive } => primitive,
+            other => panic!("not a leaf: {other:?}"),
+        });
+        let spaces = [SPACE.to_owned()];
+        read_datetime_operands(&pool, Some(&spaces), &mut expr)
             .await
             .unwrap();
+        read_datetime_operands_of(&pool, Some(&spaces), &mut joined)
+            .await
+            .unwrap();
+        let read = leaf(
+            "starts",
+            Eq {
+                value: date("2026-11-14T14:30Z"),
+            },
+        );
+        let expected = FilterExpr::And {
+            children: vec![read, on("ends"), on("due")],
+        };
+        assert_eq!(expr, expected);
+        let children = joined.map(|primitive| FilterExpr::Leaf { primitive });
         assert_eq!(
-            expr,
             FilterExpr::And {
-                children: vec![
-                    leaf(
-                        "starts",
-                        Eq {
-                            value: date("2026-11-14T14:30Z")
-                        }
-                    ),
-                    on("ends"),
-                    on("due"),
-                ],
-            }
+                children: children.into()
+            },
+            expected
         );
     }
 }

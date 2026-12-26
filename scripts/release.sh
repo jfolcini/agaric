@@ -241,7 +241,7 @@ if ! scripts/gen-release-vault.sh "$NEW_VERSION" HEAD; then
 fi
 echo "→ running the upgrade test over it"
 if ! (cd src-tauri && SQLX_OFFLINE=true cargo nextest run -p agaric --lib --no-tests=fail \
-  -E 'test(head_boots_the_vault_the_last_release_wrote_6567)'); then
+  -E 'test(/^upgrade_vault_tests::/)'); then
   echo "ERROR: the upgrade test fails on the vault $NEW_VERSION wrote." >&2
   echo "       Nothing was bumped, tagged or pushed. The vault is in $VAULTS;" >&2
   echo "       fix the test or $VAULTS/generator.rs in an ordinary PR, discard it" >&2

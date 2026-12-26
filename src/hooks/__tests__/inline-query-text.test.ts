@@ -136,6 +136,11 @@ describe('a query block in the search syntax', () => {
     expect(await ids('tag:#work')).toEqual([B1, B3, B7])
   })
 
+  it('runs a filter on a page by its title', async () => {
+    childBlock(id('B9'), { content: `see [[${PAGE}]]` })
+    expect(await ids('links-to:[[Page]]')).toEqual([id('B9')])
+  })
+
   it('refuses a token it cannot run with a validation error naming it, sending no query', async () => {
     const run = resolveInlineQuery('state:todo #nope', undefined, SPACE)
     await expect(run).rejects.toThrow(QueryValidationError)

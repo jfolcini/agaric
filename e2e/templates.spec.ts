@@ -620,6 +620,7 @@ test.describe('An untouched templated day stays unsaved @editor @journal', () =>
     await preview.click()
     const editor = page.locator('[data-testid="block-editor"]')
     await expect(editor).toContainText('Standup notes')
+    await expect(editor.locator('[contenteditable="true"]')).toBeFocused()
     await page.keyboard.press('End')
     await page.keyboard.type(' with Ana')
     await navigateToView(page, 'Pages')

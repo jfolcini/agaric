@@ -7,12 +7,13 @@
  *  - a press in a toast leaves the dialog open; one elsewhere outside closes it
  */
 
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { uncaughtErrors } from '@/__tests__/helpers/uncaught-errors'
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import {
   Dialog,
@@ -267,6 +268,42 @@ describe('an autoFocus field in a modal', () => {
 
     act(() => screen.getByRole('button', { name: 'Behind', hidden: true }).focus())
     expect(field).toHaveFocus()
+  })
+
+  it('lets the focus go where nothing takes it', () => {
+    render(
+      <Dialog open>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Title</DialogTitle>
+          <input aria-label="Name" />
+        </DialogContent>
+      </Dialog>,
+    )
+    const errors = uncaughtErrors()
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Name' }), { relatedTarget: null })
+    expect(errors).toEqual([])
+  })
+
+  // The journal's day comes in after the window has opened: Radix hid what was there then, and
+  // never what holds a live region.
+  it('keeps the focus from what came in behind it later', () => {
+    const app = (late: boolean) => (
+      <div id="root">
+        <div aria-live="polite" />
+        {late && <button type="button">Late</button>}
+        <Dialog open>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Title</DialogTitle>
+            {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- what is tested */}
+            <input aria-label="Name" autoFocus />
+          </DialogContent>
+        </Dialog>
+      </div>
+    )
+    const { rerender } = render(app(false))
+    rerender(app(true))
+    act(() => screen.getByRole('button', { name: 'Late' }).focus())
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
   })
 })
 

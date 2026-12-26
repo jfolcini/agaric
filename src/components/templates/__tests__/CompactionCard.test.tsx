@@ -47,7 +47,7 @@ const mockedInvoke = vi.mocked(invoke)
 // hand the untyped mock (`CompactionStatus.oldest_op_date: number | null`).
 const defaultStatus: CommandReturns['get_compaction_status'] = {
   total_ops: 1500,
-  oldest_op_date: Date.UTC(2024, 5, 15, 10), // 2024-06-15T10:00:00Z
+  oldest_op_date: new Date(2024, 5, 15, 10).getTime(),
   eligible_ops: 300,
   retention_days: 90,
 }

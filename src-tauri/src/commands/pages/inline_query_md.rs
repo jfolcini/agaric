@@ -155,7 +155,7 @@ fn walk_primitive<F: FnMut(RefKind, &mut String)>(p: &mut FilterPrimitive, f: &m
 }
 
 /// The mutable `PropertyValue` operand of a comparison predicate, or `None` for
-/// the value-less `Exists` / `NotExists`.
+/// the value-less `Exists` / `NotExists` and a range, which holds no reference.
 fn predicate_value_mut(p: &mut PropertyPredicate) -> Option<&mut PropertyValue> {
     match p {
         PropertyPredicate::Eq { value }
@@ -166,7 +166,9 @@ fn predicate_value_mut(p: &mut PropertyPredicate) -> Option<&mut PropertyValue> 
         | PropertyPredicate::Gte { value }
         | PropertyPredicate::Contains { value }
         | PropertyPredicate::StartsWith { value } => Some(value),
-        PropertyPredicate::Exists | PropertyPredicate::NotExists => None,
+        PropertyPredicate::Exists
+        | PropertyPredicate::NotExists
+        | PropertyPredicate::Between { .. } => None,
     }
 }
 
@@ -328,6 +330,11 @@ fn describe_property(key: &str, predicate: &PropertyPredicate) -> String {
     match predicate {
         PropertyPredicate::Exists => format!("has-property:{key}"),
         PropertyPredicate::NotExists => format!("not-has-property:{key}"),
+        PropertyPredicate::Between { from, to } => format!(
+            "{key}={}..{}",
+            property_value_str(from),
+            property_value_str(to)
+        ),
         _ => match predicate_value(predicate) {
             Some(v) => format!("{key}={}", property_value_str(v)),
             None => format!("has-property:{key}"),
@@ -345,7 +352,9 @@ fn predicate_value(p: &PropertyPredicate) -> Option<&PropertyValue> {
         | PropertyPredicate::Gte { value }
         | PropertyPredicate::Contains { value }
         | PropertyPredicate::StartsWith { value } => Some(value),
-        PropertyPredicate::Exists | PropertyPredicate::NotExists => None,
+        PropertyPredicate::Exists
+        | PropertyPredicate::NotExists
+        | PropertyPredicate::Between { .. } => None,
     }
 }
 
@@ -688,6 +697,59 @@ mod tests {
             serde_json::json!(["due_date", "owner"]),
             "columns dropped: {imported}"
         );
+    }
+
+    fn property_leaf(key: &str, predicate: PropertyPredicate) -> FilterExpr {
+        FilterExpr::Leaf {
+            primitive: FilterPrimitive::HasProperty {
+                key: key.to_string(),
+                predicate,
+            },
+        }
+    }
+
+    /// The page a property filter holds goes out by its title and comes back as
+    /// the page of that title in the other vault.
+    #[test]
+    fn export_import_roundtrip_remaps_the_page_a_property_filter_holds() {
+        const NEW_PAGE: &str = "01NEWPAGE00000000000NEWPG1";
+        let owned_by = |page: &str| {
+            let value = PropertyValue::Ref {
+                value: page.to_string(),
+            };
+            stored_v2(property_leaf("owner", PropertyPredicate::Eq { value }))
+        };
+        let titles = HashMap::from([(PAGE_ULID.to_string(), "Roadmap".to_string())]);
+        let exported =
+            rewrite_inline_queries_for_export(&owned_by(PAGE_ULID), &HashMap::new(), &titles);
+        assert!(exported.ends_with(" owner=Roadmap}}"), "{exported}");
+
+        let pages = HashMap::from([("Roadmap".to_string(), NEW_PAGE.to_string())]);
+        assert_eq!(
+            rewrite_inline_queries_for_import(&exported, &pages, &HashMap::new()),
+            owned_by(NEW_PAGE)
+        );
+    }
+
+    #[test]
+    fn a_property_filter_is_described_by_its_key_and_what_it_compares_with() {
+        let date = |value: &str| PropertyValue::Date {
+            value: value.to_string(),
+        };
+        let between = PropertyPredicate::Between {
+            from: date("2026-01-01"),
+            to: date("2026-01-31"),
+        };
+        for (predicate, expected) in [
+            (PropertyPredicate::Exists, "has-property:start"),
+            (PropertyPredicate::NotExists, "not-has-property:start"),
+            (between, "start=2026-01-01..2026-01-31"),
+        ] {
+            assert_eq!(
+                describe(&property_leaf("start", predicate), &HashMap::new()),
+                expected
+            );
+        }
     }
 
     #[test]

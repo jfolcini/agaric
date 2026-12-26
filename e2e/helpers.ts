@@ -945,6 +945,49 @@ export async function navigateToView(page: Page, view: string) {
     .locator('[data-slot="sidebar"]')
     .getByRole('button', { name: sidebarItemName(view), exact: true })
     .click()
+  await afterFrame(page)
+}
+
+/** Have the mock answer every command `ms` late. */
+export function setMockLatency(page: Page, ms: number): Promise<void> {
+  return page.evaluate((delay) => {
+    ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(delay)
+  }, ms)
+}
+
+/** Run no animation frame until the returned function is called: what a slow device does to a quick user. */
+export async function holdFrames(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const draw = window.requestAnimationFrame
+    const held: FrameRequestCallback[] = []
+    window.requestAnimationFrame = (callback) => held.push(callback)
+    Object.assign(window, {
+      __drawFrames: () => {
+        window.requestAnimationFrame = draw
+        for (const callback of held) draw(callback)
+      },
+    })
+  })
+  return () =>
+    page.evaluate(() => (window as unknown as { __drawFrames: () => void }).__drawFrames())
+}
+
+/**
+ * A view, menu or popover that opens takes the focus, or starts to hear presses, a frame later.
+ * An observer first reports in the next frame, after the frame's callbacks, and `page.clock`,
+ * which holds `requestAnimationFrame`, does not reach it.
+ */
+export async function afterFrame(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const observer = new IntersectionObserver(() => {
+          observer.disconnect()
+          resolve()
+        })
+        observer.observe(document.documentElement)
+      }),
+  )
 }
 
 /**
@@ -1082,6 +1125,8 @@ export async function openPage(page: Page, title: string) {
   // Not the row of recent pages above the list, which may name it too.
   await page.locator('#main-content').getByText(title, { exact: true }).click()
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+  await afterFrame(page)
+  await expect(page.locator('.block-tree-loading')).toHaveCount(0)
 }
 
 /**
@@ -1194,6 +1239,7 @@ export async function openPageMobile(page: Page, title: string) {
 
   await expect(sheet).toHaveCount(0)
   await expect(page.locator('[aria-label="Page title"]')).toBeVisible()
+  await afterFrame(page)
 
   // The page-title header mounts a beat before the BlockTree finishes its
   // async fetch+render of the child rows. Under CI parallel load (many specs
@@ -1598,23 +1644,28 @@ export async function focusBlockById(page: Page, blockId: string) {
 }
 
 /**
- * Click `block` into edit mode and return its editor once the editor's own focus has settled.
- * The mount focuses a frame later (TipTap's delayed `focus`) and ProseMirror puts its selection
- * back 20 ms after a focus; either undoes a caret that keys sent meanwhile have moved, since
- * Chrome holds `selectionchange` back while keys stream in. A frame callback queued now runs
- * after the mount's, and a 20 ms timer queued in it runs after ProseMirror's.
+ * Wait until a focused editor's caret is its user's. The mount focuses a frame later (TipTap's
+ * delayed `focus`) and ProseMirror puts its selection back 20 ms after a focus; either undoes a
+ * caret that keys sent meanwhile have moved, since Chrome holds `selectionchange` back while keys
+ * stream in. A frame callback queued now runs after the mount's, and a 20 ms timer queued in it
+ * runs after ProseMirror's.
  */
-async function editBlock(page: Page, block: Locator) {
-  await clickIntoStaticBlock(block)
-  const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
-  await expect(editor).toBeVisible()
-  await editor.focus()
-  await editor.evaluate(
+export function caretSettled(page: Page): Promise<void> {
+  return page.evaluate(
     () =>
       new Promise<void>((resolve) => {
         requestAnimationFrame(() => setTimeout(resolve, 20))
       }),
   )
+}
+
+/** Click `block` into edit mode and return its editor once the caret has settled. */
+async function editBlock(page: Page, block: Locator) {
+  await clickIntoStaticBlock(block)
+  const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
+  await expect(editor).toBeVisible()
+  await editor.focus()
+  await caretSettled(page)
   return editor
 }
 
@@ -1718,6 +1769,8 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
     .locator('[data-testid="sortable-block"]:has([data-testid="block-editor"])')
     .first()
   const blockId = await editingBlock.getAttribute('data-block-id').catch(() => null)
+  // A popover closing hands the focus back a frame later, and a key sent before that is lost.
+  if (blockId) await expect(editingBlock.locator(':focus')).toBeAttached()
   // Enter inside a listItem now splits the item (a pasted multi-item
   // list must be able to gain items) instead of flushing the block. Specs
   // that end with the caret inside a list commit via Escape — the universal
@@ -1729,12 +1782,9 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
         `[data-testid="sortable-block"][data-block-id="${blockId}"] [data-testid="block-static"]`,
       ),
     ).toBeVisible()
-  } else {
-    // Editor wasn't identifiable pre-save (e.g. already blurred). Give the
-    // DOM one microtask to settle and return — callers typically assert
-    // their own post-save state immediately after.
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))))
   }
+  // The block Enter opens takes the focus a frame later, from a menu opened before that too.
+  await afterFrame(page)
 }
 
 // ---------------------------------------------------------------------------
@@ -2682,3 +2732,31 @@ export async function pickTagAction(
   await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click()
   await page.getByRole('menuitem', { name: action, exact: true }).click()
 }
+
+interface HeldAnswerWindow {
+  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
+  __answerHeld?: () => void
+}
+
+/** `command` writes at once, and answers only on `answerHeld`; with `toText`, where its text starts so. */
+export async function holdAnswer(page: Page, command: string, toText = ''): Promise<void> {
+  await page.evaluate(
+    ([held, start]) => {
+      const w = window as unknown as HeldAnswerWindow
+      const { invoke } = w.__TAURI_INTERNALS__
+      const answered = new Promise<void>((resolve) => {
+        w.__answerHeld = resolve
+      })
+      w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
+        const answer = await invoke(cmd, args, opts)
+        const text = (args as { toText?: string } | undefined)?.toText ?? ''
+        if (cmd === held && text.startsWith(start)) await answered
+        return answer
+      }
+    },
+    [command, toText] as const,
+  )
+}
+
+export const answerHeld = (page: Page) =>
+  page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())

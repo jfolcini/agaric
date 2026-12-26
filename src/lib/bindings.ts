@@ -3,765 +3,765 @@
 
 import { invoke as __TAURI_INVOKE, Channel } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
 	/**
-	 *  Tauri command: create a new block. Delegates to
-	 *  [`create_block_inner_with_space`] which enforces the
-	 *  "every page and tag has a space" invariant at the IPC boundary.
+	 * Tauri command: create a new block. Delegates to
+	 * [`create_block_inner_with_space`] which enforces the
+	 * "every page and tag has a space" invariant at the IPC boundary.
 	 * 
-	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
-	 *  flattened, strict superset of the previous `BlockRow` shape) so the
-	 *  frontend undo stack can address the action by exact ref (`undo_op`).
+	 * #2468: the response carries the produced op ref(s) (`WithOps` — a
+	 * flattened, strict superset of the previous `BlockRow` shape) so the
+	 * frontend undo stack can address the action by exact ref (`undo_op`).
 	 */
 	createBlock: (blockType: string, content: string, parentId: BlockId | null, index: number | null, scope: SpaceScope, blockId: BlockId | null, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("create_block", { blockType, content, parentId, index, scope, blockId }, options)),
 	/**
-	 *  Tauri command: atomically create a batch of blocks. Delegates to
-	 *  [`create_blocks_batch_inner`].
+	 * Tauri command: atomically create a batch of blocks. Delegates to
+	 * [`create_blocks_batch_inner`].
 	 * 
-	 *  `src/lib/template-utils.ts::insertTemplateBlocks` inserts a whole
-	 *  template through it, in one round-trip and one writer-lock window.
+	 * `src/lib/template-utils.ts::insertTemplateBlocks` inserts a whole
+	 * template through it, in one round-trip and one writer-lock window.
 	 * 
-	 *  #5140: the response carries the produced op refs (`WithOps`, one per
-	 *  appended op in append order) so the frontend undo stack can address the
-	 *  batch by exact ref, as for [`create_block`].
+	 * #5140: the response carries the produced op refs (`WithOps`, one per
+	 * appended op in append order) so the frontend undo stack can address the
+	 * batch by exact ref, as for [`create_block`].
 	 */
 	createBlocksBatch: (specs: CreateBlockSpec[], options?: InvokeOptions) => typedError<WithOps<CreatedBlocks>, AppError>(__TAURI_INVOKE("create_blocks_batch", { specs }, options)),
 	/**
-	 *  Tauri command: duplicate a block and its content subtree right after the
-	 *  original. Delegates to [`duplicate_block_inner`].
+	 * Tauri command: duplicate a block and its content subtree right after the
+	 * original. Delegates to [`duplicate_block_inner`].
 	 */
 	duplicateBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<WithOps<CreatedBlocks>, AppError>(__TAURI_INVOKE("duplicate_block", { blockId }, options)),
 	/**
-	 *  Tauri command: paste clipboard text or structured blocks right after the
-	 *  anchor block, or into its text with a `splice`. Delegates to
-	 *  [`paste_blocks_inner`].
+	 * Tauri command: paste clipboard text or structured blocks right after the
+	 * anchor block, or into its text with a `splice`. Delegates to
+	 * [`paste_blocks_inner`].
 	 */
 	pasteBlocks: (anchorBlockId: BlockId, input: PasteInput, splice: PasteSplice | null, options?: InvokeOptions) => typedError<WithOps<PastedBlocks>, AppError>(__TAURI_INVOKE("paste_blocks", { anchorBlockId, input, splice }, options)),
 	/**
-	 *  Tauri command: edit a block's content. Delegates to
-	 *  [`edit_block_inner_with_base`]; `base_text` is the text an editor started
-	 *  from, and the returned row carries the text written, which differs from
-	 *  `to_text` when the edit was rebased.
-	 *  #2468: the response carries the produced op ref(s) — see [`create_block`].
+	 * Tauri command: edit a block's content. Delegates to
+	 * [`edit_block_inner_with_base`]; `base_text` is the text an editor started
+	 * from, and the returned row carries the text written, which differs from
+	 * `to_text` when the edit was rebased.
+	 * #2468: the response carries the produced op ref(s) — see [`create_block`].
 	 */
 	editBlock: (blockId: BlockId, toText: string, baseText: string | null, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("edit_block", { blockId, toText, baseText }, options)),
 	/**
-	 *  Tauri command: edit many blocks in one transaction. Delegates to
-	 *  [`edit_blocks_batch_inner`]; the response carries the appended op refs.
+	 * Tauri command: edit many blocks in one transaction. Delegates to
+	 * [`edit_blocks_batch_inner`]; the response carries the appended op refs.
 	 */
 	editBlocksBatch: (edits: BlockEdit[], options?: InvokeOptions) => typedError<WithOps<EditBlocksBatchResponse>, AppError>(__TAURI_INVOKE("edit_blocks_batch", { edits }, options)),
 	/**
-	 *  Tauri command: soft-delete a block and descendants. Delegates to [`delete_block_inner`].
-	 *  #2468: the response carries the produced op ref(s) — see [`create_block`].
-	 *  #4523: it also carries `affected_page_ids`, the page ids inside the cascade
-	 *  — the frontend cannot see the cascade, so it cannot evict the nested pages
-	 *  the cascade swept out of the `[[` picker's cache without being told.
+	 * Tauri command: soft-delete a block and descendants. Delegates to [`delete_block_inner`].
+	 * #2468: the response carries the produced op ref(s) — see [`create_block`].
+	 * #4523: it also carries `affected_page_ids`, the page ids inside the cascade
+	 * — the frontend cannot see the cascade, so it cannot evict the nested pages
+	 * the cascade swept out of the `[[` picker's cache without being told.
 	 */
 	deleteBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<WithOps<DeleteResponse>, AppError>(__TAURI_INVOKE("delete_block", { blockId }, options)),
 	/**
-	 *  Tauri command: batch-delete blocks by ids.
+	 * Tauri command: batch-delete blocks by ids.
 	 * 
-	 *  Delegates to [`delete_blocks_by_ids_inner`]. Single IMMEDIATE tx
-	 *  covers the whole batch — collapses the legacy N-IPC loop in
-	 *  `useBlockMultiSelect.handleBatchDelete` into one round-trip and
-	 *  one writer-lock window. Returns a [`BatchDeleteResponse`]: the number of
-	 *  blocks soft-deleted (roots + descendants combined) plus the page ids inside
-	 *  that cascade (#4480 — the frontend cannot see the cascade, so it cannot
-	 *  evict the nested pages the cascade swept out of the `[[` picker's cache),
-	 *  and the op refs, one per root in the order given, for the undo stack.
+	 * Delegates to [`delete_blocks_by_ids_inner`]. Single IMMEDIATE tx
+	 * covers the whole batch — collapses the legacy N-IPC loop in
+	 * `useBlockMultiSelect.handleBatchDelete` into one round-trip and
+	 * one writer-lock window. Returns a [`BatchDeleteResponse`]: the number of
+	 * blocks soft-deleted (roots + descendants combined) plus the page ids inside
+	 * that cascade (#4480 — the frontend cannot see the cascade, so it cannot
+	 * evict the nested pages the cascade swept out of the `[[` picker's cache),
+	 * and the op refs, one per root in the order given, for the undo stack.
 	 */
 	deleteBlocksByIds: (blockIds: BlockId[], options?: InvokeOptions) => typedError<WithOps<BatchDeleteResponse>, AppError>(__TAURI_INVOKE("delete_blocks_by_ids", { blockIds }, options)),
 	/**
-	 *  Tauri command: move N blocks to a target space (#81).
-	 *  Delegates to [`move_blocks_to_space_inner`]. Returns the number of
-	 *  blocks actually moved. `acknowledged_loss` is what `preview_space_move`
-	 *  listed and the user confirmed; `None` when it listed nothing.
+	 * Tauri command: move N blocks to a target space (#81).
+	 * Delegates to [`move_blocks_to_space_inner`]. Returns the number of
+	 * blocks actually moved. `acknowledged_loss` is what `preview_space_move`
+	 * listed and the user confirmed; `None` when it listed nothing.
 	 */
 	moveBlocksToSpace: (blockIds: BlockId[], spaceId: SpaceId, acknowledgedLoss: PropertyLoss[] | null, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("move_blocks_to_space", { blockIds, spaceId, acknowledgedLoss }, options)),
 	/**
-	 *  Tauri command: the properties a cross-space move would drop. Delegates to
-	 *  [`preview_space_move_inner`].
+	 * Tauri command: the properties a cross-space move would drop. Delegates to
+	 * [`preview_space_move_inner`].
 	 */
 	previewSpaceMove: (blockIds: BlockId[], targetSpaceId: SpaceId, options?: InvokeOptions) => typedError<PropertyLoss[], AppError>(__TAURI_INVOKE("preview_space_move", { blockIds, targetSpaceId }, options)),
 	/**
-	 *  Tauri command: one page of the values a cross-space move would drop under
-	 *  `key`. Delegates to [`list_property_loss_values_inner`].
+	 * Tauri command: one page of the values a cross-space move would drop under
+	 * `key`. Delegates to [`list_property_loss_values_inner`].
 	 */
 	listPropertyLossValues: (blockIds: BlockId[], targetSpaceId: SpaceId, key: string, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<PropertyLossValue>, AppError>(__TAURI_INVOKE("list_property_loss_values", { blockIds, targetSpaceId, key, cursor, limit }, options)),
 	/**
-	 *  Tauri command: restore a soft-deleted block. Delegates to [`restore_block_inner`].
-	 *  The response carries the produced op ref, so the restore is an undo step of
-	 *  its own, as for [`create_block`].
+	 * Tauri command: restore a soft-deleted block. Delegates to [`restore_block_inner`].
+	 * The response carries the produced op ref, so the restore is an undo step of
+	 * its own, as for [`create_block`].
 	 */
 	restoreBlock: (blockId: BlockId, deletedAtRef: number, options?: InvokeOptions) => typedError<WithOps<RestoreResponse>, AppError>(__TAURI_INVOKE("restore_block", { blockId, deletedAtRef }, options)),
-	/**  Tauri command: permanently purge a soft-deleted block. Delegates to [`purge_block_inner`]. */
+	/** Tauri command: permanently purge a soft-deleted block. Delegates to [`purge_block_inner`]. */
 	purgeBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<PurgeResponse, AppError>(__TAURI_INVOKE("purge_block", { blockId }, options)),
 	/**
-	 *  Restore a list of soft-deleted blocks in one IPC.
-	 *  Delegates to [`restore_blocks_by_ids_inner`].
+	 * Restore a list of soft-deleted blocks in one IPC.
+	 * Delegates to [`restore_blocks_by_ids_inner`].
 	 */
 	restoreBlocksByIds: (blockIds: BlockId[], options?: InvokeOptions) => typedError<BulkTrashResponse, AppError>(__TAURI_INVOKE("restore_blocks_by_ids", { blockIds }, options)),
 	/**
-	 *  Permanently purge a list of soft-deleted blocks in one IPC.
-	 *  Delegates to [`purge_blocks_by_ids_inner`].
+	 * Permanently purge a list of soft-deleted blocks in one IPC.
+	 * Delegates to [`purge_blocks_by_ids_inner`].
 	 */
 	purgeBlocksByIds: (blockIds: BlockId[], options?: InvokeOptions) => typedError<BulkTrashResponse, AppError>(__TAURI_INVOKE("purge_blocks_by_ids", { blockIds }, options)),
 	/**
-	 *  Tauri command: move a block under a new parent at a 0-based sibling slot
-	 *  (#400). `new_index` is an insertion slot among the target parent's other
-	 *  children; slot 0 is "first child" / "top". Delegates to [`move_block_inner`].
+	 * Tauri command: move a block under a new parent at a 0-based sibling slot
+	 * (#400). `new_index` is an insertion slot among the target parent's other
+	 * children; slot 0 is "first child" / "top". Delegates to [`move_block_inner`].
 	 * 
-	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
-	 *  flattened, strict superset of the previous `MoveResponse` shape) so the
-	 *  frontend undo stack can address the action by exact ref (`undo_op`).
+	 * #2468: the response carries the produced op ref(s) (`WithOps` — a
+	 * flattened, strict superset of the previous `MoveResponse` shape) so the
+	 * frontend undo stack can address the action by exact ref (`undo_op`).
 	 */
 	moveBlock: (blockId: string, newParentId: string | null, newIndex: number, options?: InvokeOptions) => typedError<WithOps<MoveResponse>, AppError>(__TAURI_INVOKE("move_block", { blockId, newParentId, newIndex }, options)),
 	/**
-	 *  Tauri command: batched intra-page reorder/reparent (#2274). See
-	 *  [`move_blocks_batch_inner`]. `block_ids` are moved, in the given order, under
-	 *  `new_parent_id` (a real block id, or `None` for top-level) as ONE contiguous
-	 *  run at base position `new_index` (0-based, counted over the target parent's
-	 *  non-selected children — Refs #914 / Closes #2305).
+	 * Tauri command: batched intra-page reorder/reparent (#2274). See
+	 * [`move_blocks_batch_inner`]. `block_ids` are moved, in the given order, under
+	 * `new_parent_id` (a real block id, or `None` for top-level) as ONE contiguous
+	 * run at base position `new_index` (0-based, counted over the target parent's
+	 * non-selected children — Refs #914 / Closes #2305).
 	 * 
-	 *  #5140: the response carries the produced op refs (`WithOps`, one per
-	 *  moved root in input order) — see [`move_block`].
+	 * #5140: the response carries the produced op refs (`WithOps`, one per
+	 * moved root in input order) — see [`move_block`].
 	 */
 	moveBlocksBatch: (blockIds: string[], newParentId: string | null, newIndex: number, options?: InvokeOptions) => typedError<WithOps<MovedBlocks>, AppError>(__TAURI_INVOKE("move_blocks_batch", { blockIds, newParentId, newIndex }, options)),
 	/**
-	 *  Tauri command: Enter inside a block's text. Delegates to [`split_block_inner`];
-	 *  the response carries the refs of the create and the edit, in that order.
+	 * Tauri command: Enter inside a block's text. Delegates to [`split_block_inner`];
+	 * the response carries the refs of the create and the edit, in that order.
 	 */
 	splitBlock: (request: SplitBlockRequest, options?: InvokeOptions) => typedError<WithOps<SplitResponse>, AppError>(__TAURI_INVOKE("split_block", { request }, options)),
 	/**
-	 *  Tauri command: merge a block into the one above. Delegates to
-	 *  [`merge_blocks_inner`]; the response carries the refs of the edit, each
-	 *  move and the delete, in that order.
+	 * Tauri command: merge a block into the one above. Delegates to
+	 * [`merge_blocks_inner`]; the response carries the refs of the edit, each
+	 * move and the delete, in that order.
 	 */
 	mergeBlocks: (request: MergeBlocksRequest, options?: InvokeOptions) => typedError<WithOps<MergeResponse>, AppError>(__TAURI_INVOKE("merge_blocks", { request }, options)),
 	/**
-	 *  Tauri command: list blocks with filtering and pagination. Delegates to [`list_blocks_inner`].
+	 * Tauri command: list blocks with filtering and pagination. Delegates to [`list_blocks_inner`].
 	 * 
-	 *  Takes a single [`ListBlocksRequest`] — the intentional per-command IPC
-	 *  request DTO (#2277 item 7). All `list_blocks` query params (including
-	 *  the agenda knobs `date` / `date_range` / `source`) live together as
-	 *  fields of the request; the grouping reflects the request, not the
-	 *  `tauri-specta` 10-arg transport limit, and a new filter is added as a
-	 *  field there. The TS call site keeps its own flat shape and builds the
-	 *  request only at the IPC boundary.
+	 * Takes a single [`ListBlocksRequest`] — the intentional per-command IPC
+	 * request DTO (#2277 item 7). All `list_blocks` query params (including
+	 * the agenda knobs `date` / `date_range` / `source`) live together as
+	 * fields of the request; the grouping reflects the request, not the
+	 * `tauri-specta` argument limit, and a new filter is added as a
+	 * field there. The TS call site keeps its own flat shape and builds the
+	 * request only at the IPC boundary.
 	 * 
-	 *  The orthogonal [`SpaceScope`] stays a separate argument rather than a
-	 *  request field.
+	 * The orthogonal [`SpaceScope`] stays a separate argument rather than a
+	 * request field.
 	 */
 	listBlocks: (request: ListBlocksRequest, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_blocks", { request, scope }, options)),
-	/**  Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`]. */
+	/** Tauri command: paginate soft-deleted blocks. Delegates to [`list_trash_inner`]. */
 	listTrash: (cursor: string | null, limit: number | null, scope: SpaceScope, includeEmpty: boolean, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_trash", { cursor, limit, scope, includeEmpty }, options)),
 	/**
-	 *  Tauri command: fetch a single block by ID. Delegates to
-	 *  [`get_active_block_inner`].
+	 * Tauri command: fetch a single block by ID. Delegates to
+	 * [`get_active_block_inner`].
 	 * 
-	 *  The public IPC must never surface soft-deleted rows; the
-	 *  frontend exposes them only via [`list_trash`] (the trash view).
-	 *  Switched from `get_block_inner` to [`get_active_block_inner`] so a
-	 *  soft-deleted block returns `NotFound` to the IPC caller instead of an
-	 *  apparently-live row with `deleted_at` set.
+	 * The public IPC must never surface soft-deleted rows; the
+	 * frontend exposes them only via [`list_trash`] (the trash view).
+	 * Switched from `get_block_inner` to [`get_active_block_inner`] so a
+	 * soft-deleted block returns `NotFound` to the IPC caller instead of an
+	 * apparently-live row with `deleted_at` set.
 	 */
 	getBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("get_block", { blockId }, options)),
 	/**
-	 *  Tauri command: batch-resolve block metadata. Delegates to [`batch_resolve_inner`].
+	 * Tauri command: batch-resolve block metadata. Delegates to [`batch_resolve_inner`].
 	 * 
-	 *  Phase 7 — `space_id` is required so the resolve store cannot
-	 *  surface foreign-space titles. The frontend always knows the current
-	 *  space and threads it through `useResolveStore.preload(spaceId)`.
+	 * Phase 7 — `space_id` is required so the resolve store cannot
+	 * surface foreign-space titles. The frontend always knows the current
+	 * space and threads it through `useResolveStore.preload(spaceId)`.
 	 */
 	batchResolve: (ids: BlockId[], scope: SpaceScope, options?: InvokeOptions) => typedError<ResolvedBlock[], AppError>(__TAURI_INVOKE("batch_resolve", { ids, scope }, options)),
 	/**
-	 *  Tauri command: add a tag to a block. Delegates to [`add_tag_inner`].
+	 * Tauri command: add a tag to a block. Delegates to [`add_tag_inner`].
 	 * 
-	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
-	 *  flattened, strict superset of the previous `TagResponse` shape) so the
-	 *  frontend undo stack can address the action by exact ref (`undo_op`).
-	 *  An already-present tag is REJECTED (`InvalidOperation("tag already
-	 *  applied")` from [`add_tag_inner`]), not surfaced as an empty-`op_refs`
-	 *  success — the empty-Vec case exists in the `WithOps` contract for the
-	 *  frontend's defense-in-depth guard, but this command never produces it.
+	 * #2468: the response carries the produced op ref(s) (`WithOps` — a
+	 * flattened, strict superset of the previous `TagResponse` shape) so the
+	 * frontend undo stack can address the action by exact ref (`undo_op`).
+	 * An already-present tag is REJECTED (`InvalidOperation("tag already
+	 * applied")` from [`add_tag_inner`]), not surfaced as an empty-`op_refs`
+	 * success — the empty-Vec case exists in the `WithOps` contract for the
+	 * frontend's defense-in-depth guard, but this command never produces it.
 	 */
 	addTag: (blockId: BlockId, tagId: BlockId, options?: InvokeOptions) => typedError<WithOps<TagResponse>, AppError>(__TAURI_INVOKE("add_tag", { blockId, tagId }, options)),
 	/**
-	 *  Tauri command: add ONE tag to N blocks (#81). Delegates to
-	 *  [`add_tags_by_ids_inner`]. Returns the number of blocks newly tagged and the
-	 *  refs of the ops it appended, so the frontend undoes the batch by those refs.
+	 * Tauri command: add ONE tag to N blocks (#81). Delegates to
+	 * [`add_tags_by_ids_inner`]. Returns the number of blocks newly tagged and the
+	 * refs of the ops it appended, so the frontend undoes the batch by those refs.
 	 */
 	addTagsByIds: (blockIds: BlockId[], tagId: BlockId, options?: InvokeOptions) => typedError<WithOps<TagBatch>, AppError>(__TAURI_INVOKE("add_tags_by_ids", { blockIds, tagId }, options)),
-	/**  Tauri command: remove a tag from a block. Delegates to [`remove_tag_inner`]. */
+	/** Tauri command: remove a tag from a block. Delegates to [`remove_tag_inner`]. */
 	removeTag: (blockId: BlockId, tagId: BlockId, options?: InvokeOptions) => typedError<WithOps<TagResponse>, AppError>(__TAURI_INVOKE("remove_tag", { blockId, tagId }, options)),
-	/**  Tauri command: list backlinks for a block. Delegates to [`get_backlinks_inner`]. */
+	/** Tauri command: list backlinks for a block. Delegates to [`get_backlinks_inner`]. */
 	getBacklinks: (blockId: BlockId, cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<ActiveBlockRow>, AppError>(__TAURI_INVOKE("get_backlinks", { blockId, cursor, limit, scope }, options)),
-	/**  Tauri command: list op-log history for a block. Delegates to [`get_block_history_inner`]. */
+	/** Tauri command: list op-log history for a block. Delegates to [`get_block_history_inner`]. */
 	getBlockHistory: (blockId: string, opTypeFilter: string | null, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<HistoryEntry>, AppError>(__TAURI_INVOKE("get_block_history", { blockId, opTypeFilter, cursor, limit }, options)),
-	/**  Tauri command: get materializer queue status. Delegates to [`get_status_inner`]. */
+	/** Tauri command: get materializer queue status. Delegates to [`get_status_inner`]. */
 	getStatus: (options?: InvokeOptions) => typedError<StatusInfo, AppError>(__TAURI_INVOKE("get_status", undefined, options)),
 	/**
-	 *  Tauri command: return the boot-recovery status.
+	 * Tauri command: return the boot-recovery status.
 	 * 
-	 *  Used by the frontend to backfill the degraded-boot signal on mount, in
-	 *  case its `recovery:degraded` listener registered after boot emitted.
+	 * Used by the frontend to backfill the degraded-boot signal on mount, in
+	 * case its `recovery:degraded` listener registered after boot emitted.
 	 */
 	getRecoveryStatus: (options?: InvokeOptions) => typedError<RecoveryStatus, AppError>(__TAURI_INVOKE("get_recovery_status", undefined, options)),
 	/**
-	 *  Tauri command: why the backend failed to start; `null` while it is
-	 *  starting and once it has started.
+	 * Tauri command: why the backend failed to start; `null` while it is
+	 * starting and once it has started.
 	 * 
-	 *  Reads no other state, so it answers while every command that needs the
-	 *  vault is still refused: the frontend asks it between those refusals, and
-	 *  shows the answer in place of waiting on a start that has already failed.
+	 * Reads no other state, so it answers while every command that needs the
+	 * vault is still refused: the frontend asks it between those refusals, and
+	 * shows the answer in place of waiting on a start that has already failed.
 	 */
 	getBootFailure: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("get_boot_failure", undefined, options)),
 	/**
-	 *  Tauri command: full-text search across blocks. Delegates to [`search_blocks_inner`].
+	 * Tauri command: full-text search across blocks. Delegates to [`search_blocks_inner`].
 	 * 
-	 *  Phase 0 — `parent_id` / `tag_ids` / `space_id` are bundled
-	 *  into [`SearchFilter`] so the wrapper stays well under the
-	 *  `tauri-specta` 10-arg ceiling as follow-up plans append filter
-	 *  fields (`#[serde(default)]` keeps wire compat). The hand-written
-	 *  `searchBlocks` helper in `src/lib/ipc-helpers.ts` keeps the public API
-	 *  at `searchBlocks({ parentId, tagIds, spaceId, ... })` and marshals
-	 *  into the struct only at the IPC boundary, mirroring the
-	 *  [`QueryByPropertyRequest`] precedent on [`query_by_property`].
+	 * Phase 0 — `parent_id` / `tag_ids` / `space_id` are bundled
+	 * into [`SearchFilter`] so the wrapper stays well under the
+	 * `tauri-specta` argument ceiling as follow-up plans append filter
+	 * fields (`#[serde(default)]` keeps wire compat). The hand-written
+	 * `searchBlocks` helper in `src/lib/ipc-helpers.ts` keeps the public API
+	 * at `searchBlocks({ parentId, tagIds, spaceId, ... })` and marshals
+	 * into the struct only at the IPC boundary, mirroring the
+	 * [`QueryByPropertyRequest`] precedent on [`query_by_property`].
 	 */
 	searchBlocks: (query: string, cursor: string | null, limit: number | null, filter: SearchFilter, options?: InvokeOptions) => typedError<PageResponse<SearchBlockRow>, AppError>(__TAURI_INVOKE("search_blocks", { query, cursor, limit, filter }, options)),
 	/**
-	 *  Tauri command: partitioned full-text search. Returns two
-	 *  partitions of the same FTS scan (pages-only + unrestricted) in a
-	 *  single round-trip, replacing the palette's two parallel
-	 *  [`search_blocks`] calls.
+	 * Tauri command: partitioned full-text search. Returns two
+	 * partitions of the same FTS scan (pages-only + unrestricted) in a
+	 * single round-trip, replacing the palette's two parallel
+	 * [`search_blocks`] calls.
 	 * 
-	 *  `filter.block_type_filter` is **ignored** by this command — the
-	 *  partitioning IS the block-type split. The field stays on the wire
-	 *  for [`SearchFilter`] compat.
+	 * `filter.block_type_filter` is **ignored** by this command — the
+	 * partitioning IS the block-type split. The field stays on the wire
+	 * for [`SearchFilter`] compat.
 	 * 
-	 *  See [`search_blocks_partitioned_inner`] for the partition + `has_more`
-	 *  Contract, and the cancellation contract.
+	 * See [`search_blocks_partitioned_inner`] for the partition + `has_more`
+	 * Contract, and the cancellation contract.
 	 */
 	searchBlocksPartitioned: (query: string, pageLimit: number, blockLimit: number, filter: SearchFilter, options?: InvokeOptions) => typedError<PartitionedSearchResponse, AppError>(__TAURI_INVOKE("search_blocks_partitioned", { query, pageLimit, blockLimit, filter }, options)),
-	/**  Tauri command: query blocks by boolean tag expression. Delegates to [`query_by_tags_inner`]. */
+	/** Tauri command: query blocks by boolean tag expression. Delegates to [`query_by_tags_inner`]. */
 	queryByTags: (tagIds: string[], prefixes: string[], mode: string, includeInherited: boolean | null, cursor: string | null, limit: number | null, scope: SpaceScope, blockType: string | null, options?: InvokeOptions) => typedError<PageResponse<ActiveBlockRow>, AppError>(__TAURI_INVOKE("query_by_tags", { tagIds, prefixes, mode, includeInherited, cursor, limit, scope, blockType }, options)),
 	/**
-	 *  Tauri command: query blocks by property key/value. Delegates to [`query_by_property_inner`].
+	 * Tauri command: query blocks by property key/value. Delegates to [`query_by_property_inner`].
 	 * 
-	 *  Takes a single [`QueryByPropertyRequest`] — the intentional per-command
-	 *  IPC request DTO (#2277 item 7). Every `query_by_property` query param
-	 *  (the property `key`/`value`/`operator`, pagination, and all push-down
-	 *  filters: `exclude_parent_id`, `content_non_empty`, `block_type`,
-	 *  `value_text_in`, `value_date_range`, `exclude_todo_states`) lives
-	 *  together as fields of the request; the grouping reflects the request,
-	 *  not the `tauri-specta` 10-arg transport limit, and a new filter is
-	 *  added as a field there. The TS call site keeps its own flat shape at
-	 *  `queryByProperty({ blockType, valueTextIn, ... })` and builds the
-	 *  request only at the IPC boundary.
+	 * Takes a single [`QueryByPropertyRequest`] — the intentional per-command
+	 * IPC request DTO (#2277 item 7). Every `query_by_property` query param
+	 * (the property `key`/`value`/`operator`, pagination, and all push-down
+	 * filters: `exclude_parent_id`, `content_non_empty`, `block_type`,
+	 * `value_text_in`, `value_date_range`, `exclude_todo_states`) lives
+	 * together as fields of the request; the grouping reflects the request,
+	 * not the `tauri-specta` argument limit, and a new filter is
+	 * added as a field there. The TS call site keeps its own flat shape at
+	 * `queryByProperty({ blockType, valueTextIn, ... })` and builds the
+	 * request only at the IPC boundary.
 	 * 
-	 *  The orthogonal [`SpaceScope`] stays a separate argument rather than a
-	 *  request field.
+	 * The orthogonal [`SpaceScope`] stays a separate argument rather than a
+	 * request field.
 	 */
 	queryByProperty: (request: QueryByPropertyRequest, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("query_by_property", { request, scope }, options)),
 	/**
-	 *  Tauri command: AND-intersect property + tag predicates in SQL.
-	 *  Delegates to [`filtered_blocks_query_inner`].
+	 * Tauri command: AND-intersect property + tag predicates in SQL.
+	 * Delegates to [`filtered_blocks_query_inner`].
 	 * 
-	 *  Replaces the FE pattern of fan-out IPCs (one `query_by_property` /
-	 *  `query_by_tags` per sub-filter, each capped at 200 rows) followed by
-	 *  JS-side intersection capped at 50 rows. The SQL-side intersection
-	 *  fixes the silent-cap regression where any AND-set member outside
-	 *  the top-200 of any one sub-query was dropped before the
-	 *  intersection ran.
+	 * Replaces the FE pattern of fan-out IPCs (one `query_by_property` /
+	 * `query_by_tags` per sub-filter, each capped at 200 rows) followed by
+	 * JS-side intersection capped at 50 rows. The SQL-side intersection
+	 * fixes the silent-cap regression where any AND-set member outside
+	 * the top-200 of any one sub-query was dropped before the
+	 * intersection ran.
 	 */
 	filteredBlocksQuery: (propertyFilters: PropertyFilter[], tagFilters: TagFilterExpr | null, blockType: string | null, scope: SpaceScope, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("filtered_blocks_query", { propertyFilters, tagFilters, blockType, scope, cursor, limit }, options)),
 	/**
-	 *  Tauri command: list the active space's tags matching a name prefix.
-	 *  Delegates to [`list_tags_by_prefix_inner`].
+	 * Tauri command: list the active space's tags matching a name prefix.
+	 * Delegates to [`list_tags_by_prefix_inner`].
 	 */
 	listTagsByPrefix: (prefix: string, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<TagCacheRow[], AppError>(__TAURI_INVOKE("list_tags_by_prefix", { prefix, limit, scope }, options)),
 	/**
-	 *  Tauri command: list every tag in the active space as
-	 *  `TagCacheRow[]`. No pagination, no clamp.  Delegates to
-	 *  [`list_all_tags_in_space_inner`].
+	 * Tauri command: list every tag in the active space as
+	 * `TagCacheRow[]`. No pagination, no clamp.  Delegates to
+	 * [`list_all_tags_in_space_inner`].
 	 */
 	listAllTagsInSpace: (scope: SpaceScope, options?: InvokeOptions) => typedError<TagCacheRow[], AppError>(__TAURI_INVOKE("list_all_tags_in_space", { scope }, options)),
-	/**  Tauri command: list tag IDs for a block. Delegates to [`list_tags_for_block_inner`]. */
+	/** Tauri command: list tag IDs for a block. Delegates to [`list_tags_for_block_inner`]. */
 	listTagsForBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_tags_for_block", { blockId }, options)),
 	/**
-	 *  Tauri command: the tags attached to a page's blocks. Delegates to
-	 *  [`list_block_tags_in_page_inner`].
+	 * Tauri command: the tags attached to a page's blocks. Delegates to
+	 * [`list_block_tags_in_page_inner`].
 	 */
 	listBlockTagsInPage: (pageId: PageId, options?: InvokeOptions) => typedError<BlockTagRow[], AppError>(__TAURI_INVOKE("list_block_tags_in_page", { pageId }, options)),
 	/**
-	 *  Tauri command: list inherited tag IDs for a block (#1423).
-	 *  Delegates to [`list_inherited_tags_for_block_inner`].
+	 * Tauri command: list inherited tag IDs for a block (#1423).
+	 * Delegates to [`list_inherited_tags_for_block_inner`].
 	 */
 	listInheritedTagsForBlock: (blockId: BlockId, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_inherited_tags_for_block", { blockId }, options)),
 	/**
-	 *  Tauri command: set (upsert) a property on a block. Delegates to [`set_property_inner`].
+	 * Tauri command: set (upsert) a property on a block. Delegates to [`set_property_inner`].
 	 * 
-	 *  Typed value fields are bundled into [`SetPropertyArgs`] so the
-	 *  IPC signature stays at 7 positional args (under specta's 10-arg cap).
-	 *  Adding `value_bool` as a 5th flat field would have exceeded the limit.
-	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
-	 *  flattened, strict superset of the previous `BlockRow` shape) so the
-	 *  frontend undo stack can address the action by exact ref (`undo_op`).
+	 * Typed value fields are bundled into [`SetPropertyArgs`], so a new value
+	 * type adds a field there, not a command argument.
+	 * #2468: the response carries the produced op ref(s) (`WithOps` — a
+	 * flattened, strict superset of the previous `BlockRow` shape) so the
+	 * frontend undo stack can address the action by exact ref (`undo_op`).
 	 */
 	setProperty: (blockId: BlockId, key: string, value: SetPropertyArgs, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("set_property", { blockId, key, value }, options)),
 	/**
-	 *  Tauri command: set todo state on a block. Delegates to [`set_todo_state_inner`].
+	 * Tauri command: set todo state on a block. Delegates to [`set_todo_state_inner`].
 	 * 
-	 *  #6156: the reply carries the refs of every op it appended, the stamps' and
-	 *  the next occurrence's among them, so the frontend undoes it by those refs.
+	 * #6156: the reply carries the refs of every op it appended, the stamps' and
+	 * the next occurrence's among them, so the frontend undoes it by those refs.
 	 */
 	setTodoState: (blockId: BlockId, state: string | null, skipOccurrence: boolean | null, options?: InvokeOptions) => typedError<WithOps<TodoStateSet>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state, skipOccurrence }, options)),
 	/**
-	 *  Tauri command: batch-set todo state on multiple blocks.
+	 * Tauri command: batch-set todo state on multiple blocks.
 	 * 
-	 *  Delegates to [`set_todo_state_batch_inner`]. Single IMMEDIATE tx
-	 *  covers every per-block write — collapses the legacy N-IPC loop the
-	 *  FE used to drive in `useBlockMultiSelect.handleBatchSetTodo` into
-	 *  one round-trip / one op_log seq range / one writer-lock window.
+	 * Delegates to [`set_todo_state_batch_inner`]. Single IMMEDIATE tx
+	 * covers every per-block write — collapses the legacy N-IPC loop the
+	 * FE used to drive in `useBlockMultiSelect.handleBatchSetTodo` into
+	 * one round-trip / one op_log seq range / one writer-lock window.
 	 * 
-	 *  Emits one `EVENT_PROPERTY_CHANGED` per block it was handed, skipped
-	 *  or not ([`property_changed_events`]), so the per-block listeners
-	 *  (e.g. agenda recompute, property drawer) get the single-row signal.
+	 * Emits one `EVENT_PROPERTY_CHANGED` per block it was handed, skipped
+	 * or not ([`property_changed_events`]), so the per-block listeners
+	 * (e.g. agenda recompute, property drawer) get the single-row signal.
 	 * 
-	 *  #6156: the reply carries the refs of every op the batch appended, the
-	 *  stamps' among them, so the frontend undoes it by those refs.
+	 * #6156: the reply carries the refs of every op the batch appended, the
+	 * stamps' among them, so the frontend undoes it by those refs.
 	 */
 	setTodoStateBatch: (blockIds: BlockId[], state: string | null, options?: InvokeOptions) => typedError<WithOps<TodoStateBatch>, AppError>(__TAURI_INVOKE("set_todo_state_batch", { blockIds, state }, options)),
 	/**
-	 *  Tauri command: batch-set one allowlisted property on multiple blocks.
+	 * Tauri command: batch-set one allowlisted property on multiple blocks.
 	 * 
-	 *  Delegates to [`set_property_batch_inner`] — the generalisation of
-	 *  [`set_todo_state_batch`] across the four reserved column-backed keys
-	 *  (`todo_state`, `priority`, `due_date`, `scheduled_date`). A single
-	 *  IMMEDIATE tx covers every per-block write; `value = None` clears the
-	 *  property.
+	 * Delegates to [`set_property_batch_inner`] — the generalisation of
+	 * [`set_todo_state_batch`] across the four reserved column-backed keys
+	 * (`todo_state`, `priority`, `due_date`, `scheduled_date`). A single
+	 * IMMEDIATE tx covers every per-block write; `value = None` clears the
+	 * property.
 	 * 
-	 *  Emits one `EVENT_PROPERTY_CHANGED` per input block (carrying the changed
-	 *  `key`) so existing per-block listeners keep firing without protocol
-	 *  changes — mirroring the `set_todo_state_batch` emit loop.
+	 * Emits one `EVENT_PROPERTY_CHANGED` per input block (carrying the changed
+	 * `key`) so existing per-block listeners keep firing without protocol
+	 * changes — mirroring the `set_todo_state_batch` emit loop.
 	 * 
-	 *  The reply carries the refs of every op the batch appended, as
-	 *  [`set_todo_state_batch`]'s does, so the frontend undoes it by those refs.
+	 * The reply carries the refs of every op the batch appended, as
+	 * [`set_todo_state_batch`]'s does, so the frontend undoes it by those refs.
 	 */
 	setPropertyBatch: (blockIds: BlockId[], key: string, value: string | null, options?: InvokeOptions) => typedError<WithOps<PropertyBatch>, AppError>(__TAURI_INVOKE("set_property_batch", { blockIds, key, value }, options)),
 	/**
-	 *  Tauri command: set priority on a block. Delegates to [`set_priority_inner`].
+	 * Tauri command: set priority on a block. Delegates to [`set_priority_inner`].
 	 * 
-	 *  Emits `EVENT_PROPERTY_CHANGED` after a successful set so the
-	 *  frontend property-change listener fires for priority updates (parity
-	 *  with `set_todo_state` / `set_due_date` / `set_scheduled_date` /
-	 *  `delete_property` / `set_property`). The emit uses the
-	 *  Log-on-error pattern (mirror of) so a transient emit failure
-	 *  does not propagate as a command error.
+	 * Emits `EVENT_PROPERTY_CHANGED` after a successful set so the
+	 * frontend property-change listener fires for priority updates (parity
+	 * with `set_todo_state` / `set_due_date` / `set_scheduled_date` /
+	 * `delete_property` / `set_property`). The emit uses the
+	 * Log-on-error pattern (mirror of) so a transient emit failure
+	 * does not propagate as a command error.
 	 */
 	setPriority: (blockId: BlockId, level: string | null, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("set_priority", { blockId, level }, options)),
-	/**  Tauri command: set due date on a block. Delegates to [`set_due_date_inner`]. */
+	/** Tauri command: set due date on a block. Delegates to [`set_due_date_inner`]. */
 	setDueDate: (blockId: BlockId, date: string | null, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("set_due_date", { blockId, date }, options)),
-	/**  Tauri command: set scheduled date on a block. Delegates to [`set_scheduled_date_inner`]. */
+	/** Tauri command: set scheduled date on a block. Delegates to [`set_scheduled_date_inner`]. */
 	setScheduledDate: (blockId: BlockId, date: string | null, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("set_scheduled_date", { blockId, date }, options)),
 	/**
-	 *  Tauri command: delete a property from a block. Delegates to [`delete_property_inner`].
+	 * Tauri command: delete a property from a block. Delegates to [`delete_property_inner`].
 	 * 
-	 *  #2468: previously returned unit; now echoes `(block_id, key)` plus the
-	 *  produced op ref(s) (`WithOps<DeletePropertyResponse>`) so the frontend
-	 *  undo stack can address the action by exact ref (`undo_op`). The wire
-	 *  change is `null` → an object — additive for every existing caller (all
-	 *  current call sites discard the result).
+	 * #2468: previously returned unit; now echoes `(block_id, key)` plus the
+	 * produced op ref(s) (`WithOps<DeletePropertyResponse>`) so the frontend
+	 * undo stack can address the action by exact ref (`undo_op`). The wire
+	 * change is `null` → an object — additive for every existing caller (all
+	 * current call sites discard the result).
 	 */
 	deleteProperty: (blockId: BlockId, key: string, options?: InvokeOptions) => typedError<WithOps<DeletePropertyResponse>, AppError>(__TAURI_INVOKE("delete_property", { blockId, key }, options)),
-	/**  Tauri command: get all properties for a block. Delegates to [`get_properties_inner`]. */
+	/** Tauri command: get all properties for a block. Delegates to [`get_properties_inner`]. */
 	getProperties: (blockId: BlockId, options?: InvokeOptions) => typedError<PropertyRow[], AppError>(__TAURI_INVOKE("get_properties", { blockId }, options)),
 	/**
-	 *  Tauri command: fetch a single property row by `(block_id, key)`
-	 *  Primary key. Delegates to [`get_property_inner`].
+	 * Tauri command: fetch a single property row by `(block_id, key)`
+	 * Primary key. Delegates to [`get_property_inner`].
 	 */
 	getProperty: (blockId: BlockId, key: string, options?: InvokeOptions) => typedError<PropertyRow | null, AppError>(__TAURI_INVOKE("get_property", { blockId, key }, options)),
-	/**  Tauri command: batch-fetch properties. Delegates to [`get_batch_properties_inner`]. */
+	/** Tauri command: batch-fetch properties. Delegates to [`get_batch_properties_inner`]. */
 	getBatchProperties: (blockIds: BlockId[], options?: InvokeOptions) => typedError<{ [key in string]: PropertyRow[] }, AppError>(__TAURI_INVOKE("get_batch_properties", { blockIds }, options)),
-	/**  Tauri command: list page history. Delegates to [`list_page_history_inner`]. */
+	/** Tauri command: list page history. Delegates to [`list_page_history_inner`]. */
 	listPageHistory: (pageId: string, opTypeFilter: string | null, scope: SpaceScope, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<HistoryEntry>, AppError>(__TAURI_INVOKE("list_page_history", { pageId, opTypeFilter, scope, cursor, limit }, options)),
-	/**  Tauri command: batch revert ops. Delegates to [`revert_ops_inner`]. */
+	/** Tauri command: batch revert ops. Delegates to [`revert_ops_inner`]. */
 	revertOps: (ops: OpRef[], options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("revert_ops", { ops }, options)),
 	/**
-	 *  Tauri command: ref-addressed single undo (#2468). Delegates to
-	 *  [`undo_op_inner`]. The frontend passes the exact `OpRef` it captured when
-	 *  the action was performed, killing the positional-offset race (#2446).
+	 * Tauri command: ref-addressed single undo (#2468). Delegates to
+	 * [`undo_op_inner`]. The frontend passes the exact `OpRef` it captured when
+	 * the action was performed, killing the positional-offset race (#2446).
 	 */
 	undoOp: (opRef: OpRef, options?: InvokeOptions) => typedError<UndoResult, AppError>(__TAURI_INVOKE("undo_op", { opRef }, options)),
 	/**
-	 *  Tauri command: ref-addressed group undo (#2468). Delegates to
-	 *  [`undo_ops_inner`]. The `undo_page_group` successor: a coalesced undo
-	 *  group is an explicit ref-set revert with atomic-abort semantics.
+	 * Tauri command: ref-addressed group undo (#2468). Delegates to
+	 * [`undo_ops_inner`]. The `undo_page_group` successor: a coalesced undo
+	 * group is an explicit ref-set revert with atomic-abort semantics.
 	 */
 	undoOps: (ops: OpRef[], options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_ops", { ops }, options)),
-	/**  Tauri command: redo page op. Delegates to [`redo_page_op_inner`]. */
+	/** Tauri command: redo page op. Delegates to [`redo_page_op_inner`]. */
 	redoPageOp: (undoDeviceId: string, undoSeq: number, options?: InvokeOptions) => typedError<UndoResult, AppError>(__TAURI_INVOKE("redo_page_op", { undoDeviceId, undoSeq }, options)),
 	/**
-	 *  Tauri command: undo an entire consecutive same-device, within-window undo
-	 *  group in a single IMMEDIATE transaction. Delegates to
-	 *  [`undo_page_group_inner`] (#2190).
+	 * Tauri command: undo an entire consecutive same-device, within-window undo
+	 * group in a single IMMEDIATE transaction. Delegates to
+	 * [`undo_page_group_inner`] (#2190).
 	 */
 	undoPageGroup: (pageId: string, since: number, windowMs: number, options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_page_group", { pageId, since, windowMs }, options)),
 	/**
-	 *  Tauri command: compute word-level diff for an edit_block history entry.
-	 *  Delegates to [`compute_edit_diff_inner`].
+	 * Tauri command: compute word-level diff for an edit_block history entry.
+	 * Delegates to [`compute_edit_diff_inner`].
 	 */
 	computeEditDiff: (deviceId: string, seq: number, options?: InvokeOptions) => typedError<DiffSpan[] | null, AppError>(__TAURI_INVOKE("compute_edit_diff", { deviceId, seq }, options)),
 	/**
-	 *  Tauri command: compute word-level diff between a block's historical
-	 *  content (as of the selected point `(historical_created_at,
-	 *  historical_seq)`) and its current live content. Delegates to
-	 *  [`compute_block_vs_current_diff_inner`].
+	 * Tauri command: compute word-level diff between a block's historical
+	 * content (as of the selected point `(historical_created_at,
+	 * historical_seq)`) and its current live content. Delegates to
+	 * [`compute_block_vs_current_diff_inner`].
 	 * 
-	 *  #382: the caller passes BOTH `historical_created_at` and
-	 *  `historical_seq` (the history entry already carries both columns) so
-	 *  the historical lookup can bound on the canonical `(created_at, seq)`
-	 *  keyset instead of bare per-device `seq`, which is not a valid global
-	 *  upper bound across devices.
+	 * #382: the caller passes BOTH `historical_created_at` and
+	 * `historical_seq` (the history entry already carries both columns) so
+	 * the historical lookup can bound on the canonical `(created_at, seq)`
+	 * keyset instead of bare per-device `seq`, which is not a valid global
+	 * upper bound across devices.
 	 */
 	computeBlockVsCurrentDiff: (blockId: BlockId, historicalCreatedAt: number, historicalSeq: number, options?: InvokeOptions) => typedError<DiffSpan[], AppError>(__TAURI_INVOKE("compute_block_vs_current_diff", { blockId, historicalCreatedAt, historicalSeq }, options)),
-	/**  Tauri command: grouped backlink query. Delegates to [`list_backlinks_grouped_inner`]. */
+	/** Tauri command: grouped backlink query. Delegates to [`list_backlinks_grouped_inner`]. */
 	listBacklinksGrouped: (blockId: BlockId, filters: BacklinkFilter[] | null, sort: BacklinkSort | null, cursor: string | null, limit: number | null, scope: SpaceScope, kind: LinkKind | null, options?: InvokeOptions) => typedError<GroupedBacklinkResponse, AppError>(__TAURI_INVOKE("list_backlinks_grouped", { blockId, filters, sort, cursor, limit, scope, kind }, options)),
-	/**  Tauri command: unlinked references query. Delegates to [`list_unlinked_references_inner`]. */
+	/** Tauri command: unlinked references query. Delegates to [`list_unlinked_references_inner`]. */
 	listUnlinkedReferences: (pageId: PageId, filters: BacklinkFilter[] | null, sort: BacklinkSort | null, cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<GroupedBacklinkResponse, AppError>(__TAURI_INVOKE("list_unlinked_references", { pageId, filters, sort, cursor, limit, scope }, options)),
-	/**  Tauri command: count unlinked references. Delegates to [`count_unlinked_references_inner`]. */
+	/** Tauri command: count unlinked references. Delegates to [`count_unlinked_references_inner`]. */
 	countUnlinkedReferences: (pageId: PageId, scope: SpaceScope, options?: InvokeOptions) => typedError<GroupedBacklinkResponse, AppError>(__TAURI_INVOKE("count_unlinked_references", { pageId, scope }, options)),
-	/**  Tauri command: list the property keys of a space. Delegates to [`list_property_keys_inner`]. */
+	/** Tauri command: list the property keys of a space. Delegates to [`list_property_keys_inner`]. */
 	listPropertyKeys: (scope: SpaceScope, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_property_keys", { scope }, options)),
 	/**
-	 *  Tauri command: list distinct text values for a property key in a space
-	 *  (#1425). Delegates to [`list_property_values_inner`].
+	 * Tauri command: list distinct text values for a property key in a space
+	 * (#1425). Delegates to [`list_property_values_inner`].
 	 */
 	listPropertyValues: (key: string, scope: SpaceScope, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_property_values", { key, scope }, options)),
 	/**
-	 *  Tauri command: create a property definition in a space. Delegates to
-	 *  [`create_property_def_inner`]; the response carries the op refs it
-	 *  appended, none when the space already declared the key.
+	 * Tauri command: create a property definition in a space. Delegates to
+	 * [`create_property_def_inner`]; the response carries the op refs it
+	 * appended, none when the space already declared the key.
 	 */
 	createPropertyDef: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, description: string | null, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("create_property_def", { spaceId, key, valueType, options, multiple, description }, _options)),
 	/**
-	 *  Tauri command: fetch a single property definition of a space by key.
-	 *  Delegates to [`get_property_def_inner`].
+	 * Tauri command: fetch a single property definition of a space by key.
+	 * Delegates to [`get_property_def_inner`].
 	 */
 	getPropertyDef: (spaceId: SpaceId, key: string, options?: InvokeOptions) => typedError<PropertyDefinition | null, AppError>(__TAURI_INVOKE("get_property_def", { spaceId, key }, options)),
 	/**
-	 *  Tauri command: list a space's property definitions, paginated.
-	 *  Delegates to [`list_property_defs_inner`].
+	 * Tauri command: list a space's property definitions, paginated.
+	 * Delegates to [`list_property_defs_inner`].
 	 */
 	listPropertyDefs: (spaceId: SpaceId, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<PropertyDefinition>, AppError>(__TAURI_INVOKE("list_property_defs", { spaceId, cursor, limit }, options)),
 	/**
-	 *  Tauri command: update options for a space's select-type definition.
-	 *  Delegates to [`update_property_def_options_inner`]; the response carries
-	 *  the op refs it appended, none when the options are unchanged.
+	 * Tauri command: update options for a space's select-type definition.
+	 * Delegates to [`update_property_def_options_inner`]; the response carries
+	 * the op refs it appended, none when the options are unchanged.
 	 */
 	updatePropertyDefOptions: (spaceId: SpaceId, key: string, options: string, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("update_property_def_options", { spaceId, key, options }, _options)),
 	/**
-	 *  Tauri command: set or clear the description of a space's property
-	 *  definition. Delegates to [`set_property_def_description_inner`]; the
-	 *  response carries the op refs it appended, none when it is unchanged.
+	 * Tauri command: set or clear the description of a space's property
+	 * definition. Delegates to [`set_property_def_description_inner`]; the
+	 * response carries the op refs it appended, none when it is unchanged.
 	 */
 	setPropertyDefDescription: (spaceId: SpaceId, key: string, description: string | null, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("set_property_def_description", { spaceId, key, description }, options)),
 	/**
-	 *  Tauri command: delete a space's property definition. Delegates to
-	 *  [`delete_property_def_inner`]; the response is the deleted definition and
-	 *  the op ref of its delete.
+	 * Tauri command: delete a space's property definition. Delegates to
+	 * [`delete_property_def_inner`]; the response is the deleted definition and
+	 * the op ref of its delete.
 	 */
 	deletePropertyDef: (spaceId: SpaceId, key: string, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("delete_property_def", { spaceId, key }, options)),
 	/**
-	 *  Tauri command: how many live blocks of a space use each key of its
-	 *  vocabulary, and how many of its values don't fit it (#6206). Delegates to
-	 *  [`count_property_usage_inner`].
+	 * Tauri command: how many live blocks of a space use each key of its
+	 * vocabulary, and how many of its values don't fit it (#6206). Delegates to
+	 * [`count_property_usage_inner`].
 	 */
 	countPropertyUsage: (spaceId: SpaceId, options?: InvokeOptions) => typedError<PropertyUsage[], AppError>(__TAURI_INVOKE("count_property_usage", { spaceId }, options)),
 	/**
-	 *  Tauri command: rename a space's property key. Delegates to
-	 *  [`rename_property_key_inner`]; the response carries the op ref.
+	 * Tauri command: rename a space's property key. Delegates to
+	 * [`rename_property_key_inner`]; the response carries the op ref.
 	 */
 	renamePropertyKey: (spaceId: SpaceId, oldKey: string, newKey: string, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("rename_property_key", { spaceId, oldKey, newKey }, options)),
 	/**
-	 *  Tauri command: what merging one of a space's property keys into another
-	 *  would move and drop. Delegates to [`preview_property_merge_inner`].
+	 * Tauri command: what merging one of a space's property keys into another
+	 * would move and drop. Delegates to [`preview_property_merge_inner`].
 	 */
 	previewPropertyMerge: (spaceId: SpaceId, fromKey: string, intoKey: string, options?: InvokeOptions) => typedError<PropertyMergeCounts, AppError>(__TAURI_INVOKE("preview_property_merge", { spaceId, fromKey, intoKey }, options)),
 	/**
-	 *  Tauri command: merge one of a space's property keys into another.
-	 *  Delegates to [`merge_property_key_inner`]; the response carries the op ref.
+	 * Tauri command: merge one of a space's property keys into another.
+	 * Delegates to [`merge_property_key_inner`]; the response carries the op ref.
 	 */
 	mergePropertyKey: (spaceId: SpaceId, fromKey: string, intoKey: string, acknowledged: PropertyMergeCounts, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("merge_property_key", { spaceId, fromKey, intoKey, acknowledged }, options)),
 	/**
-	 *  Tauri command: rename an option of a space's select property. Delegates to
-	 *  [`rename_property_option_inner`]; the response carries the op ref.
+	 * Tauri command: rename an option of a space's select property. Delegates to
+	 * [`rename_property_option_inner`]; the response carries the op ref.
 	 */
 	renamePropertyOption: (spaceId: SpaceId, key: string, oldOption: string, newOption: string, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("rename_property_option", { spaceId, key, oldOption, newOption }, options)),
 	/**
-	 *  Tauri command: what changing a space's property to another type would
-	 *  convert and leave unfit. Delegates to [`preview_property_type_change_inner`].
+	 * Tauri command: what changing a space's property to another type would
+	 * convert and leave unfit. Delegates to [`preview_property_type_change_inner`].
 	 */
 	previewPropertyTypeChange: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, separator: ListSeparator | null, _options?: InvokeOptions) => typedError<PropertyTypeChangeCounts, AppError>(__TAURI_INVOKE("preview_property_type_change", { spaceId, key, valueType, options, multiple, separator }, _options)),
 	/**
-	 *  Tauri command: one page of the values a type change would convert or
-	 *  leave unfit. Delegates to [`list_property_type_change_values_inner`].
+	 * Tauri command: one page of the values a type change would convert or
+	 * leave unfit. Delegates to [`list_property_type_change_values_inner`].
 	 */
 	listPropertyTypeChangeValues: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, separator: ListSeparator | null, kind: PropertyTypeChangeKind, cursor: string | null, limit: number | null, _options?: InvokeOptions) => typedError<PageResponse<PropertyTypeChangeValue>, AppError>(__TAURI_INVOKE("list_property_type_change_values", { spaceId, key, valueType, options, multiple, separator, kind, cursor, limit }, _options)),
 	/**
-	 *  Tauri command: change a space's property to another type. Delegates to
-	 *  [`change_property_type_inner`]; the response carries the op ref.
+	 * Tauri command: change a space's property to another type. Delegates to
+	 * [`change_property_type_inner`]; the response carries the op ref.
 	 */
 	changePropertyType: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, separator: ListSeparator | null, acknowledged: PropertyTypeChangeCounts, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("change_property_type", { spaceId, key, valueType, options, multiple, separator, acknowledged }, _options)),
 	/**
-	 *  Tauri command: one page of a key's values that don't fit it. Delegates to
-	 *  [`list_unfit_property_values_inner`].
+	 * Tauri command: one page of a key's values that don't fit it. Delegates to
+	 * [`list_unfit_property_values_inner`].
 	 */
 	listUnfitPropertyValues: (spaceId: SpaceId, key: string, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<UnfitPropertyValue>, AppError>(__TAURI_INVOKE("list_unfit_property_values", { spaceId, key, cursor, limit }, options)),
 	/**
-	 *  Tauri command: remove a key's values that don't fit it. Delegates to
-	 *  [`remove_unfit_property_values_inner`]; the response carries the op ref.
+	 * Tauri command: remove a key's values that don't fit it. Delegates to
+	 * [`remove_unfit_property_values_inner`]; the response carries the op ref.
 	 */
 	removeUnfitPropertyValues: (spaceId: SpaceId, key: string, acknowledged: PropertyUnfitCounts, options?: InvokeOptions) => typedError<WithOps<PropertyUnfitCounts>, AppError>(__TAURI_INVOKE("remove_unfit_property_values", { spaceId, key, acknowledged }, options)),
 	/**
-	 *  Tauri command: add a select's values that don't fit it to its options.
-	 *  Delegates to [`add_unfit_values_to_options_inner`]; the response carries
-	 *  the op ref.
+	 * Tauri command: add a select's values that don't fit it to its options.
+	 * Delegates to [`add_unfit_values_to_options_inner`]; the response carries
+	 * the op ref.
 	 */
 	addUnfitValuesToOptions: (spaceId: SpaceId, key: string, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("add_unfit_values_to_options", { spaceId, key }, options)),
 	/**
-	 *  Tauri command: one page of a key's distinct values that don't fit it.
-	 *  Delegates to [`list_distinct_unfit_property_values_inner`].
+	 * Tauri command: one page of a key's distinct values that don't fit it.
+	 * Delegates to [`list_distinct_unfit_property_values_inner`].
 	 */
 	listDistinctUnfitPropertyValues: (spaceId: SpaceId, key: string, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<DistinctUnfitValue>, AppError>(__TAURI_INVOKE("list_distinct_unfit_property_values", { spaceId, key, cursor, limit }, options)),
 	/**
-	 *  Tauri command: replace a key's values that don't fit it as mapped.
-	 *  Delegates to [`convert_unfit_property_values_inner`]; the response carries
-	 *  the op ref.
+	 * Tauri command: replace a key's values that don't fit it as mapped.
+	 * Delegates to [`convert_unfit_property_values_inner`]; the response carries
+	 * the op ref.
 	 */
 	convertUnfitPropertyValues: (spaceId: SpaceId, key: string, replacements: UnfitValueReplacement[], options?: InvokeOptions) => typedError<WithOps<PropertyUnfitCounts>, AppError>(__TAURI_INVOKE("convert_unfit_property_values", { spaceId, key, replacements }, options)),
 	/**
-	 *  Tauri command: what moving a key's values that don't fit to another key
-	 *  would move and leave. Delegates to [`preview_unfit_property_move_inner`].
+	 * Tauri command: what moving a key's values that don't fit to another key
+	 * would move and leave. Delegates to [`preview_unfit_property_move_inner`].
 	 */
 	previewUnfitPropertyMove: (spaceId: SpaceId, key: string, intoKey: string, options?: InvokeOptions) => typedError<UnfitMoveCounts, AppError>(__TAURI_INVOKE("preview_unfit_property_move", { spaceId, key, intoKey }, options)),
 	/**
-	 *  Tauri command: move a key's values that don't fit to another key where
-	 *  they fit. Delegates to [`move_unfit_property_values_inner`]; the response
-	 *  carries the op ref.
+	 * Tauri command: move a key's values that don't fit to another key where
+	 * they fit. Delegates to [`move_unfit_property_values_inner`]; the response
+	 * carries the op ref.
 	 */
 	moveUnfitPropertyValues: (spaceId: SpaceId, key: string, intoKey: string, acknowledged: UnfitMoveCounts, options?: InvokeOptions) => typedError<WithOps<UnfitMoveCounts>, AppError>(__TAURI_INVOKE("move_unfit_property_values", { spaceId, key, intoKey, acknowledged }, options)),
 	/**
-	 *  Tauri command: the page a tag's notes are written on, created when the
-	 *  tag has none. Delegates to [`create_tag_page_inner`].
+	 * Tauri command: the page a tag's notes are written on, created when the
+	 * tag has none. Delegates to [`create_tag_page_inner`].
 	 */
 	createTagPage: (tagId: BlockId, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("create_tag_page", { tagId }, options)),
 	/**
-	 *  Tauri command: the page a `[[Tag/x]]` link names, with its tag.
-	 *  Delegates to [`create_tag_page_titled_inner`].
+	 * Tauri command: the page a `[[Tag/x]]` link names, with its tag.
+	 * Delegates to [`create_tag_page_titled_inner`].
 	 */
 	createTagPageTitled: (spaceId: SpaceId, title: string, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("create_tag_page_titled", { spaceId, title }, options)),
-	/**  Tauri command: [`list_suggested_properties_inner`]. */
+	/** Tauri command: [`list_suggested_properties_inner`]. */
 	listSuggestedProperties: (blockId: BlockId, options?: InvokeOptions) => typedError<SuggestedProperty[], AppError>(__TAURI_INVOKE("list_suggested_properties", { blockId }, options)),
-	/**  Tauri command: [`preview_set_property_on_tagged_blocks_inner`]. */
+	/** Tauri command: [`preview_set_property_on_tagged_blocks_inner`]. */
 	previewSetPropertyOnTaggedBlocks: (write: TaggedBlocksWrite, options?: InvokeOptions) => typedError<TaggedWriteCounts, AppError>(__TAURI_INVOKE("preview_set_property_on_tagged_blocks", { write }, options)),
 	/**
-	 *  Tauri command: [`set_property_on_tagged_blocks_inner`], with the refs of
-	 *  the ops it appended for the toast's Undo.
+	 * Tauri command: [`set_property_on_tagged_blocks_inner`], with the refs of
+	 * the ops it appended for the toast's Undo.
 	 */
 	setPropertyOnTaggedBlocks: (write: TaggedBlocksWrite, acknowledged: TaggedWriteCounts, options?: InvokeOptions) => typedError<WithOps<TaggedWriteCounts>, AppError>(__TAURI_INVOKE("set_property_on_tagged_blocks", { write, acknowledged }, options)),
 	/**
-	 *  Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
-	 *  appended for the undo stack.
+	 * Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
+	 * appended for the undo stack.
 	 */
 	setCanvasProperties: (writes: CanvasWrite[], options?: InvokeOptions) => typedError<CanvasWriteOps, AppError>(__TAURI_INVOKE("set_canvas_properties", { writes }, options)),
-	/**  Tauri command: list all sync peers. Delegates to [`list_peer_refs_inner`]. */
+	/** Tauri command: list all sync peers. Delegates to [`list_peer_refs_inner`]. */
 	listPeerRefs: (options?: InvokeOptions) => typedError<PeerRef[], AppError>(__TAURI_INVOKE("list_peer_refs", undefined, options)),
-	/**  Tauri command: delete (unpair) a sync peer. Delegates to [`delete_peer_ref_inner`]. */
+	/** Tauri command: delete (unpair) a sync peer. Delegates to [`delete_peer_ref_inner`]. */
 	deletePeerRef: (peerId: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_peer_ref", { peerId }, options)),
 	/**
-	 *  Tauri command: rename a paired sync peer's display name (or clear
-	 *  it back to the device-supplied value when `device_name` is `None`).
-	 *  Delegates to [`update_peer_name_inner`].
+	 * Tauri command: rename a paired sync peer's display name (or clear
+	 * it back to the device-supplied value when `device_name` is `None`).
+	 * Delegates to [`update_peer_name_inner`].
 	 * 
-	 *  #4298 made the parenthesis above true. It described the intent from the
-	 *  start, but no device ever supplied a name — `device_name` was never on the
-	 *  wire — so clearing the override left the row empty and the device list fell
-	 *  back to a truncated peer id. The peer's own name now arrives in
-	 *  `HeadExchange` and lands in the separate `peer_refs.remote_device_name`
-	 *  column, which this command deliberately does not touch: it writes only the
-	 *  user's override, and clearing that override is what reveals the name
-	 *  underneath.
+	 * #4298 made the parenthesis above true. It described the intent from the
+	 * start, but no device ever supplied a name — `device_name` was never on the
+	 * wire — so clearing the override left the row empty and the device list fell
+	 * back to a truncated peer id. The peer's own name now arrives in
+	 * `HeadExchange` and lands in the separate `peer_refs.remote_device_name`
+	 * column, which this command deliberately does not touch: it writes only the
+	 * user's override, and clearing that override is what reveals the name
+	 * underneath.
 	 */
 	updatePeerName: (peerId: string, deviceName: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("update_peer_name", { peerId, deviceName }, options)),
-	/**  Tauri command: set a peer's last-known network address for direct connection. */
+	/** Tauri command: set a peer's last-known network address for direct connection. */
 	setPeerAddress: (peerId: string, address: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_peer_address", { peerId, address }, options)),
-	/**  Tauri command: return the local device's persistent UUID. */
+	/** Tauri command: return the local device's persistent UUID. */
 	getDeviceId: (options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("get_device_id", undefined, options)),
 	/**
-	 *  Tauri command: start a new pairing session.
-	 *  Generates a passphrase + QR SVG and stores the session in managed state.
+	 * Tauri command: start a new pairing session.
+	 * Generates a passphrase + QR SVG and stores the session in managed state.
 	 */
 	startPairing: (options?: InvokeOptions) => typedError<PairingInfo, AppError>(__TAURI_INVOKE("start_pairing", undefined, options)),
 	/**
-	 *  Tauri command: confirm pairing with a remote device.
-	 *  Stores the peer ref in the database and clears the pairing session.
+	 * Tauri command: confirm pairing with a remote device.
+	 * Stores the peer ref in the database and clears the pairing session.
 	 */
 	confirmPairing: (passphrase: string, scannedPeer: ScannedPeerCandidate | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("confirm_pairing", { passphrase, scannedPeer }, options)),
-	/**  Tauri command: cancel an in-progress pairing session. */
+	/** Tauri command: cancel an in-progress pairing session. */
 	cancelPairing: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("cancel_pairing", undefined, options)),
 	/**
-	 *  Tauri command: start sync with a remote peer.
+	 * Tauri command: start sync with a remote peer.
 	 * 
-	 *  `user_initiated` is `true` for a press on Sync, which dials a peer in
-	 *  backoff at once; a scheduled call passes `false` and gets state `"backoff"`
-	 *  for such a peer.
+	 * `user_initiated` is `true` for a press on Sync, which dials a peer in
+	 * backoff at once; a scheduled call passes `false` and gets state `"backoff"`
+	 * for such a peer.
 	 */
 	startSync: (peerId: string, userInitiated: boolean, progress: Channel<SyncProgressUpdate>, options?: InvokeOptions) => typedError<SyncSessionInfo, AppError>(__TAURI_INVOKE("start_sync", { peerId, userInitiated, progress }, options)),
-	/**  Tauri command: cancel an active sync session. */
+	/** Tauri command: cancel an active sync session. */
 	cancelSync: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("cancel_sync", undefined, options)),
 	/**
-	 *  Tauri command: return the current mDNS peer-discovery status (#2506).
+	 * Tauri command: return the current mDNS peer-discovery status (#2506).
 	 * 
-	 *  Used by the peers/device-management surface to backfill the
-	 *  "discovery unavailable" signal on mount, in case its
-	 *  `sync:mdns_disabled` listener registered after the sync daemon already
-	 *  emitted (the daemon can start before the webview finishes mounting —
-	 *  same race `get_recovery_status` covers for `recovery:degraded`).
+	 * Used by the peers/device-management surface to backfill the
+	 * "discovery unavailable" signal on mount, in case its
+	 * `sync:mdns_disabled` listener registered after the sync daemon already
+	 * emitted (the daemon can start before the webview finishes mounting —
+	 * same race `get_recovery_status` covers for `recovery:degraded`).
 	 */
 	getMdnsStatus: (options?: InvokeOptions) => typedError<MdnsStatus, AppError>(__TAURI_INVOKE("get_mdns_status", undefined, options)),
 	/**
-	 *  Tauri command: return whether the sync endpoint bound a globally-routable
-	 *  address (#3864).
+	 * Tauri command: return whether the sync endpoint bound a globally-routable
+	 * address (#3864).
 	 * 
-	 *  The device-management surface backfills its "reachable from outside your
-	 *  local network" banner from this on mount. Unlike the mDNS case the backfill
-	 *  is not a fallback — the endpoint binds within the first moments of
-	 *  `daemon_loop`, so a webview that is still mounting misses the live
-	 *  `sync:internet_facing_bind` event essentially every time.
+	 * The device-management surface backfills its "reachable from outside your
+	 * local network" banner from this on mount. Unlike the mDNS case the backfill
+	 * is not a fallback — the endpoint binds within the first moments of
+	 * `daemon_loop`, so a webview that is still mounting misses the live
+	 * `sync:internet_facing_bind` event essentially every time.
 	 */
 	getBindExposureStatus: (options?: InvokeOptions) => typedError<BindExposureStatus, AppError>(__TAURI_INVOKE("get_bind_exposure_status", undefined, options)),
-	/**  Tauri command: the address this device's sync endpoint is bound to (#6526). */
+	/** Tauri command: the address this device's sync endpoint is bound to (#6526). */
 	getLocalSyncAddress: (options?: InvokeOptions) => typedError<LocalSyncAddress | null, AppError>(__TAURI_INVOKE("get_local_sync_address", undefined, options)),
 	/**
-	 *  Tauri command: return whether the OS is blocking this app's traffic **right
-	 *  now** (#4035).
+	 * Tauri command: return whether the OS is blocking this app's traffic **right
+	 * now** (#4035).
 	 * 
-	 *  The pairing UI calls this as soon as its `sync:network_blocked`
-	 *  subscription is live. Unlike the two commands above this is not a race fix:
-	 *  `SyncEvent::NetworkBlockedByOs` is emitted only on a *transition*, and the
-	 *  dedup behind that is process-global, so a listener that subscribes while a
-	 *  block is already in progress gets no event however early it subscribes —
-	 *  the one event for that block is already spent, and the next will not come
-	 *  until the block ends. Without this query the screen the user opened
-	 *  *because* pairing stopped working is a clean one, on a device whose network
-	 *  is cut: #3852's failure mode, arrived at from the other direction.
+	 * The pairing UI calls this as soon as its `sync:network_blocked`
+	 * subscription is live. Unlike the two commands above this is not a race fix:
+	 * `SyncEvent::NetworkBlockedByOs` is emitted only on a *transition*, and the
+	 * dedup behind that is process-global, so a listener that subscribes while a
+	 * block is already in progress gets no event however early it subscribes —
+	 * the one event for that block is already spent, and the next will not come
+	 * until the block ends. Without this query the screen the user opened
+	 * *because* pairing stopped working is a clean one, on a device whose network
+	 * is cut: #3852's failure mode, arrived at from the other direction.
 	 * 
-	 *  Takes no managed state: the answer lives in the `android_network_block`
-	 *  process-global that the JNI callback writes, which is where the platform's
-	 *  statements land and the only place they are complete (the event stream drops
-	 *  every repeat). Returns "not blocked" on every non-Android platform, where
-	 *  nothing ever writes it.
+	 * Takes no managed state: the answer lives in the `android_network_block`
+	 * process-global that the JNI callback writes, which is where the platform's
+	 * statements land and the only place they are complete (the event stream drops
+	 * every repeat). Returns "not blocked" on every non-Android platform, where
+	 * nothing ever writes it.
 	 */
 	getOsNetworkBlockStatus: (options?: InvokeOptions) => typedError<OsNetworkBlockStatus, AppError>(__TAURI_INVOKE("get_os_network_block_status", undefined, options)),
-	/**  Tauri command: read the device-local sync relay preference (#4549). */
+	/** Tauri command: read the device-local sync relay preference (#4549). */
 	getSyncRelaySettings: (options?: InvokeOptions) => typedError<SyncRelaySettings, AppError>(__TAURI_INVOKE("get_sync_relay_settings", undefined, options)),
-	/**  Tauri command: persist the device-local sync relay preference (#4549). */
+	/** Tauri command: persist the device-local sync relay preference (#4549). */
 	setSyncRelaySettings: (settings: SyncRelaySettings, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_sync_relay_settings", { settings }, options)),
 	/**
-	 *  Tauri command: list quarantined sync deltas (#6057). Delegates to
-	 *  [`list_quarantined_sync_slots_inner`].
+	 * Tauri command: list quarantined sync deltas (#6057). Delegates to
+	 * [`list_quarantined_sync_slots_inner`].
 	 */
 	listQuarantinedSyncSlots: (limit: number, options?: InvokeOptions) => typedError<QuarantinedSlotList, AppError>(__TAURI_INVOKE("list_quarantined_sync_slots", { limit }, options)),
 	/**
-	 *  Tauri command: retry a quarantined sync delta at the next start (#6057).
-	 *  Delegates to [`readmit_quarantined_sync_slot_inner`].
+	 * Tauri command: retry a quarantined sync delta at the next start (#6057).
+	 * Delegates to [`readmit_quarantined_sync_slot_inner`].
 	 */
 	readmitQuarantinedSyncSlot: (id: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("readmit_quarantined_sync_slot", { id }, options)),
-	/**  Tauri command: batch-count agenda items per (date, source). Delegates to [`count_agenda_batch_by_source_inner`]. */
+	/** Tauri command: batch-count agenda items per (date, source). Delegates to [`count_agenda_batch_by_source_inner`]. */
 	countAgendaBatchBySource: (dates: string[], scope: SpaceScope, options?: InvokeOptions) => typedError<{ [key in string]: { [key in string]: number } }, AppError>(__TAURI_INVOKE("count_agenda_batch_by_source", { dates, scope }, options)),
-	/**  Tauri command: batch-count backlinks per target page. Delegates to [`count_backlinks_batch_inner`]. */
+	/** Tauri command: batch-count backlinks per target page. Delegates to [`count_backlinks_batch_inner`]. */
 	countBacklinksBatch: (pageIds: PageId[], scope: SpaceScope, options?: InvokeOptions) => typedError<{ [key in string]: number }, AppError>(__TAURI_INVOKE("count_backlinks_batch", { pageIds, scope }, options)),
-	/**  Tauri command: per-block reference counts of a page. Delegates to [`count_backlinks_in_page_inner`]. */
+	/** Tauri command: per-block reference counts of a page. Delegates to [`count_backlinks_in_page_inner`]. */
 	countBacklinksInPage: (pageId: PageId, scope: SpaceScope, options?: InvokeOptions) => typedError<{ [key in string]: number }, AppError>(__TAURI_INVOKE("count_backlinks_in_page", { pageId, scope }, options)),
-	/**  Tauri command: a page's outgoing links. Delegates to [`list_outgoing_links_inner`]. */
+	/** Tauri command: a page's outgoing links. Delegates to [`list_outgoing_links_inner`]. */
 	listOutgoingLinks: (pageId: PageId, kind: LinkKind | null, cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<OutgoingLinkRow>, AppError>(__TAURI_INVOKE("list_outgoing_links", { pageId, kind, cursor, limit, scope }, options)),
 	/**
-	 *  Tauri command: set page aliases. Delegates to [`set_page_aliases_inner`];
-	 *  the response carries the op refs it appended, for the undo stack (#2468).
+	 * Tauri command: set page aliases. Delegates to [`set_page_aliases_inner`];
+	 * the response carries the op refs it appended, for the undo stack (#2468).
 	 */
 	setPageAliases: (pageId: PageId, aliases: string[], options?: InvokeOptions) => typedError<WithOps<PageAliases>, AppError>(__TAURI_INVOKE("set_page_aliases", { pageId, aliases }, options)),
-	/**  Tauri command: get page aliases. Delegates to [`get_page_aliases_inner`]. */
+	/** Tauri command: get page aliases. Delegates to [`get_page_aliases_inner`]. */
 	getPageAliases: (pageId: PageId, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("get_page_aliases", { pageId }, options)),
 	/**
-	 *  Tauri command: list page aliases by prefix.
-	 *  Delegates to [`list_page_aliases_by_prefix_inner`].
+	 * Tauri command: list page aliases by prefix.
+	 * Delegates to [`list_page_aliases_by_prefix_inner`].
 	 */
 	listPageAliasesByPrefix: (prefix: string, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<([string, string, string | null])[], AppError>(__TAURI_INVOKE("list_page_aliases_by_prefix", { prefix, limit, scope }, options)),
-	/**  Tauri command: resolve a page by alias. Delegates to [`resolve_page_by_alias_inner`]. */
+	/** Tauri command: resolve a page by alias. Delegates to [`resolve_page_by_alias_inner`]. */
 	resolvePageByAlias: (alias: string, scope: SpaceScope, options?: InvokeOptions) => typedError<[string, string | null] | null, AppError>(__TAURI_INVOKE("resolve_page_by_alias", { alias, scope }, options)),
-	/**  Tauri command: export a page as Markdown. Delegates to [`export_page_markdown_inner`]. */
+	/** Tauri command: export a page as Markdown. Delegates to [`export_page_markdown_inner`]. */
 	exportPageMarkdown: (pageId: PageId, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_page_markdown", { pageId }, options)),
 	/**
-	 *  Tauri command: a page's buffer with each block's id beside its text.
-	 *  Delegates to [`get_page_buffer_inner`].
+	 * Tauri command: a page's buffer with each block's id beside its text.
+	 * Delegates to [`get_page_buffer_inner`].
 	 */
 	getPageBuffer: (pageId: PageId, options?: InvokeOptions) => typedError<PageBuffer, AppError>(__TAURI_INVOKE("get_page_buffer", { pageId }, options)),
 	/**
-	 *  Tauri command: save a page edited as its buffer. Delegates to
-	 *  [`apply_page_source_inner`].
+	 * Tauri command: save a page edited as its buffer. Delegates to
+	 * [`apply_page_source_inner`].
 	 */
 	applyPageSource: (pageId: PageId, source: string, baseSource: string, merge: boolean, lineIds: (string | null)[], options?: InvokeOptions) => typedError<WithOps<PageSourceReport>, AppError>(__TAURI_INVOKE("apply_page_source", { pageId, source, baseSource, merge, lineIds }, options)),
 	/**
-	 *  Tauri command: render blocks as clipboard markdown. Delegates to
-	 *  [`get_blocks_source_inner`].
+	 * Tauri command: render blocks as clipboard markdown. Delegates to
+	 * [`get_blocks_source_inner`].
 	 */
 	getBlocksSource: (blockIds: BlockId[], withChildren: boolean, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("get_blocks_source", { blockIds, withChildren }, options)),
 	/**
-	 *  Tauri command: list projected future occurrences of repeating tasks.
-	 *  Delegates to [`list_projected_agenda_inner`].
+	 * Tauri command: list projected future occurrences of repeating tasks.
+	 * Delegates to [`list_projected_agenda_inner`].
 	 * 
-	 *  Cursor-paginated — pass `cursor = next_cursor` from the previous
-	 *  response to fetch the next page.
+	 * Cursor-paginated — pass `cursor = next_cursor` from the previous
+	 * response to fetch the next page.
 	 */
 	listProjectedAgenda: (startDate: string, endDate: string, cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<ActiveProjectedAgendaEntry>, AppError>(__TAURI_INVOKE("list_projected_agenda", { startDate, endDate, cursor, limit, scope }, options)),
-	/**  Tauri command: list undated tasks. Delegates to [`list_undated_tasks_inner`]. */
+	/** Tauri command: list undated tasks. Delegates to [`list_undated_tasks_inner`]. */
 	listUndatedTasks: (cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<PageResponse<BlockRow>, AppError>(__TAURI_INVOKE("list_undated_tasks", { cursor, limit, scope }, options)),
 	/**
-	 *  Tauri command: fire an OS notification for a due / scheduled task.
+	 * Tauri command: fire an OS notification for a due / scheduled task.
 	 * 
-	 *  Validates the payload via `prepare_notification`, then dispatches it
-	 *  through the platform notification backend. A dispatch failure surfaces as
-	 *  [`AppError::InvalidOperation`]; a blank title surfaces as
-	 *  [`AppError::Validation`].
+	 * Validates the payload via `prepare_notification`, then dispatches it
+	 * through the platform notification backend. A dispatch failure surfaces as
+	 * [`AppError::InvalidOperation`]; a blank title surfaces as
+	 * [`AppError::Validation`].
 	 */
 	notifyTask: (notification: TaskNotification, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("notify_task", { notification }, options)),
-	/**  Tauri command: read the device-local reminder preferences (#4554). */
+	/** Tauri command: read the device-local reminder preferences (#4554). */
 	getReminderSettings: (options?: InvokeOptions) => typedError<ReminderSettings, AppError>(__TAURI_INVOKE("get_reminder_settings", undefined, options)),
 	/**
-	 *  Tauri command: persist the device-local reminder preferences (#4554).
-	 *  A `time` that is not `HH:MM` surfaces as [`AppError::Validation`].
+	 * Tauri command: persist the device-local reminder preferences (#4554).
+	 * A `time` that is not `HH:MM` surfaces as [`AppError::Validation`].
 	 */
 	setReminderSettings: (settings: ReminderSettings, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_settings", { settings }, options)),
 	/**
-	 *  Tauri command: persist the reminder notification's words in the UI
-	 *  language. A blank string surfaces as [`AppError::Validation`].
+	 * Tauri command: persist the reminder notification's words in the UI
+	 * language. A blank string surfaces as [`AppError::Validation`].
 	 */
 	setReminderText: (text: ReminderText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_text", { text }, options)),
 	/**
-	 *  Tauri command, for Android: the reminders its `AlarmManager` is to announce
-	 *  from now on, for the caller to set through the plugin's `batch`. `cancelled`
-	 *  are the numbers of the alarms the caller has just cancelled. See
-	 *  [`reminders::hand_over`].
+	 * Tauri command, for Android: the reminders its `AlarmManager` is to announce
+	 * from now on, for the caller to set through the plugin's `batch`. `cancelled`
+	 * are the numbers of the alarms the caller has just cancelled. See
+	 * [`reminders::hand_over`].
 	 */
 	handOverReminders: (cancelled: number[], onScreen: boolean, options?: InvokeOptions) => typedError<ScheduledReminder[], AppError>(__TAURI_INVOKE("hand_over_reminders", { cancelled, onScreen }, options)),
-	/**  Whether closing the window keeps the app running. */
+	/** Whether closing the window keeps the app running. */
 	getKeepRunning: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_keep_running", undefined, options)),
 	/**
-	 *  Turn it on, with the menu's words, or off. Sent again while on, it only puts
-	 *  the new words on the menu.
+	 * Turn it on, with the menu's words, or off. Sent again while on, it only puts
+	 * the new words on the menu.
 	 */
 	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
@@ -776,426 +776,462 @@ export const commands = {
 	listAdoptionFolder: (folder: string, hidden: boolean, options?: InvokeOptions) => typedError<FolderFile[], AppError>(__TAURI_INVOKE("list_adoption_folder", { folder, hidden }, options)),
 	readAdoptionFile: (folder: string, path: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("read_adoption_file", { folder, path }, options)),
 	/**
-	 *  Tauri command: when the newest daily snapshot was taken, in Unix
-	 *  milliseconds; `null` before the first one. Delegates to
-	 *  [`daily_snapshot::last_daily_snapshot_ms`].
+	 * Tauri command: when the newest daily snapshot was taken, in Unix
+	 * milliseconds; `null` before the first one. Delegates to
+	 * [`daily_snapshot::last_daily_snapshot_ms`].
 	 */
 	getLastSnapshotMs: (options?: InvokeOptions) => typedError<number | null, AppError>(__TAURI_INVOKE("get_last_snapshot_ms", undefined, options)),
 	/**
-	 *  Tauri command: open the vault's folder in the system's file manager.
-	 *  Delegates to [`open_data_folder_inner`].
+	 * Tauri command: open the vault's folder in the system's file manager.
+	 * Delegates to [`open_data_folder_inner`].
 	 */
 	openDataFolder: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("open_data_folder", undefined, options)),
 	/**
-	 *  Tauri command: the daily snapshots, newest first. Delegates to
-	 *  [`list_daily_snapshots_inner`].
+	 * Tauri command: the daily snapshots, newest first. Delegates to
+	 * [`list_daily_snapshots_inner`].
 	 */
 	listDailySnapshots: (options?: InvokeOptions) => typedError<DailySnapshot[], AppError>(__TAURI_INVOKE("list_daily_snapshots", undefined, options)),
 	/**
-	 *  Tauri command: restore the snapshot taken on `day` at the next launch.
-	 *  Delegates to [`request_snapshot_restore_inner`].
+	 * Tauri command: restore the snapshot taken on `day` at the next launch.
+	 * Delegates to [`request_snapshot_restore_inner`].
 	 */
 	requestSnapshotRestore: (day: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("request_snapshot_restore", { day }, options)),
 	getSpeechStatus: (options?: InvokeOptions) => typedError<SpeechStatus, AppError>(__TAURI_INVOKE("get_speech_status", undefined, options)),
-	/**  Whether the backend engine can speak now (see [`SpeechEngine::available`]). */
+	/** Whether the backend engine can speak now (see [`SpeechEngine::available`]). */
 	getSpeechEngineAvailable: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_speech_engine_available", undefined, options)),
-	/**  Speaks one utterance through the backend engine and settles when it ends. */
+	/** Speaks one utterance through the backend engine and settles when it ends. */
 	speakText: (text: string, options?: InvokeOptions) => typedError<SpeakOutcome, AppError>(__TAURI_INVOKE("speak_text", { text }, options)),
-	/**  Cuts off the utterance the backend engine is speaking, if any. */
+	/** Cuts off the utterance the backend engine is speaking, if any. */
 	stopSpeaking: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stop_speaking", undefined, options)),
 	/**
-	 *  The version of the newest release when it is newer than this build, else
-	 *  `None`. Android only: every other build refuses, and updates through the
-	 *  Tauri updater.
+	 * The version of the newest release when it is newer than this build, else
+	 * `None`. Android only: every other build refuses, and updates through the
+	 * Tauri updater.
 	 */
 	checkLatestRelease: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("check_latest_release", undefined, options)),
 	/**
-	 *  Tauri command: import a Markdown, Logseq or Org file, in the `dialect` its
-	 *  front end read it as, as a page with block hierarchy. Delegates to
-	 *  [`import_markdown_with_progress`].
+	 * Tauri command: import a Markdown, Logseq or Org file, in the `dialect` its
+	 * front end read it as, as a page with block hierarchy. Delegates to
+	 * [`import_markdown_with_progress`].
 	 * 
-	 *  `space_id` is required. The imported page is
-	 *  stamped with `space = ?space_id` inside the same transaction as the
-	 *  `CreateBlock` op, so an imported page can never exist in the op log
-	 *  Without its space property (invariant). Validation against a
-	 *  live space block happens TOCTOU-safe inside the same transaction.
+	 * `space_id` is required. The imported page is
+	 * stamped with `space = ?space_id` inside the same transaction as the
+	 * `CreateBlock` op, so an imported page can never exist in the op log
+	 * Without its space property (invariant). Validation against a
+	 * live space block happens TOCTOU-safe inside the same transaction.
 	 * 
-	 *  #128 — `progress` streams per-block import
-	 *  progress to the frontend. The frontend always supplies a
-	 *  `Channel<ImportProgressUpdate>` (mirroring `start_sync`); sends are
-	 *  best-effort, so a dropped channel never aborts the import.
+	 * #128 — `progress` streams per-block import
+	 * progress to the frontend. The frontend always supplies a
+	 * `Channel<ImportProgressUpdate>` (mirroring `start_sync`); sends are
+	 * best-effort, so a dropped channel never aborts the import.
 	 */
 	importMarkdown: (content: string, filename: string | null, spaceId: SpaceId, dialect: ImportDialect, vault: VaultImport | null, runPages: PageId[], progress: Channel<ImportProgressUpdate>, options?: InvokeOptions) => typedError<ImportResult, AppError>(__TAURI_INVOKE("import_markdown", { content, filename, spaceId, dialect, vault, runPages, progress }, options)),
 	/**
-	 *  Tauri command: the pages an import of `filenames` merges into. Delegates to
-	 *  [`list_import_merges_inner`].
+	 * Tauri command: the pages an import of `filenames` merges into. Delegates to
+	 * [`list_import_merges_inner`].
 	 */
 	listImportMerges: (spaceId: SpaceId, filenames: string[], options?: InvokeOptions) => typedError<ImportMerge[], AppError>(__TAURI_INVOKE("list_import_merges", { spaceId, filenames }, options)),
 	/**
-	 *  Tauri command: the end of a folder import, linking the references its notes
-	 *  left (`ImportResult::deferred`) to the blocks their anchors name
-	 *  (`ImportResult::anchors`). Delegates to [`link_import_anchors_inner`];
-	 *  returns its warnings.
+	 * Tauri command: the end of a folder import, linking the references its notes
+	 * left (`ImportResult::deferred`) to the blocks their anchors name
+	 * (`ImportResult::anchors`). Delegates to [`link_import_anchors_inner`];
+	 * returns its warnings.
 	 */
 	linkImportAnchors: (spaceId: SpaceId, anchors: ImportAnchor[], blocks: BlockId[], options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("link_import_anchors", { spaceId, anchors, blocks }, options)),
 	/**
-	 *  Tauri command: import a BibTeX / CSL-JSON bibliography into `space_id`
-	 *  as reference pages. Delegates to [`import_bibliography_inner`].
+	 * Tauri command: import a BibTeX / CSL-JSON bibliography into `space_id`
+	 * as reference pages. Delegates to [`import_bibliography_inner`].
 	 * 
-	 *  `format` is `"bibtex"`, `"csl-json"`, or `null` to auto-detect. No
-	 *  progress channel in v1 — entries are tiny and the import chunk-commits
-	 *  every [`IMPORT_BIB_CHUNK_ENTRIES`] entries (#2470 writer-lock contract).
+	 * `format` is `"bibtex"`, `"csl-json"`, or `null` to auto-detect. No
+	 * progress channel in v1 — entries are tiny and the import chunk-commits
+	 * every [`IMPORT_BIB_CHUNK_ENTRIES`] entries (#2470 writer-lock contract).
 	 */
 	importBibliography: (content: string, format: string | null, spaceId: SpaceId, options?: InvokeOptions) => typedError<ImportBibliographyResult, AppError>(__TAURI_INVOKE("import_bibliography", { content, format, spaceId }, options)),
 	/**
-	 *  Tauri command: add an attachment from raw bytes. Delegates to
-	 *  [`add_attachment_with_bytes_inner`].
+	 * Tauri command: add an attachment from raw bytes. Delegates to
+	 * [`add_attachment_with_bytes_inner`].
 	 */
 	addAttachmentWithBytes: (blockId: BlockId, filename: string, mimeType: string, bytes: Base64Bytes, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("add_attachment_with_bytes", { blockId, filename, mimeType, bytes }, options)),
 	/**
-	 *  Tauri command: the app's *New meeting* (#5364). Delegates to
-	 *  [`add_meeting_inner`], and returns the ops it wrote so one Undo reverts
-	 *  the whole meeting.
+	 * Tauri command: the app's *New meeting* (#5364). Delegates to
+	 * [`add_meeting_inner`], and returns the ops it wrote so one Undo reverts
+	 * the whole meeting.
 	 */
 	addMeeting: (input: AddMeetingInput, options?: InvokeOptions) => typedError<WithOps<MeetingResult>, AppError>(__TAURI_INVOKE("add_meeting", { input }, options)),
 	/**
-	 *  Tauri command: read an attachment's metadata row (filename, mime, etc.).
-	 *  Delegates to [`read_attachment_meta_inner`]. Used by the graph-export ZIP
-	 *  builder (#1490) to resolve an inline-image `attachment:<id>` ref to a
-	 *  portable `assets/<filename>` path.
+	 * Tauri command: read an attachment's metadata row (filename, mime, etc.).
+	 * Delegates to [`read_attachment_meta_inner`]. Used by the graph-export ZIP
+	 * builder (#1490) to resolve an inline-image `attachment:<id>` ref to a
+	 * portable `assets/<filename>` path.
 	 */
 	readAttachmentMeta: (attachmentId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow, AppError>(__TAURI_INVOKE("read_attachment_meta", { attachmentId }, options)),
-	/**  Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`]. */
+	/** Tauri command: delete an attachment. Delegates to [`delete_attachment_inner`]. */
 	deleteAttachment: (attachmentId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_attachment", { attachmentId }, options)),
-	/**  Tauri command: rename an attachment. Delegates to [`rename_attachment_inner`]. */
+	/** Tauri command: rename an attachment. Delegates to [`rename_attachment_inner`]. */
 	renameAttachment: (attachmentId: BlockId, newFilename: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_attachment", { attachmentId, newFilename }, options)),
-	/**  Tauri command: list attachments for a block. Delegates to [`list_attachments_inner`]. */
+	/** Tauri command: list attachments for a block. Delegates to [`list_attachments_inner`]. */
 	listAttachments: (blockId: BlockId, options?: InvokeOptions) => typedError<AttachmentRow[], AppError>(__TAURI_INVOKE("list_attachments", { blockId }, options)),
-	/**  Tauri command: batch-fetch full attachment lists. Delegates to [`list_attachments_batch_inner`]. */
+	/** Tauri command: batch-fetch full attachment lists. Delegates to [`list_attachments_batch_inner`]. */
 	listAttachmentsBatch: (blockIds: BlockId[], options?: InvokeOptions) => typedError<{ [key in string]: AttachmentRow[] }, AppError>(__TAURI_INVOKE("list_attachments_batch", { blockIds }, options)),
 	/**
-	 *  Tauri command: list page-to-page links for graph visualization.
+	 * Tauri command: list page-to-page links for graph visualization.
 	 * 
-	 *  `tag_ids` — when non-empty, restricts edges to
-	 *  those whose target page carries at least one of the listed tags. The
-	 *  frontend GraphView passes its active tag filter here so the backend
-	 *  no longer ships every space-wide edge for the renderer to discard.
+	 * `tag_ids` — when non-empty, restricts edges to
+	 * those whose target page carries at least one of the listed tags. The
+	 * frontend GraphView passes its active tag filter here so the backend
+	 * no longer ships every space-wide edge for the renderer to discard.
 	 * 
-	 *  #2298 — the edge set is capped at [`PAGE_LINKS_EDGE_CAP`] (strongest
-	 *  edges first); the response carries the true `total` and a `truncated`
-	 *  flag so the FE can show a "showing N of M" affordance.
+	 * #2298 — the edge set is capped at [`PAGE_LINKS_EDGE_CAP`] (strongest
+	 * edges first); the response carries the true `total` and a `truncated`
+	 * flag so the FE can show a "showing N of M" affordance.
 	 */
 	listPageLinks: (scope: SpaceScope, tagIds: string[] | null, options?: InvokeOptions) => typedError<PageLinksResponse, AppError>(__TAURI_INVOKE("list_page_links", { scope, tagIds }, options)),
 	/**
-	 *  Tauri command: save a draft for a block, with the text its editor started
-	 *  from. Delegates to [`draft::save_draft`].
+	 * Tauri command: save a draft for a block, with the text its editor started
+	 * from. Delegates to [`draft::save_draft`].
 	 */
 	saveDraft: (blockId: BlockId, content: string, baseText: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("save_draft", { blockId, content, baseText }, options)),
 	/**
-	 *  Tauri command: flush a draft (write edit_block op + delete draft row).
-	 *  Delegates to [`flush_draft_inner`].
+	 * Tauri command: flush a draft (write edit_block op + delete draft row).
+	 * Delegates to [`flush_draft_inner`].
 	 */
 	flushDraft: (blockId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("flush_draft", { blockId }, options)),
 	/**
-	 *  Tauri command: flush every draft in a single `BEGIN IMMEDIATE` tx.
-	 *  Delegates to [`flush_all_drafts_inner`]. See that function's doc
-	 *  comment for the skip-the-offender failure contract.
+	 * Tauri command: flush every draft in a single `BEGIN IMMEDIATE` tx.
+	 * Delegates to [`flush_all_drafts_inner`]. See that function's doc
+	 * comment for the skip-the-offender failure contract.
 	 */
 	flushAllDrafts: (options?: InvokeOptions) => typedError<FlushAllDraftsResult, AppError>(__TAURI_INVOKE("flush_all_drafts", undefined, options)),
-	/**  Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`]. */
+	/** Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`]. */
 	deleteDraft: (blockId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_draft", { blockId }, options)),
-	/**  Tauri command: list all drafts. Delegates to [`draft::get_all_drafts`]. */
+	/** Tauri command: list all drafts. Delegates to [`draft::get_all_drafts`]. */
 	listDrafts: (options?: InvokeOptions) => typedError<Draft[], AppError>(__TAURI_INVOKE("list_drafts", undefined, options)),
 	/**
-	 *  Log a frontend message to the backend's daily-rolling log file.
-	 *  Fire-and-forget — the frontend never awaits this.
+	 * Log a frontend message to the backend's daily-rolling log file.
+	 * Fire-and-forget — the frontend never awaits this.
 	 * 
-	 *  Every `String` / `Option<String>` field is truncated at entry
-	 *  to `MAX_FRONTEND_LOG_FIELD_BYTES` (64 KB) so a single oversized
-	 *  payload cannot stall the IPC thread or corrupt the daily log file.
-	 *  Truncation is unconditional — the FE rate-limiter is not in this
-	 *  trust scope (caller of `log_frontend` may be a panic handler that
-	 *  fires before the rate-limiter takes effect).
+	 * Every `String` / `Option<String>` field is truncated at entry
+	 * to `MAX_FRONTEND_LOG_FIELD_BYTES` (64 KB) so a single oversized
+	 * payload cannot stall the IPC thread or corrupt the daily log file.
+	 * Truncation is unconditional — the FE rate-limiter is not in this
+	 * trust scope (caller of `log_frontend` may be a panic handler that
+	 * fires before the rate-limiter takes effect).
 	 */
 	logFrontend: (level: string, module: string, message: string, stack: string | null, context: string | null, data: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("log_frontend", { level, module, message, stack, context, data }, options)),
 	/**
-	 *  Ingest a batch of frontend-produced spans into the local trace sink.
+	 * Ingest a batch of frontend-produced spans into the local trace sink.
 	 * 
-	 *  Writes each [`FrontendSpan`] as one line into `<log_dir>/traces/`'s
-	 *  frontend-trace file, so frontend interaction spans land in the same local
-	 *  sink as the backend trace spans and can be joined by `trace_id`. A no-op
-	 *  when observability is disabled (the managed [`FrontendSpanIngestor`] holds no
-	 *  sink). Fire-and-forget on the frontend side; always returns `Ok(())`.
+	 * Writes each [`FrontendSpan`] as one line into `<log_dir>/traces/`'s
+	 * frontend-trace file, so frontend interaction spans land in the same local
+	 * sink as the backend trace spans and can be joined by `trace_id`. A no-op
+	 * when observability is disabled (the managed [`FrontendSpanIngestor`] holds no
+	 * sink). Fire-and-forget on the frontend side; always returns `Ok(())`.
 	 * 
-	 *  `#[instrument(skip_all, fields(count = spans.len()))]` records only the batch
-	 *  size — never the span payload — satisfying the command-instrumentation
-	 *  guard while keeping content/PII out of the span.
+	 * `#[instrument(skip_all, fields(count = spans.len()))]` records only the batch
+	 * size — never the span payload — satisfying the command-instrumentation
+	 * guard while keeping content/PII out of the span.
 	 */
 	ingestOtelSpans: (spans: FrontendSpan[], options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("ingest_otel_spans", { spans }, options)),
 	/**
-	 *  Set the runtime trace head-sampling ratio (#2110, M5).
+	 * Set the runtime trace head-sampling ratio (#2110, M5).
 	 * 
-	 *  One call toggles the whole app between full-tracing and sampling: the
-	 *  backend's runtime sampler reads the new ratio on the next root span (see
-	 *  [`agaric_observability::set_sampling_ratio`]), and the frontend tracer sets
-	 *  the same ratio locally — so "sample 10%" or "trace everything" is a single
-	 *  app-wide switch. `ratio` is clamped to `[0.0, 1.0]`; `1.0` = full tracing,
-	 *  `0.0` = drop new roots.
+	 * One call toggles the whole app between full-tracing and sampling: the
+	 * backend's runtime sampler reads the new ratio on the next root span (see
+	 * [`agaric_observability::set_sampling_ratio`]), and the frontend tracer sets
+	 * the same ratio locally — so "sample 10%" or "trace everything" is a single
+	 * app-wide switch. `ratio` is clamped to `[0.0, 1.0]`; `1.0` = full tracing,
+	 * `0.0` = drop new roots.
 	 * 
-	 *  No-op-safe when observability is disabled: the ratio is just a process-global
-	 *  number; with no provider installed nothing samples regardless. The `ratio`
-	 *  is a bare number (no content/PII), so the span records it directly.
+	 * No-op-safe when observability is disabled: the ratio is just a process-global
+	 * number; with no provider installed nothing samples regardless. The `ratio`
+	 * is a bare number (no content/PII), so the span records it directly.
 	 */
 	setTraceSampling: (ratio: number | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_trace_sampling", { ratio }, options)),
-	/**  Tauri command: return op log compaction statistics for the UI. */
+	/** Tauri command: return op log compaction statistics for the UI. */
 	getCompactionStatus: (options?: InvokeOptions) => typedError<CompactionStatus, AppError>(__TAURI_INVOKE("get_compaction_status", undefined, options)),
 	/**
-	 *  Tauri command: trigger op log compaction.
+	 * Tauri command: trigger op log compaction.
 	 * 
-	 *  The frontend is responsible for confirming with the user before calling
-	 *  this command. `retention_days` controls how far back ops are retained.
+	 * The frontend is responsible for confirming with the user before calling
+	 * this command. `retention_days` controls how far back ops are retained.
 	 * 
-	 *  A successful compaction that actually deleted ops enqueues
-	 *  `CleanupOrphanedAttachments` so attachments whose owning block was
-	 *  just purged get swept. The daily `cleanup_orphaned_attachments_tick`
-	 *  maintenance job in `lib.rs` covers the case where the user never triggers
-	 *  compaction.
+	 * A successful compaction that actually deleted ops enqueues
+	 * `CleanupOrphanedAttachments` so attachments whose owning block was
+	 * just purged get swept. The daily `cleanup_orphaned_attachments_tick`
+	 * maintenance job in `lib.rs` covers the case where the user never triggers
+	 * compaction.
 	 */
 	compactOpLogCmd: (retentionDays: number, options?: InvokeOptions) => typedError<CompactionResult, AppError>(__TAURI_INVOKE("compact_op_log_cmd", { retentionDays }, options)),
-	/**  Tauri command: point-in-time restore. Delegates to [`restore_page_to_op_inner`]. */
+	/** Tauri command: point-in-time restore. Delegates to [`restore_page_to_op_inner`]. */
 	restorePageToOp: (pageId: string, targetDeviceId: string, targetSeq: number, options?: InvokeOptions) => typedError<RestoreToOpResult, AppError>(__TAURI_INVOKE("restore_page_to_op", { pageId, targetDeviceId, targetSeq }, options)),
 	/**
-	 *  Tauri command: batch-count cascade-deleted descendants per trash root.
-	 *  Delegates to [`trash_descendant_counts_inner`].
+	 * Tauri command: batch-count cascade-deleted descendants per trash root.
+	 * Delegates to [`trash_descendant_counts_inner`].
 	 */
 	trashDescendantCounts: (rootIds: string[], options?: InvokeOptions) => typedError<{ [key in string]: number }, AppError>(__TAURI_INVOKE("trash_descendant_counts", { rootIds }, options)),
 	/**
-	 *  Tauri command: count soft-deleted blocks in a space. Delegates to
-	 *  [`count_trash_inner`].
+	 * Tauri command: count soft-deleted blocks in a space. Delegates to
+	 * [`count_trash_inner`].
 	 */
 	countTrash: (scope: SpaceScope, options?: InvokeOptions) => typedError<number, AppError>(__TAURI_INVOKE("count_trash", { scope }, options)),
 	/**
-	 *  Tauri command: batch-fetch the first child per parent block. Delegates
-	 *  to [`first_child_for_blocks_inner`].
+	 * Tauri command: batch-fetch the first child per parent block. Delegates
+	 * to [`first_child_for_blocks_inner`].
 	 */
 	firstChildForBlocks: (blockIds: BlockId[], options?: InvokeOptions) => typedError<{ [key in string]: BlockRow }, AppError>(__TAURI_INVOKE("first_child_for_blocks", { blockIds }, options)),
 	/**
-	 *  Tauri command: fetch (or refresh) link metadata for a URL. Cache
-	 *  hits return immediately; stale or missing entries trigger an HTTP
-	 *  fetch and an upsert into the cache. Delegates to
-	 *  [`fetch_link_metadata_inner`].
+	 * Tauri command: fetch (or refresh) link metadata for a URL. Cache
+	 * hits return immediately; stale or missing entries trigger an HTTP
+	 * fetch and an upsert into the cache. Delegates to
+	 * [`fetch_link_metadata_inner`].
 	 */
 	fetchLinkMetadata: (url: string, options?: InvokeOptions) => typedError<LinkMetadata, AppError>(__TAURI_INVOKE("fetch_link_metadata", { url }, options)),
 	/**
-	 *  Tauri command: read cached link metadata only (no network fetch).
-	 *  Returns `None` if the URL has not been seen. Delegates to
-	 *  [`get_link_metadata_inner`].
+	 * Tauri command: read cached link metadata only (no network fetch).
+	 * Returns `None` if the URL has not been seen. Delegates to
+	 * [`get_link_metadata_inner`].
 	 */
 	getLinkMetadata: (url: string, options?: InvokeOptions) => typedError<LinkMetadata | null, AppError>(__TAURI_INVOKE("get_link_metadata", { url }, options)),
 	/**
-	 *  Tauri command: the GitHub and GitLab hosts configured in Settings ›
-	 *  Integrations, without their tokens.
+	 * Tauri command: the GitHub and GitLab hosts configured in Settings ›
+	 * Integrations, without their tokens.
 	 */
 	listIntegrations: (options?: InvokeOptions) => typedError<Integration[], AppError>(__TAURI_INVOKE("list_integrations", undefined, options)),
 	/**
-	 *  Tauri command: add or replace a host's integration after probing the
-	 *  provider with the token.
+	 * Tauri command: add or replace a host's integration after probing the
+	 * provider with the token.
 	 */
 	setIntegration: (host: string, provider: IntegrationProvider, token: string | null, options?: InvokeOptions) => typedError<Integration, AppError>(__TAURI_INVOKE("set_integration", { host, provider, token }, options)),
-	/**  Tauri command: forget a host's integration and its token. */
+	/** Tauri command: forget a host's integration and its token. */
 	removeIntegration: (host: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("remove_integration", { host }, options)),
 	/**
-	 *  Tauri command: the state of each issue, pull-request or merge-request
-	 *  URL on a configured host, batched per host.
+	 * Tauri command: the state of each issue, pull-request or merge-request
+	 * URL on a configured host, batched per host.
 	 */
 	fetchIssueStatuses: (urls: string[], options?: InvokeOptions) => typedError<IssueStatus[], AppError>(__TAURI_INVOKE("fetch_issue_statuses", { urls }, options)),
 	/**
-	 *  Tauri command: gather bug-report metadata (app version, OS, arch,
-	 *  device id, recent ERROR/WARN log lines). Delegates to
-	 *  [`collect_bug_report_metadata_inner`].
+	 * Tauri command: gather bug-report metadata (app version, OS, arch,
+	 * device id, recent ERROR/WARN log lines). Delegates to
+	 * [`collect_bug_report_metadata_inner`].
 	 * 
-	 *  #609: redaction inputs (home dir, peer device ids) are
-	 *  resolved here — same sources as [`read_logs_for_report`] — so the
-	 *  recent-error tail embedded in the prefilled public GitHub issue body
-	 *  goes through the same redaction pipeline as the ZIP export.
+	 * #609: redaction inputs (home dir, peer device ids) are
+	 * resolved here — same sources as [`read_logs_for_report`] — so the
+	 * recent-error tail embedded in the prefilled public GitHub issue body
+	 * goes through the same redaction pipeline as the ZIP export.
 	 */
 	collectBugReportMetadata: (options?: InvokeOptions) => typedError<BugReport, AppError>(__TAURI_INVOKE("collect_bug_report_metadata", undefined, options)),
 	/**
-	 *  Tauri command: enumerate the log files eligible for inclusion in a
-	 *  bug-report ZIP, applying per-file size caps and optional PII
-	 *  redaction (home path, device id, peer device ids).
-	 *  Delegates to [`read_logs_for_report_inner`].
+	 * Tauri command: enumerate the log files eligible for inclusion in a
+	 * bug-report ZIP, applying per-file size caps and optional PII
+	 * redaction (home path, device id, peer device ids).
+	 * Delegates to [`read_logs_for_report_inner`].
 	 */
 	readLogsForReport: (redact: boolean, options?: InvokeOptions) => typedError<LogFileEntry[], AppError>(__TAURI_INVOKE("read_logs_for_report", { redact }, options)),
 	/**
-	 *  Tauri command: save `bytes` as `file_name` in the user's Downloads folder,
-	 *  and return the name the file has there, which differs when `file_name` was
-	 *  taken. Delegates to [`save_to_downloads_inner`], or on Android, where the
-	 *  folder is reached only through `MediaStore`, to
-	 *  [`save_through`] (#6546).
+	 * Tauri command: save `bytes` as `file_name` in the user's Downloads folder,
+	 * and return the name the file has there, which differs when `file_name` was
+	 * taken. Delegates to [`save_to_downloads_inner`], or on Android, where the
+	 * folder is reached only through `MediaStore`, to
+	 * [`save_through`] (#6546).
 	 */
 	saveToDownloads: (fileName: string, bytes: Base64Bytes, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("save_to_downloads", { fileName, bytes }, options)),
 	/**
-	 *  Tauri command: let the materializer settle, rebuild every derived artefact
-	 *  from base tables, compare `blocks` with the Loro engine, and report where
-	 *  the live vault disagrees. Reads through the reader pool and engine exports;
-	 *  the only writes are the queued work it waits for.
+	 * Tauri command: let the materializer settle, rebuild every derived artefact
+	 * from base tables, compare `blocks` with the Loro engine, and report where
+	 * the live vault disagrees. Reads through the reader pool and engine exports;
+	 * the only writes are the queued work it waits for.
 	 */
 	computeReconciliationReport: (options?: InvokeOptions) => typedError<ReconciliationReport, AppError>(__TAURI_INVOKE("compute_reconciliation_report", undefined, options)),
 	/**
-	 *  Tauri command: rebuild every derived cache, then return a fresh
-	 *  integrity report.
+	 * Tauri command: rebuild every derived cache, then return a fresh
+	 * integrity report.
 	 */
 	rebuildDerivedState: (options?: InvokeOptions) => typedError<ReconciliationReport, AppError>(__TAURI_INVOKE("rebuild_derived_state", undefined, options)),
-	/**  Tauri command: return the current MCP status for the Settings tab. */
+	/** Tauri command: return the current MCP status for the Settings tab. */
 	getMcpStatus: (options?: InvokeOptions) => typedError<McpStatus, AppError>(__TAURI_INVOKE("get_mcp_status", undefined, options)),
 	/**
-	 *  Tauri command: toggle the MCP enabled marker file and start / stop
-	 *  the serve task accordingly.
+	 * Tauri command: toggle the MCP enabled marker file and start / stop
+	 * the serve task accordingly.
 	 * 
-	 *  The inner toggle + spawn sequence is serialised through the
-	 *  shared [`McpToggleGate`] (`tokio::sync::Mutex`) so rapid UI toggles
-	 *  cannot interleave and leave the server in an "enabled but not
-	 *  bound" stall. The lock is held for the full command body so a
-	 *  concurrent disable cannot race ahead of the spawn.
+	 * The inner toggle + spawn sequence is serialised through the
+	 * shared [`McpToggleGate`] (`tokio::sync::Mutex`) so rapid UI toggles
+	 * cannot interleave and leave the server in an "enabled but not
+	 * bound" stall. The lock is held for the full command body so a
+	 * concurrent disable cannot race ahead of the spawn.
 	 */
 	mcpSetEnabled: (enabled: boolean, options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("mcp_set_enabled", { enabled }, options)),
 	/**
-	 *  Tauri command: disconnect every in-flight MCP connection.
+	 * Tauri command: disconnect every in-flight MCP connection.
 	 * 
-	 *  Fires the `McpLifecycle` disconnect signal — every connection's
-	 *  `select!` branch wakes asynchronously and drops its stream. The
-	 *  signal is fire-and-forget; this command returns `Ok(())` as soon
-	 *  as the signal has been emitted.
+	 * Fires the `McpLifecycle` disconnect signal — every connection's
+	 * `select!` branch wakes asynchronously and drops its stream. The
+	 * signal is fire-and-forget; this command returns `Ok(())` as soon
+	 * as the signal has been emitted.
 	 * 
-	 *  The previous doc-comment promised this command "returns the
-	 *  connection count observed immediately after firing the signal", but
-	 *  the signature is `Result<(), AppError>`. The mismatch was a doc
-	 *  drift — the count was never surfaced. The Settings tab observes the
-	 *  connection count via `get_mcp_status` (which polls
-	 *  `lifecycle.connection_count()` directly) rather than via this
-	 *  command's return value, so adding a count return here would be
-	 *  pure noise. Aligned the doc to the actual `Ok(())` contract.
+	 * The previous doc-comment promised this command "returns the
+	 * connection count observed immediately after firing the signal", but
+	 * the signature is `Result<(), AppError>`. The mismatch was a doc
+	 * drift — the count was never surfaced. The Settings tab observes the
+	 * connection count via `get_mcp_status` (which polls
+	 * `lifecycle.connection_count()` directly) rather than via this
+	 * command's return value, so adding a count return here would be
+	 * pure noise. Aligned the doc to the actual `Ok(())` contract.
 	 * 
-	 *  Reporting a count adjacent to disconnect-all would also be
-	 *  misleading: `lifecycle.disconnect_all()` is asynchronous, so any
-	 *  snapshot taken right after the signal fires is racy — connections
-	 *  observed at T may already be unwinding by T + ε. The Settings tab's
-	 *  `get_mcp_status` polling loop is the right place to read the
-	 *  post-disconnect count, not this command.
+	 * Reporting a count adjacent to disconnect-all would also be
+	 * misleading: `lifecycle.disconnect_all()` is asynchronous, so any
+	 * snapshot taken right after the signal fires is racy — connections
+	 * observed at T may already be unwinding by T + ε. The Settings tab's
+	 * `get_mcp_status` polling loop is the right place to read the
+	 * post-disconnect count, not this command.
 	 */
 	mcpDisconnectAll: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("mcp_disconnect_all", undefined, options)),
 	/**
-	 *  Tauri command: return the most recent MCP tool-call activity entries
-	 *  (oldest first, capped at the ring's 100-entry capacity).
+	 * Tauri command: return the most recent MCP tool-call activity entries
+	 * (oldest first, capped at the ring's 100-entry capacity).
 	 * 
-	 *  #695 — read surface for the activity ring. The ring is the
-	 *  shared [`McpActivityRing`] managed state the serve task writes, so late
-	 *  subscribers (a Settings tab opened after
-	 *  the calls happened) and diagnostics can inspect recent history
-	 *  without having been subscribed to the `mcp:activity` event stream.
+	 * #695 — read surface for the activity ring. The ring is the
+	 * shared [`McpActivityRing`] managed state the serve task writes, so late
+	 * subscribers (a Settings tab opened after
+	 * the calls happened) and diagnostics can inspect recent history
+	 * without having been subscribed to the `mcp:activity` event stream.
 	 */
 	getMcpRecentActivity: (options?: InvokeOptions) => typedError<ActivityEntry[], AppError>(__TAURI_INVOKE("get_mcp_recent_activity", undefined, options)),
 	/**
-	 *  Tauri command: every MCP agent on this device. Delegates to
-	 *  [`list_mcp_agents_inner`].
+	 * Tauri command: every MCP agent on this device. Delegates to
+	 * [`list_mcp_agents_inner`].
 	 */
 	listMcpAgents: (options?: InvokeOptions) => typedError<McpAgent[], AppError>(__TAURI_INVOKE("list_mcp_agents", undefined, options)),
 	/**
-	 *  Tauri command: create an MCP agent. Delegates to
-	 *  [`create_mcp_agent_inner`].
+	 * Tauri command: create an MCP agent. Delegates to
+	 * [`create_mcp_agent_inner`].
 	 */
 	createMcpAgent: (name: string, mode: McpAgentMode, spaceIds: SpaceId[] | null, readOnlySpaceIds: SpaceId[], options?: InvokeOptions) => typedError<McpAgent, AppError>(__TAURI_INVOKE("create_mcp_agent", { name, mode, spaceIds, readOnlySpaceIds }, options)),
 	/**
-	 *  Tauri command: revoke an MCP agent. Delegates to
-	 *  [`revoke_mcp_agent_inner`].
+	 * Tauri command: revoke an MCP agent. Delegates to
+	 * [`revoke_mcp_agent_inner`].
 	 */
 	revokeMcpAgent: (id: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("revoke_mcp_agent", { id }, options)),
-	/**  Tauri command: list every space. Delegates to [`list_spaces_inner`]. */
+	/** Tauri command: list every space. Delegates to [`list_spaces_inner`]. */
 	listSpaces: (options?: InvokeOptions) => typedError<SpaceRow[], AppError>(__TAURI_INVOKE("list_spaces", undefined, options)),
 	/**
-	 *  Tauri command wrapper around [`create_page_in_space_inner`].
+	 * Tauri command wrapper around [`create_page_in_space_inner`].
 	 * 
-	 *  Returns a plain `String` (the new page's ULID) rather than `BlockId`
-	 *  to keep the specta-generated bindings the simple shape the frontend
-	 *  expects. Background cache tasks (tag-inheritance, block-tag-refs,
-	 *  FTS indexing) are dispatched inside `_inner` via `CommandTx` — the
-	 *  wrapper only needs to thread `materializer` through.
+	 * Returns a plain `String` (the new page's ULID) rather than `BlockId`
+	 * to keep the specta-generated bindings the simple shape the frontend
+	 * expects. Background cache tasks (tag-inheritance, block-tag-refs,
+	 * FTS indexing) are dispatched inside `_inner` via `CommandTx` — the
+	 * wrapper only needs to thread `materializer` through.
 	 */
 	createPageInSpace: (parentId: string | null, content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("create_page_in_space", { parentId, content, spaceId }, options)),
-	/**  Tauri command wrapper around [`resolve_page_title_inner`]. */
+	/** Tauri command wrapper around [`resolve_page_title_inner`]. */
 	resolvePageTitle: (title: string, scope: SpaceScope, options?: InvokeOptions) => typedError<ResolvedPageTitle, AppError>(__TAURI_INVOKE("resolve_page_title", { title, scope }, options)),
 	/**
-	 *  Tauri command wrapper around [`create_space_inner`].
+	 * Tauri command wrapper around [`create_space_inner`].
 	 * 
-	 *  Returns a plain `String` (the new space's ULID). Background cache
-	 *  rebuilds (FTS, tag-inheritance, agenda projection) are dispatched
-	 *  inside `_inner` via `CommandTx`; the wrapper only threads
-	 *  `materializer` through.
+	 * Returns a plain `String` (the new space's ULID). Background cache
+	 * rebuilds (FTS, tag-inheritance, agenda projection) are dispatched
+	 * inside `_inner` via `CommandTx`; the wrapper only threads
+	 * `materializer` through.
 	 */
 	createSpace: (name: string, accentColor: string | null, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("create_space", { name, accentColor }, options)),
 	/**
-	 *  Tauri command: quick-capture a single content block onto today's
-	 *  journal page in `space_id`. Delegates to [`quick_capture_block_inner`].
+	 * Tauri command: quick-capture a single content block onto today's
+	 * journal page in `space_id`. Delegates to [`quick_capture_block_inner`].
 	 */
 	quickCaptureBlock: (content: string, spaceId: SpaceId, options?: InvokeOptions) => typedError<BlockRow, AppError>(__TAURI_INVOKE("quick_capture_block", { content, spaceId }, options)),
 	/**
-	 *  Tauri command: look up a journal page by date. Delegates to
-	 *  [`get_journal_page_by_date_inner`].
+	 * Tauri command: look up a journal page by date. Delegates to
+	 * [`get_journal_page_by_date_inner`].
 	 */
 	getJournalPageByDate: (date: string, scope: SpaceScope, options?: InvokeOptions) => typedError<BlockRow | null, AppError>(__TAURI_INVOKE("get_journal_page_by_date", { date, scope }, options)),
 	/**
-	 *  Tauri command: list date-formatted journal pages in `[start_date,
-	 *  end_date]`. Delegates to [`list_journal_pages_in_range_inner`].
+	 * Tauri command: list date-formatted journal pages in `[start_date,
+	 * end_date]`. Delegates to [`list_journal_pages_in_range_inner`].
 	 */
 	listJournalPagesInRange: (startDate: string, endDate: string, scope: SpaceScope, options?: InvokeOptions) => typedError<BlockRow[], AppError>(__TAURI_INVOKE("list_journal_pages_in_range", { startDate, endDate, scope }, options)),
 	/**
-	 *  Tauri command: list every page in the active space as a [`PageHeading`],
-	 *  optionally restricted to pages carrying at least one of `tag_ids`.
-	 *  Delegates to [`list_all_pages_in_space_inner`].
+	 * Tauri command: list every page in the active space as a [`PageHeading`],
+	 * optionally restricted to pages carrying at least one of `tag_ids`.
+	 * Delegates to [`list_all_pages_in_space_inner`].
 	 */
 	listAllPagesInSpace: (scope: SpaceScope, tagIds: string[] | null, options?: InvokeOptions) => typedError<PageHeading[], AppError>(__TAURI_INVOKE("list_all_pages_in_space", { scope, tagIds }, options)),
 	/**
-	 *  Tauri command: list template page IDs in the active space.
-	 *  Delegates to [`list_template_page_ids_in_space_inner`].
+	 * Tauri command: list template page IDs in the active space.
+	 * Delegates to [`list_template_page_ids_in_space_inner`].
 	 */
 	listTemplatePageIdsInSpace: (scope: SpaceScope, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_template_page_ids_in_space", { scope }, options)),
 	/**
-	 *  Tauri command: load every active descendant under `root_block_id`
-	 *  in the active space.  Delegates to [`load_page_subtree_inner`].
+	 * Tauri command: load every active descendant under `root_block_id`
+	 * in the active space.  Delegates to [`load_page_subtree_inner`].
 	 */
 	loadPageSubtree: (rootBlockId: BlockId, scope: SpaceScope, options?: InvokeOptions) => typedError<PageSubtree, AppError>(__TAURI_INVOKE("load_page_subtree", { rootBlockId, scope }, options)),
 	/**
-	 *  Tauri command: paginated page list with per-page metadata columns
-	 *  (last-modified timestamp, inbound link count, descendant count,
-	 *  has-property bitmask) and a richer sort taxonomy than `list_pages`.
+	 * Tauri command: paginated page list with per-page metadata columns
+	 * (last-modified timestamp, inbound link count, descendant count,
+	 * has-property bitmask) and a richer sort taxonomy than `list_pages`.
 	 * 
-	 *  Frontend wires this from `PageBrowser` when the `densityV1` flag is
-	 *  on; the flag-off path continues to use `list_blocks(blockType='page')`.
+	 * Frontend wires this from `PageBrowser` when the `densityV1` flag is
+	 * on; the flag-off path continues to use `list_blocks(blockType='page')`.
 	 */
 	listPagesWithMetadata: (filter: ListPagesWithMetadataFilter, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<PageWithMetadataRow>, AppError>(__TAURI_INVOKE("list_pages_with_metadata", { filter, cursor, limit }, options)),
 	/**
-	 *  Tauri command: stamp a page as opened on this device, for the Pages
-	 *  view's "Last opened" sort. Delegates to [`record_page_open_inner`].
+	 * Tauri command: stamp a page as opened on this device, for the Pages
+	 * view's "Last opened" sort. Delegates to [`record_page_open_inner`].
 	 */
 	recordPageOpen: (pageId: BlockId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("record_page_open", { pageId }, options)),
 	/**
-	 *  Tauri command: run a composable advanced query over the structural filter
-	 *  dimensions and return a cursor-paginated page of blocks.
+	 * Tauri command: run a composable advanced query over the structural filter
+	 * dimensions and return a cursor-paginated page of blocks.
 	 */
 	runAdvancedQuery: (request: AdvancedQueryRequest, options?: InvokeOptions) => typedError<AdvancedQueryResponse, AppError>(__TAURI_INVOKE("run_advanced_query", { request }, options)),
 	/**
-	 *  Tauri command: whether the bundled updater is off because a package
-	 *  manager or store installed this copy, so updates come from that tool.
+	 * Tauri command: whether the bundled updater is off because a package
+	 * manager or store installed this copy, so updates come from that tool.
 	 * 
-	 *  Delegates to `crate::self_update_disabled`, which also decides whether
-	 *  [`crate::run`] registers `tauri_plugin_updater`, so the two cannot drift.
-	 *  When it returns `true` the frontend skips its boot-time update check
-	 *  (`src/hooks/useUpdateCheck.ts`) and Settings › Help shows no check
-	 *  button. Infallible, but returns `Result<bool, AppError>` to match this
-	 *  module's command convention (see module doc comment).
+	 * Delegates to `crate::self_update_disabled`, which also decides whether
+	 * [`crate::run`] registers `tauri_plugin_updater`, so the two cannot drift.
+	 * When it returns `true` the frontend skips its boot-time update check
+	 * (`src/hooks/useUpdateCheck.ts`) and Settings › Help shows no check
+	 * button. Infallible, but returns `Result<bool, AppError>` to match this
+	 * module's command convention (see module doc comment).
 	 */
 	selfUpdateDisabled: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("self_update_disabled", undefined, options)),
+};
+
+/** Built-in Tauri events */
+export const tauriEvents = {
+	/** A window was resized. Payload: the new inner size, in physical pixels. */
+	windowResized: makeEvent<{ width: number; height: number }>("tauri://resize"),
+	/** A window moved. Payload: the new outer position, in physical pixels. */
+	windowMoved: makeEvent<{ x: number; y: number }>("tauri://move"),
+	/** The user requested that a window close. */
+	windowCloseRequested: makeEvent<null>("tauri://close-requested"),
+	/** A window was destroyed. */
+	windowDestroyed: makeEvent<null>("tauri://destroyed"),
+	/** A window gained focus. */
+	windowFocus: makeEvent<null>("tauri://focus"),
+	/** A window lost focus. */
+	windowBlur: makeEvent<null>("tauri://blur"),
+	/** The scale factor of the monitor a window is on changed. Payload: the new scale factor and inner size, in physical pixels. */
+	windowScaleFactorChanged: makeEvent<{ scaleFactor: number; size: { width: number; height: number } }>("tauri://scale-change"),
+	/** The system or window theme changed. */
+	windowThemeChanged: makeEvent<"light" | "dark">("tauri://theme-changed"),
+	/** A window was created. */
+	windowCreated: makeEvent<{ label: string }>("tauri://window-created"),
+	/** A window's event loop was suspended. Mobile only. */
+	windowSuspended: makeEvent<null>("tauri://suspended"),
+	/** A window's event loop was resumed. Mobile only. */
+	windowResumed: makeEvent<null>("tauri://resumed"),
+	/** A webview was created. */
+	webviewCreated: makeEvent<{ label: string }>("tauri://webview-created"),
+	/** The user dragged files onto a window. Payload: the dragged paths and the pointer position. */
+	dragEnter: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-enter"),
+	/** The user is moving dragged files over a window. Payload: the pointer position. */
+	dragOver: makeEvent<{ position: { x: number; y: number } }>("tauri://drag-over"),
+	/** The user dropped files onto a window. Payload: the dropped paths and the pointer position. */
+	dragDrop: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop"),
+	/** The drag operation left a window or was cancelled. */
+	dragLeave: makeEvent<null>("tauri://drag-leave"),
 };
 
 /* Constants */
@@ -1962,6 +1998,12 @@ export type BlocksChangedEvent = {
 	 *  sent once their background rebuilds have settled. Absent means false.
 	 */
 	local_command?: boolean,
+	/**
+	 *  The blocks those commits gave their tags' defaults. The page
+	 *  stores hold what a command answers, and this is not in it, so the
+	 *  frontend reads these blocks' properties again.
+	 */
+	defaults_given?: string[],
 };
 
 /**  Metadata returned by [`collect_bug_report_metadata`]. */
@@ -2356,7 +2398,8 @@ export type Draft = {
 	 *  #1256: MONOTONIC supersession anchor. The local device's op-log
 	 *  high-water (`MAX(seq)`) at the moment this draft was saved — "every op
 	 *  up to this seq is already reflected in the draft's view." Recovery
-	 *  treats the draft as superseded iff a block-scoped op exists with
+	 *  treats the draft as superseded iff a block-scoped op this device wrote,
+	 *  not one a peer sent back (`is_replicated = 1`), exists with
 	 *  `seq > draft_anchor_seq` on the same device (migration 0092).
 	 *  `0` (the backfill default) means "no local op preceded this draft", so
 	 *  any existing op supersedes it.
@@ -2489,10 +2532,9 @@ export type FilterPrimitive =
  */
 { type: "Created"; after: string | null; before: string | null } | 
 /**
- *  #1455 — block has an OUTBOUND link to the concrete `target` block id:
- *  `EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND
- *  l.target_id = ?)`. The richer "target is itself a `FilterExpr`" form
- *  is a deliberate follow-up; this leaf takes a concrete id.
+ *  #1455 — block has an OUTBOUND link to the concrete `target` block id. The
+ *  richer "target is itself a `FilterExpr`" form is a deliberate follow-up;
+ *  this leaf takes a concrete id.
  */
 { type: "LinksTo"; target: string } | 
 /**
@@ -2979,7 +3021,7 @@ export type LinkMetadata = {
  * 
  *  This is the intentional, semantic IPC boundary type for `list_blocks`:
  *  one explicit `*Request` DTO per command as the IPC boundary type — the
- *  grouping reflects the request, NOT the `tauri-specta` 10-arg limit. A
+ *  grouping reflects the request, NOT the `tauri-specta` argument limit. A
  *  new `list_blocks` filter is added as a field here, never as a fresh
  *  top-level command argument. This replaces the older arg-count-driven
  *  `AgendaQuery` overflow bundle, whose only job was to keep the command
@@ -4041,7 +4083,13 @@ export type PropertyPredicate =
  *  #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
  *  '\'`). Meaningless on a `Num` value → `1=0`.
  */
-{ type: "StartsWith"; value: PropertyValue };
+{ type: "StartsWith"; value: PropertyValue } | 
+/**
+ *  Property value is from `from` to `to`, both included. For a list, one
+ *  item is: `Gte` and `Lte` AND-ed would take an item each. Two operands of
+ *  different kinds match nothing.
+ */
+{ type: "Between"; from: PropertyValue; to: PropertyValue };
 
 export type PropertyRow = {
 	key: string,
@@ -4194,7 +4242,7 @@ export type QuarantinedSlotList = {
  *  This is the intentional, semantic IPC boundary type for
  *  `query_by_property`: one explicit `*Request` DTO per command as the IPC
  *  boundary type — the grouping reflects the request, NOT the
- *  `tauri-specta` 10-arg limit. A new `query_by_property` filter is added
+ *  `tauri-specta` argument limit. A new `query_by_property` filter is added
  *  as a field here, never as a fresh top-level command argument. This
  *  replaces the older arg-count-driven `ExtraQueryFilters` overflow
  *  bundle, which split params arbitrarily (some top-level, some bundled)
@@ -4584,7 +4632,7 @@ export type SearchBlockRow = {
  * 
  *  Phase 0 collapses the previous positional `parent_id` /
  *  `tag_ids` / `space_id` args into a single struct so the `tauri-specta`
- *  10-arg ceiling stays comfortable as follow-up plans append filter
+ *  argument ceiling stays comfortable as follow-up plans append filter
  *  fields. Every field but `scope` carries `#[serde(default)]` — a missing
  *  key on the wire deserialises to the field's `Default`, which preserves
  *  today's "no filter" behaviour. Follow-up plans append new fields the
@@ -4803,12 +4851,9 @@ export type SearchScope = { kind: "spaces"; space_ids: SpaceId[] } | { kind: "al
 
 /**
  *  Input bundle for the `set_property` Tauri command — collects all
- *  possible typed values into a single struct so the IPC handler stays
- *  Under specta's 10-positional-argument limit (added a 5th
- *  `value_bool` slot which would have made the flat signature exceed
- *  the cap). Exactly one field should be `Some` for non-reserved keys
- *  (the inner validator enforces this); reserved-key clears may pass
- *  all-None.
+ *  possible typed values into a single struct. Exactly one field should be
+ *  `Some` for non-reserved keys (the inner validator enforces this);
+ *  reserved-key clears may pass all-None.
  */
 export type SetPropertyArgs = {
 	value_text?: string | null,
@@ -6001,4 +6046,29 @@ async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; dat
         if (e instanceof Error) throw e;
         return { status: "error", error: e as any };
     }
+}
+
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
 }

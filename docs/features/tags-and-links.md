@@ -41,12 +41,22 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Logseq tag pages import the same way ([import-export.md](import-export.md#import-settings--data)).
 - **Properties for tagged blocks**: *Fields and bulk edit* on a tag's page names the properties its blocks should have, like Logseq's classes.
   The section is closed at first and then stays as you leave it, on every tag's page of this device.
-  Add a key from the space's definitions, or create one there, and it shows as a removable chip; each add and remove offers Undo.
+  Add a key from the space's definitions, or create one there, and it shows as a removable chip with its *Default* beside it; each change offers Undo.
   Every block tagged directly with the tag then shows each listed key it lacks as an empty row, under a *From #tag* heading, in the property drawer and the page's Properties table.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
-  The list travels in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
+  The list and its defaults travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
+- **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
+  It is written as an ordinary value, however the tag is given: typed as `#book`, picked, by a bulk edit, pasted, captured, read back from a mirrored file or by an agent.
+  One Undo takes back the tag and the value.
+  A date can be *Day tagged*, the day the block gets the tag; properties that hold pages or several values take no default.
+  A nested tag gives its own defaults first, then its parents'.
+  A value the block holds stays, blocks already tagged stay as they are (*Set on tagged blocks* is for those), and nothing is written by sync, import, duplicating, on template pages or on a block that only inherits the tag.
+  Nor by a restore from the Trash, by splitting or joining a block that has the tag, or for text recovered after a crash.
+  Restoring an older text from a block's History is an edit: a tag it brings back gives its defaults, and the message's Undo takes both back.
+  A default that no longer fits its property, such as a removed option, is left out.
+  When you tag one block on two devices while they are apart, the later write of the key stands, so a default can replace a value typed on the other device.
 - **Set on tagged blocks**: the same section sets one of the tag's keys on every block tagged with it.
   Pick the key (not a page reference or a key holding several values) and a value, optionally with *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.
@@ -249,15 +259,16 @@ An older text query that compares a priority or a state with anything but `=` ha
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
-A filter the search syntax cannot express (NOT, a date range, a comparison) is saved in a coded form, and the dialog says so.
+A filter the search syntax cannot express (a condition on the parent block, a value that holds a `"`) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
 
-A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
+A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
 Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
+A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
-A token it cannot read (a misspelt state, a half-typed date, a tag the space does not have) shows as an error.
-*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a page name, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
+A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error.
+*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
 A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.

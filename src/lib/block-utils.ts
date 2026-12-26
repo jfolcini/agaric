@@ -47,6 +47,7 @@ export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
   'icon',
   'tag_properties',
   'tag_table',
+  'tag_defaults',
   'pdf_attachment',
   'pdf_page',
   'pdf_boxes',

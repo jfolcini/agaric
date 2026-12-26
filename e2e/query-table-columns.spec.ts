@@ -293,6 +293,8 @@ test('query table cells hold their words whole beside a long one, in block mode 
     )
   const expectWhole = async (where: string) => {
     await expect(table.getByRole('cell', { name: '2099-01-15' })).toBeVisible()
+    // The property columns come in after the rows.
+    await expect(table.getByRole('cell', { name: long })).toBeVisible()
     const { [long]: longLines, ...rest } = await lines()
     expect(longLines, `${where}: a long value wraps`).toBeGreaterThan(1)
     expect(rest, where).toEqual(Object.fromEntries(Object.keys(rest).map((cell) => [cell, 1])))

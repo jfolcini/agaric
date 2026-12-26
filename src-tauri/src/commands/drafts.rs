@@ -8,8 +8,10 @@ use crate::db::{CommandTx, ReadPool, WriteCtx, WritePool};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_engine::block_ops::fetch_live_block_in_tx;
 use agaric_engine::draft::{self, DraftWrite};
 
+use super::tag_defaults::commit_with_tag_defaults;
 use super::*;
 
 /// Flush a draft: write its stored text back as an `edit_block` op and delete
@@ -55,7 +57,7 @@ pub async fn flush_draft_inner(
     //    the block-type-aware `enqueue_edit_background` (matching
     //    `edit_block_inner`'s narrower cache-rebuild fan-out).
     let target = sqlx::query!(
-        "SELECT block_type FROM blocks WHERE id = ? AND deleted_at IS NULL",
+        "SELECT block_type, content FROM blocks WHERE id = ? AND deleted_at IS NULL",
         block_id_str,
     )
     .fetch_optional(&mut **tx)
@@ -83,8 +85,9 @@ pub async fn flush_draft_inner(
             // change with the op, and the background task rebuilds the
             // `page_link_cache` rollup the in-tx apply does not maintain.
             crate::materializer::apply_op_projected(&mut tx, &record, state, false).await?;
+            tx.note_text_before(block_id_str, target.content.as_deref());
             tx.enqueue_edit_background(record, target.block_type);
-            tx.commit_and_dispatch(materializer).await?;
+            commit_with_tag_defaults(tx, materializer, device_id).await?;
         }
     }
     Ok(())
@@ -242,6 +245,7 @@ pub async fn flush_all_drafts_inner(
             continue;
         };
 
+        let held = fetch_live_block_in_tx(&mut tx, block_id).await?.content;
         let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, block_id).await?;
         match draft::write_draft_in_tx(&mut tx, state, device_id, &stored, overwrites).await? {
             DraftWrite::Superseded => {}
@@ -262,6 +266,7 @@ pub async fn flush_all_drafts_inner(
             // Projected as `flush_draft_inner` projects it.
             DraftWrite::Written { record, .. } => {
                 crate::materializer::apply_op_projected(&mut tx, &record, state, false).await?;
+                tx.note_text_before(block_id, held.as_deref());
                 tx.enqueue_edit_background(record, block_type);
             }
         }
@@ -270,7 +275,7 @@ pub async fn flush_all_drafts_inner(
 
     // Single commit covers every flushed draft. Materializer fans out
     // per-block cache tasks in enqueue (= updated_at) order.
-    tx.commit_and_dispatch(materializer).await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
 
     Ok(FlushAllDraftsResult { flushed })
 }
@@ -278,7 +283,6 @@ pub async fn flush_all_drafts_inner(
 /// Tauri command: save a draft for a block, with the text its editor started
 /// from. Delegates to [`draft::save_draft`].
 #[tauri::command]
-#[specta::specta]
 pub async fn save_draft(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
@@ -301,7 +305,6 @@ pub async fn save_draft(
 /// Tauri command: flush a draft (write edit_block op + delete draft row).
 /// Delegates to [`flush_draft_inner`].
 #[tauri::command]
-#[specta::specta]
 pub async fn flush_draft(ctx: State<'_, WriteCtx>, block_id: BlockId) -> Result<(), AppError> {
     flush_draft_inner(ctx.pool(), ctx.device_id(), block_id, ctx.materializer())
         .await
@@ -312,7 +315,6 @@ pub async fn flush_draft(ctx: State<'_, WriteCtx>, block_id: BlockId) -> Result<
 /// Delegates to [`flush_all_drafts_inner`]. See that function's doc
 /// comment for the skip-the-offender failure contract.
 #[tauri::command]
-#[specta::specta]
 pub async fn flush_all_drafts(ctx: State<'_, WriteCtx>) -> Result<FlushAllDraftsResult, AppError> {
     flush_all_drafts_inner(ctx.pool(), ctx.device_id(), ctx.materializer())
         .await
@@ -321,7 +323,6 @@ pub async fn flush_all_drafts(ctx: State<'_, WriteCtx>) -> Result<FlushAllDrafts
 
 /// Tauri command: delete a draft for a block. Delegates to [`draft::delete_draft`].
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_draft(pool: State<'_, WritePool>, block_id: BlockId) -> Result<(), AppError> {
     draft::delete_draft(&pool.0, block_id.as_str())
         .await
@@ -330,7 +331,6 @@ pub async fn delete_draft(pool: State<'_, WritePool>, block_id: BlockId) -> Resu
 
 /// Tauri command: list all drafts. Delegates to [`draft::get_all_drafts`].
 #[tauri::command]
-#[specta::specta]
 pub async fn list_drafts(pool: State<'_, ReadPool>) -> Result<Vec<draft::Draft>, AppError> {
     draft::get_all_drafts(&pool.0)
         .await

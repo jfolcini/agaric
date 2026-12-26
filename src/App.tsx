@@ -91,6 +91,7 @@ import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { useWelcomeGate } from '@/hooks/useWelcomeGate'
 import { unwrap } from '@/lib/app-error'
 import { commands, type PeerRef } from '@/lib/bindings'
+import { isEditableTarget } from '@/lib/keyboard-config/match'
 import { lazyWithPreload } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { openNewPageDialog, SYNC_NOW_EVENT } from '@/lib/overlay-events'
@@ -99,6 +100,7 @@ import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
 import { isOverlayOpen } from '@/stores/back-handlers'
 import { selectIsPicking, useBlockStore } from '@/stores/blocks'
+import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
@@ -576,12 +578,19 @@ function App() {
   // keeps the focus.
   const focusRegistry = usePrimaryFocusRegistry()
   useEffect(() => {
+    const before = document.activeElement
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
       if (isOverlayOpen()) return
+      // What was pressed in the new view, its editor, or a field opened over it (find in page) has
+      // it by now. A button outside it has not: the palette gives its opener the focus as it closes.
+      const main = mainContentRef.current
+      const focused = document.activeElement
+      const taken = focused !== before && isEditableTarget(focused)
+      if (focused !== main && (taken || main?.contains(focused))) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
-        mainContentRef.current?.focus({ preventScroll: true, focusVisible: false })
+        main?.focus({ preventScroll: true, focusVisible: false })
       }
     })
     return () => cancelAnimationFrame(id)
@@ -686,7 +695,15 @@ function App() {
   // ── Scroll position restoration ──────────────────────────────────
   // Pass the viewport ELEMENT (state) so the hook attaches as
   // soon as the boot-gated viewport mounts, not on the first navigation.
-  useScrollRestore(mainContentEl, viewKey)
+  // The Agenda is a journal mode with a list of its own, so a place of its own in it.
+  const inAgenda = useJournalStore((s) => s.mode === 'agenda') && currentView === 'journal'
+  const landsOnBlock = useNavigationStore((s) => s.selectedBlockId !== null)
+  const landsInJournal = useJournalStore((s) => (s.scrollToDate ?? s.scrollToPanel) !== null)
+  useScrollRestore(
+    mainContentEl,
+    inAgenda ? 'agenda' : viewKey,
+    landsOnBlock || (currentView === 'journal' && landsInJournal),
+  )
 
   // ── View change fade ─────────────────────────────────────────────
   // Started by hand: one page after another changes no element here, and a `key`

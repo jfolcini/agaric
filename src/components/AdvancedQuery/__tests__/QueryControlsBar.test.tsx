@@ -155,6 +155,26 @@ describe('QueryControlsBar — sort by a property (#7856)', () => {
     return <QueryControlsBar {...baseProps} sort={sort} onSortChange={handle} />
   }
 
+  it.each<[string, SortKey['source']]>([
+    ['Text', { type: 'Column', name: 'content' }],
+    ['State', { type: 'Column', name: 'taskState' }],
+    ['Scheduled', { type: 'Column', name: 'scheduledDate' }],
+    ['Relevance', { type: 'Relevance' }],
+  ])('sorts by %s', async (label, source) => {
+    const user = userEvent.setup()
+    const onSortChange = vi.fn()
+    render(
+      <QueryControlsBar
+        {...baseProps}
+        fulltext="hello"
+        sort={[{ source: { type: 'Column', name: 'title' }, desc: true }]}
+        onSortChange={onSortChange}
+      />,
+    )
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort field' }), label)
+    expect(onSortChange).toHaveBeenLastCalledWith([{ source, desc: true }])
+  })
+
   it('offers the task fields as columns, and any property by its name', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

@@ -20,6 +20,7 @@ export const properties: Record<string, string> = {
   'query.failed': 'Abfrage fehlgeschlagen',
   'query.text.problem': '{{token}} (Spalte {{column}}): {{message}}',
   'query.text.unknownTag': "kein Tag namens '{{name}}' in diesem Bereich",
+  'query.text.unknownPage': "keine Seite mit dem Titel '{{name}}' in diesem Bereich",
   'query.resultCount_one': '{{count}} Ergebnis',
   'query.resultCount_other': '{{count}} Ergebnisse',
   'query.resultCountPartial_one': '{{count}} bisher geladen',
@@ -537,8 +538,17 @@ export const properties: Record<string, string> = {
   'tagProperties.section': 'Felder und Sammelbearbeitung',
   'tagProperties.title': 'Eigenschaften für getaggte Blöcke',
   'tagProperties.description':
-    'Blöcken mit diesem Tag werden diese Eigenschaften als leere Zeilen angeboten.',
+    'Blöcken mit diesem Tag werden diese Eigenschaften als leere Zeilen angeboten. Ein Standardwert wird geschrieben, wenn ein Block das Tag erhält und keinen Wert hat; bereits getaggte Blöcke bleiben, wie sie sind.',
   'tagProperties.removeKey': '{{key}} entfernen',
+  'tagProperties.default': 'Standard',
+  'tagProperties.defaultLabel': 'Standardwert für {{key}}',
+  'tagProperties.defaultToday': 'Tag des Taggens',
+  'tagProperties.noDefault': 'Kein Standardwert: nicht für Seiten und Listen',
+  'tagProperties.removeDefault': 'Standardwert für {{key}} entfernen',
+  'tagProperties.defaultSaved':
+    'Blöcke, die dieses Tag erhalten, bekommen jetzt den Standardwert für {{key}}',
+  'tagProperties.defaultRemoved':
+    'Blöcke, die dieses Tag erhalten, bekommen keinen Standardwert für {{key}} mehr',
   'tagProperties.keyAdded': 'Blöcken mit diesem Tag wird jetzt {{key}} angeboten',
   'tagProperties.keyRemoved': 'Blöcken mit diesem Tag wird {{key}} nicht mehr angeboten',
   'tagProperties.loadFailed': 'Eigenschaften für getaggte Blöcke konnten nicht geladen werden',

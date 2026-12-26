@@ -201,7 +201,7 @@ async fn a_checkbox_sorts_unchecked_first_and_one_never_set_last() {
 
 #[tokio::test]
 async fn a_page_reference_sorts_by_the_pages_title() {
-    let (pool, _dir) = space_of(4).await;
+    let (pool, _dir) = space_of(5).await;
     declare(&pool, "author", "ref", None).await;
     declare(&pool, "authors", "ref", None).await;
     // The ids run against the titles.
@@ -209,6 +209,8 @@ async fn a_page_reference_sorts_by_the_pages_title() {
         ("01PAGEC", "Atwood"),
         ("01PAGEB", "borges"),
         ("01PAGEA", "Çelik"),
+        // No title is no value.
+        ("01PAGED", ""),
     ] {
         exec(
             &pool,
@@ -218,12 +220,17 @@ async fn a_page_reference_sorts_by_the_pages_title() {
         )
         .await;
     }
-    for (n, id) in [(0, "01PAGEA"), (1, "01PAGEC"), (3, "01PAGEB")] {
+    for (n, id) in [
+        (0, "01PAGEA"),
+        (1, "01PAGEC"),
+        (3, "01PAGEB"),
+        (4, "01PAGED"),
+    ] {
         set(&pool, n, "author", "value_ref", &format!("'{id}'")).await;
         set(&pool, n, "authors", "value_list", &format!("'[\"{id}\"]'")).await;
     }
     for key in ["author", "authors"] {
-        assert_order(&pool, property(key), &[1, 3, 0, 2], &[0, 3, 1, 2]).await;
+        assert_order(&pool, property(key), &[1, 3, 0, 4, 2], &[0, 3, 1, 4, 2]).await;
     }
 }
 
@@ -383,5 +390,48 @@ async fn a_second_key_orders_the_ties_of_the_first() {
     ];
     for limit in [1, 2, 50] {
         assert_eq!(paged(&pool, &sort, limit).await, [1, 3, 2, 0, 4]);
+    }
+}
+
+/// `Résumé` and `Resume` sort the same, and so do their blocks' titles: a page
+/// still keeps its blocks together, the newest page first, whatever the next
+/// key says of them.
+#[tokio::test]
+async fn two_pages_whose_titles_sort_the_same_keep_their_blocks_apart() {
+    let (pool, _dir) = space_of(5).await;
+    for (id, title) in [("01PAGEA", "Résumé"), ("01PAGEB", "Resume")] {
+        exec(
+            &pool,
+            "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
+             VALUES (?1, 'page', ?2, ?1, ?3)",
+            &[id, title, SPACE],
+        )
+        .await;
+        exec(
+            &pool,
+            "INSERT INTO pages_cache (page_id, title, title_sort_key, updated_at) \
+             VALUES (?, ?, ?, 0)",
+            &[id, title, &agaric_core::title_sort::title_sort_key(title)],
+        )
+        .await;
+    }
+    for (n, page) in [
+        (0, "01PAGEA"),
+        (1, "01PAGEB"),
+        (2, "01PAGEA"),
+        (3, "01PAGEB"),
+    ] {
+        exec(
+            &pool,
+            "UPDATE blocks SET page_id = ?2 WHERE id = ?1",
+            &[&row_id(n), page],
+        )
+        .await;
+    }
+    let title = column(SortColumn::Title);
+    assert_order(&pool, title.clone(), &[3, 1, 2, 0, 4], &[3, 1, 2, 0, 4]).await;
+    let sort = [by(title, false), by(column(SortColumn::Content), false)];
+    for limit in [1, 2, 3, 50] {
+        assert_eq!(paged(&pool, &sort, limit).await, [1, 3, 0, 2, 4]);
     }
 }

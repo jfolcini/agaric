@@ -1,19 +1,17 @@
 /**
- * Insert a native emoji into the live roving editor at the caret.
+ * Insert a native emoji into `editor` at the caret, with the editor's own
+ * `insertContentAt` command so the insertion joins the undo history.
  *
- * Shared by the `/emoji` slash command (BlockTree) and any future emoji
- * surface that targets the block editor. Routes through the active-editor
- * registry (`getActiveEditor`) and the editor's own `insertContentAt` command
- * so the insertion joins the undo history — the same path the command
- * palette uses for `[[Page]]` links (see `active-editor.ts`, #82).
+ * `editor` is the one the picker was opened for, not the active editor: one
+ * that opened behind the picker has never had the focus, which publishes it.
  *
- * Returns `true` when the emoji was inserted, `false` when there is no active
- * editor or the insertion threw (logged). Surfaces that don't target the
- * roving editor (page title, tag name) splice into their own element and
- * should not use this helper.
+ * Returns `true` when the emoji was inserted, `false` when there is no editor
+ * or the insertion threw (logged). Surfaces without an editor (page title, tag
+ * name) splice into their own element and should not use this helper.
  */
 
-import { getActiveEditor } from '@/editor/active-editor'
+import type { Editor } from '@tiptap/core'
+
 import { parse } from '@/editor/markdown-serializer'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { logger } from '@/lib/logger'
@@ -30,17 +28,10 @@ export function takesEmoji(content: string): boolean {
   )
 }
 
-export function insertEmojiIntoActiveEditor(char: string): boolean {
+export function insertEmoji(editor: Editor | null | undefined, char: string): boolean {
   if (char.length === 0) return false
-  // `getActiveEditor()` is the liveness chokepoint (it nulls a
-  // destroyed handle), so a dead registry entry reads as "no active editor"
-  // and degrades cleanly here. The `isDestroyed` short-circuit is cheap
-  // belt-and-suspenders against a destroy that races this call. Either way we
-  // never reach the chain on a dead editor — the try/catch below stays as
-  // defense-in-depth, not the dead-handle path.
-  const editor = getActiveEditor()
   if (editor == null || editor.isDestroyed) {
-    logger.warn('insert-emoji', 'no active editor for emoji insert', { char })
+    logger.warn('insert-emoji', 'no editor for emoji insert', { char })
     return false
   }
   try {

@@ -30,6 +30,7 @@ async function makeLinkedBlock(page: import('@playwright/test').Page, url: strin
   await urlInput.press('Enter')
   const link = page.locator('[data-testid="block-editor"] [data-testid="external-link"]')
   await expect(link).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Block editor' })).toBeFocused()
   return link
 }
 

@@ -137,6 +137,36 @@ test.describe('Suggestion popups stay still while typing @editor', () => {
     expectStill(await typeAndSample(page, '[[', 'Getti', 'Getting Started'), 'top')
   })
 
+  test('[[ Enter before a slow backend answers takes the page typed for, not one still listed', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' [[', { delay: 30 })
+    await expect(activeSuggestionList(page).getByRole('option').first()).toBeVisible()
+    await slowIpc(page, 300)
+    await page.keyboard.type('Quick')
+    await page.keyboard.press('Enter')
+    await expect(
+      page.locator('[data-testid="block-editor"] [data-testid="block-link-chip"]'),
+    ).toHaveText('Quick Notes')
+  })
+
+  test('(( Enter before a slow backend finds nothing takes no block still listed', async ({
+    page,
+  }) => {
+    const block = await focusBlock(page)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' ((page', { delay: 30 })
+    await expect(activeSuggestionList(page).getByRole('option').first()).toBeVisible()
+    await slowIpc(page, 300)
+    await page.keyboard.type('zzz')
+    await page.keyboard.press('Enter')
+    // The key went on to the editor, which started a line.
+    await expect(block.locator('p')).toHaveCount(2)
+    await expect(block).toHaveText(/ \(\(pagezzz$/)
+  })
+
   test('/ slash menu keeps its node and position', async ({ page }) => {
     await focusBlock(page)
     expectStill(await typeAndSample(page, '/', 'headin', 'Heading 1'), 'top')

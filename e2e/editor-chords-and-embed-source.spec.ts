@@ -33,7 +33,9 @@ test.describe('editor chords @editor', () => {
     await expect(picker).toBeVisible()
     await picker.getByRole('textbox').fill('2026-03-14')
     await page.keyboard.press('Enter')
-    await expect(picker).toBeHidden()
+    await expect(page.getByTestId('block-editor').getByTestId('block-link-chip').last()).toHaveText(
+      '2026-03-14',
+    )
     await saveBlock(page, 'Escape')
 
     // The date goes in as a link to that day's page.

@@ -1122,10 +1122,11 @@ describe('restoring a space file', () => {
     interface TagSettings {
       color?: string | null
       properties?: PropertyList | null
+      defaults?: string | null
       table?: string | null
     }
 
-    /** Each tag's colour, offered keys and table, re-queried by name. */
+    /** Each tag's colour, offered keys, defaults and table, re-queried by name. */
     async function tagSettings(tags: Map<string, Props>): Promise<Record<string, TagSettings>> {
       const out: Record<string, TagSettings> = {}
       for (const [index, name] of [...tags.keys()].entries()) {
@@ -1136,10 +1137,12 @@ describe('restoring a space file', () => {
         }>
         const color = rows.find((r) => r.key === 'color')
         const properties = rows.find((r) => r.key === 'tag_properties')
+        const defaults = rows.find((r) => r.key === 'tag_defaults')
         const table = rows.find((r) => r.key === 'tag_table')
         out[name] = {
           ...(color === undefined ? {} : { color: color.value_text }),
           ...(properties === undefined ? {} : { properties: properties.value_list }),
+          ...(defaults === undefined ? {} : { defaults: defaults.value_text }),
           ...(table === undefined ? {} : { table: table.value_text }),
         }
       }
@@ -1155,7 +1158,13 @@ describe('restoring a space file', () => {
           propertyDefinitions: [],
           titles: {},
           tags: [
-            { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'], table: '{}' },
+            {
+              name: 'work',
+              color: 'accent-blue',
+              properties: ['effort', 'owner'],
+              defaults: '{"owner":"me"}',
+              table: '{}',
+            },
             { name: 'work/meeting', properties: ['agenda'] },
             { name: 'red', color: '#ff0000' },
             { name: 'bare', properties: [] },
@@ -1166,7 +1175,12 @@ describe('restoring a space file', () => {
 
       expect(restored.warnings).toEqual([])
       expect(await tagSettings(tags)).toStrictEqual({
-        work: { color: 'accent-blue', properties: ['effort', 'owner'], table: '{}' },
+        work: {
+          color: 'accent-blue',
+          properties: ['effort', 'owner'],
+          defaults: '{"owner":"me"}',
+          table: '{}',
+        },
         'work/meeting': { properties: ['agenda'] },
         red: { color: '#ff0000' },
         bare: {},
@@ -1181,6 +1195,7 @@ describe('restoring a space file', () => {
             ['color', { value_text: 'accent-green', value_list: null }],
             ['tag_properties', { value_text: null, value_list: ['mine'] }],
             ['tag_table', { value_text: '{"sort":[]}', value_list: null }],
+            ['tag_defaults', { value_text: '{"mine":"a"}', value_list: null }],
           ]),
         ],
       ])
@@ -1190,13 +1205,26 @@ describe('restoring a space file', () => {
         spaceFile({
           propertyDefinitions: [],
           titles: {},
-          tags: [{ name: 'work', color: 'accent-blue', properties: ['effort'], table: '{}' }],
+          tags: [
+            {
+              name: 'work',
+              color: 'accent-blue',
+              properties: ['effort'],
+              defaults: '{"effort":"1"}',
+              table: '{}',
+            },
+          ],
         }),
         'SPACE',
       )
 
       expect(await tagSettings(tags)).toEqual({
-        work: { color: 'accent-green', properties: ['mine'], table: '{"sort":[]}' },
+        work: {
+          color: 'accent-green',
+          properties: ['mine'],
+          defaults: '{"mine":"a"}',
+          table: '{"sort":[]}',
+        },
       })
     })
 
@@ -1256,6 +1284,11 @@ describe('restoring a space file', () => {
     [
       'an offered key that is no string',
       { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', properties: ['k', 1] }] },
+      'not a tag',
+    ],
+    [
+      'defaults that are no string',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', defaults: { k: 'v' } }] },
       'not a tag',
     ],
     [

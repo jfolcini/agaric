@@ -46,6 +46,7 @@ import {
 import { isValidRepeatRuleMock } from '@/lib/tauri-mock/recurrence'
 import {
   applyRevertForOp,
+  editTakenBack,
   priorIsHeld,
   reconstructAddAttachment,
   valueFieldsOf,
@@ -603,7 +604,39 @@ export function assertValidSetPropertyValue(
       message: `repeat rule '${valueText}' is not valid`,
     })
   }
+  if (key === 'tag_defaults') assertTagDefaults(valueText)
   assertSelectOption(spaceId, key, valueText)
+}
+
+/** `validate_tag_defaults` (`block_ops.rs`): the JSON object of a text per user key. */
+function assertTagDefaults(text: string): void {
+  let defaults: unknown = null
+  try {
+    defaults = JSON.parse(text)
+  } catch {
+    // Refused below, as text that is no object is.
+  }
+  const fits =
+    typeof defaults === 'object' &&
+    defaults !== null &&
+    !Array.isArray(defaults) &&
+    Object.entries(defaults).every(
+      ([key, value]) => isUserPropertyKey(key) && typeof value === 'string' && value !== '',
+    )
+  if (!fits) {
+    throw validationRejection(
+      "Property 'tag_defaults' holds the JSON object of a default text for each property key a user can set.",
+    )
+  }
+}
+
+/** `is_user_property_key` (`block_ops.rs`). */
+function isUserPropertyKey(key: string): boolean {
+  return (
+    /^[A-Za-z0-9_-]{1,64}$/.test(key) &&
+    !isInternalPropertyKey(key) &&
+    !BUILTIN_PROPERTY_DEFS.some((d) => d.key === key)
+  )
 }
 
 /**
@@ -680,12 +713,7 @@ export function assertValidListValue(
 /** `validate_tag_properties` (`block_ops.rs`): each item a key a user can set. */
 function assertTagPropertiesList(list: readonly unknown[]): void {
   for (const item of list) {
-    const fits =
-      typeof item === 'string' &&
-      /^[A-Za-z0-9_-]{1,64}$/.test(item) &&
-      !isInternalPropertyKey(item) &&
-      !BUILTIN_PROPERTY_DEFS.some((d) => d.key === item)
-    if (!fits) {
+    if (typeof item !== 'string' || !isUserPropertyKey(item)) {
       throw validationRejection(
         `Property 'tag_properties' lists property keys a user can set, got the item ${JSON.stringify(item)}.`,
       )
@@ -747,7 +775,7 @@ export function refInclusiveTags(blockId: string): Set<string> {
 }
 
 /** `TAG_REF_RE` — `#[ULID]` (`src-tauri/agaric-store/src/cache/mod.rs`). */
-const TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
+export const TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
 
 /**
  * `validate_content_refs_in_space`: refuse a write of `content` into a
@@ -1135,10 +1163,13 @@ function inOrNullMatches(column: string | null, f: Record<string, unknown>): boo
   return inValues || (isNull && column == null)
 }
 
+/** `content GLOB '{{query *}}'`: a block whose text names what it looks for, not what it holds. */
+const isQueryBlock = (content: unknown): boolean =>
+  typeof content === 'string' && content.startsWith('{{query ') && content.endsWith('}}')
+
 /** The tags a `Tag` leaf reads off a row: not those a query block's text looks for. */
 function heldTags(r: PageMetaRow): Iterable<string> {
-  const query = r.content?.startsWith('{{query ') && r.content.endsWith('}}')
-  return query ? (blockTags.get(r.id) ?? []) : refInclusiveTags(r.id)
+  return isQueryBlock(r.content) ? (blockTags.get(r.id) ?? []) : refInclusiveTags(r.id)
 }
 
 /**
@@ -1161,7 +1192,8 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
     return [...heldTags(r), ...inheritedTagIds(r.id)].some((t) => wanted.has(t))
   },
   // An outbound `block_links` edge to `target` (`compile_links_to`).
-  LinksTo: (r, f) => linksTo({ id: r.id, content: r.content }, f['target'] as string),
+  LinksTo: (r, f) =>
+    !isQueryBlock(r.content) && linksTo({ id: r.id, content: r.content }, f['target'] as string),
   Priority: (r, f) => inOrNullMatches(r.priority, f),
   PathGlob: (r, f) => {
     // SQLite-`GLOB` dialect parity: brace expansion, `[class]`
@@ -1200,7 +1232,11 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
     // title row included (`compile_linked_from`).
     const source = f['source'] as string
     return [...blocks.values()].some(
-      (b) => b['page_id'] === source && b['deleted_at'] == null && linksTo(b, r.id),
+      (b) =>
+        b['page_id'] === source &&
+        b['deleted_at'] == null &&
+        !isQueryBlock(b['content']) &&
+        linksTo(b, r.id),
     )
   },
   HasParentMatching: (r, f) => {
@@ -1570,12 +1606,17 @@ export function propertyEqMatches(
 /**
  * `compile_property_eq`, the `Eq` Pages, Search and the advanced query share:
  * {@link propertyEqMatches}, and a day also equals the same day held as text,
- * as a key with no definition holds one.
+ * as a key with no definition holds one, and the text `true` or `false` a
+ * ticked or an unticked checkbox.
  */
 function propertyEqOrDayAsText(
   prop: StoredProp,
   value: Record<string, unknown> | undefined,
 ): boolean {
+  if (value?.['type'] === 'Text' && ['true', 'false'].includes(value['value'] as string)) {
+    const ticked = prop?.['value_bool']
+    if (ticked != null && Boolean(ticked) === (value['value'] === 'true')) return true
+  }
   if (value?.['type'] === 'Date' && prop?.['value_text'] === value['value']) return true
   return propertyEqMatches(prop, value)
 }
@@ -1590,6 +1631,20 @@ export function propertyCompareMatches(
   const vc = propertyValueColumn(value)
   if (!prop || !vc) return false
   return heldValues(prop, vc).some((held) => compareProperty(op, held, vc.wanted))
+}
+
+/** `Between`: one value the property holds is from `from` to `to`, both of one kind. */
+function propertyBetweenMatches(
+  prop: StoredProp,
+  from: Record<string, unknown> | undefined,
+  to: Record<string, unknown> | undefined,
+): boolean {
+  const low = propertyValueColumn(from)
+  const high = propertyValueColumn(to)
+  if (!prop || !low || low.col !== high?.col) return false
+  return heldValues(prop, low).some(
+    (held) => compareProperty('Gte', held, low.wanted) && compareProperty('Lte', held, high.wanted),
+  )
 }
 
 /**
@@ -1646,7 +1701,7 @@ export function columnBackedValue(
  * (`property_value_column`). The wire shape is the nested
  * `predicate: PropertyPredicate` (invalid op/value combos are
  * unrepresentable): `Exists` / `NotExists`, `Eq` / `Ne`, the `Lt`/`Gt`/`Lte`/
- * `Gte` ordered compares, and `Contains`/`StartsWith` LIKE matches.
+ * `Gte` ordered compares, `Contains`/`StartsWith` LIKE matches, and `Between`.
  * A column-backed key reads its column instead, as text whatever the
  * operand's type (`compile_column_property`).
  */
@@ -1657,6 +1712,12 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
   const block = blocks.get(r.id)
   const column = block === undefined ? undefined : columnBackedValue(block, key)
   const operand = predicate?.['value'] as Record<string, unknown> | undefined
+  const bound = (name: 'from' | 'to') => {
+    const held = predicate?.[name] as Record<string, unknown> | undefined
+    return column === undefined || held === undefined
+      ? held
+      : { type: 'Text', value: String(held['value']) }
+  }
   const prop =
     column === undefined
       ? (properties.get(r.id)?.get(key) ?? null)
@@ -1691,6 +1752,9 @@ export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): 
     case 'Contains':
     case 'StartsWith': {
       return propertyLikeMatches(prop, ptype === 'Contains', value)
+    }
+    case 'Between': {
+      return propertyBetweenMatches(prop, bound('from'), bound('to'))
     }
     case undefined:
     default: {
@@ -2442,6 +2506,10 @@ function forwardedPropertyPayload(
   return prior == null ? { ...p, key } : { ...p, key, prior: { ...prior, value_text: valueText } }
 }
 
+function contentOf(blockId: string): unknown {
+  return blocks.get(blockId)?.['content']
+}
+
 /**
  * The FORWARD payload of {@link reverseOpTypeFor}`(target)`:
  * what the backend's reverse row carries, in place of the bookkeeping stash
@@ -2469,7 +2537,7 @@ export function reversePayloadFor(target: MockOpLogEntry): Record<string, unknow
   const blockId = p['block_id']
   switch (target.op_type) {
     case 'edit_block': {
-      return { block_id: blockId, from_text: p['to_text'], to_text: p['from_text'] }
+      return { block_id: blockId, ...editTakenBack(target, contentOf(blockId as string)) }
     }
     case 'move_block': {
       // Where the block sits as the reverse runs, not where `target`

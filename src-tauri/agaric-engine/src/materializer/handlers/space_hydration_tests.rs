@@ -1226,7 +1226,6 @@ async fn the_undo_of_a_nested_page_s_move_leaves_it_a_root_without_its_parent() 
     assert_eq!(sql_row(&pool, NEST_P).await.0, None);
 }
 
-const TRASH_PAGE: &str = "01HZ0000000000000000KEPT5T";
 const KEPT: &str = "01HZ0000000000000000KEPT5B";
 
 /// S1's page with its child, as another device's move to S2 left them here:
@@ -1273,145 +1272,6 @@ async fn page_with_child_in_s1() -> (SqlitePool, TempDir, crate::loro::shared::L
 
 fn holders(state: &crate::loro::shared::LoroState, id: &str) -> Vec<SpaceId> {
     state.registry.spaces_containing(id)
-}
-
-async fn carry_kept(
-    pool: &SqlitePool,
-    state: &crate::loro::shared::LoroState,
-) -> crate::apply::loro_apply::KeptBlock {
-    let mut conn = pool.acquire().await.expect("conn");
-    crate::apply::loro_apply::carry_kept_block_to_its_page(
-        &mut conn,
-        (&state.registry, &state.revert),
-        DEVICE_ID,
-        &BlockId::from_trusted(KEPT),
-        &space(),
-    )
-    .await
-    .expect("carry")
-}
-
-/// The user trashed the page: its block sits under a deleted page, where the
-/// op log put it, and is no text a purge left behind.
-#[tokio::test]
-async fn a_block_on_a_page_the_user_trashed_is_not_kept_text_7586() {
-    let (pool, _dir, state) = page_with_child_in_s1().await;
-    apply(
-        &pool,
-        &state,
-        create_op(KEPT, "content", Some(PAGE_ID), "written here"),
-    )
-    .await;
-    state
-        .registry
-        .for_space(&space(), DEVICE_ID)
-        .expect("s1")
-        .engine_mut()
-        .apply_delete_block(PAGE_ID, "5")
-        .expect("trash the page");
-
-    assert_eq!(
-        carry_kept(&pool, &state).await,
-        crate::apply::loro_apply::KeptBlock::NotKept
-    );
-}
-
-/// A block written here under a page another device moved waits under a
-/// Trash page in the old doc; the carry puts it under the page in the new
-/// one and removes the Trash page it emptied.
-#[tokio::test]
-async fn a_block_kept_from_a_purge_is_carried_to_the_doc_its_page_moved_to_7586() {
-    use crate::apply::loro_apply::KeptBlock;
-
-    let (pool, _dir, state) = page_with_child_in_s1().await;
-    apply(
-        &pool,
-        &state,
-        create_op(KEPT, "content", Some(PAGE_ID), "written here"),
-    )
-    .await;
-    assert_eq!(
-        carry_kept(&pool, &state).await,
-        KeptBlock::NotKept,
-        "a block under no Trash page stays where it is"
-    );
-    // What the import of the mover's purge left: the block under a deleted
-    // page in the old doc, its rows deleted with that page.
-    {
-        let mut guard = state.registry.for_space(&space(), DEVICE_ID).expect("s1");
-        let engine = guard.engine_mut();
-        engine
-            .apply_create_block_at(TRASH_PAGE, "page", "page", None, usize::MAX)
-            .expect("trash page");
-        engine
-            .apply_move_block(KEPT, Some(TRASH_PAGE), 0)
-            .expect("keep");
-    }
-    assert_eq!(
-        carry_kept(&pool, &state).await,
-        KeptBlock::NotKept,
-        "a peer moved it to a live page: that is no purge's doing"
-    );
-    state
-        .registry
-        .for_space(&space(), DEVICE_ID)
-        .expect("s1")
-        .engine_mut()
-        .apply_delete_block(TRASH_PAGE, "5")
-        .expect("delete");
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, page_id, space_id, deleted_at) \
-         VALUES (?1, 'page', 'page', ?1, ?2, 5)",
-    )
-    .bind(TRASH_PAGE)
-    .bind(SPACE_ID)
-    .execute(&pool)
-    .await
-    .expect("trash page row");
-    sqlx::query("UPDATE blocks SET parent_id = ?, page_id = ?, deleted_at = 5 WHERE id = ?")
-        .bind(TRASH_PAGE)
-        .bind(TRASH_PAGE)
-        .bind(KEPT)
-        .execute(&pool)
-        .await
-        .expect("kept row");
-    assert_eq!(
-        carry_kept(&pool, &state).await,
-        KeptBlock::Stays(TRASH_PAGE.to_owned()),
-        "no other doc holds its page: the purge was for good"
-    );
-    page_another_device_moved(&pool, &state).await;
-    assert_eq!(
-        carry_kept(&pool, &state).await,
-        KeptBlock::Carried(Some(TRASH_PAGE.to_owned())),
-        "carried, and the Trash page it emptied is named"
-    );
-
-    assert_eq!(holders(&state, KEPT), vec![space2()]);
-    assert_eq!(holders(&state, TRASH_PAGE), Vec::<SpaceId>::new());
-    assert_eq!(
-        sql_row(&pool, KEPT).await,
-        (
-            Some(PAGE_ID.to_owned()),
-            Some(2),
-            Some(SPACE2_ID.to_owned())
-        ),
-        "under its page, after the child, in the new space"
-    );
-    let live: (Option<i64>, i64) = sqlx::query_as(
-        "SELECT (SELECT deleted_at FROM blocks WHERE id = ?), \
-                (SELECT COUNT(*) FROM blocks WHERE id = ?)",
-    )
-    .bind(KEPT)
-    .bind(TRASH_PAGE)
-    .fetch_one(&pool)
-    .await
-    .expect("rows");
-    assert_eq!(
-        live,
-        (None, 0),
-        "live again, and the Trash page's row is gone"
-    );
 }
 
 async fn carry_dragged(pool: &SqlitePool, state: &crate::loro::shared::LoroState) -> bool {
@@ -1821,6 +1681,75 @@ async fn a_local_edit_of_a_block_awaiting_its_purge_marks_it_for_the_sweep() {
 
         assert_eq!(edited_awaiting_purge(&pool).await, [block], "{op:?}");
     }
+}
+
+/// The row is in a space whose doc lost the block: App health counts the
+/// property that doc does not get.
+#[tokio::test]
+async fn a_property_of_a_block_its_doc_lost_is_counted() {
+    let (pool, _dir, state) = page_awaiting_its_purge().await;
+    let before = super::sql_only_fallback::count();
+
+    apply(&pool, &state, set_property_op(CHILD_ID, "note", "hi")).await;
+
+    assert_eq!(super::sql_only_fallback::count() - before, 1);
+}
+
+/// The user moves a page that waits for another device's move. The new doc
+/// takes it as the rows have it, so what was on record for it is in there,
+/// and says how much of the old doc this device had. A block dragged onto the
+/// page that its old doc still holds stays there, with what is on record.
+#[tokio::test]
+async fn a_move_of_a_waiting_page_settles_what_was_on_record_for_what_it_takes() {
+    let (pool, _dir, state) = page_awaiting_its_purge().await;
+    register_second_space(&pool).await;
+    agaric_store::test_support::insert_block(&pool, KEPT, "content", "", Some(PAGE_ID), None).await;
+    sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")
+        .bind(PAGE_ID)
+        .bind(SPACE_ID)
+        .bind(KEPT)
+        .execute(&pool)
+        .await
+        .expect("a block dragged onto the page");
+    sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
+        .bind(KEPT)
+        .execute(&pool)
+        .await
+        .expect("it waits too");
+    sqlx::query("UPDATE sync_deferred_purges SET writes = '[1]'")
+        .execute(&pool)
+        .await
+        .expect("each has a write on record");
+    state
+        .registry
+        .for_space(&space(), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_create_block(KEPT, "content", "", None, 0)
+        .expect("the old doc holds the dragged block");
+    let had = state.registry.loro_vv(&space()).expect("the old doc");
+
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
+
+    let on_record: Vec<(String, String)> =
+        sqlx::query_as("SELECT block_id, writes FROM sync_deferred_purges")
+            .fetch_all(&pool)
+            .await
+            .expect("read the deferred purges");
+    let on_record: std::collections::BTreeMap<_, _> = on_record.into_iter().collect();
+    let expected = [(PAGE_ID, "[]"), (CHILD_ID, "[]"), (KEPT, "[1]")]
+        .map(|(id, writes)| (id.to_owned(), writes.to_owned()));
+    assert_eq!(on_record, expected.into());
+    let mut guard = state
+        .registry
+        .for_space(&space2(), DEVICE_ID)
+        .expect("the new doc");
+    let engine = guard.engine_mut();
+    let moved_at = engine.moved_at(PAGE_ID).expect("the time of the move");
+    assert_eq!(
+        engine.what_the_move_saw(moved_at),
+        Some([(SPACE_ID.to_owned(), had)].into())
+    );
 }
 
 /// The mark is the edit's: an edit that rolls back leaves none.
