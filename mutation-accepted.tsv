@@ -915,3 +915,12 @@ frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linksT
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linkedFrom': {
 frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'linkedFrom': {
 frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	20	1	case 'linkedFrom': {
+# macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, but for `&&` and `!` in ask_first, which matter only to the warning for a tao that has the method itself, and `Default`, which that reply type lacks
+rust	src/macos_terminate.rs	replace ask_first with ()	let delegate =
+rust	src/macos_terminate.rs	replace && with || in ask_first	) && add_method(
+rust	src/macos_terminate.rs	delete ! in ask_first	if !added {
+rust	src/macos_terminate.rs	replace may_terminate -> bool with true	MAY_TERMINATE.get().is_none_or(|may| may())
+rust	src/macos_terminate.rs	replace may_terminate -> bool with false	MAY_TERMINATE.get().is_none_or(|may| may())
+rust	src/macos_terminate.rs	replace should_terminate -> NSApplicationTerminateReply with Default::default()	if may_terminate() {
+rust	src/macos_terminate.rs	replace quit_again with ()	if may_terminate() {
+rust	src/macos_terminate.rs	replace let_go with ()	DispatchQueue::main().exec_async(|| {
