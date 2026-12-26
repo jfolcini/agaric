@@ -462,6 +462,8 @@ pub(super) async fn rederive_under(
         agaric_store::block_descendants::rederive_page_and_space_ids(tx, top).await?;
         agaric_store::tag_inheritance::recompute_subtree_inheritance(tx, top).await?;
     }
+    let changed: Vec<&str> = changed.iter().map(BlockId::as_str).collect();
+    agaric_store::cache::raise_last_edited_where_blocks_went(tx, &changed).await?;
     Ok(())
 }
 
@@ -641,5 +643,72 @@ async fn waiting_blocks(
         if waiting.len() == before {
             return Ok(waiting);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A block whose row was written under another page takes that page, with
+    /// what is under it, and the page is last edited when they were.
+    #[tokio::test]
+    async fn rederive_under_gives_a_moved_block_its_page_and_the_page_its_last_edit() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let pool = agaric_store::test_support::init_pool(&dir.path().join("carry.db"))
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) VALUES \
+             ('PG0001', 'page',    'p', NULL,     1, 'PG0001'), \
+             ('PG0002', 'page',    'q', NULL,     2, 'PG0002'), \
+             ('MOVED',  'content', 'a', 'PG0002', 1, 'PG0001'), \
+             ('CHILD',  'content', 'b', 'MOVED',  1, 'PG0001')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO pages_cache (page_id, title, title_sort_key, last_edited_ms, updated_at) \
+             VALUES ('PG0001', 'p', 'p', 5, 1), ('PG0002', 'q', 'q', 5, 1)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
+             VALUES ('dev', 1, 'h', 'edit_block', '{}', 9, 'CHILD')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let mut conn = pool.acquire().await.unwrap();
+        rederive_under(&mut conn, &[BlockId::from_trusted("MOVED")])
+            .await
+            .unwrap();
+
+        let pages: Vec<(String, String)> = sqlx::query_as(
+            "SELECT id, page_id FROM blocks WHERE block_type = 'content' ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            pages,
+            [
+                ("CHILD".to_owned(), "PG0002".to_owned()),
+                ("MOVED".to_owned(), "PG0002".to_owned()),
+            ]
+        );
+        let last_edited: Vec<(String, i64)> =
+            sqlx::query_as("SELECT page_id, last_edited_ms FROM pages_cache ORDER BY page_id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            last_edited,
+            [("PG0001".to_owned(), 5), ("PG0002".to_owned(), 9)]
+        );
     }
 }

@@ -186,10 +186,10 @@ pub use page_links::{
     reindex_page_link_cache_for_blocks,
 };
 pub use pages::{
-    insert_missing_pages_cache_rows, raise_pages_last_edited_ms,
-    raise_pages_last_edited_to_op_floor, rebuild_pages_cache, rebuild_pages_cache_counts,
-    rebuild_pages_cache_counts_split, rebuild_pages_cache_split, rekey_title_sort_keys,
-    sync_pages_cache_space_ids,
+    insert_missing_pages_cache_rows, raise_last_edited_where_blocks_went,
+    raise_pages_last_edited_ms, raise_pages_last_edited_to_op_floor, rebuild_pages_cache,
+    rebuild_pages_cache_counts, rebuild_pages_cache_counts_split, rebuild_pages_cache_split,
+    rekey_title_sort_keys, sync_pages_cache_space_ids,
 };
 pub use projected_agenda::{
     rebuild_projected_agenda_cache, rebuild_projected_agenda_cache_split,

@@ -180,6 +180,8 @@ async fn apply_page_id_diff(tx: &mut SqliteConnection, diff: &PageIdDiff) -> Res
         written += q.execute(&mut *tx).await?.rows_affected();
     }
 
+    let moved: Vec<&str> = diff.to_set.iter().map(|(id, _)| id.as_str()).collect();
+    super::pages::raise_last_edited_where_blocks_went(tx, &moved).await?;
     Ok(written)
 }
 
@@ -1173,6 +1175,64 @@ mod tests {
         // Idempotent: a follow-up rebuild writes nothing.
         let again = super::rebuild_page_ids_impl(&pool).await.expect("rebuild2");
         assert_eq!(again, 0, "second rebuild must be a no-op (#2668)");
+    }
+
+    async fn last_edited(pool: &SqlitePool, page: &str) -> i64 {
+        sqlx::query_scalar("SELECT last_edited_ms FROM pages_cache WHERE page_id = ?")
+            .bind(page)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    /// A block the rebuild puts on another page brings its ops along: that
+    /// page is last edited at the newest of them, and never earlier than it
+    /// already was.
+    #[tokio::test]
+    async fn rebuild_page_ids_raises_last_edited_of_the_page_a_block_went_to() {
+        let (pool, _dir) = test_pool().await;
+        seed_correct_tree(&pool).await;
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) \
+             VALUES ('PG0002', 'page', 'q', NULL, 9, 'PG0002')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO pages_cache (page_id, title, title_sort_key, last_edited_ms, updated_at) \
+             VALUES ('PG0001', 'p', 'p', 5, 1), ('PG0002', 'q', 'q', 5, 1)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
+             VALUES ('dev', 1, 'h', 'edit_block', '{}', 9, 'CHILD1')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        // As a sync's import writes a move: the parent, not yet the page.
+        sqlx::query("UPDATE blocks SET parent_id = 'PG0002' WHERE id = 'PARENT'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        super::rebuild_page_ids_impl(&pool).await.expect("rebuild");
+        assert_eq!(last_edited(&pool, "PG0002").await, 9);
+        assert_eq!(last_edited(&pool, "PG0001").await, 5);
+
+        sqlx::query("UPDATE pages_cache SET last_edited_ms = 50 WHERE page_id = 'PG0001'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE blocks SET parent_id = 'PG0001' WHERE id = 'PARENT'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        super::rebuild_page_ids_impl(&pool).await.expect("rebuild");
+        assert_eq!(last_edited(&pool, "PG0001").await, 50);
     }
 
     /// A stale non-NULL value on an orphaned block (no page ancestor)
