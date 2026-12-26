@@ -537,6 +537,7 @@ async fn purge_block_is_rejected_not_mis_reversed() {
             position: Some(1),
             index: None,
             content: "x".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )

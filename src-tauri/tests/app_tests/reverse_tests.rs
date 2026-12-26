@@ -218,6 +218,7 @@ async fn create_block_apply_then_reverse_leaves_tombstone_i_lifecycle_3() {
         position: Some(1),
         index: None,
         content: "round-trip create".into(),
+        space_id: None,
     });
     let create_rec = append_op(&pool, create_payload, 1_736_942_400_000).await;
     mat.dispatch_op(&create_rec).await.unwrap();
@@ -791,6 +792,7 @@ async fn revert_ops_restores_local_content_over_replicated_prior_2549() {
             position: Some(1),
             index: None,
             content: "local-0".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -941,6 +943,7 @@ async fn find_prev_edit_in_tx_stamps_replicated_causal_predecessor_3644() {
             position: Some(1),
             index: None,
             content: "seed".into(),
+            space_id: None,
         }),
         1_000,
     )

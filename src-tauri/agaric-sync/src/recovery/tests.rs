@@ -738,6 +738,7 @@ async fn unflushed_draft_with_no_newer_seq_is_still_recovered_1256() {
         position: Some(0),
         index: None,
         content: "created".into(),
+        space_id: None,
     });
     let prior_rec = append_local_op(&pool, device_id, prior).await.unwrap();
 
@@ -794,6 +795,7 @@ async fn an_unflushed_draft_outlives_its_devices_own_ops_coming_back_from_a_peer
         position: Some(0),
         index: None,
         content: "created".into(),
+        space_id: None,
     });
     let returned = append_local_op(&peer, device_id, created).await.unwrap();
     agaric_engine::dag::ingest_replicated_record(&pool, &returned, "user")
@@ -852,6 +854,7 @@ async fn recovered_draft_uses_prev_edit_from_existing_op() {
         position: Some(0),
         index: None,
         content: "initial".to_owned(),
+        space_id: None,
     });
     let create_record = append_local_op(&pool, device_id, create_op).await.unwrap();
 
@@ -905,6 +908,7 @@ async fn prev_edit_uses_latest_op_when_both_create_and_edit_exist() {
         position: Some(0),
         index: None,
         content: "initial".to_owned(),
+        space_id: None,
     });
     append_local_op(&pool, device_id, create_op).await.unwrap();
 
@@ -1172,6 +1176,7 @@ async fn find_prev_edit_returns_most_recent_op_not_first() {
             position: Some(0),
             index: None,
             content: "v1".to_owned(),
+            space_id: None,
         }),
     )
     .await
@@ -1584,6 +1589,7 @@ async fn recover_single_draft_rejects_malformed_block_id_4638() {
             position: Some(0),
             index: None,
             content: "old content".to_owned(),
+            space_id: None,
         }),
     )
     .await
@@ -1657,6 +1663,7 @@ async fn find_prev_edit_falls_back_to_create_block_when_no_edit_heads() {
             position: Some(0),
             index: None,
             content: "initial".to_owned(),
+            space_id: None,
         }),
     )
     .await
@@ -1688,6 +1695,7 @@ async fn find_prev_edit_returns_single_dag_head() {
             position: Some(0),
             index: None,
             content: "v1".to_owned(),
+            space_id: None,
         }),
     )
     .await
@@ -1743,6 +1751,7 @@ async fn find_prev_edit_prefers_local_device_head_when_multiple_heads_exist() {
             position: Some(0),
             index: None,
             content: "initial".to_owned(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -1827,6 +1836,7 @@ async fn find_prev_edit_multi_head_no_local_tiebreak_is_deterministic() {
             position: Some(0),
             index: None,
             content: "initial".to_owned(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -2218,6 +2228,7 @@ async fn local_append_populates_block_id_column() {
         position: Some(1),
         index: None,
         content: "hello".into(),
+        space_id: None,
     });
     append_local_op(&pool, "dev-perf26", op).await.unwrap();
 
@@ -2391,6 +2402,7 @@ async fn draft_recovery_at_10k_ops() {
                 position: Some(1),
                 index: None,
                 content: "n".into(),
+                space_id: None,
             }),
             FAR_PAST,
         )
@@ -2857,6 +2869,7 @@ async fn apply_advances_cursor_atomic() {
             position: Some(1),
             index: None,
             content: "cursor-test".into(),
+            space_id: None,
         }),
     )
     .await
@@ -2895,6 +2908,7 @@ async fn batch_apply_advances_cursor_to_max() {
                 position: Some(i),
                 index: None,
                 content: format!("batch-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -2942,6 +2956,7 @@ async fn batch_apply_with_failure_does_not_advance_cursor() {
             position: Some(1),
             index: None,
             content: "ok1".into(),
+            space_id: None,
         }),
     )
     .await
@@ -2956,6 +2971,7 @@ async fn batch_apply_with_failure_does_not_advance_cursor() {
             position: Some(2),
             index: None,
             content: "ok2".into(),
+            space_id: None,
         }),
     )
     .await
@@ -3005,6 +3021,7 @@ async fn replay_walks_unmaterialized_ops() {
                 position: Some(i),
                 index: None,
                 content: format!("replay-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -3068,6 +3085,7 @@ async fn replay_re_derives_per_block_indexes_3298() {
                 position: Some(i),
                 index: None,
                 content: format!("findable-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -3152,6 +3170,7 @@ async fn replay_of_several_hundred_ops_sheds_no_background_task() {
                 position: Some(i),
                 index: None,
                 content: format!("replayed-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -3219,6 +3238,7 @@ async fn replay_paginates_across_multiple_chunks_2237() {
                 position: Some(i),
                 index: None,
                 content: format!("chunk-replay-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -3309,6 +3329,7 @@ async fn replay_rejects_multi_device_op_log_412() {
                     position: Some(i),
                     index: None,
                     content: format!("op-{d}-{i}"),
+                    space_id: None,
                 }),
             )
             .await
@@ -3349,6 +3370,7 @@ async fn replay_is_idempotent() {
                 position: Some(i),
                 index: None,
                 content: format!("idem-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -3388,7 +3410,7 @@ async fn replay_empty_op_log_is_noop() {
 
 /// A space, a page under it, both in SQL and in the engine, so the
 /// ops a test appends under `page_id` take the engine path rather than the
-/// `SpaceUnresolved` SQL-only fallback.
+/// SQL-only fallback.
 async fn seed_space_and_page(
     pool: &SqlitePool,
     state: &agaric_engine::loro::shared::LoroState,
@@ -3453,6 +3475,7 @@ fn oracle_workload(page_id: &str, child_ids: &[String], total: usize) -> Vec<OpP
                 position: None,
                 index: Some(i64::try_from(k).unwrap()),
                 content: format!("c{k}"),
+                space_id: None,
             })
         })
         .collect();
@@ -3804,6 +3827,7 @@ async fn a_crash_with_rows_saved_and_the_cursor_behind_replays_only_the_tail_652
             position: None,
             index: None,
             content: format!("findable-{k}"),
+            space_id: None,
         });
         let mut tx = agaric_store::db::begin_immediate_logged(&pool, "test_local_apply_6521")
             .await
@@ -3920,6 +3944,7 @@ async fn boot_applies_the_ops_above_the_lowest_stamp_6521() {
             position: None,
             index: None,
             content: child.clone(),
+            space_id: None,
         });
         apply_like_a_command(&pool, &session, device_id, create).await;
     }
@@ -3996,6 +4021,7 @@ async fn crash_tail_ops_on_blocks_deleted_later_reach_the_engine_5630() {
             position: None,
             index: Some(index),
             content: block.into(),
+            space_id: None,
         })
     };
     let set_property = |key: &str, value_text: Option<&str>, value_date: Option<&str>| {
@@ -4231,6 +4257,7 @@ async fn crash_tail_move_in_move_out_then_delete_the_old_parent_5630() {
             position: None,
             index: Some(index),
             content: block.into(),
+            space_id: None,
         })
     };
     let move_to = |block: &str, parent: &str, index: i64| {
@@ -4344,6 +4371,7 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
             position: None,
             index: Some(index),
             content: block.into(),
+            space_id: None,
         })
     };
     let move_to = |block: &str, parent: &str, index: i64| {
@@ -4500,6 +4528,7 @@ fn create_under(block: &str, parent: &str, index: i64) -> OpPayload {
         position: None,
         index: Some(index),
         content: block.into(),
+        space_id: None,
     })
 }
 
@@ -5067,6 +5096,7 @@ async fn bad_op_inside_a_chunk_keeps_the_per_op_outcome_5418() {
             position: None,
             index: Some(i64::try_from(k).unwrap()),
             content: format!("c{k}"),
+            space_id: None,
         })
     };
     for k in 0..5 {
@@ -5176,6 +5206,7 @@ async fn delete_then_purge_meters_no_fallback_5418() {
             position: None,
             index: Some(0),
             content: id.into(),
+            space_id: None,
         });
         append_local_op(&pool, device_id, create).await.unwrap();
     }
@@ -5232,6 +5263,7 @@ async fn replay_restore_then_create(per_op: bool) -> Vec<String> {
             position: None,
             index: Some(index),
             content: id.into(),
+            space_id: None,
         })
     };
     for (id, parent, index) in [("R5418P", PAGE_ID, 0), ("R5418C1", "R5418P", 0)] {
@@ -5332,6 +5364,7 @@ async fn recover_at_boot_includes_replay_step() {
                 position: Some(i),
                 index: None,
                 content: format!("boot-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -5402,6 +5435,7 @@ async fn replay_progress_marker_survives_second_crash() {
                 position: Some(i),
                 index: None,
                 content: format!("crash-{i}"),
+                space_id: None,
             }),
         )
         .await
@@ -5556,6 +5590,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
             position: None,
             index: Some(index),
             content: "c".into(),
+            space_id: None,
         })
     };
     for payload in [
@@ -5736,6 +5771,7 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
                 position: None,
                 index: Some(i64::try_from(k).unwrap()),
                 content: "c".into(),
+                space_id: None,
             }),
         )
         .await
@@ -5940,6 +5976,7 @@ async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
                     position: None,
                     index: Some(i64::try_from(k).unwrap()),
                     content: "c".into(),
+                    space_id: None,
                 }),
             )
             .await
@@ -6180,6 +6217,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
                     position: Some(position),
                     index: None,
                     content: content.into(),
+                    space_id: None,
                 }),
             )
             .await
@@ -6239,6 +6277,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
             position: Some(1),
             index: None,
             content: "wdio-new-after-rewind".into(),
+            space_id: None,
         }),
     )
     .await
@@ -6327,6 +6366,7 @@ async fn a_healthy_boot_replays_nothing_and_is_silent_about_the_cursor_4018() {
                 position: Some(0),
                 index: None,
                 content: content.into(),
+                space_id: None,
             }),
         )
         .await
@@ -6472,6 +6512,7 @@ async fn create_child_6521(
         position: None,
         index: None,
         content: content.to_owned(),
+        space_id: None,
     });
     let state = mat.loro_state();
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "test_command_6521")
@@ -6605,6 +6646,7 @@ async fn an_aborted_replay_leaves_the_next_boot_on_the_replay_6521() {
             position: Some(1),
             index: None,
             content: "never replayed".into(),
+            space_id: None,
         }),
     )
     .await
@@ -6637,6 +6679,7 @@ async fn a_failed_cursor_heal_leaves_the_next_boot_on_the_replay_6525() {
             position: Some(1),
             index: None,
             content: "past the cursor's snapshot".into(),
+            space_id: None,
         }),
     )
     .await
@@ -6717,6 +6760,7 @@ async fn a_check_after_a_failed_heal_leaves_the_op_for_the_next_boot(check: Chec
             position: None,
             index: None,
             content: "in no engine".into(),
+            space_id: None,
         }),
     )
     .await
@@ -7119,6 +7163,7 @@ async fn boot_flags_a_peers_ops_from_before_0099_as_replicated_and_replays_its_o
             position: Some(1),
             index: None,
             content: "written here".into(),
+            space_id: None,
         }),
     )
     .await
@@ -7185,6 +7230,7 @@ async fn the_engine_holds_a_peers_block_from_before_0099_only_from_a_snapshot() 
                 position: Some(position),
                 index: None,
                 content: "from the peer".into(),
+                space_id: None,
             }),
         )
         .await

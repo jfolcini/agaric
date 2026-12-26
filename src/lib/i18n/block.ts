@@ -346,10 +346,8 @@ export const block: Record<string, string> = {
   // {{count}} = how many. In the hint, "Help" names another part of the app: keep it
   // matching that label.
   // A space whose changes are held back from other devices.
-  'status.exportRefusedMessage_one':
-    'Changes in the space {{spaces}} are not reaching your other devices: its sync data and its database disagree about a deleted block.',
-  'status.exportRefusedMessage_other':
-    'Changes in the spaces {{spaces}} are not reaching your other devices: their sync data and their database disagree about a deleted block.',
+  'status.exportRefusedMessage':
+    'Your changes are not reaching your other devices: this device’s sync data and its database disagree about a deleted block.',
   'status.exportRefusedHint':
     'Agaric repairs this at the next sync when it can. If this message stays, restart Agaric. If it is still here after that, report a bug from Help.',
 

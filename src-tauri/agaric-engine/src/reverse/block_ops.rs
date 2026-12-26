@@ -469,6 +469,7 @@ mod find_prior_text_tests {
                 position: Some(1),
                 index: None,
                 content: "A original".into(),
+                space_id: None,
             }),
             1_736_942_400_000,
         )
@@ -499,6 +500,7 @@ mod find_prior_text_tests {
                 position: Some(2),
                 index: None,
                 content: "B original".into(),
+                space_id: None,
             }),
             1_736_942_520_000,
         )
@@ -564,6 +566,7 @@ mod find_prior_text_tests {
                 position: Some(1),
                 index: None,
                 content: "A".into(),
+                space_id: None,
             }),
             1_736_942_400_000,
         )
@@ -595,6 +598,7 @@ mod find_prior_text_tests {
                 position: Some(9),
                 index: None,
                 content: "B".into(),
+                space_id: None,
             }),
             1_736_942_520_000,
         )
@@ -671,6 +675,7 @@ mod find_prior_text_tests {
                 position: None,
                 index: Some(0),
                 content: "n".into(),
+                space_id: None,
             }),
             1_736_950_000_000,
         )
@@ -743,6 +748,7 @@ mod find_prior_text_tests {
                 position: Some(1),
                 index: None,
                 content: "seed".into(),
+                space_id: None,
             }),
             1_736_942_400_000,
         )

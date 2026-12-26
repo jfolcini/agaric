@@ -210,10 +210,8 @@ export const block: Record<string, string> = {
     '{{count}} reconstruções de cache em segundo plano pendentes — a pesquisa, a agenda e as contagens podem ficar desatualizadas por alguns instantes.',
   'status.bgStaleHint':
     'O conteúdo das notas nunca é afetado. Os resultados se ajustam automaticamente em até uma hora; reinicie o aplicativo para tentar antes.',
-  'status.exportRefusedMessage_one':
-    'As alterações no espaço {{spaces}} não estão chegando aos seus outros dispositivos: os dados de sincronização e o banco de dados dele divergem sobre um bloco excluído.',
-  'status.exportRefusedMessage_other':
-    'As alterações nos espaços {{spaces}} não estão chegando aos seus outros dispositivos: os dados de sincronização e o banco de dados deles divergem sobre um bloco excluído.',
+  'status.exportRefusedMessage':
+    'As suas alterações não estão chegando aos seus outros dispositivos: os dados de sincronização e o banco de dados deste dispositivo divergem sobre um bloco excluído.',
   'status.exportRefusedHint':
     'O Agaric corrige isso na próxima sincronização, quando possível. Se esta mensagem continuar, reinicie o Agaric. Se ela ainda aparecer depois disso, relate um bug pela Ajuda.',
   'status.syncStatusTitle': 'Status da sincronização',

@@ -369,31 +369,21 @@ async fn resolve_or_create_link_target(
         resolved_base_links.insert(key, held.clone());
         return Ok(held);
     }
-    // Create the missing target page inside this chunk's tx, then stamp its
-    // `space` ref (mirrors the importing page), so the new page is a
-    // first-class member of the import's space.
-    let (new_page, new_page_op) = create_block_in_tx(
+    let (new_page, new_page_op) = create_block_in_space(
         &mut *tx,
         ctx.materializer.loro_state(),
         ctx.device_id,
-        "page".into(),
+        "page",
         title,
         None,
         None,
+        ctx.space_id,
         // Server-generated id.
         None,
     )
     .await?;
     tx.enqueue_background(new_page_op);
     let new_page_id = new_page.id.clone().into_string();
-    stamp_space_property(
-        tx,
-        ctx.materializer,
-        ctx.device_id,
-        new_page_id.clone(),
-        ctx.space_id,
-    )
-    .await?;
     ctx.created.push(new_page);
     resolved_base_links.insert(key, new_page_id.clone());
     Ok(new_page_id)
@@ -770,14 +760,15 @@ pub(super) async fn resolve_tag_names(
         // Create the missing tag block inside this chunk's tx. On failure,
         // degrade: warn and leave the token literal (it is simply absent from
         // `resolved_tag_tokens`).
-        match create_block_in_tx(
+        match create_block_in_space(
             &mut tx,
             materializer.loro_state(),
             device_id,
-            "tag".into(),
+            "tag",
             name,
             None,
             None,
+            space_id,
             // Server-generated id.
             None,
         )
@@ -786,14 +777,6 @@ pub(super) async fn resolve_tag_names(
             Ok((new_tag, new_tag_op)) => {
                 tx.enqueue_background(new_tag_op);
                 let new_tag_id = new_tag.id.clone().into_string();
-                stamp_space_property(
-                    &mut tx,
-                    materializer,
-                    device_id,
-                    new_tag_id.clone(),
-                    space_id,
-                )
-                .await?;
                 ctx.created.push(new_tag);
                 resolved_tag_norm.insert(norm, new_tag_id.clone());
                 resolved_tag_tokens.insert(token_name, new_tag_id);

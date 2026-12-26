@@ -315,13 +315,8 @@ pub async fn write_draft_in_tx(
 
     let to_text = match draft.base_text.as_deref() {
         Some(base) => {
-            let engine_text = crate::apply::loro_apply::engine_block_content(
-                tx,
-                state,
-                device_id,
-                &draft.block_id,
-            )
-            .await?;
+            let engine_text =
+                crate::apply::loro_apply::engine_block_content(state, device_id, &draft.block_id)?;
             let current = match engine_text {
                 Some(text) => text,
                 None => sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)

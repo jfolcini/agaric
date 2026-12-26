@@ -77,15 +77,15 @@ interface SyncStore {
   lastSyncedAt: string | null
   peerProgress: Record<string, PeerSyncProgress>
   /**
-   * Spaces whose changes are not sent to other devices, as the backend's last
-   * `sync:export_refused` report listed them. Not session state: a
+   * Whether this device's changes are held back from other devices, as the
+   * backend's last `sync:export_refused` report said. Not session state: a
    * state change leaves it.
    */
-  exportRefusedSpaces: string[]
+  exportRefused: boolean
 
   setState: (state: SyncState, error?: string | null, errorPeerId?: string | null) => void
   setWaiting: (peerId: string) => void
-  setExportRefusedSpaces: (spaceIds: string[]) => void
+  setExportRefused: (refused: boolean) => void
   setPeers: (peers: PeerInfo[]) => void
   updateLastSynced: (timestamp: string) => void
   /** Also sets `waiting` for a peer the daemon says it did not find. */
@@ -101,7 +101,7 @@ const INITIAL_STATE = {
   peers: [] as PeerInfo[],
   lastSyncedAt: null as string | null,
   peerProgress: {} as Record<string, PeerSyncProgress>,
-  exportRefusedSpaces: [] as string[],
+  exportRefused: false,
 }
 
 export const useSyncStore = create<SyncStore>((set, get) => ({
@@ -115,8 +115,8 @@ export const useSyncStore = create<SyncStore>((set, get) => ({
     set({ state: 'waiting', error: null, errorPeerId: null, waitingFor: peerId })
   },
 
-  setExportRefusedSpaces: (spaceIds: string[]) => {
-    set({ exportRefusedSpaces: spaceIds })
+  setExportRefused: (refused: boolean) => {
+    set({ exportRefused: refused })
   },
 
   setPeers: (peers: PeerInfo[]) => {

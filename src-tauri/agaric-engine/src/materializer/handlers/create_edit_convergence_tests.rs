@@ -4,8 +4,7 @@
 //! foreground `apply_op_tx` pipeline with the Loro engine installed) AND the
 //! sql_only fallback arm (`apply_create_block_sql_only` /
 //! `apply_edit_block_sql_only`, called directly — exactly the fns the routing
-//! dispatches to when space resolution fails or the engine tree is missing the
-//! block, the two surviving `SqlOnlyFallbackReason` arms), then asserts the
+//! dispatches to when the engine lacks the block or its parent), then asserts the
 //! resulting `blocks` rows are IDENTICAL between the two arms on the columns the
 //! INSERT/UPDATE *shape* governs: `id`, `block_type`, `content`, `parent_id`,
 //! `page_id`.
@@ -41,10 +40,7 @@
 //! #891 lesson: a test whose fixtures never seed the engine silently runs the
 //! FALLBACK, not production. The engine arm therefore asserts that
 //! `sql_only_fallback::count()` did NOT increment across its ops (delta == 0),
-//! proving the engine path actually ran — and #2250 seeds the page directly
-//! into the engine (`seed_block_into_engine`) so the child creates genuinely
-//! resolve their parent in the engine rather than cascading into the
-//! parent-absent fallback.
+//! proving the engine path actually ran.
 //!
 //! Process isolation: the ENGINE STATE is the per-instance
 //! `LoroState::new()` each arm constructs — there is no process-global
@@ -59,7 +55,6 @@
 //! drives the `apply_*_sql_only` fns directly.
 
 use super::*;
-use crate::loro::doc_key::doc_of;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{CreateBlockPayload, EditBlockPayload, OpPayload};
 use agaric_store::test_support::init_pool;
@@ -142,32 +137,6 @@ async fn seed_space(pool: &SqlitePool) {
         .expect("register space");
 }
 
-/// #2250 test helper: seed a block directly into the engine tree for
-/// `space_id`, bypassing the op/create pipeline. Used to place a page that
-/// legitimately cannot engine-apply through a create op (a brand-new page has
-/// no space at create time, so its create falls back to SQL-only) into the
-/// engine, so its descendants' creates genuinely take the engine path rather
-/// than cascading into the parent-absent fallback.
-fn seed_block_into_engine(
-    state: &crate::loro::shared::LoroState,
-    space_id: &str,
-    block_id: &str,
-    block_type: &str,
-    parent: Option<&str>,
-    position: i64,
-) {
-    let space = agaric_store::space::SpaceId::from_trusted(space_id);
-    let mut guard = state
-        .registry
-        .for_doc(&doc_of(&space), DEVICE_ID)
-        .expect("for_doc (seed into engine)");
-    guard
-        .engine_mut()
-        .apply_create_block(block_id, block_type, "", parent, position)
-        .expect("seed apply_create_block into engine");
-    drop(guard);
-}
-
 /// Drive a CreateBlock op through the real `apply_op_tx` pipeline (engine arm).
 #[allow(clippy::too_many_arguments)]
 async fn create_via_loro(
@@ -187,6 +156,7 @@ async fn create_via_loro(
         position,
         index,
         content: content.into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await
@@ -216,12 +186,8 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
 
     let state = crate::loro::shared::LoroState::new();
 
-    // Seed page → parent → first child through the engine. The op-log-only
-    // create projection does NOT stamp page_id / space_id / parent_id in SQL
-    // (production fills these post-commit via deferred tasks / cache rebuild),
-    // so without stamping each block would resolve `None` and silently route
-    // through the sql_only fallback — leaving it ABSENT from the engine tree.
-    // Stamp them immediately after each create so the NEXT op resolves a space.
+    // Seed page → parent → first child through the engine. `apply_op_tx` alone
+    // does not stamp what production's deferred tasks fill in, so stamp it here.
     create_via_loro(&pool, &state, PAGE_ID, "page", None, Some(0), None, "page").await;
     sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")
         .bind(PAGE_ID)
@@ -230,15 +196,6 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // The page create above legitimately fell back to SQL-only (a
-    // brand-new page has no space at create time), so it is ABSENT from the
-    // engine tree. A child create whose parent is absent from the engine now
-    // ALSO falls back (rather than silently dropping the child to the engine
-    // root — the divergence #2250 removes). Seed the page directly into the
-    // engine so the parent/child creates in the measured window below
-    // genuinely take the engine path.
-    seed_block_into_engine(&state, SPACE_ID, PAGE_ID, "page", None, 0);
-
     for id in [PARENT_ID, SEED_CHILD_ID] {
         let parent = if id == PARENT_ID { PAGE_ID } else { PARENT_ID };
         create_via_loro(
@@ -262,16 +219,9 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
             .expect("stamp child parent/space");
     }
 
-    // (2) Page create — page_id parity. A BRAND-NEW page has no `space_id`
-    // yet (production stamps it post-commit via SetProperty(space) /
-    // propagation), so `resolve_block_space(self)` returns None and the engine
-    // arm LEGITIMATELY routes this create through the sql_only fallback too —
-    // exactly as documented on `apply_create_block_via_loro` ("fresh
-    // page-create with no SetProperty(space) yet"). Both arms therefore run the
-    // SAME fallback fn for the page, which still stamps `page_id = id`.
-    // We create it BEFORE the no-fallback-delta window below so this expected,
-    // production-faithful fallback does not trip the engine-path invariant. Its
-    // PARENT-less create does not affect PARENT's child dense ranks.
+    let fallback_before = super::sql_only_fallback::count();
+
+    // (2) Page create — page_id parity.
     create_via_loro(
         &pool,
         &state,
@@ -283,11 +233,6 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
         "new-page",
     )
     .await;
-
-    // The no-fallback-delta window covers only the space-RESOLVABLE ops (the
-    // two PARENT children + the edit); the page create above is expected to
-    // fall back in both arms and is intentionally outside this window.
-    let fallback_before = super::sql_only_fallback::count();
 
     // (1) Normal child create: 2nd child of PARENT, index = 1.
     create_via_loro(
@@ -301,7 +246,6 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
         "normal-child",
     )
     .await;
-    // Stamp space so the later EditBlock on this block resolves + takes via_loro.
     sqlx::query("UPDATE blocks SET parent_id = ?, page_id = ?, space_id = ? WHERE id = ?")
         .bind(PARENT_ID)
         .bind(PAGE_ID)
@@ -359,8 +303,8 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
 
 /// Fallback arm: NO engine. Seed the identical page/parent/first-child directly
 /// in SQL, then drive the `apply_create_block_sql_only` / `apply_edit_block_sql_only`
-/// fns directly (the exact code the via_loro routing dispatches to when space
-/// resolution fails or the engine tree is missing the block).
+/// fns directly (the exact code the via_loro routing dispatches to when the
+/// engine lacks the block).
 async fn run_fallback_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i64>, String) {
     let dir = TempDir::new().expect("tempdir");
     let pool = init_pool(&dir.path().join("fallback_arm.db"))
@@ -407,14 +351,13 @@ async fn run_fallback_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<
             position: None,
             index: Some(1),
             content: "normal-child".into(),
+            space_id: None,
         },
     )
     .await
     .expect("create normal child");
     // Mirror the engine arm's post-create page_id/space_id stamp on the normal
-    // child. In the engine arm this stamp is what lets the later EditBlock
-    // resolve a space and take the via_loro path; the fallback arm needs no
-    // resolution, but we stamp identically so the cross-arm `page_id`
+    // child, so the cross-arm `page_id`
     // comparison is apples-to-apples (the CREATE projection itself writes NULL
     // page_id for a content block in BOTH arms; this scaffolding stamp would
     // otherwise show up as a spurious cross-arm divergence).
@@ -436,6 +379,7 @@ async fn run_fallback_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<
             position: Some(0),
             index: None,
             content: "new-page".into(),
+            space_id: None,
         },
     )
     .await
@@ -451,6 +395,7 @@ async fn run_fallback_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<
             position: None,
             index: Some(INDEX_ONLY_SLOT),
             content: "index-only".into(),
+            space_id: None,
         },
     )
     .await
@@ -603,15 +548,8 @@ async fn create_edit_sql_only_fallback_converges_with_engine_arm() {
         Some(3),
         "engine index-only dense rank = 3 (3rd child of PARENT), NOT provisional 6"
     );
-    // The page create takes the sql_only fallback in BOTH arms (a fresh page
-    // has no resolvable space — see the engine-arm comment), so the engine
-    // arm's page position is the SAME provisional value as the fallback arm,
-    // and they converge exactly (no reprojection happened for the page).
-    assert_eq!(
-        eng_pos_page, fb_pos_page,
-        "page position converges across arms (both ran the fallback): \
-         engine={eng_pos_page:?} fallback={fb_pos_page:?}"
-    );
+    // A legacy position ties with PAGE's and the lower id goes first.
+    assert_eq!(eng_pos_page, Some(1), "engine page rank");
 
     // The load-bearing gap assertion: for the index-only insert the two arms
     // legitimately DIVERGE on position (engine 3 vs fallback 6). This is the

@@ -71,6 +71,7 @@ pub(super) fn make_create_payload(block_id: &str) -> OpPayload {
         position: Some(1),
         index: None,
         content: "test".into(),
+        space_id: None,
     })
 }
 
@@ -86,6 +87,7 @@ pub(super) fn all_op_payloads() -> Vec<(&'static str, OpPayload)> {
                 position: Some(1),
                 index: None,
                 content: "hello".into(),
+                space_id: None,
             }),
         ),
         (

@@ -50,6 +50,7 @@ async fn append_normalizes_ulid_case_in_payload() {
             position: Some(1),
             index: None,
             content: "test".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -84,6 +85,7 @@ async fn normalized_and_unnormalized_ulid_produce_same_hash() {
             position: Some(1),
             index: None,
             content: "test".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -100,6 +102,7 @@ async fn normalized_and_unnormalized_ulid_produce_same_hash() {
             position: Some(1),
             index: None,
             content: "test".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -424,6 +427,7 @@ fn canonical_json_keys_are_sorted() {
         position: Some(1),
         index: None,
         content: "hello".into(),
+        space_id: None,
     });
     let json = serialize_inner_payload(&payload).unwrap();
     let value: serde_json::Value = serde_json::from_str(&json).unwrap();

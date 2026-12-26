@@ -34,7 +34,7 @@ use agaric_core::error::AppError;
 /// [`remove_inherited_tag`] step 3), which is exactly the property
 /// `tag_inh_subtree_active!` lacks.
 ///
-/// Reached from `apply_add_tag_via_loro` / `apply_add_tag_sql_only`, the
+/// Reached from `apply_add_tag_via_loro`, the
 /// remote/replay shape where the local command path's own liveness guard does
 /// not apply. Materially less severe than #3944 because AddTag keeps its
 /// whole-vault `RebuildTagInheritanceCache` fan-out, so the bad row self-heals

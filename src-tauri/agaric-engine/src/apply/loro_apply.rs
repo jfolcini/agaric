@@ -1,447 +1,210 @@
 //! Engine-routed apply handlers (`apply_*_via_loro`) plus the SQL
-//! purge cascade. Each fn applies an op through the per-space Loro
+//! purge cascade. Each fn applies an op through the vault's Loro
 //! engine then projects the result to SQL.
 
 use super::*;
 use crate::loro::doc_key::{DocKey, doc_of};
-/// The doc an op on `block_id` routes to: the block's space, or — for a
-/// registered space block, which carries no `space_id` of its own — the
-/// space's own doc, where the block travels to peers. A tombstoned
-/// space block still resolves, so its `RestoreBlock` reaches the doc too.
-/// Any other tombstoned block resolves with `in_trash` alone.
-pub async fn resolve_doc_space(
-    conn: &mut sqlx::SqliteConnection,
-    registry: &crate::loro::registry::LoroEngineRegistry,
-    block_id: &agaric_core::ulid::BlockId,
-    in_trash: bool,
-) -> Result<Option<DocKey>, AppError> {
-    if let Some(space) = resolve_op_space(&mut *conn, block_id, in_trash).await? {
-        return Ok(Some(doc_with(registry, block_id, None, doc_of(&space))));
-    }
-    let id = block_id.as_str();
-    let registered =
-        sqlx::query_scalar!(r#"SELECT id AS "id!: String" FROM spaces WHERE id = ?"#, id)
-            .fetch_optional(&mut *conn)
-            .await?;
-    Ok(registered.map(|s| doc_of(&agaric_store::space::SpaceId::from_trusted(&s))))
-}
+use crate::loro::engine::LoroEngine;
+use crate::loro::shared::LoroState;
 
-/// `doc`, or the one that holds `block_id` when that one does not: a
-/// pull cut off after the doc of the space a page moved to files the page's
-/// blocks there, and one this device had put on it is still in the old doc.
-/// With `parent`, the doc is to hold both.
-pub fn doc_with(
-    registry: &crate::loro::registry::LoroEngineRegistry,
-    block_id: &agaric_core::ulid::BlockId,
-    parent: Option<&agaric_core::ulid::BlockId>,
-    doc: DocKey,
-) -> DocKey {
-    let mut holders = registry.docs_containing(block_id.as_str());
-    if let Some(parent) = parent {
-        let with_parent = registry.docs_containing(parent.as_str());
-        holders.retain(|holder| with_parent.contains(holder));
+/// Run `write` on the engine when it holds `block_id`. `None`, counted under
+/// `op`, when it does not: SQL then stands alone, and the integrity check
+/// reports the gap.
+pub fn on_engine_block<T>(
+    state: &LoroState,
+    device_id: &str,
+    op: &'static str,
+    block_id: &str,
+    write: impl FnOnce(&mut LoroEngine) -> Result<T, AppError>,
+) -> Result<Option<T>, AppError> {
+    let mut guard = state
+        .registry
+        .for_doc_recording(&DocKey::vault(), device_id, &state.revert)?;
+    let engine = guard.engine_mut();
+    if engine.contains_block(block_id) {
+        return write(engine).map(Some);
     }
-    if holders.contains(&doc) {
-        return doc;
-    }
-    holders.into_iter().next().unwrap_or(doc)
+    super::sql_only_fallback::record(op);
+    Ok(None)
 }
 
 /// `block_id`'s text in the doc an edit of it is diffed against, or `None`
-/// when no doc holds the block and the edit goes to SQL only.
+/// when the doc does not hold the block and the edit goes to SQL only.
 ///
-/// A sync import reaches the doc before it takes the writer lock to project,
-/// so in that gap this text holds a peer's edit the `blocks` row does not.
 /// The engine lock is released on return, so an import landing before the
-/// edit's own apply is still overwritten: the gap is narrowed, not closed,
-/// and has not been seen.
-pub async fn engine_block_content(
-    conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+/// edit's own apply is still overwritten; it has not been seen.
+pub fn engine_block_content(
+    state: &LoroState,
     device_id: &str,
     block_id: &agaric_core::ulid::BlockId,
 ) -> Result<Option<String>, AppError> {
-    let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, block_id, false).await?
-    else {
-        return Ok(None);
-    };
-    state.registry.with_engine(&doc_key, device_id, |engine| {
-        engine.read_block_content(block_id.as_str())
-    })?
+    state
+        .registry
+        .with_engine(&DocKey::vault(), device_id, |engine| {
+            engine.read_block_content(block_id.as_str())
+        })?
 }
 
-/// [`agaric_store::space::resolve_block_space`], which skips tombstones. With
-/// `in_trash` a tombstoned row resolves through its own `space_id`: an undo
-/// also changes a block in the Trash, and on boot replay SQL already holds the
-/// ops after this one, so the tombstone may come from a later op.
-async fn resolve_op_space(
-    conn: &mut sqlx::SqliteConnection,
-    block_id: &agaric_core::ulid::BlockId,
-    in_trash: bool,
-) -> Result<Option<agaric_store::space::SpaceId>, AppError> {
-    let space = agaric_store::space::resolve_block_space(&mut *conn, block_id).await?;
-    if space.is_some() || !in_trash {
-        return Ok(space);
-    }
-    agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, block_id).await
-}
-
-/// Apply CreateBlock through the engine then project to SQL.
+/// Apply CreateBlock through the engine then project to SQL: the block's row,
+/// its sibling group's dense ranks, the space of a page or tag created in one,
+/// and the tags it inherits.
 ///
-/// 1. Resolves the block's space (parent_id-based for content blocks;
-///    self-id for pages).
-/// 2. Acquires the per-space [`crate::loro::engine::LoroEngine`] via
-///    the registry.
-/// 3. Applies `apply_create_block` to the engine.
-/// 4. Reads back the engine's `BlockSnapshot` for the freshly-created
-///    block.
-/// 5. Drops the engine guard (the per-space guard is `!Send` so it
-///    cannot cross an `.await`).
-/// 6. Projects the snapshot into SQL via
-///    [`crate::loro::projection::project_create_block_to_sql`].
-/// 7. Calls `tag_inheritance::inherit_parent_tags`, so derived tag
-///    rows stay correct.
+/// The SQL half runs in the caller's transaction. The engine half is taken back
+/// by the caller's revert scope when that transaction aborts.
 ///
-/// ## Atomic semantics
+/// A create whose parent the engine lacks would land at the root of the tree,
+/// so it goes to SQL alone ([`super::sql_only_fallback`]).
 ///
-/// The SQL projection runs in the caller's transaction, so a
-/// projection failure rolls back atomically with the rest of the
-/// `apply_op_tx` work (cursor advance, etc.). The engine's apply is
-/// NOT rolled back automatically.
-///
-/// ## Space resolution
-///
-/// For a `CreateBlock`, the `parent_id` is the resolution anchor when
-/// present (content blocks descend from a page); otherwise the
-/// block's own id is used (page-create with no parent).
-///
-/// ## Fallback modes
-///
-/// The engine path falls back to a SQL-only path
-/// (`apply_*_sql_only` below) when:
-/// - Space cannot be resolved (orphan block, no `space` ancestor,
-///   pre-spaces row, fresh page-create with no `SetProperty(space)`
-///   yet) — `SqlOnlyFallbackReason::SpaceUnresolved`.
-/// - The resolved space's engine tree is missing the block (or a
-///   `MoveBlock`'s target parent) — `SqlOnlyFallbackReason::EngineMissingTarget`.
-///
-/// There is no "engine uninitialised" arm: `state: &LoroState` is a
-/// required parameter on every `apply_*_via_loro` fn, built once
-/// in production at the top of `crate::run` and threaded down explicitly
-/// — not an optional process-global that test scaffolding could forget
-/// to install. See [`super::sql_only_fallback`] for the full accounting.
-///
-/// In production both arms are unreachable on a well-formed, FULLY
-/// RECONCILED op log: space resolution succeeds on every well-formed op,
-/// and once every op has reached its engine every target block is present
-/// in its space's tree. `EngineMissingTarget` is not
-/// dead code, though — its real triggers are the reconciliation
-/// window (SQL has the row, the engine tree has not caught up yet) and
-/// cross-space moves, which a single-space engine mutation cannot
-/// represent; see [`super::sql_only_fallback`]'s module docs. Both stay
-/// soft: SQL is authoritative, and boot replay re-applies only
-/// the ops after the last snapshot pass, so the engine keeps its old state;
-/// the integrity check reports the gap.
-///
-/// The SQL-only fallback also exists so that
-/// materializer / recovery / sync_daemon tests can thread synthetic
-/// bare-block ops through `apply_op` without a registered space.
-/// `chunk`: when `Some`, the re-rank of the block's sibling group is left to
-/// the caller's `ChunkAccumulator::flush`, which reads the group's
-/// order from the engine then. When `None` the group is re-ranked here.
+/// `created_at` is when the page came into its space. `chunk`: when `Some`, the
+/// re-rank of the block's sibling group is left to the caller's
+/// `ChunkAccumulator::flush`; `replay_dirty` leaves it to the end of boot
+/// replay in the same way.
 pub async fn apply_create_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &CreateBlockPayload,
+    created_at: i64,
     chunk: Option<&mut super::ChunkAccumulator>,
-    // The op is a replayed one (`ApplyMode::replay`), so SQL already holds the
-    // ops after it.
-    replay: bool,
-    // The EXPLICIT boot-replay reprojection-deferral sink. `Some` only on
-    // the boot-replay path (`ApplyMode::ReplaySuppressed`); `None` (every other
-    // caller) reprojects inline. Replaces the retired ambient boot-replay
-    // suppression global on `LoroState`.
     replay_dirty: Option<&super::ReplayDirtyParents>,
 ) -> Result<(), AppError> {
-    use crate::loro::engine::BlockSnapshot;
     use crate::loro::projection;
-    use agaric_core::ulid::BlockId;
-
-    // Resolve space via parent_id (or self for a page-create that
-    // has no parent).  Fall back to SQL-only on any resolve miss.
-    let resolution_anchor: BlockId = match &p.parent_id {
-        Some(parent) => parent.clone(),
-        None => p.block_id.clone(),
-    };
-    let Some(space) = resolve_op_space(&mut *conn, &resolution_anchor, replay).await? else {
-        // A new page or tag root has no row to resolve from until this create
-        // projects it; the `SetProperty(space)` its command appends next
-        // hydrates it, so it is not counted: else every page create would
-        // read as a miss.
-        if p.parent_id.is_some() || !matches!(p.block_type.as_str(), "page" | "tag") {
-            super::sql_only_fallback::record(
-                "create_block",
-                super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-            );
-        }
-        return apply_create_block_sql_only(conn, p.clone()).await;
-    };
-    let doc_key = doc_with(&state.registry, &resolution_anchor, None, doc_of(&space));
 
     // A deferred re-rank reads the group at its flush: reading it per create
     // is what makes N creates into one group quadratic.
     let reproject_now = chunk.is_none() && replay_dirty.is_none();
+    let block = p.block_id.as_str();
+    let parent = p.parent_id.as_ref().map(agaric_core::ulid::BlockId::as_str);
 
-    // Acquire engine guard, apply, read-back, drop guard.  The guard
-    // is `!Send` so it cannot live across an `.await` — we keep all
-    // engine work inside this sync block. `None` requests the SQL-only
-    // fallback (handled after the scope closes, since an `.await` cannot
-    // cross the guard).
-    //
-    // Reconciliation: if this create has a parent but that
-    // parent is absent from the resolved space's engine tree — because the
-    // parent was projected SQL-only during a no-space window (e.g. a page
-    // created before its `SetProperty(space)`) and so never entered the engine
-    // — `apply_create_block` would silently drop the child to the engine root
-    // (parent → None), diverging from SQL. Defer to the authoritative SQL
-    // projection instead; the engine stays without the child, which the
-    // integrity check reports. (No parent ⇒ a
-    // top-level create, which needs no parent lookup.)
-    let create_result: Option<(BlockSnapshot, Vec<String>)> = {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
+    // The guard is `!Send`, so all engine work stays inside this block.
+    let created = {
+        let mut guard =
+            state
+                .registry
+                .for_doc_recording(&DocKey::vault(), device_id, &state.revert)?;
         let engine = guard.engine_mut();
-        let parent = p.parent_id.as_ref().map(agaric_core::ulid::BlockId::as_str);
-        let parent_absent = match parent {
-            Some(pid) => engine.read_block(pid)?.is_none(),
-            None => false,
-        };
-        if parent_absent {
+        if parent.is_some_and(|parent| !engine.contains_block(parent)) {
             None
         } else {
             engine.apply_create_payload(p, parent)?;
-            let snap_opt = engine.read_block(p.block_id.as_str())?;
-            // Authoritative sibling order for the dense-rank reprojection.
-            let siblings = if reproject_now {
-                engine.children_ordered_block_ids(parent)?
-            } else {
-                Vec::new()
-            };
-            drop(guard);
-            let snap = snap_opt.ok_or_else(|| {
-                AppError::validation(format!(
-                    "apply_create_block_via_loro: engine read_block returned None \
-                     immediately after apply_create_block for {}",
-                    p.block_id.as_str()
-                ))
+            if let Some(space) = &p.space_id {
+                engine.place_in_space(block, space.as_str(), created_at)?;
+            }
+            let snapshot = engine.read_block(block)?.ok_or_else(|| {
+                AppError::validation(format!("the engine lost block {block} it just created"))
             })?;
-            Some((snap, siblings))
+            let group = if reproject_now {
+                Some(group_of_new_block(engine, parent, snapshot.position)?)
+            } else {
+                None
+            };
+            Some((snapshot, group))
         }
     };
-    let Some((snapshot, siblings)) = create_result else {
-        super::sql_only_fallback::record(
-            "create_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-        );
+    let Some((snapshot, group)) = created else {
+        super::sql_only_fallback::record("create_block");
         return apply_create_block_sql_only(conn, p.clone()).await;
     };
 
-    // Project the engine's post-apply state into SQL, then reproject the whole
-    // sibling group to dense 1-based positions matching the tree order.
     projection::project_create_block_to_sql(conn, &snapshot).await?;
-    let parent_key = p.parent_id.as_ref().map(agaric_core::ulid::BlockId::as_str);
-    if let Some(acc) = chunk {
-        acc.record_reproject(doc_key, parent_key.map(str::to_owned));
-    } else if let Some(dirty) = replay_dirty {
-        // Boot replay re-ranks each recorded group once, from the
-        // engine's final state, when it ends.
-        dirty.record(doc_key, parent_key);
-    } else {
-        projection::reproject_dense_positions(conn, &siblings).await?;
+    if (p.space_id.is_some() || p.block_type == "page")
+        && let Some(space) = &snapshot.space
+    {
+        projection::project_space_to_sql(conn, block, Some(space)).await?;
     }
+    if let Some(acc) = chunk {
+        acc.record_reproject(DocKey::vault(), parent.map(str::to_owned));
+    } else if let Some(dirty) = replay_dirty {
+        dirty.record(DocKey::vault(), parent);
+    } else if let Some(group) = group {
+        rank_new_blocks(conn, &state.registry, device_id, &DocKey::vault(), &group).await?;
+    }
+    tag_inheritance::inherit_parent_tags(&mut *conn, block, parent).await
+}
 
-    // Tag inheritance — derived tag rows for the new block.
-    tag_inheritance::inherit_parent_tags(&mut *conn, p.block_id.as_str(), parent_key).await?;
-    Ok(())
+/// The siblings to rank after a create at `rank` under `parent`. The top level
+/// holds every page and tag of the vault, so there it starts at the block
+/// before the new one.
+fn group_of_new_block(
+    engine: &crate::loro::engine::LoroEngine,
+    parent: Option<&str>,
+    rank: i64,
+) -> Result<NewInGroup, AppError> {
+    let first_new = match parent {
+        None => usize::try_from(rank.saturating_sub(1)).unwrap_or(0),
+        Some(_) => 0,
+    };
+    let offset = first_new.saturating_sub(1);
+    Ok(NewInGroup {
+        parent: parent.map(str::to_owned),
+        order: engine.children_ordered_block_ids_from(parent, offset)?,
+        offset,
+        first_new,
+    })
 }
 
 /// Apply EditBlock through the engine then project to SQL.
-///
-/// Same shape as [`apply_create_block_via_loro`]: resolve space, take
-/// the engine guard inside a sync scope, apply
-/// `apply_edit_via_diff_splice`, read the post-apply snapshot, drop
-/// the guard, project. Edit ops carry no `parent_id`, so the
-/// resolution anchor is the `block_id` itself (which already has a
-/// `parent_id` row in `blocks` — the resolution walks up from there).
 pub async fn apply_edit_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &EditBlockPayload,
-    replay: bool,
 ) -> Result<(), AppError> {
-    use crate::loro::engine::BlockSnapshot;
-    use crate::loro::projection;
-
-    let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
-    else {
-        super::sql_only_fallback::record(
-            "edit_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
+    let block = p.block_id.as_str();
+    let snapshot = on_engine_block(state, device_id, "edit_block", block, |engine| {
+        engine.apply_edit_via_diff_splice(block, &p.to_text)?;
+        engine.read_block(block)
+    })?;
+    let Some(snapshot) = snapshot.flatten() else {
         return apply_edit_block_sql_only(conn, p.clone()).await;
     };
-
-    // Reconciliation: if the block is absent from this space's
-    // engine tree (projected SQL-only during a no-space window),
-    // `apply_edit_via_diff_splice` would error. Fall back to the authoritative
-    // SQL projection (`None` below); the integrity check reports the block
-    // missing from the engine.
-    let snapshot: Option<BlockSnapshot> = {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        if engine.read_block(p.block_id.as_str())?.is_none() {
-            None
-        } else {
-            engine.apply_edit_via_diff_splice(p.block_id.as_str(), &p.to_text)?;
-            let snap_opt = engine.read_block(p.block_id.as_str())?;
-            drop(guard);
-            Some(snap_opt.ok_or_else(|| {
-                AppError::validation(format!(
-                    "apply_edit_block_via_loro: engine read_block returned None for {} \
-                     (the block must exist for an EditBlock op to make sense)",
-                    p.block_id.as_str()
-                ))
-            })?)
-        }
-    };
-    let Some(snapshot) = snapshot else {
-        super::sql_only_fallback::record(
-            "edit_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-        );
-        return apply_edit_block_sql_only(conn, p.clone()).await;
-    };
-
-    projection::project_edit_block_to_sql(conn, &snapshot).await?;
-    Ok(())
+    crate::loro::projection::project_edit_block_to_sql(conn, &snapshot).await
 }
 
 /// Apply SetProperty through the engine then project to SQL.
 ///
-/// Same shape as the per-block helpers: resolve space via the block's
-/// id, take the engine guard, apply, drop, project. The engine apply
-/// flattens all property values to a single string; the SQL projection
-/// reads the typed-shape fields straight off the payload (the engine's
-/// post-apply state for the typed fields equals the payload's fields
-/// by construction, so this is correct — see the projection helper's
-/// docstring). An unresolvable space falls back to the SQL-only
-/// path. `replayed_at` is the op's `created_at` on boot replay, `None`
-/// elsewhere.
+/// The engine keeps the value's native type; the typed SQL columns are written
+/// from the payload. `space` is where the page is, not a value of it, and is
+/// written to SQL first: the engine half reads the rows it stamped.
+/// `replayed_at` is the op's `created_at` on boot replay, `None` elsewhere.
 pub async fn apply_set_property_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &SetPropertyPayload,
     replayed_at: Option<i64>,
 ) -> Result<(), AppError> {
     use crate::loro::projection;
 
-    let replay = replayed_at.is_some();
-
-    // `SetProperty(space)` is the moment a page (and its whole block
-    // subtree) acquires a space. Those blocks were created during the no-space
-    // window and projected SQL-only, so they are absent from every engine. We
-    // ALWAYS project the space assignment to SQL first — the projection is
-    // idempotent and carries the registered-space guard plus the
-    // page-group `blocks.space_id` fan-out (or a NULL clear) — and THEN, if the
-    // block now resolves to a space, hydrate its subtree into that space's
-    // engine so subsequent ops on those blocks take the live engine path
-    // instead of the `EngineMissingTarget` fallback. Re-resolving from the
-    // freshly-written `blocks.space_id` naturally skips hydration when the
-    // projection skipped an unregistered space or when the value cleared
-    // the space (→ NULL). Handling `space` here (before the resolve gate below)
-    // is required: pre-projection the page's `space_id` is still NULL, so
-    // `resolve_block_space` would return `None` and the op would take a
-    // (legitimate but now avoidable) SpaceUnresolved fallback.
+    let block = p.block_id.as_str();
     if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
         projection::project_set_property_to_sql(conn, p).await?;
-        if let Some(new_space) = resolve_op_space(&mut *conn, &p.block_id, true).await? {
-            move_into_space(conn, state, device_id, p, &new_space, replayed_at).await?;
+        let space = sqlx::query_scalar!("SELECT space_id FROM blocks WHERE id = ?", block)
+            .fetch_optional(&mut *conn)
+            .await?
+            .flatten();
+        if let Some(space) = space {
+            let space = agaric_store::space::SpaceId::from_trusted(&space);
+            move_into_space(conn, state, device_id, p, &space, replayed_at).await?;
         }
         return Ok(());
     }
-
-    let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
-    else {
-        // `is_space` is the op that registers the space, so its block cannot
-        // resolve before this op projects it; `create_space` seeds the block
-        // into its doc right after. Not counted, as a new page's create is not.
-        if p.key != "is_space" {
-            super::sql_only_fallback::record(
-                "set_property",
-                super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-            );
-        }
-        return apply_set_property_sql_only(conn, p.clone()).await;
-    };
-
-    // Reconciliation: if the block is absent from this space's
-    // engine tree — projected SQL-only during a no-space window and never
-    // reconciled into the engine, or a cross-space case — `apply_set_property_typed`
-    // would error.
-    // (The create-then-`SetProperty(space)` case is handled by the space
-    // branch above, which hydrates the subtree.) Fall back to the authoritative
-    // payload-keyed SQL projection; the integrity check reports the block
-    // missing from the engine.
-    // Mirrors the block-absent guard in `apply_edit_block_via_loro` /
-    // `apply_delete_block_via_loro` (same `EngineMissingTarget` reason, same
-    // `record` call, same sql_only path).
-    let engine_applied = {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        if engine.read_block(p.block_id.as_str())?.is_none() {
-            false
-        } else {
-            // Store the value with its native type so the engine is
-            // type-lossless (`value_num`→`Num`, `value_bool`→`Bool`); text/date/ref
-            // are all strings, disambiguated at the SQL projection by
-            // `property_definitions.value_type`. No typed field set ⇒ explicit
-            // clear (`Null`). The typed SQL columns are still written from the
-            // payload directly by `project_set_property_to_sql` below.
-            let value = crate::loro::engine::PropertyValue::from(p);
-            engine.apply_set_property_typed(p.block_id.as_str(), &p.key, &value)?;
-            drop(guard);
-            true
-        }
-    };
-    if !engine_applied {
-        super::sql_only_fallback::record(
-            "set_property",
-            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-        );
-        return apply_set_property_sql_only(conn, p.clone()).await;
-    }
-
-    projection::project_set_property_to_sql(conn, p).await?;
-    Ok(())
+    on_engine_block(state, device_id, "set_property", block, |engine| {
+        let value = crate::loro::engine::PropertyValue::from(p);
+        engine.apply_set_property_typed(block, &p.key, &value)
+    })?;
+    projection::project_set_property_to_sql(conn, p).await
 }
 
 /// The engine half of a `space` op that resolved to `new_space`: seed the
 /// blocks the doc lacks, and put the page there.
 ///
 /// The page's blocks follow it. A page nested in it stays in the space it was
-/// in, at the top level, and a page nested in one of another space comes out
-/// from under it.
+/// in, at the top level, or follows when there was none; and a page nested in
+/// one of another space comes out from under it.
 async fn move_into_space(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &SetPropertyPayload,
     new_space: &agaric_store::space::SpaceId,
@@ -476,6 +239,7 @@ async fn move_into_space(
     for page in &moved.rerooted {
         tag_inheritance::recompute_subtree_inheritance(conn, page).await?;
     }
+    crate::loro::projection::restamp_spaces_below(conn, std::slice::from_ref(&p.block_id)).await?;
     if moved.space != new_space.as_str() {
         let mut later = p.clone();
         later.value_ref = Some(agaric_core::ulid::BlockId::from_trusted(&moved.space));
@@ -506,7 +270,8 @@ fn move_page_in_engine(
 ) -> Result<Option<PageMove>, AppError> {
     let mut guard = registry.for_doc_recording(&doc_of(space), device_id, revert)?;
     let engine = guard.engine_mut();
-    if engine.space_of(block).as_deref() == Some(space.as_str()) {
+    let before = engine.space_of(block);
+    if before.as_deref() == Some(space.as_str()) {
         return Ok(None);
     }
     if let (Some(at), Some(last)) = (replayed_at, engine.placed(block))
@@ -518,7 +283,10 @@ fn move_page_in_engine(
             groups: Vec::new(),
         }));
     }
-    let mut rerooted = engine.detach_nested_pages(block)?;
+    let mut rerooted = match before {
+        Some(_) => engine.detach_nested_pages(block)?,
+        None => Vec::new(),
+    };
     let old_parent = engine.read_parent(block)?;
     if old_parent.is_some() {
         engine.apply_move_block_to(block, None, usize::MAX)?;
@@ -546,8 +314,8 @@ fn move_page_in_engine(
     }))
 }
 
-/// Name `space` on the node `page` has in its doc, as put there at `at`. A page
-/// that names it already keeps its time.
+/// Name `space` on `page`'s node, as put there at `at`. A page that names it
+/// already keeps its time, and one the engine lacks stays out.
 pub fn place_page(
     (registry, revert): EngineWrite<'_>,
     device_id: &str,
@@ -558,7 +326,9 @@ pub fn place_page(
     let mut guard = registry.for_doc_recording(&doc_of(space), device_id, revert)?;
     let engine = guard.engine_mut();
     let there = engine.placed(page.as_str());
-    if there.is_some_and(|there| there.space == space.as_str()) {
+    if there.is_some_and(|there| there.space == space.as_str())
+        || !engine.contains_block(page.as_str())
+    {
         return Ok(());
     }
     engine.place_in_space(page.as_str(), space.as_str(), at)
@@ -733,7 +503,7 @@ struct RecordedPlacement {
 /// the page back by hand does not re-nest.
 pub async fn renest_pages_detached_by_space_move(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     page_id: &agaric_core::ulid::BlockId,
     space_id: &agaric_store::space::SpaceId,
@@ -841,7 +611,7 @@ fn recorded_slot(op_type: &str, payload: &str) -> Result<(String, usize), AppErr
 /// back down the parent chain.
 async fn renest_page(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     doc_key: &DocKey,
     placement: &RecordedPlacement,
@@ -894,7 +664,7 @@ async fn renest_page(
 /// as the boot backfill for spaces created before the block had a doc.
 pub async fn hydrate_space_block_into_own_engine(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     space_id: &agaric_store::space::SpaceId,
 ) -> Result<(), AppError> {
@@ -1103,14 +873,14 @@ pub enum SeedRank<'a> {
     },
 }
 
-/// A parent group [`seed_nodes_into_engine`] seeded into.
-struct SeededGroup {
+/// A sibling group new blocks went into.
+struct NewInGroup {
     parent: Option<String>,
-    /// The group's order after the seed, from index `offset` on.
+    /// The group's order with them, from index `offset` on.
     order: Vec<String>,
     offset: usize,
-    /// The index, in the whole group, of the first block seeded into it.
-    first_seeded: usize,
+    /// The index, in the whole group, of the first new block.
+    first_new: usize,
 }
 
 /// [`hydrate_page_subtree_into_engine`]'s synchronous engine seed, ranking
@@ -1128,7 +898,7 @@ fn seed_nodes_into_engine(
     nodes: &[SeedNode],
     sql_ranks: Option<&std::collections::HashMap<String, i64>>,
     only: Option<&std::collections::HashSet<String>>,
-) -> Result<Vec<SeededGroup>, AppError> {
+) -> Result<Vec<NewInGroup>, AppError> {
     let mut guard = registry.for_doc_recording(doc_key, device_id, revert)?;
     let engine = guard.engine_mut();
     let mut touched_parents: Vec<Option<String>> = Vec::new();
@@ -1198,41 +968,69 @@ fn seeded_groups(
     parents: Vec<Option<String>>,
     seeded: &std::collections::HashSet<&str>,
     roots_before: Option<usize>,
-) -> Result<Vec<SeededGroup>, AppError> {
+) -> Result<Vec<NewInGroup>, AppError> {
     let mut groups = Vec::with_capacity(parents.len());
     for parent in parents {
-        if let (None, Some(first_seeded)) = (&parent, roots_before) {
-            let offset = first_seeded.saturating_sub(1);
-            groups.push(SeededGroup {
+        if let (None, Some(first_new)) = (&parent, roots_before) {
+            let offset = first_new.saturating_sub(1);
+            groups.push(NewInGroup {
                 order: engine.children_ordered_block_ids_from(None, offset)?,
                 parent,
                 offset,
-                first_seeded,
+                first_new,
             });
             continue;
         }
         let order = engine.children_ordered_block_ids(parent.as_deref())?;
-        let first_seeded = order
+        let first_new = order
             .iter()
             .position(|id| seeded.contains(id.as_str()))
             .unwrap_or(0);
-        groups.push(SeededGroup {
+        groups.push(NewInGroup {
             parent,
             order,
             offset: 0,
-            first_seeded,
+            first_new,
         });
     }
     Ok(groups)
 }
 
-/// The whole sibling order of `group`, read again from the engine when the
-/// seed kept only its tail.
+/// Rank `group` from its first new block on, or whole when the sibling before
+/// that is off its rank.
+async fn rank_new_blocks(
+    conn: &mut sqlx::SqliteConnection,
+    registry: &crate::loro::registry::LoroEngineRegistry,
+    device_id: &str,
+    doc_key: &DocKey,
+    group: &NewInGroup,
+) -> Result<(), AppError> {
+    use crate::loro::projection;
+
+    if !projection::reproject_dense_tail(conn, &group.order, group.offset, group.first_new).await? {
+        let order = whole_group_order(registry, device_id, doc_key, group)?;
+        return projection::reproject_dense_positions(conn, &order).await;
+    }
+    // The whole-group write the tail replaces, as its oracle. Debug builds
+    // only, so a bench (built with `test-util`, without debug assertions)
+    // times the tail alone.
+    #[cfg(any(test, feature = "test-util"))]
+    if cfg!(debug_assertions) {
+        let order = crate::loro::engine::sibling_read_spy::uncounted(|| {
+            whole_group_order(registry, device_id, doc_key, group)
+        })?;
+        projection::assert_dense_positions(conn, &order).await?;
+    }
+    Ok(())
+}
+
+/// The whole sibling order of `group`, read again from the engine when it
+/// holds only the tail.
 fn whole_group_order<'a>(
     registry: &crate::loro::registry::LoroEngineRegistry,
     device_id: &str,
     doc_key: &DocKey,
-    group: &'a SeededGroup,
+    group: &'a NewInGroup,
 ) -> Result<std::borrow::Cow<'a, [String]>, AppError> {
     if group.offset == 0 {
         return Ok(std::borrow::Cow::Borrowed(&group.order));
@@ -1271,15 +1069,8 @@ fn seed_attachments(
     Ok(())
 }
 
-/// Hydrate a page's whole block subtree into its (now-resolved) space
-/// engine at space-assignment time.
-///
-/// When a page is created before its `SetProperty(space)` (the create-then-
-/// assign ordering), every block in its group is projected SQL-only
-/// during the no-space window and never enters any engine — so their later ops
-/// take the `EngineMissingTarget` fallback. This helper closes that window: as
-/// soon as the space is assigned we seed the whole subtree (tree nodes + properties + tags) into the per-space
-/// engine so subsequent ops route through the live engine path.
+/// Seed into the engine the blocks of a page that SQL alone holds, with
+/// everything they carry.
 ///
 /// ## Order & scope
 /// The subtree is read whole, trashed rows included, parent-before-child
@@ -1298,10 +1089,8 @@ fn seed_attachments(
 /// replayed again, while one still to come stamps the same value.
 ///
 /// ## Full seed (nodes + properties + tags + aliases)
-/// Seeding only tree nodes would zero the `EngineMissingTarget` counter but
-/// leave the exported CRDT missing this subtree's properties/tags — a peer
-/// importing the export would not receive them. We therefore also replay each
-/// block's `block_properties` and `block_tags` rows into the engine, plus the
+/// The seeded nodes carry each block's `block_properties` and `block_tags`
+/// rows, or a peer importing the export would not receive them, plus the
 /// four reserved keys (`todo_state`, `priority`, `due_date`, `scheduled_date`)
 /// from their `blocks` columns: the engine holds them like any other key, and
 /// a peer's import replaces all four columns from the doc, NULL for a key the
@@ -1409,29 +1198,12 @@ pub async fn hydrate_page_subtree_into_engine(
     //    siblings SQL may rank apart from the engine, so both write the group.
     let seeded_in_step = matches!(rank, SeedRank::Stamp) && admit_deleted_since.is_none();
     for group in &touched {
-        if seeded_in_step
-            && projection::reproject_dense_tail(
-                conn,
-                &group.order,
-                group.offset,
-                group.first_seeded,
-            )
-            .await?
-        {
-            // The whole-group write the tail replaces, as its oracle. Debug
-            // builds only, so a bench (built with `test-util`, without debug
-            // assertions) times the tail alone.
-            #[cfg(any(test, feature = "test-util"))]
-            if cfg!(debug_assertions) {
-                let order = crate::loro::engine::sibling_read_spy::uncounted(|| {
-                    whole_group_order(engines.0, device_id, doc_key, group)
-                })?;
-                projection::assert_dense_positions(conn, &order).await?;
-            }
-            continue;
+        if seeded_in_step {
+            rank_new_blocks(conn, engines.0, device_id, doc_key, group).await?;
+        } else {
+            let order = whole_group_order(engines.0, device_id, doc_key, group)?;
+            projection::reproject_dense_positions(conn, &order).await?;
         }
-        let order = whole_group_order(engines.0, device_id, doc_key, group)?;
-        projection::reproject_dense_positions(conn, &order).await?;
     }
     Ok(())
 }
@@ -1464,66 +1236,22 @@ async fn sql_sibling_ranks(
 
 /// Apply DeleteBlock through the engine then project to SQL.
 ///
-/// Engine `apply_delete_block` now stores the real `record.created_at`
-/// Timestamp on the seed — the same value the SQL
-/// projection stamps — so cohort identity for restore lookups is
-/// consistent between the engine and SQL, and lossless across sync.
-/// The cascade (descendant fanout) is handled on the SQL side via the
-/// projection's CTE-driven UPDATE; the engine only sees the seed
-/// block's apply here, with the kernel's
-/// `dispatch_delete_descendants` fanning out the cohort to the
-/// engine next. An unresolvable space falls back to the SQL-only path.
+/// The engine marks the seed here with the time SQL stamps; the kernel's
+/// `dispatch_delete_descendants` marks the rest of the cohort next.
 pub async fn apply_delete_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &DeleteBlockPayload,
     now: i64,
 ) -> Result<(), AppError> {
-    use crate::loro::projection;
-
-    // Not `replay`: a replayed delete of a block its engine holds takes the
-    // engine's cascade instead (`kernel::apply_delete_block_op`).
-    let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, false).await?
-    else {
-        super::sql_only_fallback::record(
-            "delete_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-        return apply_delete_block_sql_only(conn, p.clone(), now).await;
-    };
-
-    // Reconciliation: if the block was projected SQL-only during
-    // a no-space window and never entered this space's engine,
-    // `apply_delete_block` would error ("block not found"). Fall back to the
-    // authoritative SQL cascade for the tombstone; the integrity check
-    // reports the block missing from the engine.
-    let engine_applied = {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        if engine.read_block(p.block_id.as_str())?.is_none() {
-            false
-        } else {
-            // The engine seed carries `deleted_at` as a String
-            // slot (bridged to i64 at the SQL boundary); stringify here.
-            engine.apply_delete_block(p.block_id.as_str(), &now.to_string())?;
-            drop(guard);
-            true
-        }
-    };
-    if !engine_applied {
-        super::sql_only_fallback::record(
-            "delete_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-        );
-        return apply_delete_block_sql_only(conn, p.clone(), now).await;
-    }
-
-    projection::project_delete_block_to_sql(conn, p.block_id.as_str(), now).await?;
+    let block = p.block_id.as_str();
+    on_engine_block(state, device_id, "delete_block", block, |engine| {
+        engine.apply_delete_block(block, &now.to_string())
+    })?;
+    crate::loro::projection::project_delete_block_to_sql(conn, block, now).await?;
     // Sweep inherited tag rows for the deleted subtree.
-    tag_inheritance::remove_subtree_inherited(&mut *conn, p.block_id.as_str()).await?;
+    tag_inheritance::remove_subtree_inherited(&mut *conn, block).await?;
     Ok(())
 }
 
@@ -1545,33 +1273,21 @@ pub type MoveEngineResult = (
 /// fallback (handled after the guard scope closes, since an `.await` cannot
 /// cross the non-`Send` `EngineGuard`).
 pub fn move_block_in_engine(
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
-    doc_key: &DocKey,
     p: &MoveBlockPayload,
 ) -> Result<Option<MoveEngineResult>, AppError> {
     let mut guard = state
         .registry
-        .for_doc_recording(doc_key, device_id, &state.revert)?;
+        .for_doc_recording(&DocKey::vault(), device_id, &state.revert)?;
     let engine = guard.engine_mut();
     let new_parent = p
         .new_parent_id
         .as_ref()
         .map(agaric_core::ulid::BlockId::as_str);
-    // Reconciliation: this per-space engine can only apply
-    // the move when BOTH the block and — for a reparent — its target
-    // parent live in THIS space's tree. It cannot when (a) the block was
-    // projected SQL-only during a no-space window (never entered any
-    // engine) or (b) the move is cross-space (the target parent lives in
-    // another space's tree). A single-engine `apply_move_block*` in either
-    // case corrupts parent linkage (it drops the block to the root), so we
-    // fall back to the authoritative SQL projection below; the engines keep
-    // the old placement, which the integrity check reports.
-    let block_in_engine = engine.read_block(p.block_id.as_str())?.is_some();
-    let parent_in_engine = match new_parent {
-        Some(pid) => engine.read_block(pid)?.is_some(),
-        None => true,
-    };
+    // A block moved under a parent the engine lacks would land at the root.
+    let block_in_engine = engine.contains_block(p.block_id.as_str());
+    let parent_in_engine = new_parent.is_none_or(|pid| engine.contains_block(pid));
     if !block_in_engine || !parent_in_engine {
         return Ok(None);
     }
@@ -1607,284 +1323,118 @@ pub fn move_block_in_engine(
     Ok(Some((snap, old_parent, old_siblings, new_siblings)))
 }
 
-/// [`apply_move_block_via_loro`]'s tombstoned-ancestor arm: mirror the swept
-/// cohort's tombstone onto the per-space engine INLINE rather than through
-/// `ApplyEffects` + the `dispatch_delete_descendants` fan-out. The
-/// op arm has no `DeleteBlock` record to hang a cohort off, and inline keeps
-/// the engine mutation inside the caller's `for_doc_recording` checkpoint
-/// window, so a tx rollback rewinds it with everything else this op did.
-/// Without it the engine keeps the subtree ALIVE while SQL says deleted, and
-/// the next `reproject_block_deleted_at_from_engine` would resurrect the rows
-/// — a self-perpetuating divergence.
+/// [`apply_move_block_via_loro`]'s tombstoned-ancestor arm: mark the swept
+/// cohort in the engine in this op's own revert scope. Left out, the engine
+/// would keep the subtree alive while SQL says deleted, and the next import
+/// would bring the rows back.
 fn mirror_swept_cohort_into_engine(
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
-    doc_key: &DocKey,
     cohort_ts: i64,
     cohort: &[String],
 ) -> Result<(), AppError> {
     let mut guard = state
         .registry
-        .for_doc_recording(doc_key, device_id, &state.revert)?;
+        .for_doc_recording(&DocKey::vault(), device_id, &state.revert)?;
     let engine = guard.engine_mut();
-    // The engine seed carries `deleted_at` as a String
-    // slot; stringify the cohort timestamp exactly as
-    // `apply_delete_block_via_loro` does.
     let marker = cohort_ts.to_string();
-    for cohort_id in cohort {
-        // A block projected SQL-only during a no-space window never
-        // entered this engine; skip it rather than erroring (the same
-        // `read_block` probe the delete arm uses).
-        if engine.read_block(cohort_id.as_str())?.is_some() {
-            engine.apply_delete_block(cohort_id.as_str(), &marker)?;
+    for id in cohort {
+        if engine.contains_block(id) {
+            engine.apply_delete_block(id, &marker)?;
         }
     }
-    drop(guard);
     Ok(())
 }
 
-/// Apply MoveBlock through the engine then project to SQL.
+/// Apply MoveBlock through the engine then project to SQL, and re-rank the
+/// sibling groups it changed.
 ///
-/// Engine `apply_move_block` writes parent_id + position via per-key
-/// LWW; we read back the engine's post-apply snapshot and project
-/// both fields into SQL. No sibling-shift on either side (see
-/// projection helper's docstring for the rationale).
+/// A live block moved under a tombstoned one joins that one's cohort
+/// (`super::sql_only::sweep_move_under_tombstoned_ancestor`), and one that was
+/// in the Trash only because its old parent was comes back
+/// (`super::sql_only::unsweep_inherited_cohort_after_move`, #4204). Neither
+/// runs on boot replay: SQL already holds the ops after this one, so the
+/// tombstone may be a later op's.
 ///
-/// Off boot replay (see the tail's replay note), the tail runs
-/// `super::sql_only::sweep_move_under_tombstoned_ancestor` before the tag
-/// maintenance: a replayed move can land a LIVE block under a
-/// TOMBSTONED ancestor (concurrent delete-on-A / move-on-B), which is the one
-/// shape the local command path's `deleted_at IS NULL` probes make unreachable
-/// locally. See that helper for why the answer is a sweep into the ancestor's
-/// cohort rather than the local path's rejection — refusing a peer's op is the
-/// divergence, not the cure.
-///
-/// The tail's OTHER half, the un-sweep
-/// (`super::sql_only::unsweep_inherited_cohort_after_move`), is deliberately
-/// NOT called here, and that is a statement about this function rather than a
-/// gap. The un-sweep only ever fires on a subject whose own row is TOMBSTONED
-/// (its tombstone was inherited from a concurrent cascade on its old parent).
-/// The first statement of this function resolves the space with
-/// `resolve_op_space`, which off boot replay is
-/// [`agaric_store::space::resolve_block_space`] and filters
-/// `deleted_at IS NULL` (AGENTS.md invariant #9), so off boot replay a
-/// tombstoned subject never reaches this arm — it is routed to
-/// [`super::sql_only::apply_move_block_sql_only`], where the un-sweep lives.
-/// Calling it here too would be unreachable code, and the fallback-count
-/// assertions in `move_convergence_tests` pin that routing. On boot replay a
-/// subject SQL already shows tombstoned does reach this arm
-/// (`resolve_op_space`) and needs no un-sweep: a local move needs a live
-/// subject, so that tombstone is end state stamped by this move's own live
-/// sweep or by a later op, never one the subject inherited when it moved.
-///
-///
-/// Because the tombstoned-subject move runs on the engine-LESS arm, nothing
-/// there clears the subject's per-space engine `deleted_at` register, which
-/// the delete's `dispatch_delete_descendants` fan-out set for the whole
-/// cohort — so on its own the SQL re-derivation would not survive the next
-/// snapshot import (`reproject_block_deleted_at_from_engine` would take its
-/// `Some(ts)` branch).
-///
-/// The mirror is NOT bolted on here: this arm never sees a tombstone to
-/// un-sweep, so there is no call site here for it to live at, and a cohort
-/// fan-out belongs outside this function either way. The cleared ids are
-/// threaded out of the `sql_only` arm instead, and THIS function forwards
-/// what its two fallback arms hand back. The engine arm itself always returns an empty
-/// vec: it un-sweeps nothing, by the routing argument above. The mirror lands
-/// in `materializer::handlers::apply::dispatch_unswept_cohort`, resolving the
-/// space with [`agaric_store::space::resolve_soft_deleted_block_space`] as
-/// the purge path does.
-///
-/// That it is a CRDT-visible resurrection propagated to the DELETING peer is
-/// intended: the maintainer's ruling adopts exactly that semantics
-/// (<https://github.com/jfolcini/agaric/issues/4204#issuecomment-5420988056>).
-/// The canonical statement of the mechanism is on
-/// `super::sql_only::unsweep_inherited_cohort_after_move`.
+/// Returns the ids the un-sweep cleared, for the caller to mirror into the
+/// engine. `replay_dirty` leaves the re-rank to the end of boot replay.
 pub async fn apply_move_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &MoveBlockPayload,
-    // The op is a replayed one (`ApplyMode::replay`), so SQL already holds the
-    // ops after it.
     replay: bool,
-    // The EXPLICIT boot-replay reprojection-deferral sink. `Some` only on
-    // the boot-replay path (`ApplyMode::ReplaySuppressed`); `None` (every other
-    // caller) reprojects inline. Replaces the retired ambient boot-replay
-    // suppression global on `LoroState`.
     replay_dirty: Option<&super::ReplayDirtyParents>,
-    // Returns the ids the tail's un-sweep cleared, forwarded from the
-    // `sql_only` fallback arms (this arm itself never un-sweeps). See the
-    // un-sweep note above.
 ) -> Result<Vec<String>, AppError> {
     use crate::loro::projection;
 
-    let Some(space) = resolve_op_space(&mut *conn, &p.block_id, replay).await? else {
-        super::sql_only_fallback::record(
-            "move_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
+    let block = p.block_id.as_str();
+    let Some((snapshot, old_parent, old_siblings, new_siblings)) =
+        move_block_in_engine(state, device_id, p)?
+    else {
+        super::sql_only_fallback::record("move_block");
         return apply_move_block_sql_only(conn, p.clone()).await;
     };
 
-    let parent = p.new_parent_id.as_ref();
-    let doc_key = doc_with(&state.registry, &p.block_id, parent, doc_of(&space));
-    let engine_result: Option<MoveEngineResult> =
-        move_block_in_engine(state, device_id, &doc_key, p)?;
-    let Some((snapshot, old_parent, old_siblings, new_siblings)) = engine_result else {
-        super::sql_only_fallback::record(
-            "move_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-        );
-        return apply_move_block_sql_only(conn, p.clone()).await;
+    let inherited = if replay {
+        None
+    } else {
+        inherited_cohort_before_move(&mut *conn, block).await?
     };
-
     projection::project_move_block_to_sql(conn, &snapshot).await?;
-    // During boot replay both reprojections are suppressed and
-    // deferred to a single end-of-replay reproject per touched parent from the
-    // engine's final state. The `replay_dirty` sink is passed EXPLICITLY by the
-    // replay caller (via `ApplyMode::ReplaySuppressed`). Record the same groups
-    // the inline path would have reprojected — the source (old-parent) group
-    // always, and the target (new-parent) group only when reparenting
-    // (`!new_siblings.is_empty()`, the exact condition guarding the second
-    // inline reproject). Without a sink (`replay_dirty == None`, a retried
-    // replay op included) the reproject calls below are byte-identical to
-    // before.
+    // The source group always; the target group only when the parent changed.
     if let Some(dirty) = replay_dirty {
-        dirty.record(doc_key.clone(), old_parent.as_deref());
+        dirty.record(DocKey::vault(), old_parent.as_deref());
         if !new_siblings.is_empty() {
-            dirty.record(doc_key.clone(), snapshot.parent_id.as_deref());
+            dirty.record(DocKey::vault(), snapshot.parent_id.as_deref());
         }
     } else {
-        // Reproject the source group (it shrank, or — for a same-parent move —
-        // it is the single affected group). `new_siblings` is empty on a
-        // same-parent move.
         projection::reproject_dense_positions(conn, &old_siblings).await?;
         if !new_siblings.is_empty() {
             projection::reproject_dense_positions(conn, &new_siblings).await?;
         }
     }
-    // A remote move can land a LIVE block under a TOMBSTONED ancestor —
-    // the concurrent delete-on-A / move-on-B merge. Sweep it into that
-    // ancestor's trash cohort (the SAME rule the snapshot-import path
-    // applies); see `sweep_move_under_tombstoned_ancestor` for why a sweep
-    // rather than the local path's rejection is the convergent answer. The
-    // `sql_only` arm runs the byte-identical tail, so the two arms cannot
-    // drift — except on boot replay, where this arm does not sweep. SQL
-    // already holds the ops after this move, so a tombstone above it may be a
-    // later delete's, and sweeping would stamp the subject with state it never
-    // had here; that delete's own replay stamps it if it is still under it.
+    let unswept = match inherited {
+        Some(at) => unsweep_inherited_cohort_after_move(&mut *conn, block, at).await?,
+        None => Vec::new(),
+    };
     let swept = if replay {
         None
     } else {
-        sweep_move_under_tombstoned_ancestor(&mut *conn, p.block_id.as_str()).await?
+        sweep_move_under_tombstoned_ancestor(&mut *conn, block).await?
     };
     match swept {
-        None => {
-            tag_inheritance::recompute_subtree_inheritance(&mut *conn, p.block_id.as_str()).await?;
-        }
+        None => tag_inheritance::recompute_subtree_inheritance(&mut *conn, block).await?,
         Some((cohort_ts, cohort)) => {
-            mirror_swept_cohort_into_engine(state, device_id, &doc_key, cohort_ts, &cohort)?;
+            mirror_swept_cohort_into_engine(state, device_id, cohort_ts, &cohort)?;
         }
     }
-    // The engine arm un-sweeps nothing (see this function's un-sweep
-    // note), so there is never anything for the cohort mirror to do on
-    // this path.
-    Ok(Vec::new())
+    agaric_store::cache::insert_missing_pages_cache_rows(&mut *conn, &unswept).await?;
+    Ok(unswept)
 }
 
 /// Apply RestoreBlock through the engine then project to SQL.
 ///
-/// Engine apply for the SEED only + SQL projection that walks the
-/// cohort via the descendants CTE. The per-descendant engine fan-out
-/// lives in the helper `dispatch_restored`, which the kernel
-/// runs next (the engine apply is idempotent, so re-running it is safe).
-///
-/// **Why the engine sees only the seed.** The engine's
-/// `apply_restore_block` is per-block-id; walking descendants would
-/// duplicate work that `dispatch_restored` already does
-/// post-commit. The split keeps the engine API simple (1 block in, 1
-/// mutation out) and keeps cohort semantics on the SQL side. If a
-/// crash drops the fanout before a snapshot pass persists it, boot replay
-/// re-applies the restore and reads its cohort back from the engine.
-///
-/// **Space resolution on a soft-deleted block.** `resolve_block_space`
-/// filters `deleted_at IS NULL` (AGENTS.md invariant #9 — tombstones
-/// must not participate in space resolution). But a `RestoreBlock` op
-/// TARGETS a tombstoned block by definition, so the canonical resolver
-/// returns `None`. We work around this by reading `parent_id` directly
-/// from `blocks` (no `deleted_at` filter) and resolving the parent's
-/// space — correct because the parent is in the same space as the
-/// soft-deleted child by the per-space-tree invariant. When the block
-/// has no parent (orphan / page-level restore), the path falls back to
-/// the SQL-only restore.
-///
-/// Returns the restored ANCESTOR chain (the contiguous soft-deleted
-/// ancestors above the block that the projection un-deleted in SQL). The caller
-/// (`apply_op_tx`) surfaces it in `ApplyEffects::restored_ancestors` and fans it
-/// out to the engine (`dispatch_restored`), mirroring the
-/// descendant cohort fan-out. Without this the SQL un-deletes the ancestors but
-/// the engine never hears, so the next reproject re-deletes them in SQL.
+/// The engine restores the seed here; the kernel's `dispatch_restored` restores
+/// the rest of the cohort next. Returns the contiguous tombstoned ancestors
+/// above the block that the projection brought back too, for the same fan-out.
 pub async fn apply_restore_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &RestoreBlockPayload,
 ) -> Result<Vec<String>, AppError> {
-    use crate::loro::projection;
-    use agaric_core::ulid::BlockId;
-
-    // Read parent_id directly (the canonical resolver filters out
-    // soft-deleted rows, which would always be the case here).
-    let block_id_str = p.block_id.as_str();
-    let parent_row = sqlx::query!("SELECT parent_id FROM blocks WHERE id = ?", block_id_str)
-        .fetch_optional(&mut *conn)
-        .await?;
-    let resolution_anchor: BlockId = match parent_row.and_then(|r| r.parent_id) {
-        Some(parent) => BlockId::from_trusted(&parent),
-        None => p.block_id.clone(),
-    };
-    // Not `replay`: a restore may target a block under a parent that was
-    // already tombstoned when it first ran (the restore takes that parent too), so a
-    // tombstone on the anchor does not mean a later op stamped it.
-    let Some(doc_key) =
-        resolve_doc_space(&mut *conn, &state.registry, &resolution_anchor, false).await?
-    else {
-        super::sql_only_fallback::record(
-            "restore_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-        return apply_restore_block_sql_only(conn, p.clone()).await;
-    };
-    let doc_key = doc_with(&state.registry, &p.block_id, None, doc_key);
-
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        engine.apply_restore_block(p.block_id.as_str())?;
-        drop(guard);
-    }
-
+    let block = p.block_id.as_str();
+    on_engine_block(state, device_id, "restore_block", block, |engine| {
+        engine.apply_restore_block(block)
+    })?;
     let restored_ancestors =
-        projection::project_restore_block_to_sql(conn, p.block_id.as_str(), p.deleted_at_ref)
+        crate::loro::projection::project_restore_block_to_sql(conn, block, p.deleted_at_ref)
             .await?;
-
-    // `project_restore_block_to_sql` also restores the contiguous
-    // soft-deleted ANCESTOR chain above the block (closing the live-orphan
-    // gap). Recompute tag inheritance from the TOPMOST now-live ancestor so
-    // the whole reconnected subtree — not just the block's own subtree — is
-    // refreshed, matching the command path (`restore_block_inner`). The walk
-    // climbs `parent_id` from the block to the highest live ancestor; with no
-    // restored ancestors it resolves to the block itself (unchanged
-    // behaviour).
-    let inheritance_root = topmost_live_ancestor(&mut *conn, p.block_id.as_str()).await?;
+    // From the topmost now-live ancestor, so the whole reconnected subtree is
+    // refreshed.
+    let inheritance_root = topmost_live_ancestor(&mut *conn, block).await?;
     tag_inheritance::recompute_subtree_inheritance(&mut *conn, &inheritance_root).await?;
-
-    // Surface the restored ancestor chain so `apply_op_tx` can fan it
-    // out to the per-space engine. The engine apply above targeted
-    // only the SEED; the ancestors were un-deleted in SQL only.
     Ok(restored_ancestors)
 }
 
@@ -1937,25 +1487,14 @@ pub async fn topmost_live_ancestor(
 /// The SQL-only fallback arm is taken only when no engine holds the block.
 pub async fn apply_purge_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &PurgeBlockPayload,
 ) -> Result<Vec<String>, AppError> {
-    // Not the block's own space: a purge targets a block in the Trash, and on
-    // boot replay its row may be gone.
-    let docs = state.registry.docs_containing(p.block_id.as_str());
-    if docs.is_empty() {
-        super::sql_only_fallback::record(
-            "purge_block",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-    }
-    for doc_key in &docs {
-        let mut guard = state
-            .registry
-            .for_doc_recording(doc_key, device_id, &state.revert)?;
-        guard.engine_mut().apply_purge_block(p.block_id.as_str())?;
-    }
+    let block = p.block_id.as_str();
+    on_engine_block(state, device_id, "purge_block", block, |engine| {
+        engine.apply_purge_block(block)
+    })?;
     purge_block_sql_cascade(conn, p).await
 }
 
@@ -2242,321 +1781,143 @@ pub async fn purge_block_sql_cascade(
 }
 
 /// Apply AddTag through the engine then project to SQL.
-///
-/// Engine apply pushes the tag id onto the block's `block_tags` list
-/// (idempotent — engine de-dupes). SQL projection writes the
-/// `block_tags` row via `INSERT OR IGNORE`. Tag inheritance fanout
-/// runs AFTER the projection. An unresolvable space falls back to the
-/// SQL-only path.
 pub async fn apply_add_tag_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &AddTagPayload,
-    replay: bool,
 ) -> Result<(), AppError> {
-    use crate::loro::projection;
-
-    let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
-    else {
-        super::sql_only_fallback::record(
-            "add_tag",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-        return apply_add_tag_sql_only(conn, p.clone()).await;
-    };
-
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        engine.apply_add_tag(p.block_id.as_str(), p.tag_id.as_str())?;
-        drop(guard);
-    }
-
-    projection::project_add_tag_to_sql(conn, p.block_id.as_str(), p.tag_id.as_str()).await?;
-    tag_inheritance::propagate_tag_to_descendants(
-        &mut *conn,
-        p.block_id.as_str(),
-        p.tag_id.as_str(),
-    )
-    .await?;
+    let (block, tag) = (p.block_id.as_str(), p.tag_id.as_str());
+    on_engine_block(state, device_id, "add_tag", block, |engine| {
+        engine.apply_add_tag(block, tag)
+    })?;
+    crate::loro::projection::project_add_tag_to_sql(conn, block, tag).await?;
+    tag_inheritance::propagate_tag_to_descendants(&mut *conn, block, tag).await?;
     Ok(())
 }
 
 /// Apply RemoveTag through the engine then project to SQL.
-///
-/// Engine apply removes the tag id from the block's `block_tags` list
-/// (idempotent — engine no-ops on missing tag). SQL projection
-/// deletes the `block_tags` row. Tag inheritance cleanup runs AFTER
-/// the projection. An unresolvable space falls back to the SQL-only
-/// path.
 pub async fn apply_remove_tag_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &RemoveTagPayload,
-    replay: bool,
 ) -> Result<(), AppError> {
-    use crate::loro::projection;
-
-    let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
-    else {
-        super::sql_only_fallback::record(
-            "remove_tag",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-        return apply_remove_tag_sql_only(conn, p.clone()).await;
-    };
-
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        engine.apply_remove_tag(p.block_id.as_str(), p.tag_id.as_str())?;
-        drop(guard);
-    }
-
-    projection::project_remove_tag_to_sql(conn, p.block_id.as_str(), p.tag_id.as_str()).await?;
-    tag_inheritance::remove_inherited_tag(&mut *conn, p.block_id.as_str(), p.tag_id.as_str())
-        .await?;
+    let (block, tag) = (p.block_id.as_str(), p.tag_id.as_str());
+    on_engine_block(state, device_id, "remove_tag", block, |engine| {
+        engine.apply_remove_tag(block, tag)
+    })?;
+    crate::loro::projection::project_remove_tag_to_sql(conn, block, tag).await?;
+    tag_inheritance::remove_inherited_tag(&mut *conn, block, tag).await?;
     Ok(())
 }
 
-/// Apply AddPageAlias through the page's engine, then project it to SQL.
-/// A page whose space does not resolve is projected without the
-/// engine, as the other ops' SQL-only fallback is.
+/// Apply AddPageAlias through the engine, then project it to SQL.
 pub async fn apply_add_page_alias_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &AddPageAliasPayload,
-    replay: bool,
 ) -> Result<(), AppError> {
-    let page_id = p.page_id.as_str();
-    if let Some(doc_key) =
-        resolve_doc_space(&mut *conn, &state.registry, &p.page_id, replay).await?
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        guard.engine_mut().apply_add_page_alias(page_id, &p.alias)?;
-    } else {
-        super::sql_only_fallback::record(
-            "add_page_alias",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-    }
-    crate::loro::projection::project_add_page_alias_to_sql(conn, page_id, &p.alias).await
+    let page = p.page_id.as_str();
+    on_engine_block(state, device_id, "add_page_alias", page, |engine| {
+        engine.apply_add_page_alias(page, &p.alias)
+    })?;
+    crate::loro::projection::project_add_page_alias_to_sql(conn, page, &p.alias).await
 }
 
-/// Apply RemovePageAlias through the page's engine, then project it to SQL.
-/// Same fallback as [`apply_add_page_alias_via_loro`].
+/// Apply RemovePageAlias through the engine, then project it to SQL.
 pub async fn apply_remove_page_alias_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &RemovePageAliasPayload,
-    replay: bool,
 ) -> Result<(), AppError> {
-    let page_id = p.page_id.as_str();
-    if let Some(doc_key) =
-        resolve_doc_space(&mut *conn, &state.registry, &p.page_id, replay).await?
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        guard
-            .engine_mut()
-            .apply_remove_page_alias(page_id, &p.alias)?;
-    } else {
-        super::sql_only_fallback::record(
-            "remove_page_alias",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-    }
-    crate::loro::projection::project_remove_page_alias_to_sql(conn, page_id, &p.alias).await
+    let page = p.page_id.as_str();
+    on_engine_block(state, device_id, "remove_page_alias", page, |engine| {
+        engine.apply_remove_page_alias(page, &p.alias)
+    })?;
+    crate::loro::projection::project_remove_page_alias_to_sql(conn, page, &p.alias).await
 }
 
-/// Apply AddAttachment through the block's engine, then project it to SQL.
-/// A block whose space does not resolve is projected without the
-/// engine, as the other ops' SQL-only fallback is.
+/// Apply AddAttachment through the engine, then project it to SQL.
 pub async fn apply_add_attachment_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &AddAttachmentPayload,
     created_at: i64,
 ) -> Result<(), AppError> {
-    // The undo of a removal puts the file back on a block in the Trash too.
-    if let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, true).await?
-    {
+    let block = p.block_id.as_str();
+    on_engine_block(state, device_id, "add_attachment", block, |engine| {
         let fields = crate::loro::engine::AttachmentFields::from_payload(p, created_at);
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        guard.engine_mut().apply_add_attachment(
-            p.block_id.as_str(),
-            p.attachment_id.as_str(),
-            &fields,
-        )?;
-    } else {
-        super::sql_only_fallback::record(
-            "add_attachment",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-    }
+        engine.apply_add_attachment(block, p.attachment_id.as_str(), &fields)
+    })?;
     apply_add_attachment_tx(conn, p.clone(), created_at).await
 }
 
-/// Apply DeleteAttachment through the engine holding the attachment, then
-/// project it to SQL. The engine entry becomes a tombstone stamped
-/// `deleted_at`.
+/// Apply DeleteAttachment through the engine, then project it to SQL. The
+/// engine entry becomes a tombstone stamped `deleted_at`.
 pub async fn apply_delete_attachment_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &DeleteAttachmentPayload,
     deleted_at: i64,
-    replay: bool,
 ) -> Result<(), AppError> {
-    let attachment_id = p.attachment_id.as_str();
-    if let Some((doc_key, block_id)) =
-        resolve_attachment_doc(conn, state, attachment_id, replay).await?
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        guard
-            .engine_mut()
-            .apply_delete_attachment(&block_id, attachment_id, deleted_at)?;
-    } else {
-        super::sql_only_fallback::record(
-            "delete_attachment",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-    }
+    let attachment = p.attachment_id.as_str();
+    let block = attachment_block(conn, state, attachment).await?;
+    on_engine_block(state, device_id, "delete_attachment", &block, |engine| {
+        engine.apply_delete_attachment(&block, attachment, deleted_at)
+    })?;
     apply_delete_attachment_tx(conn, p.clone()).await
 }
 
-/// Apply RenameAttachment through the engine holding the attachment, then
-/// project it to SQL.
+/// Apply RenameAttachment through the engine, then project it to SQL.
 pub async fn apply_rename_attachment_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &RenameAttachmentPayload,
-    replay: bool,
 ) -> Result<(), AppError> {
-    let attachment_id = p.attachment_id.as_str();
-    if let Some((doc_key, block_id)) =
-        resolve_attachment_doc(conn, state, attachment_id, replay).await?
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        guard
-            .engine_mut()
-            .apply_rename_attachment(&block_id, attachment_id, &p.new_filename)?;
-    } else {
-        super::sql_only_fallback::record(
-            "rename_attachment",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-    }
+    let attachment = p.attachment_id.as_str();
+    let block = attachment_block(conn, state, attachment).await?;
+    on_engine_block(state, device_id, "rename_attachment", &block, |engine| {
+        engine.apply_rename_attachment(&block, attachment, &p.new_filename)
+    })?;
     apply_rename_attachment_tx(conn, p.clone()).await
 }
 
-/// The doc and block a delete or rename of `attachment_id` routes to; neither
-/// payload names its block. The `attachments` row names it on every live
-/// path. On boot replay a later op in the tail may have deleted the row
-/// already, and a tombstoned block resolves to no space off replay; the
-/// engine that holds the entry answers then.
-async fn resolve_attachment_doc(
+/// The block of `attachment_id`, which neither a delete nor a rename names. On
+/// boot replay a later op may have deleted the row already; the engine's entry
+/// answers then. Empty when neither holds it.
+async fn attachment_block(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     attachment_id: &str,
-    replay: bool,
-) -> Result<Option<(DocKey, String)>, AppError> {
+) -> Result<String, AppError> {
     let block_id = sqlx::query_scalar!(
         r#"SELECT block_id AS "block_id!: String" FROM attachments WHERE id = ?"#,
         attachment_id
     )
     .fetch_optional(&mut *conn)
     .await?;
-    if let Some(block_id) = block_id {
-        let block = agaric_core::ulid::BlockId::from_trusted(&block_id);
-        if let Some(doc_key) =
-            resolve_doc_space(&mut *conn, &state.registry, &block, replay).await?
-        {
-            return Ok(Some((doc_key, block_id)));
-        }
-    }
-    Ok(state.registry.find_attachment_block(attachment_id))
+    let in_engine = || state.registry.find_attachment_block(attachment_id);
+    Ok(block_id
+        .or_else(|| in_engine().map(|(_, block)| block))
+        .unwrap_or_default())
 }
 
 /// Apply DeleteProperty through the engine then project to SQL.
-///
-/// Engine apply removes the key from the block's properties map
-/// (idempotent — engine no-ops on missing key). SQL projection runs
-/// the per-key match (reserved key → UPDATE column to NULL;
-/// non-reserved key → DELETE block_properties row). No
-/// tag-inheritance fanout — properties don't propagate. An
-/// unresolvable space falls back to the SQL-only path.
 pub async fn apply_delete_property_via_loro(
     conn: &mut sqlx::SqliteConnection,
-    state: &crate::loro::shared::LoroState,
+    state: &LoroState,
     device_id: &str,
     p: &DeletePropertyPayload,
-    replay: bool,
 ) -> Result<(), AppError> {
-    use crate::loro::projection;
-
-    let Some(doc_key) = resolve_doc_space(&mut *conn, &state.registry, &p.block_id, replay).await?
-    else {
-        super::sql_only_fallback::record(
-            "delete_property",
-            super::sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-        );
-        return apply_delete_property_sql_only(conn, p.clone()).await;
-    };
-
-    {
-        let mut guard = state
-            .registry
-            .for_doc_recording(&doc_key, device_id, &state.revert)?;
-        let engine = guard.engine_mut();
-        engine.apply_delete_property(p.block_id.as_str(), &p.key)?;
-        drop(guard);
-    }
-
-    projection::project_delete_property_to_sql(conn, p.block_id.as_str(), &p.key).await?;
-    Ok(())
+    let block = p.block_id.as_str();
+    on_engine_block(state, device_id, "delete_property", block, |engine| {
+        engine.apply_delete_property(block, &p.key)
+    })?;
+    crate::loro::projection::project_delete_property_to_sql(conn, block, &p.key).await
 }
-
-// ---------------------------------------------------------------------------
-// SQL-only fallback helpers.
-//
-// Used by the `apply_*_via_loro` helpers when:
-//
-// - Space resolution fails (orphan block, no `space` ancestor,
-//   pre-spaces row, fresh page-create with no `SetProperty(space)`
-//   yet). These rows write SQL but skip the engine apply; a page's
-//   subtree enters the engine when the page gets its space
-//   (`hydrate_page_subtree_into_engine`).
-// - The resolved space's engine tree is missing the block (or a
-//   `MoveBlock`'s target parent).
-//
-// There is no "engine uninitialised" arm: `state: &LoroState` is a
-// required parameter, constructed once in production at the
-// top of `crate::run` and threaded down explicitly — not a
-// process-global `OnceLock` that test scaffolding could forget to
-// install.
-//
-// In production both arms are unreachable. The fallback exists so
-// that ~55 materializer / recovery / sync_daemon tests can thread
-// synthetic ops through `apply_op` against bare-block fixtures with
-// no space chain.
-// ---------------------------------------------------------------------------

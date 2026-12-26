@@ -2,8 +2,11 @@
 
 - The vault is one Loro document. `DocKey` has one value, and a sync sends one update that is imported in one transaction: a sync cut off half way leaves nothing half done.
 - A page moved to another space keeps its node. The move writes the space on it with its time, and the latest wins, so nothing a second device wrote on the page has to be carried over. `carry_writes.rs`, `deferred_keep.rs` and the sweep at the end of a sync are gone.
+- A new page, tag or space is one op, `create_block` with the space in it, where it was two; History shows one entry. No op looks a space up any more to find its document, so the fallbacks for "the space is unknown" are gone.
+- A sync sends at most one `LoroSync`, and so does the snapshot catch-up. The warning that changes are held back speaks of the device, no longer of a space.
 - Property definitions stay apart per space, under `<space>/<key>` in one root. A value the new space does not define now stays on the block.
 - A purge puts the block under a throwaway node and deletes that one. Loro cannot move a node that was deleted itself, and the first version of this step made a new node for a block two devices both kept, which lost what one of them typed.
+- Random histories with three devices found a fault of this step: when two devices each kept what they had written under one page a third deleted for good, one put the other's block back in the grave. Each now leaves alone what any device wrote unseen by the purge.
 - `position` ranks every top-level block of the vault, not those of one space: the order of a space's pages does not change, their numbers do. The mock and the conformance fixtures follow.
 - Deleting a space for good takes its block and its property definitions out of the document, so the other devices lose them too. Before, only this device dropped the space's own document.
 - Three upgrade tests stay red here, `head_boots_the_vault_the_last_release_wrote_6567`, `two_upgraded_devices_keep_the_work_the_last_release_had_not_saved` and `head_upgrades_every_schema_a_release_left_or_refuses_it`: this step starts from an empty vault, and the conversion is its own branch.

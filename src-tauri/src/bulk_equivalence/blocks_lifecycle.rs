@@ -92,8 +92,8 @@ pub(super) async fn seed_space_row(pool: &SqlitePool) {
 ///
 /// Seeding the engine is load-bearing, not decoration: `apply_delete_block`
 /// and `apply_restore_block` route through the engine only when the target
-/// block EXISTS in the resolved space's tree. A SQL-only fixture would make
-/// every op record an `EngineMissingTarget` fallback, and the harness's
+/// block EXISTS in its tree. A SQL-only fixture would make
+/// every op record a fallback, and the harness's
 /// zero-fallback guard would (correctly) fail the scenario as false-green.
 pub(super) async fn seed_block(
     pool: &SqlitePool,

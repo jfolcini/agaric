@@ -14,7 +14,6 @@ use agaric_engine::loro::shared::LoroState;
 
 const DEV_A: &str = "DEV6524A";
 const DEV_B: &str = "DEV6524B";
-const SPACE: &str = "01HZ6524SPACEXXXXXXXXXXXXX";
 /// On A before the copy is taken.
 const BEFORE_COPY: &str = "01HZ6524BEFREXXXXXXXXXXXXX";
 /// On B, synced to A before the copy is taken.
@@ -37,18 +36,7 @@ impl Device {
     }
 
     async fn edit_with(&self, block_id: &str, content: &str, ts: i64) {
-        let space = DocKey::from_stored(SPACE);
-        make_local_edit_602(
-            &self.pool,
-            &self.mat,
-            &self.state,
-            self.id,
-            &space,
-            block_id,
-            content,
-            ts,
-        )
-        .await;
+        make_local_edit_602(&self.pool, &self.mat, self.id, block_id, content, ts).await;
     }
 
     async fn content(&self, block_id: &str) -> Option<String> {
@@ -60,13 +48,13 @@ impl Device {
     }
 
     fn engine_content(&self, block_id: &str) -> Option<String> {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = self.state.registry.for_doc(&space, self.id).unwrap();
         guard.engine_mut().read_block_content(block_id).unwrap()
     }
 
     fn engine_snapshot(&self) -> Vec<u8> {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = self.state.registry.for_doc(&space, self.id).unwrap();
         guard.engine_mut().export_snapshot().unwrap()
     }
@@ -85,7 +73,7 @@ impl Device {
     }
 
     fn version_vector(&self) -> loro::VersionVector {
-        let space = DocKey::from_stored(SPACE);
+        let space = DocKey::vault();
         let mut guard = self.state.registry.for_doc(&space, self.id).unwrap();
         loro::VersionVector::decode(&guard.engine_mut().version_vector()).unwrap()
     }
@@ -260,7 +248,7 @@ async fn a_restore_under_a_fresh_epoch_converges_and_recovers_the_lost_edit_6744
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_device_that_wrote_after_a_rewind_heals_from_its_peer_6524() {
     const LONG: &str = "an edit long enough that B holds more of A's counters than A";
-    let space = DocKey::from_stored(SPACE);
+    let space = DocKey::vault();
     let copies = TempDir::new().unwrap();
     let copy = copies.path().join("notes.db.daily-copy");
     let (a, b, _dir_a, _dir_b) = diverge_after_copy(&copy, LONG).await;
@@ -323,7 +311,6 @@ async fn a_device_that_wrote_after_a_rewind_heals_from_its_peer_6524() {
             &format!("{DEV_A}/{seq}"),
             &op,
             DEV_A,
-            &space,
             &created_at.to_string(),
             &rewound.state,
         );

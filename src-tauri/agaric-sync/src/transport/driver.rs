@@ -341,7 +341,7 @@ async fn drive_to_terminal(
             // unable to reach `handle_message` at all — see [`Role`].
             //
             // It rides the same dispatch budget as every later frame, and it is the
-            // heaviest dispatch of the session: per-space Loro exports, a vault-wide
+            // heaviest dispatch of the session: the Loro export, a vault-wide
             // soft-deleted read and VV decodes, all while holding a responder permit
             // and the per-peer lock.
             let reply = dispatch_within(limits.dispatch, orch.handle_message(opening)).await?;
@@ -827,7 +827,7 @@ mod tests {
     /// side — it must actually *receive* that frame.
     #[tokio::test(flavor = "multi_thread")]
     async fn the_terminal_sender_waits_even_when_it_is_the_initiator() {
-        use agaric_store::test_support::{TEST_SPACE_ID, ensure_test_space};
+        use agaric_store::test_support::ensure_test_space;
 
         use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 
@@ -868,7 +868,7 @@ mod tests {
                 let bytes = doc
                     .export(loro::ExportMode::Snapshot)
                     .expect("an empty Loro doc exports a snapshot");
-                let space_id = agaric_engine::loro::doc_key::DocKey::from_stored(TEST_SPACE_ID);
+                let space_id = agaric_engine::loro::doc_key::DocKey::vault();
                 send_sync_message(
                     &mut send,
                     &SyncMessage::LoroSync {

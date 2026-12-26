@@ -1118,6 +1118,7 @@ pub(super) async fn create_parsed_blocks(
                 parent,
                 slot,
                 None,
+                None,
             )
             .await?;
         tx.enqueue_background(op);

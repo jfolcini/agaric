@@ -74,8 +74,7 @@ async fn create_page_block_returns_correct_fields() {
 
     assert_eq!(resp.block_type, "page", "block_type must be page");
     assert_eq!(resp.content, Some("My Page".into()), "content must match");
-    // Index is a 0-based slot; provisional dense rank = index + 1.
-    assert_eq!(resp.position, Some(11), "index 10 ⇒ provisional rank 11");
+    assert_eq!(resp.position, Some(1), "an index past the end is the end");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -117,10 +116,7 @@ async fn create_block_with_parent_sets_parent_id() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn create_block_with_index_maps_to_dense_rank() {
-    // The create arg is a 0-based sibling slot (`index`), not a 1-based
-    // sparse position. The optimistic SQL write + response carry the
-    // provisional dense 1-based rank = index + 1.
+async fn create_block_past_the_end_lands_at_the_end() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
@@ -136,18 +132,14 @@ async fn create_block_with_index_maps_to_dense_rank() {
     .await
     .unwrap();
 
-    assert_eq!(
-        resp.position,
-        Some(43),
-        "index 42 ⇒ provisional dense rank 43"
-    );
+    assert_eq!(resp.position, Some(1), "the first block");
 
     // Verify in DB
     let row = get_block_inner(&pool, resp.id).await.unwrap();
     assert_eq!(
         row.position,
-        Some(43),
-        "provisional rank must be persisted in DB"
+        Some(1),
+        "the row has the rank the command answered"
     );
 }
 

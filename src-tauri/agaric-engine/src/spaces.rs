@@ -110,6 +110,7 @@ pub async fn ensure_space_block(
         position: Some(1),
         index: None,
         content: name.into(),
+        space_id: None,
     });
     let record = op_log::append_local_op_in_tx(tx, device_id, payload, now_ms()).await?;
     records.push(record);

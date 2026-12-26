@@ -1035,10 +1035,10 @@ mod tests {
 
     // -- Loro bytes raw after a header --------------------------------
 
-    const LORO_SPACE: &str = "01HZ5761SPACEXXXXXXXXXXXXX";
+    const LORO_SPACE: &str = "VAULT";
 
     fn loro_sync(snapshot: bool, bytes: Vec<u8>) -> SyncMessage {
-        let space_id = DocKey::from_stored(LORO_SPACE);
+        let space_id = DocKey::vault();
         let protocol_version = LORO_SYNC_PROTOCOL_VERSION;
         let msg = if snapshot {
             LoroSyncMessage::Snapshot {
@@ -1181,7 +1181,7 @@ mod tests {
         let mut pair = quic_pair().await;
         let header = LoroSyncChunkedHeader::Snapshot {
             protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: DocKey::from_stored(LORO_SPACE),
+            space_id: DocKey::vault(),
             size_bytes: 64,
         };
         let is_last = true;

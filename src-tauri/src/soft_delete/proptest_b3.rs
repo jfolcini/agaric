@@ -34,11 +34,8 @@
 //! longer this file's production-fidelity guard.
 //!
 //! **Engine-arm caveat — what "production path" does and does not mean
-//! here.** `seed_tree` INSERTs rows carrying no `space_id` and registers no
-//! `spaces` row, so `resolve_block_space` returns `None` and
-//! `delete_block_inner`'s in-tx engine apply takes the
-//! `SqlOnlyFallbackReason::SpaceUnresolved` branch into
-//! `apply_delete_block_sql_only`. That fallback runs the IDENTICAL
+//! here.** `seed_tree` INSERTs rows into SQL alone, so the engine holds none of them
+//! and `delete_block_inner` records a fallback. It still runs the IDENTICAL
 //! `project_delete_block_to_sql` cascade, so every `blocks.deleted_at`
 //! assertion below IS made against the production SQL projection — but the
 //! per-space Loro `apply_delete_block` engine arm is NOT exercised. These

@@ -13,7 +13,7 @@
 
 #[cfg(test)]
 mod engine_apply_unit_tests {
-    use crate::loro::doc_key::doc_of;
+    use crate::loro::doc_key::DocKey;
     use crate::loro::shared::LoroState;
     use crate::merge::engine_apply;
     use agaric_core::ulid::BlockId;
@@ -22,10 +22,8 @@ mod engine_apply_unit_tests {
         EditBlockPayload, OpPayload, PurgeBlockPayload, RemoveTagPayload, RestoreBlockPayload,
         SetPropertyPayload,
     };
-    use agaric_store::space::SpaceId;
 
     /// Valid ULIDs reused across these tests.
-    const SPACE_A: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     const BLOCK_1: &str = "01HZ00000000000000000000AB";
     const DEVICE_ID: &str = "device-engine-apply-test";
 
@@ -44,6 +42,7 @@ mod engine_apply_unit_tests {
             position: Some(0),
             index: None,
             content: content.into(),
+            space_id: None,
         })
     }
 
@@ -81,19 +80,11 @@ mod engine_apply_unit_tests {
     #[test]
     fn dispatch_create_block_populates_engine() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
         let op = create_op(BLOCK_1, "hello");
 
-        engine_apply(
-            "DEV/1",
-            &op,
-            DEVICE_ID,
-            &doc_of(&space),
-            "2025-01-15T12:00:00Z",
-            &state,
-        );
+        engine_apply("DEV/1", &op, DEVICE_ID, "2025-01-15T12:00:00Z", &state);
 
-        // The engine for SPACE_A must hold BLOCK_1 with content "hello".
+        // The engine must hold BLOCK_1 with content "hello".
         // (The registry is sharded — `for_doc` holds only the per-space
         // engine lock and `len` only the map lock — so the scoped guard is
         // not required for `len` to proceed, but it
@@ -101,7 +92,7 @@ mod engine_apply_unit_tests {
         {
             let mut guard = state
                 .registry
-                .for_doc(&doc_of(&space), DEVICE_ID)
+                .for_doc(&DocKey::vault(), DEVICE_ID)
                 .expect("for_doc");
             let snap = guard
                 .engine_mut()
@@ -119,26 +110,18 @@ mod engine_apply_unit_tests {
     #[test]
     fn dispatch_create_edit_delete_sequence_matches_engine_state() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
 
         for op in [
             create_op(BLOCK_1, "alpha"),
             edit_op(BLOCK_1, "alpha-beta"),
             delete_op(BLOCK_1),
         ] {
-            engine_apply(
-                "DEV/x",
-                &op,
-                DEVICE_ID,
-                &doc_of(&space),
-                "2025-01-15T12:00:00Z",
-                &state,
-            );
+            engine_apply("DEV/x", &op, DEVICE_ID, "2025-01-15T12:00:00Z", &state);
         }
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         let engine = guard.engine_mut();
         let snap = engine.read_block(BLOCK_1).expect("read").expect("present");
@@ -159,7 +142,7 @@ mod engine_apply_unit_tests {
     // ---------------------------------------------------------------------
 
     /// Valid ULID fixture for the tag-id position.  Distinct from
-    /// `BLOCK_1` / `BLOCK_2` so a swapped (block_id, tag_id) bug
+    /// `BLOCK_1` so a swapped (block_id, tag_id) bug
     /// surfaces as a wrong-id assertion.
     const TAG_ULID: &str = "01HZ00000000000000000000T1";
 
@@ -205,28 +188,20 @@ mod engine_apply_unit_tests {
 
     /// Helper: drive an op through `engine_apply`.  Mirrors the pattern
     /// from the existing tests.
-    fn dispatch(state: &LoroState, space: &SpaceId, op_id: &str, op: &OpPayload) {
-        engine_apply(
-            op_id,
-            op,
-            DEVICE_ID,
-            &doc_of(space),
-            "2025-01-15T12:00:00Z",
-            state,
-        );
+    fn dispatch(state: &LoroState, op_id: &str, op: &OpPayload) {
+        engine_apply(op_id, op, DEVICE_ID, "2025-01-15T12:00:00Z", state);
     }
 
     #[test]
     fn engine_apply_dispatches_add_tag() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
         // Seed: block must exist before tags are applied.
-        dispatch(&state, &space, "DEV/1", &create_op(BLOCK_1, "seed"));
-        dispatch(&state, &space, "DEV/2", &add_tag_op(BLOCK_1, TAG_ULID));
+        dispatch(&state, "DEV/1", &create_op(BLOCK_1, "seed"));
+        dispatch(&state, "DEV/2", &add_tag_op(BLOCK_1, TAG_ULID));
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         let tags = guard.engine_mut().read_tags(BLOCK_1).expect("read_tags");
         assert_eq!(
@@ -238,14 +213,13 @@ mod engine_apply_unit_tests {
     #[test]
     fn engine_apply_dispatches_remove_tag() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
-        dispatch(&state, &space, "DEV/1", &create_op(BLOCK_1, "seed"));
-        dispatch(&state, &space, "DEV/2", &add_tag_op(BLOCK_1, TAG_ULID));
-        dispatch(&state, &space, "DEV/3", &remove_tag_op(BLOCK_1, TAG_ULID));
+        dispatch(&state, "DEV/1", &create_op(BLOCK_1, "seed"));
+        dispatch(&state, "DEV/2", &add_tag_op(BLOCK_1, TAG_ULID));
+        dispatch(&state, "DEV/3", &remove_tag_op(BLOCK_1, TAG_ULID));
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         let tags = guard.engine_mut().read_tags(BLOCK_1).expect("read_tags");
         assert!(tags.is_empty(), "tag must be removed");
@@ -254,14 +228,13 @@ mod engine_apply_unit_tests {
     #[test]
     fn engine_apply_dispatches_restore_block() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
-        dispatch(&state, &space, "DEV/1", &create_op(BLOCK_1, "seed"));
-        dispatch(&state, &space, "DEV/2", &delete_op(BLOCK_1));
-        dispatch(&state, &space, "DEV/3", &restore_op(BLOCK_1));
+        dispatch(&state, "DEV/1", &create_op(BLOCK_1, "seed"));
+        dispatch(&state, "DEV/2", &delete_op(BLOCK_1));
+        dispatch(&state, "DEV/3", &restore_op(BLOCK_1));
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         assert!(
             !guard
@@ -275,13 +248,12 @@ mod engine_apply_unit_tests {
     #[test]
     fn engine_apply_dispatches_purge_block() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
-        dispatch(&state, &space, "DEV/1", &create_op(BLOCK_1, "seed"));
-        dispatch(&state, &space, "DEV/2", &purge_op(BLOCK_1));
+        dispatch(&state, "DEV/1", &create_op(BLOCK_1, "seed"));
+        dispatch(&state, "DEV/2", &purge_op(BLOCK_1));
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         assert!(
             guard.engine_mut().read_block(BLOCK_1).unwrap().is_none(),
@@ -292,14 +264,13 @@ mod engine_apply_unit_tests {
     #[test]
     fn engine_apply_dispatches_delete_property() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
-        dispatch(&state, &space, "DEV/1", &create_op(BLOCK_1, "seed"));
-        dispatch(&state, &space, "DEV/2", &set_prop_op(BLOCK_1, "k", "v"));
-        dispatch(&state, &space, "DEV/3", &delete_prop_op(BLOCK_1, "k"));
+        dispatch(&state, "DEV/1", &create_op(BLOCK_1, "seed"));
+        dispatch(&state, "DEV/2", &set_prop_op(BLOCK_1, "k", "v"));
+        dispatch(&state, "DEV/3", &delete_prop_op(BLOCK_1, "k"));
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         assert_eq!(
             guard
@@ -320,7 +291,6 @@ mod engine_apply_unit_tests {
     #[test]
     fn engine_apply_routes_create_on_new_scheme_index() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
         const PARENT: &str = "01HZ00000000000000000000PP";
         // ULID order: A < B — the expected sibling order below is the
         // REVERSE, so a legacy-path regression (ULID-order convergence)
@@ -336,17 +306,18 @@ mod engine_apply_unit_tests {
                 position: None,
                 index: Some(index),
                 content: "c".into(),
+                space_id: None,
             })
         };
 
-        dispatch(&state, &space, "DEV/1", &create_op(PARENT, "parent"));
+        dispatch(&state, "DEV/1", &create_op(PARENT, "parent"));
         // A appended at slot 0, then B inserted ABOVE it at slot 0.
-        dispatch(&state, &space, "DEV/2", &new_scheme_create(CHILD_A, 0));
-        dispatch(&state, &space, "DEV/3", &new_scheme_create(CHILD_B, 0));
+        dispatch(&state, "DEV/2", &new_scheme_create(CHILD_A, 0));
+        dispatch(&state, "DEV/3", &new_scheme_create(CHILD_B, 0));
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         let order = guard
             .engine_mut()
@@ -366,7 +337,6 @@ mod engine_apply_unit_tests {
     #[test]
     fn engine_apply_routes_move_on_new_scheme_index() {
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
         const PARENT: &str = "01HZ00000000000000000000PP";
         const CHILD_A: &str = "01HZ00000000000000000000MA";
         const CHILD_B: &str = "01HZ00000000000000000000MB";
@@ -379,12 +349,13 @@ mod engine_apply_unit_tests {
                 position: None,
                 index: Some(index),
                 content: "c".into(),
+                space_id: None,
             })
         };
 
-        dispatch(&state, &space, "DEV/1", &create_op(PARENT, "parent"));
-        dispatch(&state, &space, "DEV/2", &new_scheme_create(CHILD_A, 0));
-        dispatch(&state, &space, "DEV/3", &new_scheme_create(CHILD_B, 1));
+        dispatch(&state, "DEV/1", &create_op(PARENT, "parent"));
+        dispatch(&state, "DEV/2", &new_scheme_create(CHILD_A, 0));
+        dispatch(&state, "DEV/3", &new_scheme_create(CHILD_B, 1));
         // Move B (currently last) to slot 0. The legacy breadcrumb
         // `new_position` is deliberately set to a junk trailing value so
         // a regression that routes on it is caught.
@@ -395,11 +366,11 @@ mod engine_apply_unit_tests {
             new_index: Some(0),
             prior: None,
         });
-        dispatch(&state, &space, "DEV/4", &mv);
+        dispatch(&state, "DEV/4", &mv);
 
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         let order = guard
             .engine_mut()
@@ -430,7 +401,6 @@ mod engine_apply_unit_tests {
         use crate::merge::divergence;
 
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
 
         // A MoveBlock targeting a never-created block id forces
         // `engine.apply_move_block` to return Err, which engine_apply
@@ -453,7 +423,7 @@ mod engine_apply_unit_tests {
         // advances. Robust under nextest parallelism (the counter is never
         // reset, so other tests can only push it higher).
         let before = divergence::count();
-        dispatch(&state, &space, &cohort_op_id, &mv);
+        dispatch(&state, &cohort_op_id, &mv);
         let after = divergence::count();
 
         assert!(
@@ -476,8 +446,7 @@ mod engine_apply_unit_tests {
         use crate::merge::divergence;
 
         let state = fresh_state();
-        let space = SpaceId::from_trusted(SPACE_A);
-        dispatch(&state, &space, "DEV/1", &create_op(BLOCK_1, "seed"));
+        dispatch(&state, "DEV/1", &create_op(BLOCK_1, "seed"));
 
         // Multi-value payload: both value_text and value_num set. This is
         // exactly what `validate_set_property` rejects (count > 1), so it
@@ -495,7 +464,7 @@ mod engine_apply_unit_tests {
         });
 
         let before = divergence::count();
-        dispatch(&state, &space, "DEV/2", &multi);
+        dispatch(&state, "DEV/2", &multi);
         let after = divergence::count();
 
         assert!(
@@ -507,7 +476,7 @@ mod engine_apply_unit_tests {
         // The coercion result is unchanged: value_text wins by precedence.
         let mut guard = state
             .registry
-            .for_doc(&doc_of(&space), DEVICE_ID)
+            .for_doc(&DocKey::vault(), DEVICE_ID)
             .expect("for_doc");
         assert_eq!(
             guard

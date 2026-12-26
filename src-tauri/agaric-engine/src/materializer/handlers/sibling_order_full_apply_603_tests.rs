@@ -89,6 +89,7 @@ fn new_scheme_create(block_id: &str, index: i64) -> OpPayload {
         position: None,
         index: Some(index),
         content: "c".into(),
+        space_id: None,
     })
 }
 
@@ -238,6 +239,7 @@ async fn bare_appends_keep_creation_order_4688() {
                 position: None,
                 index: None,
                 content: "c".into(),
+                space_id: None,
             }),
         )
         .await;

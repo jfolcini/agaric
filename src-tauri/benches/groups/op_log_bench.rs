@@ -54,6 +54,7 @@ fn bench_append_single_op(c: &mut Criterion) {
                     position: Some(0),
                     index: None,
                     content: "hello world".into(),
+                    space_id: None,
                 });
                 append_local_op(&pool, "dev-bench", payload).await.unwrap();
             }
@@ -82,6 +83,7 @@ fn bench_append_batch_100(c: &mut Criterion) {
                         position: Some(i),
                         index: None,
                         content: format!("content {i}"),
+                        space_id: None,
                     });
                     append_local_op(&pool, "dev-batch", payload).await.unwrap();
                 }
@@ -115,6 +117,7 @@ fn bench_append_varying_payload_size(c: &mut Criterion) {
                         position: Some(0),
                         index: None,
                         content,
+                        space_id: None,
                     });
                     append_local_op(&pool, "dev-size", payload).await.unwrap();
                 }
@@ -150,6 +153,7 @@ fn bench_append_to_populated(c: &mut Criterion) {
                             position: Some(0),
                             index: None,
                             content: "new op".into(),
+                            space_id: None,
                         });
                         append_local_op(&pool, "dev-pop", payload).await.unwrap();
                     }

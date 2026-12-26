@@ -8,4 +8,4 @@ A page that comes out from under another one keeps the space it was shown in, wi
 
 `ENGINE_FORMAT_VERSION` is 11, and migration 0145 does nothing but turn an older build away, as every bump needs.
 
-The everyday histories now also ask, at the end, that every top-level node names the space whose document holds it. It held in every history with and without moves, which is what lets the next step read the entry instead of the document.
+The everyday histories now also ask, at the end, that every top-level node names the space whose document holds it. A review found histories where the page a purge leaves in the Trash names none; the next step purges in another way.

@@ -225,6 +225,7 @@ async fn create_child_via_engine(
             position: None,
             index: Some(slot),
             content: content.into(),
+            space_id: None,
         }),
     )
     .await;

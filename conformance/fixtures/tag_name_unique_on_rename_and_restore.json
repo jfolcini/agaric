@@ -57,7 +57,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 16,
+      "count": 13,
       "ops": [
         {
           "op_type": "create_block"
@@ -85,22 +85,10 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "delete_block"
@@ -134,19 +122,19 @@
       "code": null,
       "error": null,
       "name": "the_meeting_tag",
-      "returns": ["B2#block_type=tag#content=meeting#parent_id=null#position=1000001"]
+      "returns": ["B2#block_type=tag#content=meeting#parent_id=null#position=2"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_notes_tag",
-      "returns": ["B3#block_type=tag#content=notes#parent_id=null#position=1000001"]
+      "returns": ["B3#block_type=tag#content=notes#parent_id=null#position=3"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_standup_tag",
-      "returns": ["B4#block_type=tag#content=standup#parent_id=null#position=1000001"]
+      "returns": ["B4#block_type=tag#content=standup#parent_id=null#position=4"]
     },
     {
       "code": "DuplicatePageTitle",

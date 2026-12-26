@@ -1006,6 +1006,7 @@ async fn a_page_create_writes_its_title_key_without_a_rebuild_5371() {
             position: Some(0),
             index: None,
             content: "Émile".into(),
+            space_id: None,
         }),
         FIXED_TS + 1,
     )
@@ -1096,6 +1097,7 @@ fn create_page(block_id: &str, title: &str) -> OpPayload {
         position: Some(0),
         index: None,
         content: title.into(),
+        space_id: None,
     })
 }
 

@@ -106,6 +106,7 @@ async fn seed_page_via_loro(pool: &SqlitePool, state: &crate::loro::shared::Loro
         position: Some(0),
         index: None,
         content: "page-content".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await
@@ -131,6 +132,7 @@ async fn build_child_batch(pool: &SqlitePool, n: usize) -> Vec<agaric_store::op_
             position: None,
             index: Some(i as i64),
             content: format!("child-{i}"),
+            space_id: None,
         });
         let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
             .await
@@ -154,6 +156,7 @@ async fn build_one_create(
         position: None,
         index: Some(index),
         content: format!("child-{block_id}"),
+        space_id: None,
     });
     agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await
@@ -321,6 +324,7 @@ async fn build_prepended_child_batch(
             position: None,
             index: Some(0),
             content: format!("child-{i}"),
+            space_id: None,
         });
         let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
             .await
@@ -712,6 +716,7 @@ async fn multi_space_all_create_batch_does_not_collide_across_spaces() {
             position: Some(0),
             index: None,
             content: "space".into(),
+            space_id: None,
         });
         let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
             .await
@@ -735,6 +740,7 @@ async fn multi_space_all_create_batch_does_not_collide_across_spaces() {
             position: None,
             index: Some(0),
             content: "child".into(),
+            space_id: None,
         });
         records.push(
             agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)

@@ -252,7 +252,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 28,
+      "count": 25,
       "ops": [
         {
           "op_type": "create_block"
@@ -278,10 +278,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "key": "journal-template",
@@ -312,10 +308,6 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
         },
         {
@@ -338,10 +330,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         }
       ]
     },

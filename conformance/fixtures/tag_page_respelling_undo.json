@@ -44,7 +44,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 17,
+      "count": 15,
       "ops": [
         {
           "op_type": "create_block"
@@ -72,15 +72,7 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "edit_block"
@@ -123,7 +115,7 @@
       "code": null,
       "error": null,
       "name": "the_book_tag",
-      "returns": ["B2#block_type=tag#content=book#parent_id=null#position=1000001"]
+      "returns": ["B2#block_type=tag#content=book#parent_id=null#position=2"]
     },
     {
       "code": null,
@@ -186,7 +178,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O8, O9 — C2.",
+      "comment": "O8 — C2.",
       "name": "the_book_tag",
       "via": "command"
     },
@@ -195,7 +187,7 @@
         "tagId": "C2"
       },
       "command": "create_tag_page",
-      "comment": "O10, O11 — C3, the page `Tag/book`.",
+      "comment": "O9 — C3, the page `Tag/book`.",
       "name": "a_tag_makes_its_page",
       "via": "command"
     },
@@ -205,7 +197,7 @@
         "toText": "Tag/novel"
       },
       "command": "edit_block",
-      "comment": "O12 the page, O13 its tag: C2 is `novel`.",
+      "comment": "O10 the page, O11 its tag: C2 is `novel`.",
       "name": "a_tags_page_rename_renames_its_tag",
       "via": "command"
     },
@@ -215,25 +207,25 @@
         "toText": "Tag/Novel"
       },
       "command": "edit_block",
-      "comment": "O14 — the page alone: `Novel` is `novel` to the tag.",
+      "comment": "O12 — the page alone: `Novel` is `novel` to the tag.",
       "name": "respelled_alone",
       "via": "command"
     },
     {
       "args": {
-        "ops": ["O14"]
+        "ops": ["O12"]
       },
       "command": "undo_ops",
-      "comment": "O15 — one row: C3 `Tag/novel`, C2 still `novel`.",
+      "comment": "O13 — one row: C3 `Tag/novel`, C2 still `novel`.",
       "name": "undo_the_respelling",
       "via": "command"
     },
     {
       "args": {
-        "ops": ["O13"]
+        "ops": ["O11"]
       },
       "command": "undo_ops",
-      "comment": "O16, O17 — the tag's half names the pair: C2 `book`, C3 `Tag/book`.",
+      "comment": "O14, O15 — the tag's half names the pair: C2 `book`, C3 `Tag/book`.",
       "name": "undo_the_rename",
       "via": "command"
     }

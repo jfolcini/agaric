@@ -57,7 +57,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 9,
+      "count": 8,
       "ops": [
         {
           "op_type": "create_block"
@@ -83,10 +83,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         }
       ]
     },

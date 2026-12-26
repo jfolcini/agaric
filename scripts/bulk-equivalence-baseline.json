@@ -115,6 +115,12 @@
     "reason": "Not a fan-out at all: a two-line upper-bound check on a length, shared by the *_by_ids / batch family so they all reject an over-cap batch with one verbatim message. Caught by the name heuristic (`batch` segment), kept in the inventory rather than regex-excluded \u2014 narrowing the heuristic is how a real fan-out escapes it"
   },
   {
+    "fn": "src-tauri/agaric-sync/src/recovery/sync_inbox.rs::replay_batch",
+    "kind": "read-only",
+    "status": "wrapper",
+    "reason": "Hands one chunk of inbox slots to `replay_inbox_batch` and adds its outcome to the boot's tally. The fork is that function's, recorded under its own name"
+  },
+  {
     "fn": "src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs::account_batch_survivors",
     "kind": "read-only",
     "status": "read-only",

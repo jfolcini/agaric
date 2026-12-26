@@ -3,6 +3,7 @@
 //! transaction, and the descendant-cohort collectors.
 
 use super::*;
+use crate::loro::doc_key::DocKey;
 
 // The apply kernel lives in `crate::apply::kernel`. These re-exports let the
 // app-side coordinator / queue / command sites (`apply_op` below,
@@ -167,33 +168,19 @@ pub(super) async fn apply_op_with_mode(
 /// rollback rewinds both. Written after the commit, a kill between the two
 /// left SQL with the cascade and the engine without it for good, since boot
 /// builds an engine from its saved rows and replays no op.
-pub(crate) async fn dispatch_cohorts(
-    conn: &mut sqlx::SqliteConnection,
+pub(crate) fn dispatch_cohorts(
     record: &OpRecord,
     effects: &ApplyEffects,
     state: &crate::loro::shared::LoroState,
 ) {
     dispatch_restored(
-        conn,
         record,
         &effects.restored_cohort,
         &effects.restored_ancestors,
-        effects.restore_doc.as_ref(),
-        state,
-    )
-    .await;
-    dispatch_delete_descendants(
-        record,
-        &effects.deleted_cohort,
-        effects.delete_doc.as_ref(),
         state,
     );
-    dispatch_unswept_cohort(
-        record,
-        &effects.unswept_cohort,
-        effects.unswept_doc.as_ref(),
-        state,
-    );
+    dispatch_delete_descendants(record, &effects.deleted_cohort, state);
+    dispatch_unswept_cohort(record, &effects.unswept_cohort, state);
 }
 
 /// Persist the link and search repair a restore owes every block it
@@ -462,16 +449,12 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
 /// is in `cohort` because the op's apply can fall back to SQL alone, and the
 /// engine's restore of a live block is a no-op.
 ///
-/// The document is `doc_key` when boot replay pinned one, else the seed's. The
-/// fan-out-dropped metric counts each restore that reached no engine: an
-/// unparseable payload, no space for the seed, or a failed lookup. Errors
-/// inside `engine_apply` are absorbed there.
-pub async fn dispatch_restored(
-    conn: &mut sqlx::SqliteConnection,
+/// The fan-out-dropped metric counts an unparseable payload. Errors inside
+/// `engine_apply` are absorbed there.
+pub fn dispatch_restored(
     root_record: &OpRecord,
     cohort: &[String],
     ancestors: &[String],
-    doc_key: Option<&crate::loro::doc_key::DocKey>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
@@ -499,10 +482,6 @@ pub async fn dispatch_restored(
         }
     };
 
-    let Some(doc_key) = restore_fan_out_doc(conn, &root_payload, doc_key, state).await else {
-        return;
-    };
-
     for id in cohort.iter().chain(ancestors) {
         // The engine's `apply_restore_block` only clears the deleted marker, so
         // the root's `deleted_at_ref` serves every block.
@@ -519,151 +498,30 @@ pub async fn dispatch_restored(
             &op_id,
             &payload,
             &root_record.device_id,
-            &doc_key,
             &root_record.created_at.to_string(),
             state,
         );
     }
 }
 
-/// The document a restore fan-out writes: `doc_key` when the caller
-/// pinned one, else the root's, resolved once (every id shares the seed's
-/// per-space tree and is alive again once the restore's UPDATE has run), which
-/// keeps the fan-out O(N) on the engine call and not on SQL queries. `None`
-/// when there is none to write; the skip is metered.
-async fn restore_fan_out_doc(
-    conn: &mut sqlx::SqliteConnection,
-    root_payload: &agaric_store::op::RestoreBlockPayload,
-    doc_key: Option<&crate::loro::doc_key::DocKey>,
-    state: &crate::loro::shared::LoroState,
-) -> Option<crate::loro::doc_key::DocKey> {
-    let root_block = agaric_core::ulid::BlockId::from_trusted(root_payload.block_id.as_str());
-    let resolved = match doc_key {
-        Some(doc_key) => Ok(Some(doc_key.clone())),
-        None => {
-            let registry = &state.registry;
-            crate::apply::loro_apply::resolve_doc_space(conn, registry, &root_block, false).await
-        }
-    };
-    match resolved {
-        Ok(Some(s)) => Some(s),
-        Ok(None) => {
-            // SQL holds the restore but the root block has no resolvable
-            // space, so the engine cohort cannot be mirrored and stays divergent.
-            // Meter the skip.
-            super::descendant_fanout_dropped::record();
-            tracing::trace!(
-                block_id = root_payload.block_id.as_str(),
-                "restore fanout: no space for root block; skipping",
-            );
-            None
-        }
-        Err(e) => {
-            // The lookup failed; the engine cohort is left
-            // divergent. Meter the skip.
-            super::descendant_fanout_dropped::record();
-            tracing::warn!(
-                error = %e,
-                "restore fanout: resolving the space failed; skipping",
-            );
-            None
-        }
-    }
-}
-
-/// Which of `block_ids` are KNOWN-ABSENT from `doc_key`'s engine — the shared
-/// membership probe behind the fan-out guards.
+/// Which of `block_ids` the engine lacks.
 ///
-/// # What "absent" means here, exactly
-///
-/// `LoroEngine::contains_block` is `node_for(id).is_some()`, and a `node_for`
-/// miss is the one and only condition on which the engine's `get_block_map`
-/// raises `block <id> not found`. So this set is precisely the set of members
-/// whose `engine_apply` would fail for the reason "this block never entered
-/// this engine" — and NOT for any other reason. A node that is present but
-/// MALFORMED is `contains_block == true`, is not collected, still dispatches,
-/// still raises, and still records the divergence. That case is real drift and
-/// the guard must not silence it.
-///
-/// # Why a set built under ONE guard
-///
-/// The probe takes the per-space engine mutex once for the whole cohort and
-/// drops it before any `engine_apply` takes its own, instead of re-acquiring
-/// per member. `for_doc` is not a free read — it lazily creates the engine
-/// and marks the space dirty on every acquisition — so one acquisition for N
-/// members is strictly cheaper than the N the fan-out already performs.
-///
-/// **TOCTOU:** a concurrent import can create a member between this probe and
-/// its dispatch, in which case the mirror is skipped for a block the engine now
-/// knows. That is not a new class: the fan-out is not atomic with respect to
-/// the engine (each `engine_apply` takes and releases the guard independently,
-/// and an import writes the engine outside the write lock); the integrity
-/// check reports what it leaves. Noted, not fixed.
-///
-/// # Metering
-///
-/// This function is a pure probe; the count is taken by
-/// [`record_absent_from_engine_skip`] at each caller's actual skip site, so a
-/// guard that stops skipping also stops counting.
-///
-/// The counter is the process-global SQL-only fallback one, with reason
-/// `SqlOnlyFallbackReason::EngineMissingTarget` — the SAME vocabulary, for the
-/// SAME condition, off the SAME `node_for` probe, that
-/// `apply_delete_block_via_loro` already records in-transaction when it finds
-/// its seed absent and takes the SQL-only cascade. The cohort mirror's
-/// skip is that decision's other half, so it belongs on that counter, which the
-/// coordinator's status builder already surfaces as
-/// `StatusInfo::sql_only_fallback_count`.
-///
-/// It deliberately does NOT record `descendant_fanout_dropped`: that counter
-/// means "the engine may now be divergent from SQL", and for the population
-/// this probe is written for — a member projected SQL-only during a no-space
-/// window, so it never entered ANY engine — there is no node anywhere to
-/// diverge.
-///
-/// **That justification is narrower than the probe, and the gap is real.**
-/// `contains_block` answers for `doc_key`'s engine ALONE, and `doc_key` is
-/// the SEED's space (each fan-out resolves exactly one). So a member can be
-/// absent HERE and present in a DIFFERENT space's engine:
-/// `apply_move_block_sql_only` reparents through `project_move_block_to_sql`,
-/// which binds only `block_id` / `parent_id` / `position` and leaves
-/// `blocks.space_id` untouched, so a block stamped for space Y can become a
-/// `parent_id` descendant of a block in space X. `descendants_cte_active!()`
-/// walks `parent_id` alone, so that block joins X's delete cohort; this probe
-/// asks X, gets "absent", and the caller skips — while the block is still
-/// alive in Y's engine and SQL has just tombstoned it. On THAT member the
-/// classification is understated: it is exactly the "SQL deleted a cohort the
-/// engine did not mirror" condition `descendant_fanout_dropped` names.
-///
-/// Accepted, and written down here rather than papered over. Nothing
-/// REGRESSES: the mirror onto Y never happened either way, because a fan-out
-/// only ever dispatches into the seed's space. Splitting the counter on "does
-/// this member's own resolved space equal the fan-out's" would cost a
-/// `resolve_block_space` round-trip PER MEMBER on a path that today issues no
-/// query, to separate a residue that
-/// requires a cross-space move under a since-deleted parent. Boot replay
-/// reconciles both spaces regardless. Revisit if cross-space moves stop being
-/// a corner case.
-///
-/// The skip must not be silent either — "absent from the engine" is also the
-/// shape of genuine drift (a `CreateBlock` whose engine mirror failed and was
-/// swallowed), and a `trace!`-only skip leaves that population uncountable at
-/// every production level, so both are countable.
-///
-/// # On failure to acquire
-///
-/// An `Err` from `for_doc` yields an EMPTY set, so every member dispatches
-/// as if this guard did not exist and `engine_apply`'s own
-/// registry-failure arm reports the divergence with the detail. No error is
-/// swallowed and no mirror the engine could have taken is ever skipped.
+/// `engine_apply` would report each of them as drift, though the block never
+/// entered the engine; the callers skip and count them
+/// ([`record_absent_from_engine_skip`]). A node that is there but malformed is
+/// not in the set, so it still raises. Read under one guard for the whole
+/// cohort. When the guard cannot be had the set is empty, and `engine_apply`
+/// reports why.
 fn known_absent_from_engine<'a>(
     state: &crate::loro::shared::LoroState,
-    doc_key: &crate::loro::doc_key::DocKey,
     root_record: &OpRecord,
     block_ids: impl Iterator<Item = &'a str>,
 ) -> std::collections::HashSet<&'a str> {
     let mut absent: std::collections::HashSet<&'a str> = std::collections::HashSet::new();
-    let Ok(mut guard) = state.registry.for_doc(doc_key, &root_record.device_id) else {
+    let Ok(mut guard) = state
+        .registry
+        .for_doc(&DocKey::vault(), &root_record.device_id)
+    else {
         return absent;
     };
     let engine = guard.engine_mut();
@@ -683,10 +541,7 @@ fn known_absent_from_engine<'a>(
 /// same way from both — and it is recorded at the point of the actual skip, not
 /// at the probe, so a guard that stops skipping stops counting.
 fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, block_id: &str) {
-    super::sql_only_fallback::record(
-        op,
-        super::sql_only_fallback::SqlOnlyFallbackReason::EngineMissingTarget,
-    );
+    super::sql_only_fallback::record(op);
     tracing::trace!(
         seq = root_record.seq,
         block_id = %block_id,
@@ -726,51 +581,11 @@ fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, bloc
 /// Per-call cost is bounded by the per-space engine lock + the engine's
 /// per-block-id mutation (single-digit microseconds).
 ///
-/// ## Cohort members absent from this engine
-///
-/// `deleted_cohort` is the set of rows the SQL cascade tombstoned, which is
-/// not the same set as the blocks this space's engine knows. A member that was
-/// projected SQL-only during a no-space window has no node here, and
-/// `apply_delete_block` goes through `get_block_map`, which ERRORS on a missing
-/// node — an error `engine_apply` turns into a `merge::divergence::record` bump
-/// plus a `warn!`.
-///
-/// That is the same asymmetry as one helper down, and on this path the
-/// two halves of the system openly contradict each other: for a delete whose
-/// SEED is absent, `apply_delete_block_via_loro` has ALREADY probed the same
-/// membership, recorded
-/// `SqlOnlyFallbackReason::EngineMissingTarget`, and taken the SQL-only cascade
-/// — classifying the state as a legitimate soft fallback. The cohort
-/// fan-out then hands that identical block to `engine_apply`, which classifies
-/// it as drift. So membership is probed here too, per member, via
-/// `known_absent_from_engine`.
-///
-/// ### Why the guard is here and not at `ApplyEffects::deleted_cohort`
-///
-/// The obvious-looking alternative is to stop populating `deleted_cohort` in
-/// `apply::kernel` when the seed's apply already found the seed absent. That is
-/// wrong in both directions:
-///
-/// * `deleted_cohort` is the SQL cascade's own output. It also feeds the
-///   command path's `descendants_affected` reply, which is not about engine
-///   membership. Truncating it there would corrupt an unrelated consumer to
-///   fix a third.
-/// * Seed membership does not imply cohort membership. A block C created in
-///   this engine and later MOVED under an engine-absent parent A takes
-///   `apply_move_block_via_loro`'s own `EngineMissingTarget` fallback: SQL
-///   reparents C under A while the engine keeps C where it was. Deleting A then
-///   yields a cohort whose seed is absent and whose descendant C is PRESENT.
-///   Dropping the whole cohort would leave C alive in the engine while SQL
-///   reports it deleted — exactly the divergence this helper exists to prevent,
-///   reintroduced by the "fix".
-///
-/// The contradiction is not that the cohort is populated unconditionally; it is
-/// that the fan-out was reading SQL-cascade membership as engine membership.
-/// Per-member is the only granularity at which that is corrected.
+/// Members the engine lacks are skipped and counted, one by one: the seed may
+/// be missing where a descendant is not.
 pub fn dispatch_delete_descendants(
     root_record: &OpRecord,
     cohort: &[String],
-    doc_key: Option<&crate::loro::doc_key::DocKey>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
@@ -780,44 +595,10 @@ pub fn dispatch_delete_descendants(
         return;
     }
 
-    let Some(doc_key) = doc_key else {
-        // Pre-UPDATE space resolve returned None — the seed has no
-        // resolvable space (pre-spaces data, or a block whose owning
-        // page never received a `space` SetProperty). Nothing to do —
-        // there's no canonical engine to mirror onto. The SQL-side
-        // delete already stands as the durable outcome.
-        //
-        // SQL holds the delete but the descendant cohort cannot
-        // be mirrored onto an engine, leaving it divergent. Meter the skip
-        // so it is observable.
-        super::descendant_fanout_dropped::record();
-        tracing::trace!(
-            seq = root_record.seq,
-            "delete-cascade fanout: no space captured for root block; skipping",
-        );
-        return;
-    };
-
-    // Probe engine membership for the whole cohort under ONE guard,
-    // released before any `engine_apply` takes its own. Only a KNOWN-absent
-    // member is collected, and every skip below is metered as an
-    // `EngineMissingTarget` SQL-only fallback — the same reason, off the same
-    // probe, that `apply_delete_block_via_loro` records for the seed.
-    // See this function's "Cohort members absent from this engine".
-    let absent = known_absent_from_engine(
-        state,
-        doc_key,
-        root_record,
-        cohort.iter().map(String::as_str),
-    );
+    let absent = known_absent_from_engine(state, root_record, cohort.iter().map(String::as_str));
 
     for cohort_id in cohort {
         if absent.contains(cohort_id.as_str()) {
-            // Never entered this engine (SQL-only projection during a no-space
-            // window). `apply_delete_block` would raise `block not found` here,
-            // and `engine_apply` would record that as drift — for the very
-            // state the seed's apply already classified as a legitimate soft
-            // fallback.
             record_absent_from_engine_skip(root_record, "delete_block_cohort", cohort_id);
             continue;
         }
@@ -834,74 +615,23 @@ pub fn dispatch_delete_descendants(
             &op_id,
             &payload,
             &root_record.device_id,
-            doc_key,
             &root_record.created_at.to_string(),
             state,
         );
     }
 }
 
-/// The THIRD `deleted_at` fan-out: the un-swept cohort of a move.
+/// Mirror the cohort a move brought out of the Trash into the engine.
 ///
-/// # What it mirrors
-///
-/// `apply_move_block_sql_only`'s tail re-derives an INHERITED tombstone from
-/// the subject's NEW position: it CLEARS the old cohort
-/// (`unsweep_inherited_cohort_after_move`) and then lets
-/// `sweep_move_under_tombstoned_ancestor` stamp whatever the new position
-/// implies. Both halves write SQL and neither can write the engine — a move
-/// whose subject is tombstoned is routed to that arm, off boot replay,
-/// precisely BY `resolve_block_space`'s `deleted_at IS NULL` filter, so the
-/// arm has no engine by construction.
-///
-/// Without this fan-out the subject's per-space register keeps the OLD
-/// cohort's timestamp, which a delete's `dispatch_delete_descendants` put
-/// there for the whole cascade (seed *and* descendants).
-/// The next snapshot import then reads that register and re-trashes the
-/// subtree, so two peers disagree about whether the subtree is in the tree at
-/// all or about which cohort it is in purely on whether they
-/// learned the move by op replay or by import.
-///
-/// # Why it replays the SETTLED value rather than a blanket restore
-///
-/// [`UnsweptBlock`] carries the `deleted_at` the whole tail left on each row,
-/// read back after it. `None` ⇒ `RestoreBlock` on the engine (the move-out
-/// shape, the resurrection the maintainer's ruling adopts); `Some(ts)` ⇒
-/// `DeleteBlock` at that exact marker (the both-deleted shape, where the sweep
-/// re-stamped the rows this same tail had just cleared). A helper that
-/// restored everything it un-swept would fix one shape by breaking the other.
-///
-/// # Space resolution
-///
-/// The space rides in from `ApplyEffects` rather than being resolved here,
-/// captured with `resolve_soft_deleted_block_space` — the purge
-/// helper, which reads the denormalized `blocks.space_id` and therefore
-/// answers for a row that is soft-deleted. `resolve_block_space` would return
-/// `None` for exactly the both-deleted half.
-///
-/// # Blocks absent from this engine
-///
-/// A block projected SQL-only during a no-space window never entered the
-/// engine, and the two payload arms below disagree about that state:
-/// `apply_restore_block` no-ops on a missing node, while `apply_delete_block`
-/// goes through `get_block_map`, which ERRORS — and `engine_apply` turns that
-/// error into a `merge::divergence::record` plus a `warn!`. That signal would
-/// then fire on the arm reached *because* engine routing failed, i.e. for a
-/// legitimate state rather than for drift. So membership is probed first and a
-/// known-absent block is skipped, the same guard the engine arm's inline sweep
-/// mirror uses for the same case (`crate::apply::loro_apply`, the
-/// move sweep block: `if engine.read_block(id)?.is_some()`) — expressed here
-/// through [`known_absent_from_engine`], whose O(1) `contains_block` probe is
-/// exactly equivalent to that `read_block` test and which meters each skip as
-/// an `EngineMissingTarget` SQL-only fallback.
-///
-/// Errors inside `engine_apply` are absorbed (warn + skip), so this helper has
-/// nothing to propagate — the same contract as
-/// [`dispatch_delete_descendants`].
+/// The tail of a move clears a tombstone the subject had only from its old
+/// parent, then stamps what the new position implies. [`UnsweptBlock`] carries
+/// the value each row settled on: `None` restores the engine's node, `Some(ts)`
+/// deletes it at that time. Left out, the next import would read the old mark
+/// and put the subtree back in the Trash. Members the engine lacks are skipped
+/// and counted; errors inside `engine_apply` are absorbed there.
 pub(crate) fn dispatch_unswept_cohort(
     root_record: &OpRecord,
     unswept: &[UnsweptBlock],
-    doc_key: Option<&crate::loro::doc_key::DocKey>,
     state: &crate::loro::shared::LoroState,
 ) {
     use agaric_core::ulid::BlockId;
@@ -911,54 +641,14 @@ pub(crate) fn dispatch_unswept_cohort(
         return;
     }
 
-    let Some(doc_key) = doc_key else {
-        // `resolve_soft_deleted_block_space` answered `None`, so this apply
-        // cannot name an engine: the block's own `blocks.space_id` is NULL —
-        // pre-spaces data, or a row whose column has not been propagated yet
-        // (that resolver reads the column ALONE, with no `COALESCE` fallback
-        // to the owning page) — or the row is gone. The SQL re-derivation
-        // still stands as the durable outcome. Metered on the same counter as
-        // the delete/restore fan-outs' unresolved-space skip so the
-        // divergence is observable rather than silent.
-        super::descendant_fanout_dropped::record();
-        tracing::trace!(
-            seq = root_record.seq,
-            "un-sweep fanout: no space for the moved block; skipping (#4390)",
-        );
-        return;
-    };
-
-    // Probe engine membership up front, under ONE guard that is
-    // released before `engine_apply` takes its own. Only a KNOWN-absent block
-    // is collected — a present-but-malformed node dispatches exactly as it did
-    // before, so the guard can never swallow a mirror the engine could have
-    // taken. A registry failure is `engine_apply`'s own to report, with the
-    // detail, so nothing is probed and nothing is skipped in that case.
-    //
-    // NOT a free read: `for_doc` lazily creates the engine and marks the
-    // space dirty on every acquisition (`loro_vv` exists precisely to avoid
-    // that on read-only paths). Taking it once here is still strictly cheaper
-    // than the N acquisitions the dispatch loop below already performs — but
-    // this shape must not be copied onto a path that is genuinely read-only.
-    //
-    // TOCTOU: a concurrent import can create a member between the probe and
-    // its dispatch, and the mirror is then skipped for a block the engine now
-    // knows. The probe drops the guard before `engine_apply` takes its own, so
-    // this adds no new class — see [`known_absent_from_engine`].
     let absent = known_absent_from_engine(
         state,
-        doc_key,
         root_record,
         unswept.iter().map(|b| b.block_id.as_str()),
     );
 
     for block in unswept {
         if absent.contains(block.block_id.as_str()) {
-            // Never entered this engine (SQL-only projection during a
-            // no-space window). Skipping is what `apply_restore_block`
-            // already does for the `None` arm; without this the `Some(_)`
-            // arm would instead raise a divergence signal for a legitimate
-            // state. See this function's "Blocks absent from this engine".
             record_absent_from_engine_skip(root_record, "move_block_unswept", &block.block_id);
             continue;
         }
@@ -991,13 +681,6 @@ pub(crate) fn dispatch_unswept_cohort(
             .deleted_at
             .unwrap_or(root_record.created_at)
             .to_string();
-        crate::merge::engine_apply(
-            &op_id,
-            &payload,
-            &root_record.device_id,
-            doc_key,
-            &marker,
-            state,
-        );
+        crate::merge::engine_apply(&op_id, &payload, &root_record.device_id, &marker, state);
     }
 }

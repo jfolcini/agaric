@@ -452,17 +452,13 @@ async fn a_block_one_undo_moved_out_is_moved_out_by_the_next_7586() {
     b.mat.shutdown();
 }
 
-/// The undo of a new page, or tag, takes back its space and then its create.
-/// It stays undone after a sync, on both devices, and the redo brings it back.
+/// A new page that is undone stays undone after a sync, on both devices, and the redo brings it back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_new_page_undone_with_its_space_stays_undone() {
+async fn a_new_page_undone_stays_undone() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     met(&a, &b).await;
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
-    let ops = vec![
-        a.op_on(&page, "set_property").await,
-        a.create_of(&page).await,
-    ];
+    let ops = vec![a.create_of(&page).await];
 
     let undone = crate::commands::undo_ops_inner(&a.pool, a.id, &a.mat, ops)
         .await

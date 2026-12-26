@@ -209,7 +209,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 36,
+      "count": 30,
       "ops": [
         {
           "op_type": "create_block"
@@ -237,10 +237,6 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "key": "template",
           "op_type": "set_property"
         },
@@ -254,18 +250,10 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "key": "meeting_date",
@@ -273,10 +261,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "add_tag"
@@ -306,10 +290,6 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "key": "meeting_date",
           "op_type": "set_property"
         },
@@ -321,10 +301,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "create_block"

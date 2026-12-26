@@ -187,12 +187,8 @@ export function createPageInSpace(
     parent_id: parentId,
     block_type: 'page',
     position,
+    space_id: spaceId,
   })
-  // The backend sets the page's space through `set_property` inside
-  // the SAME transaction, so its op log carries two ops, not one. The mock
-  // appended only the `create_block` until a conformance fixture compared
-  // the two digests.
-  if (spaceId) pushOp('set_property', { block_id: id, key: 'space', from_value: null })
   if (content !== null && isJournalDayTitle(content)) {
     copyJournalTemplateBlocks(id, spaceId, content)
   }

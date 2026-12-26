@@ -7,7 +7,6 @@ use crate::transport::session::recv_first_reply;
 const DIALER: &str = "DIALER_DEV";
 const ANSWERER: &str = "ANSWERER_DEV";
 const ANSWERERS_BLOCK: &str = "01HZPAR0000000000000BLOCK1";
-const OTHER_BLOCK: &str = "01HZPAR0000000000000BLOCK2";
 const PASSPHRASE: &str = "the window opened for a pairing";
 
 /// The dialer's row for the answerer when the dial starts.
@@ -51,18 +50,13 @@ fn paired_with(events: &[SyncEvent]) -> Vec<&str> {
         .collect()
 }
 
-async fn answerer_holding_a_block(
-    space: &agaric_engine::loro::doc_key::DocKey,
-) -> (SqlitePool, TempDir, Materializer) {
+async fn answerer_holding_a_block() -> (SqlitePool, TempDir, Materializer) {
     let (pool, dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
-    let state = Arc::clone(materializer.loro_state());
     make_local_edit_602(
         &pool,
         &materializer,
-        &state,
         ANSWERER,
-        space,
         ANSWERERS_BLOCK,
         "held by the answerer",
         1_736_942_400_100,
@@ -114,8 +108,7 @@ async fn dialer_dials(
 }
 
 async fn dial(devices: Devices) -> AfterTheDial {
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored("01HZPARSPACEXXXXXXXXXXXXXX");
-    let (answerer_pool, _answerer_dir, answerer_mat) = answerer_holding_a_block(&space).await;
+    let (answerer_pool, _answerer_dir, answerer_mat) = answerer_holding_a_block().await;
     let (dialer_pool, _dialer_dir) = test_pool().await;
     let dialer_mat = Materializer::new(dialer_pool.clone());
     let harness = ServiceHarness::new().await;
@@ -394,22 +387,7 @@ async fn a_peer_that_predates_the_word_pairs_as_before() {
 /// The word is on the first frame of the reply and on no later one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn only_the_first_frame_of_a_reply_says_how_the_caller_was_admitted() {
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored("01HZPARSPACEXXXXXXXXXXXXXX");
-    let other_space =
-        agaric_engine::loro::doc_key::DocKey::from_stored("01HZPARSPACEYYYYYYYYYYYYYY");
-    let (pool, _dir, materializer) = answerer_holding_a_block(&space).await;
-    let state = Arc::clone(materializer.loro_state());
-    make_local_edit_602(
-        &pool,
-        &materializer,
-        &state,
-        ANSWERER,
-        &other_space,
-        OTHER_BLOCK,
-        "a second space, so the reply is two frames",
-        1_736_942_400_200,
-    )
-    .await;
+    let (pool, _dir, materializer) = answerer_holding_a_block().await;
     let harness = ServiceHarness::new().await;
     bind_client_as(&pool, DIALER, &harness).await;
     let answering = spawn_responder(
@@ -431,7 +409,7 @@ async fn only_the_first_frame_of_a_reply_says_how_the_caller_was_admitted() {
 
     assert!(matches!(first, SyncMessage::LoroSync { .. }));
     assert_eq!(said, Some(false), "admitted on the key the answerer holds");
-    assert!(matches!(second, SyncMessage::LoroSync { .. }));
+    assert!(matches!(second, SyncMessage::OpLogBatch { .. }));
     assert_eq!(said_again, None);
 
     client.conn.close(0u32.into(), b"test done");

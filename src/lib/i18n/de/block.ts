@@ -211,10 +211,8 @@ export const block: Record<string, string> = {
     '{{count}} Cache-Neuaufbauten im Hintergrund ausstehend — Suche, Agenda und Zähler können kurzzeitig veraltet sein.',
   'status.bgStaleHint':
     'Der Inhalt deiner Notizen ist nie betroffen. Die Ergebnisse gleichen sich innerhalb einer Stunde automatisch ab; starte die App neu, um es früher erneut zu versuchen.',
-  'status.exportRefusedMessage_one':
-    'Änderungen im Bereich {{spaces}} erreichen deine anderen Geräte nicht: Seine Sync-Daten und seine Datenbank sind sich über einen gelöschten Block uneinig.',
-  'status.exportRefusedMessage_other':
-    'Änderungen in den Bereichen {{spaces}} erreichen deine anderen Geräte nicht: Ihre Sync-Daten und ihre Datenbank sind sich über einen gelöschten Block uneinig.',
+  'status.exportRefusedMessage':
+    'Deine Änderungen erreichen deine anderen Geräte nicht: Die Sync-Daten und die Datenbank dieses Geräts sind sich über einen gelöschten Block uneinig.',
   'status.exportRefusedHint':
     'Agaric behebt das bei der nächsten Synchronisierung, sofern möglich. Bleibt diese Meldung bestehen, starte Agaric neu. Ist sie danach immer noch da, melde einen Fehler über die Hilfe.',
   'status.syncStatusTitle': 'Sync-Status',

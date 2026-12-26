@@ -250,17 +250,16 @@ async fn resolve_or_create_frontmatter_tag(
         resolved_tag_norm.insert(norm, id.clone());
         return Ok(Some(id));
     }
-    // Create the missing tag block + stamp its space (mirrors the inline-tag
-    // pre-pass and the importing page). On failure, degrade: warn and skip this
-    // tag's association.
-    match create_block_in_tx(
+    // On failure, degrade: warn and skip this tag's association.
+    match create_block_in_space(
         &mut *tx,
         ctx.materializer.loro_state(),
         ctx.device_id,
-        "tag".into(),
+        "tag",
         tag_name.clone(),
         None,
         None,
+        &ctx.space_id,
         // Server-generated id.
         None,
     )
@@ -269,14 +268,6 @@ async fn resolve_or_create_frontmatter_tag(
         Ok((new_tag, new_tag_op)) => {
             tx.enqueue_background(new_tag_op);
             let new_tag_id = new_tag.id.clone().into_string();
-            stamp_space_property(
-                tx,
-                ctx.materializer,
-                ctx.device_id,
-                new_tag_id.clone(),
-                &ctx.space_id,
-            )
-            .await?;
             resolved_tag_norm.insert(norm, new_tag_id.clone());
             Ok(Some(new_tag_id))
         }

@@ -213,10 +213,8 @@ export const block: Record<string, string> = {
     '{{count}} reconstrucciones de caché en segundo plano pendientes — la búsqueda, la agenda y los recuentos pueden estar brevemente desactualizados.',
   'status.bgStaleHint':
     'El contenido de las notas nunca se ve afectado. Los resultados se concilian automáticamente en menos de una hora; reinicia la aplicación para volver a intentarlo antes.',
-  'status.exportRefusedMessage_one':
-    'Los cambios del espacio {{spaces}} no llegan a tus otros dispositivos: sus datos de sincronización y su base de datos no coinciden en un bloque eliminado.',
-  'status.exportRefusedMessage_other':
-    'Los cambios de los espacios {{spaces}} no llegan a tus otros dispositivos: sus datos de sincronización y sus bases de datos no coinciden en un bloque eliminado.',
+  'status.exportRefusedMessage':
+    'Tus cambios no llegan a tus otros dispositivos: los datos de sincronización y la base de datos de este dispositivo no coinciden en un bloque eliminado.',
   'status.exportRefusedHint':
     'Agaric lo repara en la próxima sincronización si puede. Si este mensaje no desaparece, reinicia Agaric. Si después de eso sigue aquí, informa de un error desde Ayuda.',
   'status.syncStatusTitle': 'Estado de la sincronización',

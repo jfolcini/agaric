@@ -44,7 +44,7 @@ pub use agaric_core::sync_status::SnapshotFallbackLast;
 /// captures this occurrence as the new "last", and emits a debug log. Purely
 /// additive — does not alter the snapshot-fallback control flow.
 ///
-/// `peer_id` is the remote device id; `space_id` is the per-space scope;
+/// `peer_id` is the remote device id; `space_id` is the document's key;
 /// `reason` is the diagnostic returned by `classify_from_vv_reachability`.
 pub(crate) fn record(peer_id: &str, space_id: &str, reason: &str) {
     // `fetch_add` returns the PREVIOUS value; the ordinal of this occurrence

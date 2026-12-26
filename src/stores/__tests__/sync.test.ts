@@ -87,22 +87,21 @@ describe('useSyncStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // setExportRefusedSpaces
+  // setExportRefused
   // ---------------------------------------------------------------------------
-  describe('setExportRefusedSpaces', () => {
-    it('replaces the refused spaces, and reset clears them', () => {
-      useSyncStore.getState().setExportRefusedSpaces(['SPACE_A', 'SPACE_B'])
-      useSyncStore.getState().setExportRefusedSpaces(['SPACE_B'])
-      expect(useSyncStore.getState().exportRefusedSpaces).toEqual(['SPACE_B'])
+  describe('setExportRefused', () => {
+    it('keeps the last report, and reset clears it', () => {
+      useSyncStore.getState().setExportRefused(true)
+      expect(useSyncStore.getState().exportRefused).toBe(true)
 
       useSyncStore.getState().reset()
-      expect(useSyncStore.getState().exportRefusedSpaces).toEqual([])
+      expect(useSyncStore.getState().exportRefused).toBe(false)
     })
 
-    it('outlives a state change, as a refused space is no session state', () => {
-      useSyncStore.getState().setExportRefusedSpaces(['SPACE_A'])
+    it('outlives a state change, as a refusal is no session state', () => {
+      useSyncStore.getState().setExportRefused(true)
       useSyncStore.getState().setState('idle')
-      expect(useSyncStore.getState().exportRefusedSpaces).toEqual(['SPACE_A'])
+      expect(useSyncStore.getState().exportRefused).toBe(true)
     })
   })
 

@@ -1,50 +1,11 @@
-//! #1323 (Step 2, delete/restore): conformance test that drives the SAME
-//! `DeleteBlock(parent)` then `RestoreBlock(parent)` ops through BOTH the
-//! engine arm (`apply_delete_block_via_loro` / `apply_restore_block_via_loro`,
-//! via the real foreground `apply_op_tx` pipeline with a real `&LoroState`)
-//! AND the sql_only fallback arm (`apply_delete_block_sql_only` /
-//! `apply_restore_block_sql_only`, called directly — the same fns the engine
-//! arm's own routing falls back to when space resolution fails or the engine
-//! tree is missing the block), then asserts the resulting `blocks` soft-delete
-//! state is IDENTICAL between the two arms after each settle.
+//! `DeleteBlock` and `RestoreBlock` on a parent of a multi-level subtree,
+//! through `apply_op_tx` and the engine: the delete takes the whole cohort
+//! under one `deleted_at`, the restore brings the same cohort back.
 //!
-//! The fixture uses a multi-level parent → child → grandchild subtree so the
-//! descendant cohort cascade is actually exercised: deleting the PARENT must
-//! soft-delete the CHILD and GRANDCHILD in BOTH arms (via the projection's
-//! `descendants_cte_active!` CTE), and restoring the PARENT must clear all
-//! three (via the cohort-contiguous `descendants_cte_cohort!` CTE).
-//!
-//! **Cross-arm value caveat.** The engine arm stamps the real, non-monotonic
-//! `record.created_at` (epoch-ms) as `deleted_at`, which differs from the
-//! fixed test timestamp the fallback arm uses, so the RAW `deleted_at`
-//! integers are NOT comparable across arms. The cross-arm IDENTICAL assertion
-//! therefore compares the structural soft-delete *shape* — `(id,
-//! deleted_at IS NULL)` — which is the invariant that actually matters
-//! (which blocks are tombstoned vs live). Each arm SEPARATELY asserts that
-//! its cohort shares ONE uniform non-null `deleted_at` after delete (cohort
-//! identity) and ALL-null after restore.
-//!
-//! #891 lesson: a test that never checks whether the engine path actually
-//! ran can silently pass on the FALLBACK instead of production. The engine
-//! arm therefore asserts that `sql_only_fallback::count()` did NOT increment
-//! across its ops (delta == 0), proving the engine path actually ran.
-//!
-//! `LoroState` is an ordinary per-instance value, not a process
-//! global, so the two arms' engine states cannot interfere with each other.
-//! The fallback arm therefore drives the `apply_*_sql_only` fns directly
-//! (the established pattern — see `tag_convergence_tests`), which is the
-//! identical code the via-loro routing falls back to when space resolution
-//! fails or the engine tree is missing the block.
-//!
-//! HOWEVER, the `count() == delta` guard above reads the process-global
-//! `sql_only_fallback::count()` counter, a monotonic `AtomicU64` shared by
-//! every test running in the SAME process. For why that read is still
-//! sound under `cargo nextest run` and NOT under concurrent plain
-//! `cargo test` — see
-//! `crate::loro::shared`'s module docs (the canonical statement,
-//! #3983); this file does not restate the mechanism.
+//! Each arm also asserts that `sql_only_fallback::count()` did not move, so a
+//! block that missed the engine cannot pass for one that reached it. That
+//! counter is process-global: see `crate::loro::shared`'s module docs (#3983).
 
-use super::*;
 use crate::loro::doc_key::doc_of;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{CreateBlockPayload, DeleteBlockPayload, OpPayload, RestoreBlockPayload};
@@ -56,13 +17,9 @@ const SPACE_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const PAGE_ID: &str = "01HZ0000000000000000DELP01";
 const PARENT_ID: &str = "01HZ0000000000000000DELPAR";
 const CHILD_ID: &str = "01HZ0000000000000000DELCHD";
+const TAG_ID: &str = "01HZ0000000000000000DELTAG";
 const GRANDCHILD_ID: &str = "01HZ0000000000000000DELGCH";
 const DEVICE_ID: &str = "device-delete-restore-convergence";
-
-/// A fixed, deterministic delete timestamp for the FALLBACK arm only.
-/// (The engine arm stamps the real `record.created_at` instead — see the
-/// module doc on why the raw values are not cross-arm comparable.)
-const FALLBACK_DELETED_AT: i64 = 1_700_000_000_000;
 
 /// Structural soft-delete snapshot: `(block_id, deleted_at IS NULL)` for the
 /// three subtree blocks, ordered by id for a stable, arm-to-arm comparable
@@ -97,70 +54,6 @@ async fn distinct_deleted_at(pool: &SqlitePool) -> Vec<i64> {
     .fetch_all(pool)
     .await
     .expect("distinct deleted_at")
-}
-
-/// Seed the shared `blocks` rows (space, page, parent → child → grandchild)
-/// in a fresh DB. Used by the FALLBACK arm so the cascade CTE (a SQL
-/// `blocks.parent_id` walk in both arms) sees the identical hierarchy.
-async fn seed_blocks_sql(pool: &SqlitePool) {
-    // The `space` block + its `spaces` registry row.
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position) \
-             VALUES (?, 'tag', 'space', NULL, 0)",
-    )
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
-        .bind(SPACE_ID)
-        .execute(pool)
-        .await
-        .unwrap();
-    // page → parent → child → grandchild, all in SPACE_ID.
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'page', 'page', NULL, 0, ?, ?)",
-    )
-    .bind(PAGE_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'content', 'parent', ?, 0, ?, ?)",
-    )
-    .bind(PARENT_ID)
-    .bind(PAGE_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'content', 'child', ?, 0, ?, ?)",
-    )
-    .bind(CHILD_ID)
-    .bind(PARENT_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'content', 'grandchild', ?, 0, ?, ?)",
-    )
-    .bind(GRANDCHILD_ID)
-    .bind(CHILD_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
 }
 
 /// Drive a CreateBlock op through the real `apply_op_tx` pipeline so the
@@ -205,6 +98,7 @@ async fn create_via_loro(
         position: Some(position),
         index: None,
         content: "seed".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await
@@ -367,79 +261,10 @@ async fn run_engine_arm() -> (Vec<DeleteShapeRow>, Vec<i64>, Vec<DeleteShapeRow>
     )
 }
 
-/// Fallback arm: NO engine. Seed the identical subtree directly in SQL, drive
-/// the `apply_delete_block_sql_only` then `apply_restore_block_sql_only` fns
-/// directly (the exact code the via_loro routing falls back to when space
-/// resolution fails or the engine tree is missing the block), snapshot
-/// after each.
-async fn run_fallback_arm() -> (Vec<DeleteShapeRow>, Vec<i64>, Vec<DeleteShapeRow>, Vec<i64>) {
-    let dir = TempDir::new().expect("tempdir");
-    let pool = init_pool(&dir.path().join("fallback_arm.db"))
-        .await
-        .expect("init_pool");
-
-    seed_blocks_sql(&pool).await;
-
-    let mut conn = pool.acquire().await.expect("acquire");
-    // --- DeleteBlock(parent) via the sql_only fallback ---
-    apply_delete_block_sql_only(
-        &mut conn,
-        DeleteBlockPayload {
-            block_id: BlockId::from_trusted(PARENT_ID),
-        },
-        FALLBACK_DELETED_AT,
-    )
-    .await
-    .expect("apply_delete_block_sql_only");
-    drop(conn);
-
-    let after_delete_shape = snapshot_delete_shape(&pool).await;
-    let after_delete_distinct = distinct_deleted_at(&pool).await;
-
-    let mut conn = pool.acquire().await.expect("acquire");
-    // --- RestoreBlock(parent) via the sql_only fallback ---
-    apply_restore_block_sql_only(
-        &mut conn,
-        RestoreBlockPayload {
-            block_id: BlockId::from_trusted(PARENT_ID),
-            deleted_at_ref: FALLBACK_DELETED_AT,
-        },
-    )
-    .await
-    .expect("apply_restore_block_sql_only");
-    drop(conn);
-
-    let after_restore_shape = snapshot_delete_shape(&pool).await;
-    let after_restore_distinct = distinct_deleted_at(&pool).await;
-
-    (
-        after_delete_shape,
-        after_delete_distinct,
-        after_restore_shape,
-        after_restore_distinct,
-    )
-}
-
-/// The load-bearing #1323 (Step 2) conformance assertion: the engine arm and
-/// the sql_only fallback arm project IDENTICAL `blocks` soft-delete state for
-/// the same DeleteBlock → RestoreBlock sequence over a multi-level subtree,
-/// at every settle point. A divergence here is a real convergence bug.
 #[tokio::test]
-async fn delete_restore_sql_only_fallback_converges_with_engine_arm() {
+async fn a_delete_takes_the_whole_subtree_and_a_restore_brings_it_back() {
     let (eng_del_shape, eng_del_distinct, eng_res_shape, eng_res_distinct) = run_engine_arm().await;
-    let (fb_del_shape, fb_del_distinct, fb_res_shape, fb_res_distinct) = run_fallback_arm().await;
 
-    // After DeleteBlock(parent): both arms must soft-delete the WHOLE subtree
-    // (parent + child + grandchild) — the cascade CTE shape must match.
-    assert_eq!(
-        eng_del_shape, fb_del_shape,
-        "soft-delete shape diverges after DeleteBlock: \
-         engine={eng_del_shape:?} fallback={fb_del_shape:?}"
-    );
-
-    // Absolute expected rows: every block in the subtree is tombstoned
-    // (deleted_at IS NULL == false). If the fan-out were dropped from one
-    // arm the cross-arm compare alone could pass vacuously — pin it down.
     let all_deleted: Vec<DeleteShapeRow> = vec![
         (CHILD_ID.to_string(), false),
         (PARENT_ID.to_string(), false),
@@ -454,29 +279,12 @@ async fn delete_restore_sql_only_fallback_converges_with_engine_arm() {
          got {eng_del_shape:?}"
     );
 
-    // Cohort identity WITHIN each arm: all three blocks share exactly ONE
-    // non-null `deleted_at` timestamp (the cascade stamps a single value).
     assert_eq!(
         eng_del_distinct.len(),
         1,
         "engine cascade must stamp ONE uniform deleted_at across the cohort; \
          got {eng_del_distinct:?}"
     );
-    assert_eq!(
-        fb_del_distinct,
-        vec![FALLBACK_DELETED_AT],
-        "fallback cascade must stamp the fixed test timestamp across the cohort; \
-         got {fb_del_distinct:?}"
-    );
-
-    // After RestoreBlock(parent): both arms must clear the WHOLE cohort.
-    assert_eq!(
-        eng_res_shape, fb_res_shape,
-        "soft-delete shape diverges after RestoreBlock: \
-         engine={eng_res_shape:?} fallback={fb_res_shape:?}"
-    );
-
-    // Absolute expected rows: every block live again (deleted_at IS NULL).
     let mut expected_restored: Vec<DeleteShapeRow> = vec![
         (CHILD_ID.to_string(), true),
         (GRANDCHILD_ID.to_string(), true),
@@ -489,9 +297,9 @@ async fn delete_restore_sql_only_fallback_converges_with_engine_arm() {
          got {eng_res_shape:?}"
     );
     assert!(
-        eng_res_distinct.is_empty() && fb_res_distinct.is_empty(),
+        eng_res_distinct.is_empty(),
         "RestoreBlock must leave NO non-null deleted_at in the subtree; \
-         engine={eng_res_distinct:?} fallback={fb_res_distinct:?}"
+         got {eng_res_distinct:?}"
     );
 }
 
@@ -505,9 +313,6 @@ async fn delete_restore_sql_only_fallback_converges_with_engine_arm() {
 // PARENT — absent from both the tree (`list_children` filters
 // `deleted_at IS NULL`) and trash. The fix restores the contiguous soft-deleted
 // ancestor chain UPWARD, so the child reattaches to a LIVE parent.
-//
-// Both arms (engine via the real foreground pipeline + sql_only fallback)
-// must converge on the SETTLED reprojected state: child AND parent LIVE.
 // ---------------------------------------------------------------------------
 
 /// `(block_id, deleted_at IS NULL)` for parent + child, ordered by id. Used by
@@ -559,12 +364,23 @@ async fn run_orphan_engine_arm() -> Vec<DeleteShapeRow> {
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // The brand-new page create above legitimately fell back to
-    // SQL-only (no space at create time), so the page is ABSENT from the
-    // engine. Seed it directly so the child creates and the Delete/Restore
-    // ops below genuinely take the engine path (a parent-absent create/delete
-    // now falls back rather than corrupting the engine tree).
-    seed_block_into_engine(&state, SPACE_ID, PAGE_ID, "page", None, 0);
+    // The tag of the page is swept off the deleted parent, and has to come
+    // back with it: the re-inherit starts at the restored ancestor.
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
+             VALUES (?, 'tag', 'page-tag', NULL, 0, NULL, ?)",
+    )
+    .bind(TAG_ID)
+    .bind(SPACE_ID)
+    .execute(&pool)
+    .await
+    .expect("seed tag block");
+    sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?, ?)")
+        .bind(PAGE_ID)
+        .bind(TAG_ID)
+        .execute(&pool)
+        .await
+        .expect("tag the page");
 
     for (id, parent) in [(PARENT_ID, PAGE_ID), (CHILD_ID, PARENT_ID)] {
         create_via_loro(&pool, &state, id, "content", Some(parent), 0).await;
@@ -633,132 +449,22 @@ async fn run_orphan_engine_arm() -> Vec<DeleteShapeRow> {
         .expect("apply restore child");
     tx.commit().await.expect("commit restore child");
 
-    // The RestoreBlock op LEGITIMATELY falls back to sql_only here: the
-    // resolution anchor is the child's parent, which is still soft-deleted at
-    // restore time, so `resolve_block_space` (filters `deleted_at IS NULL`)
-    // returns None and the via-loro arm routes to `apply_restore_block_sql_only`
-    // (which calls the SAME `project_restore_block_to_sql` projection). This is
-    // precisely the orphan path the fix targets; we therefore do NOT forbid the
-    // fallback for the restore step — the assertion above already pinned the
-    // engine path for the two deletes.
-    let fallback_after = super::sql_only_fallback::count();
     assert_eq!(
-        fallback_after - fallback_after_deletes,
-        1,
-        "RestoreBlock of a child under a deleted parent must route via the \
-         sql_only restore (space-unresolved fallback), exercising the shared \
-         projection's upward ancestor restore"
+        super::sql_only_fallback::count(),
+        fallback_before,
+        "the restore must run the engine path too"
     );
-
-    snapshot_parent_child_shape(&pool).await
-}
-
-/// Fallback arm for the orphan scenario: NO engine. Seeds parent → child
-/// directly in SQL, then drives the `apply_delete_block_sql_only` /
-/// `apply_restore_block_sql_only` fns directly for the same op sequence.
-/// The child and parent are deleted with DISTINCT timestamps (separate
-/// cohorts) to mirror the production "delete child, later delete parent" order.
-async fn run_orphan_fallback_arm() -> Vec<DeleteShapeRow> {
-    const CHILD_DELETED_AT: i64 = 1_700_000_000_000;
-    const PARENT_DELETED_AT: i64 = 1_700_000_005_000;
-
-    let dir = TempDir::new().expect("tempdir");
-    let pool = init_pool(&dir.path().join("orphan_fallback.db"))
-        .await
-        .expect("init_pool");
-
-    seed_blocks_sql(&pool).await;
-
-    // Tag the PAGE so PARENT + CHILD inherit it. The PARENT's own
-    // `block_tag_inherited` row is swept when the parent is soft-deleted
-    // (`remove_subtree_inherited`); restoring the child must recompute
-    // inheritance rooted at the restored ANCESTOR (the parent), not just the
-    // child, or the restored parent comes back missing its inherited tag.
-    // This guards the inheritance re-rooting in the sql_only fallback
-    // path (`apply_restore_block_sql_only`), which is the path the via-loro
-    // arm ALWAYS routes to for the orphan case (space unresolved off the
-    // tombstoned parent).
-    const TAG_ID: &str = "01HZ0000000000000000DELTAG";
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'tag', 'page-tag', NULL, 0, ?, ?)",
-    )
-    .bind(TAG_ID)
-    .bind(TAG_ID)
-    .bind(SPACE_ID)
-    .execute(&pool)
-    .await
-    .expect("seed tag block");
-    sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?, ?)")
-        .bind(PAGE_ID)
-        .bind(TAG_ID)
-        .execute(&pool)
-        .await
-        .expect("tag the page");
-    {
-        let mut conn = pool.acquire().await.expect("acquire");
-        agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut conn, PAGE_ID)
-            .await
-            .expect("seed inheritance");
-    }
-
-    // 1) DeleteBlock(child) at CHILD_DELETED_AT.
-    let mut conn = pool.acquire().await.expect("acquire");
-    apply_delete_block_sql_only(
-        &mut conn,
-        DeleteBlockPayload {
-            block_id: BlockId::from_trusted(CHILD_ID),
-        },
-        CHILD_DELETED_AT,
-    )
-    .await
-    .expect("apply_delete_block_sql_only child");
-    drop(conn);
-
-    // 2) DeleteBlock(parent) at PARENT_DELETED_AT — the cascade skips the
-    //    already-deleted child (its `deleted_at` is non-null), so the child
-    //    keeps CHILD_DELETED_AT.
-    let mut conn = pool.acquire().await.expect("acquire");
-    apply_delete_block_sql_only(
-        &mut conn,
-        DeleteBlockPayload {
-            block_id: BlockId::from_trusted(PARENT_ID),
-        },
-        PARENT_DELETED_AT,
-    )
-    .await
-    .expect("apply_delete_block_sql_only parent");
-    drop(conn);
-
-    // 3) RestoreBlock(child) with the CHILD's cohort ref — must clear the
-    //    child AND walk up to restore the parent.
-    let mut conn = pool.acquire().await.expect("acquire");
-    apply_restore_block_sql_only(
-        &mut conn,
-        RestoreBlockPayload {
-            block_id: BlockId::from_trusted(CHILD_ID),
-            deleted_at_ref: CHILD_DELETED_AT,
-        },
-    )
-    .await
-    .expect("apply_restore_block_sql_only child");
-    drop(conn);
-
-    // #1884 inheritance-convergence guard: the restored PARENT must regain its
-    // page-inherited tag row (swept at parent-delete time). Asserts the
-    // sql_only restore recomputes inheritance rooted at the restored ancestor.
-    let par_inh: i64 = sqlx::query_scalar(
+    let inherited: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM block_tag_inherited WHERE block_id = ? AND tag_id = ?",
     )
     .bind(PARENT_ID)
     .bind(TAG_ID)
     .fetch_one(&pool)
     .await
-    .expect("query parent inherited tag");
+    .expect("count inherited");
     assert_eq!(
-        par_inh, 1,
-        "sql_only restore must re-inherit the page tag on the restored PARENT \
-         (inheritance recompute rooted at the restored ancestor, not the child)"
+        inherited, 1,
+        "the restored parent inherits the page's tag again"
     );
 
     snapshot_parent_child_shape(&pool).await
@@ -766,13 +472,12 @@ async fn run_orphan_fallback_arm() -> Vec<DeleteShapeRow> {
 
 /// Restoring a child whose parent was deleted AFTER it must reconnect
 /// the child to a LIVE parent — restoring the soft-deleted ancestor chain
-/// upward — in BOTH the engine and sql_only arms. Without the upward restore
+/// upward. Without the upward restore
 /// the child becomes a live orphan under a tombstoned parent, absent from both
 /// the tree and trash.
 #[tokio::test]
 async fn restore_child_under_deleted_parent_restores_ancestor_chain() {
     let engine_shape = run_orphan_engine_arm().await;
-    let fallback_shape = run_orphan_fallback_arm().await;
 
     // ids sort lexicographically: ...DELCHD < ...DELPAR.
     let expected: Vec<DeleteShapeRow> = vec![
@@ -784,15 +489,5 @@ async fn restore_child_under_deleted_parent_restores_ancestor_chain() {
         engine_shape, expected,
         "engine arm: restoring the child must restore its deleted PARENT too \
          (no live orphan); got {engine_shape:?}"
-    );
-    assert_eq!(
-        fallback_shape, expected,
-        "sql_only arm: restoring the child must restore its deleted PARENT too \
-         (no live orphan); got {fallback_shape:?}"
-    );
-    assert_eq!(
-        engine_shape, fallback_shape,
-        "engine and sql_only arms must converge on identical settled state; \
-         engine={engine_shape:?} fallback={fallback_shape:?}"
     );
 }

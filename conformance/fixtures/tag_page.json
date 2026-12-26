@@ -122,7 +122,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 31,
+      "count": 24,
       "ops": [
         {
           "op_type": "create_block"
@@ -150,22 +150,10 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "edit_block"
@@ -174,15 +162,7 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "delete_block"
@@ -210,15 +190,7 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "edit_block"
@@ -249,7 +221,7 @@
       "code": null,
       "error": null,
       "name": "the_book_tag",
-      "returns": ["B3#block_type=tag#content=book#parent_id=null#position=1000001"]
+      "returns": ["B3#block_type=tag#content=book#parent_id=null#position=3"]
     },
     {
       "code": null,
@@ -309,7 +281,7 @@
       "code": null,
       "error": null,
       "name": "the_reading_tag",
-      "returns": ["B6#block_type=tag#content=reading#parent_id=null#position=1000001"]
+      "returns": ["B6#block_type=tag#content=reading#parent_id=null#position=6"]
     },
     {
       "code": null,
@@ -360,7 +332,7 @@
       "code": null,
       "error": null,
       "name": "the_legacy_tag",
-      "returns": ["B8#block_type=tag#content=legacy#parent_id=null#position=1000001"]
+      "returns": ["B8#block_type=tag#content=legacy#parent_id=null#position=8"]
     },
     {
       "code": null,
@@ -390,7 +362,7 @@
       "code": null,
       "error": null,
       "name": "the_comic_tag",
-      "returns": ["B9#block_type=tag#content=comic#parent_id=null#position=1000001"]
+      "returns": ["B9#block_type=tag#content=comic#parent_id=null#position=9"]
     },
     {
       "code": "TagPageTitleTaken",
@@ -430,7 +402,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O8, O9 — C2.",
+      "comment": "O8 — C2.",
       "name": "the_book_tag",
       "via": "command"
     },
@@ -439,7 +411,7 @@
         "tagId": "C2"
       },
       "command": "create_tag_page",
-      "comment": "O10, O11 — C3, the page `Tag/book` in the tag's space.",
+      "comment": "O9 — C3, the page `Tag/book` in the tag's space.",
       "name": "a_tag_makes_its_page",
       "via": "command"
     },
@@ -502,7 +474,7 @@
         "spaceId": "C1"
       },
       "command": "create_page_in_space",
-      "comment": "O12, O13 — C4: `Tag` alone is outside the path.",
+      "comment": "O10 — C4: `Tag` alone is outside the path.",
       "name": "the_bare_word_is_an_ordinary_title",
       "via": "command"
     },
@@ -536,7 +508,7 @@
         "toText": "tag/Book"
       },
       "command": "edit_block",
-      "comment": "O14 — the same name under the key, so still the tag's page.",
+      "comment": "O11 — the same name under the key, so still the tag's page.",
       "name": "a_tags_page_respells_its_title",
       "via": "command"
     },
@@ -553,7 +525,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O15, O16 — C5.",
+      "comment": "O12 — C5.",
       "name": "the_reading_tag",
       "via": "command"
     },
@@ -562,7 +534,7 @@
         "tagId": "C5"
       },
       "command": "create_tag_page",
-      "comment": "O17, O18 — C6, `Tag/reading`.",
+      "comment": "O13 — C6, `Tag/reading`.",
       "name": "reading_makes_its_page",
       "via": "command"
     },
@@ -571,7 +543,7 @@
         "blockId": "C5"
       },
       "command": "delete_block",
-      "comment": "O19 — the tag goes to the Trash; its page stays, an ordinary page under the path.",
+      "comment": "O14 — the tag goes to the Trash; its page stays, an ordinary page under the path.",
       "name": "reading_is_deleted",
       "via": "command"
     },
@@ -593,7 +565,7 @@
         "toText": "Reading notes"
       },
       "command": "edit_block",
-      "comment": "O20 — no live tag `reading`, so the page is free to go.",
+      "comment": "O15 — no live tag `reading`, so the page is free to go.",
       "name": "a_page_whose_tag_is_gone_leaves_the_path",
       "via": "command"
     },
@@ -603,16 +575,16 @@
         "toText": "Reading"
       },
       "command": "edit_block",
-      "comment": "O21 the tag, O22 its page: C3 is `Tag/Reading`.",
+      "comment": "O16 the tag, O17 its page: C3 is `Tag/Reading`.",
       "name": "a_tag_rename_moves_its_page",
       "via": "command"
     },
     {
       "args": {
-        "ops": ["O22", "O21"]
+        "ops": ["O17", "O16"]
       },
       "command": "undo_ops",
-      "comment": "O23, O24 — the tag is `book` and C3 `tag/Book` again.",
+      "comment": "O18, O19 — the tag is `book` and C3 `tag/Book` again.",
       "name": "one_undo_moves_both_back",
       "via": "command"
     },
@@ -700,7 +672,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O28, O29 — C8, a tag with no page.",
+      "comment": "O22 — C8, a tag with no page.",
       "name": "the_comic_tag",
       "via": "command"
     },
@@ -722,7 +694,7 @@
         "toText": "Tag/novel"
       },
       "command": "edit_block",
-      "comment": "O30 the page, O31 its tag: C2 is `novel`.",
+      "comment": "O23 the page, O24 its tag: C2 is `novel`.",
       "name": "a_tags_page_rename_renames_its_tag",
       "via": "command"
     }

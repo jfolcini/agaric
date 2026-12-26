@@ -1949,8 +1949,7 @@ fn read_engine_view(
 }
 
 const ENGINE_ROW_MISSING_OWNER: &str = "the block's ops took the SQL-only fallback \
-     (SqlOnlyFallbackReason::EngineMissingTarget, or SpaceUnresolved before its space \
-     resolved) and nothing replayed them into the engine: since #5418 a snapshot pass advances \
+     and nothing replayed them into the engine: since #5418 a snapshot pass advances \
      the apply cursor, so boot replays only the ops after it. The engine is what syncs and what \
      an engine-first recovery reprojects, so this block reaches no peer and does not survive \
      that recovery";

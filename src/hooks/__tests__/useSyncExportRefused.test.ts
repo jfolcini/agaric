@@ -59,11 +59,11 @@ describe('useSyncExportRefused', () => {
   it('stores the refused spaces, and a later empty report clears them', async () => {
     renderHook(() => useSyncExportRefused())
 
-    await emit({ type: 'export_refused', space_ids: ['SPACE_WORK'] })
-    expect(useSyncStore.getState().exportRefusedSpaces).toEqual(['SPACE_WORK'])
+    await emit({ type: 'export_refused', refused: true })
+    expect(useSyncStore.getState().exportRefused).toBe(true)
 
-    await emit({ type: 'export_refused', space_ids: [] })
-    expect(useSyncStore.getState().exportRefusedSpaces).toEqual([])
+    await emit({ type: 'export_refused', refused: false })
+    expect(useSyncStore.getState().exportRefused).toBe(false)
   })
 
   it('does not listen outside Tauri', () => {
@@ -83,6 +83,6 @@ describe('useSyncExportRefused', () => {
         expect.any(Error),
       )
     })
-    expect(useSyncStore.getState().exportRefusedSpaces).toEqual([])
+    expect(useSyncStore.getState().exportRefused).toBe(false)
   })
 })

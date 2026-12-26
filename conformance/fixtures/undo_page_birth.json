@@ -1,5 +1,5 @@
 {
-  "description": "#5259 — positional undo stops at a page's BIRTH. `create_page_in_space` appends two ops in one transaction — the root's own `create_block` and its first `set_property(space)` — and page creation pushes no frontend undo entry, so a Ctrl+Z past the page's content fell through to `undo_page_group`, whose walk seeded on those two and reverted them: a soft-deleted root left open as a blank page, or (undoing the space assignment alone) a page in no space at all. `enumerate_undo_group_in_tx` now excludes the root's `create_block` and its first `set_property(space)` from the row universe, so the first undo reverts the typing alone — the window here is wide enough to have swallowed all three. The next undo, at the depth the frontend advanced to, answers an empty group rather than reaching the birth; `page_undo_stops_at_the_pages_birth_5259` pins it, because a `[]` return is not a record the #3083 ratchet accepts. The settled snapshot is the evidence: the page row keeps `deleted_at: null`, the typed block is a tombstone, and the digest holds ONE reverse op, not three.",
+  "description": "#5259 — positional undo stops at a page's BIRTH. `create_page_in_space` appends the root's `create_block`, which names its space, and page creation pushes no frontend undo entry, so a Ctrl+Z past the page's content fell through to `undo_page_group`, whose walk seeded on that op and reverted it: a soft-deleted root left open as a blank page. `enumerate_undo_group_in_tx` excludes the root's `create_block` from the row universe, so the first undo reverts the typing alone — the window here is wide enough to have swallowed both. The next undo, at the depth the frontend advanced to, answers an empty group rather than reaching the birth; `page_undo_stops_at_the_pages_birth_5259` pins it, because a `[]` return is not a record the #3083 ratchet accepts. The settled snapshot is the evidence: the page row keeps `deleted_at: null`, the typed block is a tombstone, and the digest holds ONE reverse op, not two.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -57,7 +57,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 11,
+      "count": 10,
       "ops": [
         {
           "op_type": "create_block"
@@ -83,10 +83,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "create_block"
@@ -147,7 +143,7 @@
         "spaceId": "C1"
       },
       "command": "create_page_in_space",
-      "comment": "The birth: `create_block` for the root (`C2`) and its first `set_property(space)`, in one transaction and so inside any undo window.",
+      "comment": "The birth: `create_block` for the root (`C2`), inside the undo window.",
       "name": "the_page_is_born",
       "via": "command"
     },
@@ -172,7 +168,7 @@
         "windowMs": 60000
       },
       "command": "undo_page_group",
-      "comment": "The window swallows every op this fixture made, so without the exclusion the group is THREE rows ending in the root's own create — the page trashed. With it, one row: the typing.",
+      "comment": "The window swallows every op this fixture made, so without the exclusion the group is two rows ending in the root's own create — the page trashed. With it, one row: the typing.",
       "name": "ctrl_z_undoes_the_typing_only",
       "via": "command"
     }

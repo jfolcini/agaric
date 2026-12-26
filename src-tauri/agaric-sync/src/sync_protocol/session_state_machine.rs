@@ -21,10 +21,9 @@
 //!   current [`SyncState`] (out-of-order messages transition to
 //!   [`SyncState::Failed`]).
 //! * Computing what to send the remote in response to its
-//!   `HeadExchange` — one [`SyncMessage::LoroSync`] per registered
-//!   space (built from [`agaric_engine::loro::shared`]'s
+//!   `HeadExchange` — one [`SyncMessage::LoroSync`] (built from [`agaric_engine::loro::shared`]'s
 //!   [`agaric_engine::loro::registry::LoroEngineRegistry`]).  When the
-//!   registry exists but is empty (no spaces touched yet) we
+//!   registry exists but is empty (nothing written yet) we
 //!   short-circuit straight to `SyncComplete` — no streaming-phase
 //!   payload — and the remote's state validation accepts
 //!   `SyncComplete` in `ExchangingHeads` to absorb the empty-stream
@@ -125,7 +124,7 @@ fn peer_is_older_from_engine_refusal(message: &str) -> Option<bool> {
 ///   match the peer the daemon connected to, and (2) the
 ///   `SyncComplete` fallback described above.
 ///
-/// * **`pending_loro_messages`** holds the
+/// * **`pending_loro_message`** holds the
 ///   [`LoroSyncMessage`](crate::sync_protocol::loro_sync_types::LoroSyncMessage)s
 ///   we owe the remote.  Populated when entering
 ///   [`SyncState::StreamingOps`] (after processing the remote's
@@ -163,14 +162,11 @@ pub struct SyncOrchestrator {
     host: Arc<dyn ApplyHost>,
     pub state: SyncState,
     session: SyncSession,
-    /// Pending [`LoroSyncMessage`]s queued for streaming. Populated
-    /// when entering [`SyncState::StreamingOps`] from
-    /// [`agaric_engine::loro::shared`] (one message per registered space — a
-    /// [`LoroSyncMessage::Update`] delta when the initiator advertised a
-    /// version vector for that space in its `HeadExchange`, otherwise a
-    /// full [`LoroSyncMessage::Snapshot`]); drained one per call to
+    /// The document's message, queued when [`SyncState::StreamingOps`] is
+    /// entered: a [`LoroSyncMessage::Update`] when the initiator advertised a
+    /// version vector, otherwise a [`LoroSyncMessage::Snapshot`]. Taken by
     /// [`next_message`](Self::next_message).
-    pending_loro_messages: VecDeque<crate::sync_protocol::loro_sync_types::LoroSyncMessage>,
+    pending_loro_message: Option<crate::sync_protocol::loro_sync_types::LoroSyncMessage>,
     remote_device_id: Option<String>,
     /// When set, the orchestrator validates that the remote device_id
     /// received in HeadExchange matches this expected peer identity.
@@ -213,13 +209,13 @@ pub struct SyncOrchestrator {
     /// starves the reverse direction (`peers_due_for_resync` never finds
     /// the initiator overdue under sustained activity).
     streamed_to_peer: bool,
-    /// The peer's per-space Loro version vectors as advertised in this
+    /// The peer's Loro version vectors as advertised in this
     /// session's `HeadExchange`, stashed so the streamer can persist them to
     /// `peer_refs.loro_vv_bytes` **on session completion** (not at handshake —
     /// a session that fails mid-stream must not record a frontier the peer
     /// never actually received). Read back on the next session as the
-    /// incremental-export floor when the initiator advertises no vv for a
-    /// space, retiring the every-tick full-snapshot churn.
+    /// incremental-export floor when the initiator advertises no
+    /// vv, retiring the every-tick full-snapshot churn.
     peer_advertised_loro_vvs: Vec<crate::sync_protocol::types::SpaceVersionVector>,
     /// See [`Self::peer_holds_news`].
     peer_holds_news: bool,
@@ -229,7 +225,7 @@ pub struct SyncOrchestrator {
     /// via [`collect_ops_for_peer`] when building the streaming reply.
     peer_advertised_heads: Vec<DeviceHead>,
     /// audit-only op-log batches queued for the peer, drained
-    /// after [`pending_loro_messages`] by [`next_message`](Self::next_message)
+    /// after [`pending_loro_message`] by [`next_message`](Self::next_message)
     /// so op records ride the tail of the same streaming phase as the
     /// `LoroSync` deltas. Each entry becomes one
     /// [`SyncMessage::OpLogBatch`]; the receiver hands every record to
@@ -270,7 +266,7 @@ impl SyncOrchestrator {
             device_id,
             host,
             state: SyncState::Idle,
-            pending_loro_messages: VecDeque::new(),
+            pending_loro_message: None,
             remote_device_id: None,
             expected_remote_id: None,
             refused_offers: Arc::default(),
@@ -308,25 +304,20 @@ impl SyncOrchestrator {
         self.host.loro_state()
     }
 
-    /// Incremental sync: collect this device's per-space Loro version
-    /// vectors to advertise in `HeadExchange`. The responder uses them to
-    /// stream an incremental [`LoroSyncMessage::Update`] (the delta since
-    /// our vv) per space instead of a full snapshot. Empty when no Loro
-    /// state is initialised (the responder then falls back to snapshots).
+    /// This device's Loro version vector, to advertise in `HeadExchange`: the
+    /// responder sends the delta since it instead of a full snapshot. Empty
+    /// when no document is loaded, and the responder then sends a snapshot.
     fn collect_local_loro_vvs(&self) -> Vec<crate::sync_protocol::types::SpaceVersionVector> {
-        let state = self.loro_state();
-        let mut out = Vec::new();
-        for sid in state.registry.doc_keys() {
-            // Read-only accessor: must NOT bump the registry dirty_count, or
-            // every initiated session would arm a spurious full-disk snapshot
-            // of all spaces — the opposite of this change's goal. `None` only
-            // races a concurrent unregister; the responder then sends a full
-            // snapshot for that space, which is safe.
-            if let Some(vv) = state.registry.loro_vv(&sid) {
-                out.push(crate::sync_protocol::types::SpaceVersionVector { space_id: sid, vv });
-            }
-        }
-        out
+        let vault = agaric_engine::loro::doc_key::DocKey::vault();
+        // Read-only accessor: must NOT bump the registry dirty_count, or every
+        // initiated session would arm a spurious full-disk snapshot.
+        let vv = self.loro_state().registry.loro_vv(&vault);
+        vv.map(|vv| crate::sync_protocol::types::SpaceVersionVector {
+            space_id: vault,
+            vv,
+        })
+        .into_iter()
+        .collect()
     }
 
     /// Set the authoritative remote device_id for this session.
@@ -574,7 +565,7 @@ impl SyncOrchestrator {
     /// Generate the initial `HeadExchange` message to kick off sync.
     pub async fn start(&mut self) -> Result<SyncMessage, AppError> {
         let heads = get_local_heads(&self.pool).await?;
-        // Advertise our per-space Loro version vectors so the responder can
+        // Advertise our Loro version vectors so the responder can
         // Ship deltas (Update) instead of full snapshots (#87 §10.5).
         let loro_vvs = self.collect_local_loro_vvs();
         // If we are mid-pairing (our pending-pairing marker holds the
@@ -694,8 +685,8 @@ impl SyncOrchestrator {
             }
             // SyncComplete valid in StreamingOps (Complete is terminal,
             // already caught above) and in ExchangingHeads (the
-            // empty-stream short-circuit: when the remote has zero
-            // registered spaces, `head_exchange_outgoing_loro` skips
+            // empty-stream short-circuit: when the remote has no
+            // document loaded, `head_exchange_outgoing_loro` skips
             // the streaming phase entirely and replies with
             // `SyncComplete` directly).
             (
@@ -725,8 +716,8 @@ impl SyncOrchestrator {
                 | SyncMessage::FileTransferComplete,
             ) => {}
             // OpLogBatch rides the tail of the streaming
-            // phase: the responder appends it after its LoroSync deltas (or,
-            // for a device with no registered spaces, as the sole stream), so
+            // phase: the responder appends it after its LoroSync (or,
+            // for a device with no document loaded, as the sole stream), so
             // it is valid in the same states as LoroSync — `StreamingOps`
             // (after ≥1 LoroSync) or `ExchangingHeads` (pure-audit stream, the
             // responder's first reply). The dispatch match below ingests each
@@ -846,7 +837,7 @@ impl SyncOrchestrator {
         self.remote_device_id = Some(remote_id.clone());
         self.session.remote_device_id = remote_id;
 
-        // Stash the peer's advertised per-space Loro VVs so the
+        // Stash the peer's advertised Loro VV so the
         // streamer can persist them to `peer_refs.loro_vv_bytes` on
         // session completion (churn-cutting export floor next round).
         self.peer_advertised_loro_vvs = loro_vvs.clone();
@@ -904,14 +895,6 @@ impl SyncOrchestrator {
             self.peer_holds_news = peer_advertises_news(&local_loro_vvs, &loro_vvs, &answered)?;
         }
 
-        // Outgoing streaming-phase payload is one
-        // [`SyncMessage::LoroSync`] per registered space (built
-        // from [`agaric_engine::loro::shared`]). If the registry exists
-        // but is empty the head-exchange short-circuits to
-        // `SyncMessage::SyncComplete` rather than emitting a
-        // zero-byte sentinel `LoroSync`. The initiator's advertised
-        // per-space version vectors select an incremental Update
-        // (delta since their vv) over a full snapshot where present.
         self.head_exchange_outgoing_loro(&loro_vvs).await
     }
 
@@ -928,15 +911,13 @@ impl SyncOrchestrator {
     ) {
         // Accumulate the resolved page ids (deduped) across this session's inbound
         // LoroSync messages so the terminal `SyncEvent::Complete` carries the full
-        // targeted-invalidation set. A space with many touched pages, or a multi-space
-        // session, contributes them all here.
+        // targeted-invalidation set.
         for pid in changed_page_ids {
             if !self.session.changed_page_ids.contains(&pid) {
                 self.session.changed_page_ids.push(pid);
             }
         }
-        // This counts inbound LoroSync *messages* (one per space, each a full CRDT
-        // snapshot/update), not individual CRDT operations. The UI surfaces it as "Ops
+        // This counts inbound LoroSync *messages* (a snapshot or an update each), not individual CRDT operations. The UI surfaces it as "Ops
         // Received"; see the i18n tooltip, which is worded as "sync messages" to match
         // this semantics.
         self.session.ops_received = self.session.ops_received.saturating_add(1);
@@ -975,11 +956,7 @@ impl SyncOrchestrator {
 
     /// Turn `apply_remote`'s unreachable-`from_vv` signal into the `ResetRequired`
     /// reply that hands the session to the daemon-level snapshot catch-up.
-    fn request_snapshot_fallback(
-        &mut self,
-        space_id: &agaric_engine::loro::doc_key::DocKey,
-        reason: &str,
-    ) -> SyncMessage {
+    fn request_snapshot_fallback(&mut self, reason: &str) -> SyncMessage {
         // The import was NOT
         // attempted because the peer's
         // `from_vv` is not reachable from
@@ -988,11 +965,7 @@ impl SyncOrchestrator {
         // daemon layer drive snapshot
         // catch-up via
         // `sync_daemon::snapshot_transfer`.
-        let full_reason = format!(
-            "loro-sync update from_vv unreachable for space {space_id}: \
-             {reason}",
-            space_id = space_id.as_str(),
-        );
+        let full_reason = format!("loro-sync update from_vv unreachable: {reason}");
         self.state = SyncState::ResetRequired;
         self.session.state = SyncState::ResetRequired;
         // Same side-exit as `on_head_exchange`'s
@@ -1069,8 +1042,8 @@ impl SyncOrchestrator {
                 )
                 .await;
             }
-            ApplyOutcome::SnapshotFallbackRequested { space_id, reason } => {
-                return Ok(Some(self.request_snapshot_fallback(&space_id, &reason)));
+            ApplyOutcome::SnapshotFallbackRequested { reason } => {
+                return Ok(Some(self.request_snapshot_fallback(&reason)));
             }
         }
         // The old "shared state not initialised" failure arm is gone —
@@ -1078,25 +1051,14 @@ impl SyncOrchestrator {
         // so an un-importable LoroSync payload is unrepresentable here.
 
         if !is_last {
-            // A streamer with multiple registered spaces ships
-            // one `LoroSync` per space (only the last `is_last: true`).
-            // We just parked in `ApplyingOps` for the import above; if
-            // we return still in `ApplyingOps`, the NEXT space's
-            // `LoroSync` hits the state-validation match — which only
-            // accepts `LoroSync` in `StreamingOps | ExchangingHeads` —
-            // and the wildcard arm rejects it as "LoroSync received
-            // before HeadExchange", failing an otherwise valid
-            // multi-space session. Restore `StreamingOps` so the
-            // streaming phase continues to accept the remaining
-            // per-space messages.
+            // The op records follow. Back to `StreamingOps`, the state that
+            // accepts them.
             self.state = SyncState::StreamingOps;
             self.session.state = SyncState::StreamingOps;
-            return Ok(None); // wait for more LoroSync messages
+            return Ok(None);
         }
 
-        // Final LoroSync of the batch and no audit records follow
-        // (the responder sets `is_last` on the very last message across
-        // both queues). Transition to Complete and send our
+        // No audit records follow. Transition to Complete and send our
         // SyncComplete. Loro's import has already converged the engine
         // state, so no further merge step is needed.
         self.complete_pull_session().await
@@ -1156,7 +1118,7 @@ impl SyncOrchestrator {
             self.record_pull_in_tx(&peer_id, &last_hash).await?;
         }
 
-        // The streamer persists the peer's advertised per-space
+        // The streamer persists the peer's advertised
         // VVs now that the session has completed (the initiator acked
         // with this SyncComplete), so the next session can ship an
         // incremental Update from that frontier. No-op for the puller
@@ -1174,7 +1136,7 @@ impl SyncOrchestrator {
             changed_page_ids: self.session.changed_page_ids.clone(),
             // The honest change count. `Some(0)` here is a
             // converged no-op session and is what keeps the frontend
-            // silent; `ops_received` beside it is the per-space
+            // silent; `ops_received` beside it is the
             // message count and is a non-zero constant on exactly
             // that session.
             changed_blocks: Some(self.session.changed_blocks),
@@ -1296,8 +1258,8 @@ impl SyncOrchestrator {
 
             // ---- LoroSync ----------------------------
             // Dispatch each `LoroSync` payload to `apply_remote`. The
-            // sender never emits a zero-byte `Snapshot` for the no-
-            // spaces case, so the receiver always has real bytes to
+            // sender never emits a zero-byte `Snapshot` for the empty
+            // case, so the receiver always has real bytes to
             // import.
             //
             // `apply_remote` may return
@@ -1548,7 +1510,7 @@ impl SyncOrchestrator {
         Ok(())
     }
 
-    /// Persist the peer's advertised per-space Loro VVs to
+    /// Persist the peer's advertised Loro VVs to
     /// `peer_refs.loro_vv_bytes` on session completion.
     ///
     /// Only the streamer (responder) populates `peer_advertised_loro_vvs` — it
@@ -1617,123 +1579,83 @@ impl SyncOrchestrator {
         Ok(floor)
     }
 
-    /// Build and queue outgoing [`SyncMessage::LoroSync`] messages,
-    /// one per [`DocKey`] currently held in the caller-supplied
-    /// `LoroState`'s registry (engine state is threaded in
-    /// explicitly; there is no process-global accessor).
+    /// Build and queue the reply to a `HeadExchange`: one
+    /// [`SyncMessage::LoroSync`] with the document, then the op records.
     ///
-    /// Strategy:
-    /// * Build one message per registered space via
-    ///   [`crate::sync_protocol::loro_sync::prepare_outgoing`]. When the
-    ///   initiator advertised a version vector for the space (looked up
-    ///   from `peer_vvs`), ship an incremental Update (the delta since
-    ///   that vv); otherwise — a space the initiator lacks, or an older
-    ///   peer that sent no vvs — ship a full Snapshot (`peer_vv = None`).
-    /// * Mark the **last** message with `is_last: true`; everything
-    ///   else with `is_last: false`. The receiver transitions to
-    ///   `Merging`/`Complete` when it processes the `is_last: true`
-    ///   message.
-    /// * If the registry has no spaces (Loro state not yet initialised,
-    ///   no spaces touched yet, etc.), short-circuit straight to
-    ///   [`SyncMessage::SyncComplete`] — no streaming-phase payload at
-    ///   all. The receiver's state validation accepts `SyncComplete` in
-    ///   `ExchangingHeads` so the peer advances cleanly without ever
-    ///   entering `StreamingOps`.
+    /// The document goes as an Update (the delta since the vv the initiator
+    /// advertised), or as a full Snapshot to one that advertised none. The last
+    /// message of the stream carries `is_last: true`, which tells the receiver
+    /// to complete.
     ///
-    /// State transition: `ExchangingHeads` → `StreamingOps` (when at
-    /// least one space is registered) or `ExchangingHeads` →
-    /// `Complete` (empty-stream short-circuit).
+    /// With no document loaded and no op record to send, the reply is
+    /// [`SyncMessage::SyncComplete`]: the receiver accepts it in
+    /// `ExchangingHeads` and never enters `StreamingOps`.
+    ///
+    /// State transition: `ExchangingHeads` → `StreamingOps`, or →
+    /// `Complete` when there is nothing to send.
     #[tracing::instrument(skip_all, err)]
     async fn head_exchange_outgoing_loro(
         &mut self,
         peer_vvs: &[crate::sync_protocol::types::SpaceVersionVector],
     ) -> Result<Option<SyncMessage>, AppError> {
         use crate::sync_protocol::loro_sync;
-        use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
 
-        // Snapshot the registry's currently-registered space ids
-        // (engine state is always present — threaded from the
-        // materializer / test override; an empty registry simply means
-        // nothing to ship).
+        // Engine state is always present — threaded from the materializer or a
+        // test override; an empty registry simply means nothing to ship.
         let loro_state = self.loro_state();
-        let space_ids: Vec<agaric_engine::loro::doc_key::DocKey> = loro_state.registry.doc_keys();
+        let vault = agaric_engine::loro::doc_key::DocKey::vault();
 
         // Audit-only op records the peer still lacks, batched
         // for the wire. Empty unless we hold op records beyond its advertised
         // per-device frontier.
-        // These stream *after* the LoroSync deltas (see `next_message`), so a
-        // device with no registered spaces but pending audit records still
-        // replicates them.
+        // These stream *after* the LoroSync (see `next_message`), so a device
+        // with no document loaded but pending audit records still replicates
+        // them.
         let op_batches = self.collect_op_batches_for_peer().await?;
 
-        // Enumerate spaces and build one LoroSync per space. When the
-        // initiator advertised a version vector for a space, ship an
-        // incremental Update (the delta since their vv); otherwise — a
-        // space the initiator doesn't have, or an older peer that sent no
-        // Vvs — ship a full Snapshot. The receiver's reachability
-        // gate (`apply_remote`) catches an unreachable `from_vv` and falls
-        // back to a snapshot, so a stale advertised vv is safe. Skipped
-        // entirely when the registry is empty (nothing to ship).
-        let mut messages: VecDeque<LoroSyncMessage> = VecDeque::with_capacity(space_ids.len());
-        let mut refused: Vec<agaric_engine::loro::doc_key::DocKey> = Vec::new();
-        if !space_ids.is_empty() {
-            // Read the vault-wide SQL-soft-deleted id set ONCE for this
-            // whole sync round, then thread it into every per-space
-            // `prepare_outgoing`, rather than each space re-running the identical
-            // full-vault `SELECT id FROM blocks WHERE deleted_at IS NOT NULL` (S
-            // identical reads on every sync tick / debounced change / mDNS
-            // discovery). The set's content does not depend on the space, so
-            // sharing it across spaces is behaviour-preserving.
-            let sql_deleted = loro_sync::read_sql_soft_deleted_ids(&self.pool).await?;
-
+        // When the initiator advertised a version vector, ship an incremental
+        // Update (the delta since it); otherwise a full Snapshot. The receiver's
+        // reachability gate (`apply_remote`) catches an unreachable `from_vv`
+        // and falls back to a snapshot, so a stale advertised vv is safe.
+        let mut message = None;
+        let mut refused = false;
+        if loro_state.registry.doc_keys().contains(&vault) {
             let persisted_floor = self.persisted_peer_loro_floor().await?;
-
-            for sid in &space_ids {
-                let peer_vv = peer_vvs
-                    .iter()
-                    .find(|v| &v.space_id == sid)
-                    .map(|v| v.vv.as_slice())
-                    // Fallback: the peer's last-session frontier.
-                    .or_else(|| {
-                        persisted_floor
-                            .iter()
-                            .find(|v| &v.space_id == sid)
-                            .map(|v| v.vv.as_slice())
-                    });
-                // Freshness gate: `prepare_outgoing` returns `None` when the
-                // engine is stale vs SQL for this space (it would export a block SQL
-                // has soft-deleted) and its one repair did not settle that. On
-                // refusal, skip the space — emit no payload for it this round, and
-                // name it in the round's report below.
-                match loro_sync::prepare_outgoing(
-                    &self.pool,
-                    &loro_state.registry,
-                    sid,
-                    &self.device_id,
-                    peer_vv,
-                    &sql_deleted,
-                )
-                .await?
-                {
-                    Some(m) => messages.push_back(m),
-                    None => {
-                        tracing::warn!(
-                            device_id = %self.device_id,
-                            space_id = %sid.as_str(),
-                            "loro: #1257 freshness gate refused export for space; \
-                             skipping it in this push"
-                        );
-                        refused.push(sid.clone());
-                    }
-                }
+            let vv_in = |vvs: &[crate::sync_protocol::types::SpaceVersionVector]| {
+                vvs.iter()
+                    .find(|v| v.space_id == vault)
+                    .map(|v| v.vv.clone())
+            };
+            // Fallback: the peer's last-session frontier.
+            let peer_vv = vv_in(peer_vvs).or_else(|| vv_in(&persisted_floor));
+            let sql_deleted = loro_sync::read_sql_soft_deleted_ids(&self.pool).await?;
+            // `None`: the freshness gate found a block live in the engine that
+            // SQL has soft-deleted, and its one repair did not settle that. The
+            // document stays here this round.
+            message = loro_sync::prepare_outgoing(
+                &self.pool,
+                &loro_state.registry,
+                &vault,
+                &self.device_id,
+                peer_vv.as_deref(),
+                &sql_deleted,
+            )
+            .await?;
+            refused = message.is_none();
+            if refused {
+                tracing::warn!(
+                    device_id = %self.device_id,
+                    "loro: #1257 freshness gate refused the export; \
+                     sending no document in this push"
+                );
             }
         }
-        if let Some(report) = loro_sync::export_refusal_report(&refused) {
+        if let Some(report) = loro_sync::export_refusal_report(refused) {
             self.emit(report);
         }
 
-        // Empty-stream short-circuit. Nothing to ship — no registered spaces
-        // (or every space refused by the freshness gate) AND no audit
+        // Empty-stream short-circuit. Nothing to ship — no document loaded
+        // (or its export refused by the freshness gate) AND no audit
         // records to replicate. Reply `SyncComplete` directly so we do not
         // waste a round-trip on an empty `LoroSync`; the remote's state
         // validation accepts `SyncComplete` in `ExchangingHeads` for exactly
@@ -1745,7 +1667,7 @@ impl SyncOrchestrator {
         // bookkeeping this session still owes lives inside `reply_sync_complete`
         // itself, unconditionally, for exactly that reason: a bookkeeping call
         // gated on `if self.streamed_to_peer` would silently skip this path.
-        if messages.is_empty() && op_batches.is_empty() {
+        if message.is_none() && op_batches.is_empty() {
             return self.reply_sync_complete().await;
         }
 
@@ -1755,12 +1677,11 @@ impl SyncOrchestrator {
         // failed barrier sends nothing.
         agaric_store::db::make_commits_durable(&self.pool).await?;
 
-        // This counts outbound LoroSync *messages* (one per registered
-        // space, each a full CRDT snapshot/update), not individual CRDT
-        // operations. audit op batches are metadata, not state deltas,
+        // This counts outbound LoroSync *messages* (the document's, at most
+        // one), not individual CRDT operations. audit op batches are metadata, not state deltas,
         // so they are deliberately not counted here. Surfaced in the UI as
         // "Ops Sent"; the i18n tooltip is worded as "sync messages" to match.
-        self.session.ops_sent = messages.len();
+        self.session.ops_sent = usize::from(message.is_some());
 
         // We are streaming to the peer — this is the responder
         // (pull-from-us) role. Mark it so the post-session bookkeeping does
@@ -1779,22 +1700,22 @@ impl SyncOrchestrator {
             ops_sent: self.session.ops_sent,
         });
 
-        // Queue the whole outgoing stream (LoroSync deltas first, then op
+        // Queue the whole outgoing stream (the LoroSync first, then op
         // batches) and return the first message. `next_message` orders the two
         // queues and sets `is_last` only on the final message across both — so
         // the receiver completes exactly once, after state deltas AND audit
         // records have arrived. Non-empty here: the short-circuit above
         // returned when both queues were empty.
-        self.pending_loro_messages = messages;
+        self.pending_loro_message = message;
         self.pending_op_batches = VecDeque::from(op_batches);
         Ok(Some(self.next_message().expect(
-            "stream is non-empty: the empty messages + empty op_batches short-circuit returned above",
+            "stream is non-empty: the empty message + empty op_batches short-circuit returned above",
         )))
     }
 
     /// Reply to a `HeadExchange` with `SyncComplete` when there is nothing to
-    /// stream (empty registry, every space refused by the freshness
-    /// gate, and no audit records to replicate). Transitions to
+    /// stream (no document, or its export refused by the freshness gate,
+    /// and no audit records to replicate). Transitions to
     /// `Complete` and emits the terminal event, mirroring the puller-side
     /// completion but from the streamer's empty-stream short-circuit.
     ///
@@ -1838,13 +1759,12 @@ impl SyncOrchestrator {
     /// still serving is withheld.
     ///
     /// The one arguable case is the *degraded* reason this branch fires: the
-    /// freshness gate refusing **every** registered space, i.e. we held
-    /// state and declined to export it. Stamping is still the consistent
-    /// answer — a *partial* refusal already streams and already stamps, so
-    /// exempting the total refusal would buy no guarantee while adding a third
-    /// meaning to the column — and the refusal is not silent: `prepare_outgoing`
-    /// `warn!`s per space per round, and the round names the refused spaces to
-    /// the frontend (`loro_sync::export_refusal_report`).
+    /// freshness gate refusing the document, i.e. we held state and declined
+    /// to export it. Stamping is still the consistent answer — a refusal that
+    /// comes with audit records already streams and already stamps, so
+    /// exempting this one would buy no guarantee while adding a third
+    /// meaning to the column — and the refusal is not silent: it is logged and
+    /// reported to the frontend (`loro_sync::export_refusal_report`).
     ///
     /// The peer's advertised frontier is persisted for the same reason the
     /// normal streaming path persists it: the session completed, so the
@@ -1854,7 +1774,7 @@ impl SyncOrchestrator {
     /// Note what the floor *is*, which is why the degraded case does not make it
     /// unsafe to persist: it is the frontier the **peer** advertised holding, not
     /// a record of what we sent. Failing to satisfy it does not make it false.
-    /// It is consulted only when the peer advertises no vv for a space next time
+    /// It is consulted only when the peer advertises no vv next time
     /// (`head_exchange_outgoing_loro`'s `or_else`), and a stale or ahead floor is
     /// already handled by the receiver's `apply_remote` reachability gate, which
     /// falls back to a snapshot on an unbridgeable `from_vv`.
@@ -2043,7 +1963,7 @@ impl SyncOrchestrator {
             // ops (empty when no Imported outcome occurred).
             changed_page_ids: self.session.changed_page_ids.clone(),
             // Blocks this pull actually moved. A pull that imported
-            // only empty per-space deltas reports `Some(0)` and is silent.
+            // only an empty delta reports `Some(0)` and is silent.
             changed_blocks: Some(self.session.changed_blocks),
         });
         Ok(Some(SyncMessage::SyncComplete { last_hash }))
@@ -2100,7 +2020,7 @@ impl SyncOrchestrator {
     /// }
     /// ```
     ///
-    /// The stream is ordered: all per-space [`SyncMessage::LoroSync`] deltas
+    /// The stream is ordered: the document's [`SyncMessage::LoroSync`]
     /// first, then any audit-only [`SyncMessage::OpLogBatch`] messages.
     /// The single final message overall — the last op batch, or the last
     /// `LoroSync` when there are no op batches — carries `is_last: true`, so
@@ -2111,12 +2031,11 @@ impl SyncOrchestrator {
         // fires, both queues stay empty and the session reply is
         // `SyncComplete` (returned directly from `handle_message`) —
         // `next_message` then returns `None` immediately. Otherwise it
-        // drains the LoroSync queue, then the op-batch queue, one message
+        // hands out the LoroSync, then the op batches, one message
         // at a time. `is_last` is only set on the very last message across
         // *both* queues.
-        if let Some(msg) = self.pending_loro_messages.pop_front() {
-            let is_last =
-                self.pending_loro_messages.is_empty() && self.pending_op_batches.is_empty();
+        if let Some(msg) = self.pending_loro_message.take() {
+            let is_last = self.pending_op_batches.is_empty();
             return Some(SyncMessage::LoroSync { msg, is_last });
         }
         if let Some(records) = self.pending_op_batches.pop_front() {

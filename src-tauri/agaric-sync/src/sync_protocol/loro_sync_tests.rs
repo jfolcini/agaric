@@ -1269,8 +1269,7 @@ async fn apply_remote_snapshot_into_forked_doc_requests_fallback_792() {
         .await
         .expect("the guard returns a typed fallback, not an error");
     match outcome {
-        ApplyOutcome::SnapshotFallbackRequested { space_id, reason } => {
-            assert_eq!(space_id, space);
+        ApplyOutcome::SnapshotFallbackRequested { reason } => {
             assert!(
                 reason.contains("#792") && reason.contains("fork"),
                 "reason must be self-diagnosing, got: {reason}"
@@ -1595,11 +1594,7 @@ async fn apply_remote_update_with_unreachable_from_vv_requests_fallback() {
             .expect("apply_remote must NOT error on unreachable from_vv — it must return the typed fallback variant");
 
     match outcome {
-        ApplyOutcome::SnapshotFallbackRequested {
-            space_id: returned_space,
-            reason,
-        } => {
-            assert_eq!(returned_space, space);
+        ApplyOutcome::SnapshotFallbackRequested { reason } => {
             assert!(
                 reason.contains("from_vv") || reason.contains("oplog_vv"),
                 "reason should mention the vv mismatch context, got: {reason}"

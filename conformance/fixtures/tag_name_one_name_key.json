@@ -44,7 +44,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 11,
+      "count": 10,
       "ops": [
         {
           "op_type": "create_block"
@@ -74,10 +74,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "edit_block"
@@ -117,7 +113,7 @@
       "code": null,
       "error": null,
       "name": "another_tag",
-      "returns": ["B3#block_type=tag#content=Other#parent_id=null#position=1000001"]
+      "returns": ["B3#block_type=tag#content=Other#parent_id=null#position=3"]
     },
     {
       "code": "DuplicatePageTitle",

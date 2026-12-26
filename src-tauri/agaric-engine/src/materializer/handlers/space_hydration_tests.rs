@@ -1,12 +1,5 @@
-//! Space-assignment subtree hydration.
-//!
-//! A page created before its `SetProperty(space)` (the create-then-assign
-//! ordering surfaced by #2249) has no space at create time, so its subtree ops
-//! legitimately fall back to `sql_only` (recorded as `SpaceUnresolved`) — the
-//! blocks never enter any engine. #2326 hydrates the whole subtree into the
-//! per-space engine the moment the space is assigned, so subsequent ops on
-//! those blocks take the live engine path instead of the `EngineMissingTarget`
-//! fallback.
+//! A page's space: the blocks a `SetProperty(space)` puts in the engine when
+//! only SQL holds them, and where the page and its blocks end up.
 //!
 //! These tests drive the SAME `apply_op_tx` production path the LOCAL command /
 //! REMOTE sync routes use, and assert on both the engine tree (via
@@ -36,12 +29,9 @@ const PAGE_ID: &str = "01HZ00000000000000000000P5";
 const CHILD_ID: &str = "01HZ00000000000000000000C7";
 const GRAND_ID: &str = "01HZ00000000000000000000G8";
 const TAG_ID: &str = "01HZ00000000000000000000T9";
-const NESTED_PAGE_ID: &str = "01HZ00000000000000000000N6";
 const DEVICE_ID: &str = "device-space-hydration";
 
-/// Pool with a REGISTERED space block but NO page yet. The page + subtree are
-/// created with no space (mirroring #2249), then `SetProperty(space)` assigns
-/// the space and triggers hydration.
+/// Pool with a REGISTERED space block but NO page yet.
 async fn fresh_pool_with_registered_space() -> (SqlitePool, TempDir) {
     let dir = TempDir::new().expect("tempdir");
     let db_path = dir.path().join("space_hydration.db");
@@ -105,6 +95,7 @@ fn create_op(block_id: &str, block_type: &str, parent: Option<&str>, content: &s
         position: Some(0),
         index: None,
         content: content.into(),
+        space_id: None,
     })
 }
 
@@ -123,37 +114,26 @@ fn set_space_op(block_id: &str, space: Option<&str>) -> OpPayload {
     })
 }
 
-/// Simulate the deferred `SetBlockPageId` materialize task (which the direct
-/// `apply_op_tx` test harness does not run): stamp a content block's `page_id`
-/// so the later `SetProperty(space)` fan-out (`WHERE id = ? OR page_id = ?`)
-/// reaches it and `resolve_block_space` routes its subsequent ops to the space.
-async fn stamp_page_id(pool: &SqlitePool, block_id: &str) {
-    sqlx::query("UPDATE blocks SET page_id = ? WHERE id = ?")
+/// A page, its child and grandchild that SQL alone holds, in no space.
+async fn insert_sql_only_subtree(pool: &SqlitePool) {
+    for (id, block_type, parent, content) in [
+        (PAGE_ID, "page", None, "page"),
+        (CHILD_ID, "content", Some(PAGE_ID), "child"),
+        (GRAND_ID, "content", Some(CHILD_ID), "grand"),
+    ] {
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) \
+                 VALUES (?, ?, ?, ?, 0, ?)",
+        )
+        .bind(id)
+        .bind(block_type)
+        .bind(content)
+        .bind(parent)
         .bind(PAGE_ID)
-        .bind(block_id)
         .execute(pool)
         .await
-        .expect("stamp page_id");
-}
-
-/// Create page + child + grandchild with NO space, page_id stamped on the
-/// content blocks. Leaves the subtree in the pre-assignment #2249 state.
-async fn create_no_space_subtree(pool: &SqlitePool, state: &crate::loro::shared::LoroState) {
-    apply(pool, state, create_op(PAGE_ID, "page", None, "page")).await;
-    apply(
-        pool,
-        state,
-        create_op(CHILD_ID, "content", Some(PAGE_ID), "child"),
-    )
-    .await;
-    apply(
-        pool,
-        state,
-        create_op(GRAND_ID, "content", Some(CHILD_ID), "grand"),
-    )
-    .await;
-    stamp_page_id(pool, CHILD_ID).await;
-    stamp_page_id(pool, GRAND_ID).await;
+        .expect("insert a row SQL alone holds");
+    }
 }
 
 fn space() -> SpaceId {
@@ -161,74 +141,46 @@ fn space() -> SpaceId {
 }
 
 // --------------------------------------------------------------------------
-// 1. No-space creates legitimately fall back (SpaceUnresolved).
+// 1. A page made without a space is in the engine all the same.
 // --------------------------------------------------------------------------
 
 #[tokio::test]
-async fn no_space_creates_take_sql_only_fallback() {
+async fn a_page_made_without_a_space_enters_the_engine_with_its_blocks_7901() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
 
     let before = super::sql_only_fallback::count();
-    apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
-    apply(
-        &pool,
-        &state,
+    for create in [
+        create_op(PAGE_ID, "page", None, "page"),
         create_op(CHILD_ID, "content", Some(PAGE_ID), "child"),
-    )
-    .await;
-    apply(
-        &pool,
-        &state,
-        create_op(GRAND_ID, "content", Some(CHILD_ID), "grand"),
-    )
-    .await;
-    apply(&pool, &state, create_op(TAG_ID, "tag", None, "tag")).await;
-    apply(
-        &pool,
-        &state,
-        create_op(NESTED_PAGE_ID, "page", Some(PAGE_ID), "nested"),
-    )
-    .await;
-    // Each create resolves no space (the page has none yet), so each takes the
-    // SQL-only path. The three under the page (a nested page among them) count
-    // as SpaceUnresolved; the page and tag roots do not, since their
-    // `SetProperty(space)` is still to come.
-    assert_eq!(super::sql_only_fallback::count() - before, 3);
+        create_op(TAG_ID, "tag", None, "tag"),
+    ] {
+        apply(&pool, &state, create).await;
+    }
+    assert_eq!(super::sql_only_fallback::count() - before, 0);
 
-    // Nothing entered the space engine.
-    assert!(
-        state.registry.is_empty(),
-        "no engine should exist before the space is assigned"
-    );
+    state
+        .registry
+        .with_engine(&DocKey::vault(), DEVICE_ID, |engine| {
+            for id in [PAGE_ID, CHILD_ID, TAG_ID] {
+                assert!(engine.contains_block(id), "{id}");
+                assert_eq!(engine.space_of(id), None, "{id} is in no space");
+            }
+        })
+        .expect("engine");
 }
 
 /// App health warns that a change may not reach the other devices for each op
-/// counted here. A property of a block no doc holds is one. The property that
-/// makes a block a space is not: the space's doc gets it right after, and
-/// creating a space would raise the warning.
+/// counted here. A property of a block the engine lacks is one.
 #[tokio::test]
-async fn a_property_no_doc_gets_is_counted_but_not_a_new_spaces_flag() {
+async fn a_property_of_a_block_the_engine_lacks_is_counted() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
 
-    for (key, counted) in [("note", 1), ("is_space", 0)] {
-        let before = super::sql_only_fallback::count();
-        let set = OpPayload::SetProperty(SetPropertyPayload {
-            block_id: BlockId::from_trusted(PAGE_ID),
-            key: key.into(),
-            value_text: Some("true".into()),
-            value_num: None,
-            value_date: None,
-            value_ref: None,
-            value_bool: None,
-            prior: None,
-            value_list: None,
-        });
-        apply(&pool, &state, set).await;
-        assert_eq!(super::sql_only_fallback::count() - before, counted, "{key}");
-    }
+    let before = super::sql_only_fallback::count();
+    apply(&pool, &state, set_property_op(PAGE_ID, "note", "true")).await;
+    assert_eq!(super::sql_only_fallback::count() - before, 1);
 }
 
 // --------------------------------------------------------------------------
@@ -239,7 +191,7 @@ async fn a_property_no_doc_gets_is_counted_but_not_a_new_spaces_flag() {
 async fn set_property_space_hydrates_subtree() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
 
     let before = super::sql_only_fallback::count();
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
@@ -335,7 +287,7 @@ async fn a_spaces_own_block_enters_its_own_doc_with_its_properties() {
 
 // --------------------------------------------------------------------------
 // 3. After hydration, subtree ops take the engine path — ZERO further
-//    EngineMissingTarget fallbacks. This is the whole point of #2326.
+//    fallbacks. This is the whole point of #2326.
 // --------------------------------------------------------------------------
 
 #[tokio::test]
@@ -353,7 +305,7 @@ async fn subtree_ops_take_engine_path_after_hydration() {
     .await
     .unwrap();
 
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
 
     // From here every op resolves the (now-assigned) space AND finds its target
@@ -404,7 +356,7 @@ async fn subtree_ops_take_engine_path_after_hydration() {
     assert_eq!(
         super::sql_only_fallback::count() - before,
         0,
-        "post-hydration subtree ops must take the engine path (zero EngineMissingTarget)"
+        "post-hydration subtree ops must take the engine path (zero fallbacks)"
     );
 }
 
@@ -427,7 +379,7 @@ async fn engine_matches_sql_for_subtree() {
     .await
     .unwrap();
 
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
 
     // Set a non-reserved property and a tag on the child DURING the no-space
     // window (both land in SQL via the sql_only fallback, never the engine).
@@ -514,7 +466,7 @@ async fn engine_matches_sql_for_subtree() {
 async fn re_hydration_and_boot_replay_are_idempotent() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
 
     let before = super::sql_only_fallback::count();
@@ -574,7 +526,7 @@ async fn unregistered_space_skips_hydration() {
 
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
 
     let before = super::sql_only_fallback::count();
     apply(&pool, &state, set_space_op(PAGE_ID, Some(UNREGISTERED))).await;
@@ -603,7 +555,7 @@ async fn unregistered_space_skips_hydration() {
 async fn clearing_space_skips_hydration() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
     // First assign so there is something to clear.
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
 
@@ -675,7 +627,7 @@ async fn a_page_that_changes_space_is_in_the_new_one_alone_on_a_fresh_peer_2907(
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
 
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
@@ -722,7 +674,7 @@ async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
 
     // The page came with a move whose clock ran a day ahead of this one.
@@ -745,6 +697,42 @@ async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
     assert_eq!(placed(), Some((SPACE2_ID.to_owned(), ahead + 1)));
 }
 
+/// A move carries the time it was made: the clock's, or on boot replay its
+/// op's. A replayed move finds a later one in the document and leaves it.
+#[tokio::test]
+async fn a_move_carries_the_time_it_was_made_live_and_replayed_7901() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    register_second_space(&pool).await;
+    let state = crate::loro::shared::LoroState::new();
+    let placed = || {
+        state
+            .registry
+            .with_engine(&DocKey::vault(), DEVICE_ID, |engine| engine.placed(PAGE_ID))
+            .expect("engine")
+            .map(|placed| (placed.space, placed.at))
+            .expect("placed")
+    };
+    insert_sql_only_subtree(&pool).await;
+    let before = agaric_store::db::now_ms();
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    let live = placed().1;
+    assert!((before..=agaric_store::db::now_ms()).contains(&live));
+
+    let later = live + 60_000;
+    for (to, at) in [(SPACE2_ID, later), (SPACE_ID, later - 1)] {
+        let OpPayload::SetProperty(op) = set_space_op(PAGE_ID, Some(to)) else {
+            unreachable!()
+        };
+        let mut tx = pool.begin().await.expect("begin");
+        super::apply_set_property_via_loro(&mut tx, &state, DEVICE_ID, &op, Some(at))
+            .await
+            .expect("replay");
+        tx.commit().await.expect("commit");
+        assert_eq!(placed(), (SPACE2_ID.to_owned(), later), "{to} at {at}");
+        assert_eq!(sql_row(&pool, PAGE_ID).await.2.as_deref(), Some(SPACE2_ID));
+    }
+}
+
 // --------------------------------------------------------------------------
 // 8. #2907 guard: a FIRST-time assignment (no prior space) and a SAME-space
 //    no-op set must NOT prune — the subtree stays intact in S1. This pins the
@@ -755,7 +743,7 @@ async fn a_reassignment_stamps_a_time_later_than_the_move_before_it_7586() {
 async fn first_assignment_and_same_space_set_do_not_prune_2907() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
 
     // FIRST assignment: old_space = None ⇒ prune nothing, hydrate S1.
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
@@ -858,54 +846,39 @@ async fn inherited_rows(pool: &SqlitePool, block_id: &str) -> i64 {
         .expect("count block_tag_inherited")
 }
 
-/// A page keeps its own space: the projection leaves a nested page
-/// unstamped (`page_id = ?` misses a block whose `page_id` is itself), so
-/// seeding it into its parent's doc would put it in a doc its SQL space never
-/// joined, and a peer importing that doc projects it into that space.
+/// A page in no space brings the pages in it along when it gets one: there is
+/// no space for them to stay in.
 #[tokio::test]
-async fn first_assignment_hydration_stops_before_a_nested_page_5239() {
+async fn a_nested_page_follows_a_page_that_gets_its_first_space_7901() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    apply(&pool, &state, create_op(NEST_P, "page", None, "p")).await;
-    apply(
-        &pool,
-        &state,
-        create_op(NEST_C, "content", Some(NEST_P), "c"),
-    )
-    .await;
-    apply(&pool, &state, create_op(NEST_K, "page", Some(NEST_P), "k")).await;
-    apply(
-        &pool,
-        &state,
+    for create in [
+        create_op(NEST_P, "page", None, "p"),
+        create_op(NEST_K, "page", Some(NEST_P), "k"),
         create_op(NEST_KC, "content", Some(NEST_K), "kc"),
-    )
-    .await;
-    stamp(&pool, NEST_C, NEST_P, 1).await;
-    stamp(&pool, NEST_KC, NEST_K, 1).await;
+    ] {
+        apply(&pool, &state, create).await;
+    }
 
     apply(&pool, &state, set_space_op(NEST_P, Some(SPACE_ID))).await;
 
-    let mut guard = state
-        .registry
-        .for_doc(&doc_of(&space()), DEVICE_ID)
-        .expect("s1");
-    let engine = guard.engine_mut();
-    assert!(engine.contains_block(NEST_P), "the page is seeded");
-    assert!(engine.contains_block(NEST_C), "its content child is seeded");
-    assert!(
-        !engine.contains_block(NEST_K),
-        "a nested page joins a doc only through its own space op"
-    );
-    assert!(!engine.contains_block(NEST_KC), "nor does its subtree");
-    assert_eq!(
-        sql_row(&pool, NEST_K).await.2,
-        None,
-        "SQL agrees: the nested page was not stamped into the space"
-    );
+    for id in [NEST_P, NEST_K, NEST_KC] {
+        let in_doc = state
+            .registry
+            .with_engine(&DocKey::vault(), DEVICE_ID, |engine| engine.space_of(id))
+            .expect("engine");
+        assert_eq!(in_doc.as_deref(), Some(SPACE_ID), "{id} in the doc");
+        assert_eq!(
+            sql_row(&pool, id).await.2.as_deref(),
+            Some(SPACE_ID),
+            "{id} in SQL"
+        );
+    }
+    assert_eq!(sql_row(&pool, NEST_K).await.0.as_deref(), Some(NEST_P));
 }
 
-/// Moving P (nested under Q, holding nested page K first and content C
-/// second) from S1 to S2: K stays in S1, a root since its parent left, and SQL
+/// Moving P (nested under Q, holding nested page K and content C) from S1 to
+/// S2: K stays in S1, a root since its parent left, and SQL
 /// follows as for any reparent — `parent_id` NULL, `position` at its root rank,
 /// the tags it inherited down P's chain gone.
 #[tokio::test]
@@ -967,11 +940,6 @@ async fn a_nested_page_that_stays_becomes_a_root_of_the_space_it_stays_in_5239()
             k.parent_id.as_deref(),
             Some(NEST_P),
             "precondition: K hangs under P"
-        );
-        assert_eq!(
-            k.position, 1,
-            "K keeps first place under P: its seed ranks C by C's stamp, not by \
-             the SQL rank P's seed renumbered C to"
         );
     }
     assert_eq!(
@@ -1314,7 +1282,7 @@ async fn a_page_keeps_its_aliases_as_it_changes_space_5387() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
 
     // The page has no space yet, so this alias is projected to SQL alone.
     apply(&pool, &state, add_alias_op(PAGE_ID, "plans")).await;
@@ -1751,7 +1719,7 @@ async fn a_page_moved_away_and_back_brings_no_deleted_attachment_back_5608() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     register_second_space(&pool).await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
     apply(&pool, &state, add_attachment_op(KEEP)).await;
     apply(&pool, &state, add_attachment_op(GONE)).await;
@@ -1784,7 +1752,7 @@ async fn a_renamed_and_a_deleted_attachment_reach_the_doc() {
     const GONE: &str = "01HZ0000000000000000005609";
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
-    create_no_space_subtree(&pool, &state).await;
+    insert_sql_only_subtree(&pool).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
     apply(&pool, &state, add_attachment_op(RENAMED)).await;
     apply(&pool, &state, add_attachment_op(GONE)).await;
@@ -1830,25 +1798,18 @@ fn root_page_id(i: i64) -> String {
     format!("01HZ000000000000000000R{i:03}")
 }
 
-/// Create root page `i` with the legacy `position` its SQL row is born with,
-/// then assign it to the space: the two ops `create_page_in_space` appends.
-async fn add_root_page(
-    pool: &SqlitePool,
-    state: &crate::loro::shared::LoroState,
-    i: i64,
-    position: i64,
-) {
-    let id = root_page_id(i);
+/// Create root page `i` in the space, as `create_page_in_space` does.
+async fn add_root_page(pool: &SqlitePool, state: &crate::loro::shared::LoroState, i: i64) {
     let create = OpPayload::CreateBlock(CreateBlockPayload {
-        block_id: BlockId::from_trusted(&id),
+        block_id: BlockId::from_trusted(&root_page_id(i)),
         block_type: "page".into(),
         parent_id: None,
-        position: Some(position),
+        position: None,
         index: None,
         content: format!("page {i}"),
+        space_id: Some(BlockId::from_trusted(SPACE_ID)),
     });
     apply(pool, state, create).await;
-    apply(pool, state, set_space_op(&id, Some(SPACE_ID))).await;
 }
 
 /// The space's root blocks with their SQL rank, in SQL sibling order.
@@ -1876,11 +1837,11 @@ async fn a_page_appended_to_a_space_sends_one_root_rank_6527() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
     for i in 1..=5 {
-        add_root_page(&pool, &state, i, i).await;
+        add_root_page(&pool, &state, i).await;
     }
 
     crate::loro::projection::reproject_call_spy::reset();
-    add_root_page(&pool, &state, 6, 6).await;
+    add_root_page(&pool, &state, 6).await;
 
     assert_eq!(
         crate::loro::projection::reproject_call_spy::ids(),
@@ -1895,11 +1856,11 @@ async fn a_page_appended_to_a_space_reads_the_root_before_it_and_itself_6527() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
     for i in 1..=5 {
-        add_root_page(&pool, &state, i, i).await;
+        add_root_page(&pool, &state, i).await;
     }
 
     crate::loro::engine::sibling_read_spy::reset();
-    add_root_page(&pool, &state, 6, 6).await;
+    add_root_page(&pool, &state, 6).await;
 
     assert_eq!(
         crate::loro::engine::sibling_read_spy::count(),
@@ -1909,27 +1870,11 @@ async fn a_page_appended_to_a_space_reads_the_root_before_it_and_itself_6527() {
 }
 
 #[tokio::test]
-async fn a_page_entering_a_space_lands_after_its_roots_whatever_its_stamp_6527() {
-    let (pool, _dir) = fresh_pool_with_registered_space().await;
-    let state = crate::loro::shared::LoroState::new();
-    add_root_page(&pool, &state, 1, 10).await;
-    add_root_page(&pool, &state, 2, 20).await;
-    add_root_page(&pool, &state, 3, 30).await;
-
-    crate::loro::projection::reproject_call_spy::reset();
-    // A stamp that sorts between pages 1 and 2: a rank it held elsewhere.
-    add_root_page(&pool, &state, 4, 15).await;
-
-    assert_eq!(crate::loro::projection::reproject_call_spy::ids(), 1);
-    assert_eq!(root_ranks(&pool).await, ranked(&[1, 2, 3, 4]));
-}
-
-#[tokio::test]
 async fn an_append_after_a_gap_writes_the_whole_group_6527() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
     for i in 2..=4 {
-        add_root_page(&pool, &state, i, i).await;
+        add_root_page(&pool, &state, i).await;
     }
     // The gap a purge left before purges ranked the siblings they leave.
     sqlx::query(
@@ -1943,7 +1888,7 @@ async fn an_append_after_a_gap_writes_the_whole_group_6527() {
     assert_eq!(root_ranks(&pool).await, gapped);
 
     crate::loro::projection::reproject_call_spy::reset();
-    add_root_page(&pool, &state, 5, 5).await;
+    add_root_page(&pool, &state, 5).await;
 
     assert_eq!(
         crate::loro::projection::reproject_call_spy::ids(),

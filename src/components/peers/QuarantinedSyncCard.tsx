@@ -18,7 +18,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'
 import type React from 'react'
-import { useId, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert } from '@/components/ui/alert'
@@ -33,7 +33,6 @@ import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
 import { relaunchApp } from '@/lib/relaunch-app'
 import { LIST_QUARANTINED_SYNC_SLOTS_MAX, safeLimit } from '@/lib/safe-limit'
-import { useSpaceStore } from '@/stores/space'
 
 const QUERY_KEY = ['quarantinedSyncSlots']
 
@@ -54,8 +53,6 @@ export function QuarantinedSyncCard(): React.ReactElement | null {
   const { t } = useTranslation()
   const now = useMinuteClock()
   const titleId = useId()
-  const spaces = useSpaceStore((s) => s.availableSpaces)
-  const spaceNames = useMemo(() => new Map(spaces.map((s) => [s.id, s.name])), [spaces])
   const [retryingId, setRetryingId] = useState<number | null>(null)
   // staleTime 0: a fresh read each time the tab opens, since a boot may have
   // moved a delta since the last one.
@@ -104,15 +101,11 @@ export function QuarantinedSyncCard(): React.ReactElement | null {
         <p>{t('sync.quarantineBody')}</p>
         <ul className="flex flex-col gap-2" aria-label={t('sync.quarantineListLabel')}>
           {data.slots.map((slot) => {
-            const space = spaceNames.get(slot.space_id) ?? slot.space_id
+            const when = formatRelativeTime(slot.first_seen_at_ms, t, now)
             return (
               <li key={slot.id} className="min-w-0" data-testid="quarantined-sync-row">
-                <p className="font-medium">{space}</p>
-                <p className="text-xs">
-                  {t('sync.quarantineRowMeta', {
-                    when: formatRelativeTime(slot.first_seen_at_ms, t, now),
-                    size: formatBytes(slot.byte_len),
-                  })}
+                <p className="font-medium">
+                  {t('sync.quarantineRowMeta', { when, size: formatBytes(slot.byte_len) })}
                 </p>
                 <p className="text-xs">{slot.last_reason}</p>
                 <Button
@@ -122,7 +115,7 @@ export function QuarantinedSyncCard(): React.ReactElement | null {
                   onClick={() => void retry(slot.id)}
                   loading={retryingId === slot.id}
                   disabled={retryingId !== null}
-                  aria-label={t('sync.quarantineRetryLabel', { space })}
+                  aria-label={t('sync.quarantineRetryLabel', { when })}
                 >
                   <RotateCcw />
                   {t('sync.quarantineRetry')}

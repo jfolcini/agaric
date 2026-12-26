@@ -76,10 +76,10 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   Changes from another device land in the open page with no toast.
   A press on Sync is answered: *Sync complete* once every device synced, or why it failed.
   *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead, except that a toast names a device that was not found or, on *Sync now*, that is already syncing.
-- **A space whose changes are held back** is named in a warning in Sync & devices and in Settings › App health: *Changes in the space Work are not reaching your other devices…*.
-  Other spaces keep syncing, and Agaric repairs it at the next sync when it can.
+- **Changes that are held back** are named in a warning in Sync & devices and in Settings › App health: *Your changes are not reaching your other devices…*.
+  Changes from the other devices still arrive, and Agaric repairs it at the next sync when it can.
   If the warning stays, restart Agaric.
-- **Sync changes that could not be applied**, first in Settings › Sync & devices when there are any: each row names the space, when the change arrived, its size, and why it would not merge.
+- **Sync changes that could not be applied**, first in Settings › Sync & devices when there are any: each row says when the change arrived, its size, and why it would not merge.
   *Retry* tries it again the next time Agaric starts (its toast offers *Restart now*); one that still fails comes back with the new reason.
   A listed change whose content has since reached this device another way is applied and leaves the list by itself the next time Agaric starts.
   A toast at startup says when changes were newly moved to this list, and its *Review* opens it.

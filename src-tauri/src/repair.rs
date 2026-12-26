@@ -733,6 +733,10 @@ mod tests {
             sqlx::query(sql).bind(&page).execute(&pool).await.unwrap();
         }
         let mat = Materializer::new(pool.clone());
+        engine_of(&mat, SPACE_WORK_ULID)
+            .engine_mut()
+            .apply_create_block(&page, "page", "Photos", None, 1)
+            .unwrap();
 
         run(&pool, DEV, &mat, Repair::PageAliases).await.unwrap();
 
@@ -1143,6 +1147,49 @@ mod tests {
             "the hydrated engine was persisted"
         );
         assert_eq!(marker(&pool).await.as_deref(), Some("1"));
+        mat.shutdown();
+    }
+
+    /// A page the engine lost comes back in its space, as put there before any
+    /// move another device knows of. One whose parent is lost with it stays
+    /// out, and keeps nothing else out.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_lost_page_comes_back_in_its_space_beside_one_that_cannot_7901() {
+        let (pool, _tmp) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let (space, _, children) = vault_in_a_space(&pool, &mat).await;
+        let mut pages = Vec::new();
+        for title in ["Inner", "Outer"] {
+            let page = crate::commands::spaces::create_page_in_space_inner(
+                &pool,
+                DEV,
+                &mat,
+                None,
+                title.to_owned(),
+                space.clone(),
+            );
+            pages.push(page.await.unwrap());
+        }
+        let (inner, outer) = (pages[0].clone(), pages[1].clone());
+        crate::commands::move_block_inner(&pool, DEV, &mat, inner.clone(), Some(outer.clone()), 0)
+            .await
+            .unwrap();
+        lose_from_engine(&mat, &space, outer.as_str());
+        lose_from_engine(&mat, &space, &children[1]);
+
+        let missing = hydrate_engine_missing_blocks_once(&pool, DEV, &mat)
+            .await
+            .unwrap();
+
+        assert_eq!(missing, Some(2), "the outer page and the block");
+        {
+            let mut guard = engine_of(&mat, &space);
+            let engine = guard.engine_mut();
+            assert!(engine.contains_block(&children[1]));
+            assert!(!engine.contains_block(inner.as_str()));
+            let placed = engine.placed(outer.as_str()).unwrap();
+            assert_eq!((placed.space, placed.at), (space, 0));
+        }
         mat.shutdown();
     }
 

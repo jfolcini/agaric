@@ -495,14 +495,12 @@ pub struct StatusInfo {
     /// field, no failure mode ever exercises the deep backoff schedule and
     /// the next boot's reconcile would have covered the same ground.
     pub retry_persist_capped: u64,
-    /// #1326 / #1057: process-global count of SQL-only fallback DECISIONS,
-    /// keyed by `SqlOnlyFallbackReason` (`SpaceUnresolved` /
-    /// `EngineMissingTarget`). TWO recorder classes, not one: the
+    /// #1326 / #1057: process-global count of SQL-only fallback DECISIONS. TWO recorder classes, not one: the
     /// in-transaction `apply_*_via_loro` handlers that fall back to the
     /// SQL-only projection, and — since #4472 — the post-commit engine
     /// fan-outs (`dispatch_delete_descendants` / `dispatch_unswept_cohort`)
-    /// that skip a cohort member absent from the target space's engine. Both
-    /// mean "this block is not represented in that space's engine", which
+    /// that skip a cohort member absent from the engine. Both
+    /// mean "this block is not represented in the engine", which
     /// is why they share a counter; the two are
     /// still separable at triage by the `op` field — the in-tx recorders
     /// carry the op's own name (`delete_block`, `move_block`, …), and each
@@ -516,9 +514,8 @@ pub struct StatusInfo {
     /// did we take this route", never as a population of blocks. Monotonic,
     /// never reset. **In production every arm is unreachable on a
     /// well-formed, fully-reconciled op log**, so a non-zero value signals an
-    /// unexpected space-resolution or engine-membership miss that warrants
-    /// investigation — pair with the `sql_only_fallback` warn lines (which
-    /// carry `op` + `reason`) for triage. Sourced from
+    /// engine-membership miss that warrants investigation; the
+    /// `sql_only_fallback` warn lines carry the `op`. Sourced from
     /// [`super::handlers::sql_only_fallback::count`].
     pub sql_only_fallback_count: u64,
     /// #2031: process-global count of descendant fan-out
@@ -526,9 +523,7 @@ pub struct StatusInfo {
     /// Bumped whenever `super::handlers::apply::dispatch_restored`,
     /// `super::handlers::apply::dispatch_delete_descendants` or — since
     /// #4390 — `super::handlers::apply::dispatch_unswept_cohort` aborts at a
-    /// divergence-leaving early-return: a malformed root payload, a
-    /// `resolve_block_space` error, or a missing space (for the un-sweep
-    /// fan-out, a `resolve_soft_deleted_block_space` that answered `None`).
+    /// divergence-leaving early-return: a malformed root payload.
     /// Monotonic, never reset. Mirrors `fg_apply_dropped`'s "silent
     /// divergence" signal for the fan-out paths, which otherwise heal only
     /// on full boot replay. A non-zero value means SQL

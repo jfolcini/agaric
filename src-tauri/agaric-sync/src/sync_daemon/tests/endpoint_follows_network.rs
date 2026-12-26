@@ -186,14 +186,11 @@ struct PairAcrossNetworks {
 }
 
 async fn pair_across_networks() -> PairAcrossNetworks {
-    let space = agaric_engine::loro::doc_key::DocKey::from_stored(SPACE_6551);
     let (a, b) = converged_pair_6551().await;
     make_local_edit_602(
         &b.pool,
         &b.mat,
-        &b.state,
         &b.id,
-        &space,
         EDIT_ON_PEER,
         "typed on B",
         1_736_942_500_000,

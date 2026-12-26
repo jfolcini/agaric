@@ -71,7 +71,7 @@ Everything below lives in `src-tauri/agaric-sync/src/transport/`.
 
 The QUIC transport has costs worth naming.
 
-- **No wire compression (#3512).** Loro payloads travel raw, one wire byte per byte of CRDT state, and a space's offer fails above `MAX_LORO_SYNC_PAYLOAD_SIZE` (256 MB) of Loro state.
+- **No wire compression (#3512).** Loro payloads travel raw, one wire byte per byte of CRDT state, and an offer fails above `MAX_LORO_SYNC_PAYLOAD_SIZE` (256 MB) of Loro state.
 - **Inbound is single-homed (#3513).** `lan_only` takes **one** bind address, so the daemon accepts on a single interface, with the prefix taken from its netmask. Which interface is `lan_interface::decide`'s call (see *Operator notes*). A desktop on both WiFi and Ethernet accepts on whichever `decide` ranks first: same-class candidates are separated by the off-default-route hint before enumeration order is consulted at all, so the picked NIC is usually the one carrying the default route, not the one that happened to enumerate first. Outbound, `EndpointAddr` carries every advertised address at once and iroh races them, so one `CONNECT_TIMEOUT` covers all candidates.
 - **Dead peers cost 10 s (#3515).** UDP gives no response to a closed port, so a dial to a departed peer burns the full `CONNECT_TIMEOUT` (10 s).
 - **The per-peer lock keys on the peer's `EndpointId`** (`sync_daemon::peer_lock_key`) in both roles, because during pairing it is the only identifier both hold unconditionally — the responder from the handshake, the initiator because it cannot dial without one; `device_id` stays the durable identity everywhere else (#3529).
@@ -125,7 +125,7 @@ There is no wipe-and-replace snapshot restore: compaction is a bare op-log purge
 
 A session is a pull: data flows from the device that answers to the device that dialled. So the round a local edit asks for delivers nothing by itself. It shows the peer this device's version vectors, and a responder that served a peer holding ops it lacks (`SyncOrchestrator::peer_holds_news`) asks its own scheduler for a round once that session has ended, and pulls back. The dialling device has just pulled everything the responder holds, so the second session shows the first device nothing new and the exchange ends there. No wire message was added for this.
 
-A gap a pull cannot close (a refused export, an update parked on a missing dependency) would otherwise prompt a pull-back on every session. The responder compares the advertisement with the one this peer made at its last completed session (`peer_refs.loro_vv_bytes`) and pulls back only for a space whose advertisement has moved since. The placement and repairs a device runs after an inbound session (`db::following_a_sync`) do not count as local edits; what they write reaches the peer on its next pull.
+A gap a pull cannot close (a refused export, an update parked on a missing dependency) would otherwise prompt a pull-back on every session. The responder compares the advertisement with the one this peer made at its last completed session (`peer_refs.loro_vv_bytes`) and pulls back only when it has moved since. The placement and repairs a device runs after an inbound session (`db::following_a_sync`) do not count as local edits; what they write reaches the peer on its next pull.
 
 ### Dormant mode
 

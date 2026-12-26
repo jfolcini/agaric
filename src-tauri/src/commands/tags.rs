@@ -307,19 +307,10 @@ async fn apply_tag_to_block_resolved(
                 // the undo family + derived-column fix-ups to bypass the shared
                 // projection; orphan-adoption is NOT one of those exceptions.
                 //
-                // The `space` arm of `apply_set_property_via_loro` runs the
-                // IDENTICAL `project_set_property_to_sql` write —
-                // `UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?`
-                // (same column, same `OR page_id` subtree scope — a tag is
-                // top-level so the `page_id` arm is a no-op — plus the #708
-                // registered-space guard) — AND THEN hydrates the tag block's
-                // subtree into the target space's Loro engine. The prior
-                // inline UPDATE wrote SQL ONLY, so the adopted tag block never
-                // entered the space engine: for the rest of the session its ops
-                // took the `EngineMissingTarget` fallback and sync shipped engine
-                // state MISSING the tag block, letting peers hold `block_tags`
-                // refs to a tag they lack until a boot replay self-healed (the
-                // #1323 drift class). `advance_cursor = false`: the snapshot
+                // An inline UPDATE wrote SQL only, so the engine never held the
+                // adopted tag, its later ops took the SQL-only fallback and
+                // peers held `block_tags` refs to a tag they lacked.
+                // `advance_cursor = false`: the snapshot
                 // pass, not the command, moves the apply cursor past LOCAL ops,
                 // matching the `AddTag` call below.
                 crate::materializer::apply_op_projected(tx, &set_space_record, state, false)
@@ -360,11 +351,7 @@ async fn apply_tag_to_block_resolved(
     // inert: the dup-check above already returned `Ok(None)` if the row existed,
     // so the row is always absent here. We do NOT call `apply_op_tx` /
     // `advance_apply_cursor`: the snapshot pass, not the command, moves the apply
-    // cursor past LOCAL ops (see `apply_op_projected`). If the source
-    // block's space can't be resolved (#2250: `SpaceUnresolved`, the only
-    // remaining sql_only trigger), the helper FALLS BACK to
-    // `apply_add_tag_sql_only`, which runs the SAME projection + inheritance — so
-    // the association is never skipped and we never crash.
+    // cursor past LOCAL ops (see `apply_op_projected`).
     // Route through the collapsed single-entry-point projection
     // (`advance_cursor = false`, as above). `apply_op_projected` re-derives the
     // `AddTagPayload` from `op_record.payload` and runs the SAME
@@ -498,11 +485,7 @@ pub(crate) async fn remove_tag_in_tx(
     // BOTH `block_tags` AND `block_tag_inherited` end up identical to before
     // (#1323 convergence). We do NOT call `apply_op_tx` / `advance_apply_cursor`:
     // the snapshot pass, not the command, moves the apply cursor past LOCAL ops
-    // (see `apply_op_projected`). If the block's space can't be resolved
-    // (#2250: `SpaceUnresolved`, the only remaining sql_only trigger), the
-    // helper FALLS BACK to `apply_remove_tag_sql_only`,
-    // which runs the SAME projection + cleanup — so the removal is never skipped
-    // and we never crash.
+    // (see `apply_op_projected`).
     // Route through the collapsed single-entry-point projection
     // (`advance_cursor = false`). It re-derives the `RemoveTagPayload`
     // from `op_record.payload` and runs the SAME `apply_remove_tag_via_loro`;

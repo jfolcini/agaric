@@ -44,9 +44,7 @@
 //! replayed ops resolve their space and route through the engine, not the
 //! SQL-only fallback — whose provisional `index+1` positions DIFFER from
 //! production, producing the spurious `position_reproject_drift`.
-//! Both live fallback reasons remain relevant: `SpaceUnresolved`, and
-//! `EngineMissingTarget` when a block (or a move's target parent) is absent
-//! from the resolved space's engine. The fixture-local parity checks below run
+//! The fixture-local parity checks below run
 //! after setup and after every op, catching a fallback whenever its SQL result
 //! diverges from the isolated engine — in particular the position drift —
 //! without consulting the process-global fallback metric.
@@ -419,6 +417,7 @@ async fn apply_op(pool: &SqlitePool, mat: &Materializer, op: &Value, created_ids
             position: None,
             index: arg("index").and_then(Value::as_i64),
             content: expand_content_labels(&arg_str("content").unwrap_or_default(), created_ids),
+            space_id: None,
         }),
         "edit_block" => OpPayload::EditBlock(EditBlockPayload {
             block_id: label_block_id("blockId"),
@@ -2920,8 +2919,7 @@ async fn local_move_block_parity_local_matches_remote_2344() {
         // L is two levels deep (L -> P -> S1); `insert_seed_block` stamps a
         // non-page block's `page_id` from its DIRECT parent (P), so pin L's
         // owning page to S1 (its nearest ancestor page) BEFORE the space
-        // derivation runs, so L resolves into the test space (engine path, not
-        // the SpaceUnresolved SQL-only fallback) and starts on page S1.
+        // derivation runs, so L resolves into the test space and starts on page S1.
         sqlx::query("UPDATE blocks SET page_id = ? WHERE id = ?")
             .bind(s1)
             .bind(l)
@@ -3334,6 +3332,7 @@ async fn remote_apply_op_create_stamps_page_id_and_inbound_in_tx_2344() {
         position: None,
         index: Some(0),
         content: format!("see [[{tgt}]]"),
+        space_id: None,
     };
     let record = agaric_store::op_log::append_local_op(&pool, DEV, OpPayload::CreateBlock(payload))
         .await
@@ -4468,10 +4467,8 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
 // explicit call, on EACH arm:
 //   * `local_move_inheritance_engine_arm_1392`  — engine seeded → the move
 //     routes through `apply_move_block_via_loro`'s engine path;
-//   * `local_move_inheritance_sql_fallback_arm_1392` — blocks left WITHOUT a
-//     space (`SpaceUnresolved`; the old EngineUninit arm is structurally gone,
-//     while `EngineMissingTarget` remains a separate live fallback) → the move
-//     falls back to `apply_move_block_sql_only`.
+//   * `local_move_inheritance_sql_fallback_arm_1392` — the engine lacks the
+//     blocks → the move falls back to `apply_move_block_sql_only`.
 //
 // Fixture (both arms): S1 > {PA > XX, PB}; PB carries a direct tag TG. Moving
 // XX from PA into PB must make XX inherit TG from PB (the move's recompute
@@ -4481,9 +4478,7 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
 // ---------------------------------------------------------------------------
 
 /// Seed the shared #1392 fixture into SQL; `assign_space` scopes every block
-/// to the test space (the engine arm needs it so `resolve_block_space`
-/// succeeds; the fallback arm passes `false` so the move hits the
-/// `SpaceUnresolved` sql_only arm). Returns `(pa, pb, xx, tg)` literal
+/// to the test space. Returns `(pa, pb, xx, tg)` literal
 /// ids. Does NOT touch the
 /// engine — callers seed the engine themselves on the engine arm only.
 async fn seed_move_inheritance_fixture_1392(
@@ -4603,9 +4598,7 @@ async fn local_move_inheritance_engine_arm_1392() {
     mat.shutdown();
 }
 
-/// #1392 SQL-FALLBACK ARM — with the blocks left OUTSIDE any space
-/// (`resolve_block_space` misses → `SpaceUnresolved`, one of the live sql_only
-/// triggers after #2249/#2250 deleted EngineUninit), the same move
+/// #1392 SQL-FALLBACK ARM — with blocks the engine lacks, the same move
 /// falls back to `apply_move_block_sql_only`, whose own
 /// `recompute_subtree_inheritance` likewise makes XX inherit TG from PB —
 /// confirming the dropped explicit call is unnecessary on the fallback arm
@@ -4615,11 +4608,7 @@ async fn local_move_inheritance_sql_fallback_arm_1392() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // Deliberately do NOT assign the blocks to a space —
-    // `resolve_block_space` returns None, so `apply_move_block_via_loro`
-    // records a `SpaceUnresolved` fallback and routes the move through
-    // `apply_move_block_sql_only` (#2250: the engine is always present now;
-    // an unresolvable space is the only legitimate sql_only trigger).
+    // The rows are in SQL alone.
     let (pa, pb, xx, tg) = seed_move_inheritance_fixture_1392(&pool, false).await;
 
     assert!(

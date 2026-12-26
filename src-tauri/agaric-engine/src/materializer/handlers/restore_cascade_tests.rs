@@ -254,8 +254,7 @@ async fn dispatch_restored_empty_list_is_noop() {
     };
 
     // Empty descendant list — no engine mutations expected.
-    let mut conn = pool.acquire().await.unwrap();
-    super::dispatch_restored(&mut conn, &root, &[], &[], None, &state).await;
+    super::dispatch_restored(&root, &[], &[], &state);
 
     // Engine state unchanged: every block is still deleted (we
     // seeded them deleted in seed_engine_with_deleted_subtree).
@@ -312,8 +311,7 @@ async fn dispatch_restored_parse_failure_bumps_divergence_metric() {
     // run` this test owns its process, so nothing else can move the counter
     // between the two reads.
     let before = super::descendant_fanout_dropped::count();
-    let mut conn = pool.acquire().await.unwrap();
-    super::dispatch_restored(&mut conn, &root, &cohort, &[], None, &state).await;
+    super::dispatch_restored(&root, &cohort, &[], &state);
     let after = super::descendant_fanout_dropped::count();
 
     assert_eq!(

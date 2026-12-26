@@ -169,10 +169,7 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
 
     assert_eq!(
         offer_res.expect("offer must succeed with nothing to send"),
-        LoroCatchupSent {
-            spaces_sent: 0,
-            bytes_sent: 0
-        },
+        None,
         "empty registry must report nothing sent"
     );
     recv_res.expect("an empty catch-up is not a sync failure");
@@ -329,8 +326,7 @@ async fn run_catchup_with_ids(
     use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
 
-    const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
-    let space = DocKey::from_stored(SPACE);
+    let space = DocKey::vault();
 
     // Responder: one block in its engine, which is what the catch-up streams.
     let (resp_pool, _resp_dir) = test_pool().await;
@@ -378,9 +374,9 @@ async fn run_catchup_with_ids(
         ),
     );
     let sent = offer_res.expect("responder offer must succeed");
-    assert_eq!(
-        sent.spaces_sent, 1,
-        "precondition: the responder must stream exactly one space snapshot"
+    assert!(
+        sent.is_some(),
+        "precondition: the responder must stream its snapshot"
     );
 
     materializer.flush_background().await.unwrap();
@@ -572,14 +568,13 @@ async fn snapshot_catchup_identity_fallback_logs_at_debug_not_warn_4097() {
 }
 
 /// The WARN moves to the case that is actually surprising: a catch-up
-/// that completed with no peer identity from *either* source.
+/// with no peer identity from *either* source.
 ///
 /// This is the half that makes the demotion above safe to make. The level is
 /// not being lowered because nothing here is worth warning about; it is being
-/// lowered because the warning was attached to the wrong branch. Completing a
-/// catch-up we cannot key a `peer_refs` row on is a real anomaly — the snapshot
-/// is durable but unattributable, and the next sync treats the peer as unknown
-/// again — and it logged *nothing* at `warn!` before.
+/// lowered because the warning was attached to the wrong branch. A catch-up we
+/// cannot key a `peer_refs` row on is a real anomaly, and it logged *nothing*
+/// at `warn!` before.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn snapshot_catchup_with_no_identity_at_all_still_warns_4097() {
     let (writer, guard) = capture_catchup_logs();
@@ -725,8 +720,7 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
 
-    const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-    let space = DocKey::from_stored(SPACE);
+    let space = DocKey::vault();
 
     // Responder: engine holds the far-ahead block (no SQL row needed —
     // the offer exports from the engine registry, not from SQL tables).
@@ -803,10 +797,7 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     );
 
     let sent = offer_res.expect("responder offer must succeed");
-    assert_eq!(
-        sent.spaces_sent, 1,
-        "responder must stream exactly one space snapshot"
-    );
+    assert!(sent.is_some(), "responder must stream its snapshot");
     recv_res.expect("initiator merge catch-up must succeed");
 
     // ── The terminal event names the page the merge touched ──────────
@@ -894,81 +885,6 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     // (The legacy CBOR path would have zeroed these; the merge leaves the
     // sidecar intact, only writing the write-ahead inbox for the import.)
     init_mat.shutdown();
-}
-
-/// A catch-up that merged one space's snapshot and then lost its peer says
-/// what it merged, its count unknown as on a catch-up that completes. One
-/// that merged nothing says nothing.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_catchup_that_fails_after_merging_says_what_it_merged() {
-    use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
-    use agaric_engine::loro::doc_key::DocKey;
-    use agaric_engine::loro::registry::LoroEngineRegistry;
-
-    let space = DocKey::from_stored("01ARZ3NDEKTSV4RRFFQ69G5FAV");
-    let bytes = {
-        let peer_registry = LoroEngineRegistry::new();
-        let mut held = peer_registry.for_doc(&space, REMOTE_DEV).unwrap();
-        let engine = held.engine_mut();
-        engine
-            .apply_create_block("RESPPAGE0001", "page", "Responder Page", None, 0)
-            .unwrap();
-        engine.export_snapshot().unwrap()
-    };
-    let pages = ["RESPPAGE0001".to_owned()];
-    let merged = vec![(REMOTE_DEV, &pages[..], None)];
-    let refused_version = LORO_SYNC_PROTOCOL_VERSION + 1;
-
-    for (protocol_version, said) in [
-        (LORO_SYNC_PROTOCOL_VERSION, merged),
-        (refused_version, vec![]),
-    ] {
-        let (pool, _dir) = test_pool().await;
-        let materializer = Materializer::new(pool.clone());
-        let registry = LoroEngineRegistry::new();
-        let recorder = Arc::new(RecordingEventSink::new());
-        let sink: Arc<dyn SyncEventSink> = recorder.clone();
-        let mut pair = quic_pair().await;
-        let (client, server) = (&mut pair.client, &mut pair.server);
-
-        // More spaces were to follow, and the peer's stream ends instead.
-        send_sync_message(
-            &mut server.send,
-            &SyncMessage::LoroSync {
-                msg: LoroSyncMessage::Snapshot {
-                    protocol_version,
-                    space_id: space.clone(),
-                    bytes: bytes.clone(),
-                },
-                is_last: false,
-            },
-        )
-        .await
-        .unwrap();
-        server.send.finish().unwrap();
-
-        let result = try_receive_snapshot_catchup(
-            &mut client.recv,
-            &NOT_CANCELLED,
-            &pool,
-            &materializer,
-            &sink,
-            REMOTE_DEV,
-            None,
-            Some(EngineReloadCtx {
-                registry: &registry,
-                device_id: LOCAL_DEV,
-                paired_peer: false,
-            }),
-        )
-        .await;
-
-        assert!(result.is_err(), "the catch-up failed, got {result:?}");
-        let events = recorder.events();
-        let imported: Vec<_> = events.iter().filter_map(SyncEvent::imported).collect();
-        assert_eq!(imported, said, "got {events:?}");
-        materializer.shutdown();
-    }
 }
 
 /// A catch-up whose snapshot no longer holds a block. `before` writes to the
@@ -1107,8 +1023,7 @@ async fn loro_snapshot_catchup_purges_what_its_snapshot_dropped_5712() {
 }
 
 /// A responder whose engine registry is empty has nothing to
-/// export — it sends a terminal `SyncComplete` and reports `spaces_sent: 0`
-/// rather than streaming a zero-space payload.
+/// export — it sends a terminal `SyncComplete` and reports nothing sent.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn loro_snapshot_catchup_empty_registry_offers_nothing_2503() {
     use agaric_engine::loro::registry::LoroEngineRegistry;
@@ -1132,30 +1047,23 @@ async fn loro_snapshot_catchup_empty_registry_offers_nothing_2503() {
     );
 
     let sent = offer_res.expect("offer must succeed even with nothing to send");
-    assert_eq!(
-        sent,
-        LoroCatchupSent {
-            spaces_sent: 0,
-            bytes_sent: 0
-        },
-        "empty registry must report nothing sent"
-    );
+    assert_eq!(sent, None, "empty registry must report nothing sent");
     assert!(
         matches!(first.expect("recv"), SyncMessage::SyncComplete { .. }),
         "empty offer must terminate with SyncComplete so the initiator stops waiting"
     );
 }
 
-/// The catch-up offer skips a space the gate refuses, as the
-/// ordinary export does, and names it to the frontend the same way.
+/// The catch-up offer sends nothing when the gate refuses, as the ordinary
+/// export does, and tells the frontend the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
+async fn loro_snapshot_catchup_reports_a_refused_export_6523() {
     use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
 
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_registry = LoroEngineRegistry::new();
-    let space = DocKey::from_stored("01HZ6523CATCHUPSPACEAAAAAA");
+    let space = DocKey::vault();
     let block_id = "01HZ6523CATCHUPBLOCKAAAAAA";
     resp_registry
         .for_doc(&space, REMOTE_DEV)
@@ -1171,7 +1079,7 @@ async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
     .execute(&resp_pool)
     .await
     .expect("insert soft-deleted block");
-    // An unprojected inbound change keeps the repair off the space.
+    // An unprojected inbound change keeps the repair off.
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, x'00', 0)")
         .bind(space.as_str())
         .execute(&resp_pool)
@@ -1195,49 +1103,35 @@ async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
         async { recv_sync_message(&mut client.recv).await },
     );
 
-    assert_eq!(
-        offer_res.expect("a refused space is skipped, not an error"),
-        LoroCatchupSent {
-            spaces_sent: 0,
-            bytes_sent: 0
-        },
-    );
+    assert_eq!(offer_res.expect("a refused export is no error"), None,);
     assert!(matches!(
         first.expect("recv"),
         SyncMessage::SyncComplete { .. }
     ));
-    let refusals: Vec<Vec<String>> = recording
+    let refusals: Vec<bool> = recording
         .events()
         .into_iter()
         .filter_map(|e| match e {
-            SyncEvent::ExportRefused { space_ids } => Some(space_ids),
+            SyncEvent::ExportRefused { refused } => Some(refused),
             _ => None,
         })
         .collect();
-    assert_eq!(refusals, vec![vec![space.as_str().to_owned()]]);
+    assert_eq!(refusals, vec![true]);
 }
 
 // -----------------------------------------------------------------
-// Commits are made durable before a catch-up's snapshots leave
+// Commits are made durable before a catch-up's snapshot leaves
 // -----------------------------------------------------------------
 
-/// A responder registry with two spaces to offer.
-fn registry_with_two_spaces_6524() -> agaric_engine::loro::registry::LoroEngineRegistry {
+/// A responder registry with a document to offer.
+fn registry_with_a_document_6524() -> agaric_engine::loro::registry::LoroEngineRegistry {
     let registry = agaric_engine::loro::registry::LoroEngineRegistry::new();
-    for (space, block) in [
-        ("01HZ6524CATCHUPSPACEAAAAAA", "01HZ6524CATCHUPBLOCKAAAAAA"),
-        ("01HZ6524CATCHUPSPACEBBBBBB", "01HZ6524CATCHUPBLOCKBBBBBB"),
-    ] {
-        registry
-            .for_doc(
-                &agaric_engine::loro::doc_key::DocKey::from_stored(space),
-                REMOTE_DEV,
-            )
-            .expect("for_doc")
-            .engine_mut()
-            .apply_create_block(block, "content", "offered", None, 0)
-            .expect("create");
-    }
+    registry
+        .for_doc(&agaric_engine::loro::doc_key::DocKey::vault(), REMOTE_DEV)
+        .expect("for_doc")
+        .engine_mut()
+        .apply_create_block("01HZ6524CATCHUPBLOCKAAAAAA", "content", "offered", None, 0)
+        .expect("create");
     registry
 }
 
@@ -1246,7 +1140,7 @@ async fn a_catchup_offer_is_made_durable_once_6524() {
     use agaric_store::test_support::durable_barriers;
 
     let (resp_pool, _resp_dir) = test_pool().await;
-    let resp_registry = registry_with_two_spaces_6524();
+    let resp_registry = registry_with_a_document_6524();
     let mut pair = quic_pair().await;
     let (client, server) = (&mut pair.client, &mut pair.server);
     let sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
@@ -1268,22 +1162,21 @@ async fn a_catchup_offer_is_made_durable_once_6524() {
         async { recv_sync_message(&mut client.recv).await },
     );
 
-    assert_eq!(
-        offer_res.expect("the offer succeeds").spaces_sent,
-        2,
-        "both spaces' snapshots were streamed"
+    assert!(
+        offer_res.expect("the offer succeeds").is_some(),
+        "the snapshot was streamed"
     );
     assert!(
         matches!(
             first.expect("recv"),
-            SyncMessage::LoroSync { is_last: false, .. }
+            SyncMessage::LoroSync { is_last: true, .. }
         ),
-        "the initiator received the first snapshot"
+        "the initiator received it"
     );
     assert_eq!(
         durable_barriers(&resp_pool).await,
         1,
-        "one barrier for the offer's stream, not one per snapshot"
+        "one barrier for the offer"
     );
 }
 
@@ -1292,7 +1185,7 @@ async fn a_catchup_offer_is_made_durable_once_6524() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_catchup_offer_whose_barrier_fails_sends_nothing_6524() {
     let (resp_pool, _resp_dir) = test_pool().await;
-    let resp_registry = registry_with_two_spaces_6524();
+    let resp_registry = registry_with_a_document_6524();
     agaric_store::test_support::break_durability_barrier(&resp_pool).await;
     let mut pair = quic_pair().await;
     let (client, server) = (&mut pair.client, &mut pair.server);

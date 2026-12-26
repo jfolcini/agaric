@@ -224,18 +224,11 @@ impl LoroEngine {
         }
         Ok(out)
     }
-    /// Test-only single-key companion to [`Self::read_all_properties_typed`].
+    /// Single-key companion to [`Self::read_all_properties_typed`].
     ///
     /// Returns `Ok(None)` for an unset key (no entry in the map),
     /// `Ok(Some(PropertyValue::Null))` for an explicit-null clear, and
-    /// `Ok(Some(value))` for any present scalar. Production property
-    /// reads go through SQL / `read_all_properties_typed`; this exists
-    /// for parity-checking in tests and proptests.
-    ///
-    /// Exposed via the `test-util` feature (not just `#[cfg(test)]`) so the
-    /// app crate's engine/materializer parity tests reach it across the crate
-    /// boundary.
-    #[cfg(any(test, feature = "test-util"))]
+    /// `Ok(Some(value))` for any present scalar.
     pub fn read_property_typed(
         &self,
         block_id: &str,

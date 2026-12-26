@@ -2311,8 +2311,8 @@ export const pagesHandlers = {
         parent_id: null,
         block_type: 'page',
         position,
+        space_id: space,
       })
-      if (space) pushOp('set_property', { block_id: pageId, key: 'space', from_value: null })
     }
 
     // Pre-compute the content blocks so we know `blocks_total` before emitting

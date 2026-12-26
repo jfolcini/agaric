@@ -72,6 +72,7 @@ async fn reverse_create_block_produces_delete_block() {
         position: Some(1),
         index: None,
         content: "hello".into(),
+        space_id: None,
     });
     let rec = append_op(&pool, create, FIXED_TS).await;
     let reverse = compute_reverse(&pool, TEST_DEVICE, rec.seq).await.unwrap();
@@ -112,6 +113,7 @@ async fn reverse_edit_block_produces_edit_with_prior_text() {
             position: Some(1),
             index: None,
             content: "original".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -184,6 +186,7 @@ async fn reverse_edit_follows_prev_edit_not_timestamp_under_skew_1526() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -285,6 +288,7 @@ async fn reverse_edit_falls_back_to_timestamp_when_prev_edit_none_1526() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -336,6 +340,7 @@ async fn reverse_edit_dangling_prev_edit_falls_back_to_timestamp_1526() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -374,6 +379,7 @@ async fn reverse_edit_block_when_prior_is_create_uses_content() {
             position: Some(1),
             index: None,
             content: "from create".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -408,6 +414,7 @@ async fn reverse_move_block_produces_move_with_prior_position() {
             position: Some(1),
             index: None,
             content: "test".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -458,6 +465,7 @@ async fn reverse_move_block_when_prior_is_create_uses_create_position() {
             position: Some(2),
             index: None,
             content: "test".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -501,6 +509,7 @@ async fn reverse_move_block_when_prior_create_lacks_position_is_non_reversible()
             position: None,
             index: None,
             content: "ancient".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -900,6 +909,7 @@ async fn reverse_move_block_restores_its_recorded_prior_6046() {
             position: None,
             index: Some(0),
             content: "x".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -949,6 +959,7 @@ async fn reverse_edit_block_restores_its_recorded_prior_text_6046() {
             position: Some(1),
             index: None,
             content: "logged".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -1330,6 +1341,7 @@ async fn compute_reverse_with_nonexistent_seq_returns_not_found_with_populated_l
             position: Some(1),
             index: None,
             content: "real".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -1366,6 +1378,7 @@ async fn undo_chain_edit_round_trip() {
             position: Some(0),
             index: None,
             content: "original".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -1408,6 +1421,7 @@ async fn undo_chain_move_round_trip() {
             position: Some(0),
             index: None,
             content: "moveable".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -1459,6 +1473,7 @@ async fn undo_chain_create_delete_restore() {
             position: Some(0),
             index: None,
             content: "ephemeral".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -1674,6 +1689,7 @@ async fn reverse_edit_same_timestamp_uses_seq_ordering() {
             position: Some(0),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -1723,6 +1739,7 @@ async fn reverse_edit_block_prev_edit_points_to_reversed_op_from_different_devic
             position: Some(0),
             index: None,
             content: "original".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -2336,6 +2353,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
                 position: Some(seed_pos),
                 index: None,
                 content: format!("{bid} v0"),
+                space_id: None,
             }),
             next_ts(&mut ts),
         )
@@ -2682,6 +2700,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         skew_t,
     )
@@ -2754,6 +2773,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
             position: Some(2),
             index: None,
             content: "PEER-ORIGIN".into(),
+            space_id: None,
         }),
         skew_t + 20,
     )
@@ -3107,6 +3127,7 @@ async fn compute_reverse_batch_chunks_large_edit_batch() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         next_ts(&mut ts),
     )
@@ -3272,6 +3293,7 @@ async fn compute_reverse_edit_skips_replicated_prior_text_2549() {
             position: Some(1),
             index: None,
             content: "seed".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -3344,6 +3366,7 @@ async fn compute_reverse_set_property_skips_replicated_prior_2549() {
             position: Some(1),
             index: None,
             content: "seed".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -3501,6 +3524,7 @@ async fn compute_reverse_edit_follows_replicated_prev_edit_target_3644() {
             position: Some(1),
             index: None,
             content: "seed".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -3599,6 +3623,7 @@ async fn batch_reverse_edit_without_prior_is_skippable_not_fatal_3280() {
             position: Some(1),
             index: None,
             content: "peer text".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -3629,6 +3654,7 @@ async fn batch_reverse_edit_without_prior_is_skippable_not_fatal_3280() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         3_000,
     )
@@ -4090,6 +4116,7 @@ async fn compute_reverse_batch_move_group_stays_aligned_across_chunks_4656() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         next_ts(&mut ts),
     )
@@ -4326,6 +4353,7 @@ async fn compute_reverse_batch_prev_edit_group_resolves_its_own_prev_edit_pointe
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         next_ts(&mut ts),
     )
@@ -4412,6 +4440,7 @@ async fn compute_reverse_batch_aborts_on_a_fatal_non_skippable_error_4656() {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -4486,6 +4515,7 @@ async fn reject_replicated_targets_refuses_a_replicated_revert_target_2549() {
                 position: Some(1),
                 index: None,
                 content: "local".into(),
+                space_id: None,
             }),
             FIXED_TS,
         )
@@ -4510,6 +4540,7 @@ async fn reject_replicated_targets_refuses_a_replicated_revert_target_2549() {
             position: Some(1),
             index: None,
             content: "foreign".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -4574,6 +4605,7 @@ async fn reject_replicated_targets_chunks_a_max_size_revert_4656() {
             position: Some(1),
             index: None,
             content: "foreign".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )

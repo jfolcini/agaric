@@ -19,6 +19,7 @@ async fn batch_apply_ops_atomic_rollback_on_failure() {
             position: Some(1),
             index: None,
             content: "should be rolled back".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -57,6 +58,7 @@ async fn batch_apply_ops_all_succeed_commits() {
             position: Some(1),
             index: None,
             content: "first".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -70,6 +72,7 @@ async fn batch_apply_ops_all_succeed_commits() {
             position: Some(2),
             index: None,
             content: "second".into(),
+            space_id: None,
         }),
     )
     .await;

@@ -7751,9 +7751,9 @@ async fn paste_blocks_op_refs_undo_the_whole_paste_with_what_it_created() {
     settle(&mat).await;
     assert_eq!(
         resp.op_refs.len(),
-        9,
-        "the page and the tag with their space, the task with its state and stamp, the child \
-         with its bullet style (#6190)"
+        7,
+        "the page and the tag, the task with its state and stamp, the child with its bullet \
+         style (#6190)"
     );
 
     undo_ops_inner(&pool, DEV, &mat, resp.op_refs.clone())
@@ -8657,30 +8657,25 @@ async fn import_markdown_creates_page_and_blocks() {
     mat.shutdown();
 }
 
-/// The `pages_cache.last_edited_ms` of the page titled `title` is its newest
-/// op, the `space` stamp, the floor Settings › App health checks it against.
-/// [`distinct_now_ms`] puts that stamp in a later millisecond than the create,
-/// so a row left at the create's stamp fails.
-async fn assert_last_edited_is_the_space_stamp(pool: &SqlitePool, title: &str) {
-    let (last_edited, create, newest): (i64, i64, i64) = sqlx::query_as(
-        "SELECT pc.last_edited_ms, MIN(o.created_at), MAX(o.created_at) \
+/// The page titled `title` was last edited at its create: the row a create
+/// writes names the space, and nothing stamps it later.
+async fn assert_last_edited_is_the_create(pool: &SqlitePool, title: &str) {
+    let (last_edited, create, ops): (i64, i64, i64) = sqlx::query_as(
+        "SELECT pc.last_edited_ms, MIN(o.created_at), COUNT(*) \
            FROM pages_cache pc JOIN op_log o ON o.block_id = pc.page_id \
-          WHERE pc.title = ?1 GROUP BY pc.page_id",
+          WHERE pc.title = ?1 AND pc.space_id = ?2 GROUP BY pc.page_id",
     )
     .bind(title)
+    .bind(TEST_SPACE_ID)
     .fetch_one(pool)
     .await
     .unwrap();
-    assert!(
-        newest > create,
-        "{title}: the `space` stamp follows the create"
-    );
-    assert_eq!(last_edited, newest, "{title}: last edited at its newest op");
+    assert_eq!((last_edited, ops), (create, 1), "{title}");
 }
 
 /// The import creates a page for a `[[link]]` to a title the space lacks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn import_markdown_link_target_is_last_edited_at_its_space_stamp() {
+async fn import_markdown_link_target_is_last_edited_at_its_create() {
     distinct_now_ms();
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -8701,13 +8696,13 @@ async fn import_markdown_link_target_is_last_edited_at_its_space_stamp() {
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    assert_last_edited_is_the_space_stamp(&pool, "Target").await;
+    assert_last_edited_is_the_create(&pool, "Target").await;
     mat.shutdown();
 }
 
 /// The editor's `[[New page]]` → Create page is `create_page_in_space`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn create_page_in_space_is_last_edited_at_its_space_stamp() {
+async fn create_page_in_space_is_last_edited_at_its_create() {
     distinct_now_ms();
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -8719,13 +8714,13 @@ async fn create_page_in_space_is_last_edited_at_its_space_stamp() {
         .unwrap();
     mat.flush_background().await.unwrap();
 
-    assert_last_edited_is_the_space_stamp(&pool, "Typed").await;
+    assert_last_edited_is_the_create(&pool, "Typed").await;
     mat.shutdown();
 }
 
 /// A day the journal opens and nothing is typed on yet.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn navigate_journal_day_is_last_edited_at_its_space_stamp() {
+async fn navigate_journal_day_is_last_edited_at_its_create() {
     distinct_now_ms();
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -8737,7 +8732,7 @@ async fn navigate_journal_day_is_last_edited_at_its_space_stamp() {
         .unwrap();
     mat.flush_background().await.unwrap();
 
-    assert_last_edited_is_the_space_stamp(&pool, "2026-01-01").await;
+    assert_last_edited_is_the_create(&pool, "2026-01-01").await;
     mat.shutdown();
 }
 
@@ -9257,17 +9252,13 @@ async fn import_markdown_single_transaction() {
     assert_eq!(props[0].0, "status");
     assert_eq!(props[0].1, "active");
 
-    // Verify op_log entries: 1 page + 1 set_property(space) for the
-    // Page + 4 blocks + 2 properties = 8 ops
+    // 1 page + 4 blocks + 2 properties
     let op_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM op_log WHERE device_id = ?")
         .bind(DEV)
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(
-        op_count.0, 8,
-        "op_log should have 8 entries (1 page + 1 set_property(space) + 4 blocks + 2 properties)"
-    );
+    assert_eq!(op_count.0, 7, "1 page + 4 blocks + 2 properties");
 
     mat.shutdown();
 }
@@ -9424,7 +9415,6 @@ async fn import_markdown_multi_chunk_tree_matches_single_chunk() {
         );
     }
 
-    // op_log: 1 page + 1 set_property(space) + n block creates = n + 2.
     let op_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM op_log WHERE device_id = ?")
         .bind(DEV)
         .fetch_one(&pool)
@@ -9432,8 +9422,8 @@ async fn import_markdown_multi_chunk_tree_matches_single_chunk() {
         .unwrap();
     assert_eq!(
         op_count.0,
-        n_i64 + 2,
-        "op_log must hold every op across chunks (1 page + 1 space prop + n blocks)"
+        n_i64 + 1,
+        "op_log must hold every op across chunks (1 page + n blocks)"
     );
 
     mat.shutdown();

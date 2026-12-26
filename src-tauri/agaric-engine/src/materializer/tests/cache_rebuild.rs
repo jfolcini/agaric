@@ -15,6 +15,7 @@ async fn tags_cache_after_create_tag() {
             position: None,
             index: None,
             content: "urgent".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -55,6 +56,7 @@ async fn pages_cache_after_create_page() {
             position: Some(0),
             index: None,
             content: "My Test Page".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -393,6 +395,7 @@ async fn tags_cache_after_delete() {
             position: None,
             index: None,
             content: "to-delete".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -441,6 +444,7 @@ async fn tags_usage_count() {
             position: None,
             index: None,
             content: "important".into(),
+            space_id: None,
         }),
     )
     .await;

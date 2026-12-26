@@ -380,7 +380,7 @@ async fn ingest_replicated_batch_inner(
 // ---------------------------------------------------------------------------
 //
 // The orchestrator's streaming-phase payload is `LoroSyncMessage`
-// (delta or full snapshot of the per-space `LoroDoc`); Loro's CRDT
+// (delta or full snapshot of the vault's `LoroDoc`); Loro's CRDT
 // import converges concurrent edits. See
 // `sync_protocol::loro_sync::{prepare_outgoing, apply_remote}` for the
 // push/apply helpers.
@@ -438,9 +438,9 @@ pub async fn get_local_heads(pool: &SqlitePool) -> Result<Vec<DeviceHead>, AppEr
 /// Check whether a full reset is required for sync with a remote peer —
 /// **own-lineage-loss detection in Loro version-vector space**.
 ///
-/// Returns `true` only when the peer's advertised per-space version vectors
+/// Returns `true` only when the peer's advertised version vectors
 /// claim, for **our own current-epoch Loro `PeerID`** (`own_peer_id`), a
-/// counter *higher* than our local engine can produce for some space — i.e.
+/// counter *higher* than our local engine can produce — i.e.
 /// the peer has observed ops **we authored** that our own Loro doc no longer
 /// contains (log/history loss, vault restored from an older backup, a
 /// snapshot reset that dropped our tail). In that situation a delta replay is
@@ -470,9 +470,9 @@ pub async fn get_local_heads(pool: &SqlitePool) -> Result<Vec<DeviceHead>, AppEr
 /// yet, and our abandoned pre-reset identity (a different peer id) is
 /// deliberately ignored here.
 ///
-/// `local_loro_vvs` are our current per-space engine VVs
+/// `local_loro_vvs` are our current engine VVs
 /// (`session_state_machine::collect_local_loro_vvs`); `peer_loro_vvs` are the
-/// peer's advertised `HeadExchange.loro_vvs`. A space the peer advertises but
+/// peer's advertised `HeadExchange.loro_vvs`. A document the peer advertises but
 /// we lack locally is treated as local counter `0`. A peer counter of `0`
 /// carries no ops and is skipped (matching the receiver-side gate).
 pub fn check_reset_required(
@@ -482,7 +482,7 @@ pub fn check_reset_required(
 ) -> Result<bool, AppError> {
     use std::collections::HashMap;
 
-    // Index our local per-space vv bytes for O(1) lookup by space.
+    // Index our local vv bytes by document.
     let local_by_space: HashMap<&agaric_engine::loro::doc_key::DocKey, &[u8]> = local_loro_vvs
         .iter()
         .map(|s| (&s.space_id, s.vv.as_slice()))

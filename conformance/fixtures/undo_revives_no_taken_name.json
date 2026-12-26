@@ -1,5 +1,5 @@
 {
-  "description": "#6051 — an undo refuses to revive a tag name another live tag of its space holds, as a rename does, and changes nothing. The ops make a space (`C1`) and four tags in it, `work` (C2), `spare` (C3), `notes` (C4) and `extra` (C5), all before any delete so every create lands on a dense root. C2 is trashed and C3 renamed to `work`: undoing the delete (O16) would put two live `work` tags in the space, so it is refused with `DuplicatePageTitle`, C2 stays in the trash and no op is appended. C4 is renamed to `job` (O18) and C5 takes `notes`: undoing O18 is refused the same way, so C4 keeps `job`. Reverting or undoing O19 and O16 together is refused whole, so C5 keeps `notes` though O19 alone reverts cleanly. Once C3 is trashed `work` is free, and the same undo of O16 restores C2.",
+  "description": "#6051 — an undo refuses to revive a tag name another live tag of its space holds, as a rename does, and changes nothing. The ops make a space (`C1`) and four tags in it, `work` (C2), `spare` (C3), `notes` (C4) and `extra` (C5), all before any delete so every create lands on a dense root. C2 is trashed and C3 renamed to `work`: undoing the delete (O12) would put two live `work` tags in the space, so it is refused with `DuplicatePageTitle`, C2 stays in the trash and no op is appended. C4 is renamed to `job` (O14) and C5 takes `notes`: undoing O14 is refused the same way, so C4 keeps `job`. Reverting or undoing O15 and O12 together is refused whole, so C5 keeps `notes` though O15 alone reverts cleanly. Once C3 is trashed `work` is free, and the same undo of O12 restores C2.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -70,7 +70,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 21,
+      "count": 17,
       "ops": [
         {
           "op_type": "create_block"
@@ -98,29 +98,13 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
+          "op_type": "create_block"
         },
         {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "delete_block"
@@ -163,25 +147,25 @@
       "code": null,
       "error": null,
       "name": "the_work_tag",
-      "returns": ["B2#block_type=tag#content=work#parent_id=null#position=1000001"]
+      "returns": ["B2#block_type=tag#content=work#parent_id=null#position=2"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_spare_tag",
-      "returns": ["B3#block_type=tag#content=spare#parent_id=null#position=1000001"]
+      "returns": ["B3#block_type=tag#content=spare#parent_id=null#position=3"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_notes_tag",
-      "returns": ["B4#block_type=tag#content=notes#parent_id=null#position=1000001"]
+      "returns": ["B4#block_type=tag#content=notes#parent_id=null#position=4"]
     },
     {
       "code": null,
       "error": null,
       "name": "the_extra_tag",
-      "returns": ["B5#block_type=tag#content=extra#parent_id=null#position=1000001"]
+      "returns": ["B5#block_type=tag#content=extra#parent_id=null#position=5"]
     },
     {
       "code": "DuplicatePageTitle",
@@ -239,7 +223,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O8, O9 — the tag the first undo would revive.",
+      "comment": "O8 — the tag the first undo would revive.",
       "name": "the_work_tag",
       "via": "command"
     },
@@ -254,7 +238,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O10, O11 — takes `work` once C2 is trashed.",
+      "comment": "O9 — takes `work` once C2 is trashed.",
       "name": "the_spare_tag",
       "via": "command"
     },
@@ -269,7 +253,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O12, O13 — the tag that gets renamed.",
+      "comment": "O10 — the tag that gets renamed.",
       "name": "the_notes_tag",
       "via": "command"
     },
@@ -284,7 +268,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O14, O15 — takes `notes` once C4 is renamed.",
+      "comment": "O11 — takes `notes` once C4 is renamed.",
       "name": "the_extra_tag",
       "via": "command"
     },
@@ -293,7 +277,7 @@
         "blockId": "C2"
       },
       "command": "delete_block",
-      "comment": "O16 — the delete the first and last undo name."
+      "comment": "O12 — the delete the first and last undo name."
     },
     {
       "args": {
@@ -301,11 +285,11 @@
         "toText": "work"
       },
       "command": "edit_block",
-      "comment": "O17 — a live tag now holds the trashed tag's name."
+      "comment": "O13 — a live tag now holds the trashed tag's name."
     },
     {
       "args": {
-        "opRef": "O16"
+        "opRef": "O12"
       },
       "command": "undo_op",
       "comment": "Refused: C2 would be a second live `work`. C2 stays trashed and the digest holds no restore here.",
@@ -320,7 +304,7 @@
         "toText": "job"
       },
       "command": "edit_block",
-      "comment": "O18 — the rename the second undo names."
+      "comment": "O14 — the rename the second undo names."
     },
     {
       "args": {
@@ -328,11 +312,11 @@
         "toText": "notes"
       },
       "command": "edit_block",
-      "comment": "O19 — a live tag now holds the renamed tag's old name."
+      "comment": "O15 — a live tag now holds the renamed tag's old name."
     },
     {
       "args": {
-        "opRef": "O18"
+        "opRef": "O14"
       },
       "command": "undo_op",
       "comment": "Refused: renaming C4 back would give the space two live `notes`, so C4 keeps `job`.",
@@ -343,10 +327,10 @@
     },
     {
       "args": {
-        "ops": ["O19", "O16"]
+        "ops": ["O15", "O12"]
       },
       "command": "revert_ops",
-      "comment": "Refused whole: reverting O19 first gives C5 back `extra`, then reviving C2 meets C3's `work`. C5 keeps `notes` and no op is appended.",
+      "comment": "Refused whole: reverting O15 first gives C5 back `extra`, then reviving C2 meets C3's `work`. C5 keeps `notes` and no op is appended.",
       "expect_code": "DuplicatePageTitle",
       "expect_error": "validation",
       "name": "a_revert_refused_part_way_changes_nothing",
@@ -354,7 +338,7 @@
     },
     {
       "args": {
-        "ops": ["O19", "O16"]
+        "ops": ["O15", "O12"]
       },
       "command": "undo_ops",
       "comment": "The same pair as an undo: refused whole the same way.",
@@ -368,11 +352,11 @@
         "blockId": "C3"
       },
       "command": "delete_block",
-      "comment": "O20 — trashing the other `work` frees the name."
+      "comment": "O16 — trashing the other `work` frees the name."
     },
     {
       "args": {
-        "opRef": "O16"
+        "opRef": "O12"
       },
       "command": "undo_op",
       "comment": "With `work` free, the same undo restores C2.",

@@ -31,10 +31,7 @@ pub type LoroVersionVector = Vec<u8>;
 
 /// One sync message between peers, scoped to a single [`DocKey`].
 ///
-/// Per-space partitioning matches the existing per-space [`LoroDoc`](loro::LoroDoc)
-/// model (see `docs/session-log/sessions-0601-0700.md` Session 698 +
-/// `loro::registry::LoroEngineRegistry`); a sync session that
-/// covers N spaces sends N of these messages, one per space.
+/// The vault has one, so a sync session sends at most one of these messages.
 ///
 /// # Variant choice — Snapshot vs Update
 ///

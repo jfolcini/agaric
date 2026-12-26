@@ -35,8 +35,7 @@ use agaric_store::op_log::OpRecord;
 ///
 /// Cohort filter uses the shared [`agaric_store::descendants_cte_cohort`]
 /// walk (the same primitive #1055 adopted in
-/// `project_restore_block_to_sql`, `apply_restore_block_sql_only`, and
-/// `collect_restore_cohort`), so cohort identity is keyed on
+/// `project_restore_block_to_sql` and `collect_restore_cohort`), so cohort identity is keyed on
 /// **structure** — the recursive arm descends only through blocks that
 /// share the seed's `deleted_at` — rather than on a flat `deleted_at = ?`
 /// equality over the whole subtree (which over-restored an independently

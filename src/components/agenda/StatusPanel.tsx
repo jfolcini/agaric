@@ -15,8 +15,8 @@
  * Status only: the device list below owns every sync action. It
  * lives here because it shares the metric-card helpers.
  *
- * ExportRefusedNotice — names the spaces whose changes are not being sent to
- * other devices, in both cards.
+ * ExportRefusedNotice — says that this device's changes are not being sent to
+ * the others, in both cards.
  */
 
 import type { TFunction } from 'i18next'
@@ -39,7 +39,6 @@ import type { StatusInfo } from '@/lib/bindings'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
-import { useSpaceStore } from '@/stores/space'
 import { type SyncState, useSyncStore } from '@/stores/sync'
 
 function queueHealthClasses(depth: number): string {
@@ -200,16 +199,14 @@ function BoundedStalenessNotice({ status }: { status: StatusInfo }): React.React
 
 function ExportRefusedNotice(): React.ReactElement | null {
   const { t } = useTranslation()
-  const refused = useSyncStore((s) => s.exportRefusedSpaces)
-  const spaces = useSpaceStore((s) => s.availableSpaces)
-  if (refused.length === 0) return null
-  const names = refused.map((id) => spaces.find((space) => space.id === id)?.name ?? id)
+  const refused = useSyncStore((s) => s.exportRefused)
+  if (!refused) return null
 
   return (
     <Alert
       tone="warning"
       data-testid="export-refused-notice"
-      title={t('status.exportRefusedMessage', { count: names.length, spaces: names.join(', ') })}
+      title={t('status.exportRefusedMessage')}
     >
       {t('status.exportRefusedHint')}
     </Alert>
@@ -327,7 +324,7 @@ export function StatusPanel({ children }: { children?: React.ReactNode }): React
     intervalMs: 5000,
     errorMessage: t('status.loadFailed'),
   })
-  const refused = useSyncStore((s) => s.exportRefusedSpaces.length > 0)
+  const refused = useSyncStore((s) => s.exportRefused)
 
   const fgErrors = status?.fg_errors ?? 0
   const bgErrors = status?.bg_errors ?? 0

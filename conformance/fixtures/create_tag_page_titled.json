@@ -96,7 +96,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 19,
+      "count": 13,
       "ops": [
         {
           "op_type": "create_block"
@@ -124,43 +124,19 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
+          "op_type": "create_block"
         },
         {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
+          "op_type": "create_block"
         },
         {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         }
       ]
     },
@@ -191,7 +167,7 @@
       "code": null,
       "error": null,
       "name": "the_book_tag",
-      "returns": ["B4#block_type=tag#content=book#parent_id=null#position=1000001"]
+      "returns": ["B4#block_type=tag#content=book#parent_id=null#position=4"]
     },
     {
       "code": null,

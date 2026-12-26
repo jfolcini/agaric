@@ -293,8 +293,8 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// would lose to an older copy that carries a stamp, and the page be purged
 /// everywhere. A block's property and tag maps are mergeable from `10` on
 /// too (#7838): an older build's purge hides one without emptying it, so
-/// what it held would come back with the block; `11` = a page's tree node
-/// names its space (#7901).
+/// what it held would come back with the block; `11` = one document holds
+/// every space, and a page's tree node names its own (#7901).
 /// Each bump makes the sync handshake turn away a peer that would carry state
 /// it cannot project, or bytes it cannot read. [`LoroEngine::import`]
 /// rejects a stray v1 snapshot loudly via
@@ -306,10 +306,9 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// than trusted and left to fail downstream on the projection path. See
 /// `LoroEngine::stamp_format_version` / `LoroEngine::reject_unknown_format_version`.
 ///
-/// A bump ships with a migration in the same commit: an older build skips a
-/// snapshot it cannot read and its next save overwrites it, so the migration
-/// makes such a build refuse the vault at the migration check instead of
-/// opening it. `10` added none: the release before it ends at migration 0139
+/// A bump ships with a migration in the same commit: it makes an older build,
+/// which cannot read the snapshot, refuse the vault at the migration check
+/// instead of opening it. `10` added none: the release before it ends at migration 0139
 /// and three later ones were already in.
 pub const ENGINE_FORMAT_VERSION: u32 = 11;
 /// Key under [`ENGINE_META_ROOT`] recording the engine format version a doc was

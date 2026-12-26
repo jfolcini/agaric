@@ -57,7 +57,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 9,
+      "count": 8,
       "ops": [
         {
           "op_type": "create_block"
@@ -83,10 +83,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         }
       ]
     },
@@ -111,7 +107,7 @@
       "code": null,
       "error": null,
       "name": "the_same_name_in_another_space_is_a_new_tag",
-      "returns": ["B4#block_type=tag#content=todo#parent_id=null#position=1000001"]
+      "returns": ["B4#block_type=tag#content=todo#parent_id=null#position=3"]
     },
     {
       "code": null,

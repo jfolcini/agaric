@@ -44,7 +44,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 15,
+      "count": 13,
       "ops": [
         {
           "op_type": "create_block"
@@ -72,15 +72,7 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "edit_block"
@@ -117,7 +109,7 @@
       "code": null,
       "error": null,
       "name": "the_book_tag",
-      "returns": ["B2#block_type=tag#content=book#parent_id=null#position=1000001"]
+      "returns": ["B2#block_type=tag#content=book#parent_id=null#position=2"]
     },
     {
       "code": null,
@@ -166,7 +158,7 @@
         }
       },
       "command": "create_block",
-      "comment": "O8, O9 — C2.",
+      "comment": "O8 — C2.",
       "name": "the_book_tag",
       "via": "command"
     },
@@ -175,7 +167,7 @@
         "tagId": "C2"
       },
       "command": "create_tag_page",
-      "comment": "O10, O11 — C3, the page `Tag/book`.",
+      "comment": "O9 — C3, the page `Tag/book`.",
       "name": "a_tag_makes_its_page",
       "via": "command"
     },
@@ -185,16 +177,16 @@
         "toText": "Tag/novel"
       },
       "command": "edit_block",
-      "comment": "O12 the page, O13 its tag: C2 is `novel`.",
+      "comment": "O10 the page, O11 its tag: C2 is `novel`.",
       "name": "a_tags_page_rename_renames_its_tag",
       "via": "command"
     },
     {
       "args": {
-        "ops": ["O13"]
+        "ops": ["O11"]
       },
       "command": "revert_ops",
-      "comment": "O14, O15 — the History view reverts the tag's half; the page's goes with it: C2 `book`, C3 `Tag/book`.",
+      "comment": "O12, O13 — the History view reverts the tag's half; the page's goes with it: C2 `book`, C3 `Tag/book`.",
       "name": "reverting_one_half_reverts_both",
       "via": "command"
     }

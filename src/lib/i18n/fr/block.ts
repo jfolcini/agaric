@@ -214,10 +214,8 @@ export const block: Record<string, string> = {
     '{{count}} reconstructions du cache en arrière-plan en attente — la recherche, l’agenda et les compteurs peuvent être brièvement obsolètes.',
   'status.bgStaleHint':
     'Le contenu des notes n’est jamais affecté. Les résultats se mettent à jour automatiquement en moins d’une heure\u00A0; redémarrez l’application pour réessayer plus tôt.',
-  'status.exportRefusedMessage_one':
-    'Les modifications de l’espace {{spaces}} n’atteignent pas vos autres appareils\u00A0: ses données de synchronisation et sa base de données ne concordent pas au sujet d’un bloc supprimé.',
-  'status.exportRefusedMessage_other':
-    'Les modifications des espaces {{spaces}} n’atteignent pas vos autres appareils\u00A0: leurs données de synchronisation et leur base de données ne concordent pas au sujet d’un bloc supprimé.',
+  'status.exportRefusedMessage':
+    'Vos modifications n’atteignent pas vos autres appareils\u00A0: les données de synchronisation et la base de données de cet appareil ne concordent pas au sujet d’un bloc supprimé.',
   'status.exportRefusedHint':
     'Agaric répare ce problème à la prochaine synchronisation lorsque c’est possible. Si ce message persiste, redémarrez Agaric. S’il est toujours là ensuite, signalez un bug depuis l’Aide.',
   'status.syncStatusTitle': 'État de la synchronisation',

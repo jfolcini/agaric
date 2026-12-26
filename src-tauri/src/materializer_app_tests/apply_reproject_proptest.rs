@@ -265,12 +265,7 @@ async fn seed_page_via_engine(
 ///   tags — it uses [`prepare_chain_b5`] instead, which RETAINS the tag ops and
 ///   remaps their `tag_id` to the seeded [`TAG_ID`].
 /// * `PurgeBlock` — dropped from these reprojection / LOCAL-vs-REMOTE parity
-///   properties, but NO LONGER because it forces the engine's SQL-only arm.
-///   #2868 fixed `apply_purge_block_via_loro` to resolve a soft-deleted block's
-///   space via `resolve_soft_deleted_block_space` (the `deleted_at IS NULL`
-///   filter in the canonical `resolve_block_space` USED to force the SQL-only
-///   cascade + a `sql_only_fallback`), so a remote purge now runs the engine
-///   arm with a ZERO fallback delta. Purge still stays out of these chains for
+///   properties for
 ///   STRUCTURAL reasons: it is TERMINAL (removes the block + its subtree, so
 ///   later generated ops that reference it are invalidated) and its LOCAL path
 ///   is the dedicated `purge_block_inner` COMMAND — not `apply_op_tx` — so it
@@ -643,15 +638,9 @@ impl ChainDriver {
                     .expect("local set_property");
             }
             OpPayload::DeleteProperty(p) => {
-                loro_apply::apply_delete_property_via_loro(
-                    &mut tx,
-                    state,
-                    &self.device_id,
-                    p,
-                    false,
-                )
-                .await
-                .expect("local delete_property");
+                loro_apply::apply_delete_property_via_loro(&mut tx, state, &self.device_id, p)
+                    .await
+                    .expect("local delete_property");
             }
             // Delete/restore on the LOCAL command path are bare
             // `apply_*_via_loro` calls too. `DeleteBlock` stamps `deleted_at`
@@ -677,12 +666,12 @@ impl ChainDriver {
             // helper here faithfully models it. Retained only by
             // `prepare_chain_b5`.
             OpPayload::AddTag(p) => {
-                loro_apply::apply_add_tag_via_loro(&mut tx, state, &self.device_id, p, false)
+                loro_apply::apply_add_tag_via_loro(&mut tx, state, &self.device_id, p)
                     .await
                     .expect("local add_tag");
             }
             OpPayload::RemoveTag(p) => {
-                loro_apply::apply_remove_tag_via_loro(&mut tx, state, &self.device_id, p, false)
+                loro_apply::apply_remove_tag_via_loro(&mut tx, state, &self.device_id, p)
                     .await
                     .expect("local remove_tag");
             }
@@ -2102,7 +2091,6 @@ struct DeleteRestoreObs {
     links: Vec<(String, String, String)>,
     /// `ApplyEffects` the DeleteBlock apply returned (sorted for comparison).
     del_cohort: Vec<String>,
-    del_space: Option<String>,
     /// `ApplyEffects` the RestoreBlock apply returned (sorted).
     restored_cohort: Vec<String>,
     restored_ancestors: Vec<String>,
@@ -2182,6 +2170,7 @@ async fn run_delete_restore(
                 position: Some(0),
                 index: None,
                 content: String::new(),
+                space_id: None,
             }),
         )
         .await;
@@ -2196,6 +2185,7 @@ async fn run_delete_restore(
                 position: Some(0),
                 index: None,
                 content: format!("[[{PAGE_ID}]]"),
+                space_id: None,
             }),
         )
         .await;
@@ -2266,10 +2256,6 @@ async fn run_delete_restore(
         blocks: read_blocks_full(&pool).await,
         links: read_block_links(&pool).await,
         del_cohort: sort(del_effects.deleted_cohort),
-        del_space: del_effects
-            .delete_doc
-            .as_ref()
-            .map(|s| s.as_str().to_owned()),
         restored_cohort: sort(restore_effects.restored_cohort),
         restored_ancestors: sort(restore_effects.restored_ancestors),
         post_delete_parent,
@@ -2324,10 +2310,6 @@ async fn delete_restore_local_matches_remote() {
         "DeleteBlock cohort diverged LOCAL vs REMOTE"
     );
     assert_eq!(
-        local.del_space, remote.del_space,
-        "DeleteBlock space diverged LOCAL vs REMOTE"
-    );
-    assert_eq!(
         local.restored_cohort, remote.restored_cohort,
         "RestoreBlock cohort diverged LOCAL vs REMOTE"
     );
@@ -2375,11 +2357,6 @@ async fn delete_restore_local_matches_remote() {
     assert!(
         remote.restored_ancestors.is_empty(),
         "no ancestor was deleted, so none restored"
-    );
-    assert_eq!(
-        remote.del_space.as_deref(),
-        Some("VAULT"),
-        "the delete must resolve its doc"
     );
 
     // Explicit EXPECTED cascade on BOTH drives (correctness, not just equality):

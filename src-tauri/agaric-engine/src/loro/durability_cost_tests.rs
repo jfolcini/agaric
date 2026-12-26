@@ -509,7 +509,7 @@ async fn cascade_in_its_transaction(
             .expect("begin");
         let scope = super::revert::RevertScope::arm(&state);
         let start = Instant::now();
-        crate::materializer::dispatch_delete_descendants(&delete, ids, Some(&space), &state);
+        crate::materializer::dispatch_delete_descendants(&delete, ids, &state);
         writes.push(start.elapsed());
         let start = Instant::now();
         super::delta::commit_with_deltas(tx, &state.registry, scope.detach())

@@ -486,6 +486,7 @@ impl ChainModel {
                     position: Some(*position),
                     index: None,
                     content: content.clone(),
+                    space_id: None,
                 }))
             }
             OpKind::Edit {
@@ -665,9 +666,7 @@ impl ChainModel {
                 };
                 // `space` is deliberately NOT recorded in `props`: a
                 // `DeleteProperty(space)` clears `blocks.space_id` for the
-                // whole page group and every later op on it takes production's
-                // SpaceUnresolved fallback, which the apply-path suites assert
-                // never fires.
+                // whole page group in SQL alone.
                 if key != SPACE_PROPERTY_KEY {
                     self.props.insert((target.clone(), key.clone()), ());
                 }

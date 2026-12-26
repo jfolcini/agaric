@@ -31,7 +31,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 12,
+      "count": 11,
       "ops": [
         {
           "op_type": "create_block"
@@ -57,10 +57,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "key": "saved_view",
@@ -170,12 +166,12 @@
   "queries": [
     {
       "args": {
+        "includeEmpty": false,
         "limit": 10,
         "scope": {
           "kind": "active",
           "space_id": "C1"
-        },
-        "includeEmpty": false
+        }
       },
       "command": "list_trash",
       "comment": "The view is a trash root of its space.",

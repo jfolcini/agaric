@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT seq as \"seq!: i64\" FROM op_log\n               WHERE json_extract(payload, '$.content') LIKE '%2031-01-02%'\n                  OR (op_type = 'set_property' AND block_id = ?1)\n               ORDER BY seq",
+  "query": "SELECT seq as \"seq!: i64\" FROM op_log\n               WHERE json_extract(payload, '$.content') LIKE '%2031-01-02%'\n               ORDER BY seq",
   "describe": {
     "columns": [
       {
@@ -16,11 +16,11 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false
     ]
   },
-  "hash": "1080a037c08c7d39db5142f7c99b52b238b3de2ce0c8d31fab55d2d9a3295564"
+  "hash": "837bbd31a91cfec6cc7e3eeb39dd0a018664450717172d788fd7a84e5a6de04f"
 }

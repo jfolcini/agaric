@@ -5258,14 +5258,12 @@ export type StatusInfo = {
 	 */
 	retry_persist_capped: number,
 	/**
-	 *  #1326 / #1057: process-global count of SQL-only fallback DECISIONS,
-	 *  keyed by `SqlOnlyFallbackReason` (`SpaceUnresolved` /
-	 *  `EngineMissingTarget`). TWO recorder classes, not one: the
+	 *  #1326 / #1057: process-global count of SQL-only fallback DECISIONS. TWO recorder classes, not one: the
 	 *  in-transaction `apply_*_via_loro` handlers that fall back to the
 	 *  SQL-only projection, and — since #4472 — the post-commit engine
 	 *  fan-outs (`dispatch_delete_descendants` / `dispatch_unswept_cohort`)
-	 *  that skip a cohort member absent from the target space's engine. Both
-	 *  mean "this block is not represented in that space's engine", which
+	 *  that skip a cohort member absent from the engine. Both
+	 *  mean "this block is not represented in the engine", which
 	 *  is why they share a counter; the two are
 	 *  still separable at triage by the `op` field — the in-tx recorders
 	 *  carry the op's own name (`delete_block`, `move_block`, …), and each
@@ -5279,9 +5277,8 @@ export type StatusInfo = {
 	 *  did we take this route", never as a population of blocks. Monotonic,
 	 *  never reset. **In production every arm is unreachable on a
 	 *  well-formed, fully-reconciled op log**, so a non-zero value signals an
-	 *  unexpected space-resolution or engine-membership miss that warrants
-	 *  investigation — pair with the `sql_only_fallback` warn lines (which
-	 *  carry `op` + `reason`) for triage. Sourced from
+	 *  engine-membership miss that warrants investigation; the
+	 *  `sql_only_fallback` warn lines carry the `op`. Sourced from
 	 *  [`super::handlers::sql_only_fallback::count`].
 	 */
 	sql_only_fallback_count: number,
@@ -5291,9 +5288,7 @@ export type StatusInfo = {
 	 *  Bumped whenever `super::handlers::apply::dispatch_restored`,
 	 *  `super::handlers::apply::dispatch_delete_descendants` or — since
 	 *  #4390 — `super::handlers::apply::dispatch_unswept_cohort` aborts at a
-	 *  divergence-leaving early-return: a malformed root payload, a
-	 *  `resolve_block_space` error, or a missing space (for the un-sweep
-	 *  fan-out, a `resolve_soft_deleted_block_space` that answered `None`).
+	 *  divergence-leaving early-return: a malformed root payload.
 	 *  Monotonic, never reset. Mirrors `fg_apply_dropped`'s "silent
 	 *  divergence" signal for the fan-out paths, which otherwise heal only
 	 *  on full boot replay. A non-zero value means SQL
@@ -5440,11 +5435,11 @@ changed_page_ids?: string[];
  *  "N changes" string may be built from.
  * 
  *  `ops_received` / `ops_sent` above are *protocol message* counts,
- *  one per registered space regardless of whether that space had a
+ *  one whether or not there was a
  *  delta (see [`crate::sync_protocol::SyncSession::changed_blocks`]).
- *  On a converged pair with two spaces they are `2` on every resync
- *  tick, forever; a toast built from them said "Synced 2 changes from
- *  device" once a minute on an idle, fully-converged pair. They stay
+ *  On a converged pair they are the same on every resync
+ *  tick, forever; a toast built from them spoke of synced changes
+ *  once a minute on an idle, fully-converged pair. They stay
  *  on the event because the status panel labels them honestly, as
  *  sync messages.
  * 
@@ -5564,11 +5559,11 @@ blocked: boolean;
  */
 reason_key: string | null } | 
 /**
- *  The spaces whose outbound export this round refused because engine and
- *  SQL disagree about a deleted block (#6523). Each report replaces the
- *  last one, so an empty list says every space exports again.
+ *  Whether this round refused to send this device's changes, because engine
+ *  and SQL disagree about a deleted block (#6523). Each report replaces the
+ *  last one.
  */
-{ type: "export_refused"; space_ids: string[] } | 
+{ type: "export_refused"; refused: boolean } | 
 /**
  *  A purge that arrived by sync would have taken blocks written on this
  *  device that the purging device had never received (#6561). They are in

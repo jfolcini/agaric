@@ -18,8 +18,7 @@
  *   - a tag is the smallest-id tag of the same normalised name, else created.
  *
  * Created pages come first, in name order, a page under `Tag/` after the tag
- * it brings, then tags, each with the `create_block` and
- * `set_property` (space) ops the backend appends.
+ * it brings, then tags, each with the `create_block` op the backend appends.
  */
 
 import { ULID_RE } from '@/editor/markdown-common'
@@ -161,7 +160,7 @@ export function resolveRefValue(value: string, spaceId: string | null): string {
   return match
 }
 
-/** A page or tag created as the backend's `create_block_in_tx` + space stamp. */
+/** A page or tag created as the backend's `create_block_in_space` does. */
 function createNamed(
   blockType: 'page' | 'tag',
   content: string,
@@ -192,12 +191,9 @@ function createNamed(
     parent_id: null,
     block_type: blockType,
     position: row['position'],
+    space_id: spaceId,
   })
-  const stamp = pushOp('set_property', { block_id: id, key: 'space', from_value: null })
-  opRefs.push(
-    { device_id: create.device_id, seq: create.seq },
-    { device_id: stamp.device_id, seq: stamp.seq },
-  )
+  opRefs.push({ device_id: create.device_id, seq: create.seq })
   return row
 }
 

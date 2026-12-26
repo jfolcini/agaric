@@ -109,6 +109,7 @@ async fn create_via_loro(
         position: Some(position),
         index: None,
         content: "seed".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await
@@ -2022,26 +2023,10 @@ async fn move_out_of_a_deleted_parent_converges_across_replay_orders_4204() {
     replay(&pool_b, &state_b, &mv).await;
     replay(&pool_b, &state_b, &del).await;
 
-    // #891, and the routing fact that decides where the un-sweep must LIVE.
-    // `apply_move_block_via_loro` resolves the space with `resolve_block_space`,
-    // which filters `deleted_at IS NULL` (AGENTS.md invariant #9) — so the
-    // delete-first device's move, whose SUBJECT is tombstoned, is routed to
-    // `apply_move_block_sql_only`, while the move-first device's (live subject)
-    // stays on the engine arm. Exactly ONE of the four replays here falls back.
-    //
-    // Pinned rather than merely tolerated, for two reasons: it proves the
-    // move-first order really did exercise production's engine arm, and
-    // it is why #4204's engine-register half had to be closed by threading the
-    // un-sweep's cleared ids OUT to an engine mirror rather than by writing
-    // the engine from either move arm — see
-    // `unsweep_reaches_the_engine_register_4204_4390`. Changing the move routing
-    // reddens this and forces that question to be re-answered.
     assert_eq!(
         super::sql_only_fallback::count() - fallback_before,
-        1,
-        "#891: exactly one replay (the delete-first device's tombstoned-subject \
-         move) may take the sql_only fallback; the move-first device must stay on \
-         the ENGINE arm"
+        0,
+        "#891: all four replays run the engine arm"
     );
 
     let a = world_shape(&pool_a).await;
@@ -2144,18 +2129,10 @@ async fn delete_of_both_endpoints_and_move_converge_across_all_six_orders_4188()
         }
         shapes.push(world_shape(pool).await);
     }
-    // #891 + routing, as in the test above: the three orders that put both
-    // deletes before the move hand `apply_move_block_via_loro` a TOMBSTONED
-    // subject, for which `resolve_block_space`'s `deleted_at IS NULL` filter
-    // returns `None`, so they run `apply_move_block_sql_only`. The other three
-    // move a live block and stay on the engine arm. The convergence asserted
-    // below is therefore across BOTH materializer arms, which is the stronger
-    // claim — and the count pins that neither arm was silently skipped.
     assert_eq!(
         super::sql_only_fallback::count() - fallback_before,
-        3,
-        "#891: exactly the three delete-before-move orders may take the sql_only \
-         fallback; the other three must exercise the ENGINE arm"
+        0,
+        "#891: every replay runs the engine arm"
     );
 
     for (order, shape) in ORDERS.iter().zip(shapes.iter()).skip(1) {
@@ -2983,7 +2960,6 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
     const COHORT_TS: i64 = 1_700_000_000_123;
 
     let (_dir, pool, state) = seed_engine_world("unswept_absent_block.db").await;
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
 
     assert!(
         engine_has_block(&state, C1A_ID),
@@ -3022,7 +2998,7 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
         );
     let log_guard = tracing::subscriber::set_default(subscriber);
 
-    super::apply::dispatch_unswept_cohort(&root, &unswept, Some(&doc_of(&space)), &state);
+    super::apply::dispatch_unswept_cohort(&root, &unswept, &state);
 
     drop(log_guard);
     let log = writer.contents();
@@ -3063,7 +3039,7 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
 /// That is #4468's asymmetry on a strictly more reachable path, and here the
 /// two halves of the system openly disagree: for a delete whose seed is absent,
 /// `apply_delete_block_via_loro` has already probed the SAME membership
-/// in-transaction, recorded `SqlOnlyFallbackReason::EngineMissingTarget`, and
+/// in-transaction, recorded the fallback, and
 /// taken the SQL-only cascade — calling the state a legitimate soft fallback.
 /// The cohort fan-out then called the identical state drift.
 ///
@@ -3087,8 +3063,7 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
 /// Under `cargo nextest run` each test owns its process, so the exact delta on
 /// the process-global monotonic counter is sound (the canonical statement is on
 /// `crate::loro::shared`'s module docs); `before` is sampled
-/// immediately before the dispatch so the fixture's own legitimate fallbacks
-/// (the space-less page create in `seed_engine_world`) are excluded.
+/// immediately before the dispatch.
 ///
 /// Reddens on removing the guard (the absent member reaches `get_block_map`,
 /// `engine_apply_diverged` lands in the log, and the counter delta drops to 0)
@@ -3122,7 +3097,6 @@ async fn the_delete_cascade_mirror_skips_a_cohort_member_absent_from_the_engine_
     const SQL_ONLY_ID: &str = "01HZ0000000000000000MVSQ2B";
 
     let (_dir, pool, state) = seed_engine_world("delete_cohort_absent_block.db").await;
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
 
     assert!(
         engine_has_block(&state, C1A_ID),
@@ -3159,7 +3133,7 @@ async fn the_delete_cascade_mirror_skips_a_cohort_member_absent_from_the_engine_
     let log_guard = tracing::subscriber::set_default(subscriber);
 
     let fallbacks_before = super::sql_only_fallback::count();
-    super::apply::dispatch_delete_descendants(&root, &cohort, Some(&doc_of(&space)), &state);
+    super::apply::dispatch_delete_descendants(&root, &cohort, &state);
     let fallbacks_after = super::sql_only_fallback::count();
 
     drop(log_guard);
@@ -3179,7 +3153,7 @@ async fn the_delete_cascade_mirror_skips_a_cohort_member_absent_from_the_engine_
         "#4472: the skip must be METERED — 'absent from the engine' is also \
          the shape of genuine drift, so a silent skip leaves that population \
          uncountable. Exactly one member is absent, so exactly one \
-         `EngineMissingTarget` fallback must be recorded (0 ⇒ the loop was \
+         fallback must be recorded (0 ⇒ the loop was \
          never entered or the skip is silent; 2 ⇒ the guard over-fired)"
     );
     // Half 3: and it stayed quiet about the absent one.
@@ -3187,7 +3161,7 @@ async fn the_delete_cascade_mirror_skips_a_cohort_member_absent_from_the_engine_
         !log.contains("engine_apply_diverged"),
         "#4472: a cohort member absent from the engine is a legitimate state \
          (SQL-only projection during a no-space window) — the very state the \
-         in-tx apply already recorded as `EngineMissingTarget` — not drift. \
+         in-tx apply already recorded as a fallback — not drift. \
          The mirror must skip it rather than raise the durable divergence \
          signal. Captured warn output: {log}"
     );

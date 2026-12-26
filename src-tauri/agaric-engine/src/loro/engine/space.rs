@@ -20,13 +20,13 @@ pub struct Placed {
 
 impl LoroEngine {
     /// Record that this device put `block_id` in `space` at `at`. Boot replay
-    /// writes a placement again: one no later than this device's last is
+    /// writes a placement again: one earlier than this device's last is
     /// skipped.
     pub fn place_in_space(&mut self, block_id: &str, space: &str, at: i64) -> Result<(), AppError> {
         let meta = self.get_block_map(block_id, "place in space")?;
         let key = format!("{FIELD_SPACE_PREFIX}{}", self.doc.peer_id());
         let own = meta.get(&key).as_ref().and_then(read_placed);
-        if own.is_some_and(|own| own.at >= at) {
+        if own.is_some_and(|own| own.at > at) {
             return Ok(());
         }
         let entry = LoroValue::from(vec![LoroValue::from(space), LoroValue::from(at)]);
@@ -50,7 +50,8 @@ impl LoroEngine {
     }
 
     /// The space `block_id` is in; a space's own block, which nothing places,
-    /// is in the space it is. `None` for a block the doc lacks.
+    /// is in the space it is. `None` for a block the doc lacks and for a page
+    /// made without a space.
     pub fn space_of(&self, block_id: &str) -> Option<String> {
         self.node_for(block_id)
             .and_then(|node| self.space_of_node(node))
@@ -67,11 +68,12 @@ impl LoroEngine {
 
     /// The space `node` says it is in, whatever is above it.
     pub(super) fn space_of_node_itself(&self, node: TreeID) -> Option<String> {
-        let tree = self.tree();
-        self.own_placement(node).map_or_else(
-            || read_string(&tree.get_meta(node).ok()?, FIELD_BLOCK_ID).ok(),
-            |placed| Some(placed.space),
-        )
+        if let Some(placed) = self.own_placement(node) {
+            return Some(placed.space);
+        }
+        let own = self.node_string(node, FIELD_BLOCK_ID)?;
+        let is_space = self.read_property_typed(&own, "is_space").ok()??;
+        (is_space == PropertyValue::Str("true".to_owned())).then_some(own)
     }
 
     /// The latest placement `node` itself carries; of two at one time, the one
@@ -237,6 +239,20 @@ mod tests {
         a.apply_move_block("P", Some("O"), 0).unwrap();
         a.apply_move_block("P", None, 0).unwrap();
         assert_eq!(a.placed("P"), placed(S2, 41));
+    }
+
+    /// Put under another page, a page says nothing of its own space, so a move
+    /// another device makes of it meanwhile meets no later entry.
+    #[test]
+    fn a_page_put_inside_another_writes_no_placement_7901() {
+        let (mut a, mut b) = pair();
+        a.apply_create_block("N", "page", "n", Some("O"), 0)
+            .unwrap();
+        a.place_in_space("O", S2, 20).unwrap();
+        sync(&mut a, &mut b);
+        a.apply_move_block("N", Some("P"), 0).unwrap();
+        let node = a.node_for("N").unwrap();
+        assert_eq!(a.own_placement(node), None);
     }
 
     /// A page nested in one that leaves keeps the space it was in, without an

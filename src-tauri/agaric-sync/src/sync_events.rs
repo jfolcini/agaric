@@ -90,11 +90,11 @@ pub enum SyncEvent {
         /// "N changes" string may be built from.
         ///
         /// `ops_received` / `ops_sent` above are *protocol message* counts,
-        /// one per registered space regardless of whether that space had a
+        /// one whether or not there was a
         /// delta (see [`crate::sync_protocol::SyncSession::changed_blocks`]).
-        /// On a converged pair with two spaces they are `2` on every resync
-        /// tick, forever; a toast built from them said "Synced 2 changes from
-        /// device" once a minute on an idle, fully-converged pair. They stay
+        /// On a converged pair they are the same on every resync
+        /// tick, forever; a toast built from them spoke of synced changes
+        /// once a minute on an idle, fully-converged pair. They stay
         /// on the event because the status panel labels them honestly, as
         /// sync messages.
         ///
@@ -213,10 +213,10 @@ pub enum SyncEvent {
         /// has no text to name.
         reason_key: Option<String>,
     },
-    /// The spaces whose outbound export this round refused because engine and
-    /// SQL disagree about a deleted block (#6523). Each report replaces the
-    /// last one, so an empty list says every space exports again.
-    ExportRefused { space_ids: Vec<String> },
+    /// Whether this round refused to send this device's changes, because engine
+    /// and SQL disagree about a deleted block (#6523). Each report replaces the
+    /// last one.
+    ExportRefused { refused: bool },
     /// A purge that arrived by sync would have taken blocks written on this
     /// device that the purging device had never received (#6561). They are in
     /// the Trash instead, under one page per title here.
@@ -646,7 +646,7 @@ mod tests {
         assert_eq!(pages[0], "PAGE01");
         assert_eq!(pages[1], "PAGE02");
         // The honest change count rides the same event, distinct from
-        // the per-space message counters above.
+        // the message counters above.
         assert_eq!(
             json["changed_blocks"], 7,
             "changed_blocks should serialize as the block count"
@@ -662,7 +662,7 @@ mod tests {
     fn sync_event_complete_distinguishes_no_change_from_unknown_change_4305() {
         let converged = SyncEvent::Complete {
             remote_device_id: "DEV_B".into(),
-            ops_received: 2,
+            ops_received: 1,
             ops_sent: 0,
             changed_page_ids: Vec::new(),
             changed_blocks: Some(0),
@@ -673,10 +673,9 @@ mod tests {
             "a converged no-op must serialize changed_blocks as 0, not null"
         );
         assert_eq!(
-            json["ops_received"], 2,
-            "the per-space message count is unchanged by #4305 — it is still 2 \
-             on a two-space converged pair, which is exactly why the toast may \
-             not be built from it"
+            json["ops_received"], 1,
+            "a converged pair still exchanges a message, which is why the toast \
+             may not be built from the count"
         );
 
         let catch_up = SyncEvent::Complete {
@@ -973,15 +972,13 @@ mod tests {
         assert_eq!(EVENT_SYNC_EXPORT_REFUSED, "sync:export_refused");
     }
 
-    /// `useSyncExportRefused.ts` reads `space_ids` off this payload by name.
+    /// `useSyncExportRefused.ts` reads `refused` off this payload by name.
     #[test]
-    fn export_refused_serializes_its_space_ids_6523() {
-        let event = SyncEvent::ExportRefused {
-            space_ids: vec!["SPACE_A".into()],
-        };
+    fn export_refused_serializes_its_answer_6523() {
+        let event = SyncEvent::ExportRefused { refused: true };
         assert_eq!(
             serde_json::to_value(&event).expect("serialize ExportRefused"),
-            serde_json::json!({ "type": "export_refused", "space_ids": ["SPACE_A"] }),
+            serde_json::json!({ "type": "export_refused", "refused": true }),
         );
     }
 

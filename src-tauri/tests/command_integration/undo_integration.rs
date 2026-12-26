@@ -137,6 +137,7 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -322,6 +323,7 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -338,6 +340,7 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -882,6 +885,7 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
             position: None,
             index: Some(0),
             content: "to be undone".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -998,6 +1002,7 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
             position: None,
             index: Some(0),
             content: "to be undone".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1082,6 +1087,7 @@ async fn undo_redo_edit_converges_engine_2655() {
             position: None,
             index: Some(0),
             content: "original".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1179,6 +1185,7 @@ async fn undo_redo_delete_converges_engine_2655() {
             position: None,
             index: Some(0),
             content: "doomed".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1275,6 +1282,7 @@ async fn undo_property_converges_engine_2655() {
             position: None,
             index: Some(0),
             content: "task".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1409,6 +1417,7 @@ async fn undo_redo_add_tag_converges_engine_2838() {
             position: None,
             index: Some(0),
             content: "taggable".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1424,6 +1433,7 @@ async fn undo_redo_add_tag_converges_engine_2838() {
             position: None,
             index: Some(1),
             content: "important".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1527,6 +1537,7 @@ async fn undo_remove_tag_converges_engine_2838() {
             position: None,
             index: Some(0),
             content: "taggable".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1542,6 +1553,7 @@ async fn undo_remove_tag_converges_engine_2838() {
             position: None,
             index: Some(1),
             content: "important".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1640,6 +1652,7 @@ async fn undo_delete_property_converges_engine_2838() {
             position: None,
             index: Some(0),
             content: "task".into(),
+            space_id: None,
         }),
     )
     .await;

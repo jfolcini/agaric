@@ -258,6 +258,7 @@ fn resolve_op(
                 position: Some(0),
                 index: None,
                 content: content.clone(),
+                space_id: None,
             }))
         }
         OpKind::Edit { index, new_content } => {

@@ -112,7 +112,7 @@ pub(crate) const MAX_TAG_INHERITANCE_DEPTH: i32 = 100;
 /// the tag to a tombstoned tagger — while
 /// [`crate::tag_inheritance::rebuild_all`]'s `tag_inh_descendant_tags_full!`
 /// seed carries `tagged.deleted_at IS NULL` and emits nothing. Reached from
-/// `apply_add_tag_via_loro` / `apply_add_tag_sql_only`, the remote/replay
+/// `apply_add_tag_via_loro`, the remote/replay
 /// shape where the local command path's own liveness guard does not apply.
 ///
 /// The filter is on the SUBJECT `?1`; the per-row `b.deleted_at IS NULL`

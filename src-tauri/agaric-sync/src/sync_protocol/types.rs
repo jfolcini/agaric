@@ -31,14 +31,13 @@ pub struct SpaceVersionVector {
     pub vv: Vec<u8>,
 }
 
-/// Serialize a peer's advertised per-space version vectors into the opaque
+/// Serialize a peer's advertised version vectors into the opaque
 /// blob persisted in `peer_refs.loro_vv_bytes`.
 ///
 /// The persistence layer (`agaric_store::peer_refs`) stores these bytes verbatim and
 /// takes no dependency on this type; the encoding lives here so the
 /// serialize/parse pair stays in one place. JSON is used (rather than a bespoke
-/// binary framing) because the payload is tiny — a handful of spaces, each with
-/// a few-byte Loro-encoded vv — and its debuggability outweighs the size cost
+/// binary framing) because the payload is tiny — a few-byte Loro-encoded vv — and its debuggability outweighs the size cost
 /// for a per-peer bookmark written once per session.
 pub fn encode_persisted_loro_vvs(vvs: &[SpaceVersionVector]) -> Vec<u8> {
     // Serializing a `Vec<SpaceVersionVector>` cannot fail (plain data), but map
@@ -47,9 +46,9 @@ pub fn encode_persisted_loro_vvs(vvs: &[SpaceVersionVector]) -> Vec<u8> {
     serde_json::to_vec(vvs).unwrap_or_default()
 }
 
-/// Parse the `peer_refs.loro_vv_bytes` blob back into per-space version vectors.
+/// Parse the `peer_refs.loro_vv_bytes` blob back into version vectors.
 /// A malformed/legacy blob yields an empty list — the caller then
-/// falls back to a full snapshot per space, exactly as if nothing were
+/// falls back to a full snapshot, exactly as if nothing were
 /// persisted, so a decode failure is degraded-but-safe rather than fatal.
 ///
 /// The failure is silent in the return type by design, so it is logged instead:
@@ -432,11 +431,10 @@ impl From<OpTransfer> for OpRecord {
 ///    protocol violation and transitions to
 ///    [`SyncState::Failed`].
 ///
-/// 2. **`LoroSync`** — zero or more, sent by the responder only, after
-///    it has processed the initiator's `HeadExchange`. Each message
-///    carries one [`LoroSyncMessage`] (Snapshot or Update) for one
-///    [`agaric_engine::loro::doc_key::DocKey`]; `is_last: true` on the final
-///    per-space message tells the receiver to transition to
+/// 2. **`LoroSync`** — none or one, sent by the responder only, after
+///    it has processed the initiator's `HeadExchange`. The message
+///    carries one [`LoroSyncMessage`] (Snapshot or Update) for the vault's
+///    document; `is_last: true` on the final message tells the receiver to transition to
 ///    `SyncComplete`. Loro's CRDT import converges concurrent edits.
 ///
 /// 3. **`SyncComplete`** — sent once by the **puller** after it has
@@ -457,9 +455,9 @@ impl From<OpTransfer> for OpRecord {
 ///
 /// 5. **Snapshot catch-up** (post-`ResetRequired` only) — driven by
 ///    [`crate::sync_daemon::snapshot_transfer`], not the per-session
-///    state machine. The responder streams full per-space
-///    `LoroSync { LoroSyncMessage::Snapshot, .. }` messages and the
-///    initiator merges them; a `LoroSync` arriving outside the
+///    state machine. The responder sends one full
+///    `LoroSync { LoroSyncMessage::Snapshot, .. }` and the
+///    initiator merges it; a `LoroSync` arriving outside the
 ///    streaming phase or this sub-flow is a protocol error.
 ///
 /// 6. **`FileRequest` → (`FileOffer` + binary frames + `FileReceived`)*
@@ -484,11 +482,11 @@ pub enum SyncMessage {
     /// tuples. Sent by the initiator only (exactly once); the responder
     /// replies with the streaming phase rather than its own `HeadExchange`.
     ///
-    /// `loro_vvs` carries the initiator's per-space Loro version vectors so
+    /// `loro_vvs` carries the initiator's Loro version vectors so
     /// the responder can stream an incremental [`LoroSyncMessage::Update`]
     /// (the delta since the initiator's vv) instead of a full snapshot. It is
     /// `#[serde(default)]` for wire back-compat: an older initiator omits it,
-    /// and the responder falls back to a full snapshot per space.
+    /// and the responder falls back to a full snapshot.
     ///
     /// `engine_format_version` advertises the sender's
     /// [`agaric_engine::loro::engine::ENGINE_FORMAT_VERSION`] so the responder can
@@ -638,11 +636,11 @@ pub enum SyncMessage {
     },
     /// Loro-CRDT-based sync wire envelope.
     ///
-    /// Carries one [`LoroSyncMessage`] (Snapshot or Update) per
-    /// [`agaric_engine::loro::doc_key::DocKey`]. Sent zero-or-more times by the responder
+    /// Carries one [`LoroSyncMessage`] (Snapshot or Update) for the vault's
+    /// document. Sent at most once by the responder
     /// only (the streamer), after it processes the initiator's
     /// `HeadExchange`. The `is_last` flag tells the receiver this is the
-    /// final per-space message of the batch so it can transition to
+    /// final message, so it can transition to
     /// `SyncComplete` once it processes the last one. The sole
     /// streaming-phase payload.
     LoroSync { msg: LoroSyncMessage, is_last: bool },
@@ -676,7 +674,7 @@ pub enum SyncMessage {
     ///
     /// **Rides the streaming phase.** The streamer
     /// (responder) appends these to the tail of its `HeadExchange` reply,
-    /// after the per-space `LoroSync` deltas — so they flow through the same
+    /// after the `LoroSync` delta — so they flow through the same
     /// [`SyncOrchestrator::next_message`](super::SyncOrchestrator::next_message)
     /// drain and the initiator ingests them in its normal
     /// [`handle_message`](super::SyncOrchestrator::handle_message) dispatch
@@ -797,9 +795,9 @@ pub struct SyncSession {
     ///
     /// This is the session's only **honest** measure of "did anything happen".
     /// [`ops_received`](Self::ops_received) and [`ops_sent`](Self::ops_sent)
-    /// are protocol-message counts — one per registered space, whether or not
-    /// that space's delta was empty — so on a converged idle pair they are a
-    /// constant equal to the number of spaces, forever. A user-facing surface
+    /// are protocol-message counts — one whether or not the
+    /// delta was empty — so on a converged idle pair they are a
+    /// constant, forever. A user-facing surface
     /// that says "N changes" must read *this* field; `ops_*` may only be
     /// labelled as the sync messages they are.
     ///

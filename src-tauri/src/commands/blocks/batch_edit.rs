@@ -86,9 +86,9 @@ pub async fn edit_blocks_batch_inner(
         // The text the edit would be diffed against: the engine's, which a
         // sync import reaches before the row, else the row's.
         let held = match rows.get(edit.block_id.as_str()) {
-            Some(row) => engine_block_content(&mut tx, state, device_id, &edit.block_id)
-                .await?
-                .or_else(|| row.clone()),
+            Some(row) => {
+                engine_block_content(state, device_id, &edit.block_id)?.or_else(|| row.clone())
+            }
             None => None,
         };
         if held.as_deref() != Some(edit.expected.as_str()) {

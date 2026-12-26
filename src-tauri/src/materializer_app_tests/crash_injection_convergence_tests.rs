@@ -150,6 +150,7 @@ fn remote_create_record() -> agaric_store::op_log::OpRecord {
         position: Some(0),
         index: None,
         content: REMOTE_CONTENT.into(),
+        space_id: None,
     });
     // `apply_op_tx` deserializes the INNER `CreateBlockPayload` from
     // `record.payload` (op_type is the separate discriminator), so serialize the

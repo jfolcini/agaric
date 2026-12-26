@@ -78,6 +78,7 @@ async fn metrics_fg() {
             position: None,
             index: None,
             content: "hello".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -127,6 +128,7 @@ async fn flush_fg() {
             position: None,
             index: None,
             content: "flush fg".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -167,6 +169,7 @@ async fn flush_both() {
             position: None,
             index: None,
             content: "flush both".into(),
+            space_id: None,
         }),
     )
     .await;

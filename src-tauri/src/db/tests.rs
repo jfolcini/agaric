@@ -6544,7 +6544,7 @@ async fn sync_deferred_purges_0144_adds_writes_and_keeps_waiting_rows() {
 }
 
 /// A build whose engine reads no format above 10 ends at 0144. It must not
-/// open a vault 0145 has run on: it would overwrite the saved document.
+/// open a vault 0145 has run on: it cannot read the saved document.
 #[tokio::test]
 async fn loro_doc_state_0145_is_out_of_reach_of_an_older_build_7901() {
     let (pool, _dir) = test_pool().await;

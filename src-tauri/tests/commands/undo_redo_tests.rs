@@ -2508,13 +2508,13 @@ async fn revert_move_block_restores_original_position() {
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    // Move child to P2 at index 7 (0-based slot ⇒ provisional rank 8).
+    // Move child to P2 at index 7, past the end.
     move_block_inner(&pool, DEV, &mat, child.id.clone(), Some(p2.id.clone()), 7)
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
 
-    // Verify it's at P2, provisional rank 8 (new_index 7 + 1).
+    // Verify it's at P2.
     let before = get_block_inner(&pool, child.id.clone()).await.unwrap();
     assert_eq!(
         before
@@ -2524,11 +2524,7 @@ async fn revert_move_block_restores_original_position() {
         Some(p2.id.as_str()),
         "block should be under P2 after move"
     );
-    assert_eq!(
-        before.position,
-        Some(8),
-        "new_index 7 ⇒ provisional dense rank 8 after move"
-    );
+    assert_eq!(before.position, Some(1), "the only block under P2");
 
     // Get the move_block op
     let ops = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
@@ -6714,6 +6710,7 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -6858,6 +6855,7 @@ async fn undo_of_delete_keeps_engine_in_step_for_next_move() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -6953,6 +6951,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -6970,6 +6969,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
             position: None,
             index: Some(0),
             content: Z.into(),
+            space_id: None,
         }),
     )
     .await;
@@ -8354,6 +8354,7 @@ async fn undo_op_restores_peer_content_for_synced_block_3644() {
             position: Some(1),
             index: None,
             content: "peer text".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -9205,8 +9206,7 @@ async fn redo_of_a_move_refuses_a_target_parent_in_another_space_6047() {
     mat.shutdown();
 }
 
-/// A page in A with one block, born on a peer: the root's
-/// `create_block` + `set_property(space)` and the block's `create_block` are
+/// A page in A with one block, born on a peer: the creates of both are
 /// replicated audit rows. Then moved A → B here: the page's first LOCAL
 /// `set_property(space)`, whose only prior is the replicated birth.
 async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (BlockId, BlockId) {
@@ -9223,8 +9223,8 @@ async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (Bl
             .unwrap();
     assert_eq!(
         birth.len(),
-        3,
-        "the birth is the root's create_block + set_property(space) and the block's create_block"
+        2,
+        "the birth is the page's create and the block's"
     );
     for (device_id, seq) in &birth {
         mark_op_replicated(pool, device_id, *seq).await;
@@ -9255,6 +9255,43 @@ async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (Bl
     )
     .await;
     (page, block)
+}
+
+/// A page made in A here and moved to B: its birth is no part of an undo group,
+/// and the move is, though it is the page's first `space` op.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_undo_group_takes_back_the_first_move_of_a_page_made_here_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    ensure_test_space_b(&pool).await;
+    set_property_inner(
+        &pool,
+        DEV,
+        &mat,
+        page.as_str().into(),
+        "space".into(),
+        None,
+        None,
+        None,
+        Some(TEST_SPACE_B_ID.into()),
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    let page_id = page.as_str().to_owned();
+    let group = undo_page_group_inner(&pool, DEV, &mat, page_id, 0, 60_000)
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    let undone: Vec<&str> = group.iter().map(|u| u.reversed_op_type.as_str()).collect();
+    assert_eq!(undone, ["set_property"], "the move, and not the create");
+    assert_homed_in(&pool, &mat, &[&page], TEST_SPACE_ID, "after the undo").await;
+    mat.shutdown();
 }
 
 /// The group path shares the row universe: the move seeds a group of

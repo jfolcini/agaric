@@ -154,15 +154,14 @@ async fn ensure_seeded_space_blocks(
         records,
     )
     .await?;
-    let personal_is_space_set =
-        ensure_is_space_property(tx, state, device_id, SPACE_PERSONAL_ULID, records).await?;
     let work_created =
         ensure_seeded_space_block(tx, state, device_id, SPACE_WORK_ULID, "Work", records).await?;
+    // The property ops below are written to the blocks in the document.
+    give_seeded_spaces_their_doc(tx, state, device_id).await?;
+    let personal_is_space_set =
+        ensure_is_space_property(tx, state, device_id, SPACE_PERSONAL_ULID, records).await?;
     let work_is_space_set =
         ensure_is_space_property(tx, state, device_id, SPACE_WORK_ULID, records).await?;
-    // Registered now, so the accent ops below route to the docs: give the
-    // blocks there first.
-    give_seeded_spaces_their_doc(tx, state, device_id).await?;
     let personal_accent_set = ensure_accent_color_property(
         tx,
         state,

@@ -70,7 +70,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 12,
+      "count": 11,
       "ops": [
         {
           "op_type": "create_block"
@@ -96,10 +96,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "edit_block"
@@ -145,7 +141,7 @@
       "code": null,
       "error": null,
       "name": "the_notes_tag",
-      "returns": ["B5#block_type=tag#content=notes#parent_id=null#position=1000001"]
+      "returns": ["B5#block_type=tag#content=notes#parent_id=null#position=3"]
     },
     {
       "code": "TagNameWhitespace",

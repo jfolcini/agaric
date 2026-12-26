@@ -203,7 +203,8 @@ export const sync: Record<string, string> = {
   'sync.quarantineLoadFailed':
     'Impossible de vérifier les modifications synchronisées qui n’ont pas pu être appliquées',
   'sync.quarantineRetry': 'Réessayer',
-  'sync.quarantineRetryLabel': 'Réessayer la modification synchronisée de l’espace {{space}}',
+  'sync.quarantineRetryLabel':
+    'Réessayer la modification synchronisée reçue pour la première fois {{when}}',
   'sync.quarantineRetried': 'Nouvelle tentative au prochain démarrage d’Agaric',
   'sync.quarantineRestartNow': 'Redémarrer maintenant',
   'sync.quarantineRetryFailed': 'Impossible de réessayer la modification synchronisée',

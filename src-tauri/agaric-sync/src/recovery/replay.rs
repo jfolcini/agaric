@@ -244,9 +244,9 @@ pub(super) async fn compacted_floor_above(
 
 /// Boot-only self-heal for an orphaned / stale apply cursor.
 ///
-/// `loro_doc_state` holds one persisted Loro engine snapshot per space,
-/// rehydrated into the in-memory engines at boot (see `lib.rs`). Two
-/// failure modes leave an engine behind the global apply cursor
+/// `loro_doc_state` holds the persisted Loro engine snapshot,
+/// rehydrated into the in-memory engine at boot (see `lib.rs`). Two
+/// failure modes leave the engine behind the global apply cursor
 /// (`materializer_apply_cursor.materialized_through_seq`), so the
 /// incremental replay walk (`seq > cursor`) replays nothing into it and
 /// every later edit/move apply fails "loro: block not found":
@@ -269,22 +269,13 @@ pub(super) async fn compacted_floor_above(
 ///
 /// # Rewind target
 ///
-/// The reset target is the most-stale watermark across all spaces. What
-/// bounds it is `save_all_engines`: that pass re-encodes only
-/// DIRTY spaces, but it also advances `applied_through_seq` for every space
-/// it did not re-encode (`snapshot::write_pass`), taking
-/// a clean engine to reflect the ops below the pass's head without rewriting
-/// the blob. The exceptions are the late engine writes `snapshot::op_log_head`
-/// lists, each of which re-dirties its engine so the next pass persists it.
-/// Every row therefore tracks the apply cursor to within roughly one snapshot
-/// interval, and so does this `MIN`.
-///
-/// Do NOT "optimise" this to `MAX`, nor narrow it to a per-space subset:
-/// the target must cover the MOST-behind engine, and a rewind that lands
-/// too high leaves that engine short of the cursor — the "loro: block not
-/// found" wedge this heal exists to fix. If clean-space watermarks ever
-/// stop being refreshed, every boot stalls on a frozen `MIN`;
-/// fix that at the source (the persist path), not by narrowing this bound.
+/// The reset target is the lowest `applied_through_seq`: too high a one leaves
+/// the engine short of the cursor, which is the wedge this heal exists to fix.
+/// `save_all_engines` advances it for a clean engine too
+/// (`snapshot::write_pass`), so it tracks the apply cursor to within roughly
+/// one snapshot interval. The exceptions are the late engine writes
+/// `snapshot::op_log_head` lists, each of which re-dirties the engine so the
+/// next pass persists it.
 ///
 /// MUST be called at boot only (after snapshot rehydrate, before the
 /// replay walk).
@@ -641,7 +632,7 @@ async fn replay_unmaterialized_ops_with(
 
     let mut report = ReplayReport::default();
 
-    // The per-space Loro engine state the apply pipeline mutates.
+    // The Loro engine state the apply pipeline mutates.
     // Boot replay drives every op through `apply_op_tx(chunk = None)`, so each
     // replayed create/move would reproject its whole sibling group INLINE
     // (O(N²) across a recovery boot). Instead we SUPPRESS the inline
@@ -678,7 +669,7 @@ async fn replay_unmaterialized_ops_with(
     // interleave with the replayed real ops.
     materializer.flush_foreground().await?;
 
-    // Every replayed op has now applied, so the per-space engines
+    // Every replayed op has now applied, so the engine
     // hold FINAL state. Drain the replay-owned sink and reproject each touched
     // `(space_id, parent)` group ONCE from that final sibling order. No flag to
     // clear: the sink is local to this driver, so any op that applied without it
@@ -764,7 +755,7 @@ async fn ensure_single_device_op_log(pool: &SqlitePool) -> Result<(), AppError> 
 /// reprojection to the single end-of-replay pass.
 ///
 /// Returns the highest seq the walk reached and the device id the
-/// end-of-replay reproject needs to reach the per-space engine.
+/// end-of-replay reproject needs to reach the engine.
 async fn enqueue_ops_for_replay(
     pool: &SqlitePool,
     materializer: &Materializer,
@@ -775,7 +766,7 @@ async fn enqueue_ops_for_replay(
 ) -> Result<(i64, Option<String>), AppError> {
     let mut last_seen: i64 = after;
     // Remember the (single, per the guard above) device id so we
-    // can acquire the right per-space engine for the end-of-replay reproject.
+    // can acquire the engine for the end-of-replay reproject.
     let mut replay_device_id: Option<String> = None;
 
     // Walk the op log in seq-ascending chunks. We re-read each chunk
@@ -890,10 +881,10 @@ fn record_group_error(
     ));
 }
 
-/// Read each dirty group's FINAL ordered child ids from its per-space
+/// Read each dirty group's FINAL ordered child ids from the
 /// engine.
 ///
-/// Synchronous on purpose: the per-space `EngineGuard` is `!Send` and must
+/// Synchronous on purpose: the `EngineGuard` is `!Send` and must
 /// not be held across an `.await`, so every guard is taken and dropped here,
 /// before [`reproject_orderings`] runs the async writes.
 fn read_final_child_orderings<'a>(

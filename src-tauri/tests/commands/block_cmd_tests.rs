@@ -493,14 +493,9 @@ async fn create_block_negative_index_clamps_to_first() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn create_block_huge_index_clamps_below_sentinel() {
-    // #400 supersedes #383: `index` is now a 0-based slot, not a verbatim
-    // position, so an explicit create can no longer be *rejected* for targeting
-    // the reserved NULL_POSITION_SENTINEL (i64::MAX). Instead an absurdly large
-    // slot must clamp gracefully: no overflow panic / negative-wrap, and the
-    // provisional position must stay strictly below the sentinel so it never
-    // collides with the keyset tail bucket (the materializer reprojects the
-    // dense rank shortly after regardless).
+async fn create_block_huge_index_lands_at_the_end() {
+    // #400: `index` is a slot, so an absurdly large one is the end, not an
+    // overflow or a refusal.
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -516,14 +511,7 @@ async fn create_block_huge_index_clamps_below_sentinel() {
     .await
     .expect("a huge slot index clamps to the end, it is not rejected (#400)");
 
-    let pos = resp
-        .position
-        .expect("created block has a provisional position");
-    assert_eq!(
-        pos,
-        agaric_store::pagination::NULL_POSITION_SENTINEL - 1,
-        "provisional position must be clamped to exactly NULL_POSITION_SENTINEL - 1, got {pos}"
-    );
+    assert_eq!(resp.position, Some(1), "the only block");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -576,7 +564,7 @@ async fn move_block_huge_index_clamps_below_sentinel() {
 // callsite) cannot leak unscoped pages into the materialized state.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn create_block_with_page_and_space_id_emits_two_ops_atomically() {
+async fn create_block_with_page_and_space_id_is_one_op_7901() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     agaric_lib::spaces::bootstrap_spaces_for_test(&pool, DEV)
@@ -620,26 +608,8 @@ async fn create_block_with_page_and_space_id_emits_two_ops_atomically() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(
-        after_ops - before_ops,
-        2,
-        "exactly two ops must be appended (CreateBlock + SetProperty(space))"
-    );
+    assert_eq!(after_ops - before_ops, 1, "the create names the space");
 
-    let per_block: i64 =
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM op_log WHERE block_id = ?")
-            .bind(&block.id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(
-        per_block, 2,
-        "both appended ops must reference the new page id"
-    );
-
-    // Phase 2: space membership is materialized inline onto
-    // `blocks.space_id` by `set_property_in_tx` (the sole source of truth;
-    // the `block_properties(key='space')` row was retired in migration 0087).
     let space_ref: Option<String> =
         sqlx::query_scalar::<_, Option<String>>("SELECT space_id FROM blocks WHERE id = ?")
             .bind(&block.id)

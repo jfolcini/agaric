@@ -169,6 +169,7 @@ async fn dispatch_create_block_enqueues_projected_agenda_cache() {
             position: Some(1),
             index: None,
             content: "test dispatch".into(),
+            space_id: None,
         }),
     )
     .await;

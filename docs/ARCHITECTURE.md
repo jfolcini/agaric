@@ -25,7 +25,7 @@ How the system is built. Companion to:
 | Canvas pages (data model, engine, write path, undo) | [`architecture/canvas.md`](architecture/canvas.md) |
 | Filters (compound grooming + agenda filter model) | [`architecture/filters.md`](architecture/filters.md) |
 | CRDT convergence + snapshots + crash recovery | [`architecture/crdt-and-recovery.md`](architecture/crdt-and-recovery.md) |
-| ↳ Converging the `sql_only` apply fallback with the projection helpers | [`architecture/sql-only-convergence.md`](architecture/sql-only-convergence.md) |
+| ↳ The `sql_only` apply fallback | [`architecture/sql-only-convergence.md`](architecture/sql-only-convergence.md) |
 | ↳ Rollback-safe engine apply | [`architecture/rollback-safe-engine-apply.md`](architecture/rollback-safe-engine-apply.md) |
 | Sync transport + protocol + Android constraints | [`architecture/sync-and-network.md`](architecture/sync-and-network.md) |
 | ↳ Sync protocol specification (message framing, handshake) | [`architecture/sync-protocol-spec.md`](architecture/sync-protocol-spec.md) |

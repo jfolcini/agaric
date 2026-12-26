@@ -1,17 +1,11 @@
 //! #2031 observability hook for the descendant fan-out.
 //!
-//! After the apply tx commits,
 //! [`super::apply::dispatch_restored`],
-//! [`super::apply::dispatch_delete_descendants`] and — since #4390 —
-//! [`super::apply::dispatch_unswept_cohort`] fan the descendant cohort out
-//! to the per-space Loro engine. Each helper **absorbs every failure with
-//! `warn`/`trace` + early-return** rather than persisting an
-//! exhausted-retry row (like `fg_apply_dropped` does) — a malformed root
-//! payload, a `resolve_block_space` error, or a missing space (for the
-//! un-sweep fan-out, a `resolve_soft_deleted_block_space` that answered
-//! `None`) leaves SQL deleted/restored/re-derived while the engine stays
-//! divergent: since #5418 boot replay re-applies only the ops after the last
-//! snapshot pass.
+//! [`super::apply::dispatch_delete_descendants`] and
+//! [`super::apply::dispatch_unswept_cohort`] mirror a cohort into the engine,
+//! in the apply's own transaction. They absorb a malformed root payload with a
+//! `warn` and return, which leaves SQL changed and the engine not: boot replay
+//! re-applies only the ops after the last snapshot pass (#5418).
 //!
 //! A log line alone leaves that skip invisible. This module makes it
 //! *observable* without changing any control flow: a

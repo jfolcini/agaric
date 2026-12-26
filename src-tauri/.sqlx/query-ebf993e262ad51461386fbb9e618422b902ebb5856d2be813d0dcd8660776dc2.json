@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT pa.page_id AS \"page_id!: String\", pa.alias, b.space_id AS \"space_id!: String\"\n           FROM page_aliases pa\n           JOIN blocks b ON b.id = pa.page_id\n           WHERE b.space_id IS NOT NULL\n           ORDER BY pa.page_id, pa.alias",
+  "query": "SELECT page_id AS \"page_id!: String\", alias\n           FROM page_aliases ORDER BY page_id, alias",
   "describe": {
     "columns": [
       {
@@ -24,17 +24,6 @@
             "name": "alias"
           }
         }
-      },
-      {
-        "name": "space_id!: String",
-        "ordinal": 2,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "blocks",
-            "name": "space_id"
-          }
-        }
       }
     ],
     "parameters": {
@@ -42,9 +31,8 @@
     },
     "nullable": [
       false,
-      false,
-      true
+      false
     ]
   },
-  "hash": "c53be2faa2cb5c3f39034b6d9db5c9d33b75d1c154680fb8e99a18072cf898da"
+  "hash": "ebf993e262ad51461386fbb9e618422b902ebb5856d2be813d0dcd8660776dc2"
 }

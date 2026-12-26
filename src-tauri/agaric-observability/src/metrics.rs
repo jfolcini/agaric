@@ -140,12 +140,11 @@ pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: Materia
     let _sql_only_fallback = meter
         .u64_observable_counter("agaric.materializer.sql_only_fallback")
         .with_description(
-            "Cumulative count of SQL-only fallbacks (space unresolved / engine \
-             missing target). Two recorder classes, separable by the `op` field \
+            "Cumulative count of SQL-only fallbacks (the engine lacks the block). Two recorder classes, separable by the `op` field \
              on the sql_only_fallback warn lines: an \
              in-transaction apply handler that fell back to the SQL-only \
              projection, and a post-commit engine fan-out that skipped a cohort \
-             member absent from its space's engine (#4472). Nonzero in \
+             member absent from the engine (#4472). Nonzero in \
              production signals an unexpected fallback (#1057).",
         )
         .with_callback(move |observer| {

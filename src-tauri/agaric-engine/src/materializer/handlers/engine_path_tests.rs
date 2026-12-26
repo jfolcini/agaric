@@ -78,6 +78,7 @@ async fn apply_op_tx_create_block_engine_path() {
         position: Some(7),
         index: None,
         content: "loro-path content".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -156,6 +157,7 @@ async fn apply_op_tx_edit_block_engine_path() {
         position: Some(0),
         index: None,
         content: "before-edit".into(),
+        space_id: None,
     });
     let create_record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_payload)
         .await
@@ -247,6 +249,7 @@ async fn seed_page_via_loro(pool: &SqlitePool, state: &crate::loro::shared::Loro
         position: Some(0),
         index: None,
         content: "page-content".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, create_page)
         .await
@@ -267,6 +270,7 @@ async fn seed_block_via_loro(pool: &SqlitePool, state: &crate::loro::shared::Lor
         position: Some(0),
         index: None,
         content: "seed".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, create_payload)
         .await
@@ -313,14 +317,11 @@ async fn an_edit_is_diffed_against_the_docs_text_not_the_rows() {
         .expect("engine")
         .expect("import");
 
-    let mut conn = pool.acquire().await.expect("conn");
     let text = crate::apply::loro_apply::engine_block_content(
-        &mut conn,
         &state,
         DEVICE_ID,
         &BlockId::from_trusted(BLOCK_ID),
     )
-    .await
     .expect("read");
 
     assert_eq!(text.as_deref(), Some("seed, and a peer's words"));
@@ -411,6 +412,7 @@ async fn apply_op_tx_delete_block_engine_path() {
             position: Some(0),
             index: None,
             content: "child".into(),
+            space_id: None,
         });
         let rec = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_child)
             .await
@@ -656,23 +658,9 @@ async fn apply_op_tx_purge_block_engine_path() {
     );
 }
 
-/// #2868 regression: a REMOTE-applied `PurgeBlock` (inbound op replayed
-/// through `apply_op_tx`, NOT the local command path) must clear the
-/// per-space Loro engine tombstone — not merely the SQL rows.
-///
-/// The trigger is that a purge ALWAYS targets an already SOFT-DELETED
-/// block (the app requires soft-delete before purge). The canonical
-/// `resolve_block_space` filters `deleted_at IS NULL`, so on the remote
-/// purge path it returned `None` for the soft-deleted seed, the engine
-/// fan-out was skipped, a `sql_only_fallback` was recorded, and the Loro
-/// tombstone was left behind to resurrect the purged block as trash on a
-/// snapshot-syncing peer. The fix resolves the space via the
-/// soft-delete-tolerant reader (`resolve_soft_deleted_block_space`) so the
-/// engine purge runs.
-///
-/// This is the discriminating scenario the sibling
-/// `apply_op_tx_purge_block_engine_path` misses: THAT test purges a LIVE
-/// block, whose space resolves regardless, so it passed even with the bug.
+/// #2868: a `PurgeBlock` replayed through `apply_op_tx` clears the engine's
+/// tombstone, not only the SQL rows. Every purge names a block that is already
+/// soft-deleted, which `apply_op_tx_purge_block_engine_path` does not cover.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_2868() {
     let (pool, _dir) = fresh_pool_with_page().await;
@@ -680,9 +668,7 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
 
     seed_block_via_loro(&pool, &state).await;
 
-    // Soft-delete the seed via the loro path — the required purge
-    // precondition AND exactly what makes `resolve_block_space` return
-    // `None` for it below.
+    // A purge requires the block to be soft-deleted first.
     let delete_payload = OpPayload::DeleteBlock(DeleteBlockPayload {
         block_id: BlockId::from_trusted(BLOCK_ID),
     });
@@ -806,6 +792,7 @@ async fn apply_op_tx_add_tag_engine_path() {
         position: Some(1),
         index: None,
         content: "tag-Y".into(),
+        space_id: None,
     });
     let rec = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_tag)
         .await
@@ -873,6 +860,7 @@ async fn apply_op_tx_remove_tag_engine_path() {
         position: Some(1),
         index: None,
         content: "tag-Z".into(),
+        space_id: None,
     });
     let rec = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_tag)
         .await
@@ -1063,6 +1051,7 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
         position: Some(0),
         index: None,
         content: "intermediate".into(),
+        space_id: None,
     });
     let rec_b1 = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_b1)
         .await
@@ -1088,6 +1077,7 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
         position: Some(0),
         index: None,
         content: "grandchild".into(),
+        space_id: None,
     });
     let rec_b2 = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_b2)
         .await
@@ -1268,6 +1258,7 @@ async fn apply_op_tx_move_records_into_the_replay_sink_2896() {
         position: Some(1),
         index: None,
         content: "to move".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1334,6 +1325,7 @@ async fn replay_apply_ops_chunk_records_into_the_replay_sink_5418() {
         position: Some(1),
         index: None,
         content: "chunked".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1392,6 +1384,7 @@ async fn failed_replay_chunk_rolls_back_every_op_5418() {
             position: Some(position),
             index: None,
             content: id.into(),
+            space_id: None,
         });
         let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
             .await
@@ -1455,6 +1448,7 @@ async fn failed_single_apply_op_rewinds_the_engine_6525() {
         position: Some(1),
         index: None,
         content: "rejected".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1505,6 +1499,7 @@ async fn successful_replay_chunk_clears_its_ops_retry_rows_5418() {
         position: Some(1),
         index: None,
         content: "chunked".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1572,6 +1567,7 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
             position: Some(pos),
             index: None,
             content: "normal".into(),
+            space_id: None,
         });
         let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
             .await
@@ -1614,6 +1610,7 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
         position: Some(3),
         index: None,
         content: "replayed".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1676,6 +1673,7 @@ async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached(
             position: Some(0),
             index: None,
             content: id.into(),
+            space_id: None,
         });
         apply_at(create, 1).await;
         sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")

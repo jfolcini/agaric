@@ -42,6 +42,7 @@ fn make_create_payload(block_id: &str) -> OpPayload {
         position: Some(1),
         index: None,
         content: "test".into(),
+        space_id: None,
     })
 }
 

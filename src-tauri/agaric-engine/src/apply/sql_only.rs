@@ -112,73 +112,6 @@ pub async fn apply_edit_block_sql_only(
     Ok(())
 }
 
-/// SQL-only DeleteBlock fallback.
-///
-/// Delegates the cascade soft-delete to
-/// [`crate::loro::projection::project_delete_block_to_sql`] — the exact
-/// projection the via-loro engine arm runs after its engine apply — so
-/// the two arms can never drift on the cohort CTE (`descendants_cte_active!`)
-/// or the `deleted_at` value. The `now` timestamp is the same value the
-/// engine arm stamps (`record.created_at`, epoch-ms), threaded straight
-/// through from the dispatcher. The inherited-tag sweep lives OUTSIDE the
-/// projection (kept pure), so this fallback invokes the SAME
-/// `tag_inheritance::remove_subtree_inherited` helper AFTER the
-/// projection, mirroring `apply_delete_block_via_loro` exactly.
-pub async fn apply_delete_block_sql_only(
-    conn: &mut sqlx::SqliteConnection,
-    p: DeleteBlockPayload,
-    now: i64,
-) -> Result<(), AppError> {
-    crate::loro::projection::project_delete_block_to_sql(conn, p.block_id.as_str(), now).await?;
-    tag_inheritance::remove_subtree_inherited(&mut *conn, p.block_id.as_str()).await?;
-    Ok(())
-}
-
-/// SQL-only RestoreBlock fallback.
-///
-/// Delegates the cohort-contiguous restore to
-/// [`crate::loro::projection::project_restore_block_to_sql`] — the exact
-/// projection the via-loro engine arm runs after its engine apply — so
-/// the two arms can never drift on the cohort CTE (`descendants_cte_cohort!`,
-/// the connected-cohort walk) or the `deleted_at_ref` filter. The
-/// recompute-subtree-inheritance fan-out lives OUTSIDE the projection
-/// (kept pure), so this fallback invokes the SAME
-/// `tag_inheritance::recompute_subtree_inheritance` helper AFTER the
-/// projection, mirroring `apply_restore_block_via_loro` exactly.
-///
-/// `project_restore_block_to_sql` also restores the contiguous
-/// soft-deleted ANCESTOR chain above the block (closing the live-orphan
-/// gap). A restored ancestor had its OWN `block_tag_inherited` rows swept
-/// at delete time (`remove_subtree_inherited`), so the recompute must be
-/// rooted at the TOPMOST now-live ancestor — not the block itself — or the
-/// restored ancestors keep stale/missing inherited-tag rows. This is the
-/// PRIMARY orphan path: `apply_restore_block_via_loro` ALWAYS routes here
-/// when the parent is still tombstoned (space resolves off the parent,
-/// which is soft-deleted), so its own re-rooting at `topmost_live_ancestor`
-/// is bypassed and must be mirrored here to keep the command and
-/// projection paths converged on the derived `block_tag_inherited` view.
-///
-/// Returns the restored ancestor chain (the ids whose `deleted_at` the
-/// projection cleared upward) so the caller can fan the restore out to the
-/// per-space Loro engine. On this SQL-only fallback path the engine arm did not
-/// run (space unresolved / engine uninit), so the engine state for those
-/// ancestors is not reconciled (boot replay does not re-apply the op); the chain is still
-/// returned for symmetry and for callers that DO have an engine available.
-pub async fn apply_restore_block_sql_only(
-    conn: &mut sqlx::SqliteConnection,
-    p: RestoreBlockPayload,
-) -> Result<Vec<String>, AppError> {
-    let restored_ancestors = crate::loro::projection::project_restore_block_to_sql(
-        conn,
-        p.block_id.as_str(),
-        p.deleted_at_ref,
-    )
-    .await?;
-    let inheritance_root = topmost_live_ancestor(&mut *conn, p.block_id.as_str()).await?;
-    tag_inheritance::recompute_subtree_inheritance(&mut *conn, &inheritance_root).await?;
-    Ok(restored_ancestors)
-}
-
 /// SQL-only MoveBlock fallback.
 ///
 /// The `parent_id` / `position` write is routed through the
@@ -288,15 +221,8 @@ pub async fn apply_move_block_sql_only(
     // root it just tombstoned — `sweep_converges_the_inherited_tag_cache_with_the_arbiter_4112`
     // reddens on that substitution).
     //
-    // Off boot replay the engine arm runs the SAME sweep, then additionally
-    // mirrors the cohort onto its per-space engine; this arm has no engine to mirror to in its
-    // primary case (`SpaceUnresolved` — the block never entered one). In the
-    // `EngineMissingTarget` sub-case the block CAN be in an engine that now
-    // disagrees (engine live / SQL deleted), which is the fallback
-    // degradation the integrity check reports: it cannot RESURRECT the row,
-    // because `reproject_block_deleted_at_from_engine`'s `(Some(_), Some(_))`
-    // resurrection-guard arm is exactly "SQL-deleted under a tombstoned
-    // ancestor → no-op".
+    // The engine arm runs the SAME sweep and mirrors the cohort; this arm has
+    // no block in the engine to mirror to.
     if sweep_move_under_tombstoned_ancestor(&mut *conn, block_id_str)
         .await?
         .is_none()
@@ -447,17 +373,10 @@ pub(crate) async fn inherited_cohort_before_move(
 /// the convergence this helper produces would survive op replay and boot
 /// recovery but NOT a snapshot import.
 ///
-/// The mirror cannot live HERE, nor in `apply_move_block_via_loro`: a move
-/// whose subject is TOMBSTONED — the only kind this helper ever sees — is
-/// routed, off boot replay, to [`apply_move_block_sql_only`] by
-/// `resolve_block_space`'s `deleted_at IS NULL` filter, and that arm has no
-/// engine by construction. So the answer is threaded OUT instead: this
-/// helper returns the ids it cleared, [`apply_move_block_sql_only`] returns
-/// them to its caller, `apply_op_tx` re-reads their FINAL `deleted_at` into
-/// `ApplyEffects::unswept_cohort`, and
-/// `materializer::handlers::apply::dispatch_unswept_cohort` mirrors that final
-/// state onto the per-space engine — the purge path's shape
-/// (`resolve_soft_deleted_block_space` + a mirror dispatch).
+/// So this helper returns the ids it cleared, `apply_op_tx` re-reads their
+/// FINAL `deleted_at` into `ApplyEffects::unswept_cohort`, and
+/// `materializer::handlers::apply::dispatch_unswept_cohort` mirrors that state
+/// into the engine.
 ///
 /// FINAL state, not "restore them all": the tail's other half
 /// ([`sweep_move_under_tombstoned_ancestor`], which the caller runs next) may
@@ -661,84 +580,4 @@ pub(crate) async fn sweep_move_under_tombstoned_ancestor(
     // them) cannot.
     tag_inheritance::remove_subtree_inherited(&mut *conn, block_id).await?;
     Ok(Some((ancestor_ts, cohort)))
-}
-
-/// SQL-only AddTag fallback.
-///
-/// Delegates the `block_tags` write to
-/// [`crate::loro::projection::project_add_tag_to_sql`] — the exact
-/// projection the via-loro engine arm runs after its engine apply — so
-/// the two arms can never drift on the `block_tags` row shape. The tag
-/// inheritance fan-out lives OUTSIDE the projection (the projection is
-/// kept pure), so this fallback invokes the SAME
-/// `tag_inheritance::propagate_tag_to_descendants` helper AFTER the
-/// projection, mirroring `apply_add_tag_via_loro` exactly. block_id and
-/// tag_id come straight from the op payload — no engine read-back.
-pub async fn apply_add_tag_sql_only(
-    conn: &mut sqlx::SqliteConnection,
-    p: AddTagPayload,
-) -> Result<(), AppError> {
-    crate::loro::projection::project_add_tag_to_sql(conn, p.block_id.as_str(), p.tag_id.as_str())
-        .await?;
-    tag_inheritance::propagate_tag_to_descendants(
-        &mut *conn,
-        p.block_id.as_str(),
-        p.tag_id.as_str(),
-    )
-    .await?;
-    Ok(())
-}
-
-/// SQL-only RemoveTag fallback.
-///
-/// Delegates the `block_tags` delete to
-/// [`crate::loro::projection::project_remove_tag_to_sql`] — the exact
-/// projection the via-loro engine arm runs — so the two arms can never
-/// drift on the `block_tags` delete shape. The inherited-tag cleanup
-/// lives OUTSIDE the projection, so this fallback invokes the SAME
-/// `tag_inheritance::remove_inherited_tag` helper AFTER the projection,
-/// mirroring `apply_remove_tag_via_loro` exactly. block_id and tag_id
-/// come straight from the op payload — no engine read-back.
-pub async fn apply_remove_tag_sql_only(
-    conn: &mut sqlx::SqliteConnection,
-    p: RemoveTagPayload,
-) -> Result<(), AppError> {
-    crate::loro::projection::project_remove_tag_to_sql(
-        conn,
-        p.block_id.as_str(),
-        p.tag_id.as_str(),
-    )
-    .await?;
-    tag_inheritance::remove_inherited_tag(&mut *conn, p.block_id.as_str(), p.tag_id.as_str())
-        .await?;
-    Ok(())
-}
-
-/// SQL-only SetProperty fallback.
-///
-/// Delegates to [`crate::loro::projection::project_set_property_to_sql`]
-/// — the exact projection the via-loro path runs after its engine apply —
-/// so the fallback's routing is identical to the projection's by
-/// construction (reserved columns, `space` → `blocks.space_id` with the
-/// registered-space guard, generic rows). A separate routing could miss the
-/// column-backed `space` key and abort on migration 0088's
-/// `key_not_reserved` CHECK.
-pub async fn apply_set_property_sql_only(
-    conn: &mut sqlx::SqliteConnection,
-    p: SetPropertyPayload,
-) -> Result<(), AppError> {
-    crate::loro::projection::project_set_property_to_sql(conn, &p).await
-}
-
-/// SQL-only DeleteProperty fallback.
-///
-/// Like [`apply_set_property_sql_only`], delegates to
-/// [`crate::loro::projection::project_delete_property_to_sql`], which
-/// handles the column-backed `space` key: it clears the column for the
-/// whole owning-page group, matching the via-loro path.
-pub async fn apply_delete_property_sql_only(
-    conn: &mut sqlx::SqliteConnection,
-    p: DeletePropertyPayload,
-) -> Result<(), AppError> {
-    crate::loro::projection::project_delete_property_to_sql(conn, p.block_id.as_str(), &p.key).await
 }

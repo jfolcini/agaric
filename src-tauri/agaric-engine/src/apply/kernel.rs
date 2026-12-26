@@ -9,7 +9,7 @@
 //! and the fan-out metric).
 
 use super::*;
-use crate::loro::doc_key::{DocKey, doc_of};
+use crate::loro::doc_key::DocKey;
 
 /// The single apply-projection entry point shared by the single-op REMOTE path
 /// (`apply_op`, `advance_cursor = true`) and the LOCAL command sites
@@ -353,13 +353,7 @@ impl ChunkAccumulator {
 /// `apply_delete_block` is per-block-id only. Empty unless the op was
 /// `DeleteBlock`; includes the seed for the same reason.
 ///
-/// `delete_doc` is captured alongside `deleted_cohort` because
-/// `resolve_block_space` filters `deleted_at IS NULL`: once the SQL UPDATE has
-/// stamped the cohort, a lookup would return `None` for every row. That is the
-/// asymmetry with `restored_cohort`, which is alive again after its UPDATE so
-/// `dispatch_restored` can resolve the space inline. Boot replay
-/// takes both cohorts from the engine (`engine_cohort`) and the space from the
-/// seed's own `space_id`, when that space's engine holds the seed.
+/// Boot replay takes both cohorts from the engine (`engine_cohort`).
 #[derive(Debug, Default)]
 pub struct ApplyEffects {
     /// Block ids restored by a `RestoreBlock` apply: seed AND every descendant
@@ -376,22 +370,12 @@ pub struct ApplyEffects {
     /// these onto the engine. Empty unless the op was `RestoreBlock` and an
     /// ancestor chain existed.
     pub restored_ancestors: Vec<String>,
-    /// The document both restore fan-outs mirror into, set only when boot
-    /// replay rebuilt the cohort from the engine. `None` resolves the
-    /// seed's once the restore's UPDATE has run.
-    pub restore_doc: Option<DocKey>,
     /// Block ids soft-deleted by a `DeleteBlock` apply: seed AND every active
     /// descendant the SQL CTE walked. Empty unless the op was `DeleteBlock`.
     /// Captured BEFORE the UPDATE so the `descendants_cte_active!()` filter still
     /// matches (afterwards every cohort row has `deleted_at IS NOT NULL`), except
     /// on boot replay, which reads the engine.
     pub deleted_cohort: Vec<String>,
-    /// Document resolved for the `DeleteBlock` seed at PRE-UPDATE time (on boot
-    /// replay, from the seed's own `space_id`). `None` for every other op type
-    /// and for deletes of blocks with no resolvable space (rare, pre-spaces
-    /// data). Required because `resolve_block_space` filters
-    /// `deleted_at IS NULL`.
-    pub delete_doc: Option<DocKey>,
     /// Blocks whose INHERITED tombstone a `MoveBlock`'s un-sweep re-derived,
     /// with the `deleted_at` the move's tail settled on. Empty for every op type
     /// other than `MoveBlock`, and for every `MoveBlock` whose subject was not a
@@ -399,25 +383,8 @@ pub struct ApplyEffects {
     /// (`validate_move_in_tx` refuses a trashed subject) and nearly all remote
     /// ones.
     ///
-    /// The SQL clear is durable on its own; the engine register is not, and the
-    /// move that produces the clear runs on the arm with no engine. Fanned out
-    /// by `materializer::handlers::apply::dispatch_unswept_cohort`.
+    /// Fanned out to the engine by `materializer::handlers::apply::dispatch_unswept_cohort`.
     pub unswept_cohort: Vec<UnsweptBlock>,
-    /// Document for [`Self::unswept_cohort`], resolved with
-    /// `resolve_soft_deleted_block_space`, NOT `resolve_block_space`, which
-    /// filters `deleted_at IS NULL` and would answer `None` for the rows the
-    /// sweep re-stamped.
-    ///
-    /// `None` whenever that resolver answers `None`, which is broader than
-    /// "pre-spaces data": it reads `blocks.space_id` ALONE, with none of
-    /// `resolve_block_space`'s `COALESCE(b.space_id, p.space_id)` fallback to the
-    /// owning page. So it also answers `None` for a block whose own column has
-    /// not been propagated yet while its page IS spaced, and for an absent row.
-    /// Either way there is no engine this apply can name, so the mirror is
-    /// skipped and metered on the same counter as the delete/restore fan-outs'
-    /// unresolved-space skip. The purge helper resolves the same way for the same
-    /// reason.
-    pub unswept_doc: Option<DocKey>,
     /// Every id under a `MoveBlock` whose tail moved the SUBJECT across the
     /// live/tombstoned line, in either direction: the un-sweep's clears, the
     /// sweep's stamps, and a clear-then-restamp. Their `fts_blocks` membership
@@ -492,14 +459,13 @@ async fn apply_page_alias_op(
     state: &crate::loro::shared::LoroState,
     record: &OpRecord,
     op_type: OpType,
-    replay: bool,
 ) -> Result<(), AppError> {
     if op_type == OpType::AddPageAlias {
         let p: AddPageAliasPayload = serde_json::from_str(&record.payload)?;
-        apply_add_page_alias_via_loro(conn, state, &record.device_id, &p, replay).await
+        apply_add_page_alias_via_loro(conn, state, &record.device_id, &p).await
     } else {
         let p: RemovePageAliasPayload = serde_json::from_str(&record.payload)?;
-        apply_remove_page_alias_via_loro(conn, state, &record.device_id, &p, replay).await
+        apply_remove_page_alias_via_loro(conn, state, &record.device_id, &p).await
     }
 }
 
@@ -542,7 +508,6 @@ async fn apply_attachment_op(
     state: &crate::loro::shared::LoroState,
     record: &OpRecord,
     op_type: OpType,
-    replay: bool,
 ) -> Result<(), AppError> {
     let device_id = &record.device_id;
     match op_type {
@@ -552,12 +517,11 @@ async fn apply_attachment_op(
         }
         OpType::DeleteAttachment => {
             let p: DeleteAttachmentPayload = serde_json::from_str(&record.payload)?;
-            apply_delete_attachment_via_loro(conn, state, device_id, &p, record.created_at, replay)
-                .await
+            apply_delete_attachment_via_loro(conn, state, device_id, &p, record.created_at).await
         }
         OpType::RenameAttachment => {
             let p: RenameAttachmentPayload = serde_json::from_str(&record.payload)?;
-            apply_rename_attachment_via_loro(conn, state, device_id, &p, replay).await
+            apply_rename_attachment_via_loro(conn, state, device_id, &p).await
         }
         other => Err(AppError::InvalidOperation(format!(
             "apply_attachment_op: {other:?} is not an attachment op"
@@ -571,15 +535,14 @@ async fn apply_tag_op(
     state: &crate::loro::shared::LoroState,
     record: &OpRecord,
     op_type: OpType,
-    replay: bool,
 ) -> Result<(), AppError> {
     let device_id = &record.device_id;
     if op_type == OpType::AddTag {
         let p: AddTagPayload = serde_json::from_str(&record.payload)?;
-        apply_add_tag_via_loro(conn, state, device_id, &p, replay).await
+        apply_add_tag_via_loro(conn, state, device_id, &p).await
     } else {
         let p: RemoveTagPayload = serde_json::from_str(&record.payload)?;
-        apply_remove_tag_via_loro(conn, state, device_id, &p, replay).await
+        apply_remove_tag_via_loro(conn, state, device_id, &p).await
     }
 }
 
@@ -624,7 +587,7 @@ pub async fn apply_op_tx_with_mode(
                 apply_create_block_op(conn, state, record, chunk.as_deref_mut(), &mode).await?;
         }
         OpType::EditBlock => {
-            pre_state = apply_edit_block_op(conn, state, record, replay).await?;
+            pre_state = apply_edit_block_op(conn, state, record).await?;
         }
         OpType::DeleteBlock => {
             pre_state = apply_delete_block_op(conn, state, record, replay, &mut effects).await?;
@@ -646,7 +609,7 @@ pub async fn apply_op_tx_with_mode(
             pre_state = apply_move_block_op(conn, state, record, &mode, &mut effects).await?;
         }
         OpType::AddTag | OpType::RemoveTag => {
-            apply_tag_op(conn, state, record, op_type, replay).await?;
+            apply_tag_op(conn, state, record, op_type).await?;
         }
         OpType::SetProperty => {
             let p: SetPropertyPayload = serde_json::from_str(&record.payload)?;
@@ -655,13 +618,13 @@ pub async fn apply_op_tx_with_mode(
         }
         OpType::DeleteProperty => {
             let p: DeletePropertyPayload = serde_json::from_str(&record.payload)?;
-            apply_delete_property_via_loro(conn, state, &record.device_id, &p, replay).await?;
+            apply_delete_property_via_loro(conn, state, &record.device_id, &p).await?;
         }
         OpType::AddAttachment | OpType::DeleteAttachment | OpType::RenameAttachment => {
-            apply_attachment_op(conn, state, record, op_type, replay).await?;
+            apply_attachment_op(conn, state, record, op_type).await?;
         }
         OpType::AddPageAlias | OpType::RemovePageAlias => {
-            apply_page_alias_op(conn, state, record, op_type, replay).await?;
+            apply_page_alias_op(conn, state, record, op_type).await?;
         }
         OpType::SetPropertyDef
         | OpType::RenamePropertyKey
@@ -674,7 +637,7 @@ pub async fn apply_op_tx_with_mode(
         Box::pin(waiting.record(conn)).await?;
     }
     // The engine half of the op's cascade, in the op's transaction.
-    crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
+    crate::materializer::dispatch_cohorts(record, &effects, state);
     // Maintain `pages_cache.{inbound_link_count,child_block_count}` after every
     // per-op projection, inside the same transaction, so the count UPDATEs commit
     // atomically with the block mutations. A no-op for op types that cannot
@@ -702,11 +665,6 @@ async fn apply_create_block_op(
     chunk: Option<&mut ChunkAccumulator>,
     mode: &ApplyMode,
 ) -> Result<PreOpState, AppError> {
-    // The engine path is the only path; the SQL-only
-    // `apply_*_sql_only` helpers remain as fallbacks for
-    // test-scaffolding cases (uninitialised Loro state,
-    // unresolved space) inside the `via_loro` helpers
-    // themselves.
     let p: CreateBlockPayload = serde_json::from_str(&record.payload)?;
     let pre_state = PreOpState::Create {
         block_id: p.block_id.as_str().to_owned(),
@@ -714,15 +672,14 @@ async fn apply_create_block_op(
         block_type: p.block_type.clone(),
         content: p.content.clone(),
     };
-    let (replay, replay_dirty) = (mode.replay(), mode.replay_dirty());
     apply_create_block_via_loro(
         conn,
         state,
         &record.device_id,
         &p,
+        record.created_at,
         chunk,
-        replay,
-        replay_dirty,
+        mode.replay_dirty(),
     )
     .await?;
 
@@ -735,20 +692,19 @@ async fn apply_edit_block_op(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
     record: &OpRecord,
-    replay: bool,
 ) -> Result<PreOpState, AppError> {
     let p: EditBlockPayload = serde_json::from_str(&record.payload)?;
     let pre_state = PreOpState::Edit {
         block_id: p.block_id.as_str().to_owned(),
         to_text: p.to_text.clone(),
     };
-    apply_edit_block_via_loro(conn, state, &record.device_id, &p, replay).await?;
+    apply_edit_block_via_loro(conn, state, &record.device_id, &p).await?;
 
     Ok(pre_state)
 }
 
-/// `DeleteBlock`: capture the descendant cohort and the block's space BEFORE
-/// the UPDATE, which hides both, then project.
+/// `DeleteBlock`: capture the descendant cohort BEFORE the UPDATE, which hides
+/// it, then project.
 async fn apply_delete_block_op(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
@@ -757,12 +713,13 @@ async fn apply_delete_block_op(
     effects: &mut ApplyEffects,
 ) -> Result<PreOpState, AppError> {
     let p: DeleteBlockPayload = serde_json::from_str(&record.payload)?;
-    if replay && let Some(doc_key) = replayed_cascade_doc(conn, state, record, &p.block_id).await? {
+    if replay && in_engine(state, record, &p.block_id)? {
         effects.deleted_cohort = {
-            let mut guard = state.registry.for_doc(&doc_key, &record.device_id)?;
+            let mut guard = state
+                .registry
+                .for_doc(&DocKey::vault(), &record.device_id)?;
             engine_cohort(guard.engine_mut(), p.block_id.as_str(), None)?
         };
-        effects.delete_doc = Some(doc_key);
         set_deleted_at(conn, &effects.deleted_cohort, Some(record.created_at)).await?;
         return Ok(PreOpState::Deferred);
     }
@@ -773,16 +730,7 @@ async fn apply_delete_block_op(
     // mirror the same CTE here so the captured set is exactly
     // the rows the UPDATE will touch. The cohort INCLUDES the
     // seed (mirrors `restored_cohort`'s shape).
-    //
-    // The space resolve runs at the same pre-UPDATE moment so
-    // the cohort fanout has a known-good space id to
-    // pass to `engine_apply` (post-UPDATE every cohort row has
-    // `deleted_at IS NOT NULL`, so a fresh `resolve_block_space`
-    // call would return `None` — see `ApplyEffects` doc).
     effects.deleted_cohort = collect_delete_cohort(conn, &p).await?;
-    effects.delete_doc = agaric_store::space::resolve_block_space(&mut *conn, &p.block_id)
-        .await?
-        .map(|space| doc_with(&state.registry, &p.block_id, None, doc_of(&space)));
     apply_delete_block_via_loro(conn, state, &record.device_id, &p, record.created_at).await?;
 
     Ok(PreOpState::Deferred)
@@ -798,15 +746,16 @@ async fn apply_restore_block_op(
     effects: &mut ApplyEffects,
 ) -> Result<PreOpState, AppError> {
     let p: RestoreBlockPayload = serde_json::from_str(&record.payload)?;
-    if replay && let Some(doc_key) = replayed_cascade_doc(conn, state, record, &p.block_id).await? {
+    if replay && in_engine(state, record, &p.block_id)? {
         {
-            let mut guard = state.registry.for_doc(&doc_key, &record.device_id)?;
+            let mut guard = state
+                .registry
+                .for_doc(&DocKey::vault(), &record.device_id)?;
             let engine = guard.engine_mut();
             let mark = p.deleted_at_ref.to_string();
             effects.restored_cohort = engine_cohort(engine, p.block_id.as_str(), Some(&mark))?;
             effects.restored_ancestors = engine_deleted_ancestors(engine, p.block_id.as_str())?;
         }
-        effects.restore_doc = Some(doc_key);
         set_deleted_at(conn, &effects.restored_cohort, None).await?;
         set_deleted_at(conn, &effects.restored_ancestors, None).await?;
         crate::materializer::seed_restored_cohort_repairs_tx(
@@ -855,28 +804,16 @@ async fn apply_restore_block_op(
     Ok(PreOpState::Deferred)
 }
 
-/// The document whose engine shows the cascade of a replayed delete or restore.
-/// `None` when that engine does not hold the block, which sends the op down the
-/// live path, over SQL alone: SQL already names the space of a later move in the
-/// tail, and that move's replay seeds the new space's engine from SQL.
-async fn replayed_cascade_doc(
-    conn: &mut sqlx::SqliteConnection,
+/// Whether the engine can show the cascade of a replayed delete or restore.
+fn in_engine(
     state: &crate::loro::shared::LoroState,
     record: &OpRecord,
     block_id: &agaric_core::ulid::BlockId,
-) -> Result<Option<DocKey>, AppError> {
-    let Some(space) =
-        agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, block_id).await?
-    else {
-        return Ok(None);
-    };
-    let doc_key = doc_of(&space);
-    let held = state
+) -> Result<bool, AppError> {
+    let mut guard = state
         .registry
-        .for_doc(&doc_key, &record.device_id)?
-        .engine_mut()
-        .contains_block(block_id.as_str());
-    Ok(held.then_some(doc_key))
+        .for_doc(&DocKey::vault(), &record.device_id)?;
+    Ok(guard.engine_mut().contains_block(block_id.as_str()))
 }
 
 /// The cascade of a replayed delete or restore: `seed`'s subtree reached
@@ -985,9 +922,9 @@ async fn apply_move_block_op(
         old_parent_id,
     };
     // The move tail's un-sweep clears an INHERITED tombstone in
-    // SQL, on the arm that has no engine. Capture what it cleared, and
+    // SQL. Capture what it cleared, and
     // the value the tail SETTLED on, so the cohort fan-out can
-    // mirror the re-derivation onto the per-space engine — otherwise
+    // mirror the re-derivation onto the engine — otherwise
     // the next `reproject_block_deleted_at_from_engine` re-trashes the
     // subtree from the stale register.
     // The subject's own `deleted_at` is the tell for BOTH tail
@@ -1011,16 +948,6 @@ async fn apply_move_block_op(
     }
     if !unswept.is_empty() {
         effects.unswept_cohort = read_settled_deleted_at(conn, &unswept).await?;
-        // `resolve_soft_deleted_block_space`, not `resolve_block_space`:
-        // in the both-deleted shape the sweep re-stamped the subject, so the
-        // `deleted_at IS NULL` filter would answer `None` for exactly
-        // the half that still needs mirroring. The denormalized
-        // `blocks.space_id` survives a soft delete either way, which is
-        // the same reason the purge path reads it.
-        effects.unswept_doc =
-            agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, &p.block_id)
-                .await?
-                .map(|space| doc_of(&space));
     }
 
     Ok(pre_state)
@@ -1198,8 +1125,7 @@ mod tests {
         let state = crate::loro::shared::LoroState::new();
         let mut conn = pool.acquire().await.unwrap();
 
-        let result =
-            apply_attachment_op(&mut conn, &state, &record, OpType::CreateBlock, false).await;
+        let result = apply_attachment_op(&mut conn, &state, &record, OpType::CreateBlock).await;
 
         assert!(result.is_err(), "got {result:?}");
     }

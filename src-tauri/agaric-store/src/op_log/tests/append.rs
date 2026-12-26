@@ -142,6 +142,7 @@ async fn payload_json_roundtrips_via_db() {
         position: Some(42),
         index: None,
         content: "round-trip test".into(),
+        space_id: None,
     };
     let record = append_local_op(&pool, "dev-rt", OpPayload::CreateBlock(original.clone()))
         .await

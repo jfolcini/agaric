@@ -10,13 +10,12 @@
 //! Idempotent by construction: a backfilled alias has its engine entry, so it
 //! is not a candidate on the next run.
 
-use crate::loro::doc_key::doc_of;
+use crate::loro::doc_key::DocKey;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::db::now_ms;
 use agaric_store::op::{AddPageAliasPayload, OpPayload};
 use agaric_store::op_log;
-use agaric_store::space::SpaceId;
 use agaric_store::task_locals::ACTOR;
 
 use super::{RepairOp, housekeeping};
@@ -31,34 +30,37 @@ pub struct PageAliasRepair {
     pub ops: Vec<RepairOp>,
 }
 
-/// `(page_id, alias)` of every row whose page's doc does not hold the alias.
+/// `(page_id, alias)` of every row the page's node in the doc does not hold.
 async fn select_unbackfilled(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,
     device_id: &str,
 ) -> Result<Vec<(String, String)>, AppError> {
     let rows = sqlx::query!(
-        r#"SELECT pa.page_id AS "page_id!: String", pa.alias, b.space_id AS "space_id!: String"
-           FROM page_aliases pa
-           JOIN blocks b ON b.id = pa.page_id
-           WHERE b.space_id IS NOT NULL
-           ORDER BY pa.page_id, pa.alias"#,
+        r#"SELECT page_id AS "page_id!: String", alias
+           FROM page_aliases ORDER BY page_id, alias"#,
     )
     .fetch_all(&mut **tx)
     .await?;
-    let mut missing = Vec::new();
-    for row in rows {
-        let held = {
-            let space = SpaceId::from_trusted(&row.space_id);
-            let mut guard = state.registry.for_doc(&doc_of(&space), device_id)?;
-            guard.engine_mut().read_page_aliases(&row.page_id)?
-        };
-        let key = page_alias_key(&row.alias);
-        if !held.is_some_and(|held| held.iter().any(|a| page_alias_key(a) == key)) {
-            missing.push((row.page_id, row.alias));
-        }
+    if rows.is_empty() {
+        return Ok(Vec::new());
     }
-    Ok(missing)
+    state
+        .registry
+        .with_engine(&DocKey::vault(), device_id, |engine| {
+            let mut missing = Vec::new();
+            for row in rows {
+                if !engine.contains_block(&row.page_id) {
+                    continue;
+                }
+                let held = engine.read_page_aliases(&row.page_id)?.unwrap_or_default();
+                let key = page_alias_key(&row.alias);
+                if !held.iter().any(|alias| page_alias_key(alias) == key) {
+                    missing.push((row.page_id, row.alias));
+                }
+            }
+            Ok(missing)
+        })?
 }
 
 /// Emit an `AddPageAlias` for every alias row its page's doc does not hold.
@@ -102,7 +104,11 @@ mod tests {
     }
 
     /// A page under Personal holding `aliases` as legacy rows: SQL only.
-    async fn page_with_legacy_aliases(pool: &SqlitePool, aliases: &[&str]) -> String {
+    async fn page_with_legacy_aliases(
+        pool: &SqlitePool,
+        state: &LoroState,
+        aliases: &[&str],
+    ) -> String {
         let id = next_id();
         insert(
             pool,
@@ -117,6 +123,13 @@ mod tests {
             },
         )
         .await;
+        state
+            .registry
+            .with_engine(&DocKey::vault(), DEV, |engine| {
+                engine.apply_create_block(&id, "page", "Planning", None, 1)
+            })
+            .unwrap()
+            .unwrap();
         for alias in aliases {
             sqlx::query!(
                 "INSERT INTO page_aliases (page_id, alias) VALUES (?, ?)",
@@ -131,8 +144,7 @@ mod tests {
     }
 
     fn engine_aliases(state: &LoroState, page_id: &str) -> Option<Vec<String>> {
-        let space = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        let mut guard = state.registry.for_doc(&doc_of(&space), DEV).unwrap();
+        let mut guard = state.registry.for_doc(&DocKey::vault(), DEV).unwrap();
         guard.engine_mut().read_page_aliases(page_id).unwrap()
     }
 
@@ -152,7 +164,7 @@ mod tests {
     async fn legacy_rows_get_an_add_page_alias_each_as_housekeeping() {
         let (pool, _tmp) = pool_with_spaces().await;
         let state = LoroState::new();
-        let page = page_with_legacy_aliases(&pool, &["Plans", "roadmap"]).await;
+        let page = page_with_legacy_aliases(&pool, &state, &["Plans", "roadmap"]).await;
 
         let report = run(&pool, &state).await;
 
@@ -189,7 +201,7 @@ mod tests {
     async fn a_second_start_emits_nothing() {
         let (pool, _tmp) = pool_with_spaces().await;
         let state = LoroState::new();
-        page_with_legacy_aliases(&pool, &["Plans"]).await;
+        page_with_legacy_aliases(&pool, &state, &["Plans"]).await;
         assert_eq!(
             run(&pool, &state).await.ops.len(),
             1,

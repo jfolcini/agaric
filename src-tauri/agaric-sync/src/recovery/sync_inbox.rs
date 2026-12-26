@@ -28,16 +28,14 @@ use agaric_engine::materializer::Materializer;
 /// replay and draft-recovery steps use, so a single poison slot cannot block
 /// boot.
 ///
-/// # Batched per space
+/// # Batched per chunk
 ///
-/// Within a chunk, the rows of ONE space are replayed as a single batch:
-/// `LoroDoc::import_batch` for all of that space's blobs (one detached oplog
+/// The rows of a chunk are replayed as a single batch:
+/// `LoroDoc::import_batch` for all the blobs (one detached oplog
 /// append per blob, then ONE re-attach ⇒ ONE diff event — see
 /// `LoroEngine::import_batch_with_changed_purged_tagscope` for the citation),
 /// one union projection, and one transaction that clears every slot in the
-/// batch. That collapses N imports + N projections + N write transactions
-/// into ~2 per space per chunk. Measured on the 205-row test below: 0.95s →
-/// 0.48s wall.
+/// batch.
 ///
 /// This keeps the invariant "a slot is deleted IFF its projection
 /// committed": the union projection and ALL of the batch's slot DELETEs share
@@ -45,7 +43,7 @@ use agaric_engine::materializer::Materializer;
 /// import that fails clears no slot, whatever part of it landed. See
 /// `crate::sync_protocol::loro_sync::replay_inbox_batch` for the full
 /// argument and for the per-slot fallback that keeps one poison blob from
-/// stranding its space's other slots.
+/// stranding the other slots.
 ///
 /// # Inbound cache/FTS fan-out
 ///
@@ -78,8 +76,8 @@ use agaric_engine::materializer::Materializer;
 /// makes the walk monotonic: each row is attempted exactly once per boot,
 /// preserving the poison-slot semantics (drop-or-leave is decided
 /// inside `replay_inbox_batch`, not here). The cursor advances over a whole
-/// chunk before any of its batches run, which is the same guarantee:
-/// nothing in the chunk is re-fetched, whatever each batch's outcome.
+/// chunk before its batch runs, which is the same guarantee: nothing in the
+/// chunk is re-fetched, whatever the outcome.
 ///
 /// Returns the number of slots successfully replayed (and thereby cleared).
 pub async fn replay_sync_inbox(

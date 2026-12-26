@@ -1503,12 +1503,8 @@ export const blocksHandlers = {
       parent_id: parentId,
       block_type: row.block_type,
       position,
+      ...(row.space_id === null ? {} : { space_id: row.space_id }),
     })
-    // The space stamp is a `set_property` op in the same transaction, so the
-    // backend's op log carries two ops for a scoped page or tag.
-    if (blockType === 'page' || blockType === 'tag') {
-      pushOp('set_property', { block_id: id, key: 'space', from_value: null })
-    }
     // `WithOps<BlockRow>`: echo the appended op's ref so FE tests
     // exercise undo-ref capture. Spread copy: the stored block row must not
     // grow an `op_refs` field (list_blocks & co. return the stored rows).

@@ -593,8 +593,8 @@ async fn full_lifecycle_create_tag_move_remove_tag() {
 
     let moved = get_block_inner(&pool, block.id.clone()).await.unwrap();
     assert!(moved.parent_id.is_none(), "block moved to root");
-    // New_index 99 ⇒ provisional dense 1-based rank = new_index + 1 = 100.
-    assert_eq!(moved.position, Some(100), "new_index 99 ⇒ rank 100");
+    // After the page and the tag.
+    assert_eq!(moved.position, Some(3), "the last top-level block");
 
     // 5. Remove tag
     remove_tag_inner(&pool, DEV, &mat, block.id.clone(), tag.id.clone())

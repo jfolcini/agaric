@@ -1,7 +1,6 @@
 use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 use agaric_core::error::ValidationCode;
-use agaric_engine::loro::doc_key::DocKey;
 use agaric_store::op::{
     DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload, PropertyValueFields,
     PurgeBlockPayload, RestoreBlockPayload, SPACE_PROPERTY_KEY,
@@ -15,8 +14,10 @@ use super::super::*;
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
 use agaric_engine::apply::awaiting_move::{record_one_of_several, record_restored};
-use agaric_engine::apply::loro_apply::{engine_block_content, resolve_doc_space};
-use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx, set_property_value_in_tx};
+use agaric_engine::apply::loro_apply::engine_block_content;
+use agaric_engine::block_ops::{
+    create_block_in_space, create_block_in_tx, set_property_in_tx, set_property_value_in_tx,
+};
 use agaric_store::space::{SpaceId, SpaceScope};
 
 /// What an edit of `block_id` records about the text it overwrites, read on
@@ -133,10 +134,9 @@ pub async fn create_block_inner_with_id(
 ///
 /// * `block_type == "page"` delegates to
 ///   [`crate::commands::spaces::create_page_in_space_inner`] which
-///   emits `CreateBlock` + `SetProperty(space=<sid>)` inside a single
-///   `BEGIN IMMEDIATE` transaction.
+///   emits one `CreateBlock` naming the space.
 /// * `block_type == "tag"` delegates to `create_tag_in_space_inner`, the
-///   same two ops for a tag.
+///   same for a tag.
 ///
 /// Other block types (`content`) ignore `scope` and pass through to
 /// [`create_block_inner`] unchanged.
@@ -268,28 +268,12 @@ pub async fn create_block_inner_with_space(
     .await
 }
 
-/// Create a `tag` block and atomically stamp its space membership.
+/// Create a `tag` block in a space.
 ///
-/// Mirrors [`crate::commands::create_page_in_space_inner`]: both the
-/// `CreateBlock` and the `SetProperty(space = <space_id>)` ops are appended
-/// inside a single `BEGIN IMMEDIATE` transaction, so a tag can never exist in
-/// the op log without its `space` membership. In steady state a sync peer
-/// materializes the two ops in emit order (create → set) and never observes a
-/// tag without its `blocks.space_id`.
-///
-/// This closes the vanishing-tag window: the previous two-step pattern
-/// (bare `create_block` + a separate best-effort `set_property(space)`) could
-/// leave `blocks.space_id = NULL` when the follow-up op failed or was silently
-/// skipped, hiding the tag from `list_all_tags_in_space`.
-///
-/// The `space_id` is validated up front as a live, registered space (the same
-/// check the page helper performs). This makes a bogus / unregistered space a
-/// LOUD [`AppError::Validation`] rather than a silently-skipped stamp: the
-/// projection's registration gate (`project_set_property_to_sql`) drops a
-/// `SetProperty(space)` whose target is not in the `spaces` registry, so
-/// validating registration here guarantees the subsequent stamp lands (a
-/// legitimately-active space is always registered — the `is_space` INSERT fires
-/// the migration-0089 registration trigger).
+/// The one `CreateBlock` op names the space, so a tag can never exist without
+/// it, which would hide it from `list_all_tags_in_space`. The space is
+/// validated up front as a live, registered one (the same check the page
+/// helper performs): the projection drops a space the registry does not hold.
 ///
 /// A live tag in `space_id` already named `content` is returned as-is
 /// (nothing created, no op appended, `client_id` unused): tag names are
@@ -365,9 +349,8 @@ pub(crate) async fn create_tag_in_space_in_tx(
 ) -> Result<TagInSpace, AppError> {
     // 1. Validate `space_id` up front, inside the tx (TOCTOU-safe against a
     //    concurrent delete). The target must be a live block
-    //    carrying `is_space = 'true'` — i.e. a registered space, so the
-    //    `SetProperty(space)` projection below is guaranteed to pass the #708
-    //    gate instead of being silently skipped.
+    //    carrying `is_space = 'true'` — i.e. a registered space, which the
+    //    #708 gate of the projection asks for.
     crate::commands::spaces::require_live_space_in_tx(tx, space_id).await?;
 
     // The header's "Create" and the `#name` input rule both land
@@ -387,39 +370,19 @@ pub(crate) async fn create_tag_in_space_in_tx(
     }
     reject_spaced_tag_name(&content)?;
 
-    // 2. Create the tag block (`CreateBlock` op + materialized row).
-    let (block, tag_op_record) = create_block_in_tx(
+    let (block, tag_op_record) = create_block_in_space(
         tx,
         materializer.loro_state(),
         device_id,
-        "tag".to_string(),
+        "tag",
         content,
         parent_id,
         index,
+        space_id,
         client_id,
     )
     .await?;
-    let tag_id = block.id.clone();
     tx.enqueue_background(tag_op_record);
-
-    // 3. Stamp the space membership in the SAME tx. Emitted after the create
-    //    so peers materialize (create → set) in order. Not dispatched: a fresh
-    //    block has nothing to re-scope (the `space` arm of
-    //    `push_property_op_invalidations`).
-    let (_block, space_op_record) = set_property_in_tx(
-        tx,
-        materializer.loro_state(),
-        device_id,
-        tag_id.clone().into_string(),
-        SPACE_PROPERTY_KEY,
-        None,
-        None,
-        None,
-        Some(space_id.to_owned()),
-        None,
-    )
-    .await?;
-    tx.enqueue_without_dispatch(space_op_record);
 
     Ok(TagInSpace::Created(Box::new(block)))
 }
@@ -573,7 +536,7 @@ async fn load_edit_in_tx(
             // The text the edit is diffed against: the engine's, which a sync
             // import reaches before the row.
             let block = BlockId::from_trusted(block_id);
-            let engine_text = engine_block_content(tx, state, device_id, &block).await?;
+            let engine_text = engine_block_content(state, device_id, &block)?;
             let current = engine_text.as_deref().or(existing.content.as_deref());
             rebased_onto(current.unwrap_or_default(), base, to_text)?
         }
@@ -640,17 +603,14 @@ async fn write_edit_in_tx(
     // (via `apply_op_tx`), so the LOCAL and REMOTE edit paths now share one
     // entry point. `apply_op_projected` re-derives the `EditBlockPayload` from
     // `op_record.payload` and runs the SAME `apply_edit_block_via_loro`
-    // (resolve space → per-space Loro engine apply → IDENTICAL
+    // (engine apply → IDENTICAL
     // `UPDATE blocks SET content = ? WHERE id = ?`, with no `deleted_at` filter),
     // PLUS the in-tx `reindex_block_links` + `inbound_link_count` recompute the
     // Edit arm of `apply_op_tx` runs, in this tx rather than the background
     // `enqueue_edit_background` fan-out. We pass
     // `advance_cursor = false`: the snapshot pass, not the command, moves the
-    // apply cursor past LOCAL ops (see `apply_op_projected`). If the
-    // block's space can't be resolved
-    // (#2250: `SpaceUnresolved`), the helper internally FALLS BACK to
-    // `apply_edit_block_sql_only`, so the row is never skipped and we never
-    // crash. `apply_op_projected` borrows `&op_record` here, BEFORE the
+    // apply cursor past LOCAL ops (see `apply_op_projected`).
+    // `apply_op_projected` borrows `&op_record` here, BEFORE the
     // `Arc::new(op_record)` move below. The returned `ApplyEffects` is empty for
     // Edit (an edit has no cascade), so it is discarded.
     crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
@@ -1091,8 +1051,8 @@ pub(crate) async fn delete_block_in_tx(
     // CommandTx, INSTEAD of the hand-rolled `descendants_cte_active!()` cascade
     // UPDATE — the DeleteBlock arm of the apply-path collapse. This runs
     // the SAME engine-apply + SQL projection the boot-replay / sync `ApplyOp`
-    // path uses (via `apply_op_tx`'s DeleteBlock arm): the seed's per-space
-    // Loro `apply_delete_block`, the IDENTICAL `project_delete_block_to_sql`
+    // path uses (via `apply_op_tx`'s DeleteBlock arm): the seed's
+    // engine `apply_delete_block`, the IDENTICAL `project_delete_block_to_sql`
     // cascade (stamping `deleted_at = op_record.created_at = now` on the seed
     // AND every active descendant via `descendants_cte_active!()`), the
     // `remove_subtree_inherited` tag sweep, and the cohort's tombstones on the
@@ -1100,15 +1060,13 @@ pub(crate) async fn delete_block_in_tx(
     // `apply_op_projected` re-derives the `DeleteBlockPayload` from
     // `op_record.payload`. We pass `advance_cursor = false`: the snapshot pass,
     // not the command, moves the apply cursor past LOCAL ops (see
-    // `apply_op_projected`). If the block's space can't be resolved, the
-    // helper internally FALLS BACK to `apply_delete_block_sql_only` (same
-    // cascade + sweep), so the row is never skipped and we never crash.
+    // `apply_op_projected`).
     // `apply_op_projected` borrows `&op_record` here, BEFORE the enqueue
     // moves it below. The returned `ApplyEffects` carries the pre-UPDATE
     // `deleted_cohort` (seed + descendants) for the caller's post-commit FTS
     // removal and its reply. The depth-cap saturation warn (gated on the
     // cascade's affected-row count >= SATURATION_PROBE_MIN_ROWS) lives in
-    // `project_delete_block_to_sql`, so it also covers the sql_only/replay paths.
+    // `project_delete_block_to_sql`, so it also covers the replay path.
     let effects = crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
 
     // The PAGE subset of the cohort we just tombstoned, reported back
@@ -1241,17 +1199,15 @@ async fn load_deletable_roots_in_tx(
 }
 
 /// One delete root's engine fan-out inputs: the appended `DeleteBlock` op
-/// record, the pre-UPDATE subtree cohort ids, and the root's space resolved
-/// while its rows were still live.
-type DeleteEngineFanout = (Arc<op_log::OpRecord>, Vec<String>, Option<DocKey>);
+/// record and the pre-UPDATE subtree cohort ids.
+type DeleteEngineFanout = (Arc<op_log::OpRecord>, Vec<String>);
 
 /// [`delete_blocks_by_ids_inner`]'s op-append phase, inside its IMMEDIATE
-/// tx: one `DeleteBlock` op per live root, each with the pre-UPDATE cohort
-/// and space capture the engine fan-out needs.
+/// tx: one `DeleteBlock` op per live root, each with the pre-UPDATE cohort the
+/// engine fan-out needs.
 async fn append_delete_ops_in_tx(
     tx: &mut CommandTx,
     device_id: &str,
-    registry: &agaric_engine::loro::registry::LoroEngineRegistry,
     live_roots: &[(String, String)],
     now: i64,
 ) -> Result<Vec<DeleteEngineFanout>, AppError> {
@@ -1261,23 +1217,9 @@ async fn append_delete_ops_in_tx(
     // the materialised state) so revert / undo replay against the same
     // rows behaves identically regardless of whether they were deleted
     // via the single or batch path.
-    // #1257 CASCADE engine routing. We must capture each root's
-    // active subtree COHORT and resolve its SPACE *before* the SQL
-    // soft-delete UPDATE runs: `resolve_block_space` filters
-    // `deleted_at IS NULL`, so a post-UPDATE resolve returns `None` for
-    // every (now-deleted) cohort row → the engine would never see the
-    // cascade and the phantom (engine-live-but-SQL-deleted) appears.
-    // This mirrors `apply_op_tx`'s DeleteBlock arm exactly: capture cohort +
-    // space per root here, then drive the WHOLE captured cohort onto the
-    // engine via the fan-out (`dispatch_delete_descendants`, run by the
-    // caller before it commits). The fan-out is the right
-    // mechanism for this MULTI-ROOT path (rather than the per-seed
-    // `apply_delete_block_via_loro`): the helper's own SQL projection would
-    // either double-count the cascade if run before the batch UPDATE, or
-    // hit the same dead-space-resolution wall if run after it — the
-    // pre-captured space sidesteps both. The op-log shape (one op per root)
-    // and the apply cursor are untouched: the snapshot pass, not the command,
-    // moves the cursor past LOCAL ops.
+    // Each root's active cohort is read before the caller's one UPDATE marks
+    // them all deleted, and the caller hands it to the engine
+    // (`dispatch_delete_descendants`) before it commits.
     let mut delete_fanout: Vec<DeleteEngineFanout> = Vec::with_capacity(live_roots.len());
     for (root, root_block_type) in live_roots {
         let payload = DeleteBlockPayload {
@@ -1297,12 +1239,8 @@ async fn append_delete_ops_in_tx(
         // `SELECT block_type` N+1 lookup.
         tx.enqueue_lifecycle_background(Arc::clone(&op_record), root_block_type.clone());
 
-        // PRE-UPDATE capture (load-bearing — see comment above): the active
-        // subtree cohort (seed + active descendants) and the seed's space,
-        // both resolved while the rows are still `deleted_at IS NULL`.
         let cohort = crate::materializer::collect_delete_cohort(tx, &payload).await?;
-        let delete_doc = resolve_doc_space(&mut *tx, registry, &payload.block_id, false).await?;
-        delete_fanout.push((op_record, cohort, delete_doc));
+        delete_fanout.push((op_record, cohort));
     }
     Ok(delete_fanout)
 }
@@ -1413,9 +1351,7 @@ pub async fn delete_blocks_by_ids_inner(
     // `created_at` and the cascade `deleted_at` so they match exactly.
     let now = crate::db::next_delete_ms();
 
-    let registry = &materializer.loro_state().registry;
-    let delete_fanout =
-        append_delete_ops_in_tx(&mut tx, device_id, registry, &live_roots, now).await?;
+    let delete_fanout = append_delete_ops_in_tx(&mut tx, device_id, &live_roots, now).await?;
 
     // Stamp the UNION of the pre-captured per-root cohorts. The cohorts were
     // collected above (pre-UPDATE, same tx) by `collect_delete_cohort`, whose
@@ -1432,7 +1368,7 @@ pub async fn delete_blocks_by_ids_inner(
         let mut seen = std::collections::HashSet::new();
         delete_fanout
             .iter()
-            .flat_map(|(_, cohort, _)| cohort.iter())
+            .flat_map(|(_, cohort)| cohort.iter())
             .filter(|id| seen.insert(id.as_str()))
             .map(String::as_str)
             .collect()
@@ -1481,28 +1417,12 @@ pub async fn delete_blocks_by_ids_inner(
     // multi-root subtree delete must not hold the single-writer lock for the
     // O(descendants) count walk. See `delete_block_inner`.
 
-    // #1257 engine fan-out, in this transaction: the command's
-    // `loro_doc_delta` row holds it, and a rollback rewinds it. Drive each
-    // root's pre-captured cohort (seed + active descendants) onto the
-    // per-space Loro engine using the PRE-UPDATE-captured space id. Mirrors
-    // `apply_op_tx`'s `dispatch_delete_descendants` call: the engine's
-    // `apply_delete_block` is per-block-id and idempotent, so overlapping
-    // cohorts are harmless, and the captured space sidesteps the
-    // dead-space-resolution problem (post-delete `resolve_block_space`
-    // returns None for every cohort row). Without this the engine would
-    // keep the cohort alive while SQL reports it deleted — the #1257
-    // Phantom the freshness gate refuses to ship. A cohort row whose
-    // space did not resolve is a no-op inside the helper; the SQL cascade
-    // above stands as the durable outcome.
+    // #1257 the engine's delete is per block, so each root's captured cohort
+    // goes to it here, in this transaction. Overlapping cohorts are harmless.
     let state = materializer.loro_state();
-    for (op_record, cohort, delete_doc) in &delete_fanout {
+    for (op_record, cohort) in &delete_fanout {
         record_one_of_several(&mut tx, &state.registry, op_record).await?;
-        crate::materializer::dispatch_delete_descendants(
-            op_record,
-            cohort,
-            delete_doc.as_ref(),
-            state,
-        );
+        crate::materializer::dispatch_delete_descendants(op_record, cohort, state);
     }
 
     tx.commit_and_dispatch(materializer).await?;
@@ -1846,7 +1766,6 @@ fn purge_op_payload(
 /// cohort is driven for a block SQL alone has under the root.
 fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngineFanout]) {
     let state = materializer.loro_state();
-    let doc = DocKey::vault();
     for (op_record, cohort) in fanout {
         for cohort_id in cohort {
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
@@ -1863,7 +1782,6 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
                 &op_id,
                 &payload,
                 &op_record.device_id,
-                &doc,
                 &op_record.created_at.to_string(),
                 state,
             );
@@ -2003,12 +1921,9 @@ pub async fn restore_all_deleted_inner(
     // Per-root (op record, PRE-UPDATE cohort) pairs for the engine
     // fan-out below. Like the other two restore paths, this command does
     // no other engine work, so without it every block it un-deletes stays
-    // tombstoned in the per-space CRDT and the next
+    // tombstoned in the engine and the next
     // `reproject_block_deleted_at_from_engine` re-deletes the whole trash in
-    // SQL. Capture is per ROOT, not one flat list of every tombstone: the
-    // fan-out resolves its target space from the ROOT op's block, so a flat list
-    // would drive one space's engine with another space's ids ("empty trash" is
-    // cross-space by construction).
+    // SQL. Capture is per ROOT, as each root has its own op.
     let mut restore_fanout: Vec<RestoredRoot> = Vec::with_capacity(roots.len());
     // Append one RestoreBlock op per root for sync compatibility.
     for root in &roots {
@@ -2389,7 +2304,7 @@ async fn restore_in_engine(
     for (op_record, cohort, ancestors) in restore_fanout {
         let restored = [&cohort[..], ancestors].concat();
         record_restored(tx, &state.registry, &restored).await?;
-        crate::materializer::dispatch_restored(tx, op_record, cohort, ancestors, None, state).await;
+        crate::materializer::dispatch_restored(op_record, cohort, ancestors, state);
         crate::materializer::seed_restored_cohort_repairs_tx(tx, cohort, ancestors).await?;
     }
     Ok(())
@@ -2880,16 +2795,14 @@ pub(crate) async fn delete_property_in_tx(
     // 3. #1257 route the clear/delete through the SAME engine-apply +
     // projection the boot-replay / sync `ApplyOp` path uses, IN this CommandTx,
     // INSTEAD of the inline reserved-column / `space` fan-out / `block_properties`
-    // DELETE branches. `apply_delete_property_via_loro` resolves the block's
-    // space, removes the key from the per-space Loro engine (sync guard, dropped
+    // DELETE branches. `apply_delete_property_via_loro` removes the key
+    // from the engine (sync guard, dropped
     // before any `.await`), then `project_delete_property_to_sql` runs the
     // IDENTICAL per-key SQL (reserved → column NULL; `space` → the
     // `space_id` page-group clear; non-reserved → `DELETE FROM block_properties`).
     // We do NOT call `apply_op_tx` / `advance_apply_cursor`: the snapshot pass,
     // not the command, moves the apply cursor past LOCAL ops (see
-    // `apply_op_projected`). If the block's space cannot be resolved the helper
-    // internally FALLS BACK to `apply_delete_property_sql_only`, which runs the
-    // SAME projection — so the clear is never skipped and we never crash.
+    // `apply_op_projected`).
     // Route through the collapsed single-entry-point projection
     // (`advance_cursor = false`). It re-derives the
     // `DeletePropertyPayload` from `op_record.payload` and runs the SAME
@@ -3213,6 +3126,7 @@ async fn create_spec_in_tx(
             spec.content,
             parent_id,
             index,
+            None,
             spec.block_id,
         )
         .await?;

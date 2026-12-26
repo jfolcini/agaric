@@ -713,7 +713,7 @@ async fn add_tag_adopts_orphan_tag_into_source_space() {
 ///
 /// Before the fix the adoption arm wrote SQL only, so the tag block never
 /// entered the space engine: subsequent ops on it took the
-/// `EngineMissingTarget` fallback and sync shipped engine state MISSING the tag
+/// SQL-only fallback and sync shipped engine state MISSING the tag
 /// block, letting peers hold `block_tags` refs to a tag they lack (the #1323
 /// drift class, self-healing only at boot replay). This asserts BOTH the SQL
 /// `space_id` (no regression) AND engine membership (the fix).

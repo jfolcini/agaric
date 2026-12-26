@@ -273,7 +273,9 @@ pub use tags::{
 // ~20 command-internal callers (journal/pages/spaces/properties, via the
 // `super::*` glob) churn-free. `delete_property_in_tx` still lives in
 // `commands::blocks`.
-pub(crate) use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx};
+pub(crate) use agaric_engine::block_ops::{
+    create_block_in_space, create_block_in_tx, set_property_in_tx,
+};
 pub(crate) use blocks::delete_property_in_tx;
 // `is_valid_iso_date` (+ its delegate `validate_date_format`) moved to
 // the neutral `agaric_engine::block_ops` layer. Re-export keeps the
@@ -1037,17 +1039,14 @@ async fn delete_property_core(
         // 4. #1257 route the clear/delete through the SAME engine-apply +
         // projection the boot-replay / sync `ApplyOp` path uses, IN this CommandTx,
         // INSTEAD of the inline reserved-column / `space` fan-out / `block_properties`
-        // DELETE branches. `apply_delete_property_via_loro` resolves the block's
-        // space, removes the key from the per-space Loro engine (sync guard, dropped
+        // DELETE branches. `apply_delete_property_via_loro` removes the key
+        // from the engine (sync guard, dropped
         // before any `.await`), then `project_delete_property_to_sql` runs the
         // IDENTICAL per-key SQL (reserved → column NULL; `space` → the `space_id`
         // page-group clear; non-reserved → `DELETE FROM block_properties`). We do NOT
         // call `apply_op_tx` / `advance_apply_cursor`: the snapshot pass, not the
         // command, moves the apply cursor past LOCAL ops (see
-        // `apply_op_projected`). If the block's space can't be resolved (#2250:
-        // `SpaceUnresolved`, the only remaining sql_only trigger), the helper FALLS
-        // BACK to `apply_delete_property_sql_only`, which runs the SAME projection —
-        // so the clear is never skipped and we never crash.
+        // `apply_op_projected`).
         // Route through the collapsed single-entry-point projection
         // (`advance_cursor = false`). It re-derives the
         // `DeletePropertyPayload` from `op_record.payload` and runs the SAME

@@ -433,6 +433,8 @@ impl CommandTx {
         content: String,
         parent_id: Option<String>,
         index: Option<i64>,
+        // The space of a top-level page or tag.
+        space_id: Option<&str>,
         client_id: Option<agaric_core::ulid::BlockId>,
     ) -> Result<
         (
@@ -456,6 +458,7 @@ impl CommandTx {
             content,
             parent_id,
             index,
+            space_id.map(agaric_core::ulid::BlockId::from_trusted),
             client_id,
             Some(creates),
         )

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE blocks SET position = ? WHERE id = ? AND position < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d376828cb91155d29aa925ab543ceff8b186c3104090fa49b6d120f1ca50a208"
+}

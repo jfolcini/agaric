@@ -27,7 +27,6 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { StatusPanel, SyncStatusCard } from '@/components/agenda/StatusPanel'
 import { t } from '@/lib/i18n'
-import { useSpaceStore } from '@/stores/space'
 
 // Mock DeviceManagement to prevent its own IPC calls from interfering
 vi.mock('@/components/peers/DeviceManagement', () => ({
@@ -41,7 +40,7 @@ const { mockSyncStoreState } = vi.hoisted(() => ({
     error: null as string | null,
     peers: [] as Array<{ peer_id?: string; peerId?: string }>,
     lastSyncedAt: null as string | null,
-    exportRefusedSpaces: [] as string[],
+    exportRefused: false,
   },
 }))
 
@@ -111,8 +110,7 @@ beforeEach(() => {
   mockSyncStoreState.error = null
   mockSyncStoreState.peers = []
   mockSyncStoreState.lastSyncedAt = null
-  mockSyncStoreState.exportRefusedSpaces = []
-  useSpaceStore.setState({ availableSpaces: [] })
+  mockSyncStoreState.exportRefused = false
 })
 
 /** The counters are folded until asked for. */
@@ -153,10 +151,10 @@ describe('StatusPanel', () => {
     })
 
     it.each([
-      ['an error', { fg_errors: 1 }, []],
-      ['a space held back', {}, ['SPACE_HOME']],
+      ['an error', { fg_errors: 1 }, false],
+      ['changes held back', {}, true],
     ])('leaves the word to the alert after %s', async (_what, counters, refused) => {
-      mockSyncStoreState.exportRefusedSpaces = refused
+      mockSyncStoreState.exportRefused = refused
       stubInvoke({ get_status: () => ({ ...quiet, ...counters }) })
       render(<StatusPanel />)
       await screen.findByRole('button', { name: `Expand ${t('status.details')}` })
@@ -892,49 +890,33 @@ describe('StatusPanel', () => {
     describe('a space whose outbound sync is refused', () => {
       beforeEach(() => {
         mockSyncStoreState.peers = [{ peer_id: 'P1' }]
-        useSpaceStore.setState({
-          availableSpaces: [
-            { id: 'SPACE_WORK', name: 'Work', accent_color: null },
-            { id: 'SPACE_HOME', name: 'Home', accent_color: null },
-          ],
-        })
       })
 
-      it('names the space in the sync card, and clears once it exports again', async () => {
-        mockSyncStoreState.exportRefusedSpaces = ['SPACE_WORK']
+      it('warns in the sync card, and clears once changes are sent again', async () => {
+        mockSyncStoreState.exportRefused = true
         const { container, rerender } = render(<SyncStatusCard />)
 
         const notice = screen.getByTestId('export-refused-notice')
         expect(notice).toHaveAttribute('role', 'status')
-        expect(notice).toHaveTextContent(
-          t('status.exportRefusedMessage', { count: 1, spaces: 'Work' }),
-        )
+        expect(notice).toHaveTextContent(t('status.exportRefusedMessage'))
         expect(notice).toHaveTextContent(t('status.exportRefusedHint'))
         expect(await axe(container)).toHaveNoViolations()
 
-        mockSyncStoreState.exportRefusedSpaces = []
+        mockSyncStoreState.exportRefused = false
         rerender(<SyncStatusCard />)
         expect(screen.queryByTestId('export-refused-notice')).toBeNull()
       })
 
-      it('names every refused space, and one this device cannot name by its id', () => {
-        mockSyncStoreState.exportRefusedSpaces = ['SPACE_WORK', 'SPACE_GONE']
-        render(<SyncStatusCard />)
-        expect(screen.getByTestId('export-refused-notice')).toHaveTextContent(
-          t('status.exportRefusedMessage', { count: 2, spaces: 'Work, SPACE_GONE' }),
-        )
-      })
-
       it('shows the same notice in App health', async () => {
         stubInvoke({ get_status: () => mockStatus })
-        mockSyncStoreState.exportRefusedSpaces = ['SPACE_HOME']
+        mockSyncStoreState.exportRefused = true
         render(<StatusPanel />)
         expect(await screen.findByTestId('export-refused-notice')).toHaveTextContent(
-          t('status.exportRefusedMessage', { count: 1, spaces: 'Home' }),
+          t('status.exportRefusedMessage'),
         )
       })
 
-      it('shows nothing in App health while every space exports', async () => {
+      it('shows nothing in App health while changes are sent', async () => {
         stubInvoke({ get_status: () => mockStatus })
         render(<StatusPanel />)
         await screen.findByTestId('status-sentence')

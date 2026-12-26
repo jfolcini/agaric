@@ -533,50 +533,53 @@ pub async fn project_set_property_to_sql(
     if is_reserved_property_key(&payload.key) {
         project_reserved_property_to_column(conn, payload).await?;
     } else if payload.key == SPACE_PROPERTY_KEY {
-        // `space` is column-backed ONLY — project the logged
-        // `SetProperty(space)` op to the denormalized `blocks.space_id` for
-        // the whole owning-page group; no block_properties row. Keeps old
-        // op-log entries replaying correctly. Parity with `set_property_in_tx`.
-        //
-        // `blocks.space_id` now REFERENCES `spaces(id)` (migration
-        // 0089). A remote / replayed op whose target is not a registered
-        // space (purged, never synced, or mis-stamped) would trip FK 787 and
-        // wedge the sync apply / undo replay; skip it instead, mirroring the
-        // recovery path's degrade contract. Legitimate targets are registered before they
-        // are referenced (the `is_space` property INSERT fires the 0089
-        // registration trigger, and create-space emits it before any
-        // membership op).
-        let block_id = payload.block_id.as_str();
-        if let Some(target) = &payload.value_ref {
-            let target_str = target.as_str();
-            let registered: i64 = sqlx::query_scalar!(
-                r#"SELECT EXISTS(SELECT 1 FROM spaces WHERE id = ?) AS "e!: i64""#,
-                target_str
-            )
-            .fetch_one(&mut *conn)
-            .await?;
-            if registered == 0 {
-                tracing::warn!(
-                    block_id,
-                    space_id = target_str,
-                    "project_set_property(space): target is not a registered space — \
-                     skipping (dangling or mis-stamped value_ref, #708)"
-                );
-                return Ok(());
-            }
-        }
-        sqlx::query!(
-            "UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?",
-            payload.value_ref,
-            block_id,
-            block_id
-        )
-        .execute(&mut *conn)
-        .await?;
-        agaric_store::cache::sync_pages_cache_space_ids(&mut *conn, &[block_id]).await?;
+        let space = payload
+            .value_ref
+            .as_ref()
+            .map(agaric_core::ulid::BlockId::as_str);
+        project_space_to_sql(conn, payload.block_id.as_str(), space).await?;
     } else {
         project_property_row(conn, payload).await?;
     }
+    Ok(())
+}
+
+/// Write the space of a page or tag, and of the blocks on it. It is a column
+/// only, with no `block_properties` row.
+///
+/// `blocks.space_id` references `spaces(id)`, so a space that is not
+/// registered here (purged, or not synced yet) is skipped: the write would
+/// fail the whole transaction.
+pub async fn project_space_to_sql(
+    conn: &mut SqliteConnection,
+    block_id: &str,
+    space: Option<&str>,
+) -> Result<(), AppError> {
+    if let Some(space) = space {
+        let registered: i64 = sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM spaces WHERE id = ?) AS "e!: i64""#,
+            space
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        if registered == 0 {
+            tracing::warn!(
+                block_id,
+                space_id = space,
+                "the space of a page is not registered here; its row keeps the one it had (#708)"
+            );
+            return Ok(());
+        }
+    }
+    sqlx::query!(
+        "UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?",
+        space,
+        block_id,
+        block_id
+    )
+    .execute(&mut *conn)
+    .await?;
+    agaric_store::cache::sync_pages_cache_space_ids(&mut *conn, &[block_id]).await?;
     Ok(())
 }
 
@@ -1817,16 +1820,9 @@ pub async fn reproject_block_properties_from_engine(
     // Authoritative replace: clear all existing rows first so remote
     // deletes (absent from `props`) are swept and never re-inserted.
     //
-    // Safe by construction: a non-reserved `block_properties` row can only
-    // exist for a block whose property writes went through the engine. The
-    // SQL-only fallbacks (`apply_set_property_sql_only`, orphan-tag adoption,
-    // undo) either fire only when the block has no resolvable space — in
-    // which case it is in no per-space engine and never reaches this sync
-    // path — or also append the op to the op_log, which drives the engine via
-    // the materializer. So the engine is never *behind* SQL for a synced
-    // block, and this DELETE never sweeps a property the engine doesn't know.
-    // (A future change that lets spaceless blocks into an engine must revisit
-    // this.)
+    // Safe by construction: every property write of a block the engine holds
+    // goes through the engine, so it is never behind SQL for one, and this
+    // DELETE never sweeps a property the engine does not know.
     let block_id_str = block_id.as_str();
     sqlx::query!(
         "DELETE FROM block_properties WHERE block_id = ?",
@@ -2489,13 +2485,8 @@ pub struct DeletedAtReprojection {
 /// next import re-trashes the rows through the `Some(ts)` branch below. There
 /// is exactly one such arm, the un-sweep
 /// (`crate::apply::sql_only::unsweep_inherited_cohort_after_move`), and
-/// it does mirror — not from where it sits (off boot replay, a
-/// move whose subject is tombstoned is routed to the engine-LESS
-/// `apply_move_block_sql_only` by `resolve_block_space`'s
-/// `deleted_at IS NULL` filter) but by threading the
-/// cleared ids out to the post-commit
-/// `materializer::handlers::apply::dispatch_unswept_cohort`, which resolves
-/// the space with `resolve_soft_deleted_block_space`, as the purge path does.
+/// it does, through
+/// `materializer::handlers::apply::dispatch_unswept_cohort`.
 /// The semantics it propagates — a CRDT-visible resurrection reaching the
 /// DELETING peer — are the maintainer's ruling
 /// (<https://github.com/jfolcini/agaric/issues/4204#issuecomment-5420988056>).

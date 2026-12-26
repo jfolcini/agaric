@@ -83,7 +83,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 17,
+      "count": 16,
       "ops": [
         {
           "op_type": "delete_block"
@@ -130,10 +130,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "edit_block"

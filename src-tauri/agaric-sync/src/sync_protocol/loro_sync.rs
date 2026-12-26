@@ -8,7 +8,7 @@
 //!   full snapshot or an incremental update.
 //! * [`apply_remote`] — receiver side. Given a parsed
 //!   [`super::loro_sync_types::LoroSyncMessage`], import the bytes
-//!   into the per-space engine and project every changed block into
+//!   into the engine and project every changed block into
 //!   the SQL `blocks` table inside a single transaction.  Returns an
 //!   [`ApplyOutcome`] discriminating between successful import and a
 //!   snapshot-fallback request (see below).
@@ -50,9 +50,8 @@ use agaric_engine::loro::registry::LoroEngineRegistry;
 use loro::{Counter, PeerID, VersionVector};
 
 /// Run a CPU-bound CRDT encode/decode closure so it does not stall the
-/// async reactor while holding the per-space engine mutex (the long lock is
-/// scoped to ONE space, so only same-space work waits behind the encode — but the reactor
-/// worker would still be pinned without this helper).
+/// async reactor while holding the engine mutex (other engine work waits behind the encode
+/// either way, but the reactor worker would be pinned too without this helper).
 ///
 /// On a **multi-thread** tokio runtime (production: tauri's default async
 /// runtime + the daemon's `tokio::spawn`) this delegates to
@@ -96,7 +95,7 @@ const EXPORT_SETTLE: std::time::Duration = std::time::Duration::from_secs(5);
 /// stamp) cannot be rewound either. A transaction still open after
 /// [`EXPORT_SETTLE`] fails the export as it fails a writer.
 ///
-/// The encode is CPU-bound under the per-space engine lock, so it runs
+/// The encode is CPU-bound under the engine lock, so it runs
 /// inside `cpu_block_in_place`.
 async fn export_settled<T>(
     registry: &LoroEngineRegistry,
@@ -136,7 +135,7 @@ async fn export_settled<T>(
 pub enum ApplyOutcome {
     /// The message was imported into the engine (and, for Update /
     /// Snapshot variants, projected into SQL).  Carries the targeted
-    /// [`DocKey`] so the caller can invalidate per-space caches, plus the
+    /// [`DocKey`] so the caller can invalidate its caches, plus the
     /// set of block ids the import actually changed.
     ///
     /// `changed_blocks` is exactly the id set `apply_remote` already
@@ -176,8 +175,6 @@ pub enum ApplyOutcome {
     /// from the peer (the orchestrator translates this into
     /// [`super::types::SyncMessage::ResetRequired`]).
     SnapshotFallbackRequested {
-        /// Per-space scope of the rejected message.
-        space_id: DocKey,
         /// Human-readable reason — surfaced in `SyncEvent::Error` /
         /// `SyncMessage::ResetRequired::reason` for log + telemetry.
         reason: String,
@@ -257,9 +254,8 @@ pub fn classify_from_vv_reachability(
 ///
 /// # Sync-export freshness gate
 ///
-/// Returns `Ok(None)` when the engine is **stale** relative to SQL for
-/// this space, the one repair below did not settle it, and the round MUST
-/// emit no payload (the caller skips the space and reports it).
+/// Returns `Ok(None)` when the engine is **stale** relative to SQL, the one repair below did not settle it, and the round MUST
+/// emit no payload (the caller sends nothing and reports it).
 /// `Ok(Some(msg))` is the happy path.
 ///
 /// ## Why per-block `deleted_at` reconciliation, not a vv freshness gate
@@ -287,25 +283,14 @@ pub fn classify_from_vv_reachability(
 /// So the gate reconciles per-block: take the set of blocks the engine
 /// would export as LIVE (`live_block_ids()`) and ask SQL which of them are
 /// soft-deleted (`deleted_at IS NOT NULL`). If ANY engine-live block is
-/// SQL-deleted, the engine is stale for this space: mirror SQL's tombstones
-/// onto it once (`mirror_sql_tombstones_onto_engine`). A space that
+/// SQL-deleted, the engine is stale: mirror SQL's tombstones
+/// onto it once (`mirror_sql_tombstones_onto_engine`). A document that
 /// does not settle is refused (return `Ok(None)`, log).
 ///
 /// Sender-side helper.
 ///
-/// # Soft-deleted-id read hoisted out of the per-space loop
-///
-/// `sql_deleted` is the vault-wide set of SQL-soft-deleted block ids
-/// (`deleted_at IS NOT NULL`). It is read ONCE per sync round by the caller
-/// (`super::session_state_machine::SyncOrchestrator::head_exchange_outgoing_loro` via
-/// [`read_sql_soft_deleted_ids`]) and threaded through every per-space
-/// `prepare_outgoing` call. Re-running the same full-vault
-/// `SELECT id FROM blocks WHERE deleted_at IS NOT NULL` into a fresh
-/// `HashSet` per call would mean S identical full-vault reads for S spaces every
-/// sync tick / debounced change / mDNS discovery. The set is small (deletes are
-/// periodically-purged tombstones) and identical across spaces in a round, so
-/// sharing it is behaviour-preserving — the freshness gate still
-/// intersects it against each space's engine-live set independently.
+/// `sql_deleted` is the vault's set of SQL-soft-deleted block ids
+/// ([`read_sql_soft_deleted_ids`]).
 pub async fn prepare_outgoing(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -464,15 +449,15 @@ async fn write_sql_tombstones_onto_engine(
 /// * **No SQL write is in flight.** The repair holds the write lock from its
 ///   reads to its engine write.
 /// * **SQL holds the block deleted now.** `deleted_at` is re-read under the
-///   lock: the round's set predates the per-space loop, and a block restored
+///   lock: the round's set was read before it, and a block restored
 ///   since is left alone.
-/// * **No inbound change for the space is unprojected.** An import writes its
+/// * **No inbound change is unprojected.** An import writes its
 ///   `loro_sync_inbox` row before it touches the engine, and the row goes
 ///   with the projection, or to `loro_sync_quarantine` once boot replay gives
 ///   up on projecting it. While the inbox holds a row, or the quarantine one
 ///   whose ops the engine holds, the engine may hold a peer's restore that
 ///   SQL has yet to see, where SQL is the stale side, so nothing is written
-///   and the space stays refused. The next start projects such a quarantined
+///   and the export stays refused. The next start projects such a quarantined
 ///   row; one the engine holds nothing of put no restore there.
 ///
 /// The tombstones are in no op log, so the space is saved before the caller
@@ -532,13 +517,7 @@ pub(super) async fn mirror_sql_tombstones_onto_engine(
 /// reads the SQL-soft-deleted set itself (via [`read_sql_soft_deleted_ids`])
 /// before delegating.
 ///
-/// This keeps a self-contained one-shot signature for callers
-/// that prepare exactly ONE space (tests, the snapshot/daemon seed paths) and
-/// therefore gain nothing from hoisting the read. The hot multi-space round —
-/// `super::session_state_machine::SyncOrchestrator::head_exchange_outgoing_loro` —
-/// reads the set ONCE and calls [`prepare_outgoing`] directly per space, so it
-/// does NOT pay one full-vault read per space. Behaviour is identical to the
-/// old inline read: the set is exactly what `prepare_outgoing` would have read.
+/// For callers with no set at hand: tests and the snapshot catch-up.
 pub async fn prepare_outgoing_for_pool(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -550,15 +529,8 @@ pub async fn prepare_outgoing_for_pool(
     prepare_outgoing(pool, registry, doc_key, device_id, peer_vv, &sql_deleted).await
 }
 
-/// Read the vault-wide set of SQL-soft-deleted block ids
-/// (`deleted_at IS NOT NULL`) ONCE for a whole sync round.
-///
-/// Hoisted out of [`prepare_outgoing`] so the per-space loop does not re-run
-/// this identical full-vault scan once per space. The caller
-/// (`super::session_state_machine::SyncOrchestrator::head_exchange_outgoing_loro`)
-/// invokes this once before iterating spaces and threads the returned set into
-/// every `prepare_outgoing` call. The set is small (tombstones, periodically
-/// purged); its content does not depend on the space being exported.
+/// Every SQL-soft-deleted block id (`deleted_at IS NOT NULL`), which
+/// [`prepare_outgoing`] holds against the engine.
 pub async fn read_sql_soft_deleted_ids(
     pool: &SqlitePool,
 ) -> Result<std::collections::HashSet<String>, AppError> {
@@ -576,20 +548,18 @@ pub async fn read_sql_soft_deleted_ids(
     Ok(sql_deleted)
 }
 
-/// Whether the last export round reported a refused space. One device per
+/// Whether the last export round reported a refusal. One device per
 /// process, so one flag.
 static EXPORT_REFUSAL_REPORTED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
-/// The report an export round owes the frontend for the spaces the freshness gate
-/// refused: one on every round that refused a space, and one empty
-/// report on the first round after it that refused none.
-pub fn export_refusal_report(refused: &[DocKey]) -> Option<crate::sync_events::SyncEvent> {
+/// The report an export round owes the frontend for the freshness gate's
+/// answer: one on every round it refused, and one on the first round after
+/// that it let through.
+pub fn export_refusal_report(refused: bool) -> Option<crate::sync_events::SyncEvent> {
     let reported_before =
-        EXPORT_REFUSAL_REPORTED.swap(!refused.is_empty(), std::sync::atomic::Ordering::Relaxed);
-    (reported_before || !refused.is_empty()).then(|| crate::sync_events::SyncEvent::ExportRefused {
-        space_ids: refused.iter().map(|s| s.as_str().to_owned()).collect(),
-    })
+        EXPORT_REFUSAL_REPORTED.swap(refused, std::sync::atomic::Ordering::Relaxed);
+    (reported_before || refused).then_some(crate::sync_events::SyncEvent::ExportRefused { refused })
 }
 
 /// Validate the protocol version and extract `(space_id, bytes)`.  For
@@ -648,7 +618,7 @@ fn gate_inbound_message(
                     // / `ResetRequired` line.
                     super::snapshot_fallback_metrics::record(device_id, space_id.as_str(), &reason);
                     return Ok(std::ops::ControlFlow::Break(
-                        ApplyOutcome::SnapshotFallbackRequested { space_id, reason },
+                        ApplyOutcome::SnapshotFallbackRequested { reason },
                     ));
                 }
             }
@@ -664,7 +634,7 @@ fn gate_inbound_message(
 ///
 /// * [`ApplyOutcome::Imported`] — engine import + SQL projection
 ///   succeeded; the carried [`DocKey`] lets the caller invalidate
-///   per-space caches (FE event emission, agenda recompute, etc.).
+///   its caches (FE event emission, agenda recompute, etc.).
 /// * [`ApplyOutcome::SnapshotFallbackRequested`] — the
 ///   message was a [`LoroSyncMessage::Update`] whose `from_vv` is
 ///   ahead of (or concurrent with) our `oplog_vv()`.  The engine
@@ -725,7 +695,7 @@ pub async fn apply_remote(
             "loro_sync: inbound blob forks our own (peer,counter) space (#792); \
              requesting snapshot fallback instead of importing"
         );
-        return Ok(ApplyOutcome::SnapshotFallbackRequested { space_id, reason });
+        return Ok(ApplyOutcome::SnapshotFallbackRequested { reason });
     }
 
     // Write-ahead inbox. Durably persist the raw incoming bytes in
@@ -2351,9 +2321,9 @@ type ImportedWithDelta = (
 );
 
 /// The CRDT import (decode + diff resolution) is CPU-bound and runs while
-/// holding this space's engine mutex (per-space). `cpu_block_in_place`
+/// holding the engine mutex. `cpu_block_in_place`
 /// lets the multi-thread reactor drive other tasks for the duration without
-/// releasing the lock (the guard is held across the decode, so same-space
+/// releasing the lock (the guard is held across the decode, so
 /// atomicity vs concurrent mutation is unchanged). The `!Send` guard is fine
 /// inside the closure — it runs inline on this same worker thread. See
 /// [`cpu_block_in_place`] for the current-thread-runtime fallback.
@@ -2394,7 +2364,7 @@ fn import_payload_into_engine(
     })?
 }
 
-/// Import `bytes` into the per-space engine and project every changed
+/// Import `bytes` into the engine and project every changed
 /// block into the SQL `blocks` table (+ properties / tags / deleted_at),
 /// clearing the write-ahead inbox slot `inbox_id` atomically with the
 /// projection.
@@ -2805,7 +2775,7 @@ pub async fn replay_inbox_row(
     // is now empty.
     tombstone_purged: &[agaric_core::ulid::BlockId],
 ) -> Result<Replayed, AppError> {
-    let space = DocKey::from_stored(space_id);
+    let space = DocKey::vault();
 
     // Mirror `apply_remote`'s own-peer fork guard. `apply_remote`
     // refuses to even write a forked blob into the inbox, but a slot
@@ -3002,7 +2972,7 @@ async fn stamped_tombstone(
 }
 
 /// Replay each accepted slot on its own after a batch failure, so one poison
-/// blob cannot strand the rest of this space's slots.
+/// blob cannot strand the rest of the slots.
 ///
 /// `Ok` from [`replay_inbox_row`] does not imply "slot cleared" — the
 /// per-row path keeps a slot whose blob the op-log did not reach, exactly as
@@ -3252,7 +3222,7 @@ async fn gate_replay_slots(
 ///
 /// ## Poison isolation
 ///
-/// A batch import that fails must not let one bad blob strand its space's other
+/// A batch import that fails must not let one bad blob strand the other
 /// slots forever (the per-row walk's "log + continue" guarantee). On any batch
 /// failure this falls back to replaying the accepted slots ONE AT A TIME
 /// through [`replay_inbox_row`], which isolates the poison slot exactly as
@@ -3343,7 +3313,7 @@ pub async fn replay_inbox_batch(
         }
         Err(batch_err) => {
             // No slot was deleted — fall back to the per-row path so one
-            // poison blob cannot strand the rest of this space's slots.
+            // poison blob cannot strand the rest of the slots.
             tracing::warn!(
                 slots = inbox_ids.len(),
                 error = %batch_err,

@@ -13,7 +13,7 @@ use agaric_engine::materializer::Materializer;
 /// the concrete `Materializer` (which itself depends down on sync).
 #[async_trait]
 pub trait ApplyHost: Send + Sync + std::fmt::Debug {
-    /// The per-space Loro registry the session syncs against.
+    /// The Loro registry the session syncs against.
     fn loro_state(&self) -> Arc<LoroState>;
     /// Fan out the debounced inbound-sync cache rebuilds for the changed
     /// blocks of an inbound import, or the blocks a pull session's sweep
@@ -173,7 +173,7 @@ pub mod test_support {
         }
 
         /// Build a double over an existing engine state, for a test that needs to seed
-        /// spaces into the registry before the session runs.
+        /// the registry before the session runs.
         #[must_use]
         pub fn with_loro_state(loro: Arc<LoroState>) -> Self {
             Self {

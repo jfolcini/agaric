@@ -451,7 +451,7 @@ export const sync: Record<string, string> = {
   'sync.quarantineRowMeta': 'First seen {{when}} · {{size}}',
   'sync.quarantineLoadFailed': 'Could not check for sync changes that failed to apply',
   'sync.quarantineRetry': 'Retry',
-  'sync.quarantineRetryLabel': 'Retry the sync change for {{space}}',
+  'sync.quarantineRetryLabel': 'Retry the sync change first seen {{when}}',
   'sync.quarantineRetried': 'Will try again the next time Agaric starts',
   'sync.quarantineRestartNow': 'Restart now',
   'sync.quarantineRetryFailed': 'Could not retry the sync change',

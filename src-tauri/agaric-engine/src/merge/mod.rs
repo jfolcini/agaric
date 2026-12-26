@@ -59,7 +59,6 @@ pub fn engine_apply(
     op_id: &str,
     op: &agaric_store::op::OpPayload,
     device_id: &str,
-    doc_key: &crate::loro::doc_key::DocKey,
     op_created_at: &str,
     state: &crate::loro::shared::LoroState,
 ) {
@@ -67,11 +66,14 @@ pub fn engine_apply(
     // registry by field access rather than an exhaustive destructure.
     let registry = &state.registry;
 
-    let mut guard = match registry.for_doc_recording(doc_key, device_id, &state.revert) {
+    let mut guard = match registry.for_doc_recording(
+        &crate::loro::doc_key::DocKey::vault(),
+        device_id,
+        &state.revert,
+    ) {
         Ok(g) => g,
         Err(e) => {
             tracing::warn!(
-                doc_key = %doc_key,
                 device_id,
                 error = %e,
                 "engine_apply: registry.for_doc failed; skipping",

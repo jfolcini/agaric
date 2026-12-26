@@ -339,10 +339,7 @@ pub(crate) async fn move_block_in_tx(
     //    op-log append above is unchanged, and the
     //    cycle/TOCTOU/depth checks above still gate this user-driven move (the
     //    helper's own cycle probe no-op-warns; the command already surfaced the
-    //    error). If the block's space can't be resolved (#2250: `SpaceUnresolved`,
-    //    the only remaining sql_only trigger), the helper internally FALLS BACK to
-    //    `apply_move_block_sql_only` (provisional rank + `parent_id`), so the row
-    //    is never skipped and we never crash — preserving #1323 convergence.
+    //    error).
     //    `apply_op_projected` borrows `&op_record` here, BEFORE the
     //    `enqueue_background(op_record)` move below. The returned `ApplyEffects`
     //    is empty for Move (LOCAL move has no cohort to fan out), so it
