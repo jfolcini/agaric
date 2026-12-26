@@ -1,6 +1,6 @@
 //! #1571 durable observability for swallowed engine-apply divergence.
 //!
-//! [`super::engine_apply`] mirrors every applied op onto the per-space
+//! [`super::engine_apply`] mirrors every applied op onto the
 //! `LoroEngine`. It is the shared dispatcher for the post-commit
 //! Restore/Delete descendant-cohort fan-out
 //! (`materializer::handlers::apply::dispatch_restored` /
@@ -10,7 +10,7 @@
 //!
 //! Because the SQL tx is already committed by the time the fan-out runs,
 //! an `engine_apply` failure there cannot be rolled back — the op log /
-//! SQL `blocks` table (the source of truth) and the per-space LoroDoc
+//! SQL `blocks` table (the source of truth) and the LoroDoc
 //! silently diverge. The original handling only emitted a free-text
 //! `tracing::warn!`, leaving no durable, machine-detectable signal: a
 //! health check could not observe the drift without scraping log text.
@@ -34,7 +34,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Process-global count of swallowed `engine_apply` divergences (the SQL
-/// tx committed but the per-space LoroDoc mirror failed and was skipped).
+/// tx committed but the LoroDoc mirror failed and was skipped).
 /// Monotonic; only ever incremented (never reset), which keeps the test
 /// assertions robust under nextest parallelism.
 static ENGINE_DIVERGENCE_COUNT: AtomicU64 = AtomicU64::new(0);

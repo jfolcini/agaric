@@ -101,7 +101,7 @@ The sections above describe how individual paths *bound* memory; this one consol
 
 ### Loro engine cost (#6563)
 
-What one space's engine costs as it grows: the snapshot in `loro_doc_state`, the writes since in `loro_doc_delta` rows. A space of `n` blocks (a page per 100 blocks, built through the engine's write path), with `m` rounds of one edit to every block:
+What the engine costs as the vault grows: the snapshot in `loro_doc_state`, the writes since in `loro_doc_delta` rows. A vault of `n` blocks (a page per 100 blocks, built through the engine's write path), with `m` rounds of one edit to every block:
 
 ```sh
 cd src-tauri
@@ -120,7 +120,7 @@ The numbers below are from a release build without LTO on a 4-core cloud contain
 | 100K × 0 | 8.77 MB | 12.6 ms [11.6–31.8] | 1,117 ms [981–1,169] | 86.7 MB (125.8) | 26.7 s [25.3–27.6] (22.3%) |
 | 100K × 10 | 14.17 MB | 28.4 ms [26.7–62.5] | 1,336 ms [1,297–1,390] | 89.5 MB (131.5) | 28.1 s [26.2–29.2] (23.4%) |
 
-Export is `export_snapshot`, what a save writes to `loro_doc_state` and a snapshot catch-up sends. Rehydrate is what boot does for a space: import into an empty engine, rebuild the `block_id` index, read one block. Heap is the counting allocator's total of live Rust allocations after that rehydrate, and its highest on the way: not the process's resident set, and without SQLite's pages. Cold first sync is `apply_remote` of the snapshot into an empty vault: the inbox write, the import, the diff and the SQL projection of every block, which is one sync dispatch against `HANDSHAKE_TIMEOUT` (`src-tauri/agaric-sync/src/transport/driver.rs`).
+Export is `export_snapshot`, what a save writes to `loro_doc_state` and a snapshot catch-up sends. Rehydrate is what boot does: import into an empty engine, rebuild the `block_id` index, read one block. Heap is the counting allocator's total of live Rust allocations after that rehydrate, and its highest on the way: not the process's resident set, and without SQLite's pages. Cold first sync is `apply_remote` of the snapshot into an empty vault: the inbox write, the import, the diff and the SQL projection of every block, which is one sync dispatch against `HANDSHAKE_TIMEOUT` (`src-tauri/agaric-sync/src/transport/driver.rs`).
 
 What they say:
 

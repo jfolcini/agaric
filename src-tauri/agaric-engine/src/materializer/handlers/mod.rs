@@ -3,7 +3,7 @@
 //! Submodules:
 //! - `task_handlers`: foreground/background queue task dispatch.
 //! - `apply`: the REMOTE `apply_op` wrapper and the Restore/Delete cascade
-//!   fan-out onto the per-space engines.
+//!   fan-out onto the engine.
 //! - `loro_apply`, `sql_only`: test-only re-exports of the `crate::apply`
 //!   handlers.
 //! - `attachments`: the orphaned-attachment GC.
@@ -56,7 +56,7 @@ pub use sql_only_fallback::count as sql_only_fallback_count;
 // Cohort collectors and the descendant fan-out: the LOCAL delete / restore /
 // purge command paths capture each root's subtree cohort and space BEFORE the
 // SQL soft-delete (afterwards `resolve_block_space` returns None and the engine
-// would miss the cascade), then drive the cohort onto the per-space engine
+// would miss the cascade), then drive the cohort onto the engine
 // before they commit. These paths never move the apply cursor.
 pub use apply::{
     collect_delete_cohort, collect_restore_cohort, dispatch_delete_descendants, dispatch_restored,

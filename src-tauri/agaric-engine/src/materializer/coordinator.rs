@@ -496,7 +496,7 @@ impl Materializer {
     ///   `SELECT COUNT(*)` etc.). Always required.
     /// - `lifecycle`: optional foreground-gating hooks for the metrics
     ///   snapshot task.
-    /// - `loro`: per-space Loro engine state the apply path mutates.
+    /// - `loro`: engine state the apply path mutates.
     /// - `runtime`: the fallback runtime for [`Self::spawn_task`].
     fn build(
         write_pool: SqlitePool,
@@ -572,7 +572,7 @@ impl Materializer {
         mat
     }
 
-    /// The per-space Loro engine state this materializer applies ops against.
+    /// The engine state this materializer applies ops against.
     /// LOCAL command paths (which hold a `&Materializer` for
     /// `commit_and_dispatch`) thread it into the shared `apply_*_via_loro`
     /// helpers; tests use it to seed/assert engine state on the same registry

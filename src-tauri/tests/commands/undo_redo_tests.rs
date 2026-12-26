@@ -6630,12 +6630,12 @@ async fn delete_undo_redo_undo_chain_ends_with_block_live() {
 }
 
 // ======================================================================
-// Undo must keep the shared per-space Loro engine in step with SQL —
+// Undo must keep the shared engine in step with SQL —
 // otherwise the NEXT forward move reprojects the whole sibling group
 // from the stale engine order, silently resurrecting the undone move.
 // ======================================================================
 
-/// Seed one pre-existing block into BOTH SQL and the per-space engine tree
+/// Seed one pre-existing block into BOTH SQL and the engine tree
 /// (mirrors `undo_integration.rs::seed_block_both`): a brand-new root page
 /// created via op resolves no space yet and would take the SQL-only fallback,
 /// so pre-existing roots are replayed straight into the engine.
@@ -6673,7 +6673,7 @@ async fn dispatch_op_via_engine(
     settle(mat).await;
 }
 
-/// Undoing a move must drive the SAME reverse move into the per-space engine:
+/// Undoing a move must drive the SAME reverse move into the engine:
 /// the forward move path is engine-authoritative (it translates the requested
 /// slot against the engine's sibling order and reprojects EVERY sibling's SQL
 /// position from it), so a stale engine order silently re-applies the undone
@@ -6823,7 +6823,7 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
 }
 
 /// Undo-of-delete (reverse `RestoreBlock`) staleness probe: the SQL restore
-/// must reach the per-space engine too, or the NEXT forward move in the
+/// must reach the engine too, or the NEXT forward move in the
 /// sibling group counts its slot without the restored block.
 ///
 /// Scenario: X,Y,Z → delete X → undo (SQL: X,Y,Z again) → move Z to slot 1.
@@ -6919,7 +6919,7 @@ async fn undo_of_delete_keeps_engine_in_step_for_next_move() {
 }
 
 /// Undo-of-create (reverse `DeleteBlock`) staleness probe: the SQL tombstone
-/// must reach the per-space engine too, or the NEXT forward move in the
+/// must reach the engine too, or the NEXT forward move in the
 /// sibling group counts its slot with the undone block still in it.
 ///
 /// Scenario: X,Y → create Z before them (slot 0) → undo (SQL: X,Y) →

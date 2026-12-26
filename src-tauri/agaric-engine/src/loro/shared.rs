@@ -51,7 +51,7 @@ use crate::loro::registry::LoroEngineRegistry;
 /// the process lifetime (inside an `Arc`); tests construct one per
 /// test for isolation.
 ///
-/// Wraps the registry in a struct so future fields (per-space stats,
+/// Wraps the registry in a struct so future fields (per-document stats,
 /// op counters, etc.) don't require a field-access rewrite at every
 /// call site.
 pub struct LoroState {
@@ -70,7 +70,7 @@ pub struct LoroState {
     /// [`RevertScope`](crate::loro::revert::RevertScope) for the duration of a
     /// single-op `apply_op`; the mutation handlers'
     /// [`for_doc_recording`](crate::loro::registry::LoroEngineRegistry::for_doc_recording)
-    /// calls capture each touched space's pre-op checkpoint into it, and the
+    /// calls capture each touched document's pre-op checkpoint into it, and the
     /// scope rewinds them if the SQL tx aborts. One un-keyed slot suffices
     /// because engine mutations are serialised by the `BEGIN IMMEDIATE` write
     /// lock — see the [`revert`](crate::loro::revert) module docs.
@@ -79,7 +79,7 @@ pub struct LoroState {
 
 impl LoroState {
     /// Construct fresh, empty state. Engines are created lazily on
-    /// first hit per space.
+    /// first hit per document.
     pub fn new() -> Self {
         Self {
             registry: LoroEngineRegistry::new(),

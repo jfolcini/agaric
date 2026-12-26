@@ -739,7 +739,7 @@ async fn a_page_that_repeats_brings_its_lines() {
     assert!(text.ends_with("---\n\n- [ ] inbox\n  + why\n"), "{text}");
 }
 
-/// Ship the space's doc from one device to the other, then the other's
+/// Ship the document from one device to the other, then the other's
 /// rebuilds, as a session does.
 async fn sync(from: &Vault, to: &Vault, space: &SpaceId) {
     settle(&from.mat).await;

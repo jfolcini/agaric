@@ -3,7 +3,7 @@
 //!
 //! ## What this pins
 //!
-//! In the materializer apply pipeline the per-space Loro engine is mutated
+//! In the materializer apply pipeline the engine is mutated
 //! (`apply_*_via_loro` → `engine.apply`) BEFORE the SQL projection + apply-cursor
 //! advance are committed in the same transaction. The engine mutation is an
 //! in-memory `LoroDoc` write and is NOT part of the SQL transaction, so a crash /
@@ -60,7 +60,7 @@ const REMOTE_DEVICE_ID: &str = "device-remote-author";
 const REMOTE_CONTENT: &str = "authored on a remote peer";
 
 /// Seed the `space` tag block + its `spaces` registry row and a `page` into BOTH
-/// SQL and the per-space engine tree. The page must exist in SQL (with its
+/// SQL and the engine tree. The page must exist in SQL (with its
 /// denormalized `space_id`) so `resolve_block_space` resolves a space for the
 /// child create, and in the engine tree so the child create resolves its parent
 /// there rather than cascading into the parent-absent SQL-only fallback.
@@ -104,7 +104,7 @@ async fn seed_space_and_page() -> (SqlitePool, TempDir, agaric_engine::loro::sha
 
     let state = agaric_engine::loro::shared::LoroState::new();
 
-    // Seed the page directly into the per-space engine tree (bypassing the
+    // Seed the page directly into the engine tree (bypassing the
     // create pipeline, which would SQL-only-fallback for a brand-new page with no
     // space at create time). Now the child create takes the engine path.
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
@@ -483,7 +483,7 @@ async fn local_command_tx_abort_rewinds_engine_no_divergence_2604() {
             .expect("begin CommandTx");
         // Arm rollback for this tx (what every engine-driving LOCAL command does).
         tx.arm_engine_rollback(&state);
-        // LOCAL apply path: `advance_cursor = false`. Mutates the per-space engine
+        // LOCAL apply path: `advance_cursor = false`. Mutates the engine
         // in place and stages the SQL projection in the tx.
         crate::materializer::apply_op_projected(
             &mut tx, &record, &state, /* advance_cursor */ false,

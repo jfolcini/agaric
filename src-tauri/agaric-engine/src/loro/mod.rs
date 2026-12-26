@@ -3,7 +3,7 @@
 //! directly from shutdown / sync-pull paths.
 //!
 //! The module exposes the surface the materializer + sync layers need
-//! to drive the per-space `LoroEngine`:
+//! to drive the `LoroEngine`:
 //!
 //! * [`engine::LoroEngine`](crate::loro::engine::LoroEngine) — the CRDT engine, using
 //!   [`agaric_core::error::AppError`] for fallible operations.

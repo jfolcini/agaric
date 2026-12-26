@@ -446,7 +446,7 @@ impl Vault {
         .unwrap()
     }
 
-    /// Whether the space's Loro engine holds `block` deleted.
+    /// Whether the engine holds `block` deleted.
     fn engine_deleted(&self, block: &BlockId) -> bool {
         let space = SpaceId::from_trusted(&self.space);
         let mut guard = self

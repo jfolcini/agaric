@@ -253,7 +253,7 @@ pub(super) fn assert_refused(result: Result<(), AppError>, message: &str) {
 }
 
 /// A list written through the `set_property` command's list path reads back,
-/// item for item, through each property read, and is what the space's doc
+/// item for item, through each property read, and is what the document
 /// holds. The op carries the list, and what it replaced as its `prior`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_list_reads_back_through_the_reads_and_the_engine_6741() {

@@ -401,7 +401,7 @@ impl Vaults {
         .unwrap();
         let registry = &self.mat_b.loro_state().registry;
         ids.into_iter()
-            .filter(|id| registry.docs_containing(id).is_empty())
+            .filter(|id| !registry.holds_block(id))
             .collect()
     }
 

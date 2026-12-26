@@ -23,7 +23,7 @@
 //!   `property_definitions` rows written before definitions were ops.
 //!   Each gets its `SetPropertyDef`.
 //! * [`engine_missing_blocks`](crate::repair::engine_missing_blocks) — live
-//!   blocks this device created that their space's Loro engine does not hold:
+//!   blocks this device created that the engine does not hold:
 //!   lost to a purge after an older build's boot replay, or created under
 //!   a peer's page the engine lacked. Each is hydrated from its rows.
 //! * [`attachments`](crate::repair::attachments) — `attachments` rows written
@@ -39,7 +39,7 @@
 //!
 //! # Every change is an op
 //!
-//! `blocks` is a projection of the per-space Loro docs plus the op log. A raw
+//! `blocks` is a projection of the document plus the op log. A raw
 //! `UPDATE`/`DELETE` here would be undone by the next replay and would
 //! diverge from every peer, so each repair emits real `MoveBlock` /
 //! `DeleteBlock` / `CreateBlock` / `SetProperty` ops through
@@ -218,7 +218,7 @@ impl UnreachablePage {
     /// Stamp the page's space AFTER its moves — the `SetProperty(space)` half
     /// of `create_page_in_space_inner`, on a found page as much as a created
     /// one. The stamp's apply hydrates the page's subtree into the
-    /// space's Loro doc (`hydrate_page_subtree_into_engine`, #2326; nodes
+    /// document (`hydrate_page_subtree_into_engine`, #2326; nodes
     /// already there are skipped), and that is what carries the re-homed
     /// blocks into the engine: their own move took the SQL-only fallback (no
     /// space to resolve, never in any doc), so without a stamp after them

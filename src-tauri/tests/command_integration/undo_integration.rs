@@ -25,7 +25,7 @@ use agaric_engine::loro::doc_key::doc_of;
 // Undo-of-move reprojection (engine path)
 // ----------------------------------------------------------------------
 
-/// Seed one pre-existing block into BOTH SQL and the per-space Loro engine tree,
+/// Seed one pre-existing block into BOTH SQL and the engine tree,
 /// mirroring the conformance harness's `insert_seed_block` + `seed_block_into_engine`.
 /// Production never seeds out-of-band (every block is born from a CreateBlock op),
 /// but a brand-new ROOT page created via op resolves no space yet and would take
@@ -853,7 +853,7 @@ async fn undo_move_block_synchronously_refreshes_page_id() {
 /// `dispatch_op` → settle pipeline, via `dispatch_via_engine`, then undo),
 /// asserting the SETTLED state: the row
 /// is present-but-soft-deleted in SQL and the node is still readable from the
-/// per-space engine tree (a hard purge would have removed both).
+/// engine tree (a hard purge would have removed both).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
     use agaric_core::ulid::BlockId;
@@ -966,7 +966,7 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
 // ======================================================================
 //
 // The undo/redo/revert family applied reverse ops via bespoke reverse SQL only
-// (`apply_reverse_in_tx`) and never told the per-space engine (what sync
+// (`apply_reverse_in_tx`) and never told the engine (what sync
 // exports), so the engine went stale after an undo. The worst case: an
 // undo-of-create tombstoned the row in SQL but left the engine node LIVE, which
 // trips the sync-export freshness gate. These tests drive

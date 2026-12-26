@@ -249,7 +249,7 @@ pub(crate) fn shown_value(value: &PropertyValue) -> String {
 }
 
 /// The value writes of merging `from_key` into `into_key`, read from the
-/// space's doc (a ref whose block is gone, which SQL cannot show, moves too),
+/// document (a ref whose block is gone, which SQL cannot show, moves too),
 /// in block order. Every `from_key` value is removed; one whose block is not
 /// in `into_shown` (the blocks whose `into_key` value SQL shows, as the
 /// preview counts them) is written there as well, over any value only the doc

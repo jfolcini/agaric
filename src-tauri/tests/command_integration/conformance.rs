@@ -778,7 +778,7 @@ async fn read_op_refs_in_op_order(pool: &SqlitePool) -> Vec<(String, i64)> {
 
 fn parity_property_key(key: &str) -> bool {
     // Auto timestamps are deliberately outside the shared conformance surface.
-    // `space` is projected to `blocks.space_id` and hydrates the per-space doc;
+    // `space` is projected to `blocks.space_id` and hydrates the document;
     // it is membership metadata, not an engine property entry.
     !matches!(key, "created_at" | "completed_at" | "space")
 }
@@ -1333,7 +1333,7 @@ pub async fn replay_fixture(
     // seed op or fixture op) so `resolve_block_space` returns a space and the
     // engine path engages instead of the SQL-only fallback.
     assign_all_to_test_space(&pool).await;
-    // Replay each seed block into the per-space engine tree so the engine
+    // Replay each seed block into the engine tree so the engine
     // and SQL agree on the pre-op state. Page-first seed order satisfies the
     // engine's parent-before-child requirement.
     if let Some(blocks) = seed["blocks"].as_array() {
@@ -2275,7 +2275,7 @@ async fn move_same_parent_tail_clamp_matches_fe_new_index() {
         "sibling group must be dense 1-based {{1,2,3}} with no duplicate / out-of-range rank after the tail clamp",
     );
 
-    // ENGINE-PATH GUARD: A is present in the per-space engine tree, proving the
+    // ENGINE-PATH GUARD: A is present in the engine tree, proving the
     // moves ran the production engine path (clamp + reproject), not the
     // SQL-only fallback (which never clamps and never touches the engine).
     {
@@ -3493,7 +3493,7 @@ async fn local_delete_block_cohort_engine_fanout_2344() {
         "the un-targeted owning page S1 must remain alive",
     );
 
-    // (c) the per-space engine received the DESCENDANT delete — the direct proof
+    // (c) the engine received the DESCENDANT delete — the direct proof
     // that `dispatch_delete_descendants` fanned the cohort onto the engine
     // post-commit (the in-tx apply reached only the seed BP).
     {
@@ -4098,7 +4098,7 @@ async fn local_move_is_engine_fresh_and_dense_1257() {
 /// sides.
 ///
 /// Before the LOCAL batch-delete command path ran ONLY the multi-root SQL
-/// soft-delete cascade and never told the per-space Loro engine — so the engine
+/// soft-delete cascade and never told the engine — so the engine
 /// kept the deleted subtree LIVE while SQL reported it gone. That is exactly the
 /// Engine-live-but-SQL-deleted divergence the freshness gate
 /// (`prepare_outgoing` / `live_block_ids` ∩ SQL-deleted) refuses to ship: a
@@ -5587,7 +5587,7 @@ async fn local_create_block_link_parity_local_matches_remote_2344() {
 //
 // These three tests PROVE the scoped in-tx update is BYTE-IDENTICAL to a
 // from-scratch full `rebuild_all` for a CONTENT-block lifecycle op, driven
-// through the real command pipeline (`*_inner` + per-space engine + `settle`)
+// through the real command pipeline (`*_inner` + engine + `settle`)
 // and asserted on the SETTLED `block_tag_inherited`. This is the invariant that
 // justifies dropping `RebuildTagInheritanceCache` from
 // `CONTENT_LIFECYCLE_REBUILD_TASKS`. They pass BOTH before the drop (the
@@ -5627,7 +5627,7 @@ async fn deleted_at_2934(pool: &SqlitePool, id: &str) -> Option<i64> {
         .unwrap()
 }
 
-/// Seed the shared #2934 fixture into SQL + the per-space engine, assign the
+/// Seed the shared #2934 fixture into SQL + the engine, assign the
 /// test space, wire the two direct tag edges, and populate the initial
 /// `block_tag_inherited` via a full rebuild. Returns the expanded
 /// `(s1, aa, bb, cc, dd, t1, t2)` ids.

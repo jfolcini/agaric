@@ -884,7 +884,7 @@ impl Drop for CommandTx {
         // finalizer. The inner `sqlx::Transaction`'s own `Drop` (below) rolls the
         // SQL back; here we rewind the in-place engine apply to match, so the
         // engine never stays ahead of the rolled-back SQL. `detach().revert()` is
-        // sync and re-locks only already-released per-space engine guards, so it
+        // sync and re-locks only already-released engine guards, so it
         // is safe from `Drop`, including during a panic unwind.
         if let Some(state) = self.revert.take() {
             state.revert.detach().revert();

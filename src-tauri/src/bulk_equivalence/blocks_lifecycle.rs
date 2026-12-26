@@ -10,7 +10,7 @@
 //!   leave, across two delete cohorts.
 //!
 //! The tests after the scenarios are not oracles. The #3834/#3856 pair asserts
-//! an ABSOLUTE invariant (the per-space Loro engine agrees with SQL about the
+//! an ABSOLUTE invariant (the engine agrees with SQL about the
 //! whole restored subtree — ancestor chain, seed and descendant cohort — after
 //! a local restore): that divergence lives in the LoroDoc, and this harness
 //! snapshots SQL + op_log. They live here for the fixture, which is the one
@@ -88,7 +88,7 @@ pub(super) async fn seed_space_row(pool: &SqlitePool) {
         .expect("register space");
 }
 
-/// Insert one block into BOTH SQL and the arm's per-space Loro engine.
+/// Insert one block into BOTH SQL and the arm's engine.
 ///
 /// Seeding the engine is load-bearing, not decoration: `apply_delete_block`
 /// and `apply_restore_block` route through the engine only when the target
@@ -507,11 +507,11 @@ async fn purge_refuses_a_subtree_past_the_depth_cap() {
 // These two are NOT batch-vs-fold scenarios, and deliberately so. The oracle
 // cannot see this defect: both arms were EQUALLY wrong, so `batch ≡ fold` held
 // while the CRDT diverged from SQL on both. What is asserted instead is an
-// absolute invariant — after a LOCAL restore, the per-space Loro engine and
+// absolute invariant — after a LOCAL restore, the engine and
 // SQL agree about the restored ancestor chain — driven once through each
 // restore path. They live here rather than in `tests/command_integration/`
 // because this module's fixture is the one that seeds every block into the
-// per-space engine (see `seed_block`); a SQL-only fixture would make the
+// engine (see `seed_block`); a SQL-only fixture would make the
 // engine assertions vacuous.
 
 /// Both arms of the live-orphan shape #1884 fixed: delete the CHILD first,
@@ -533,7 +533,7 @@ async fn seed_tree_with_a_tombstoned_ancestor(env: Arc<ArmEnv>) {
     env.settle().await;
 }
 
-/// This arm's per-space Loro engine's view of `label`: whether it is
+/// This arm's engine's view of `label`: whether it is
 /// tombstoned, and the raw `deleted_at` marker a reproject would be driven
 /// from.
 fn engine_deleted_state(env: &ArmEnv, label: &str) -> (bool, Option<String>) {

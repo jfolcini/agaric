@@ -1,6 +1,6 @@
 //! Loro-to-SQL projection helpers.
 //!
-//! The materializer applies each op to the per-space
+//! The materializer applies each op to the
 //! [`crate::loro::engine::LoroEngine`] FIRST, reads the post-apply
 //! state, and PROJECTS that state into SQL — so the SQL `blocks` /
 //! `block_properties` / `block_tags` rows are derived from the CRDT.
@@ -387,7 +387,7 @@ async fn list_column_text(
 
 /// The type `block_id`'s space declares `key` as, or a built-in gives it;
 /// `None` for a key with no definition. A space's own block is typed by its
-/// space, as a reprojection of that space's doc types it.
+/// space, as a reprojection of the document types it.
 async fn declared_value_type(
     conn: &mut SqliteConnection,
     block_id: &str,
@@ -899,7 +899,7 @@ pub async fn project_purge_blocks_to_sql(
 ///
 /// Returns the walked cohort (seed + the active descendants stamped by
 /// this call) so the sync-import caller can fan the tombstone out to
-/// the per-space engine (see `import_and_project` Pass C).
+/// the engine (see `import_and_project` Pass C).
 pub async fn project_delete_block_to_sql(
     conn: &mut SqliteConnection,
     block_id: &str,
@@ -1024,7 +1024,7 @@ async fn restore_cohort_to_sql(
     // identical settled state.
     //
     // RETURN the restored ancestor chain so the via-loro caller can fan
-    // it out to the per-space Loro engine. The SQL UPDATE clears `deleted_at`
+    // it out to the engine. The SQL UPDATE clears `deleted_at`
     // upward but the engine's `apply_restore_block` is per-block-id, so without
     // an engine fan-out the ancestors stay tombstoned in the CRDT and a later
     // `reproject_block_deleted_at` re-deletes them in SQL (self-perpetuating
@@ -1836,7 +1836,7 @@ pub async fn reproject_block_properties_from_engine(
             // Reserved keys map to dedicated `blocks` columns, never
             // `block_properties` (handled by `reproject_reserved_columns_from_engine`).
             // `space` is likewise column-backed (`blocks.space_id`,
-            // stamped from the per-space doc in `project_block_full_to_sql`)
+            // stamped from the document in `project_block_full_to_sql`)
             // — it must NEVER be written back as a `block_properties` row
             // here, or inbound sync would resurrect the rows migration 0087
             // removed.
@@ -2015,10 +2015,10 @@ pub async fn reproject_key_values(
 /// Re-project the refs the FK guard dropped: each value an engine holds
 /// under a key its space declares `ref`, whose holder has no row for the key
 /// while the target has a `blocks` row; and each list there with an item its
-/// row lacks while the item's target has one. The guard drops a ref
-/// whose target has no row yet, as when the target's space is imported after
-/// the holder's, and nothing else revisits the holder. `holders_of(space_id, key)` reads that
-/// space's engine and holds no guard past its return. Returns the blocks it
+/// row lacks while the item's target has one. The guard drops a ref whose
+/// target has no row, as when a purge took the target and another device then
+/// kept it, and nothing else revisits the holder. `holders_of(space_id, key)`
+/// reads the engine and holds no guard past its return. Returns the blocks it
 /// re-projected.
 pub async fn project_dropped_refs(
     conn: &mut SqliteConnection,
@@ -2372,7 +2372,7 @@ pub async fn project_property_value_writes(
 /// `read_tags` can still return a tag id with **no** `blocks` row: the
 /// engine's `apply_purge_block` removes a purged tag block's own entries
 /// without scrubbing the dangling element it left in *other* blocks' tag
-/// lists, and a cross-space tag block isn't in this space's doc at all.
+/// lists, and a cross-space tag block isn't in the document at all.
 /// `INSERT OR IGNORE` suppresses only UNIQUE conflicts, **not** FK
 /// violations — an unguarded insert of such an id would abort the whole
 /// inbound-sync tx (and keep failing on retry). So the INSERT is gated on
@@ -2439,7 +2439,7 @@ pub async fn reproject_block_tags_from_engine(
 #[derive(Debug, Default)]
 pub struct DeletedAtReprojection {
     /// The `(block_id, deleted_at)` pairs newly stamped into SQL (cascade or
-    /// sweep), so the caller can fan the tombstones out to the per-space
+    /// sweep), so the caller can fan the tombstones out to the
     /// engine: a block whose engine meta stays "live" while SQL says
     /// "deleted" trips the outbound freshness gate.
     pub stamped: Vec<(String, i64)>,
@@ -2471,7 +2471,7 @@ pub struct DeletedAtReprojection {
 ///
 /// **The register is NOT seed-only in general, though.** The OP path fans
 /// `ApplyEffects::deleted_cohort` — seed *plus* every cascaded descendant —
-/// onto the per-space engine post-commit
+/// onto the engine post-commit
 /// (`materializer::handlers::apply::dispatch_delete_descendants`), and the
 /// move sweep mirrors its own cohort inline. So a cascade member's register is
 /// routinely set on the op path and absent on the import path, and a device

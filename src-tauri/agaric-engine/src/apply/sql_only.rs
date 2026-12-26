@@ -143,7 +143,7 @@ pub async fn apply_edit_block_sql_only(
 /// this sync-replay fallback no-op-warns (aborting would wedge inbound sync;
 /// dropping a self-evidently invalid move is recoverable).
 /// Returns the ids `unsweep_inherited_cohort_after_move` cleared, so
-/// the caller can mirror the re-derivation onto the per-space engine after the
+/// the caller can mirror the re-derivation onto the engine after the
 /// transaction commits. Empty on every path that did not un-sweep, which is
 /// every path but the tombstoned-INHERITED subject: the cycle skip, a live
 /// subject, and an INTRINSIC tombstone all return `vec![]`. This arm has no
@@ -364,7 +364,7 @@ pub(crate) async fn inherited_cohort_before_move(
 /// ## Why it returns the cleared ids
 ///
 /// The clear is SQL-only, and on its own that is not durable. On the device
-/// that replayed the delete first, the subject's per-space engine `deleted_at`
+/// that replayed the delete first, the subject's engine `deleted_at`
 /// register still holds the OLD cohort's timestamp, because
 /// `apply_op_projected` fans a delete's whole `deleted_cohort` — seed plus
 /// descendants — onto the engine (`dispatch_delete_descendants`). The next

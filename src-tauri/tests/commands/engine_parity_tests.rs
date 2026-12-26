@@ -1,6 +1,6 @@
 //! Engine/SQL lockstep regression tests for the block command layer.
 //!
-//! The per-space Loro engine is mutated synchronously inside command
+//! The engine is mutated synchronously inside command
 //! transactions (`apply_op_projected`, and the cohort fan-outs through
 //! `merge::engine_apply`), but it has NO transactional rollback. These
 //! tests pin the invariant that a command NEVER leaves the shared
@@ -17,7 +17,7 @@
 //!   (pages and top-level tags are the only authoritative
 //!   `space_id` holders).
 //!
-//! Every fixture seeds SQL rows AND the per-space engine identically
+//! Every fixture seeds SQL rows AND the engine identically
 //! (mirroring the conformance runner's `seed_block_into_engine`) so the
 //! commands take the production engine path, not the SQL-only fallback.
 
@@ -25,7 +25,7 @@ use crate::prelude::*;
 use agaric_core::ulid::ActiveBlockId;
 use agaric_engine::loro::doc_key::doc_of;
 
-/// Seed one block into the per-space Loro engine, mirroring an
+/// Seed one block into the engine, mirroring an
 /// `insert_block` SQL seed so engine and SQL start in lockstep.
 fn seed_engine_block(
     mat: &Materializer,
@@ -497,7 +497,7 @@ async fn set_property_space_key_rejected_on_content_block() {
 
     // Reachable via the MCP set_property tool: stamping a CONTENT block
     // into a foreign space mis-scopes reads and mis-routes every later
-    // per-space engine apply for the block. Must reject loudly.
+    // engine apply for the block. Must reject loudly.
     let result = set_property_inner(
         &pool,
         DEV,

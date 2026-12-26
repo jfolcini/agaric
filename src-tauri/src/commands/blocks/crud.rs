@@ -13,7 +13,6 @@ use super::super::*;
 // The create-block / set-property tx cores moved to the neutral
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
-use agaric_engine::apply::awaiting_move::{record_one_of_several, record_restored};
 use agaric_engine::apply::loro_apply::engine_block_content;
 use agaric_engine::block_ops::{
     create_block_in_space, create_block_in_tx, set_property_in_tx, set_property_value_in_tx,
@@ -1421,7 +1420,6 @@ pub async fn delete_blocks_by_ids_inner(
     // goes to it here, in this transaction. Overlapping cohorts are harmless.
     let state = materializer.loro_state();
     for (op_record, cohort) in &delete_fanout {
-        record_one_of_several(&mut tx, &state.registry, op_record).await?;
         crate::materializer::dispatch_delete_descendants(op_record, cohort, state);
     }
 
@@ -2085,7 +2083,7 @@ pub async fn purge_all_deleted_inner(
     )
     .await?;
     let count = purge_counts.blocks;
-    // Drop every purged subtree from the per-space Loro engine (see
+    // Drop every purged subtree from the engine (see
     // `dispatch_purge_engine_fanout`).
     dispatch_purge_engine_fanout(materializer, &purge_fanout);
     // Commit + drain the queued PurgeBlock op records for background
@@ -2294,16 +2292,13 @@ async fn append_restore_ops_in_tx(
 /// A restore's op, the cohort it brings back and the ancestors above it.
 type RestoredRoot = (Arc<op_log::OpRecord>, Vec<String>, Vec<String>);
 
-/// Bring each restored root's cohort and ancestors back in the engine, or keep
-/// the restore for a root that waits for its page's new doc.
+/// Bring each restored root's cohort and ancestors back in the engine.
 async fn restore_in_engine(
     tx: &mut CommandTx,
     state: &agaric_engine::loro::shared::LoroState,
     restore_fanout: &[RestoredRoot],
 ) -> Result<(), AppError> {
     for (op_record, cohort, ancestors) in restore_fanout {
-        let restored = [&cohort[..], ancestors].concat();
-        record_restored(tx, &state.registry, &restored).await?;
         crate::materializer::dispatch_restored(op_record, cohort, ancestors, state);
         crate::materializer::seed_restored_cohort_repairs_tx(tx, cohort, ancestors).await?;
     }
@@ -2724,7 +2719,7 @@ async fn purge_roots(
     // `enqueue_lifecycle_background` above), not synchronously here — see
     // `delete_block_inner`.
 
-    // Drop each purged subtree from the per-space Loro engine using
+    // Drop each purged subtree from the engine using
     // the PRE-CASCADE-captured cohort + space (see
     // `dispatch_purge_engine_fanout` — shared by all three purge variants).
     dispatch_purge_engine_fanout(materializer, &purge_fanout);

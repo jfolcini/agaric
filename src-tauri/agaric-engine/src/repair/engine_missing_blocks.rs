@@ -1,4 +1,4 @@
-//! Repair 5 — live blocks their space's Loro engine does not hold.
+//! Repair 5 — live blocks the engine does not hold.
 //!
 //! Older builds' boot replayed the last session onto engines that already
 //! held it, and that replay could leave a block's engine node under a parent
@@ -22,33 +22,29 @@
 //! under this device's peer id, beside the peer's own.
 
 use crate::loro::doc_key::doc_of;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashSet};
 
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::space::SpaceId;
 
 use crate::apply::loro_apply::{SeedRank, hydrate_page_subtree_into_engine, place_page};
+use crate::loro::doc_key::DocKey;
 use crate::loro::shared::LoroState;
 
-/// A live block its space's engine does not hold.
+/// A live block the engine does not hold.
 struct Missing {
     space_id: String,
     block_id: String,
     page_id: String,
 }
 
-/// Hydrate every live block this device created whose space's engine does
-/// not hold it, under the parent SQL shows. A block's space is
-/// `resolve_block_space`'s; a space with no engine is skipped, as no doc is
-/// expected to hold its blocks. Returns how many blocks it hydrated.
+/// Hydrate every live block of a space this device created that the engine
+/// does not hold, under the parent SQL shows. Does nothing without an engine.
+/// Returns how many blocks it hydrated.
 ///
 /// A block whose parent the engine lacks stays out: its parent is a peer's
 /// block still to arrive, and without it the node would sit at the doc's root.
-///
-/// A block in `sync_deferred_purges` is skipped: a sync import took it out
-/// of its doc, or left it in two, and the next pull's sweep decides it. Boot replays the
-/// sync inbox before this runs, so a crashed import's tombstone can be there.
 pub async fn hydrate_engine_missing_blocks(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,
@@ -83,14 +79,10 @@ pub async fn hydrate_engine_missing_blocks(
         }
     }
 
-    let mut hydrated = 0;
-    for m in &missing {
-        let space = SpaceId::from_trusted(&m.space_id);
-        let mut guard = state.registry.for_doc(&doc_of(&space), device_id)?;
-        if guard.engine_mut().contains_block(&m.block_id) {
-            hydrated += 1;
-        }
-    }
+    let hydrated = missing
+        .iter()
+        .filter(|m| state.registry.holds_block(&m.block_id))
+        .count();
     if hydrated < missing.len() {
         tracing::warn!(
             left = missing.len() - hydrated,
@@ -112,39 +104,25 @@ async fn missing_live_blocks(
            FROM blocks b
            LEFT JOIN blocks p ON p.id = b.page_id AND p.deleted_at IS NULL
            WHERE b.deleted_at IS NULL
-             AND COALESCE(b.space_id, p.space_id) IS NOT NULL
-             AND b.id NOT IN (SELECT block_id FROM sync_deferred_purges)"#,
+             AND COALESCE(b.space_id, p.space_id) IS NOT NULL"#,
     )
     .fetch_all(&mut **tx)
     .await?;
-    let mut by_space: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
-    for row in rows {
-        by_space
-            .entry(row.space_id)
-            .or_default()
-            .push((row.id, row.page_id));
+    let doc_key = DocKey::vault();
+    if !state.registry.doc_keys().contains(&doc_key) {
+        return Ok(Vec::new());
     }
-
-    let installed = state.registry.doc_keys();
-    let mut missing = Vec::new();
-    for (space_id, blocks) in by_space {
-        let space = SpaceId::from_trusted(&space_id);
-        if !installed.contains(&doc_of(&space)) {
-            continue;
-        }
-        let mut guard = state.registry.for_doc(&doc_of(&space), device_id)?;
-        let engine = guard.engine_mut();
-        for (block_id, page_id) in blocks {
-            if !engine.contains_block(&block_id) {
-                missing.push(Missing {
-                    space_id: space_id.clone(),
-                    block_id,
-                    page_id,
-                });
-            }
-        }
-    }
-    Ok(missing)
+    let mut guard = state.registry.for_doc(&doc_key, device_id)?;
+    let engine = guard.engine_mut();
+    Ok(rows
+        .into_iter()
+        .filter(|row| !engine.contains_block(&row.id))
+        .map(|row| Missing {
+            space_id: row.space_id,
+            block_id: row.id,
+            page_id: row.page_id,
+        })
+        .collect())
 }
 
 /// The blocks of `missing` with a `create_block` op this device authored.

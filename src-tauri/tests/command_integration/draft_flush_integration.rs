@@ -8,7 +8,7 @@
 //!
 //! The fix routes the just-appended record through `apply_op_projected` in the
 //! SAME `CommandTx` (exactly like `edit_block_inner`), so `blocks.content` and
-//! the per-space engine are updated atomically with the op append. It also adds
+//! the engine are updated atomically with the op append. It also adds
 //! a supersession guard (mirroring boot draft-recovery) so a stale stored draft
 //! flushed AFTER a newer edit does not regress content.
 
@@ -45,7 +45,7 @@ async fn draft_exists(pool: &SqlitePool, block_id: &str) -> bool {
 // ---------------------------------------------------------------------------
 // (a) core regression — flush_draft materializes blocks.content (not stale)
 //     and (b) the engine-backed apply path writes it (create_block_inner
-//     mounts the per-space engine, and the flush routes through
+//     mounts the engine, and the flush routes through
 //     `apply_op_projected` → engine apply → reproject → `UPDATE blocks`).
 // ---------------------------------------------------------------------------
 

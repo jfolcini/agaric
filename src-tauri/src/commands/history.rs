@@ -9,7 +9,6 @@ use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::awaiting_move::{record_restored, undo_on_a_waiting_block};
 use agaric_engine::apply::loro_apply::{
     apply_delete_attachment_via_loro, apply_remove_page_alias_via_loro,
     apply_rename_attachment_via_loro, on_engine_block,
@@ -836,7 +835,7 @@ async fn fit_reverse_to_declared_type(
 /// permanent exception (Stage 3), NOT a site to route through the collapsed
 /// projection. Leave the SQL projection as reverse SQL.
 ///
-/// But the SQL write alone is not enough: the per-space Loro engine is
+/// But the SQL write alone is not enough: the engine is
 /// what sync exports, so EVERY engine-modeled reverse arm additionally fans its
 /// settled effect onto the engine (via `drive_reverse_engine`, mirroring the
 /// MoveBlock arm's convergence). Without this the engine goes stale after
@@ -1064,7 +1063,7 @@ async fn apply_reverse_delete_block(
     )
     .await?;
 
-    // Tombstone the SAME cohort in the per-space engine so its
+    // Tombstone the SAME cohort in the engine so its
     // `live_block_ids()` no longer holds a block SQL has soft-deleted —
     // the exact #1257 freshness-gate divergence that suspends sync. The
     // per-id present-guard mirrors the forward path (engine
@@ -1278,7 +1277,7 @@ async fn apply_reverse_restore_block(
     // whose name its space has given another since; the caller rolls back.
     crate::commands::blocks::crud::reject_taken_names(tx, &restored).await?;
 
-    // Converge the per-space engine with the SQL restore.
+    // Converge the engine with the SQL restore.
     // `apply_restore_block` is idempotent and silently no-ops on an
     // absent node, so re-clearing an already-live cohort/chain member
     // (or one never in the engine) is harmless. Restoring the cohort
@@ -1296,12 +1295,11 @@ async fn apply_reverse_restore_block(
     // Pages list reads its rows from there.
     agaric_store::cache::insert_missing_pages_cache_rows(tx, &restored).await?;
     crate::materializer::seed_restored_cohort_repairs_tx(tx, &restored, &[]).await?;
-    record_restored(tx, &state.registry, &restored).await?;
     Ok(restored)
 }
 
 /// `EditBlock` arm of [`apply_reverse_in_tx`]: write the prior text back and
-/// diff-splice it into the per-space engine.
+/// diff-splice it into the engine.
 async fn apply_reverse_edit_block(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &agaric_engine::loro::shared::LoroState,
@@ -1327,7 +1325,7 @@ async fn apply_reverse_edit_block(
     crate::commands::blocks::crud::reject_duplicate_name(tx, &block_type, block_id_str, &p.to_text)
         .await?;
 
-    // Splice the prior text into the per-space engine's `LoroText`
+    // Splice the prior text into the engine's `LoroText`
     // so the CRDT matches the SQL content, mirroring the forward
     // `apply_edit_block_via_loro`. `apply_edit_via_diff_splice` computes
     // the minimal diff from the engine's CURRENT content to `to_text`.
@@ -1356,7 +1354,7 @@ async fn apply_reverse_add_tag(
     .execute(&mut **tx)
     .await?;
 
-    // Mirror the tag association into the per-space engine's
+    // Mirror the tag association into the engine's
     // `block_tags` map (idempotent, per-key LWW), matching the forward
     // `apply_add_tag_via_loro`, so the exported CRDT carries the tag.
     on_engine_block(state, device_id, "add_tag", block_id_str, |engine| {
@@ -1384,7 +1382,7 @@ async fn apply_reverse_remove_tag(
     .execute(&mut **tx)
     .await?;
 
-    // Mirror the tag removal into the per-space engine (idempotent
+    // Mirror the tag removal into the engine (idempotent
     // — no-ops when the tag is absent), matching the forward
     // `apply_remove_tag_via_loro`.
     on_engine_block(state, device_id, "remove_tag", block_id_str, |engine| {
@@ -1514,7 +1512,7 @@ async fn apply_reverse_set_property(
 
     agaric_engine::loro::projection::project_set_property_to_sql(tx, p).await?;
 
-    // Mirror the property write into the per-space engine's
+    // Mirror the property write into the engine's
     // property map, matching the forward `apply_set_property_via_loro`.
     // Reserved keys (todo_state / priority / due_date / scheduled_date) DO
     // enter the engine map on the forward path, so they are driven here too.
@@ -1558,7 +1556,7 @@ async fn apply_reverse_delete_property(
     )
     .await?;
 
-    // Clear the key from the per-space engine property map
+    // Clear the key from the engine property map
     // (idempotent — no-ops when the key is absent), matching the forward
     // `apply_delete_property_via_loro`.
     on_engine_block(
@@ -2137,7 +2135,6 @@ async fn apply_reverses_in_order(
         )
         .await?;
 
-        let waiting = undo_on_a_waiting_block(tx, &state.registry, &op_record).await?;
         // A distinct-move group's MoveBlock reverses bypass
         // `apply_reverse_in_tx` and call `reverse_move_block` directly so
         // OTHER group members targeting a DIFFERENT parent than this op are
@@ -2166,10 +2163,6 @@ async fn apply_reverses_in_order(
                 apply_reverse_in_tx(tx, state, device_id, reverse_payload, op_ts, app_data_dir)
                     .await?,
             );
-        }
-
-        if let Some(waiting) = waiting {
-            waiting.record(tx).await?;
         }
 
         let undone = undo_result(op_ref, reversed_op_type, reverse_payload, &op_record);
@@ -2573,8 +2566,6 @@ pub async fn redo_page_op_inner(
     )
     .await?;
 
-    let registry = &materializer.loro_state().registry;
-    let waiting = undo_on_a_waiting_block(&mut tx, registry, &op_record).await?;
     let cohort_fanout = apply_reverse_in_tx(
         &mut tx,
         materializer.loro_state(),
@@ -2584,9 +2575,6 @@ pub async fn redo_page_op_inner(
         materializer.app_data_dir().as_deref(),
     )
     .await?;
-    if let Some(waiting) = waiting {
-        waiting.record(&mut tx).await?;
-    }
 
     // Retain the identity fields the UndoResult needs after the tx
     // consumes its owned clone.

@@ -144,7 +144,7 @@ async fn apply_records_in_one_tx(
     // isolation.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "materializer_apply_batch").await?;
     // The batch twin of `apply_op_with_mode`'s engine-rollback scope:
-    // every op mutates its per-space engine IN PLACE inside this tx, so a
+    // every op mutates its engine IN PLACE inside this tx, so a
     // failed apply or commit rewinds the engines to their pre-batch
     // checkpoint instead of leaving them ahead of the rolled-back SQL. Armed
     // only while the `BEGIN IMMEDIATE` lock is held (see `RevertScope::detach`).

@@ -44,11 +44,11 @@ impl LoroEngine {
     /// the same underlying document (see the loro 1.12 `impl Clone for
     /// LoroDoc` doc-comment), so this is O(1) and does NOT deep-copy the
     /// document state. The periodic-snapshot
-    /// scheduler uses this to collect a cheap handle under the per-space
+    /// scheduler uses this to collect a cheap handle under the
     /// engine mutex, drop the lock, then run the (comparatively slow)
     /// snapshot [`export`](loro::LoroDoc::export) outside the lock — so
     /// the engine mutex is held only for the O(1) handle clone, not for
-    /// every per-space serialization.
+    /// the serialization.
     pub fn doc_handle(&self) -> LoroDoc {
         self.doc.clone()
     }
@@ -461,7 +461,6 @@ impl LoroEngine {
                 changed,
                 rank_only,
                 purged: Vec::new(),
-                replaced: Vec::new(),
                 had,
                 tag_scope,
                 def_keys: sorted(cap.def_keys),
@@ -471,17 +470,12 @@ impl LoroEngine {
             });
         }
 
-        // Structural / fallback path. The kept blocks and the merged twins
-        // are moved by ops this import's diff does not hold, so either takes
-        // the brute-force path below, as `migrated` does.
-        let Reindexed {
-            purged,
-            replaced,
-            kept,
-            merged,
-        } = self.reindex_purged_and_kept()?;
+        // Structural / fallback path. The kept blocks are moved by ops this
+        // import's diff does not hold, so they take the brute-force path
+        // below, as `migrated` does.
+        let (purged, kept) = self.reindex_purged_and_kept()?;
 
-        if cap.fallback || migrated || merged || !kept.is_empty() {
+        if cap.fallback || migrated || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
             // inherited-tag cache. No
             // rank-only hint here — the fallback exists precisely because we
@@ -492,7 +486,6 @@ impl LoroEngine {
                 changed: self.enumerate_live_preorder(),
                 rank_only: Vec::new(),
                 purged,
-                replaced,
                 had,
                 tag_scope: TagScope::Global,
                 def_keys: sorted(cap.def_keys),
@@ -511,7 +504,6 @@ impl LoroEngine {
             changed,
             rank_only,
             purged,
-            replaced,
             had,
             tag_scope,
             def_keys: sorted(cap.def_keys),
@@ -521,40 +513,24 @@ impl LoroEngine {
         })
     }
 
-    /// Rebuilds the index after a structural import, merging the twin nodes
-    /// it finds. Returns the blocks the import purged (ids live before it and
-    /// gone after the rebuild), those live on another node, the Trash
-    /// pages of the local blocks kept from that purge, and whether it
-    /// merged any twin.
-    fn reindex_purged_and_kept(&mut self) -> Result<Reindexed, AppError> {
+    /// Rebuilds the index after a structural import. Returns the blocks the
+    /// import purged (ids live before it and gone after the rebuild) and the
+    /// Trash pages of the local blocks kept from that purge.
+    fn reindex_purged_and_kept(
+        &mut self,
+    ) -> Result<(Vec<agaric_core::ulid::BlockId>, Vec<super::KeptLocalText>), AppError> {
         let before = self.index.clone();
-        let twins = self.rebuild_index();
-        let merged = !twins.is_empty();
-        if merged {
-            self.merge_twin_nodes(&twins);
-            self.rebuild_index();
-        }
+        self.rebuild_index();
         let kept = self.keep_unseen_local_blocks(&before)?;
         if !kept.is_empty() {
             self.rebuild_index();
         }
-        self.carry_text_to_replacing_nodes(&before);
         let purged = before
             .keys()
             .filter(|id| !self.index.contains_key(*id))
             .map(|s| agaric_core::ulid::BlockId::from_trusted(s))
             .collect();
-        let replaced = before
-            .iter()
-            .filter(|(id, node)| self.index.get(*id).is_some_and(|now| now != *node))
-            .map(|(id, _)| agaric_core::ulid::BlockId::from_trusted(id))
-            .collect();
-        Ok(Reindexed {
-            purged,
-            replaced,
-            kept,
-            merged,
-        })
+        Ok((purged, kept))
     }
 
     /// Imports `payload` and returns the two things the caller needs from it:
@@ -943,14 +919,6 @@ impl LoroEngine {
     }
 }
 
-/// What [`LoroEngine::reindex_purged_and_kept`] found.
-struct Reindexed {
-    purged: Vec<agaric_core::ulid::BlockId>,
-    replaced: Vec<agaric_core::ulid::BlockId>,
-    kept: Vec<super::KeptLocalText>,
-    merged: bool,
-}
-
 /// What to feed the shared import driver: one blob, or a batch that
 /// must be imported as a single diff-producing unit.
 ///
@@ -993,9 +961,6 @@ pub struct ImportDelta {
     pub rank_only: Vec<agaric_core::ulid::BlockId>,
     /// Blocks hard-purged by this import (caller's Pass D).
     pub purged: Vec<agaric_core::ulid::BlockId>,
-    /// Blocks live on another node than before: the page went to another space
-    /// and back, or another device kept them from a purge.
-    pub replaced: Vec<agaric_core::ulid::BlockId>,
     /// What the doc held before this import.
     pub had: VersionVector,
     /// How to refresh the derived inherited-tag cache.
@@ -1029,7 +994,6 @@ impl ImportDelta {
             changed: Vec::new(),
             rank_only: Vec::new(),
             purged: Vec::new(),
-            replaced: Vec::new(),
             had: VersionVector::default(),
             tag_scope: TagScope::Subtrees(Vec::new()),
             def_keys: Vec::new(),

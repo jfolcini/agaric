@@ -188,7 +188,7 @@ async fn assert_projected_tables(
     Ok(())
 }
 
-/// Seed the rooting page into BOTH the per-space engine tree AND SQL so every
+/// Seed the rooting page into BOTH the engine tree AND SQL so every
 /// harness root create can be re-anchored under it and route through the engine.
 ///
 /// The page is seeded DIRECTLY into the engine (`engine.apply_create_block`),
@@ -281,7 +281,7 @@ async fn seed_page_via_engine(
 ///   is orthogonal to the reprojection pipeline these tests target. Attachment
 ///   coverage lives in the inverse-law property.
 /// * `SetProperty(space)` — a page-group space migration prunes the
-///   group from one per-space engine and re-seeds it into another
+///   group from one engine and re-seeds it into another
 ///   (`apply_set_property_via_loro`'s arm), while B2's rank check and
 ///   B4's snapshot exchange read ONE engine, `for_doc(SPACE_ID)`. Retained
 ///   only by [`prepare_chain_b5`], whose LOCAL/REMOTE parity and B6 oracle
@@ -1597,7 +1597,7 @@ proptest! {
             // --- Fresh boot: a clean DB + a CLEARED engine, then re-apply the
             //     SAME resolved op chain in seq order through the production
             //     engine apply path. This models a boot that rebuilds the
-            //     per-space engine tree and re-materializes SQL from the op log,
+            //     engine tree and re-materializes SQL from the op log,
             //     from scratch. A #891-class reprojection bug whose outcome
             //     depended on residual engine/SQL state from the first apply (as
             //     opposed to the op log alone) would surface here as a mismatch.
@@ -1774,7 +1774,7 @@ proptest! {
 /// one insert at the start, which a merge keeps whole.
 const SHARED_ID: &str = "01HZ0000000000000000SHARED";
 
-/// Build the shared common-ancestor snapshot: a single per-space Loro doc
+/// Build the shared common-ancestor snapshot: a single document
 /// containing the rooting page and [`SHARED_ID`] under it, created on the
 /// GLOBAL engine (cleared first) under a dedicated base device id. Both peers
 /// import this so each of its blocks has ONE Loro identity across them.
@@ -1877,7 +1877,7 @@ async fn build_peer_snapshot(
     Ok(bytes)
 }
 
-/// Import a snapshot into `mat`'s per-space engine + project it to `pool`'s
+/// Import a snapshot into `mat`'s engine + project it to `pool`'s
 /// SQL through the production inbound-sync path: `apply_remote`, then the
 /// fan-out a pull session runs after an import, which is the only writer of
 /// `block_links` on this path. The space row must already be registered in

@@ -116,7 +116,7 @@ async fn refuse_a_parent_in_another_space(
 ///
 /// Extracted so [`move_blocks_batch_inner`] can run a PRE-VALIDATION pass over
 /// EVERY move before the first `apply_op_projected` call touches the shared
-/// in-memory per-space Loro engine. The engine mutation is NOT transactional:
+/// in-memory engine. The engine mutation is NOT transactional:
 /// a mid-batch rejection used to roll back SQL + op_log while the engine kept
 /// moves `0..k` applied — a silent divergence that later dense-rank
 /// reprojections (`reproject_dense_positions` has no `parent_id` filter)
@@ -315,7 +315,7 @@ pub(crate) async fn move_block_in_tx(
     //    path uses (via `apply_op_tx`'s MoveBlock arm), so the LOCAL and REMOTE
     //    move paths now share one entry point. `apply_op_projected` re-derives the
     //    `MoveBlockPayload` from `op_record.payload` and runs the SAME
-    //    `apply_move_block_via_loro` (resolve space → per-space Loro engine apply →
+    //    `apply_move_block_via_loro` (resolve space → engine apply →
     //    `project_move_block_to_sql` parent_id/position write →
     //    `reproject_dense_positions` of both sibling groups →
     //    `recompute_subtree_inheritance` for the moved subtree), PLUS — via
@@ -716,7 +716,7 @@ pub(crate) async fn move_blocks_batch_in_tx(
 
     // PRE-VALIDATE every move against the CURRENT in-tx state BEFORE the
     // first engine apply. `move_block_in_tx` mutates the SHARED in-memory
-    // per-space Loro engine synchronously inside the SQL tx window, and the
+    // engine synchronously inside the SQL tx window, and the
     // engine has NO rollback: a mid-batch rejection (cycle / depth / missing
     // block or parent) used to roll back SQL + op_log while the engine kept
     // moves `0..k` — a divergence later reprojections wrote back into SQL as

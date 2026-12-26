@@ -447,95 +447,21 @@ impl LoroEngine {
     /// `import` (remote ops may have created nodes the incremental index
     /// never saw). O(N_live); cold path.
     ///
-    /// Returns the twins: each live node that carries the block id of a node
-    /// with a smaller `TreeID`. The index takes the smallest, so every device
-    /// that holds the same doc reads the same node.
-    pub(super) fn rebuild_index(&mut self) -> Vec<(TreeID, String)> {
+    /// Should two nodes carry one block id, the index takes the one with the
+    /// smallest `TreeID`, so every device that holds the same doc reads the
+    /// same node.
+    pub(super) fn rebuild_index(&mut self) {
         let mut index: HashMap<String, TreeID> = HashMap::new();
-        let mut twins = Vec::new();
         for (node, bid) in self.live_nodes_with_block_id() {
-            match index.get_mut(&bid) {
-                None => {
-                    index.insert(bid, node);
-                }
-                Some(indexed) => {
-                    twins.push((node.max(*indexed), bid));
-                    *indexed = node.min(*indexed);
-                }
-            }
+            index
+                .entry(bid)
+                .and_modify(|indexed| *indexed = node.min(*indexed))
+                .or_insert(node);
         }
         self.index = index;
         self.reconcile_pending_parent();
-        twins
     }
-    /// Merge each of `twins` ([`Self::rebuild_index`]) into the node the
-    /// index holds for its block: the twin's children go under that node and
-    /// the twin is deleted. Two devices that each moved one page into this
-    /// space before they met each seeded a node for every block of it. Each
-    /// device keeps the same node, so the moves and deletes they both write
-    /// here are the same ops. The caller rebuilds the index.
-    pub(super) fn merge_twin_nodes(&mut self, twins: &[(TreeID, String)]) {
-        let tree = self.tree();
-        for (twin, block_id) in twins {
-            let Some(kept) = self.node_for(block_id) else {
-                continue;
-            };
-            for child in tree.children(TreeParentId::Node(*twin)).unwrap_or_default() {
-                if let Err(e) = tree.mov(child, TreeParentId::Node(kept)) {
-                    tracing::warn!(block_id, error = %e, "a twin's child stayed under it");
-                }
-            }
-            // A block that is gone for good has no such mark.
-            let mark = |meta: LoroMap| meta.insert(FIELD_MERGED, true);
-            if let Err(e) = tree.get_meta(*twin).and_then(mark) {
-                tracing::warn!(block_id, error = %e, "a twin node could not be marked");
-            }
-            if let Err(e) = tree.delete(*twin) {
-                tracing::warn!(block_id, error = %e, "a twin node could not be deleted");
-            }
-        }
-        self.doc.commit();
-    }
-    /// Record that a space move put `block_id` and every block under it in
-    /// this doc at `at`. When two devices move one page to different spaces
-    /// before they meet, the copy with the later time is the one both keep.
-    /// Each block carries the time itself, so one dragged to another page
-    /// afterwards still answers with the move that brought it.
-    pub fn stamp_moved_at(&mut self, block_id: &str, at: i64) -> Result<(), AppError> {
-        let node = self.node_for(block_id).ok_or_else(|| {
-            AppError::validation(format!("loro: stamp moved_at: block {block_id} not found"))
-        })?;
-        for id in self.collect_subtree_block_ids(node) {
-            self.get_block_map(&id, "stamp moved_at")?
-                .insert(FIELD_MOVED_AT, LoroValue::from(at))
-                .map_err(|e| AppError::validation(format!("loro: stamp moved_at on {id}: {e}")))?;
-        }
-        self.doc.commit();
-        Ok(())
-    }
-    /// Test seam: drop the move time of `block_id` and every block under it,
-    /// as a build that wrote none leaves them.
-    #[cfg(any(test, feature = "test-util"))]
-    pub fn clear_moved_at(&mut self, block_id: &str) {
-        for id in self.collect_subtree_block_ids(self.node_for(block_id).unwrap()) {
-            let meta = self.get_block_map(&id, "clear moved_at").unwrap();
-            meta.delete(FIELD_MOVED_AT).unwrap();
-        }
-        self.doc.commit();
-    }
-    /// The latest move time `block_id` or a block under it carries here: what
-    /// the next move of it has to be later than.
-    pub fn latest_moved_at_under(&self, block_id: &str) -> Option<i64> {
-        let ids = self.collect_subtree_block_ids(self.node_for(block_id)?);
-        ids.iter().filter_map(|id| self.moved_at(id)).max()
-    }
-    /// When the move that put `block_id` in this doc happened
-    /// ([`Self::stamp_moved_at`]). `None` for a block the doc lacks and for
-    /// one no stamped move brought.
-    pub fn moved_at(&self, block_id: &str) -> Option<i64> {
-        let meta = self.tree().get_meta(self.node_for(block_id)?).ok()?;
-        read_i64(&meta, FIELD_MOVED_AT).ok()
-    }
+
     /// Drop stale [`Self::pending_parent`] intents after the index was
     /// rebuilt from an import. An entry is stale once the child no longer
     /// exists in the engine, or the child is already parented under a real
@@ -683,150 +609,5 @@ mod detach_nested_pages_tests {
             Vec::<String>::new()
         );
         assert_eq!(e.read_parent("C").unwrap().as_deref(), Some("P"));
-    }
-}
-
-#[cfg(test)]
-mod twin_and_move_time_tests {
-    //! Two devices that each seeded one page into a doc before they met, and
-    //! the time a space move leaves on the page.
-    use super::LoroEngine;
-
-    /// A and B each seeded page `P` with block `C`, and each wrote a block of
-    /// its own under its `C`.
-    fn twins() -> (LoroEngine, LoroEngine) {
-        let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
-        let mut b = LoroEngine::with_peer_id("DEV-B").unwrap();
-        for (engine, own) in [(&mut a, "ONLY_A"), (&mut b, "ONLY_B")] {
-            engine
-                .apply_create_block("P", "page", "Plan", None, 0)
-                .unwrap();
-            engine
-                .apply_create_block("C", "content", "first", Some("P"), 0)
-                .unwrap();
-            engine
-                .apply_create_block(own, "content", own, Some("C"), 0)
-                .unwrap();
-        }
-        (a, b)
-    }
-
-    fn sorted(blocks: &[agaric_core::ulid::BlockId]) -> Vec<String> {
-        let mut ids: Vec<String> = blocks.iter().map(|b| b.as_str().to_owned()).collect();
-        ids.sort();
-        ids
-    }
-
-    #[test]
-    fn an_import_merges_twin_nodes_into_the_same_one_on_both_devices_7586() {
-        let (mut a, mut b) = twins();
-        let (from_a, from_b) = (a.export_snapshot().unwrap(), b.export_snapshot().unwrap());
-
-        let delta_a = a.import_with_changed_purged_tagscope(&from_b).unwrap();
-        let delta_b = b.import_with_changed_purged_tagscope(&from_a).unwrap();
-
-        let all = vec!["C", "ONLY_A", "ONLY_B", "P"];
-        for (name, engine, delta) in [("A", &a, &delta_a), ("B", &b, &delta_b)] {
-            assert_eq!(
-                sorted(&engine.live_blocks_preorder()),
-                all,
-                "{name}: one node of each block"
-            );
-            for own in ["ONLY_A", "ONLY_B"] {
-                assert_eq!(
-                    engine.read_parent(own).unwrap().as_deref(),
-                    Some("C"),
-                    "{name}: {own} is under the one C"
-                );
-            }
-            assert_eq!(
-                sorted(&delta.changed),
-                all,
-                "{name}: the block the merge moved is projected with the rest"
-            );
-            assert_eq!(sorted(&delta.purged), Vec::<String>::new(), "{name}");
-        }
-        for id in ["P", "C"] {
-            assert_eq!(
-                a.node_for(id),
-                b.node_for(id),
-                "both devices kept the same node of {id}"
-            );
-        }
-
-        // Each device's merge reaches the other, and changes nothing there.
-        let (from_a, from_b) = (a.export_snapshot().unwrap(), b.export_snapshot().unwrap());
-        a.import_with_changed_purged_tagscope(&from_b).unwrap();
-        b.import_with_changed_purged_tagscope(&from_a).unwrap();
-        assert_eq!(sorted(&a.live_blocks_preorder()), all);
-        assert_eq!(
-            a.children_ordered_block_ids(Some("C")).unwrap(),
-            b.children_ordered_block_ids(Some("C")).unwrap(),
-            "the merged block's children are in one order on both"
-        );
-    }
-
-    #[test]
-    fn the_index_names_the_smallest_of_three_nodes_7586() {
-        let (mut a, b) = twins();
-        let mut c = LoroEngine::with_peer_id("DEV-C").unwrap();
-        c.apply_create_block("P", "page", "Plan", None, 0).unwrap();
-        a.import(&b.export_snapshot().unwrap()).unwrap();
-        a.import(&c.export_snapshot().unwrap()).unwrap();
-
-        let twins = a.rebuild_index();
-
-        let mut of_p: Vec<_> = twins.iter().filter(|(_, id)| id == "P").collect();
-        of_p.sort();
-        assert_eq!(of_p.len(), 2, "two of the three nodes of P are twins");
-        let kept = a.node_for("P").unwrap();
-        assert!(
-            of_p.iter().all(|(twin, _)| kept < *twin),
-            "the indexed node is smaller than each twin"
-        );
-        a.merge_twin_nodes(&twins);
-        assert_eq!(a.rebuild_index(), Vec::new(), "no twin is left");
-        assert_eq!(
-            a.node_for("P"),
-            Some(kept),
-            "the kept node is the indexed one"
-        );
-    }
-
-    #[test]
-    fn every_block_of_a_moved_page_carries_the_move_time_7586() {
-        let mut e = LoroEngine::new();
-        e.apply_create_block("P", "page", "Plan", None, 0).unwrap();
-        e.apply_create_block("C", "content", "first", Some("P"), 0)
-            .unwrap();
-        e.apply_create_block("D", "content", "deeper", Some("C"), 0)
-            .unwrap();
-        e.apply_create_block("Q", "page", "Other", None, 1).unwrap();
-        assert_eq!(e.moved_at("D"), None, "no move brought the page");
-        assert_eq!(e.moved_at("NOWHERE"), None, "a block the doc lacks");
-
-        e.stamp_moved_at("P", 7).unwrap();
-        for id in ["P", "C", "D"] {
-            assert_eq!(e.moved_at(id), Some(7), "{id}");
-        }
-        assert_eq!(e.moved_at("Q"), None, "a page that did not move");
-
-        // Dragged to another page, the block still answers with its move.
-        e.apply_move_block_to("C", Some("Q"), 0).unwrap();
-        assert_eq!(e.moved_at("D"), Some(7));
-        // Written under the page afterwards, a block came with no move.
-        e.apply_create_block("LATER", "content", "new", Some("P"), 0)
-            .unwrap();
-        assert_eq!(e.moved_at("LATER"), None);
-
-        e.stamp_moved_at("C", 9).unwrap();
-        assert_eq!((e.moved_at("C"), e.moved_at("D")), (Some(9), Some(9)));
-        assert_eq!(e.moved_at("P"), Some(7), "only the blocks under it");
-        e.clear_moved_at("C");
-        assert_eq!((e.moved_at("C"), e.moved_at("D")), (None, None));
-        assert!(
-            e.stamp_moved_at("NOWHERE", 1).is_err(),
-            "a block the doc lacks takes no stamp"
-        );
     }
 }

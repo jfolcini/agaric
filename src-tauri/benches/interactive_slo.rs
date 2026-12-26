@@ -2694,7 +2694,7 @@ const WRITE_PATH_REPEATING_BLOCKS: usize = 200;
 /// children. Everything joins [`SLO_SPACE_ID`], `pages_cache` takes its rows and
 /// counts from the production rebuilds, the search index is built by the
 /// production rebuild, and the production `space` write
-/// hydrates the page into its space's Loro engine, so the timed
+/// hydrates the page into the engine, so the timed
 /// commands take the engine path a real vault takes rather than the SQL-only
 /// fallback. Returns the page's children in position order.
 async fn seed_write_path_fixture(pool: &SqlitePool, materializer: &Materializer) -> Vec<String> {
@@ -3227,7 +3227,7 @@ fn bench_move_block_cross_page(c: &mut Criterion) {
         let children = seed_write_path_fixture(&pool, &materializer).await;
         seed_write_path_tags(&pool).await;
         rebuild_projected_agenda_cache(&pool).await.unwrap();
-        // Into SQL and then into the space's engine through the production
+        // Into SQL and then into the engine through the production
         // `space` write, as the fixture does for its own page.
         sqlx::query(
             "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
@@ -4257,7 +4257,7 @@ fn spread_op(seq: usize, total: usize) -> SpreadOp {
 /// The op-log-spread vault with a `total_ops`-op log laid out by [`spread_op`],
 /// one device, [`SPREAD_OP_SPACING_MS`] apart. Every block joins
 /// [`SLO_SPACE_ID`], and the production `space` write hydrates the undo page
-/// into the space's Loro engine, so its undos take the engine path. Returns the
+/// into the engine, so its undos take the engine path. Returns the
 /// undo, sparse and dense pages.
 async fn seed_oplog_spread_vault(
     pool: &SqlitePool,
@@ -6777,7 +6777,7 @@ mod page_heavy {
     }
 
     /// [`PAGES`] root pages of [`BLOCKS_PER_PAGE`] blocks in one space, in SQL
-    /// and in the space's Loro engine, as that many page creates leave them:
+    /// and in the engine, as that many page creates leave them:
     /// dense ranks after the space's own block, each engine node stamped with
     /// its rank. One `create_block` op per block, then the
     /// production rebuilds of `pages_cache` and the FTS index. Returns the

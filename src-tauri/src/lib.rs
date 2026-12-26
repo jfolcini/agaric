@@ -1348,7 +1348,7 @@ fn recover_and_bootstrap(
 ) -> Result<recovery::RecoveryReport, Box<dyn std::error::Error>> {
     use materializer::MaterializeTask;
 
-    // Boot ordering: the per-space `LoroEngine` registry MUST be
+    // Boot ordering: the `LoroEngine` registry MUST be
     // populated before the materializer dispatches its first op.
     // Recovery (`recover_at_boot` below) replays unmaterialised ops
     // through the materializer, so any op it replays would race a

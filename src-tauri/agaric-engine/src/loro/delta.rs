@@ -1,9 +1,9 @@
-//! `loro_doc_delta`: what each write added to a space's engine, saved
+//! `loro_doc_delta`: what each write added to the engine, saved
 //! with the write.
 //!
-//! A snapshot pass writes a space's whole engine to `loro_doc_state` some time
+//! A snapshot pass writes a document's whole engine to `loro_doc_state` some time
 //! after the write. A row here is the Loro update one write added to the
-//! engine's op log, committed in the write's transaction. A space's saved
+//! engine's op log, committed in the write's transaction. A document's saved
 //! engine is its snapshot with its rows imported in `id` order, and a pass
 //! deletes the rows its snapshot covers
 //! ([`crate::loro::snapshot::save_all_engines`]).
@@ -14,7 +14,7 @@
 //! ([`crate::loro::snapshot::rehydrate_registry`]) when the
 //! [`boots_from_saved_rows`] marker says the rows hold every engine write that
 //! committed, and replays no op. Without the marker (a vault last opened by a
-//! build that saved no rows, or kept none across a boot), or when a space's
+//! build that saved no rows, or kept none across a boot), or when a document's
 //! rows leave changes pending, boot is the older one: it deletes every row
 //! ([`start_replay_boot`]), builds the engines from the snapshots and replays
 //! the op log past them, saving rows of its own, and sets the marker when that
@@ -36,7 +36,7 @@
 //!   saves it in the projection transaction that clears its inbox slot.
 //!
 //! An engine write that saves no row leaves a gap: the next row depends on ops
-//! no row holds, until a snapshot pass saves the space. Whoever fails to save
+//! no row holds, until a snapshot pass saves the document. Whoever fails to save
 //! one asks for that pass ([`LoroEngineRegistry::owe_full_pass`]). The test
 //! oracle for a gap is `saved_engine_divergences`, in this module's test
 //! builds.
@@ -69,8 +69,8 @@ pub async fn insert_delta(
 /// the write lock, which `conn` now holds: the row is written only while
 /// `doc_key`'s engine holds every op in it. Returns whether it was.
 ///
-/// Between the capture and this call a purge can have evicted the engine, or
-/// a rollback rewound it past the write. The row would then depend on ops no
+/// Between the capture and this call a rollback can have rewound the engine
+/// past the write. The row would then depend on ops no
 /// saved row holds, and the next boot would give up on the rows and replay the
 /// op log.
 pub async fn insert_held_delta(
@@ -119,10 +119,9 @@ pub async fn save_held_delta(
 /// this or the commit fails.
 pub async fn save_deltas(
     conn: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
     pending: &DetachedRevert,
 ) -> Result<(), AppError> {
-    for (doc_key, bytes) in pending.deltas(registry)? {
+    for (doc_key, bytes) in pending.deltas()? {
         insert_delta(conn, &doc_key, &bytes).await?;
     }
     Ok(())
@@ -136,7 +135,7 @@ pub async fn commit_with_deltas(
     registry: &LoroEngineRegistry,
     pending: DetachedRevert,
 ) -> Result<(), AppError> {
-    if let Err(e) = save_deltas(&mut tx, registry, &pending).await {
+    if let Err(e) = save_deltas(&mut tx, &pending).await {
         // Rewound before `tx` drops and releases the write lock, so no other
         // writer meets an engine ahead of SQL.
         pending.revert();
@@ -205,7 +204,7 @@ pub(crate) async fn write_engines<T>(
     let scope = crate::loro::revert::RevertScope::arm_log(log);
     let written = write();
     let kept = scope.detach();
-    let saved = match save_deltas(&mut tx, registry, &kept).await {
+    let saved = match save_deltas(&mut tx, &kept).await {
         Ok(()) => commit_clearing_the_marker(tx, registry).await,
         Err(e) => Err(e),
     };
@@ -332,10 +331,10 @@ pub(crate) async fn delta_head(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
         .await
 }
 
-/// Every space whose engine differs from what its saved rows rebuild, each
+/// Every document whose engine differs from what its saved rows rebuild, each
 /// with what differs. Empty when every engine write saved its delta.
 ///
-/// A space's rebuild is its `loro_doc_state` snapshot, its `loro_doc_delta`
+/// A document's rebuild is its `loro_doc_state` snapshot, its `loro_doc_delta`
 /// rows in `id` order, and the inbound blobs `loro_sync_inbox` and
 /// `loro_sync_quarantine` still hold for it: an import reaches the engine
 /// before its projection saves what it added, and a blob whose projection
@@ -396,7 +395,7 @@ pub async fn saved_engine_divergences(
     Ok(divergences)
 }
 
-/// Everything saved for each space, in the order a rebuild imports it: the
+/// Everything saved for each document, in the order a rebuild imports it: the
 /// snapshot, the deltas by `id`, the inbound blobs, then what fixtures seeded.
 #[cfg(any(test, feature = "test-util"))]
 async fn saved_rows(

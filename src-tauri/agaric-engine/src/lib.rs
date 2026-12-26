@@ -24,7 +24,7 @@ pub mod import;
 /// (`block_drafts` table).
 pub mod draft;
 
-/// The Loro CRDT engine: per-space `LoroEngine`, the block-projection writer
+/// The Loro CRDT engine: `LoroEngine`, the block-projection writer
 /// (`projection`), the engine registry, snapshot persistence, revert, and
 /// peer-epoch bookkeeping.
 pub mod loro;

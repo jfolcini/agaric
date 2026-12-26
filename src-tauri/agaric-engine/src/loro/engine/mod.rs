@@ -88,7 +88,7 @@ pub fn peer_id_from_device_id(device_id: &str) -> PeerID {
 ///
 /// ## Why an epoch exists
 ///
-/// A snapshot RESET wiped `loro_doc_state` and reloaded the per-space
+/// A snapshot RESET wiped `loro_doc_state` and reloaded the
 /// engines EMPTY. The RESET is gone from the app, but a vault that went
 /// through one keeps its bumped epoch. A
 /// fresh doc restarts Loro op counters at 0 — if it kept the same
@@ -252,22 +252,6 @@ const FIELD_CONTENT: &str = "content";
 /// is the dense 1-based rank derived from [`LoroTree::children`].
 const FIELD_POSITION: &str = "position";
 const FIELD_DELETED_AT: &str = "deleted_at";
-/// When a space move put the block in this doc, in ms: see
-/// [`LoroEngine::stamp_moved_at`]. Optional, and a build that does not know
-/// the key reads the node without it.
-const FIELD_MOVED_AT: &str = "moved_at";
-/// On a node purged because its page moved to another space: the
-/// [`FIELD_MOVED_AT`] it has there. See [`LoroEngine::mark_left_at`].
-const FIELD_LEFT_AT: &str = "left_at";
-/// On the block a space move took along, where it went: what the moving device
-/// had of each doc the block was in. See [`LoroEngine::note_what_the_move_saw`].
-const FIELD_MOVE_SAW: &str = "move_saw";
-/// On a node purged as the older of two copies of its block: the
-/// [`FIELD_MOVE_SAW`] of the copy kept. See [`LoroEngine::mark_left_at`].
-const FIELD_LEFT_SAW: &str = "left_saw";
-/// On a node merged into another one of its block and then deleted. See
-/// [`LoroEngine::merge_twin_nodes`].
-const FIELD_MERGED: &str = "merged";
 
 /// Top-level LoroMap root holding engine-wide scalar metadata (not per-block).
 const ENGINE_META_ROOT: &str = "engine_meta";
@@ -287,11 +271,9 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// `6` = adds the per-space `property_definitions` root; `7` = a
 /// property slot may hold a list value and a definition may be `multiple`;
 /// `8` = a property definition may be `datetime`; `9` = a
-/// property definition may carry a `description`; `10` = the doc is
-/// unchanged, but a space move stamps `FIELD_MOVED_AT` and the copy moved
-/// last is the one kept (#7586): the move of a build that stamps nothing
-/// would lose to an older copy that carries a stamp, and the page be purged
-/// everywhere. A block's property and tag maps are mergeable from `10` on
+/// property definition may carry a `description`; `10` = a space
+/// move stamps the time on the page, and the later one wins (#7586). A
+/// block's property and tag maps are mergeable from `10` on
 /// too (#7838): an older build's purge hides one without emptying it, so
 /// what it held would come back with the block; `11` = one document holds
 /// every space, and a page's tree node names its own (#7901).
@@ -647,9 +629,6 @@ pub use space::Placed;
 /// What a remote purge must not take.
 mod keep;
 pub use keep::KeptLocalText;
-
-mod unseen;
-pub use unseen::{BlockWrite, DroppedCopy, MoveSaw, NodeTrace, UnseenWrites};
 
 /// The seeded spaces' blocks, imported from one fixed change on every device.
 mod seeded;

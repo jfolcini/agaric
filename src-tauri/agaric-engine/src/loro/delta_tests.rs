@@ -4,7 +4,7 @@
 use sqlx::SqlitePool;
 
 use super::delta::{
-    boots_from_saved_rows, commit_with_deltas, insert_delta, insert_held_delta, save_held_delta,
+    boots_from_saved_rows, commit_with_deltas, insert_delta, save_held_delta,
     saved_engine_divergences, set_boots_from_saved_rows, write_engines,
 };
 use super::revert::{RevertLog, RevertScope};
@@ -337,54 +337,6 @@ async fn the_oracle_counts_an_inbound_blob_its_projection_has_not_cleared_6521()
     );
 }
 
-/// A purge evicts its space's engine before it commits. When the commit then
-/// fails, the rollback puts the engine back: the rows the purge deleted are
-/// back too, and nothing else would rebuild the engine before the next boot.
-#[tokio::test]
-async fn a_rolled_back_purge_puts_the_evicted_engine_back_6525() {
-    let (pool, _dir) = agaric_store::test_support::test_pool().await;
-    let state = LoroState::new();
-    create_saved(&pool, &state, SPACE_A, "KEPT").await.unwrap();
-    let generation = state.registry.generation();
-
-    let scope = RevertScope::arm(&state);
-    state
-        .registry
-        .for_doc_recording(&space(SPACE_A), DEVICE, &state.revert)
-        .expect("engine")
-        .engine_mut()
-        .apply_create_block("ROLLED_BACK", "content", "lost", None, 1)
-        .expect("create");
-    state.registry.evict_doc(&space(SPACE_A), &state.revert);
-    assert!(
-        state.registry.loro_vv(&space(SPACE_A)).is_none(),
-        "the purge evicts the engine"
-    );
-    scope.detach().revert();
-
-    assert!(
-        state.registry.loro_vv(&space(SPACE_A)).is_some(),
-        "the rollback puts the evicted engine back"
-    );
-    assert!(holds(&state, SPACE_A, "KEPT"), "with what it held");
-    assert!(
-        !holds(&state, SPACE_A, "ROLLED_BACK"),
-        "and without the transaction's own write"
-    );
-    assert_eq!(
-        state.registry.generation(),
-        generation + 1,
-        "a pass that collected the engine while it was evicted still aborts"
-    );
-    assert_eq!(
-        saved_engine_divergences(&pool, &state.registry)
-            .await
-            .unwrap(),
-        Vec::<String>::new(),
-        "the engine equals its saved rows again"
-    );
-}
-
 /// Import a peer's block into `space_id`'s engine outside any transaction, as
 /// a sync import does, and return the delta its projection has yet to save.
 fn import_unsaved(state: &LoroState, space_id: &str) -> Vec<u8> {
@@ -432,39 +384,6 @@ async fn a_delta_captured_outside_the_lock_is_saved_while_its_engine_holds_it_65
         state.registry.full_pass_owed().is_none(),
         "a saved delta owes no pass"
     );
-}
-
-/// A purge that commits while an import waits for the write lock evicts the
-/// engine the import wrote. Its delta is built on ops no saved row holds any
-/// more, so it is not saved.
-#[tokio::test]
-async fn a_delta_whose_engine_a_purge_evicted_is_not_saved_6525() {
-    let (pool, _dir) = agaric_store::test_support::test_pool().await;
-    let state = LoroState::new();
-    create_saved(&pool, &state, SPACE_A, "BASE").await.unwrap();
-    // An update built on `BASE`, not a snapshot: the row would depend on it.
-    let delta = {
-        let mut guard = state.registry.for_doc(&space(SPACE_A), DEVICE).unwrap();
-        let (created, delta) = guard
-            .engine_mut()
-            .capturing_delta(|engine| engine.apply_create_block("ON_TOP", "content", "x", None, 1))
-            .unwrap();
-        created.unwrap();
-        delta.expect("the write added ops")
-    };
-    state.registry.evict_doc(&space(SPACE_A), &RevertLog::new());
-    sqlx::query("DELETE FROM loro_doc_delta")
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    let mut conn = pool.acquire().await.unwrap();
-    let saved = insert_held_delta(&mut conn, &state.registry, &space(SPACE_A), &delta)
-        .await
-        .unwrap();
-
-    assert!(!saved, "no engine holds the write");
-    assert_eq!(delta_rows(&pool, SPACE_A).await, 0);
 }
 
 /// A rollback that rewound the engine past an import dropped the import's ops:

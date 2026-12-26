@@ -4,7 +4,7 @@
 //! declared text) sets and deletes any name, declared or not, renames a
 //! declared key onto any name the space does not use (one an earlier op may
 //! have used), and merges one declared key into another. After every step
-//! SQL equals the model, and the space's doc equals SQL. Then either:
+//! SQL equals the model, and the document equals SQL. Then either:
 //!
 //! - P1: undoing every op, newest first, brings SQL back to the seed, and
 //!   redoing every undo, newest first, back to where the script ended;
@@ -253,7 +253,7 @@ async fn sql_defs(case: &Case) -> BTreeSet<String> {
         .collect()
 }
 
-/// The space's doc's values of the case's pages, and its definitions.
+/// The document's values of the case's pages, and its definitions.
 fn doc_state(case: &Case) -> (Values, BTreeSet<String>) {
     let mut guard = case
         .mat

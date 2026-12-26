@@ -3439,7 +3439,7 @@ async fn compute_reverse_set_property_skips_replicated_prior_2549() {
 }
 
 /// The `space` carve-out of the rule above: a peer's
-/// `set_property(space)` is what placed the page in the space doc this device
+/// `set_property(space)` is what placed the page in the document this device
 /// received it through, so it IS a value this device held. The reverse of the
 /// page's first local move must be the move back, on both kernels — where any
 /// other key with only a replicated prior still reverses to `DeleteProperty`

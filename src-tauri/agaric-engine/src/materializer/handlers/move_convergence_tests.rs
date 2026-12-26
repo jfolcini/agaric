@@ -1026,7 +1026,7 @@ async fn shape_of(pool: &SqlitePool, id: &str) -> (Option<String>, Option<i64>) 
 }
 
 /// Seed a full engine-backed world: page → {P1 → (C1A → G1A, C1B),
-/// P2 → (C2A, C2B)}, every block present in BOTH SQL and the per-space engine
+/// P2 → (C2A, C2B)}, every block present in BOTH SQL and the engine
 /// tree so the MoveBlock under test genuinely takes `apply_move_block_via_loro`
 /// (#891: an arm that silently degrades to the fallback tests the wrong code).
 ///
@@ -2196,7 +2196,7 @@ async fn replay_with_fanout(
         .expect("apply_op");
 }
 
-/// The per-space engine's `deleted_at` register for one block — the value
+/// The engine's `deleted_at` register for one block — the value
 /// `reproject_block_deleted_at_from_engine` reads on the snapshot-import path.
 fn engine_deleted_at(state: &crate::loro::shared::LoroState, block_id: &str) -> Option<String> {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
@@ -2213,7 +2213,7 @@ fn engine_deleted_at(state: &crate::loro::shared::LoroState, block_id: &str) -> 
 }
 
 /// #4204's formerly-open half, now closed by #4390 and measured rather than
-/// argued: the SQL re-derivation REACHES the per-space engine register, so a
+/// argued: the SQL re-derivation REACHES the engine register, so a
 /// snapshot import no longer undoes it.
 ///
 /// This started life as a CHARACTERISATION test — it asserted the wrong
@@ -2897,7 +2897,7 @@ impl EventBuf {
     }
 }
 
-/// Is `block_id` present in the per-space engine's tree? The exact probe the
+/// Is `block_id` present in the engine's tree? The exact probe the
 /// #4468/#4472 guards make (`known_absent_from_engine` → `contains_block`), so
 /// the preconditions below classify POSITIVELY (this block is known-present /
 /// known-absent) rather than inferring membership.
@@ -2912,7 +2912,7 @@ fn engine_has_block(state: &crate::loro::shared::LoroState, block_id: &str) -> b
     present
 }
 
-/// A cohort member ABSENT from the per-space engine must be SKIPPED by
+/// A cohort member ABSENT from the engine must be SKIPPED by
 /// the un-sweep mirror, not fed to `engine_apply`.
 ///
 /// # The asymmetry this pins
@@ -3024,7 +3024,7 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
 // The delete-cascade mirror and a cohort member absent from the engine
 // ======================================================================
 
-/// A `deleted_cohort` member ABSENT from the per-space engine must be
+/// A `deleted_cohort` member ABSENT from the engine must be
 /// SKIPPED by the delete-cascade mirror, not fed to `engine_apply`.
 ///
 /// # The contradiction this pins

@@ -342,7 +342,7 @@ async fn apply_tag_to_block_resolved(
     // SAME engine-apply + projection the boot-replay / sync `ApplyOp` path uses,
     // IN this CommandTx, INSTEAD of the inline `INSERT INTO block_tags` +
     // `propagate_tag_to_descendants`. `apply_add_tag_via_loro` resolves the
-    // block's space, pushes the tag onto the per-space Loro engine's `block_tags`
+    // block's space, pushes the tag onto the engine's `block_tags`
     // list (sync guard, dropped before any `.await`), then
     // `project_add_tag_to_sql` runs `INSERT OR IGNORE INTO block_tags` and
     // `propagate_tag_to_descendants` runs the IDENTICAL `block_tag_inherited`
@@ -477,7 +477,7 @@ pub(crate) async fn remove_tag_in_tx(
     // through the SAME engine-apply + projection the boot-replay / sync `ApplyOp`
     // path uses, IN this CommandTx, INSTEAD of the inline
     // `DELETE FROM block_tags` + `remove_inherited_tag`. `apply_remove_tag_via_loro`
-    // resolves the block's space, removes the tag from the per-space Loro engine's
+    // resolves the block's space, removes the tag from the engine's
     // `block_tags` list (sync guard, dropped before any `.await`), then
     // `project_remove_tag_to_sql` runs the IDENTICAL
     // `DELETE FROM block_tags WHERE block_id = ? AND tag_id = ?` and

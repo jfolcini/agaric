@@ -2,7 +2,7 @@
 //! ops.
 //!
 //! A `property_definitions` row written before #5841 has no op and no entry in
-//! its space's Loro doc, so it never reaches another device and an engine
+//! the document, so it never reaches another device and an engine
 //! reprojection does not know it. Each such row gets the `SetPropertyDef` the
 //! definition writer appends now: ordinary ops, not a migration (invariant 2).
 //! Each device backfills its own rows, and the root's per-key last-writer-wins
@@ -82,7 +82,7 @@ async fn select_unbackfilled(
     Ok(missing)
 }
 
-/// Emit a `SetPropertyDef` for every definition row its space's doc lacks.
+/// Emit a `SetPropertyDef` for every definition row the document lacks.
 pub async fn repair_property_definitions(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,

@@ -335,7 +335,7 @@ impl ChunkAccumulator {
 
 /// The cohorts an `apply_op_tx` call's cascade reached. The SQL UPDATE for a
 /// `RestoreBlock` walks the descendant CTE and clears `deleted_at` for every
-/// block in the matching `deleted_at_ref` cohort, but the per-space
+/// block in the matching `deleted_at_ref` cohort, but the
 /// `LoroEngine`'s `apply_restore_block` is per-block-id only, so without a
 /// fan-out a 10-descendant subtree restore would leave 9 blocks marked deleted
 /// in the Loro doc. `apply_op_tx` fans them out onto the engine before it
@@ -363,7 +363,7 @@ pub struct ApplyEffects {
     pub restored_cohort: Vec<String>,
     /// Contiguous soft-deleted ANCESTOR ids that a `RestoreBlock` apply
     /// un-deleted UPWARD. The SQL UPDATE clears `deleted_at` on this chain but
-    /// the per-space engine's `apply_restore_block` is per-block-id, so without
+    /// the engine's `apply_restore_block` is per-block-id, so without
     /// a symmetric upward fan-out the engine keeps the ancestors tombstoned and
     /// the next `reproject_block_deleted_at` RE-DELETES them in SQL
     /// (self-perpetuating CRDT divergence). `dispatch_restored` fans
@@ -573,14 +573,6 @@ pub async fn apply_op_tx_with_mode(
     // Each arm assigns exactly the variant matching its op type; op types
     // that can't affect the cache counts leave this at `None`.
     let mut pre_state = PreOpState::None;
-    // A replayed op first ran before anything here waited.
-    let waiting = if replay {
-        None
-    } else {
-        // Boxed for `clippy::large_futures`, as the record below is.
-        let write = super::awaiting_move::write_on_a_waiting_block;
-        Box::pin(write(conn, &state.registry, record, &op_type)).await?
-    };
     match op_type {
         OpType::CreateBlock => {
             pre_state =
@@ -632,9 +624,6 @@ pub async fn apply_op_tx_with_mode(
         | OpType::RenamePropertyOption => {
             apply_property_def_op(conn, state, record, op_type).await?;
         }
-    }
-    if let Some(waiting) = waiting {
-        Box::pin(waiting.record(conn)).await?;
     }
     // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(record, &effects, state);
@@ -796,10 +785,6 @@ async fn apply_restore_block_op(
         &effects.restored_ancestors,
     )
     .await?;
-    if !replay {
-        let restored = [&effects.restored_cohort[..], &effects.restored_ancestors].concat();
-        super::awaiting_move::record_restored(conn, &state.registry, &restored).await?;
-    }
 
     Ok(PreOpState::Deferred)
 }

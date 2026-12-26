@@ -75,12 +75,10 @@ pub async fn bootstrap_spaces(
     // which we drain into the tx's pending queue before commit.
     let mut tx = CommandTx::begin_immediate(pool, "bootstrap_spaces").await?;
     // Rollback-safe engine apply. The page backfill hydrates each
-    // space-less page into the default space's LoroDoc, and the misfiled-tag
-    // repair below prunes a tag out of one space's LoroDoc and hydrates it
-    // into another, both inside this tx; if the commit then fails, the
-    // in-memory docs must be rewound so they never sit ahead of the
-    // rolled-back SQL. Same
-    // arming as `move_blocks_to_space_inner`, the canonical cross-space move.
+    // space-less page into the document, and the misfiled-tag
+    // repair below moves a tag to another space, both inside this tx; if the
+    // commit then fails, the engine must be rewound so it never sits ahead of
+    // the rolled-back SQL. Same arming as `move_blocks_to_space_inner`.
     tx.arm_engine_rollback(state);
     let mut records: Vec<OpRecord> = Vec::new();
 
@@ -205,7 +203,7 @@ async fn ensure_seeded_space_block(
     Ok(created)
 }
 
-/// Every user-created space's own block lives in the space's doc, which
+/// Every user-created space's own block lives in the document, which
 /// is how the space reaches peers. Spaces created before that held true have
 /// no such block in their doc; seed it. Idempotent (the engine skips a block
 /// it already holds), so a steady-state boot costs one SELECT plus one engine
@@ -382,7 +380,7 @@ mod tests {
     // ----------------------------------------------------------------------
     // The tag space migration / repair, observed the way the USER sees it:
     // through the ref cache the move exists to unblock, and through the
-    // per-space Loro docs a peer would import. The engine-crate tests for the
+    // document a peer would import. The engine-crate tests for the
     // same functions stop at `blocks.space_id`; these do not.
     // ----------------------------------------------------------------------
 
@@ -761,7 +759,7 @@ mod tests {
         (placed, held)
     }
 
-    /// The boot backfill hydrates each page into the default space's engine
+    /// The boot backfill hydrates each page into the engine
     /// in its transaction, so a failure part-way must rewind the engine with
     /// the SQL, or the pages it hydrated stay in that doc while SQL says they
     /// have no space.

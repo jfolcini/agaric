@@ -10,3 +10,10 @@
 - `position` ranks every top-level block of the vault, not those of one space: the order of a space's pages does not change, their numbers do. The mock and the conformance fixtures follow.
 - Deleting a space for good takes its block and its property definitions out of the document, so the other devices lose them too. Before, only this device dropped the space's own document.
 - Three upgrade tests stay red here, `head_boots_the_vault_the_last_release_wrote_6567`, `two_upgraded_devices_keep_the_work_the_last_release_had_not_saved` and `head_upgrades_every_schema_a_release_left_or_refuses_it`: this step starts from an empty vault, and the conversion is its own branch.
+
+## What only several documents needed
+
+- Deleted: the waiting for a page on its way between two documents (`awaiting_move.rs`), the search for writes a move had not seen (`unseen.rs`), the merging of two nodes of one block, the marks a move left on a node for them (`moved_at`, `left_at`, `move_saw`, `left_saw`, `merged`), the eviction of a document from the registry and what guarded a save against it.
+- The deferred purge is gone with its sweep. `sync_deferred_purges` stays, unused, until its drop is agreed on.
+- A purge of the row a block's reference points at can still arrive before another device keeps that row, so the projection still writes again what an import dropped for want of its target.
+- The 263 named cases of the branches `moved-pages-*` ran against one document: what they say a user sees holds, but for the cases about the old copies themselves and those that let the last move decide which value wins, where the value written last now does. Eight of them are kept here.

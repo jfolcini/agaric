@@ -1140,53 +1140,6 @@ mod tests {
         assert_eq!(samples[1].actual, "short", "a short side is whole");
     }
 
-    /// A block a sync import left awaiting its purge is expected to be
-    /// out of its doc, so the membership check does not report it.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_block_awaiting_its_purge_is_not_missing_from_the_engine_6488() {
-        const AWAITING: &str = "01AWAITING6488000000000000";
-        let (pool, _dir, mat, ids) = vault_in_a_space().await;
-        let [space, page, ..] = ids.as_slice() else {
-            panic!("the fixture returns six ids");
-        };
-        sqlx::query!(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'content', 'leaving', ?, 4, ?, ?)",
-            AWAITING,
-            page,
-            page,
-            space,
-        )
-        .execute(&pool)
-        .await
-        .expect("a row its doc no longer holds");
-        sqlx::query!(
-            "INSERT INTO sync_deferred_purges (block_id) VALUES (?)",
-            AWAITING
-        )
-        .execute(&pool)
-        .await
-        .expect("awaiting its purge");
-
-        let report =
-            compute_reconciliation_report_inner(&pool, mat.loro_state(), None, pinned_today())
-                .await
-                .expect("report");
-
-        let engine: Vec<&str> = report
-            .artefacts
-            .iter()
-            .map(|a| a.artefact.as_str())
-            .filter(|a| a.starts_with("engine."))
-            .collect();
-        assert_eq!(
-            engine,
-            Vec::<&str>::new(),
-            "nothing disagrees with the engine"
-        );
-        mat.shutdown();
-    }
-
     /// Rebuild rewrites every stale cache and returns the report it
     /// leaves: a count, a search row, a title key and a last edit, each
     /// written stale.

@@ -1,4 +1,4 @@
-//! Siblings SQL orders apart from their space's Loro engine.
+//! Siblings SQL orders apart from the engine.
 //!
 //! A purge once left a gap in its siblings' `position`, while the engine
 //! ranks them densely. An import writes the engine's rank only to the blocks

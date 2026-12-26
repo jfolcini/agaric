@@ -76,7 +76,7 @@ mod engine_apply_unit_tests {
     }
 
     /// Dispatching a `CreateBlock` op via engine_apply must populate
-    /// the per-space engine.
+    /// the engine.
     #[test]
     fn dispatch_create_block_populates_engine() {
         let state = fresh_state();
@@ -85,8 +85,8 @@ mod engine_apply_unit_tests {
         engine_apply("DEV/1", &op, DEVICE_ID, "2025-01-15T12:00:00Z", &state);
 
         // The engine must hold BLOCK_1 with content "hello".
-        // (The registry is sharded — `for_doc` holds only the per-space
-        // engine lock and `len` only the map lock — so the scoped guard is
+        // (`for_doc` holds only the engine
+        // lock and `len` only the map lock, so the scoped guard is
         // not required for `len` to proceed, but it
         // keeps the critical section tight.)
         {

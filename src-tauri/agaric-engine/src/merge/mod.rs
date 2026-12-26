@@ -1,4 +1,4 @@
-//! Engine dispatch surface into the per-space `LoroEngine`.
+//! Engine dispatch surface into the `LoroEngine`.
 //!
 //! Public helpers:
 //! - `engine_apply` — engine dispatcher; per-op-type match arms call
@@ -21,7 +21,7 @@ pub(crate) mod divergence;
 
 // ---------------------------------------------------------------------------
 // engine_apply — the call site that runs every applied op through the
-// per-space Loro `LoroEngine`. Look up the engine, dispatch on
+// `LoroEngine`. Look up the engine, dispatch on
 // op_type, log on failure.
 // ---------------------------------------------------------------------------
 
@@ -30,11 +30,9 @@ pub(crate) mod divergence;
 /// `op_id` is a caller-supplied identity (production passes the
 /// op_log row's `(device_id, seq)` composite formatted as
 /// `"DEV/SEQ"`).  `op` is the typed payload; the dispatcher mirrors
-/// it onto the per-space `LoroEngine`.
+/// it onto the `LoroEngine`.
 ///
-/// `doc_key` is the engine partition key — every op carries an
-/// implicit space (its block's owning page resolves to one space)
-/// and the registry holds one engine per space.
+/// `doc_key` names the document the block is in.
 ///
 /// `device_id` is the production UUID-v4 device id.  It's threaded
 /// through to [`LoroEngine::with_peer_id`](crate::loro::engine::LoroEngine::with_peer_id) so the engine's Loro
@@ -98,7 +96,7 @@ pub fn engine_apply(
             error = %e,
             "engine_apply: engine apply failed; skipping",
         );
-        // A swallowed engine apply failure leaves the per-space
+        // A swallowed engine apply failure leaves the
         // LoroDoc diverged from the op-log / SQL source of truth. Emit a
         // durable, machine-detectable signal (counter + stable marker) so
         // a health check can observe the drift, not just a free-text warn.

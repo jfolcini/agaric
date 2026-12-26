@@ -69,7 +69,7 @@ pub(super) async fn peer_bool(
     peer_set(pool, mat, block, key, value).await;
 }
 
-/// What the space's doc holds under `key`, by block: the form it stores each
+/// What the document holds under `key`, by block: the form it stores each
 /// value in, which SQL does not show.
 pub(super) fn engine_values(mat: &Materializer, key: &str) -> Vec<(String, PropertyValue)> {
     let mut held = mat

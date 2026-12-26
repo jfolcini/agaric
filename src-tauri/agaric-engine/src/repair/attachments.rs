@@ -40,7 +40,7 @@ struct Candidate {
     fields: AttachmentFields,
 }
 
-/// Write an engine entry for every `attachments` row whose block's space doc
+/// Write an engine entry for every `attachments` row whose block's document
 /// holds none.
 pub async fn hydrate_attachments_into_engine(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,

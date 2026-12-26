@@ -738,7 +738,7 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
     assert_eq!(count.0, 0, "purge must remove the SQL row");
 
     // ENGINE (the fix): the tombstone is CLEARED — the block is fully
-    // gone from the per-space Loro engine, not left soft-deleted to
+    // gone from the engine, not left soft-deleted to
     // resurrect on a snapshot-syncing peer.
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
@@ -1025,7 +1025,7 @@ async fn apply_op_tx_delete_property_engine_path() {
 ///      #1884 fix.
 ///
 /// Before #2017 the upward restore was SQL-only: B1 was alive in SQL but
-/// still tombstoned in the per-space engine. This test drives the restore
+/// still tombstoned in the engine. This test drives the restore
 /// through the FULL `apply_op` path (which runs the post-commit ancestor
 /// fan-out) and asserts:
 ///   (a) B1 is alive IN THE ENGINE (`read_deleted` false),
@@ -1773,8 +1773,8 @@ async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached(
     let purged = apply_at(purge, 60).await;
     replay(purged).await;
     assert_eq!(
-        [A, B, C, D].map(|id| booted.registry.docs_containing(id).len()),
-        [0; 4],
-        "no row names a space any more, and the purge still finds the doc"
+        [A, B, C, D].map(|id| booted.registry.holds_block(id)),
+        [false; 4],
+        "no row names a space any more, and the purge still reaches the doc"
     );
 }

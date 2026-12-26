@@ -7,7 +7,7 @@
 //! `ConversionRule::convert` is the one rule for what each held value becomes.
 //!
 //! Preview, list and write read the values from the `block_properties` rows.
-//! A value only the space's doc holds (a ref whose block is gone) is left
+//! A value only the document holds (a ref whose block is gone) is left
 //! there, and its projection follows the new type.
 
 use std::collections::HashMap;

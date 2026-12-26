@@ -1,4 +1,4 @@
-//! Per-space LoroDoc snapshot persistence.
+//! Per-document LoroDoc snapshot persistence.
 //!
 //! ## Why this exists
 //!
@@ -9,7 +9,7 @@
 //! during the current process lifetime. The engine is authoritative:
 //! the materializer projects from `LoroDoc` state into SQL. A
 //! cold-start engine would project an empty doc on top of existing
-//! SQL state, corrupting the user's workspace. We persist per-space
+//! SQL state, corrupting the user's workspace. We persist per-document
 //! `LoroDoc` snapshots in a `loro_doc_state` SQLite table, rehydrate
 //! on app boot, and periodically re-snapshot in the background.
 //!
@@ -21,7 +21,7 @@
 //!   `(doc_key, snapshot)` pair.  Used by the eager-load boot pass
 //!   that rehydrates the registry without any synchronous-async glue
 //!   in `LoroEngineRegistry::for_doc` (see decision note below).
-//! - [`save_all_engines`] — walk the registry, persist every dirty space in
+//! - [`save_all_engines`] — walk the registry, persist every dirty document in
 //!   one transaction: all of them or none.
 //! - [`save_engines_and_advance_cursor`] — the pass the periodic, background,
 //!   exit, session-end, mobile-suspend and compaction triggers run: [`save_all_engines`],
@@ -39,7 +39,7 @@
 //! `merge::engine_apply` async, and `block_in_place` + `Handle::block_on`
 //! inside it risks deadlocks on single-threaded runtimes. Boot already
 //! runs in an async context and the snapshot table is small (one row per
-//! space). On a space whose snapshot has not been persisted yet,
+//! document). On a document whose snapshot has not been persisted yet,
 //! `for_doc` lazy-creates a fresh engine.
 //!
 //! ## Failure semantics
@@ -47,7 +47,7 @@
 //! `load_snapshot` returns `Result<_, AppError>`.
 //! The periodic scheduler ([`save_all_engines`]) is the place that
 //! must NEVER abort the process: a pass that fails logs `tracing::warn!`,
-//! writes nothing, and leaves its spaces dirty for the next one.
+//! writes nothing, and leaves its documents dirty for the next one.
 
 use sqlx::SqlitePool;
 
@@ -78,9 +78,9 @@ async fn op_log_head(db: impl sqlx::SqliteExecutor<'_>) -> Result<i64, sqlx::Err
 }
 
 /// Write one `loro_doc_state` row, replacing any existing one for `doc_key`,
-/// and delete the space's `loro_doc_delta` rows up to `covered_delta_id`:
+/// and delete the document's `loro_doc_delta` rows up to `covered_delta_id`:
 /// the snapshot holds them, and a row left behind would never be
-/// deleted by a later pass that finds the space clean. `conn` is the pass's
+/// deleted by a later pass that finds the document clean. `conn` is the pass's
 /// transaction, which makes the two one write.
 ///
 /// `op_count` resets to 0 on every save — the column is reserved for a future
@@ -134,7 +134,7 @@ pub async fn load_snapshot(
 /// (usually: `LoroEngine::with_peer_id` + `import` + register).
 ///
 /// This is the single SELECT used by the boot rehydration pass.  Bounded
-/// by the user's space count (typically O(10)) so a full table scan
+/// by the user's document count (typically O(10)) so a full table scan
 /// is fine.
 pub async fn load_all_space_snapshots(
     pool: &SqlitePool,
@@ -150,23 +150,23 @@ pub async fn load_all_space_snapshots(
         .collect())
 }
 
-/// Boot-time rehydration: build every space's engine from what is saved for
+/// Boot-time rehydration: build the engine from what is saved for
 /// it and install it. Called once during app setup before any op-apply runs.
 ///
 /// With the [`boots_from_saved_rows`](crate::loro::delta::boots_from_saved_rows)
 /// marker set, an engine is its snapshot with its `loro_doc_delta` rows
 /// imported, and boot recovery replays no op. Without it, or when a
-/// space's rows leave changes pending, the rows are deleted
+/// document's rows leave changes pending, the rows are deleted
 /// ([`start_replay_boot`](crate::loro::delta::start_replay_boot)), the engines
 /// are built from the snapshots alone, and boot recovery replays the op log
 /// past them.
 ///
 /// A snapshot or a row that will not import is an error and installs nothing:
-/// a skipped space would get an empty engine on first access, and the
+/// a skipped document would get an empty engine on first access, and the
 /// next save would replace the unreadable blob with it under the same PeerID.
 /// Boot turns the error into its fatal dialog.
 ///
-/// Every space is imported before any index is rebuilt, and one log line
+/// Every document is imported before any index is rebuilt, and one log line
 /// marks the boundary, so `scripts/measure-boot.mjs` times the two passes
 /// apart.
 ///
@@ -236,7 +236,7 @@ pub async fn rehydrate_registry(
     Ok(ok)
 }
 
-/// One space's engine, imported and not yet indexed or installed.
+/// One document's engine, imported and not yet indexed or installed.
 struct ImportedSpace {
     doc_key: DocKey,
     engine: LoroEngine,
@@ -248,7 +248,7 @@ struct ImportedSpace {
     inbound: Vec<Vec<u8>>,
 }
 
-/// What is saved for one space: its `loro_doc_state` snapshot, if a pass has
+/// What is saved for one document: its `loro_doc_state` snapshot, if a pass has
 /// written one, and its `loro_doc_delta` rows.
 pub struct SavedRows {
     pub doc_key: DocKey,
@@ -256,8 +256,8 @@ pub struct SavedRows {
     pub deltas: Vec<Vec<u8>>,
 }
 
-/// Every space's snapshot, and with `with_deltas` its `loro_doc_delta` rows:
-/// what [`LoroEngine::import_saved_rows`] builds the space's engine from, at
+/// Every document's snapshot, and with `with_deltas` its `loro_doc_delta` rows:
+/// what [`LoroEngine::import_saved_rows`] builds the engine from, at
 /// boot and when a lost `blocks` table is rebuilt.
 pub async fn load_saved_rows(
     pool: &SqlitePool,
@@ -277,7 +277,7 @@ pub async fn load_saved_rows(
             snapshot: Some(snapshot),
         })
         .collect();
-    // A space no pass has saved yet has rows and no snapshot.
+    // A document no pass has saved yet has rows and no snapshot.
     saved.extend(deltas.into_iter().map(|(doc_key, deltas)| SavedRows {
         doc_key,
         snapshot: None,
@@ -286,8 +286,8 @@ pub async fn load_saved_rows(
     Ok(saved)
 }
 
-/// Import every space's snapshot, and with `with_deltas` its `loro_doc_delta`
-/// rows after it. `Ok(None)` when a space's rows leave changes pending: the
+/// Import every document's snapshot, and with `with_deltas` its `loro_doc_delta`
+/// rows after it. `Ok(None)` when a document's rows leave changes pending: the
 /// engines must then be built without the rows.
 async fn import_spaces(
     pool: &SqlitePool,
@@ -348,9 +348,9 @@ async fn import_spaces(
     Ok(Some(imported))
 }
 
-/// The engine for a space whose rows leave changes pending in `pending`,
+/// The engine for a document whose rows leave changes pending in `pending`,
 /// built with the inbound blobs that supply what is missing, and those blobs.
-/// `None` when the blobs held for the space do not supply it.
+/// `None` when the blobs held for the document do not supply it.
 ///
 /// An import reaches the engine before its projection saves what it added. A
 /// kill before that projection commits leaves the blob in `loro_sync_inbox`,
@@ -405,7 +405,7 @@ fn unreadable_snapshot(engine: &LoroEngine, cause: &AppError) -> AppError {
 
 /// Held by [`save_all_engines`] from before its collect to after its last
 /// write. An export collected earlier but written later would leave a row
-/// older than its engine while the space reads clean, and the next pass would
+/// older than its engine while the document reads clean, and the next pass would
 /// advance that row's watermark past ops its blob lacks.
 static ONE_PASS_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -424,7 +424,7 @@ pub struct SavePass {
 
 /// Walk the registry and persist every dirty engine's current snapshot, all
 /// of them or none (`write_pass`). A pass that fails is logged and leaves
-/// its spaces dirty for the next one. Passes run one at a time, whoever starts
+/// its documents dirty for the next one. Passes run one at a time, whoever starts
 /// them.
 ///
 /// When a full pass is owed ([`LoroEngineRegistry::owe_full_pass`]) the pass
@@ -448,12 +448,12 @@ where
 {
     let _pass = ONE_PASS_AT_A_TIME.lock().await;
     // `snapshot_dirty_engines` collects the
-    // per-space engine `Arc`s of ONLY the dirty spaces under the registry's
-    // locks, then per space takes that engine's own lock for the O(1)
+    // engine `Arc`s of ONLY the dirty documents under the registry's
+    // locks, then per document takes that engine's own lock for the O(1)
     // `LoroDoc` *handle* clone, and runs each (comparatively slow) snapshot
     // export with no lock held at all. Engine applies are therefore blocked
-    // only for the O(1) handle clone of their own space, never for the
-    // O(spaces x export) serialization. A `LoroDoc` clone is a reference
+    // only for the O(1) handle clone of their own document, never for the
+    // O(documents x export) serialization. A `LoroDoc` clone is a reference
     // clone (shared underlying doc), so this does NOT double peak memory —
     // see `LoroEngineRegistry::snapshot_dirty_engines` for the full
     // rationale and the (unchanged) cross-space consistency contract.
@@ -469,8 +469,6 @@ where
             applied_through_seq,
             delta_id: crate::loro::delta::delta_head(pool).await?,
         };
-        // Capture the clear-generation BEFORE collecting doc
-        // handles; `write_pass` checks it before it commits.
         let collected = Collected::read(registry);
         if collected.full_pass.is_some() {
             registry.mark_all_dirty();
@@ -484,7 +482,7 @@ where
     };
     match pass.await {
         Ok((written, applied_through_seq)) => {
-            // A space re-marked since its export was collected carries
+            // A document re-marked since its export was collected carries
             // a greater stamp, stays dirty and is persisted again next pass.
             for (doc_key, mark_stamp) in &written {
                 registry.clear_dirty_if_unchanged(doc_key, *mark_stamp);
@@ -520,7 +518,6 @@ struct Covered {
 /// again before its rows commit.
 #[derive(Clone, Copy)]
 struct Collected {
-    generation: u64,
     rewinds: u64,
     /// [`LoroEngineRegistry::full_pass_owed`]: `Some` makes this a full pass.
     full_pass: Option<u64>,
@@ -529,7 +526,6 @@ struct Collected {
 impl Collected {
     fn read(registry: &LoroEngineRegistry) -> Self {
         Self {
-            generation: registry.generation(),
             rewinds: registry.rewinds(),
             full_pass: registry.full_pass_owed(),
         }
@@ -537,21 +533,21 @@ impl Collected {
 }
 
 /// Write one pass's rows and move every other row's stamp up to the pass's,
-/// in one transaction. Returns the spaces written, each with the dirty
+/// in one transaction. Returns the documents written, each with the dirty
 /// stamp its export was collected under.
 ///
 /// A replay boot applies the local ops above the lowest stamp to every engine
 /// (`recovery::replay`), and an op applied to an engine that holds it is a new
 /// write, over whatever a peer wrote to the same block since. So no row may
-/// hold an op above another row's stamp: a pass that cannot write one space
+/// hold an op above another row's stamp: a pass that cannot write one document
 /// writes none, and a kill between two of its rows leaves none.
 ///
 /// ## The rows the pass did not write
 ///
-/// Only DIRTY spaces are re-encoded. A space that was edited once
+/// Only DIRTY documents are re-encoded. A document that was edited once
 /// and then went quiescent would keep its first stamp forever, and
 /// `recovery::replay::heal_orphaned_apply_cursor` rewinds the apply cursor to
-/// the lowest one. A space outside `pairs` was clean at the collect, so its
+/// the lowest one. A document outside `pairs` was clean at the collect, so its
 /// row equals its engine (a boot that built an engine from its row and delta
 /// rows marks it dirty), and every row has an engine behind it: boot installs
 /// one for each row or stops, and a pass writes rows only for engines.
@@ -579,16 +575,6 @@ impl Collected {
 /// from there, applying a second time the ops of this session that the blobs
 /// hold.
 ///
-/// ## The generation check
-///
-/// `generation` is the clear-generation the pass captured before its collect.
-/// A `LoroEngineRegistry::clear` (test-only) or an
-/// [`LoroEngineRegistry::evict_doc`] (a purged space's engine dropped with
-/// its row) since then means `pairs` may hold an engine whose row is gone, and
-/// the rows may belong to a wiped or shrunk table: nothing is committed. It is
-/// checked once, last, so that it also covers a pass with no dirty space,
-/// which writes no row and still moves the stamps.
-///
 /// ## The rewind check
 ///
 /// An export is taken with no lock held, so it can hold the write of a
@@ -597,7 +583,7 @@ impl Collected {
 /// their ids: the rewind keeps the peer id. A boot from that row and the
 /// later write's delta would keep the rolled-back write and drop the committed
 /// one. So a pass during which any engine was rewound commits nothing; its
-/// spaces stay dirty, and the next pass exports the engines as rewound.
+/// documents stay dirty, and the next pass exports the engines as rewound.
 ///
 /// ## A full pass
 ///
@@ -605,7 +591,7 @@ impl Collected {
 /// ([`LoroEngineRegistry::owe_full_pass`]). `pairs` then holds every engine,
 /// and every `loro_doc_delta` row up to `covered.delta_id` is deleted: each is
 /// in its engine's export, or holds ops its engine lost to a rewind, or
-/// belongs to a space with no engine. What is left is a snapshot per engine
+/// belongs to a document with no engine. What is left is a snapshot per engine
 /// and the rows committed since the head was read, each the delta of a write
 /// its engine holds ([`insert_held_delta`](crate::loro::delta::insert_held_delta)
 /// refuses the row of a write an engine lost). So the rows rebuild the
@@ -651,11 +637,6 @@ async fn write_pass(
         .bind(stamp)
         .execute(&mut **tx)
         .await?;
-    if registry.generation() != collected.generation {
-        return Err(AppError::Snapshot(
-            "the engine registry was cleared or a space evicted mid-pass (#607, #2910)".to_owned(),
-        ));
-    }
     if !registry.no_rewind_since(collected.rewinds).await {
         return Err(AppError::Snapshot(
             "a transaction rolled back an engine write mid-pass (#6521)".to_owned(),
@@ -689,7 +670,7 @@ async fn write_pass(
 /// then the cursor moves up to the op-log head the pass persisted, so a
 /// replay boot applies only the ops committed after it.
 ///
-/// A pass that wrote nothing moves nothing: a space whose first write failed
+/// A pass that wrote nothing moves nothing: a document whose first write failed
 /// has no row for the boot heal's `MIN(applied_through_seq)` to see, and only
 /// the old cursor still replays its ops.
 ///
@@ -753,17 +734,17 @@ async fn advance_cursor_once_drained(
     }
 }
 
-/// A space's `loro_doc_delta` rows, in bytes, past which [`compact_when_due`]
+/// A document's `loro_doc_delta` rows, in bytes, past which [`compact_when_due`]
 /// folds them into a snapshot.
 ///
 /// Boot imports every row (`rehydrate_registry`), and a pass exports each
-/// dirty space whole: the threshold trades the one against the other.
+/// dirty document whole: the threshold trades the one against the other.
 /// `durability_cost_tests::boot_by_tail_size` measures both: on a 100K-block
-/// space a tail below this size stays within the noise of the snapshot's own
+/// document a tail below this size stays within the noise of the snapshot's own
 /// import, and the cost of a longer one grows with it.
 pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
 
-/// The largest total, in bytes, of one space's `loro_doc_delta` rows.
+/// The largest total, in bytes, of one document's `loro_doc_delta` rows.
 async fn largest_delta_tail(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT COALESCE(MAX(total), 0) AS "bytes!: i64"
@@ -778,8 +759,8 @@ async fn largest_delta_tail(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
 /// for durability while the saved rows rebuild the engines. A pass
 /// ([`save_engines_and_advance_cursor`]) runs when:
 ///
-/// * a space's rows reach [`DELTA_COMPACTION_BYTES`]: it folds every dirty
-///   space's rows into its snapshot;
+/// * a document's rows reach [`DELTA_COMPACTION_BYTES`]: it folds every dirty
+///   document's rows into its snapshot;
 /// * the rows stopped rebuilding the engines
 ///   ([`LoroEngineRegistry::owe_full_pass`]): it saves every engine.
 ///
@@ -791,11 +772,11 @@ async fn largest_delta_tail(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
 /// absent, and the next boot replays from the stamps the rows carry: a blob
 /// saved now holds ops above them, which that replay applies a second time.
 ///
-/// The pass covers every dirty space, not only the one that reached the
+/// The pass covers every dirty document, not only the one that reached the
 /// threshold: `write_pass` stamps the rows it does not write as holding the
 /// pass's head, which holds only for a clean engine.
 ///
-/// Returns the spaces whose snapshot was written.
+/// Returns the documents whose snapshot was written.
 pub async fn compact_when_due(
     pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
@@ -894,7 +875,7 @@ mod tests {
 
     /// The vault's document.
     const DOC: &str = "VAULT";
-    /// A key an older build saved a space's document under.
+    /// A key an older build saved the document under.
     const OLD_DOC: &str = "01BX5ZZKBKACTAV9WEVGEMMVRZ";
     /// Distinct space for the periodic-snapshot smoke test. The global
     /// registry is shared within a test binary, so this ULID must not
@@ -1354,52 +1335,6 @@ mod tests {
         assert_eq!(
             b_updated_before, b_updated_after,
             "updated_at records when the BLOB was written; no blob was written for B"
-        );
-    }
-
-    /// A snapshot RESET racing the pass must stop it from moving the
-    /// clean rows' stamps, and that must hold when the dirty set is EMPTY: the
-    /// quiescent vault, where moving them is all the pass does.
-    ///
-    /// Driven against [`write_pass`] directly: the generation is captured
-    /// INSIDE `save_all_engines`, so a clear that lands between the capture and
-    /// the write cannot be scheduled from the outside. The matching positive
-    /// direction — same shape, generation unchanged, row advanced — is
-    /// `save_all_engines_advances_watermark_of_quiescent_space_3309`.
-    #[tokio::test]
-    async fn clean_watermark_refresh_bails_when_the_registry_was_cleared_4020() {
-        let (pool, _dir) = fresh_pool().await;
-        let registry = LoroEngineRegistry::new();
-
-        // The quiescent shape: one persisted space, its engine rehydrated and
-        // clean, nothing dirty anywhere.
-        seed_row(&pool, OLD_DOC, 1).await;
-        install_clean_engine(&registry, OLD_DOC);
-        assert_eq!(registry.dirty_count(), 0, "no dirty space in this pass");
-
-        // What `save_all_engines` captures before its collect.
-        let collected = Collected::read(&registry);
-
-        // …and the RESET that lands before the write.
-        registry.clear();
-        assert_ne!(
-            registry.generation(),
-            collected.generation,
-            "clear() must bump the generation, or this test proves nothing"
-        );
-
-        let pass = write_pass(&pool, &registry, collected, Vec::new(), covering(499)).await;
-
-        assert!(
-            matches!(pass, Err(AppError::Snapshot(_))),
-            "a pass whose engines the RESET destroyed must write nothing \
-             (#607/#4020): {pass:?}"
-        );
-        assert_eq!(
-            watermark_of(&pool, OLD_DOC).await,
-            1,
-            "the pre-reset watermark must survive: advancing it would claim a wiped \
-             table's row reflects the op-log and suppress the rebuild that repairs it"
         );
     }
 

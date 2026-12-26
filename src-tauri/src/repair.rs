@@ -292,8 +292,8 @@ fn backfilled(ops: Vec<RepairOp>) -> (Vec<RepairOp>, String) {
 /// runs it once more on a vault that ran `v1`.
 const ENGINE_MISSING_BLOCKS_MARKER: &str = "repair.engine_missing_live_blocks.v2";
 
-/// Hydrate the live blocks this device created and their
-/// space's engine does not hold, once. Returns how many it hydrated, or `None`
+/// Hydrate the live blocks this device created and the engine does not hold,
+/// once. Returns how many it hydrated, or `None`
 /// when the marker says it already ran.
 ///
 /// One-shot because it repairs what older builds left: their replays, and
@@ -332,7 +332,7 @@ async fn hydrate_engine_missing_blocks_once(
 /// `app_settings` key retiring [`rank_siblings_once`].
 const SIBLING_ORDER_MARKER: &str = "repair.sibling_order.v1";
 
-/// Give siblings the order of their space's engine, once
+/// Give siblings the order of the engine, once
 /// ([`agaric_engine::repair::sibling_order`]). Returns how many blocks changed
 /// rank, or `None` when the marker says it already ran.
 ///
@@ -1035,7 +1035,7 @@ mod tests {
             .unwrap()
     }
 
-    /// Drop `block` from its space's engine and nowhere else: a purge of the
+    /// Drop `block` from the engine and nowhere else: a purge of the
     /// parent the engine still had it under, as in #5670's vault.
     fn lose_from_engine(mat: &Materializer, space: &str, block: &str) {
         engine_of(mat, space)
@@ -1094,7 +1094,7 @@ mod tests {
             .unwrap()
     }
 
-    /// A live block its space's engine lost comes back under its SQL
+    /// A live block the engine lost comes back under its SQL
     /// parent at its SQL place, as the doc's one live node for that id, and
     /// persisted before the marker is. SQL is left as it was, and the
     /// integrity check then finds the engine and SQL agree.

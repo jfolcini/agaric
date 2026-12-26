@@ -144,7 +144,7 @@ pub enum ApplyOutcome {
     /// FTS for just those blocks (`UpdateFtsBlock`) instead of a full
     /// O(vault) `RebuildFtsIndex` on every inbound sync message.
     Imported {
-        /// Per-space scope of the imported message.
+        /// The key of the document the message is about.
         space_id: DocKey,
         /// Block ids the import changed (may be empty for a no-op import).
         changed_blocks: Vec<agaric_core::ulid::BlockId>,
@@ -1294,8 +1294,8 @@ async fn project_pass_a(
     Ok(blocks)
 }
 
-/// Delete the definitions of a space that is gone: one written on another device
-/// while this vault purged its space. Its FK would fail the commit.
+/// Delete the definitions of a space that is gone, whichever device purged it:
+/// no FK ties them to it.
 async fn drop_defs_of_no_space(tx: &mut sqlx::SqliteConnection) -> Result<(), AppError> {
     sqlx::query!("DELETE FROM property_definitions WHERE space_id NOT IN (SELECT id FROM spaces)")
         .execute(tx)
@@ -1482,7 +1482,7 @@ async fn project_pass_d(
         .collect();
     unheld.sort_unstable();
     unheld.dedup();
-    unheld.retain(|id| registry.docs_containing(id).is_empty());
+    unheld.retain(|id| !registry.holds_block(id));
     take_page_ids_off(&mut *tx, &unheld).await?;
     let fts_referrers =
         agaric_engine::loro::projection::project_purge_blocks_to_sql(&mut *tx, &unheld).await?;
@@ -1531,9 +1531,9 @@ async fn brings_new_block_rows(
 }
 
 /// The dropped-row pass, after every other pass of an import that
-/// gave a block its first row: a ref or a tag the engines hold that an FK
-/// guard dropped while its target had no row (another space's doc landing
-/// before the target's) gets its row. Tags are read only when a tag block got
+/// gave a block its first row: a ref or a tag the engine holds that an FK
+/// guard dropped while its target had no row (a purge took the target, and
+/// another device then kept it) gets its row. Tags are read only when a tag block got
 /// its first row. Returns every block it gave a row, and the import's tag
 /// refresh, `tag_scope` with the blocks tagged here, its retry row seeded in
 /// this transaction.
@@ -2689,12 +2689,12 @@ async fn import_and_project_saving(
     let retyped = project_pass_defs(&mut tx, engine, &def_keys).await?;
 
     let mut also_changed = project_pass_a(&mut tx, engine, &changed_blocks, &block_states).await?;
-    drop_defs_of_no_space(&mut tx).await?;
     project_pass_b(&mut tx, registry, &changed_blocks, &block_states).await?;
     let swept_tombstones = project_pass_c(&mut tx, engine, &changed_blocks, &block_states).await?;
 
     let (purged, fts_referrers) =
         project_pass_d(&mut tx, registry, &purged_blocks, tombstone_purged).await?;
+    drop_defs_of_no_space(&mut tx).await?;
 
     let (healed, tags) = project_pass_dropped(&mut tx, registry, new_rows, tag_scope).await?;
     also_changed.extend(healed);

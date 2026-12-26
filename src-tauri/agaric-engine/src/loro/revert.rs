@@ -25,14 +25,14 @@
 //!    its own commit/rollback/`Drop` rather than a scope.
 //! 2. Each mutation handler's
 //!    [`for_doc_recording`](crate::loro::registry::LoroEngineRegistry::for_doc_recording)
-//!    call records the touched space's pre-op checkpoint into the armed
-//!    [`RevertLog`] (first-touch per space).
+//!    call records the touched document's pre-op checkpoint into the armed
+//!    [`RevertLog`] (first-touch per document).
 //! 3. Once the apply has run, STILL under the write lock, the owner
 //!    [`detach`](RevertScope::detach)es the checkpoints from the shared log,
 //!    disarming it, and makes an explicit commit/abort decision.
 //! 4. On SQL COMMIT success the detached checkpoints are dropped (the ops stay);
 //!    on abort (an apply error or a failing `commit()`) they
-//!    [`revert`](DetachedRevert::revert) every recorded space. A panic between
+//!    [`revert`](DetachedRevert::revert) every recorded document. A panic between
 //!    arming and detaching is caught by the scope's `Drop` safety net.
 //!
 //! ## Why a single un-keyed log is sound
@@ -60,7 +60,7 @@ use loro::Frontiers;
 use parking_lot::Mutex;
 
 use crate::loro::doc_key::DocKey;
-use crate::loro::registry::{DirtySpaces, EngineMap, SharedEngine};
+use crate::loro::registry::{DirtySpaces, SharedEngine};
 
 /// One recorded rollback checkpoint: the exact engine `Arc` a speculative op was
 /// applied through, plus the op-log frontier to rewind it to on abort.
@@ -76,10 +76,6 @@ struct RevertEntry {
     since: Vec<u8>,
     /// The dirty set of the registry `engine` came from.
     dirty: Arc<DirtySpaces>,
-    /// The registry map the transaction evicted `engine` from, which a
-    /// rollback puts it back into
-    /// ([`evict_doc`](crate::loro::registry::LoroEngineRegistry::evict_doc)).
-    evicted_from: Option<EngineMap>,
 }
 
 impl Drop for RevertEntry {
@@ -119,7 +115,7 @@ impl RevertLog {
     /// Record the FIRST-touch checkpoint for `doc_key` iff the log is armed.
     ///
     /// `checkpoint` is a closure so the capture is skipped when the log is not
-    /// armed (the LOCAL / replay / rebuild paths) or when this space was
+    /// armed (the LOCAL / replay / rebuild paths) or when this document was
     /// already recorded earlier in the same tx: the rewind discards ALL ops
     /// since the first touch, so a later op must not overwrite the earlier,
     /// earlier-is-safer frontier.
@@ -145,46 +141,6 @@ impl RevertLog {
             frontier,
             since,
             dirty: Arc::clone(dirty),
-            evicted_from: None,
-        });
-    }
-
-    /// Record, iff the log is armed, that its transaction evicted `engine`
-    /// from `map`, so that a rollback puts it back. An engine the transaction
-    /// had not written gets its checkpoint here.
-    pub(crate) fn record_eviction(
-        &self,
-        doc_key: &DocKey,
-        engine: &SharedEngine,
-        map: &EngineMap,
-        dirty: &Arc<DirtySpaces>,
-    ) {
-        // Read before the log lock: `record_first_touch` takes the log lock
-        // under the engine lock.
-        let (frontier, since) = {
-            let engine = engine.lock();
-            (engine.checkpoint_frontiers(), engine.version_vector())
-        };
-        let mut slot = self.inner.lock();
-        let Some(entries) = slot.as_mut() else {
-            return;
-        };
-        let evicted_from = Some(Arc::clone(map));
-        if let Some(entry) = entries
-            .iter_mut()
-            .find(|entry| Arc::ptr_eq(&entry.engine, engine))
-        {
-            entry.evicted_from = evicted_from;
-            return;
-        }
-        dirty.checkpoint_opened();
-        entries.push(RevertEntry {
-            doc_key: doc_key.clone(),
-            engine: SharedEngine::clone(engine),
-            frontier,
-            since,
-            dirty: Arc::clone(dirty),
-            evicted_from,
         });
     }
 
@@ -228,7 +184,7 @@ impl RevertLog {
     }
 }
 
-/// Rewind every recorded engine to its checkpoint and mark its space dirty.
+/// Rewind every recorded engine to its checkpoint and mark its document dirty.
 /// Shared by the two abort paths: [`DetachedRevert::revert`] (commit/apply
 /// failure) and [`RevertScope`]'s panic-net `Drop`.
 fn revert_entries(entries: Vec<RevertEntry>) {
@@ -252,16 +208,12 @@ fn revert_entries(entries: Vec<RevertEntry>) {
             }
             past_an_import
         };
-        if let Some(map) = &entry.evicted_from {
-            map.lock()
-                .insert(entry.doc_key.clone(), SharedEngine::clone(&entry.engine));
-        }
         // A snapshot pass may have exported this engine with the
         // rolled-back writes in it. Counted before `entry` drops, so a pass
         // that waited for the checkpoint to close sees the rewind and writes
         // nothing (`LoroEngineRegistry::no_rewind_since`). Marked after the
         // rewind, so whichever stamp that pass captured is the older one: the
-        // space stays dirty and the next pass saves the engine as it now is.
+        // document stays dirty and the next pass saves the engine as it now is.
         entry.dirty.engine_rewound(past_an_import);
         entry.dirty.mark(&entry.doc_key);
     }
@@ -342,18 +294,10 @@ impl DetachedRevert {
     /// The Loro update each recorded engine gained since its checkpoint: what
     /// the transaction saves in `loro_doc_delta` before it commits.
     ///
-    /// An engine the transaction read and did not write yields nothing. Nor
-    /// does one `registry` no longer holds: the purge of a space evicts its
-    /// engine and deletes its saved rows in the same transaction.
-    pub(crate) fn deltas(
-        &self,
-        registry: &crate::loro::registry::LoroEngineRegistry,
-    ) -> Result<Vec<(DocKey, Vec<u8>)>, agaric_core::error::AppError> {
+    /// An engine the transaction read and did not write yields nothing.
+    pub(crate) fn deltas(&self) -> Result<Vec<(DocKey, Vec<u8>)>, agaric_core::error::AppError> {
         let mut deltas = Vec::with_capacity(self.entries.len());
         for entry in &self.entries {
-            if !registry.holds(&entry.doc_key, &entry.engine) {
-                continue;
-            }
             let engine = entry.engine.lock();
             if engine.checkpoint_frontiers() == entry.frontier {
                 continue;

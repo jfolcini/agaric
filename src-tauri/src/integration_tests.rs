@@ -157,7 +157,7 @@ async fn settle_bg_tasks(mat: &Materializer) {
 // ops under test — delta == 0 — which this file does not use.)
 
 /// Seed one pre-existing ROOT page into BOTH the SQL `blocks` table and the
-/// per-space Loro engine tree, then register it in [`TEST_SPACE_ID`].
+/// engine tree, then register it in [`TEST_SPACE_ID`].
 ///
 /// A brand-new root page created via an op resolves no space yet and would
 /// take the SQL-only fallback, so — like the conformance/undo harnesses — a
@@ -233,7 +233,7 @@ async fn create_child_via_engine(
 }
 
 /// ENGINE-PATH GUARD: assert every `id` is present in the
-/// per-space Loro engine tree. The SQL-only fallback never touches the engine,
+/// engine tree. The SQL-only fallback never touches the engine,
 /// so this proves the ops genuinely ran the production `apply_*_via_loro` path
 /// (dense reproject) — not the fallback whose provisional `index + 1`
 /// positions would only COINCIDENTALLY match dense ranks. A future regression

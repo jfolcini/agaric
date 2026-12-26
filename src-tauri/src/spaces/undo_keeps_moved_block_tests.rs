@@ -72,7 +72,7 @@ impl Device {
     }
 
     /// The live blocks under `parent`, in order, as the rows have them, after
-    /// checking that the space's doc has the same.
+    /// checking that the document has the same.
     async fn children(&self, parent: &BlockId) -> Vec<String> {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT id FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \

@@ -2110,7 +2110,7 @@ pub const DEFAULT_PROPERTY_DEFS: [(&str, &str, Option<&str>); 5] = [
 ];
 
 /// Give `space_id`, a space just created, the [`DEFAULT_PROPERTY_DEFS`]: one
-/// `SetPropertyDef` each, so the space's doc carries them to every device that
+/// `SetPropertyDef` each, so the document carries them to every device that
 /// receives the space.
 pub async fn seed_default_property_defs_in_tx(
     tx: &mut CommandTx,

@@ -225,7 +225,7 @@ pub(super) async fn op(
     (op_type, block_id, serde_json::from_str(&payload).unwrap())
 }
 
-/// The blocks of the space's doc holding a value under `key`, by block.
+/// The blocks of the document holding a value under `key`, by block.
 pub(super) fn engine_holders(mat: &Materializer, key: &str) -> Vec<String> {
     let mut held: Vec<String> = mat
         .loro_state()

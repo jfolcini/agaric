@@ -87,7 +87,7 @@ pub(super) async fn apply_op_with_mode(
     // under SQLite's default DEFERRED isolation.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "materializer_apply_op").await?;
     // Arm the engine-rollback scope for this single-op apply. The
-    // `apply_op_projected` call below mutates the canonical per-space engine IN
+    // `apply_op_projected` call below mutates the canonical engine IN
     // PLACE (outside the SQL tx's atomicity); each mutation handler's
     // `for_doc_recording` captures the touched space's pre-op checkpoint into
     // the armed log. If the projection or the commit fails, the engine is
@@ -578,7 +578,7 @@ fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, bloc
 /// `engine_apply` directly (no JSON round-trip through a stored
 /// payload).  Errors inside `engine_apply`
 /// are absorbed (warn + skip) so this helper has nothing to propagate.
-/// Per-call cost is bounded by the per-space engine lock + the engine's
+/// Per-call cost is bounded by the engine lock + the engine's
 /// per-block-id mutation (single-digit microseconds).
 ///
 /// Members the engine lacks are skipped and counted, one by one: the seed may

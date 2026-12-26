@@ -1,0 +1,137 @@
+//! What two devices show when one document holds every space (#7901): a page
+//! that changes space takes its blocks and their property types along, pages
+//! are ordered within their space, and a space deleted for good on one device
+//! is gone on the other.
+
+use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+use super::two_device_move_tests::{Device, met, settle};
+
+impl Device {
+    async fn define_as(&self, space: &str, key: &str, value_type: &str) {
+        crate::commands::create_property_def_inner(
+            &self.pool,
+            self.id,
+            &self.mat,
+            space,
+            key.to_owned(),
+            value_type.to_owned(),
+            None,
+        )
+        .await
+        .unwrap();
+        self.mat.flush_background().await.unwrap();
+    }
+
+    /// The spaces that define `key`.
+    async fn spaces_defining(&self, key: &str) -> Vec<String> {
+        sqlx::query_scalar("SELECT space_id FROM property_definitions WHERE key = ? ORDER BY 1")
+            .bind(key)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    /// The page titles of `space`, in the order they are listed.
+    async fn titles_in(&self, space: &str) -> Vec<String> {
+        sqlx::query_scalar(
+            "SELECT content FROM blocks \
+             WHERE space_id = ? AND parent_id IS NULL AND block_type = 'page' \
+               AND deleted_at IS NULL \
+             ORDER BY position, id",
+        )
+        .bind(space)
+        .fetch_all(&self.pool)
+        .await
+        .unwrap()
+    }
+}
+
+/// `estimate` is a number in the space the page goes to and undefined in its
+/// own. The value on a block below the page takes
+/// the type the new space gives it, on both devices.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_s_move_takes_its_blocks_and_retypes_their_values_7901() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    a.define_as(SPACE_WORK_ULID, "estimate", "number").await;
+    let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
+    let block = a.block(&page, "task").await;
+    let below = a.block(&block, "step").await;
+    met(&a, &b).await;
+
+    b.set(&below, "estimate", "5").await;
+    a.move_page(&page, SPACE_WORK_ULID).await;
+    settle(&a, &b).await;
+
+    for device in [&a, &b] {
+        for id in [&page, &block, &below] {
+            let space: Option<String> =
+                sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
+                    .bind(id.as_str())
+                    .fetch_one(&device.pool)
+                    .await
+                    .unwrap();
+            assert_eq!(space.as_deref(), Some(SPACE_WORK_ULID), "{}", device.id);
+        }
+        let values: Vec<(Option<String>, Option<f64>)> = sqlx::query_as(
+            "SELECT value_text, value_num FROM block_properties \
+             WHERE block_id = ? AND key = 'estimate'",
+        )
+        .bind(below.as_str())
+        .fetch_all(&device.pool)
+        .await
+        .unwrap();
+        assert_eq!(values, [(None, Some(5.0))], "{}", device.id);
+    }
+}
+
+/// Pages made in turns in two spaces, on two devices, end in one order in each
+/// space on both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_space_lists_its_own_pages_in_one_order_on_both_devices_7901() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    a.page("P1", SPACE_PERSONAL_ULID).await;
+    a.page("W1", SPACE_WORK_ULID).await;
+    met(&a, &b).await;
+    let moved = a.page("P2", SPACE_PERSONAL_ULID).await;
+    b.page("W2", SPACE_WORK_ULID).await;
+    a.page("W3", SPACE_WORK_ULID).await;
+    a.move_page(&moved, SPACE_WORK_ULID).await;
+    settle(&a, &b).await;
+
+    for space in [SPACE_PERSONAL_ULID, SPACE_WORK_ULID] {
+        assert_eq!(a.titles_in(space).await, b.titles_in(space).await);
+    }
+    assert_eq!(a.titles_in(SPACE_PERSONAL_ULID).await, ["P1"]);
+    assert_eq!(a.titles_in(SPACE_WORK_ULID).await[0], "W1");
+    assert_eq!(a.titles_in(SPACE_WORK_ULID).await.len(), 4);
+}
+
+/// A deletes a space for good while B defines a property in it. The
+/// definition has no space to belong to on either device, and both go on
+/// syncing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_property_defined_in_a_space_another_device_purged_is_gone_7901() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let space = a.space("Garden").await;
+    met(&a, &b).await;
+
+    b.define_as(space.as_str(), "sown", "date").await;
+    a.purge(&space).await;
+    settle(&a, &b).await;
+
+    for device in [&a, &b] {
+        assert_eq!(device.row(&space).await, None, "{}", device.id);
+        assert_eq!(
+            device.spaces_defining("sown").await,
+            Vec::<String>::new(),
+            "{}",
+            device.id
+        );
+    }
+    let page = b.page("After", SPACE_WORK_ULID).await;
+    settle(&a, &b).await;
+    assert!(
+        a.row(&page).await.is_some(),
+        "the next change still arrives"
+    );
+}

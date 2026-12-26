@@ -91,7 +91,7 @@ async fn recover_reprojects_remote_content_from_engine_2504() {
     let (pool, _dir) = test_pool().await;
 
     // Device A authors a "remote" page + a content child under it (+ a
-    // property and a tag) into a real per-space Loro engine, and B persists
+    // property and a tag) into a real engine, and B persists
     // A's snapshot in `loro_doc_state`. The content child lives UNDER the
     // page so its `page_id` is derivable (a parentless block would resolve
     // to NULL and could not exercise the derived-cache rebuild).
@@ -1309,9 +1309,8 @@ async fn a_lost_blocks_table_comes_back_with_what_its_delta_rows_hold() {
     agaric_engine::loro::snapshot::rehydrate_registry(&pool, &registry, "dev-mine")
         .await
         .unwrap();
-    assert_eq!(
-        registry.docs_containing("PAGEPEER"),
-        [DocKey::vault()],
+    assert!(
+        registry.holds_block("PAGEPEER"),
         "the boot after the recovery still has the peer's page"
     );
 }

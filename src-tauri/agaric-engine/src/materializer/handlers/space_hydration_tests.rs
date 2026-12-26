@@ -13,11 +13,10 @@
 
 use crate::loro::doc_key::{DocKey, doc_of};
 use crate::loro::engine::PropertyValue;
-use agaric_core::ulid::{AttachmentId, BlockId};
+use agaric_core::ulid::BlockId;
 use agaric_store::op::{
-    AddAttachmentPayload, AddPageAliasPayload, AddTagPayload, CreateBlockPayload,
-    DeleteBlockPayload, EditBlockPayload, MoveBlockPayload, OpPayload, SPACE_PROPERTY_KEY,
-    SetPropertyPayload,
+    AddPageAliasPayload, AddTagPayload, CreateBlockPayload, DeleteBlockPayload, EditBlockPayload,
+    MoveBlockPayload, OpPayload, SPACE_PROPERTY_KEY, SetPropertyPayload,
 };
 use agaric_store::space::SpaceId;
 use agaric_store::test_support::init_pool;
@@ -85,6 +84,21 @@ async fn apply_set_property_direct(
         .await
         .expect("apply_set_property_via_loro");
     tx.commit().await.expect("commit");
+}
+
+/// A `SetProperty` of a text `value`.
+fn set_property_op(block_id: &str, key: &str, value: &str) -> OpPayload {
+    OpPayload::SetProperty(SetPropertyPayload {
+        block_id: BlockId::from_trusted(block_id),
+        key: key.into(),
+        value_text: Some(value.into()),
+        value_num: None,
+        value_date: None,
+        value_ref: None,
+        value_bool: None,
+        prior: None,
+        value_list: None,
+    })
 }
 
 fn create_op(block_id: &str, block_type: &str, parent: Option<&str>, content: &str) -> OpPayload {
@@ -594,8 +608,8 @@ async fn clearing_space_skips_hydration() {
 //    durably a member of BOTH docs (both persisted as `loro_doc_state`
 //    snapshots), so a peer importing S1's doc re-asserted S1 over the moved
 //    blocks and resurrected their stale content/parent/position. The test
-//    exports BOTH per-space docs after a reassignment, imports each into a
-//    FRESH peer's per-space engine, and asserts the subtree lives ONLY in S2.
+//    exports the document after a reassignment, imports each into a
+//    FRESH peer's engine, and asserts the subtree lives ONLY in S2.
 // --------------------------------------------------------------------------
 
 const SPACE2_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC1";
@@ -1123,134 +1137,9 @@ async fn the_undo_of_a_nested_page_s_move_leaves_it_a_root_without_its_parent() 
     assert_eq!(sql_row(&pool, NEST_P).await.0, None);
 }
 
-const KEPT: &str = "01HZ0000000000000000KEPT5B";
-
-/// S1's page with its child, as another device's move to S2 left them here:
-/// the page purged from S1's doc and seeded into S2's, its rows in S2.
-async fn page_another_device_moved(pool: &SqlitePool, state: &crate::loro::shared::LoroState) {
-    state
-        .registry
-        .for_doc(&doc_of(&space()), DEVICE_ID)
-        .expect("s1")
-        .engine_mut()
-        .apply_purge_block(PAGE_ID)
-        .expect("purge");
-    let mut guard = state
-        .registry
-        .for_doc(&doc_of(&space2()), DEVICE_ID)
-        .expect("s2");
-    let engine = guard.engine_mut();
-    engine
-        .apply_create_block_at(PAGE_ID, "page", "page", None, usize::MAX)
-        .expect("page");
-    engine
-        .apply_create_block_at(CHILD_ID, "content", "child", Some(PAGE_ID), usize::MAX)
-        .expect("child");
-    sqlx::query("UPDATE blocks SET space_id = ? WHERE id IN (?, ?)")
-        .bind(SPACE2_ID)
-        .bind(PAGE_ID)
-        .bind(CHILD_ID)
-        .execute(pool)
-        .await
-        .expect("the import's rows");
-}
-
-async fn page_with_child_in_s1() -> (SqlitePool, TempDir, crate::loro::shared::LoroState) {
-    let (pool, dir) = fresh_pool_with_registered_space().await;
-    register_second_space(&pool).await;
-    let state = crate::loro::shared::LoroState::new();
-    apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
-    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
-    apply(
-        &pool,
-        &state,
-        create_op(CHILD_ID, "content", Some(PAGE_ID), "child"),
-    )
-    .await;
-    (pool, dir, state)
-}
-
-fn holders(state: &crate::loro::shared::LoroState, id: &str) -> Vec<crate::loro::doc_key::DocKey> {
-    state.registry.docs_containing(id)
-}
-
-async fn carry_dragged(pool: &SqlitePool, state: &crate::loro::shared::LoroState) -> bool {
-    let mut conn = pool.acquire().await.expect("conn");
-    crate::apply::loro_apply::seed_block_under(
-        &mut conn,
-        (&state.registry, &state.revert),
-        DEVICE_ID,
-        &BlockId::from_trusted(KEPT),
-        PAGE_ID,
-    )
-    .await
-    .expect("carry")
-}
-
-/// A block this device dragged under a page another device moved is in no
-/// doc once the purge lands; it is seeded under the page where the page is.
-#[tokio::test]
-async fn a_block_dragged_under_a_page_that_moved_is_seeded_where_the_page_is_7586() {
-    let (pool, _dir, state) = page_with_child_in_s1().await;
-    apply(&pool, &state, create_op(NEST_Q, "page", None, "q")).await;
-    apply(&pool, &state, set_space_op(NEST_Q, Some(SPACE_ID))).await;
-    apply(
-        &pool,
-        &state,
-        create_op(KEPT, "content", Some(NEST_Q), "dragged here"),
-    )
-    .await;
-    apply(
-        &pool,
-        &state,
-        OpPayload::MoveBlock(MoveBlockPayload {
-            block_id: BlockId::from_trusted(KEPT),
-            new_parent_id: Some(BlockId::from_trusted(PAGE_ID)),
-            new_position: 1,
-            new_index: Some(0),
-            prior: None,
-        }),
-    )
-    .await;
-    state
-        .registry
-        .for_doc(&doc_of(&space()), DEVICE_ID)
-        .expect("s1")
-        .engine_mut()
-        .apply_purge_block(PAGE_ID)
-        .expect("the mover's purge took the page and the block under it");
-    assert!(
-        !carry_dragged(&pool, &state).await,
-        "no doc holds the page: it was purged for good, and the block with it"
-    );
-    assert_eq!(holders(&state, KEPT), vec![]);
-
-    page_another_device_moved(&pool, &state).await;
-    assert!(
-        carry_dragged(&pool, &state).await,
-        "the page is in S2's doc"
-    );
-
-    assert_eq!(holders(&state, KEPT), vec![doc_of(&space2())]);
-    let row = sql_row(&pool, KEPT).await;
-    assert_eq!(
-        (row.0.as_deref(), row.2.as_deref()),
-        (Some(PAGE_ID), Some(SPACE2_ID)),
-        "under the page, in its space"
-    );
-    let parent = state
-        .registry
-        .with_engine(&doc_of(&space2()), DEVICE_ID, |engine| {
-            engine.read_parent(KEPT)
-        })
-        .expect("s2")
-        .expect("read");
-    assert_eq!(parent.as_deref(), Some(PAGE_ID));
-}
-
 // --------------------------------------------------------------------------
 // 10. A page's aliases are doc state like its properties and tags, so
-//     the hydration that seeds a page into a space's doc seeds them too: an
+//     the hydration that seeds a page into the document seeds them too: an
 //     alias written while the page had no space, and the aliases of a page
 //     reassigned to another space, whose old doc is pruned with the page. A
 //     doc without them tells a peer the page has none, and the page's next
@@ -1409,11 +1298,10 @@ async fn a_lost_block_returns_to_its_sql_place_among_reordered_siblings_5670() {
     );
 }
 
-/// The repair of one lost block of a page is no licence for its neighbours: a
-/// sibling a sync import deferred stays out of the doc, and siblings SQL ranks
-/// apart from the doc end in the doc's order.
+/// The repair of one lost block of a page puts it back at its place, and
+/// siblings SQL ranks apart from the doc end in the doc's order.
 #[tokio::test]
-async fn a_repair_seeds_only_the_lost_block_and_ranks_its_siblings_as_the_doc_does() {
+async fn a_repair_seeds_the_lost_block_and_ranks_its_siblings_as_the_doc_does() {
     use crate::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
 
     let (pool, _dir) = fresh_pool_with_registered_space().await;
@@ -1424,20 +1312,13 @@ async fn a_repair_seeds_only_the_lost_block_and_ranks_its_siblings_as_the_doc_do
         stamp(&pool, id, PAGE_ID, rank).await;
     }
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
-    for lost in [RANKED[3], RANKED[4]] {
-        state
-            .registry
-            .for_doc(&doc_of(&space()), DEVICE_ID)
-            .expect("s1")
-            .engine_mut()
-            .apply_purge_block(lost)
-            .expect("the engine loses it");
-    }
-    sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
-        .bind(RANKED[4])
-        .execute(&pool)
-        .await
-        .expect("an import defers R5");
+    state
+        .registry
+        .for_doc(&doc_of(&space()), DEVICE_ID)
+        .expect("s1")
+        .engine_mut()
+        .apply_purge_block(RANKED[3])
+        .expect("the engine loses it");
     sqlx::query("UPDATE blocks SET position = 3 - position WHERE id IN (?, ?)")
         .bind(RANKED[0])
         .bind(RANKED[1])
@@ -1459,215 +1340,11 @@ async fn a_repair_seeds_only_the_lost_block_and_ranks_its_siblings_as_the_doc_do
         .engine_mut()
         .children_ordered_block_ids(Some(PAGE_ID))
         .expect("children");
-    assert_eq!(in_doc, RANKED[..4], "R4 is back and R5 is not");
+    assert_eq!(in_doc, RANKED, "R4 is back at its place");
     assert_eq!(
-        sql_children(&pool, PAGE_ID).await[..4],
-        RANKED[..4],
+        sql_children(&pool, PAGE_ID).await,
+        RANKED,
         "SQL shows the doc's order"
-    );
-}
-
-/// A page and its child that a sync import took out of the doc: both wait in
-/// `sync_deferred_purges`, in SQL and in no engine.
-async fn page_awaiting_its_purge() -> (SqlitePool, TempDir, crate::loro::shared::LoroState) {
-    let (pool, dir) = fresh_pool_with_registered_space().await;
-    let state = crate::loro::shared::LoroState::new();
-    apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
-    apply(
-        &pool,
-        &state,
-        create_op(CHILD_ID, "content", Some(PAGE_ID), "child"),
-    )
-    .await;
-    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
-    state
-        .registry
-        .for_doc(&doc_of(&space()), DEVICE_ID)
-        .expect("s1")
-        .engine_mut()
-        .apply_purge_block(PAGE_ID)
-        .expect("an import takes the page out of the doc");
-    for id in [PAGE_ID, CHILD_ID] {
-        sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
-            .bind(id)
-            .execute(&pool)
-            .await
-            .expect("Pass D defers it");
-    }
-    (pool, dir, state)
-}
-
-/// The deferred blocks the sweep is to keep as edited.
-async fn edited_awaiting_purge(pool: &SqlitePool) -> Vec<String> {
-    sqlx::query_scalar(
-        "SELECT block_id FROM sync_deferred_purges WHERE edited = 1 ORDER BY block_id",
-    )
-    .fetch_all(pool)
-    .await
-    .expect("read the deferred purges")
-}
-
-fn edit_op(block_id: &str, to_text: &str) -> OpPayload {
-    OpPayload::EditBlock(EditBlockPayload {
-        block_id: BlockId::from_trusted(block_id),
-        to_text: to_text.into(),
-        prev_edit: None,
-        prior_text: None,
-    })
-}
-
-/// A `SetProperty` of a text `value`, or of a date for the two date keys.
-fn set_property_op(block_id: &str, key: &str, value: &str) -> OpPayload {
-    let is_date = matches!(key, "due_date" | "scheduled_date");
-    OpPayload::SetProperty(SetPropertyPayload {
-        block_id: BlockId::from_trusted(block_id),
-        key: key.into(),
-        value_text: (!is_date).then(|| value.into()),
-        value_num: None,
-        value_date: is_date.then(|| value.into()),
-        value_ref: None,
-        value_bool: None,
-        prior: None,
-        value_list: None,
-    })
-}
-
-fn tag_op(block_id: &str) -> OpPayload {
-    OpPayload::AddTag(AddTagPayload {
-        block_id: BlockId::from_trusted(block_id),
-        tag_id: BlockId::from_trusted(TAG_ID),
-    })
-}
-
-fn attachment_op(block_id: &str) -> OpPayload {
-    OpPayload::AddAttachment(AddAttachmentPayload {
-        attachment_id: AttachmentId::from_trusted("01HZ00000000000000000000F1"),
-        block_id: BlockId::from_trusted(block_id),
-        mime_type: "image/png".into(),
-        filename: "added.png".into(),
-        size_bytes: 5,
-        fs_path: "attachments/added.png".into(),
-        content_hash: None,
-    })
-}
-
-/// A local edit of a block whose purge waits for the sweep finds no engine
-/// node and reaches SQL alone. Each kind that does marks the block, so the
-/// sweep keeps it: its text, a property, its task state, a date. So do a tag
-/// and an attachment.
-#[tokio::test]
-async fn a_local_edit_of_a_block_awaiting_its_purge_marks_it_for_the_sweep() {
-    for (block, op) in [
-        (CHILD_ID, edit_op(CHILD_ID, "child, edited here")),
-        (PAGE_ID, edit_op(PAGE_ID, "page, renamed here")),
-        (CHILD_ID, set_property_op(CHILD_ID, "note", "hi")),
-        (CHILD_ID, set_property_op(CHILD_ID, "todo_state", "TODO")),
-        (
-            CHILD_ID,
-            set_property_op(CHILD_ID, "due_date", "2026-05-01"),
-        ),
-        (
-            CHILD_ID,
-            set_property_op(CHILD_ID, "scheduled_date", "2026-05-01"),
-        ),
-        (CHILD_ID, set_property_op(CHILD_ID, "priority", "A")),
-        (CHILD_ID, tag_op(CHILD_ID)),
-        (CHILD_ID, attachment_op(CHILD_ID)),
-    ] {
-        let (pool, _dir, state) = page_awaiting_its_purge().await;
-        if matches!(op, OpPayload::AddTag(_)) {
-            apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
-        }
-        assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
-
-        apply(&pool, &state, op.clone()).await;
-
-        assert_eq!(edited_awaiting_purge(&pool).await, [block], "{op:?}");
-    }
-}
-
-/// The mark is the edit's: an edit that rolls back leaves none.
-#[tokio::test]
-async fn an_edit_that_rolls_back_leaves_the_block_unmarked() {
-    let (pool, _dir, state) = page_awaiting_its_purge().await;
-    let record =
-        agaric_store::op_log::append_local_op(&pool, DEVICE_ID, edit_op(CHILD_ID, "edited"))
-            .await
-            .expect("append op");
-
-    let mut tx = pool.begin().await.expect("begin");
-    super::apply_op_tx(&mut tx, &record, None, &state)
-        .await
-        .expect("apply_op_tx");
-    let marked_in_tx: i64 = sqlx::query_scalar("SELECT SUM(edited) FROM sync_deferred_purges")
-        .fetch_one(&mut *tx)
-        .await
-        .expect("read inside the transaction");
-    tx.rollback().await.expect("rollback");
-
-    assert_eq!(marked_in_tx, 1, "the mark is written with the edit");
-    assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
-}
-
-/// A replayed edit first ran before the purge arrived, when the purging
-/// device may have seen it: it marks nothing.
-#[tokio::test]
-async fn a_replayed_edit_of_a_block_awaiting_its_purge_does_not_mark_it() {
-    for op in [
-        edit_op(CHILD_ID, "edited before the purge"),
-        set_property_op(CHILD_ID, "note", "hi"),
-        tag_op(CHILD_ID),
-        attachment_op(CHILD_ID),
-    ] {
-        let (pool, _dir, state) = page_awaiting_its_purge().await;
-        if matches!(op, OpPayload::AddTag(_)) {
-            apply(&pool, &state, create_op(TAG_ID, "tag", None, "urgent")).await;
-        }
-        let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, op)
-            .await
-            .expect("append op");
-
-        let mut tx = pool.begin().await.expect("begin");
-        crate::apply::kernel::apply_op_tx_with_mode(
-            &mut tx,
-            &record,
-            None,
-            &state,
-            crate::apply::kernel::ApplyMode::ReplayRouted,
-        )
-        .await
-        .expect("replay the op");
-        tx.commit().await.expect("commit");
-
-        assert_eq!(edited_awaiting_purge(&pool).await, Vec::<String>::new());
-    }
-}
-
-/// A block a sync import took out of its doc waits in
-/// `sync_deferred_purges` for the pull's sweep. Boot replays the sync inbox
-/// before the repair runs, so the repair can meet one, and must not seed it
-/// back into the doc it left.
-#[tokio::test]
-async fn the_repair_leaves_a_block_a_sync_import_deferred_5712() {
-    use crate::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
-
-    let (pool, _dir, state) = page_awaiting_its_purge().await;
-
-    let mut tx = pool.begin().await.expect("begin");
-    let missing = hydrate_engine_missing_blocks(&mut tx, &state, DEVICE_ID)
-        .await
-        .expect("repair");
-    tx.commit().await.expect("commit");
-
-    assert_eq!(missing, 0, "a deferred block is not a missing one");
-    assert!(
-        !state
-            .registry
-            .for_doc(&doc_of(&space()), DEVICE_ID)
-            .expect("s1")
-            .engine_mut()
-            .contains_block(PAGE_ID),
-        "the page stays out of the doc it left"
     );
 }
 

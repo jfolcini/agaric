@@ -1304,7 +1304,7 @@ async fn deleted_at_of(pool: &SqlitePool, block_id: &str) -> Option<i64> {
         .unwrap()
 }
 
-/// The space block's later ops route through the space's own doc, so
+/// The space block's later ops route through the document, so
 /// a rename and a delete on A reach B. The re-projection of the renamed block
 /// must leave its `space_id` NULL (a space is not a page of itself), and the
 /// engine-side delete keeps A's engine and SQL agreeing, so the freshness

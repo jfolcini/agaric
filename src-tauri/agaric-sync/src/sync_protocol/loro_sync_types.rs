@@ -68,7 +68,7 @@ pub enum LoroSyncMessage {
         /// Wire envelope version; locked to
         /// [`LORO_SYNC_PROTOCOL_VERSION`] at send time.
         protocol_version: u8,
-        /// Per-space scope (matches `LoroEngineRegistry` keying).
+        /// The document's key.
         space_id: DocKey,
         /// Loro snapshot bytes.
         bytes: Vec<u8>,
@@ -91,7 +91,7 @@ pub enum LoroSyncMessage {
         /// Wire envelope version; locked to
         /// [`LORO_SYNC_PROTOCOL_VERSION`] at send time.
         protocol_version: u8,
-        /// Per-space scope (matches `LoroEngineRegistry` keying).
+        /// The document's key.
         space_id: DocKey,
         /// The encoded peer-vv used as the `from` of
         /// `ExportMode::updates(&from_vv)`.
@@ -118,7 +118,7 @@ pub enum LoroSyncChunkedHeader {
         /// header-level check, so version-mismatch handling stays in
         /// exactly one place).
         protocol_version: u8,
-        /// Per-space scope (matches `LoroEngineRegistry` keying).
+        /// The document's key.
         space_id: DocKey,
         /// Exact byte count of the binary payload that follows the
         /// header on the wire.
@@ -128,7 +128,7 @@ pub enum LoroSyncChunkedHeader {
     Update {
         /// See [`LoroSyncChunkedHeader::Snapshot::protocol_version`].
         protocol_version: u8,
-        /// Per-space scope (matches `LoroEngineRegistry` keying).
+        /// The document's key.
         space_id: DocKey,
         /// The encoded peer-vv (inline — version vectors are tiny).
         from_vv: LoroVersionVector,

@@ -577,7 +577,7 @@ where
 /// anchor / root).
 ///
 /// `chain` exists for the engine fan-out: the SQL UPDATE restores the
-/// ancestors but the per-space Loro engine is per-block-id, so the caller must
+/// ancestors but the engine is per-block-id, so the caller must
 /// drive `RestoreBlock` onto the engine for every id in `chain`. `topmost`
 /// exists for the re-derivation root (page/space + tag inheritance
 /// recompute climbs from there). Both are empty / `None` when nothing was
@@ -622,7 +622,7 @@ pub struct RestoredAncestorChain {
 ///
 /// The caller can drive page/space re-derivation and tag-inheritance recompute
 /// from `topmost` so the whole reconnected subtree is refreshed, and MUST fan
-/// the `chain` out to the per-space Loro engine — the SQL UPDATE clears
+/// the `chain` out to the engine — the SQL UPDATE clears
 /// `deleted_at` upward but the engine is per-block-id, so without an engine
 /// fan-out the ancestors stay tombstoned in the CRDT and a later reproject
 /// re-deletes them in SQL (self-perpetuating divergence). Idempotent: a re-run
@@ -661,7 +661,7 @@ pub async fn restore_deleted_ancestor_chain(
     // chain, i.e. the block whose own parent is live-or-NULL. An empty result
     // means the parent chain was already live, so there is nothing to restore.
     // We capture every id (not just the topmost) because the caller fans
-    // each one out to the per-space Loro engine; the topmost is the last row
+    // each one out to the engine; the topmost is the last row
     // (greatest depth) and drives the re-derivation root.
     // dynamic-sql: recursive CTE assembled from `deleted_chain_cte!()` at runtime
     let chain: Vec<String> = sqlx::query_scalar::<_, String>(concat!(

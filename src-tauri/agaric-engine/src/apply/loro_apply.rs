@@ -334,155 +334,6 @@ pub fn place_page(
     engine.place_in_space(page.as_str(), space.as_str(), at)
 }
 
-/// Record on `block_id`, just seeded into `doc_key`'s doc, the move that
-/// brought it there: when, and what this device had of each of `docs`.
-pub fn stamp_move(
-    (registry, revert): EngineWrite<'_>,
-    device_id: &str,
-    block_id: &str,
-    doc_key: &DocKey,
-    at: i64,
-    docs: Vec<(DocKey, Vec<u8>)>,
-) -> Result<(), AppError> {
-    let docs = docs
-        .into_iter()
-        .map(|(doc_key, vv)| (doc_key.as_str().to_owned(), vv))
-        .collect();
-    let mut guard = registry.for_doc_recording(doc_key, device_id, revert)?;
-    let engine = guard.engine_mut();
-    engine.stamp_moved_at(block_id, at)?;
-    engine.note_what_the_move_saw(block_id, docs)
-}
-
-/// `now`, or the first time after the last move of `block_id` when that is
-/// later.
-pub fn move_time_after(
-    registry: &crate::loro::registry::LoroEngineRegistry,
-    block_id: &str,
-    now: i64,
-) -> Result<i64, AppError> {
-    let under = registry.latest_moved_at_under(block_id);
-    let Some(last) = under.max(registry.last_moved_at(block_id)) else {
-        return Ok(now);
-    };
-    let after = last
-        .checked_add(1)
-        .ok_or_else(|| AppError::validation("a page's move time is out of range".to_owned()))?;
-    Ok(now.max(after))
-}
-
-/// Seed `block_id`, which no doc holds, with the blocks under it, under
-/// `parent` in the doc that holds `parent`. Returns whether one does: a
-/// parent no doc holds was purged for good, and the block with it. The block
-/// takes the time of the move that brought `parent` there, as if that move
-/// had taken it along.
-pub async fn seed_block_under(
-    conn: &mut sqlx::SqliteConnection,
-    engines: EngineWrite<'_>,
-    device_id: &str,
-    block_id: &agaric_core::ulid::BlockId,
-    parent: &str,
-) -> Result<bool, AppError> {
-    let block = block_id.as_str();
-    let Some(to) = engines.0.docs_containing(parent).into_iter().next() else {
-        return Ok(false);
-    };
-    sqlx::query!(
-        "UPDATE blocks SET parent_id = ? WHERE id = ?",
-        parent,
-        block
-    )
-    .execute(&mut *conn)
-    .await?;
-    // The rows of the group are as the last import left them, and the seed
-    // ranks from its slot on.
-    let group = engines.0.with_engine(&to, device_id, |engine| {
-        engine.children_ordered_block_ids(Some(parent))
-    })??;
-    crate::loro::projection::reproject_dense_positions(conn, &group).await?;
-    hydrate_page_subtree_into_engine(
-        conn,
-        engines,
-        device_id,
-        block_id,
-        &to,
-        SeedRank::Stamp,
-        None,
-    )
-    .await?;
-    {
-        let mut guard = engines.0.for_doc_recording(&to, device_id, engines.1)?;
-        let engine = guard.engine_mut();
-        if let Some(at) = engine.moved_at(parent) {
-            engine.stamp_moved_at(block, at)?;
-        }
-    }
-    agaric_store::block_descendants::rederive_page_and_space_ids(conn, block).await?;
-    tag_inheritance::recompute_subtree_inheritance(conn, block).await?;
-    Ok(true)
-}
-
-/// Drop `block_id`'s subtree from `old_doc` before it is seeded
-/// into its new one, so no block is a member of two docs. A nested
-/// page keeps its own space, so it and its subtree stay in this doc —
-/// re-rooted, since their parent is leaving it — and SQL follows as it does
-/// for any reparent: `parent_id` NULL, because a page cannot hang under a
-/// block of another space's doc, and its subtree's inherited tags recomputed,
-/// because they came down that parent chain. The prune moves blocks
-/// between sibling groups, so every group it changed is reprojected to its
-/// dense rank in the same tx, exactly as the destination group is by the
-/// hydration that follows. A block absent from the old engine (projected
-/// SQL-only) has no group there to reproject. `left_at` is what
-/// `LoroEngine::mark_left_at` takes of the move it leaves for.
-pub async fn prune_subtree_from_space_doc(
-    conn: &mut sqlx::SqliteConnection,
-    (registry, revert): EngineWrite<'_>,
-    device_id: &str,
-    block_id: &str,
-    old_doc: &DocKey,
-    left_at: Option<(i64, Option<crate::loro::engine::MoveSaw>)>,
-) -> Result<(), AppError> {
-    use crate::loro::projection;
-
-    let (detached, groups) = {
-        let mut guard = registry.for_doc_recording(old_doc, device_id, revert)?;
-        let engine = guard.engine_mut();
-        let old_parent = engine.read_block(block_id)?.map(|s| s.parent_id);
-        let detached = engine.detach_nested_pages(block_id)?;
-        if let Some((at, saw)) = left_at.filter(|_| old_parent.is_some()) {
-            engine.mark_left_at(block_id, at, saw)?;
-        }
-        engine.apply_purge_block(block_id)?;
-        let mut groups: Vec<Vec<String>> = Vec::new();
-        if let Some(parent) = &old_parent {
-            groups.push(engine.children_ordered_block_ids(parent.as_deref())?);
-        }
-        // The root forest, unless the departed block was itself a root and
-        // the group above already is it.
-        if !detached.is_empty() && !matches!(&old_parent, Some(None)) {
-            groups.push(engine.children_ordered_block_ids(None)?);
-        }
-        (detached, groups)
-    };
-    if !detached.is_empty() {
-        let detached_json = serde_json::to_string(&detached)?;
-        sqlx::query!(
-            "UPDATE blocks SET parent_id = NULL \
-             WHERE id IN (SELECT value FROM json_each(?))",
-            detached_json,
-        )
-        .execute(&mut *conn)
-        .await?;
-        for page in &detached {
-            tag_inheritance::recompute_subtree_inheritance(&mut *conn, page).await?;
-        }
-    }
-    for group in &groups {
-        projection::reproject_dense_positions(conn, group).await?;
-    }
-    Ok(())
-}
-
 /// A page [`renest_pages_detached_by_space_move`] puts back, with the parent
 /// and 0-based slot its latest placement op recorded.
 struct RecordedPlacement {
@@ -491,15 +342,15 @@ struct RecordedPlacement {
     slot: usize,
 }
 
-/// The nested pages `prune_subtree_from_space_doc` re-rooted owe that
-/// to no op, so the reverse of the space move has nothing to replay for them
-/// and the hydration back stops at them: they stayed roots. Re-nest
+/// No op says that a space move made a nested page a root, so the reverse of
+/// the move has nothing to replay for it. Re-nest
 /// every live root page of `space_id` whose latest placement op —
 /// `create_block` or `move_block`, local or a peer's audit row — put it under
 /// `page_id` or a live block of `page_id`'s group, at the slot that op
 /// recorded. `page_id` itself, which its own move re-rooted, goes back under
-/// the live block of `space_id` its latest placement op names. A page placed elsewhere since (an explicit move to the root
-/// included) keeps that placement. Only the reverse path calls this: moving
+/// the live block of `space_id` its latest placement op names. A page placed
+/// elsewhere since (an explicit move to the root included) keeps that
+/// placement. Only the reverse path calls this: moving
 /// the page back by hand does not re-nest.
 pub async fn renest_pages_detached_by_space_move(
     conn: &mut sqlx::SqliteConnection,
@@ -605,8 +456,7 @@ fn recorded_slot(op_type: &str, payload: &str) -> Result<(String, usize), AppErr
     ))
 }
 
-/// Put one detached page back under its recorded parent the way the prune
-/// took it out: the engine places it, both sibling groups that changed are
+/// Put one detached page back under its recorded parent: the engine places it, both sibling groups that changed are
 /// reprojected to their dense rank, and its subtree's inherited tags come
 /// back down the parent chain.
 async fn renest_page(
@@ -657,8 +507,7 @@ async fn renest_page(
 }
 
 /// Seed a space's own block — with its `is_space` / `accent_color`
-/// rows — into the space's own per-space engine, so the block travels to
-/// peers inside the doc it registers. Its `blocks.space_id` stays NULL: a
+/// rows — into the engine, so the block travels to peers. Its `blocks.space_id` stays NULL: a
 /// space is not a page OF itself, and every space-scoped listing relies on
 /// that. Idempotent (a block already in the engine is skipped), so it doubles
 /// as the boot backfill for spaces created before the block had a doc.
@@ -1094,11 +943,10 @@ fn seed_attachments(
 /// four reserved keys (`todo_state`, `priority`, `due_date`, `scheduled_date`)
 /// from their `blocks` columns: the engine holds them like any other key, and
 /// a peer's import replaces all four columns from the doc, NULL for a key the
-/// doc lacks. `space` stays out: membership is the doc itself. A
-/// page's `page_aliases` rows go in too: a reassignment prunes the old
-/// doc's alias map with the page, and a doc without one tells a peer the page
-/// has none. Each block's `attachments` rows go in as well, so a peer
-/// of the new doc gets the rows and requests the bytes.
+/// doc lacks. `space` stays out: the page's node names it. A page's
+/// `page_aliases` rows go in too: a doc without them tells a peer the page has
+/// none. Each block's `attachments` rows go in as well, so a peer gets the
+/// rows and requests the bytes.
 ///
 /// ## Idempotency
 /// Each node is skipped (`read_block(...).is_some()`) if already present, so the
@@ -1166,7 +1014,7 @@ pub async fn hydrate_page_subtree_into_engine(
     .await?;
 
     // 2. Read each node's properties + tags now (async), while we still hold no
-    //    engine guard — the per-space guard is `!Send` and cannot cross an
+    //    engine guard — the guard is `!Send` and cannot cross an
     //    `.await`, so all SQL reads must complete before the sync seed scope.
     let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
     for row in rows {

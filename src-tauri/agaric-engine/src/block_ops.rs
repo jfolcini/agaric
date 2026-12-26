@@ -170,7 +170,7 @@ pub fn typed_property_args_for_registry_value(
 /// Pure per-block create validation: block_type membership + content-length
 /// cap. Extracted from [`create_block_in_tx`]'s former inline steps 1 / 1c so
 /// `create_blocks_batch_inner` can PRE-validate every spec BEFORE the first
-/// `apply_op_tx` call commits a block into the shared per-space Loro
+/// `apply_op_tx` call commits a block into the shared Loro
 /// engine — a mid-batch shape rejection must not leave earlier specs applied
 /// in the (non-transactional) engine while SQL + op_log roll back.
 pub fn validate_create_block_shape(block_type: &str, content: &str) -> Result<(), AppError> {
@@ -286,7 +286,7 @@ async fn validate_parent_in_tx(
 
     // 2b. Referential cross-space integrity — validated BEFORE the engine
     // apply in `create_block_in_tx`. `apply_op_tx` COMMITS the block
-    // into the shared per-space LoroDoc, and the engine has no rollback:
+    // into the shared LoroDoc, and the engine has no rollback:
     // running this fallible check after it (the old post-INSERT ordering)
     // left a phantom committed node in the CRDT on rejection — op_log + SQL
     // rolled back while the block kept exporting over sync. A non-page
@@ -471,7 +471,7 @@ pub async fn create_block_in_chunk(
     // `position` has no slot to restore. The block lands at that slot, before
     // any trailing tombstone, as Enter at the end of the last block places one;
     // a slotless append went after them. A top-level append keeps `None`: root
-    // slots are per-space in the engine but global in SQL, and nothing moves a
+    // slots count the space's own blocks in the engine and all of them in SQL, and nothing moves a
     // top-level block.
     let appended = index.is_none();
     let index = match (index, parent_id.as_deref()) {
@@ -1142,7 +1142,7 @@ async fn validate_space_target_in_tx(
     // documented membership model; see `move_blocks_to_space_inner`'s
     // doc comment and `cache::page_id::rebuild_space_ids`). Stamping a
     // CONTENT block into a foreign space mis-scopes every space-filtered
-    // read and mis-routes all later per-space engine applies for the
+    // read and mis-routes all later engine applies for the
     // block (reachable via the generic `set_property` IPC/MCP path), so
     // reject loudly at the LOCAL command boundary. The tag
     // adoption/migration paths append their `SetProperty(space)` ops

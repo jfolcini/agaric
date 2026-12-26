@@ -1,4 +1,4 @@
-//! The definition ops' apply: the space's doc, then its
+//! The definition ops' apply: the document, then its
 //! `property_definitions` rows, then the values they move. `SetPropertyDef`
 //! re-types a key's values when the definition moves them to another column;
 //! `RenamePropertyKey` and `RewriteProperties` move values between keys,

@@ -96,7 +96,7 @@ async fn seed_space_and_page(pool: &SqlitePool) {
     .expect("seed pages_cache row");
 }
 
-/// Push the page into the per-space engine tree (single-op create) so later
+/// Push the page into the engine tree (single-op create) so later
 /// child creates resolve the space and take the engine arm.
 async fn seed_page_via_loro(pool: &SqlitePool, state: &crate::loro::shared::LoroState) {
     let payload = OpPayload::CreateBlock(CreateBlockPayload {
