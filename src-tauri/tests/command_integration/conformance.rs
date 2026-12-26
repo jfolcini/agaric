@@ -1785,8 +1785,27 @@ pub async fn replay_fixture(
     }
 }
 
+/// Each `$LOCAL YYYY-MM-DDTHH:MM` of a fixture's text, a time in the host's
+/// zone, with the stored instant it stands for. No one instant is on the same
+/// local day in every zone. The TS twin is `expandLocalTimes`.
+fn local_times(raw: &str) -> BTreeMap<String, String> {
+    regex::Regex::new(r"\$LOCAL (\d{4}-\d\d-\d\dT\d\d:\d\d)")
+        .unwrap()
+        .captures_iter(raw)
+        .map(|token| {
+            let read = agaric_core::date_validation::read_datetime(&token[1], &chrono::Local);
+            let instant = read.expect("a local time").canonical;
+            (token[0].to_owned(), instant)
+        })
+        .collect()
+}
+
 async fn run_fixture(path: &PathBuf) {
-    let raw = std::fs::read_to_string(path).unwrap();
+    let mut raw = std::fs::read_to_string(path).unwrap();
+    let local_times = local_times(&raw);
+    for (token, instant) in &local_times {
+        raw = raw.replace(token, instant);
+    }
     let mut fixture: Value = serde_json::from_str(&raw)
         .unwrap_or_else(|e| panic!("parse fixture {}: {e}", path.display()));
     let name = fixture["name"].as_str().unwrap_or("<unnamed>").to_owned();
@@ -1827,6 +1846,9 @@ async fn run_fixture(path: &PathBuf) {
             return;
         }
         let mut out = serde_json::to_string_pretty(&fixture).unwrap();
+        for (token, instant) in &local_times {
+            out = out.replace(instant, token);
+        }
         out.push('\n');
         std::fs::write(path, out).unwrap();
         eprintln!("CONFORMANCE_UPDATE: wrote expected for fixture '{name}'");
