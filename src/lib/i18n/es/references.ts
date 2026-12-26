@@ -172,6 +172,7 @@ export const references: Record<string, string> = {
     'Nada tiene esta etiqueta todavía. Escribe {{tag}} en una nota para usarla.',
   'taggedItems.loadFailed': 'No se ha podido cargar lo que lleva esta etiqueta.',
   'taggedItems.tableSaveFailed': 'No se ha podido guardar la tabla.',
+  'taggedItems.columnsOfTag': 'Columnas como las lista la etiqueta',
   'taggedItems.noChildren': 'No hay bloques hijos.',
   'taggedItems.moreChildren_one': '{{count}} bloque más — abre el bloque para verlo',
   'taggedItems.moreChildren_other': '{{count}} bloques más — abre el bloque para verlos',

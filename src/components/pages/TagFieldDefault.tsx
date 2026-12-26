@@ -2,7 +2,8 @@
  * TagFieldDefault — the default a tag gives under one of its keys, beside the
  * key in "Fields and bulk edit": the key's typed editor, a × that takes the
  * default away, and for a date the day the block gets the tag. A key whose
- * values are pages or a list takes none: their editors write to a block.
+ * values are pages has the tag it takes them from instead (`TagFieldPages`),
+ * and one that holds a list none.
  */
 
 import { X } from 'lucide-react'
@@ -10,6 +11,7 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isSettableField, rowOf } from '@/components/pages/SetOnTaggedBlocks'
+import { TagFieldPages } from '@/components/pages/TagFieldPages'
 import { TODAY_DEFAULT, useTagDefaultWrite } from '@/components/pages/use-tag-fields'
 import { DateField } from '@/components/properties/DateField'
 import { EditorSlot } from '@/components/properties/PropertyRowEditor'
@@ -28,6 +30,7 @@ export interface TagFieldDefaultProps {
 export function TagFieldDefault(props: TagFieldDefaultProps): React.ReactElement {
   const { t } = useTranslation()
   if (isSettableField(props.def)) return <DefaultEditor {...props} />
+  if (props.def?.value_type === 'ref') return <TagFieldPages propKey={props.propKey} />
   return <span className="text-xs text-muted-foreground">{t('tagProperties.noDefault')}</span>
 }
 
@@ -60,14 +63,7 @@ function DefaultEditor({ tagId, propKey, def, value }: TagFieldDefaultProps): Re
             onPick={save}
           />
         ) : (
-          <EditorSlot
-            bag={bag}
-            prop={prop}
-            onSave={save}
-            valueLabel={label}
-            hasCreateNewPage={false}
-            unfit={false}
-          />
+          <EditorSlot bag={bag} prop={prop} onSave={save} valueLabel={label} unfit={false} />
         )}
       </div>
       {valueType === 'date' && !isToday && (

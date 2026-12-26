@@ -437,11 +437,11 @@ test.describe('Backlinks query sort and pagination @editor @search', () => {
     await expect(rows).toHaveText(rowsFor(firstPage))
     await expect(contentHeader).toHaveAttribute('aria-sort', 'none')
 
-    await contentHeader.getByRole('button').click()
+    await contentHeader.getByRole('button', { name: 'Sort by Content' }).click()
     await expect(contentHeader).toHaveAttribute('aria-sort', 'ascending')
     await expect(rows).toHaveText(rowsFor(ascending.slice(0, 50)))
 
-    await contentHeader.getByRole('button').click()
+    await contentHeader.getByRole('button', { name: 'Sort by Content' }).click()
     await expect(contentHeader).toHaveAttribute('aria-sort', 'descending')
     await expect(rows).toHaveText(rowsFor(descending.slice(0, 50)))
 
@@ -449,9 +449,7 @@ test.describe('Backlinks query sort and pagination @editor @search', () => {
     await expect(rows).toHaveText(rowsFor(descending))
     await expect(loadMore).toHaveCount(0)
     await expect(queryResult).toContainText('55 results')
-    await expect(
-      table.getByRole('columnheader', { name: 'Sort by Content', exact: true }),
-    ).toHaveAttribute('aria-sort', 'descending')
+    await expect(contentHeader).toHaveAttribute('aria-sort', 'descending')
 
     // The query block keeps the sort; on return it re-fetches every loaded page.
     await reopenPage(page, 'Getting Started')

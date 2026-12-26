@@ -153,6 +153,7 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
         'tag_properties',
         'tag_table',
         'tag_defaults',
+        'tag_referenced_by',
         'pdf_attachment',
         'pdf_page',
         'pdf_boxes',

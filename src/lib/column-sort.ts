@@ -41,6 +41,12 @@ export function sortPlace(sort: readonly SortKey[], column: string): number {
   return sort.findIndex((key) => sourceColumn(key.source) === column)
 }
 
+/** `sort` without the columns for `keys`, which a table hides: no heading would say they order it. */
+export function withoutKeys(sort: readonly SortKey[], keys: readonly string[]): SortKey[] {
+  const gone = new Set(keys.map((key) => sourceColumn(columnSource(key))))
+  return sort.filter(({ source }) => !gone.has(sourceColumn(source)))
+}
+
 /**
  * `sort` after a press on `column`'s heading: ascending, then descending, then
  * not at all. The press sorts by that column alone; with `add` the others stay,
@@ -88,4 +94,11 @@ export function parseSortWord(word: string): SortKey[] {
       const desc = item.endsWith(DESC)
       return { source: columnSource(desc ? item.slice(0, -DESC.length) : item), desc }
     })
+}
+
+/** `sort` with `column` in direction `desc`, in its place among the others, or alone when it did not sort. */
+export function sortDirection(sort: readonly SortKey[], column: string, desc: boolean): SortKey[] {
+  const key = { source: columnSource(column), desc }
+  const place = sortPlace(sort, column)
+  return place < 0 ? [key] : sort.with(place, key)
 }

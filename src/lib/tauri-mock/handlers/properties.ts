@@ -49,6 +49,7 @@ import {
   assertSelectOption,
   assertValidSetPropertyValue,
   definitionSpaceOf,
+  isKeyList,
   isLiveSpace,
   notFoundRejection,
   onLocalDay,
@@ -207,22 +208,26 @@ function withTagKeyMoved(
     const tag = blocks.get(id)
     if (tag?.['block_type'] !== 'tag' || ownerSpaceOf(tag) !== spaceId) continue
     const text = properties.get(id)?.get('tag_defaults')?.['value_text']
-    const listed = properties.get(id)?.get('tag_properties')?.['value_list']
-    if (!Array.isArray(listed) || !listed.includes(oldKey)) continue
+    const keys = properties.get(id)?.get('tag_properties')?.['value_list']
+    const lists = (key: string): boolean => Array.isArray(keys) && keys.includes(key)
     const given = new Map<string, unknown>(
       typeof text === 'string' ? Object.entries(JSON.parse(text)) : [],
     )
-    const leftOver = !listed.includes(newKey) && given.delete(newKey)
-    if (given.has(oldKey) || leftOver) {
+    const leftOver = !lists(newKey) && given.delete(newKey)
+    if (lists(oldKey) && (given.has(oldKey) || leftOver)) {
       if (given.has(oldKey) && !given.has(newKey)) given.set(newKey, given.get(oldKey))
       given.delete(oldKey)
       const sorted = [...given].toSorted(([a], [b]) => compareUtf8Bytes(a, b))
       write(id, 'tag_defaults', { value_text: JSON.stringify(Object.fromEntries(sorted)) })
     }
-    const value_list = listed.includes(newKey)
-      ? listed.filter((key) => key !== oldKey)
-      : listed.map((key) => (key === oldKey ? newKey : key))
-    write(id, 'tag_properties', { value_list })
+    for (const list of ['tag_properties', 'tag_referenced_by']) {
+      const listed = properties.get(id)?.get(list)?.['value_list']
+      if (!Array.isArray(listed) || !listed.includes(oldKey)) continue
+      const value_list = listed.includes(newKey)
+        ? listed.filter((key) => key !== oldKey)
+        : listed.map((key) => (key === oldKey ? newKey : key))
+      write(id, list, { value_list })
+    }
   }
   return { ...response, op_refs: [...(response['op_refs'] as OpRef[]), ...refs] }
 }
@@ -703,7 +708,7 @@ function checkedListValue(
 ): unknown[] | null {
   const listDef = propertyDefinition(defSpace, key)
   if (valueList === null) {
-    if (valueCount === 1 && (listDef?.['multiple'] === true || key === 'tag_properties')) {
+    if (valueCount === 1 && (listDef?.['multiple'] === true || isKeyList(key))) {
       throw validationRejection(`Property '${key}' holds a list; set it with value_list.`)
     }
     return null
@@ -1736,6 +1741,34 @@ export const propertiesHandlers = {
   list_suggested_properties: (args) =>
     suggestedProperties((args as Record<string, unknown>)['blockId'] as string),
 
+  // `commands/tag_references.rs`.
+  list_reference_classes: (args) => {
+    const { spaceId, key } = args as { spaceId: string; key: string }
+    return [...blocks.values()]
+      .filter((tag) => {
+        const taken = properties.get(tag['id'] as string)?.get('tag_referenced_by')?.['value_list']
+        return (
+          tag['block_type'] === 'tag' &&
+          tag['deleted_at'] == null &&
+          ownerSpaceOf(tag) === spaceId &&
+          Array.isArray(taken) &&
+          taken.includes(key)
+        )
+      })
+      .map((tag) => ({
+        tag_id: tag['id'] as string,
+        name: tag['content'] as string,
+        page_ids: taggedBlockIds(tag['id'] as string, true).filter(
+          (id) => blocks.get(id)?.['block_type'] === 'page',
+        ),
+      }))
+      .toSorted(
+        (a, b) =>
+          compareUtf8Bytes(foldAsciiUppercase(a.name), foldAsciiUppercase(b.name)) ||
+          compareUtf8Bytes(a.tag_id, b.tag_id),
+      )
+  },
+
   preview_set_property_on_tagged_blocks: (args) =>
     planTaggedWrite((args as Record<string, unknown>)['write'] as Record<string, unknown>).counts,
 
@@ -1932,6 +1965,7 @@ export const propertiesHandlers = {
   | 'preview_unfit_property_move'
   | 'move_unfit_property_values'
   | 'list_suggested_properties'
+  | 'list_reference_classes'
   | 'preview_set_property_on_tagged_blocks'
   | 'set_property_on_tagged_blocks'
   | 'set_canvas_properties'
