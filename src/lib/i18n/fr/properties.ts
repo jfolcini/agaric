@@ -25,10 +25,6 @@ export const properties: Record<string, string> = {
   'query.resultCount_other': '{{count}} résultats',
   'query.resultCountPartial_one': '{{count}} chargé pour l’instant',
   'query.resultCountPartial_other': '{{count}} chargés pour l’instant',
-  'query.sortPartialNotice_one':
-    'Tri limité à {{count}} ligne chargée — chargez-en plus pour trier l’ensemble des résultats.',
-  'query.sortPartialNotice_other':
-    'Tri limité aux {{count}} lignes chargées — chargez-en plus pour trier l’ensemble des résultats.',
   'query.advancedQueryLabel_one': 'Requête avancée · {{count}} condition',
   'query.advancedQueryLabel_other': 'Requête avancée · {{count}} conditions',
   'advancedQuery.description':
@@ -512,7 +508,7 @@ export const properties: Record<string, string> = {
   'list.rangeSelectHint': 'Astuce\u00A0: Shift+clic pour sélectionner une plage',
   'query.resultsListLabel': 'Résultats de la requête',
   'queryResult.sortBy': 'Trier par {{column}}',
-  'queryResult.sortByPartial': 'Trier par {{column}} (lignes chargées uniquement)',
+  'queryResult.sortByNth': 'Trier par {{column}}, {{place}} sur {{total}}',
   'queryResult.cell.edit': 'Modifier {{column}}\u00A0: {{value}}',
   'queryResult.cell.set': 'Définir {{column}}',
   'queryResult.cell.updated': 'Valeur de {{column}} mise à jour',

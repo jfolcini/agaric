@@ -323,7 +323,9 @@ test('a long title uses the room its column has @pages', async ({ page }) => {
   ).toBeLessThanOrEqual(0)
 })
 
-test('120 pages load in batches, and a sort says what it covers @pages', async ({ page }) => {
+test('120 pages load in batches, and a heading sorts all of them, kept on the tag @pages', async ({
+  page,
+}) => {
   await waitForBoot(page)
   await installIpcRecorder(page)
   const book = await createTag(page, 'book', [RATING])
@@ -342,15 +344,52 @@ test('120 pages load in batches, and a sort says what it covers @pages', async (
   const batches = await getInvokeCalls(page, 'get_batch_properties')
   expect(batches.map((args) => (args['blockIds'] as string[]).length)).toEqual([50])
 
-  await expect(page.getByTestId('query-sort-partial-notice')).toHaveCount(0)
-  await table.getByRole('button', { name: /^Sort .*Rating/ }).click()
-  // By size: 21 is the smallest of the hundred loaded, 100 is not before it.
-  await expect(titles(table).first()).toHaveText('Book 21')
-  await expect(page.getByTestId('query-sort-partial-notice')).toContainText('100')
-  await page.getByRole('button', { name: 'Load more' }).click()
-  await expect(titles(table)).toHaveCount(120)
+  // By size over all 120, not over the hundred loaded, whose smallest is 21.
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
   await expect(titles(table).first()).toHaveText('Book 1')
-  await expect(page.getByTestId('query-sort-partial-notice')).toHaveCount(0)
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
+  await expect(titles(table).first()).toHaveText('Book 120')
+  await expect(titles(table).nth(20)).toHaveText('Book 100')
+
+  await navigateToView(page, 'Pages')
+  await openTag(page, 'book')
+  await expect(titles(table).nth(20)).toHaveText('Book 100')
+  await expect(table.getByRole('columnheader', { name: 'Sort by Rating' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  )
+})
+
+test('Shift and a click sort the ties by a second column, a title without regard to case @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [RATING])
+  for (const [title, rating] of [
+    ['beta', 5],
+    ['Alpha', 5],
+    ['Unrated', null],
+    ['Gamma', 3],
+  ] as const) {
+    const id = await createPage(page, title)
+    await tag(page, id, book)
+    if (rating !== null) await setProperty(page, id, 'rating', { value_num: rating })
+  }
+  const table = await openTag(page, 'book')
+  const rating = table.getByRole('button', { name: /^Sort by Rating/ })
+  await rating.click()
+  await rating.click()
+  await table.getByRole('button', { name: 'Sort by Title' }).click({ modifiers: ['Shift'] })
+  await expect(titles(table)).toHaveText(['Alpha', 'beta', 'Gamma', 'Unrated'])
+
+  // From the keyboard: down, then off again.
+  await table.getByRole('button', { name: 'Sort by Title, 2 of 2' }).press('Shift+Enter')
+  await expect(titles(table)).toHaveText(['beta', 'Alpha', 'Gamma', 'Unrated'])
+  await table.getByRole('button', { name: 'Sort by Title, 2 of 2' }).press('Shift+Enter')
+  await expect(table.getByRole('button', { name: 'Sort by Title', exact: true })).toBeFocused()
+  await rating.click()
+  await expect(rating.locator('xpath=ancestor::th')).toHaveAttribute('aria-sort', 'none')
+  await expect(titles(table)).toHaveText(['Gamma', 'Unrated', 'Alpha', 'beta'])
 })
 
 test('on a phone the table scrolls inside its own area @pages', async ({ page }) => {

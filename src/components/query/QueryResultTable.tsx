@@ -15,7 +15,8 @@ import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
-import type { BlockRow, PropertyRow } from '@/lib/bindings'
+import type { BlockRow, PropertyRow, SortKey } from '@/lib/bindings'
+import { pressHeading, sortPlace } from '@/lib/column-sort'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
@@ -29,21 +30,20 @@ export interface TableColumn {
   propKey?: string
 }
 
-export type SortDirection = 'asc' | 'desc'
-
 export interface QueryResultTableProps {
-  /** The block results to render in the table (already sorted). */
+  /** The block results to render in the table in the order of the query. */
   results: BlockRow[]
   /** Column definitions to display. */
   columns: TableColumn[]
   /** Map of parent page IDs to their resolved titles. */
   pageTitles: Map<string, string>
-  /** Currently sorted column key (null if unsorted). */
-  sortKey: string | null
-  /** Current sort direction. */
-  sortDir: SortDirection
-  /** Callback when a column header is clicked for sorting. */
-  onColumnSort: (key: string) => void
+  /** What the results are sorted by. */
+  sort: readonly SortKey[]
+  /**
+   * Told the sort a press on a heading asks for; with `Shift` the heading joins the others.
+   * Absent, the headings do not sort.
+   */
+  onSort?: ((sort: SortKey[]) => void) | undefined
   /** Navigate to a block's parent page. */
   onNavigate?: ((pageId: string) => void) | undefined
   /** Resolve block title by ID. */
@@ -53,15 +53,6 @@ export interface QueryResultTableProps {
   customProps?: Map<string, Map<string, string>> | undefined
   /** Per-block property rows as stored, which a custom-property cell edits. */
   propertyRows?: Record<string, PropertyRow[]> | undefined
-  /**
-   * `true` when more pages of the result set remain unloaded.
-   * The sort is client-side over `results` (see `useQuerySorting`, which has no
-   * pagination notion), so while this is set a header click does NOT sort the
-   * column: it sorts the loaded prefix. Reflected in each header's accessible
-   * name so a screen-reader user is not told "Sort by Priority" for an
-   * operation that cannot see rows 51+.
-   */
-  partial?: boolean | undefined
   /** A page's own table: larger text and taller rows than inside a block. */
   roomy?: boolean | undefined
   /** Open a row from its title, instead of `onNavigate` with the row's page. */
@@ -100,14 +91,12 @@ export function QueryResultTable({
   results,
   columns,
   pageTitles,
-  sortKey,
-  sortDir,
-  onColumnSort,
+  sort,
+  onSort,
   onNavigate,
   resolveBlockTitle,
   customProps,
   propertyRows,
-  partial = false,
   roomy = false,
   onOpen,
   onEditing,
@@ -142,38 +131,7 @@ export function QueryResultTable({
         <thead>
           <tr className="whitespace-nowrap border-b border-muted-foreground/20">
             {columns.map((col) => (
-              <th
-                key={col.key}
-                className="text-left font-medium text-muted-foreground"
-                aria-sort={
-                  sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
-                }
-              >
-                <button
-                  type="button"
-                  className="touch-target flex w-full items-center gap-1 px-3 py-1.5 text-left select-none hover:bg-muted/40 transition-colors focus-ring-visible"
-                  aria-label={
-                    partial
-                      ? t('queryResult.sortByPartial', { column: col.label })
-                      : t('queryResult.sortBy', { column: col.label })
-                  }
-                  onClick={() => onColumnSort(col.key)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      onColumnSort(col.key)
-                    }
-                  }}
-                >
-                  {col.label}
-                  {sortKey === col.key &&
-                    (sortDir === 'asc' ? (
-                      <ArrowUp className="h-2.5 w-2.5" aria-hidden="true" />
-                    ) : (
-                      <ArrowDown className="h-2.5 w-2.5" aria-hidden="true" />
-                    ))}
-                </button>
-              </th>
+              <ColumnHeading key={col.key} col={col} sort={sort} onSort={onSort} />
             ))}
             {showPage && (
               <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">
@@ -266,6 +224,51 @@ export function QueryResultTable({
         </tbody>
       </table>
     </ScrollArea>
+  )
+}
+
+/** A heading: a button that sorts by its column, or its name alone. */
+function ColumnHeading({
+  col,
+  sort,
+  onSort,
+}: { col: TableColumn } & Pick<QueryResultTableProps, 'sort' | 'onSort'>): React.ReactElement {
+  const { t } = useTranslation()
+  if (!onSort) {
+    return <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">{col.label}</th>
+  }
+  const place = sortPlace(sort, col.key)
+  const desc = sort[place]?.desc === true
+  const Arrow = desc ? ArrowDown : ArrowUp
+  // Which one orders first shows only when there are several.
+  const nth = place >= 0 && sort.length > 1 ? place + 1 : null
+  const press = (add: boolean) => onSort(pressHeading(sort, col.key, add))
+  return (
+    <th
+      className="text-left font-medium text-muted-foreground"
+      aria-sort={place < 0 ? 'none' : desc ? 'descending' : 'ascending'}
+    >
+      <button
+        type="button"
+        className="touch-target flex w-full items-center gap-1 px-3 py-1.5 text-left select-none hover:bg-muted/40 transition-colors focus-ring-visible"
+        aria-label={
+          nth === null
+            ? t('queryResult.sortBy', { column: col.label })
+            : t('queryResult.sortByNth', { column: col.label, place: nth, total: sort.length })
+        }
+        onClick={(e) => press(e.shiftKey)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            press(e.shiftKey)
+          }
+        }}
+      >
+        {col.label}
+        {place >= 0 && <Arrow className="h-2.5 w-2.5" aria-hidden="true" />}
+        {nth !== null && <span className="tabular-nums">{nth}</span>}
+      </button>
+    </th>
   )
 }
 
