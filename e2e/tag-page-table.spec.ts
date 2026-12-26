@@ -14,6 +14,7 @@ import {
   activePopover,
   carryOver,
   centerOf,
+  chooseSelectOption,
   clearInvokeCalls,
   expect,
   expectNoHorizontalOverflow,
@@ -23,6 +24,7 @@ import {
   navigateToView,
   pageTitle,
   test,
+  typeDate,
   waitForBoot,
   withTouch,
 } from './helpers'
@@ -443,6 +445,74 @@ test('a heading dragged or moved from its menu, and a hidden one, stay so after 
   await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', 'Series', ''])
 })
 
+test('headings filter by a page, a day and a checkbox, together, and the tag keeps it @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [
+    { key: 'writer', type: 'ref' },
+    { key: 'finished', type: 'datetime' },
+    { key: 'lent', type: 'boolean' },
+  ])
+  const herbert = await createPage(page, 'Frank Herbert')
+  const eliot = await createPage(page, 'George Eliot')
+  for (const [title, writer, finished, lent] of [
+    ['Dune', herbert, '2020-03-01T12:00Z', true],
+    ['Children of Dune', herbert, '2020-03-09T12:00Z', false],
+    ['Dune Messiah', herbert, null, null],
+    ['Middlemarch', eliot, '2020-03-01T12:00Z', null],
+  ] as const) {
+    const id = await createPage(page, title)
+    await tag(page, id, book)
+    await setProperty(page, id, 'writer', { value_ref: writer })
+    if (finished !== null) await setProperty(page, id, 'finished', { value_date: finished })
+    if (lent !== null) await setProperty(page, id, 'lent', { value_bool: lent })
+  }
+  const table = await openTag(page, 'book')
+  await expect(titles(table)).toHaveCount(4)
+  const form = page.getByTestId('column-filter-form')
+  const openForm = async (column: string) => {
+    // The one before it takes a moment to go.
+    await expect(form).toHaveCount(0)
+    await table.getByRole('button', { name: `Options for ${column}` }).press('Enter')
+    await activePopover(page).getByRole('button', { name: 'Filter…' }).press('Enter')
+    await expect(form).toBeVisible()
+  }
+  const ask = (what: string) => chooseSelectOption(page, 'What to ask', what)
+  const add = () => form.getByRole('button', { name: 'Add', exact: true }).click()
+
+  await openForm('Writer')
+  await form.getByRole('button', { name: 'Frank Herbert' }).click()
+  await add()
+  await expect(titles(table)).toHaveText(['Dune Messiah', 'Children of Dune', 'Dune'])
+  await expect(page.getByRole('group', { name: 'Filter: Writer is Frank Herbert' })).toBeVisible()
+
+  // Not lent is what is false and what nobody has said.
+  await openForm('Lent')
+  await ask('is not checked')
+  await add()
+  await expect(titles(table)).toHaveText(['Dune Messiah', 'Children of Dune'])
+
+  await navigateToView(page, 'Pages')
+  await openTag(page, 'book')
+  await expect(titles(table)).toHaveText(['Dune Messiah', 'Children of Dune'])
+  await page.getByRole('button', { name: 'Remove filter Lent is not checked' }).click()
+  await page.getByRole('button', { name: 'Remove filter Writer is Frank Herbert' }).click()
+  await expect(titles(table)).toHaveCount(4)
+
+  await openForm('Finished')
+  await ask('is empty')
+  await add()
+  await expect(titles(table)).toHaveText(['Dune Messiah'])
+  await page.getByRole('button', { name: 'Remove filter Finished is empty' }).click()
+  await openForm('Finished')
+  await ask('is between')
+  await typeDate(page, form.getByRole('button', { name: 'From', exact: true }), '2020-02-28')
+  await typeDate(page, form.getByRole('button', { name: 'To', exact: true }), '2020-03-01')
+  await add()
+  await expect(titles(table)).toHaveText(['Middlemarch', 'Dune'])
+})
+
 test('on a phone the table scrolls inside its own area @pages', async ({ page }) => {
   await waitForBoot(page)
   const book = await createTag(
@@ -521,6 +591,15 @@ test.describe('with a finger @pages', () => {
 
     await heading.tap()
     const sheet = page.getByRole('dialog', { name: 'Author' })
+    await sheet.getByRole('button', { name: 'Filter…' }).tap()
+    await sheet.getByRole('textbox', { name: 'Value' }).fill('Eliot')
+    await sheet.getByRole('button', { name: 'Add', exact: true }).tap()
+    await expect(titles(table)).toHaveCount(0)
+    await expectNoHorizontalOverflow(page)
+    await page.getByRole('button', { name: 'Remove filter Author contains Eliot' }).tap()
+    await expect(titles(table)).toHaveText(['Dune'])
+
+    await heading.tap()
     await sheet.getByRole('button', { name: 'Hide' }).tap()
     await expect(headings(table)).toHaveCount(6)
   })

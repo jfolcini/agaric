@@ -47,8 +47,10 @@ import {
 import { logger } from '@/lib/logger'
 import {
   readQueryColumns,
+  readQueryFilters,
   readQuerySort,
   writeQueryColumns,
+  writeQueryFilters,
   writeQuerySort,
 } from '@/lib/query-result-columns'
 import { compileQueryText, filterToQueryText, isLegacyQueryText } from '@/lib/query-text'
@@ -290,12 +292,15 @@ export function QueryBuilderModal({
     backlinkTarget,
     showAsTable,
   ])
-  // The builder edits the filter; a table's columns and sort ride along.
+  // The builder edits the filter; a table's columns, sort and filters ride along.
   const expression = useMemo(() => {
     if (!filterExpression || !showAsTable || !initialExpression) return filterExpression
-    return writeQuerySort(
-      writeQueryColumns(filterExpression, readQueryColumns(initialExpression)),
-      readQuerySort(initialExpression),
+    return writeQueryFilters(
+      writeQuerySort(
+        writeQueryColumns(filterExpression, readQueryColumns(initialExpression)),
+        readQuerySort(initialExpression),
+      ),
+      readQueryFilters(initialExpression),
     )
   }, [filterExpression, showAsTable, initialExpression])
 
