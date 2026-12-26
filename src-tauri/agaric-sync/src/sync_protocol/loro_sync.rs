@@ -1440,6 +1440,10 @@ async fn project_pass_c(
             engine_deleted_at.as_deref(),
         )
         .await?;
+        if !reprojected.stamped.is_empty() {
+            // As a local delete does: nothing in the Trash inherits a tag.
+            agaric_store::tag_inheritance::remove_subtree_inherited(tx, block_id.as_str()).await?;
+        }
         swept_tombstones.extend(reprojected.stamped.into_iter().map(|(id, _)| id));
         restored.extend(reprojected.restored);
     }
@@ -1663,7 +1667,7 @@ pub(super) async fn keep_latest_moves(
 }
 
 /// Write again, from each space's engine, the rows of the blocks listed
-/// under it. Returns those blocks.
+/// under it. Returns those blocks, and those that went to the Trash with one.
 pub(super) async fn reproject_rows(
     tx: &mut sqlx::SqliteConnection,
     engines: agaric_engine::apply::loro_apply::EngineWrite<'_>,
@@ -1678,6 +1682,11 @@ pub(super) async fn reproject_rows(
             project_passes_abc(&mut *tx, (registry, device_id, &space_id), &ids, &states).await?;
         tombstone_in_engine(tx, engines, device_id, &space_id, &swept).await?;
         changed.extend(ids);
+        changed.extend(
+            swept
+                .iter()
+                .map(|id| agaric_core::ulid::BlockId::from_trusted(id)),
+        );
     }
     Ok(changed)
 }

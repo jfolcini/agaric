@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE pages_cache SET last_edited_ms = newest.ms FROM (SELECT d.page_id AS page_id, MAX(o.created_at) AS ms FROM blocks AS d JOIN op_log AS o ON o.block_id = d.id WHERE d.page_id IN (SELECT page_id FROM blocks WHERE id IN (SELECT value FROM json_each(?))) GROUP BY d.page_id) AS newest WHERE pages_cache.page_id = newest.page_id AND newest.ms > pages_cache.last_edited_ms",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "0c4eb0d15ef308e7cd2a686e05af11d501dd7036935bcf0dab83ef7fab6d4716"
+}

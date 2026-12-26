@@ -2464,6 +2464,59 @@ async fn apply_remote_rebuilds_inherited_tags_for_child() {
     );
 }
 
+/// A remote delete of the tagged parent puts the child in the Trash with it,
+/// where nothing inherits a tag; under a parent the import only edits, the
+/// child keeps the tag.
+#[tokio::test]
+async fn apply_remote_of_a_delete_drops_what_the_blocks_under_it_inherit() {
+    const KEPT_PARENT: &str = "01HZ00000000000000000000KP";
+    const KEPT_CHILD: &str = "01HZ00000000000000000000KC";
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let registry_a = LoroEngineRegistry::new();
+    let registry_b = LoroEngineRegistry::new();
+    let sync = async || {
+        let msg = prepare_outgoing_for_pool(&pool, &registry_a, &space, "device-A", None)
+            .await
+            .expect("prepare")
+            .expect("#1257 freshness gate must not refuse a consistent engine");
+        apply_remote(&pool, &registry_b, "device-B", msg)
+            .await
+            .expect("apply_remote");
+    };
+    let inheriting = async || -> Vec<String> {
+        sqlx::query_scalar("SELECT block_id FROM block_tag_inherited ORDER BY block_id")
+            .fetch_all(&pool)
+            .await
+            .expect("inherited rows")
+    };
+    registry_a
+        .with_engine(&space, "device-A", |e| {
+            e.apply_create_block(BLOCK_B, "tag", "tag-X", None, 1)?;
+            for (parent, child) in [(BLOCK_A, BLOCK_C), (KEPT_PARENT, KEPT_CHILD)] {
+                e.apply_create_block(parent, "content", "parent", None, 0)?;
+                e.apply_create_block(child, "content", "child", Some(parent), 0)?;
+                e.apply_add_tag(parent, BLOCK_B)?;
+            }
+            Ok::<_, AppError>(())
+        })
+        .expect("for_space")
+        .expect("seed");
+    sync().await;
+    assert_eq!(inheriting().await, [BLOCK_C, KEPT_CHILD]);
+
+    registry_a
+        .with_engine(&space, "device-A", |e| {
+            e.apply_edit_content(KEPT_PARENT, 0, 0, "edited ")?;
+            e.apply_delete_block(BLOCK_A, "1000")
+        })
+        .expect("for_space")
+        .expect("edit and delete");
+    sync().await;
+
+    assert_eq!(inheriting().await, [KEPT_CHILD]);
+}
+
 /// Divergence guard: after a sequence of INCREMENTAL updates
 /// applied through the scoped per-subtree recompute path (tag-add, then a
 /// structural move that drops an inherited tag), `block_tag_inherited` must

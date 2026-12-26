@@ -188,11 +188,23 @@ impl Device {
         self.mat.flush_inbound_rebuilds().await.unwrap();
     }
 
+    /// Store `from`'s op log as audit rows, as a session does beside the doc.
+    async fn receive_op_log(&self, from: &Device) {
+        use agaric_sync::sync_protocol::{
+            collect_ops_for_peer, get_local_heads, insert_replicated_op,
+        };
+        let heads = get_local_heads(&self.pool).await.unwrap();
+        for op in collect_ops_for_peer(&from.pool, &heads).await.unwrap() {
+            insert_replicated_op(&self.pool, &op).await.unwrap();
+        }
+    }
+
     /// A completed pull of `spaces` from `from`, in the order given.
     pub(super) async fn pull(&self, from: &Device, spaces: &[&str]) {
         for space in spaces {
             self.import(from, space).await;
         }
+        self.receive_op_log(from).await;
         self.end_session().await;
     }
 
@@ -205,6 +217,29 @@ impl Device {
                 None => e.clear_moved_at(block.as_str()),
             })
             .unwrap();
+    }
+
+    /// Every row, view and doc of this device agrees, as *App health* checks.
+    /// Not the file counts: no file is sent here, and no cleanup runs.
+    pub(super) async fn assert_no_divergences(&self) {
+        let mut report = crate::commands::reconciliation::settled_reconciliation_report(
+            &self.pool,
+            &self.mat,
+            None,
+            chrono::Local::now().date_naive(),
+        )
+        .await
+        .unwrap();
+        report
+            .artefacts
+            .retain(|found| found.artefact != "attachment_blobs.refcount");
+        assert!(
+            report.artefacts.is_empty(),
+            "{}: the integrity check after the sync: {:#?} {:#?}",
+            self.id,
+            report.artefacts,
+            report.samples
+        );
     }
 
     /// The blocks the integrity check reports as held more than once.
@@ -283,12 +318,14 @@ pub(super) async fn met(a: &Device, b: &Device, spaces: &[&str]) {
 }
 
 /// Both devices pull from each other until a pull changes nothing more: what
-/// a few sync sessions leave.
+/// a few sync sessions leave. The integrity check then finds nothing on either.
 pub(super) async fn settle(a: &Device, b: &Device, spaces: &[&str]) {
     for _ in 0..3 {
         b.pull(a, spaces).await;
         a.pull(b, spaces).await;
     }
+    a.assert_no_divergences().await;
+    b.assert_no_divergences().await;
 }
 
 pub(super) async fn assert_same_notes(a: &Device, b: &Device, spaces: &[&str]) {
@@ -307,6 +344,68 @@ pub(super) async fn assert_same_notes(a: &Device, b: &Device, spaces: &[&str]) {
 }
 
 const BOTH: [&str; 2] = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID];
+
+/// What one device wrote under a block counts for the page another device
+/// moved that block to, though the move is the older of the two.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_is_last_edited_when_a_block_a_sync_brought_to_it_was() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let from = a.page("From", SPACE_WORK_ULID).await;
+    let to = a.page("To", SPACE_WORK_ULID).await;
+    let block = a.block(&from, "first").await;
+    met(&a, &b, &BOTH).await;
+
+    a.move_under(&block, &to).await;
+    let written = b.block(&block, "written under it").await;
+    b.pull(&a, &BOTH).await;
+
+    let written_at: i64 = sqlx::query_scalar("SELECT created_at FROM op_log WHERE block_id = ?")
+        .bind(written.as_str())
+        .fetch_one(&b.pool)
+        .await
+        .unwrap();
+    let last_edited: i64 =
+        sqlx::query_scalar("SELECT last_edited_ms FROM pages_cache WHERE page_id = ?")
+            .bind(to.as_str())
+            .fetch_one(&b.pool)
+            .await
+            .unwrap();
+    assert_eq!(last_edited, written_at);
+}
+
+/// A block added under one the other device deleted goes to the Trash with it,
+/// and leaves the search index.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_the_other_devices_delete_takes_is_not_in_the_search_index() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "first").await;
+    met(&a, &b, &BOTH).await;
+
+    b.trash(&block).await;
+    a.block(&block, "added under it").await;
+    a.pull(&b, &BOTH).await;
+
+    a.assert_no_divergences().await;
+}
+
+/// A block that inherits a tag inherits none once the other device's delete puts
+/// it in the Trash with the block that has the tag.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_the_other_devices_delete_takes_inherits_no_tag() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let tag = a.tag_block("errand", SPACE_WORK_ULID).await;
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "first").await;
+    a.block(&block, "under it").await;
+    a.add_tag(&block, &tag).await;
+    met(&a, &b, &BOTH).await;
+
+    b.trash(&block).await;
+    a.pull(&b, &BOTH).await;
+
+    a.assert_no_divergences().await;
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_page_moved_to_the_same_space_on_both_devices_is_one_copy_7586() {
