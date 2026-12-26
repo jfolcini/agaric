@@ -1,6 +1,7 @@
 /**
  * The Advanced query's block facets in its "Add filter" menu: State, Block
- * type, Due date, Scheduled, Created, Page path, Links to and Has parent matching, each
+ * type, Due date, Scheduled, Created, Page path, Links to,
+ * On a page that… and Has parent matching, each
  * driven through its editor. They compile to SQL in the query engine, so the
  * spec runs on the real backend (`REAL_BACKEND_SPECS`). Every block it seeds
  * carries one rare word, and the full-text term confines the results to them,
@@ -188,17 +189,30 @@ test.describe('Advanced query block facets @search', () => {
     await removeLeaf(page, `links to ${LINK_TARGET}`)
   })
 
+  test('On a page that holds a name keeps the page of that name', async ({ page }) => {
+    const pop = await pickFilterRow(page, 'On a page that…', root(page))
+    const matcher = pop.getByTestId('matcher-editor')
+    const pathPop = await pickFilterRow(page, 'Page path', matcher)
+    await pathPop.getByRole('textbox', { name: 'Page path' }).fill('Zephyrine Note')
+    await pathPop.getByRole('button', { name: 'Add', exact: true }).click()
+    await matcher.getByRole('button', { name: 'Add', exact: true }).click()
+
+    await expect(leaf(page, 'on a page that: path: Zephyrine Note')).toBeVisible()
+    await expectRows(page, ['notebook'])
+    await removeLeaf(page, 'on a page that: path: Zephyrine Note')
+  })
+
   test('Has parent matching a TODO keeps the TODO’s child', async ({ page }) => {
     const pop = await pickFilterRow(page, 'Has parent matching', root(page))
-    const matcher = pop.getByTestId('has-parent-matching-editor')
+    const matcher = pop.getByTestId('matcher-editor')
     const statePop = await pickFilterRow(page, 'State', matcher)
     await statePop.getByRole('checkbox', { name: 'TODO', exact: true }).click()
     await statePop.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(matcher.getByRole('group', { name: 'state: TODO', exact: true })).toBeVisible()
     await matcher.getByRole('button', { name: 'Add', exact: true }).click()
 
-    await expect(leaf(page, 'has parent matching (…)')).toBeVisible()
+    await expect(leaf(page, 'parent: state: TODO')).toBeVisible()
     await expectRows(page, ['delta'])
-    await removeLeaf(page, 'has parent matching (…)')
+    await removeLeaf(page, 'parent: state: TODO')
   })
 })

@@ -286,6 +286,12 @@ export const references: Record<string, string> = {
   'searchQuery.wordGroupNotAlone':
     'les mots entre parenthèses doivent être tous les mots de la requête',
   'searchQuery.notBeforeWords': 'NOT ne peut pas inverser des mots entre parenthèses',
+  'searchQuery.relatedNeedsQuery':
+    "écrivez un filtre entre parenthèses après '{{word}}:', comme {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated':
+    "'{{words}}' n’est pas un filtre, et {{word}}:(…) n’accepte que des filtres",
+  'searchQuery.relatedNotInSearch':
+    '{{word}}:(…) fonctionne dans un bloc de requête, pas dans la recherche',
   'searchQuery.unknownBlockType':
     "type de bloc inconnu '{{value}}'\u00A0: utilisez content, page, tag ou todo",
   'searchQuery.pageExpected': "une page entre [[doubles crochets]] est attendue après '{{prefix}}'",

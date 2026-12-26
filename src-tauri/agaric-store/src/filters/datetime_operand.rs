@@ -142,8 +142,11 @@ fn read_primitive<Tz: chrono::TimeZone>(
                 *predicate = read;
             }
         }
-        FilterPrimitive::HasParentMatching { matcher } => read_operands(matcher, keys, tz),
-        _ => {}
+        _ => {
+            if let Some(matcher) = primitive.matcher_mut() {
+                read_operands(matcher, keys, tz);
+            }
+        }
     }
 }
 
@@ -163,8 +166,11 @@ pub fn property_keys(expr: &FilterExpr, keys: &mut Vec<String>) {
 fn primitive_keys(primitive: &FilterPrimitive, keys: &mut Vec<String>) {
     match primitive {
         FilterPrimitive::HasProperty { key, .. } => keys.push(key.clone()),
-        FilterPrimitive::HasParentMatching { matcher } => property_keys(matcher, keys),
-        _ => {}
+        _ => {
+            if let Some(matcher) = primitive.matcher() {
+                property_keys(matcher, keys);
+            }
+        }
     }
 }
 

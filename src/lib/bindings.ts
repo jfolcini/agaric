@@ -2562,6 +2562,11 @@ export type FilterPrimitive =
  */
 { type: "HasParentMatching"; matcher: FilterExpr } | 
 /**
+ *  A live block that `by` leads to satisfies the nested `matcher`: "on a
+ *  page that is tagged `#client`".
+ */
+{ type: "Related"; by: Relation; matcher: FilterExpr } | 
+/**
  *  Pages-only — page has no inbound links AND no outbound links.
  *  (`HasNoInboundLinks` is the looser inbound-only sibling.)
  */
@@ -4435,6 +4440,14 @@ export type ReferenceClass = {
 	name: string,
 	page_ids: string[],
 };
+
+/**
+ *  How [`FilterPrimitive::Related`] gets from a block to the block its matcher
+ *  tests.
+ */
+export type Relation = 
+/**  The page the block is on. A page is on itself. */
+{ type: "Page" };
 
 /**
  *  The device-local reminder preferences, stored in `app_settings` so the

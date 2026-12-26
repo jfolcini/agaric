@@ -9,13 +9,14 @@ use sqlx::SqlitePool;
 
 use super::{AdvancedQueryRequest, compile_and_run};
 use crate::filters::FilterExpr;
-use crate::filters::primitive::{FilterPrimitive, PropertyPredicate, PropertyValue};
+use crate::filters::primitive::{FilterPrimitive, PropertyPredicate, PropertyValue, Relation};
 use crate::test_support::test_pool;
 
 const SPACE: &str = "01SPACE00000000000000000A";
 
 /// Block 0 of every hundred is a page; the rest sit under it. Every tenth
-/// block has a number and a page as properties, every fifth links to a page.
+/// block has a number and a page as properties, every fifth links to a page. A
+/// quarter of the pages are French.
 async fn seed(pool: &SqlitePool) {
     for sql in [
         "INSERT INTO blocks (id, block_type, page_id) \
@@ -42,6 +43,9 @@ async fn seed(pool: &SqlitePool) {
         "INSERT INTO block_links (source_id, target_id) \
          SELECT id, printf('01B%023d', (rowid / 5 * 13 % 1000) * 100) FROM blocks \
          WHERE space_id IS NOT NULL AND rowid % 5 = 1",
+        "INSERT INTO block_properties (block_id, key, value_text) \
+         SELECT id, 'country', iif(rowid % 400 < 100, 'France', 'Peru') FROM blocks \
+         WHERE space_id IS NOT NULL AND block_type = 'page'",
         "ANALYZE",
     ] {
         // dynamic-sql: the literals above; `ANALYZE` has no checked form
@@ -58,6 +62,24 @@ fn property(key: &str, predicate: PropertyPredicate) -> FilterExpr {
         key: key.to_owned(),
         predicate,
     })
+}
+
+fn related(by: Relation, matcher: FilterExpr) -> FilterExpr {
+    leaf(FilterPrimitive::Related {
+        by,
+        matcher: Box::new(matcher),
+    })
+}
+
+fn french() -> FilterExpr {
+    property(
+        "country",
+        PropertyPredicate::Eq {
+            value: PropertyValue::Text {
+                value: "France".into(),
+            },
+        },
+    )
 }
 
 #[ignore = "seeds 100K blocks and measures"]
@@ -128,6 +150,16 @@ async fn filters_over_100k_blocks() {
                         property("rating", PropertyPredicate::Gte { value: num(4.0) }),
                     ],
                 }),
+            },
+        ),
+        (
+            "on-page:(prop:country=France)",
+            related(Relation::Page, french()),
+        ),
+        (
+            "NOT on-page:(prop:country=France)",
+            FilterExpr::Not {
+                child: Box::new(related(Relation::Page, french())),
             },
         ),
     ] {

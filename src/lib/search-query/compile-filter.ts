@@ -21,6 +21,7 @@ import type {
   FilterNode,
   FilterToken,
   PropOp,
+  RelationWord,
   SearchQueryAST,
 } from '@/lib/search-query/types'
 
@@ -28,6 +29,18 @@ import type {
 export type PageIds = ReadonlyMap<string, string>
 
 const NO_PAGES: PageIds = new Map()
+
+/** What each `on-page:(…)` token's own query compiles to. */
+export type Matchers = ReadonlyMap<FilterToken, FilterExpr>
+
+const NO_MATCHERS: Matchers = new Map()
+
+/** The leaf of `by` over `matcher`. */
+export function relatedLeaf(by: RelationWord, matcher: FilterExpr): FilterPrimitive {
+  return by === 'parent'
+    ? { type: 'HasParentMatching', matcher }
+    : { type: 'Related', by: { type: 'Page' }, matcher }
+}
 
 /** A block chip's id (`[[ULID]]`), which names a page as its title does. */
 const CHIP_ID = /^[0-9A-Z]{26}$/
@@ -170,6 +183,7 @@ export function conditions(
   type: 'Tag' | 'TagUnder',
   today: Date,
   pages: PageIds = NO_PAGES,
+  matchers: Matchers = NO_MATCHERS,
 ): FilterExpr[] {
   const out: FilterExpr[] = [...new Set(tagIds)].map((tag) => leafOf({ type, tag }))
   // Search ORs the page names to keep and drops a block on any name to leave out.
@@ -194,7 +208,10 @@ export function conditions(
   }
   for (const f of filters) {
     if (f.kind === 'prop' || f.kind === 'notProp') out.push(propertyCondition(f, pages))
-    else if (f.kind === 'created') out.push(leafOf({ type: 'Created', ...f.value }))
+    else if (f.kind === 'related') {
+      const matcher = matchers.get(f)
+      if (matcher) out.push(leafOf(relatedLeaf(f.by, matcher)))
+    } else if (f.kind === 'created') out.push(leafOf({ type: 'Created', ...f.value }))
     else if (f.kind === 'linksTo' || f.kind === 'linkedFrom') {
       const id = pageIdOf(f.value, pages)
       if (id === undefined) out.push(NOTHING)
@@ -223,6 +240,7 @@ function runConditions(
   tagCondition: TagCondition,
   today: Date,
   pages: PageIds,
+  matchers: Matchers,
 ): FilterExpr[] {
   const tags: FilterExpr[] = []
   for (const token of tokens) {
@@ -234,7 +252,7 @@ function runConditions(
       tags.push(condition)
     }
   }
-  return [...tags, ...conditions(tokens, [], 'Tag', today, pages)]
+  return [...tags, ...conditions(tokens, [], 'Tag', today, pages, matchers)]
 }
 
 function compileNode(
@@ -243,20 +261,21 @@ function compileNode(
   tagCondition: TagCondition,
   today: Date,
   pages: PageIds,
+  matchers: Matchers,
 ): FilterExpr | null {
   if (node.kind === 'not') {
-    const child = compileNode(ast, node.child, tagCondition, today, pages)
+    const child = compileNode(ast, node.child, tagCondition, today, pages, matchers)
     return child && { type: 'Not', child }
   }
   if (node.kind === 'token') {
     const token = ast.filters[node.index]
-    const run = token ? runConditions([token], tagCondition, today, pages) : []
+    const run = token ? runConditions([token], tagCondition, today, pages, matchers) : []
     if (run.length === 0) return null
     return run.length === 1 ? (run[0] as FilterExpr) : { type: 'And', children: run }
   }
   const groups = node.children.flatMap((child) => {
     if (node.kind === 'and' && child.kind === 'token') return []
-    return compileNode(ast, child, tagCondition, today, pages) ?? []
+    return compileNode(ast, child, tagCondition, today, pages, matchers) ?? []
   })
   if (node.kind === 'or') return { type: 'Or', children: groups }
   const tokens = node.children.flatMap((child) =>
@@ -264,7 +283,7 @@ function compileNode(
   )
   return {
     type: 'And',
-    children: [...runConditions(tokens, tagCondition, today, pages), ...groups],
+    children: [...runConditions(tokens, tagCondition, today, pages, matchers), ...groups],
   }
 }
 
@@ -278,8 +297,14 @@ export function compileFilterTree(
   tagCondition: TagCondition,
   today: Date = new Date(),
   pages: PageIds = NO_PAGES,
+  matchers: Matchers = NO_MATCHERS,
 ): FilterExpr {
-  return compileNode(ast, ast.expr, tagCondition, today, pages) ?? { type: 'And', children: [] }
+  return (
+    compileNode(ast, ast.expr, tagCondition, today, pages, matchers) ?? {
+      type: 'And',
+      children: [],
+    }
+  )
 }
 
 /** Whether the search box's flat fields cannot hold `token`. */
@@ -313,6 +338,8 @@ function needsLeaf(token: FilterToken): boolean {
     case 'priority':
     case 'notPriority':
     case 'edited':
+    // `parse` leaves the search box none.
+    case 'related':
     case 'invalid': {
       return false
     }
