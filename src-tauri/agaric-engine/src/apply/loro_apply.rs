@@ -314,26 +314,6 @@ fn move_page_in_engine(
     }))
 }
 
-/// Name `space` on `page`'s node, as put there at `at`. A page that names it
-/// already keeps its time, and one the engine lacks stays out.
-pub fn place_page(
-    (registry, revert): EngineWrite<'_>,
-    device_id: &str,
-    page: &agaric_core::ulid::BlockId,
-    space: &agaric_store::space::SpaceId,
-    at: i64,
-) -> Result<(), AppError> {
-    let mut guard = registry.for_doc_recording(&doc_of(space), device_id, revert)?;
-    let engine = guard.engine_mut();
-    let there = engine.placed(page.as_str());
-    if there.is_some_and(|there| there.space == space.as_str())
-        || !engine.contains_block(page.as_str())
-    {
-        return Ok(());
-    }
-    engine.place_in_space(page.as_str(), space.as_str(), at)
-}
-
 /// A page [`renest_pages_detached_by_space_move`] puts back, with the parent
 /// and 0-based slot its latest placement op recorded.
 struct RecordedPlacement {

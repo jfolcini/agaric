@@ -586,6 +586,12 @@ rust	agaric-engine/src/loro/projection.rs	replace == with != in retype_moves_str
 # snapshot.rs: the threshold only decides how often delta rows are folded into a snapshot, which trades save time for boot time
 rust	agaric-engine/src/loro/snapshot.rs	replace * with /	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
 rust	agaric-engine/src/loro/snapshot.rs	replace * with +	pub const DELTA_COMPACTION_BYTES: i64 = 256 * 1024;
+# doc_key: words a log line and an error
+rust	agaric-engine/src/loro/doc_key.rs	replace <impl fmt::Display for DocKey>::fmt -> fmt::Result with Ok(Default::default())	self.0.fmt(f)
+# space: two placements of one device at one time are one placement, since each move is dated after the last
+rust	agaric-engine/src/loro/engine/space.rs	replace > with >= in LoroEngine::place_in_space	if own.is_some_and(|own| own.at > at) {
+# space: two entries of one time and one space are equal
+rust	agaric-engine/src/loro/engine/space.rs	replace > with >= in LoroEngine::own_placement	.is_none_or(|latest| (placed.at, &latest.space) > (latest.at, &placed.space));
 # loro_sync: the closure runs inline either way; `block_in_place` only lets a sibling worker run meanwhile
 rust	agaric-sync/src/sync_protocol/loro_sync.rs	delete match arm Ok(RuntimeFlavor::MultiThread) in cpu_block_in_place	Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(f),
 # loro_sync: the count of rounds only decides whether a warning is logged

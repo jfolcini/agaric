@@ -28,7 +28,7 @@ use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::space::SpaceId;
 
-use crate::apply::loro_apply::{SeedRank, hydrate_page_subtree_into_engine, place_page};
+use crate::apply::loro_apply::{SeedRank, hydrate_page_subtree_into_engine};
 use crate::loro::doc_key::DocKey;
 use crate::loro::shared::LoroState;
 
@@ -74,8 +74,15 @@ pub async fn hydrate_engine_missing_blocks(
         )
         .await?;
         if only.contains(page_id) {
-            // When it was put there is not known: any move is later.
-            place_page(engines, device_id, &page, &space, 0)?;
+            let mut guard =
+                state
+                    .registry
+                    .for_doc_recording(&doc_of(&space), device_id, &state.revert)?;
+            let engine = guard.engine_mut();
+            if engine.contains_block(page_id) {
+                // When it was put there is not known: any move is later.
+                engine.place_in_space(page_id, space_id, 0)?;
+            }
         }
     }
 

@@ -211,7 +211,7 @@ impl LoroEngine {
     }
     /// [`Self::children_ordered_block_ids`] from index `start` on. The
     /// siblings before it are not read: reading one costs a meta-map lookup,
-    /// and a space's root holds every page and tag it has.
+    /// and the root holds every page and tag of the vault.
     pub fn children_ordered_block_ids_from(
         &self,
         parent_id: Option<&str>,

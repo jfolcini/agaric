@@ -168,6 +168,29 @@ mod tests {
         })
     }
 
+    /// The user sees a page among those of its own space, so a slot counts them
+    /// alone.
+    #[test]
+    fn a_page_moves_to_a_slot_among_the_pages_of_its_space_7901() {
+        let mut engine = LoroEngine::new();
+        for (slot, (page, space)) in [("A", S2), ("B", S2), ("C", S1), ("D", S1), ("E", S1)]
+            .into_iter()
+            .enumerate()
+        {
+            engine
+                .apply_create_block_at(page, "page", page, None, slot)
+                .unwrap();
+            engine.place_in_space(page, space, 10).unwrap();
+        }
+
+        engine.apply_move_block_to("E", None, 1).unwrap();
+
+        assert_eq!(
+            engine.children_ordered_block_ids(None).unwrap(),
+            ["A", "B", "C", "E", "D"]
+        );
+    }
+
     #[test]
     fn a_block_is_in_the_space_of_its_outermost_page_7901() {
         let (mut a, _) = pair();

@@ -11737,25 +11737,24 @@ async fn append_records_live_child_count_and_lands_before_trailing_tombstone() {
     );
 }
 
-/// The SQL-only fallback (a page in no space) writes the payload's provisional
-/// `index + 1`; with tombstones ahead of the live tail that would sort the
-/// append before a live sibling, so the append fixup lifts it to the tail.
+/// The SQL-only fallback (a parent the engine lacks) writes the payload's
+/// provisional `index + 1`; with tombstones ahead of the live tail that would
+/// sort the append before a live sibling, so the append fixup lifts it to the
+/// tail.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn append_on_sql_only_fallback_lands_after_live_tail_past_tombstones() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    let page = create_block_inner(
+    let page = BlockId::new();
+    insert_block(
         &pool,
-        DEV,
-        &mat,
-        "page".into(),
-        "No space".into(),
+        page.as_str(),
+        "page",
+        "Not in the doc",
         None,
-        None,
+        Some(1),
     )
-    .await
-    .unwrap()
-    .id;
+    .await;
     let a = append_child(&pool, &mat, &page, "A").await;
     let b = append_child(&pool, &mat, &page, "B").await;
     let c = append_child(&pool, &mat, &page, "C").await;
@@ -11783,6 +11782,41 @@ async fn append_on_sql_only_fallback_lands_after_live_tail_past_tombstones() {
         rank, 4,
         "D's rank is one past the live tail, not the live-child count + 1"
     );
+}
+
+/// A page made under another one without a space of its own is in the space of
+/// the page above it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_made_under_a_page_is_in_its_space_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    agaric_lib::spaces::bootstrap_spaces_for_test(&pool, DEV)
+        .await
+        .unwrap();
+    let personal = agaric_lib::spaces::bootstrap::SPACE_PERSONAL_ULID;
+    let outer = create_page_in_space_inner(&pool, DEV, &mat, None, "Outer".into(), personal.into())
+        .await
+        .unwrap();
+
+    let inner = create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "page".into(),
+        "Inner".into(),
+        Some(outer),
+        None,
+    )
+    .await
+    .unwrap()
+    .id;
+
+    let space: Option<String> = sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
+        .bind(inner.as_str())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(space.as_deref(), Some(personal));
 }
 
 // ======================================================================
