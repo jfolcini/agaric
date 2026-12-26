@@ -51,13 +51,22 @@ import { blocks, blockTags, opLog, properties, unresolvedLinks } from '@/lib/tau
 
 const FIXTURES_DIR = join(process.cwd(), 'conformance', 'fixtures')
 
+/** Each `$LOCAL YYYY-MM-DDTHH:MM` of a fixture's text as the stored instant of
+ *  that time in the host's zone. Twin of `local_times` in `conformance.rs`. */
+function expandLocalTimes(text: string): string {
+  return text.replaceAll(
+    /\$LOCAL (\d{4}-\d\d-\d\dT\d\d:\d\d)/g,
+    (_, local: string) => `${new Date(local).toISOString().slice(0, 16)}Z`,
+  )
+}
+
 function loadFixtures(): Array<{ path: string; fixture: Fixture }> {
   return readdirSync(FIXTURES_DIR)
     .filter((f) => f.endsWith('.json'))
     .toSorted()
     .map((f) => {
       const path = join(FIXTURES_DIR, f)
-      return { path, fixture: JSON.parse(readFileSync(path, 'utf8')) as Fixture }
+      return { path, fixture: JSON.parse(expandLocalTimes(readFileSync(path, 'utf8'))) as Fixture }
     })
 }
 

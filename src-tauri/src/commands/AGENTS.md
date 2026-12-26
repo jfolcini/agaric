@@ -1,8 +1,8 @@
 # `src-tauri/src/commands/` — Tauri command handlers
 
-## Past ten command arguments
+## Past sixteen command arguments
 
-specta implements `SpectaFn` up to ten arguments, `State` params included. Collapse them:
+tauri-specta collects a command of up to sixteen arguments, `State` params included. Collapse them:
 
 - Write commands take one `ctx: State<'_, WriteCtx>` (`src-tauri/src/db/pool.rs`) instead of `pool` + `device_id` + `materializer`; `ctx.pool()` / `ctx.device_id()` / `ctx.materializer()` return exactly what an `*_inner` expects. Read-only commands take `pool: State<'_, ReadPool>` and pass `&pool.0`.
 - Still too many: bundle user args into a request struct with `#[serde(default)]` on every optional field so new fields stay wire-compatible. Precedents: `SearchFilter`, `ListBlocksRequest`, `QueryByPropertyRequest`, `ListPagesWithMetadataFilter`.

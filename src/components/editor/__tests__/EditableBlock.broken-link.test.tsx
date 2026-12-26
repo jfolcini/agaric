@@ -9,7 +9,7 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
 import { toast } from 'sonner'
@@ -21,6 +21,7 @@ import { echoEditBlock, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { EditableBlock } from '@/components/editor/EditableBlock'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { t } from '@/lib/i18n'
+import { PAGE_DRAG_TYPE } from '@/lib/page-drag'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import {
@@ -105,7 +106,7 @@ describe('EditableBlock — removing a broken link from a static block', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
       blockId: BLOCK_ID,
       toText: `see  and [[${LIVE_ID}]]`,
-      baseText: null,
+      baseText: CONTENT,
     })
     expect(onNavigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'grip' })).toHaveFocus()
@@ -202,6 +203,38 @@ describe('EditableBlock — the removal toast’s Undo', () => {
       expect(backendContent(QN_1)).toBe(LINKED)
     })
     expect(await screen.findByRole('button', { name: /^Moved / })).toBeInTheDocument()
+  })
+
+  /** Another write puts `text` in QN_1 just before the block's own save reaches the backend. */
+  function anotherWriteFirst(text: string): void {
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'edit_block') {
+        dispatch('edit_block', { blockId: QN_1, toText: text, baseText: null })
+      }
+      return dispatch(cmd, args)
+    })
+  }
+
+  it('keeps what another write added since the block was read', async () => {
+    anotherWriteFirst(`Today: ${LINKED}`)
+    await removeLink()
+    expect(backendContent(QN_1)).toBe('Today: These notes complement the  guide.')
+  })
+
+  it('keeps it for a page dropped on the block too', async () => {
+    anotherWriteFirst(`Today: ${LINKED}`)
+    render(
+      <PageBlockStoreProvider pageId={PAGE}>
+        <Row />
+      </PageBlockStoreProvider>,
+    )
+    await act(() => pageStore().getState().load())
+    fireEvent.drop(await screen.findByTestId('block-static'), {
+      dataTransfer: { types: [PAGE_DRAG_TYPE], getData: () => PAGE },
+    })
+    await waitFor(() => {
+      expect(backendContent(QN_1)).toBe(`Today: ${LINKED} [[${PAGE}]]`)
+    })
   })
 
   it('puts back only the link, leaving what was typed into the block just before', async () => {

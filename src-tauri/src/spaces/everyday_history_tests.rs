@@ -1,0 +1,1317 @@
+//! Two or three devices take random everyday steps, syncs break off and the
+//! app is killed. Nothing the user wrote is lost, however the steps interleave.
+//!
+//! Every step is one a person could take on what that device shows. After the
+//! devices have pulled from each other until nothing is new:
+//!
+//! - every value shown (text, parent, property, task state, tag) comes from a
+//!   write that no later write had seen, so no write went without its writer
+//!   or somebody after it deciding so;
+//! - the devices' rows and documents are equal;
+//! - a restart would load the documents the device runs with;
+//! - the rows and derived tables equal a rebuild
+//!   ([`settled_reconciliation_report`]).
+//!
+//! A history is a list of steps, each naming what it acts on, so it can be run
+//! again with steps left out. A failure is shortened that way until every step
+//! left is needed, and told as a story: "B deletes page1; A syncs from B; ...".
+//!
+//! The pull request CI runs a few fixed seeds. To search:
+//!
+//! ```sh
+//! EVERYDAY_HISTORIES=1000 EVERYDAY_FIRST_SEED=1 EVERYDAY_DEVICES=3 \
+//!   cargo nextest run -p agaric --run-ignored only --no-capture \
+//!   -E 'test(search_random_histories)'
+//! ```
+//!
+//! `EVERYDAY_MOVES=1` moves pages between spaces too, which loses writes today.
+//!
+//! Not reached: clocks that disagree, a command killed half way, the order of
+//! blocks, and files, links, aliases and templates.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
+use super::tests::shared_rows;
+use super::two_device_move_tests::Device;
+use crate::commands::reconciliation::settled_reconciliation_report;
+use agaric_core::error::AppError;
+use agaric_core::ulid::BlockId;
+
+/// splitmix64.
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    fn below(&mut self, n: usize) -> usize {
+        usize::try_from(self.next() % n as u64).unwrap()
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Row {
+    parent: Option<String>,
+    text: String,
+    space: Option<String>,
+    trashed: Option<i64>,
+    todo: Option<String>,
+    props: BTreeMap<String, String>,
+    tag: bool,
+}
+
+struct Write {
+    block: String,
+    /// A property key, or one of "parent", "space", "todo", "tag", "trash" (deleted by
+    /// itself) and "in trash" (deleted, by itself or with a block above it).
+    slot: &'static str,
+    value: String,
+    /// The earlier writes on this slot that the writer had seen.
+    over: HashSet<usize>,
+}
+
+/// What is wrong at the end: the kind of fault, and where.
+type Faults = BTreeMap<String, String>;
+
+/// Marks a fault of a table that a rebuild puts right.
+const STALE: &str = "stale: ";
+
+const IDS: [&str; 3] = ["device-A", "device-B", "device-C"];
+const KEYS: [&str; 2] = ["kind", "stage"];
+
+struct World {
+    devs: Vec<Device>,
+    spaces: Vec<String>,
+    tag: BlockId,
+    pages: Vec<BlockId>,
+    /// `None` where the step that adds the block was left out.
+    blocks: Vec<Option<BlockId>>,
+    writes: Vec<Write>,
+    /// Per device, the writes that have reached it.
+    seen: Vec<HashSet<usize>>,
+    /// Per block, the characters somebody typed into it, each typed once.
+    typed: HashMap<String, BTreeSet<char>>,
+    /// Per character, the device and the number of the op that typed it.
+    typed_by: HashMap<char, (usize, i64)>,
+    /// Per character, the devices that erased it.
+    erased: BTreeMap<char, BTreeSet<usize>>,
+    /// Blocks some device deleted for good, and what it saw of them.
+    purged: HashSet<String>,
+    purged_chars: BTreeSet<char>,
+    purged_tagged: HashSet<String>,
+    /// What a device that deleted something for good saw of every other block.
+    on_screen: HashMap<String, (BTreeSet<char>, bool)>,
+    /// Characters an undo put back that another device erased too.
+    brought_back: BTreeSet<char>,
+    /// Per device, the op numbers of each step it can take back.
+    undoable: Vec<Vec<(i64, i64)>>,
+    /// Per device, the number of its last op.
+    last_seq: Vec<i64>,
+    /// Characters and values given out.
+    n: usize,
+}
+
+/// One step of a history, by index, so that a history can be replayed with
+/// steps left out: a step that no longer applies is skipped.
+#[derive(Clone, Debug)]
+enum Step {
+    Insert {
+        d: usize,
+        b: usize,
+        at: usize,
+        tok: char,
+    },
+    Erase {
+        d: usize,
+        b: usize,
+        tok: char,
+    },
+    Set {
+        d: usize,
+        b: usize,
+        key: usize,
+        v: String,
+    },
+    Unset {
+        d: usize,
+        b: usize,
+        key: usize,
+    },
+    Todo {
+        d: usize,
+        b: usize,
+        state: &'static str,
+    },
+    Tag {
+        d: usize,
+        b: usize,
+    },
+    /// `new` is the index the block gets.
+    Add {
+        d: usize,
+        under: Target,
+        new: usize,
+        tok: char,
+    },
+    Trash {
+        d: usize,
+        what: Target,
+    },
+    /// The `nth` latest of what the Trash lists: the root of each deletion.
+    Restore {
+        d: usize,
+        nth: usize,
+    },
+    Drag {
+        d: usize,
+        b: usize,
+        page: usize,
+        slot: i64,
+    },
+    Move {
+        d: usize,
+        page: usize,
+        space: usize,
+    },
+    Pull {
+        to: usize,
+        from: usize,
+        order: Vec<usize>,
+        cut: bool,
+    },
+    Restart {
+        d: usize,
+        save: bool,
+    },
+    /// The device takes back what it did last.
+    Undo {
+        d: usize,
+    },
+    /// What was deleted last, for good.
+    Purge {
+        d: usize,
+    },
+}
+#[derive(Clone, Copy, Debug)]
+enum Target {
+    Page(usize),
+    Block(usize),
+}
+
+impl std::fmt::Display for Target {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Target::Page(p) => write!(f, "page{p}"),
+            Target::Block(b) => write!(f, "block{b}"),
+        }
+    }
+}
+
+impl std::fmt::Display for Step {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let dev = |d: &usize| ["A", "B", "C"][*d];
+        match self {
+            Step::Insert { d, b, tok, .. } => write!(f, "{} types {tok} in block{b}", dev(d)),
+            Step::Erase { d, b, tok } => write!(f, "{} erases {tok} in block{b}", dev(d)),
+            Step::Set { d, b, key, v } => {
+                write!(f, "{} sets {}={v} on block{b}", dev(d), KEYS[*key])
+            }
+            Step::Unset { d, b, key } => {
+                write!(f, "{} removes {} from block{b}", dev(d), KEYS[*key])
+            }
+            Step::Todo { d, b, state } => write!(f, "{} marks block{b} {state}", dev(d)),
+            Step::Tag { d, b } => write!(f, "{} toggles the tag on block{b}", dev(d)),
+            Step::Add { d, under, new, .. } => {
+                write!(f, "{} adds block{new} under {under}", dev(d))
+            }
+            Step::Trash { d, what } => write!(f, "{} deletes {what}", dev(d)),
+            Step::Restore { d, nth: 0 } => write!(f, "{} restores the last deleted", dev(d)),
+            Step::Restore { d, .. } => {
+                write!(f, "{} restores the one deleted before the last", dev(d))
+            }
+            Step::Drag { d, b, page, .. } => write!(f, "{} drags block{b} to page{page}", dev(d)),
+            Step::Move { d, page, space } => {
+                write!(f, "{} moves page{page} to space{space}", dev(d))
+            }
+            Step::Pull {
+                to,
+                from,
+                order,
+                cut: true,
+            } => write!(
+                f,
+                "{} syncs from {} but only spaces {order:?} arrive",
+                dev(to),
+                dev(from)
+            ),
+            Step::Pull { to, from, .. } => write!(f, "{} syncs from {}", dev(to), dev(from)),
+            Step::Restart { d, save: true } => write!(f, "{} is saved and restarted", dev(d)),
+            Step::Restart { d, .. } => write!(f, "{} is killed and started again", dev(d)),
+            Step::Undo { d } => write!(f, "{} undoes its last step", dev(d)),
+            Step::Purge { d } => write!(f, "{} deletes the last deleted for good", dev(d)),
+        }
+    }
+}
+
+fn refused(e: &AppError) -> bool {
+    matches!(
+        e,
+        AppError::Validation { .. } | AppError::InvalidOperation(_) | AppError::NotFound(_)
+    )
+}
+
+impl World {
+    async fn row(&self, i: usize, id: &str) -> Option<Row> {
+        let pool = &self.devs[i].pool;
+        type Columns = (
+            Option<String>,
+            String,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+        );
+        let row: Option<Columns> = sqlx::query_as(
+            "SELECT parent_id, content, space_id, deleted_at, todo_state FROM blocks WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        .unwrap();
+        let (parent, text, space, trashed, todo) = row?;
+        let props: Vec<(String, String)> = sqlx::query_as(
+            "SELECT key, value_text FROM block_properties WHERE block_id = ? AND value_text IS NOT NULL",
+        )
+        .bind(id)
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        let tag: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM block_tags WHERE block_id = ? AND tag_id = ?)",
+        )
+        .bind(id)
+        .bind(self.tag.as_str())
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        let props = props.into_iter().collect();
+        Some(Row {
+            parent,
+            text,
+            space,
+            trashed,
+            todo,
+            props,
+            tag,
+        })
+    }
+
+    async fn rows(&self, i: usize) -> BTreeMap<String, Row> {
+        let mut out = BTreeMap::new();
+        for id in self.pages.iter().chain(self.blocks.iter().flatten()) {
+            if let Some(row) = self.row(i, id.as_str()).await {
+                out.insert(id.to_string(), row);
+            }
+        }
+        out
+    }
+
+    fn wrote(&mut self, i: usize, block: &str, slot: &'static str, value: String) {
+        let over = self.seen[i]
+            .iter()
+            .copied()
+            .filter(|w| self.writes[*w].block == block && self.writes[*w].slot == slot)
+            .collect();
+        self.seen[i].insert(self.writes.len());
+        self.writes.push(Write {
+            block: block.into(),
+            slot,
+            value,
+            over,
+        });
+    }
+
+    fn name(&self, id: &str) -> String {
+        if let Some(n) = self.pages.iter().position(|p| p.as_str() == id) {
+            return format!("page{n}");
+        }
+        if let Some(n) = self
+            .blocks
+            .iter()
+            .position(|p| p.as_ref().is_some_and(|p| p.as_str() == id))
+        {
+            return format!("block{n}");
+        }
+        self.spaces
+            .iter()
+            .position(|p| p == id)
+            .map_or_else(|| id.to_owned(), |n| format!("space{n}"))
+    }
+
+    fn target(&self, t: Target) -> Option<BlockId> {
+        match t {
+            Target::Page(p) => Some(self.pages[p].clone()),
+            Target::Block(b) => self.blocks.get(b).cloned().flatten(),
+        }
+    }
+
+    /// A step a person could take on what device `i` shows.
+    async fn choose(&mut self, i: usize, moves: bool, rng: &mut Rng) -> Option<Step> {
+        let rows = self.rows(i).await;
+        let live = |id: &BlockId| rows.get(id.as_str()).is_some_and(|r| r.trashed.is_none());
+        let pages: Vec<usize> = (0..self.pages.len())
+            .filter(|p| live(&self.pages[*p]))
+            .collect();
+        let blocks: Vec<usize> = (0..self.blocks.len())
+            .filter(|b| self.blocks[*b].as_ref().is_some_and(live))
+            .collect();
+        if pages.is_empty() || blocks.is_empty() {
+            return None;
+        }
+        let tok = nth_char(self.n);
+        self.n += 1;
+        let n = self.n;
+        let b = blocks[rng.below(blocks.len())];
+        let row = &rows[self.blocks[b].as_ref().unwrap().as_str()];
+        let page = pages[rng.below(pages.len())];
+        Some(match rng.below(if moves { 19 } else { 15 }) {
+            0..=2 => Step::Insert {
+                d: i,
+                b,
+                at: rng.below(row.text.chars().count() + 1),
+                tok,
+            },
+            3 => {
+                let text: Vec<char> = row.text.chars().collect();
+                if text.len() < 2 {
+                    return None;
+                }
+                Step::Erase {
+                    d: i,
+                    b,
+                    tok: text[rng.below(text.len())],
+                }
+            }
+            4 | 5 => Step::Set {
+                d: i,
+                b,
+                key: rng.below(2),
+                v: format!("v{n}"),
+            },
+            6 => Step::Unset {
+                d: i,
+                b,
+                key: rng.below(2),
+            },
+            7 => Step::Todo {
+                d: i,
+                b,
+                state: ["TODO", "DONE", "DOING"][rng.below(3)],
+            },
+            8 => Step::Tag { d: i, b },
+            9 => {
+                let under = if rng.below(2) == 0 {
+                    Target::Page(page)
+                } else {
+                    Target::Block(b)
+                };
+                Step::Add {
+                    d: i,
+                    under,
+                    new: self.blocks.len(),
+                    tok,
+                }
+            }
+            10 if rng.below(3) == 0 => Step::Trash {
+                d: i,
+                what: Target::Page(page),
+            },
+            10 => Step::Trash {
+                d: i,
+                what: Target::Block(b),
+            },
+            11 | 12 if rng.below(2) == 0 => Step::Purge { d: i },
+            11 | 12 => Step::Restore {
+                d: i,
+                nth: rng.below(3) / 2,
+            },
+            13 | 14 => Step::Drag {
+                d: i,
+                b,
+                page,
+                slot: i64::try_from(rng.below(3)).unwrap(),
+            },
+            _ => Step::Move {
+                d: i,
+                page,
+                space: rng.below(self.spaces.len()),
+            },
+        })
+    }
+
+    /// Run `step`, and keep it in `steps` when it did something.
+    async fn take(&mut self, step: Step, steps: &mut Vec<Step>) {
+        steps.push(step.clone());
+        if !self.run(&step).await {
+            steps.pop();
+        }
+    }
+
+    /// Run `step` where it applies. `false` when it did nothing.
+    async fn run(&mut self, step: &Step) -> bool {
+        let (d, target) = match step {
+            Step::Pull {
+                to,
+                from,
+                order,
+                cut,
+            } => {
+                for s in order {
+                    self.devs[*to]
+                        .import_news(&self.devs[*from], &self.spaces[*s])
+                        .await;
+                }
+                // What a sync that broke off brought is not counted as seen.
+                if !*cut {
+                    self.devs[*to].end_session().await;
+                    let news = self.seen[*from].clone();
+                    self.seen[*to].extend(news);
+                }
+                return true;
+            }
+            Step::Restart { d, save } => {
+                restart(&mut self.devs[*d], *save).await;
+                return true;
+            }
+            Step::Undo { d } => return self.undo(*d).await,
+            Step::Purge { d } => return self.purge(*d).await,
+            Step::Restore { d, nth } => return self.restore(*d, *nth).await,
+            Step::Insert { d, b, .. }
+            | Step::Erase { d, b, .. }
+            | Step::Set { d, b, .. }
+            | Step::Unset { d, b, .. }
+            | Step::Todo { d, b, .. }
+            | Step::Tag { d, b }
+            | Step::Drag { d, b, .. } => (*d, Target::Block(*b)),
+            Step::Add { d, under, .. } => (*d, *under),
+            Step::Trash { d, what } => (*d, *what),
+            Step::Move { d, page, .. } => (*d, Target::Page(*page)),
+        };
+        if let Step::Add { new, .. } = step {
+            self.blocks.resize(self.blocks.len().max(new + 1), None);
+        }
+        let Some(id) = self.target(target) else {
+            return false;
+        };
+        let Some(row) = self.row(d, id.as_str()).await else {
+            return false;
+        };
+        if row.trashed.is_some() {
+            return false;
+        }
+        let block = id.to_string();
+        match step {
+            Step::Insert { at, tok, .. } => {
+                let mut text: Vec<char> = row.text.chars().collect();
+                text.insert((*at).min(text.len()), *tok);
+                let text: String = text.into_iter().collect();
+                self.devs[d].edit(&id, &text).await;
+                self.typed.entry(block).or_default().insert(*tok);
+                self.typed_by.insert(*tok, (d, self.last_op(d).await));
+            }
+            Step::Erase { tok, .. } => {
+                if !row.text.contains(*tok) {
+                    return false;
+                }
+                self.devs[d].edit(&id, &row.text.replace(*tok, "")).await;
+                self.erased.entry(*tok).or_default().insert(d);
+            }
+            Step::Set { key, v, .. } => {
+                self.devs[d].set(&id, KEYS[*key], v).await;
+                self.wrote(d, &block, KEYS[*key], v.clone());
+            }
+            Step::Unset { key, .. } => {
+                if !row.props.contains_key(KEYS[*key]) {
+                    return false;
+                }
+                self.devs[d].unset(&id, KEYS[*key]).await;
+                self.wrote(d, &block, KEYS[*key], String::new());
+            }
+            Step::Todo { state, .. } => {
+                self.devs[d].task(&id, state).await;
+                self.wrote(d, &block, "todo", (*state).into());
+            }
+            Step::Tag { .. } => {
+                if row.tag {
+                    self.devs[d].untag(&id, &self.tag).await;
+                } else if row.space.as_deref() == Some(SPACE_PERSONAL_ULID) {
+                    self.devs[d].add_tag(&id, &self.tag).await;
+                } else {
+                    return false;
+                }
+                self.wrote(d, &block, "tag", (!row.tag).to_string());
+            }
+            Step::Add { new, tok, .. } => {
+                let made = self.devs[d].block(&id, &tok.to_string()).await;
+                self.typed.entry(made.to_string()).or_default().insert(*tok);
+                self.wrote(d, made.as_str(), "parent", block);
+                self.blocks[*new] = Some(made);
+            }
+            Step::Trash { .. } => {
+                let rows = self.rows(d).await;
+                self.devs[d].trash(&id).await;
+                let mut took = vec![block.clone()];
+                while let Some(above) = took.pop() {
+                    let below = rows
+                        .iter()
+                        .filter(|(_, r)| r.parent.as_ref() == Some(&above));
+                    took.extend(below.map(|(b, _)| b.clone()));
+                    self.wrote(d, &above, "in trash", "trashed".into());
+                }
+                self.wrote(d, &block, "trash", "trashed".into());
+            }
+            Step::Drag { page, slot, .. } => {
+                let to = self.pages[*page].clone();
+                let there = self.row(d, to.as_str()).await;
+                if there.is_none_or(|t| t.trashed.is_some() || t.space != row.space)
+                    || row.parent.as_deref() == Some(to.as_str())
+                {
+                    return false;
+                }
+                self.devs[d].drag(&id, &to, *slot).await;
+                self.wrote(d, &block, "parent", to.to_string());
+            }
+            Step::Move { space, .. } => {
+                let to = self.spaces[*space].clone();
+                if row.space.as_ref() == Some(&to) {
+                    return false;
+                }
+                self.devs[d].move_page(&id, &to).await;
+                self.wrote(d, &block, "space", to);
+            }
+            Step::Pull { .. }
+            | Step::Restart { .. }
+            | Step::Undo { .. }
+            | Step::Purge { .. }
+            | Step::Restore { .. } => unreachable!("returned above"),
+        }
+        self.can_undo(d).await;
+        true
+    }
+
+    /// The ops since the last step are a step device `d` can take back.
+    async fn can_undo(&mut self, d: usize) {
+        let last = self.last_op(d).await;
+        if last > self.last_seq[d] {
+            self.undoable[d].push((self.last_seq[d] + 1, last));
+        }
+        self.last_seq[d] = last;
+    }
+
+    /// Restore the `nth` latest of what the Trash lists: the root of each deletion.
+    async fn restore(&mut self, d: usize, nth: usize) -> bool {
+        let rows = self.rows(d).await;
+        let mut listed: Vec<(i64, &String)> = rows
+            .iter()
+            .filter_map(|(b, r)| {
+                let above = r.parent.as_ref().and_then(|p| rows.get(p)?.trashed);
+                r.trashed.filter(|at| above != Some(*at)).map(|at| (at, b))
+            })
+            .collect();
+        listed.sort_unstable();
+        let Some((at, b)) = listed.iter().rev().nth(nth) else {
+            return false;
+        };
+        self.devs[d].restore(&BlockId::from_trusted(b), *at).await;
+        let after = self.rows(d).await;
+        for (b, r) in &rows {
+            if r.trashed.is_some() && after.get(b).is_some_and(|r| r.trashed.is_none()) {
+                self.wrote(d, b, "trash", "live".into());
+                self.wrote(d, b, "in trash", "live".into());
+            }
+        }
+        self.can_undo(d).await;
+        true
+    }
+
+    async fn last_op(&self, d: usize) -> i64 {
+        sqlx::query_scalar("SELECT COALESCE(MAX(seq), 0) FROM op_log WHERE device_id = ?")
+            .bind(self.devs[d].id)
+            .fetch_one(&self.devs[d].pool)
+            .await
+            .unwrap()
+    }
+
+    /// Delete for good what is in the Trash since last. What the device shows
+    /// of it goes knowingly; what another device wrote on it unseen does not.
+    async fn purge(&mut self, d: usize) -> bool {
+        let before = self.rows(d).await;
+        let root = before
+            .iter()
+            .filter(|(_, r)| {
+                let above = r.parent.as_ref().and_then(|p| before.get(p));
+                r.trashed.is_some() && above.is_none_or(|a| a.trashed.is_none())
+            })
+            .max_by_key(|(_, r)| r.trashed)
+            .map(|x| x.0.clone());
+        let Some(root) = root else { return false };
+        let me = self.devs[d].id;
+        let pool = self.devs[d].pool.clone();
+        let id = BlockId::from_trusted(&root);
+        let r = crate::commands::purge_block_inner(&pool, me, &self.devs[d].mat, id).await;
+        if let Err(e) = r {
+            assert!(refused(&e), "{me}: purge: {e}");
+            return false;
+        }
+        self.devs[d].mat.flush_background().await.unwrap();
+        self.last_seq[d] = self.last_op(d).await;
+        let after = self.rows(d).await;
+        let goes = |b: &String| {
+            let mut above = std::iter::successors(Some(b), |b| before.get(*b)?.parent.as_ref());
+            above.any(|b| *b == root)
+        };
+        for (b, r) in before.iter().filter(|(b, _)| !after.contains_key(*b)) {
+            if !goes(b) {
+                continue;
+            }
+            self.purged.insert(b.clone());
+            self.purged_chars.extend(r.text.chars());
+            if r.tag {
+                self.purged_tagged.insert(b.clone());
+            }
+        }
+        for (b, r) in &after {
+            let known = self.on_screen.entry(b.clone()).or_default();
+            known.0.extend(r.text.chars());
+            known.1 |= r.tag;
+        }
+        true
+    }
+
+    /// Take back this device's last step. What changes on its screen is what it
+    /// wrote, knowing what it saw.
+    async fn undo(&mut self, d: usize) -> bool {
+        let Some((from, to)) = self.undoable[d].pop() else {
+            return false;
+        };
+        let before = self.rows(d).await;
+        let me = self.devs[d].id;
+        let ops = (from..=to)
+            .map(|seq| agaric_store::op::OpRef {
+                device_id: me.into(),
+                seq,
+            })
+            .collect();
+        let pool = self.devs[d].pool.clone();
+        let r = crate::commands::undo_ops_inner(&pool, me, &self.devs[d].mat, ops).await;
+        if let Err(e) = r {
+            assert!(
+                refused(&e) || matches!(e, AppError::NonReversible { .. }),
+                "{me}: undo: {e}"
+            );
+            return false;
+        }
+        self.devs[d].mat.flush_background().await.unwrap();
+        self.last_seq[d] = self.last_op(d).await;
+        let after = self.rows(d).await;
+        for (b, new) in &after {
+            let Some(old) = before.get(b) else { continue };
+            for t in old.text.chars().filter(|t| !new.text.contains(*t)) {
+                // What another step or device typed is not this step's to take.
+                let typed = self.typed_by.get(&t);
+                if typed.is_some_and(|(by, seq)| *by == d && (from..=to).contains(seq)) {
+                    self.erased.entry(t).or_default().insert(d);
+                }
+            }
+            for t in new.text.chars().filter(|t| !old.text.contains(*t)) {
+                if let Some(by) = self.erased.get_mut(&t) {
+                    by.remove(&d);
+                    if by.is_empty() {
+                        self.erased.remove(&t);
+                    } else {
+                        self.brought_back.insert(t);
+                    }
+                }
+            }
+            if old.parent != new.parent {
+                self.wrote(d, b, "parent", new.parent.clone().unwrap_or_default());
+            }
+            if old.space != new.space && self.pages.iter().any(|p| p.as_str() == b) {
+                self.wrote(d, b, "space", new.space.clone().unwrap_or_default());
+            }
+            if old.todo != new.todo {
+                self.wrote(d, b, "todo", new.todo.clone().unwrap_or_default());
+            }
+            if old.tag != new.tag {
+                self.wrote(d, b, "tag", new.tag.to_string());
+            }
+            for key in KEYS {
+                let (o, n) = (old.props.get(key), new.props.get(key));
+                if o != n {
+                    self.wrote(d, b, key, n.cloned().unwrap_or_default());
+                }
+            }
+            match (old.trashed, new.trashed) {
+                (Some(_), None) => {
+                    self.wrote(d, b, "trash", "live".into());
+                    self.wrote(d, b, "in trash", "live".into());
+                }
+                (None, Some(_)) => {
+                    self.wrote(d, b, "in trash", "trashed".into());
+                    let above = new
+                        .parent
+                        .as_ref()
+                        .and_then(|p| Some((before.get(p)?, after.get(p)?)));
+                    if above.is_none_or(|(o, n)| !(o.trashed.is_none() && n.trashed.is_some())) {
+                        self.wrote(d, b, "trash", "trashed".into());
+                    }
+                }
+                _ => {}
+            }
+        }
+        true
+    }
+
+    /// What was lost, and for each loss what is shown instead.
+    async fn verdict(&self) -> Faults {
+        let mut bad = Faults::new();
+        let rows = self.rows(0).await;
+        let mine = shared_rows(&self.devs[0].pool).await;
+        for i in 1..self.devs.len() {
+            let theirs = self.rows(i).await;
+            for (b, r) in &rows {
+                let values = |r: &Row| (r.props.clone(), r.todo.clone(), r.tag);
+                if theirs.get(b).is_some_and(|t| values(t) != values(r)) {
+                    bad.insert("devices differ in values".into(), self.name(b));
+                }
+            }
+        }
+        for d in &self.devs[1..] {
+            let theirs = shared_rows(&d.pool).await;
+            if theirs != mine {
+                let (x, y) = (format!("{mine:#?}"), format!("{theirs:#?}"));
+                let first = x
+                    .lines()
+                    .zip(y.lines())
+                    .position(|(a, b)| a != b)
+                    .unwrap_or(0);
+                let near = |t: &str| {
+                    t.lines()
+                        .skip(first.saturating_sub(4))
+                        .take(9)
+                        .map(str::trim)
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
+                bad.insert(
+                    "devices differ".into(),
+                    format!("A: {} || {}: {}", near(&x), d.id, near(&y)),
+                );
+            }
+            for s in &self.spaces {
+                if d.engine_view(s) != self.devs[0].engine_view(s) {
+                    bad.insert("documents differ".into(), self.name(s));
+                }
+            }
+        }
+        // The writes nobody replaced knowingly, per slot.
+        let over: HashSet<usize> = self
+            .writes
+            .iter()
+            .flat_map(|w| w.over.iter().copied())
+            .collect();
+        let mut top: BTreeMap<(&str, &'static str), BTreeSet<&str>> = BTreeMap::new();
+        for (n, w) in self.writes.iter().enumerate() {
+            if !over.contains(&n) {
+                top.entry((&w.block, w.slot)).or_default().insert(&w.value);
+            }
+        }
+        // A purge takes a block dragged onto the page meanwhile, and what is under it
+        // (`a_block_only_moved_under_the_purged_page_is_purged_6561`).
+        let mut purged: HashSet<&str> = self.purged.iter().map(String::as_str).collect();
+        loop {
+            let before = purged.len();
+            for (&(b, _), under) in top.iter().filter(|((_, slot), _)| *slot == "parent") {
+                let mut gone = under.iter().map(|page| purged.contains(page));
+                let took = if rows.contains_key(b) {
+                    gone.all(|gone| gone)
+                } else {
+                    gone.any(|gone| gone)
+                };
+                if took {
+                    purged.insert(b);
+                }
+            }
+            if purged.len() == before {
+                break;
+            }
+        }
+        let tag_known = |b: &str| {
+            self.purged_tagged.contains(b)
+                || !self.purged.contains(b) && self.on_screen.get(b).is_some_and(|known| known.1)
+        };
+        for b in self.pages.iter().chain(self.blocks.iter().flatten()) {
+            if !rows.contains_key(b.as_str()) && purged.contains(b.as_str()) {
+                if !self.devs[0].holders(b).is_empty() {
+                    bad.insert("purged in the rows only".into(), self.name(b.as_str()));
+                }
+                continue;
+            }
+            if !rows.contains_key(b.as_str()) {
+                bad.insert("block lost".into(), self.name(b.as_str()));
+            }
+            if self.devs[0].holders(b).len() != 1 {
+                bad.insert("not in exactly one document".into(), self.name(b.as_str()));
+            }
+        }
+        for (b, toks) in &self.typed {
+            let Some(r) = rows.get(b) else {
+                let kept = |t: &&char| {
+                    !self.erased.contains_key(t)
+                        && !self.brought_back.contains(t)
+                        && !self.purged_chars.contains(t)
+                        && !(purged.contains(b.as_str())
+                            && self
+                                .on_screen
+                                .get(b)
+                                .is_some_and(|known| known.0.contains(t)))
+                };
+                if let Some(t) = toks.iter().find(kept) {
+                    bad.insert(
+                        "text lost to a purge".into(),
+                        format!("{t} of {}", self.name(b)),
+                    );
+                }
+                continue;
+            };
+            let shows = format!("{} reads {:?}", self.name(b), r.text);
+            for t in toks {
+                if self.brought_back.contains(t) || self.purged_chars.contains(t) {
+                    continue;
+                }
+                match (
+                    self.erased.contains_key(t),
+                    r.text.chars().filter(|c| c == t).count(),
+                ) {
+                    (false, 0) => {
+                        bad.insert("text lost".into(), format!("{t} is gone: {shows}"));
+                    }
+                    (false, n) if n > 1 => {
+                        bad.insert("text doubled".into(), format!("{t}: {shows}"));
+                    }
+                    (true, n) if n > 0 => {
+                        bad.insert("deleted text back".into(), format!("{t}: {shows}"));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for (&(b, slot), ok) in &top {
+            // On a block another device deleted for good, text or a tag it had not seen
+            // keeps the block. Every other value goes with it.
+            let kept_by = slot == "tag" && ok.contains("true") && !tag_known(b);
+            if purged.contains(b) && !kept_by {
+                continue;
+            }
+            let Some(r) = rows.get(b) else {
+                bad.insert(format!("{slot} lost to a purge"), self.name(b));
+                continue;
+            };
+            // What a purge would have taken is kept under a page of its own in the Trash.
+            if slot == "parent" && ok.iter().any(|v| self.purged.contains(*v)) {
+                continue;
+            }
+            let now = match slot {
+                "parent" => r.parent.clone().unwrap_or_default(),
+                "space" => r.space.clone().unwrap_or_default(),
+                "todo" => r.todo.clone().unwrap_or_default(),
+                "tag" => r.tag.to_string(),
+                "trash" => {
+                    if ok.len() == 1 && ok.contains("trashed") && r.trashed.is_none() {
+                        bad.insert("deleted block back".into(), self.name(b));
+                    }
+                    continue;
+                }
+                "in trash" => continue,
+                key => r.props.get(key).cloned().unwrap_or_default(),
+            };
+            if !ok.contains(now.as_str()) {
+                let want: Vec<String> = ok.iter().map(|v| self.name(v)).collect();
+                bad.insert(
+                    format!("{slot} lost"),
+                    format!("{}: {:?}, not {want:?}", self.name(b), self.name(&now)),
+                );
+            }
+        }
+        for (b, r) in &rows {
+            let mut up = Some(b.clone());
+            let mut touched = false;
+            while let Some(x) = up {
+                // A page no device made by hand is the one a purge leaves for what it had not seen.
+                let made_by_a_purge = !self.purged.is_empty()
+                    && !self
+                        .pages
+                        .iter()
+                        .chain(self.blocks.iter().flatten())
+                        .any(|k| k.as_str() == x);
+                let deleted = top
+                    .get(&(x.as_str(), "in trash"))
+                    .is_some_and(|ok| ok.contains("trashed"));
+                touched |= deleted || made_by_a_purge;
+                up = rows.get(&x).and_then(|r| r.parent.clone());
+            }
+            if r.trashed.is_some() && !touched {
+                bad.insert("live block in the Trash".into(), self.name(b));
+            }
+        }
+        bad
+    }
+}
+
+/// The process is killed and started again: only what is on disk is left.
+/// `save` writes the documents first, as the periodic save does. The app's orderly
+/// exit also moves the apply cursor, which this does not: for the start that
+/// follows, both kinds are a kill.
+async fn restart(dev: &mut Device, save: bool) {
+    use agaric_engine::loro::{
+        delta::boots_from_saved_rows, peer_epoch::load_peer_epoch, snapshot,
+    };
+    if save {
+        snapshot::save_all_engines(&dev.pool, &dev.mat.loro_state().registry).await;
+    }
+    dev.mat.shutdown();
+    let mat = crate::materializer::Materializer::new(dev.pool.clone());
+    let registry = &mat.loro_state().registry;
+    registry.set_peer_epoch(load_peer_epoch(&dev.pool).await.unwrap());
+    snapshot::rehydrate_registry(&dev.pool, registry, dev.id)
+        .await
+        .unwrap();
+    crate::recovery::reset_recovery_guard();
+    let report = crate::recovery::recover_at_boot(&dev.pool, dev.id, &mat, registry)
+        .await
+        .unwrap();
+    assert!(
+        !report.replay_failed(),
+        "replay failed: {:?}",
+        report.replay_errors
+    );
+    super::bootstrap::bootstrap_spaces(&dev.pool, dev.id, &mat)
+        .await
+        .unwrap();
+    crate::repair::repair_unreachable_content_at_boot(&dev.pool, &dev.pool, dev.id, &mat).await;
+    mat.flush_background().await.unwrap();
+    assert!(
+        boots_from_saved_rows(&dev.pool).await.unwrap(),
+        "the next start is a replay"
+    );
+    dev.mat = mat;
+}
+
+/// The vaults every history starts from, built once: two pages of two blocks
+/// each, a tag and a third space, on every device.
+struct Start {
+    dir: tempfile::TempDir,
+    devices: usize,
+    spaces: Vec<String>,
+    tag: BlockId,
+    pages: Vec<BlockId>,
+    blocks: Vec<BlockId>,
+}
+
+const BLOCKS_A_PAGE: usize = 2;
+
+async fn start(devices: usize) -> Start {
+    let mut devs = Vec::new();
+    for id in &IDS[..devices] {
+        devs.push(Device::new(id).await);
+    }
+    let a = &devs[0];
+    let third = a.space("Third").await.to_string();
+    let spaces = vec![SPACE_PERSONAL_ULID.into(), SPACE_WORK_ULID.into(), third];
+    let tag = a.tag_block("tag", SPACE_PERSONAL_ULID).await;
+    let (mut pages, mut blocks) = (Vec::new(), Vec::new());
+    for p in 0..2 {
+        let page = a.page(&format!("Page {p}"), SPACE_PERSONAL_ULID).await;
+        for _ in 0..BLOCKS_A_PAGE {
+            let text = nth_char(blocks.len()).to_string();
+            blocks.push(a.block(&page, &text).await);
+        }
+        pages.push(page);
+    }
+    let order: Vec<&str> = spaces.iter().map(String::as_str).collect();
+    for d in &devs[1..] {
+        super::two_device_move_tests::met(a, d, &order).await;
+    }
+    let dir = tempfile::TempDir::new().unwrap();
+    for d in &mut devs {
+        // A start marks the vault as one that starts from its saved rows.
+        restart(d, true).await;
+        d.mat.shutdown();
+        sqlx::query("VACUUM INTO ?")
+            .bind(dir.path().join(d.id).to_str().unwrap())
+            .execute(&d.pool)
+            .await
+            .unwrap();
+    }
+    Start {
+        dir,
+        devices,
+        spaces,
+        tag,
+        pages,
+        blocks,
+    }
+}
+
+async fn world(start: &Start) -> World {
+    let devices = start.devices;
+    let mut devs = Vec::new();
+    for id in &IDS[..devices] {
+        let mut dev = Device::on_a_copy_of(id, &start.dir.path().join(id)).await;
+        restart(&mut dev, false).await;
+        devs.push(dev);
+    }
+    let mut w = World {
+        devs,
+        spaces: start.spaces.clone(),
+        tag: start.tag.clone(),
+        pages: start.pages.clone(),
+        blocks: start.blocks.iter().cloned().map(Some).collect(),
+        writes: vec![],
+        seen: vec![HashSet::new(); devices],
+        typed: HashMap::new(),
+        typed_by: HashMap::new(),
+        erased: BTreeMap::new(),
+        brought_back: BTreeSet::new(),
+        purged: HashSet::new(),
+        purged_chars: BTreeSet::new(),
+        purged_tagged: HashSet::new(),
+        on_screen: HashMap::new(),
+        undoable: vec![vec![]; devices],
+        last_seq: vec![0; devices],
+        n: start.blocks.len(),
+    };
+    for page in &start.pages {
+        w.wrote(0, page.as_str(), "space", SPACE_PERSONAL_ULID.into());
+    }
+    for (n, block) in start.blocks.iter().enumerate() {
+        let page = &start.pages[n / BLOCKS_A_PAGE];
+        w.wrote(0, block.as_str(), "parent", page.to_string());
+        w.typed.insert(block.to_string(), [nth_char(n)].into());
+    }
+    w.seen = vec![w.seen[0].clone(); devices];
+    for d in 0..devices {
+        w.last_seq[d] = w.last_op(d).await;
+    }
+    w
+}
+
+/// A character of its own for everything typed, so that each can be followed.
+fn nth_char(n: usize) -> char {
+    char::from_u32(0x4E01 + u32::try_from(n).unwrap()).unwrap()
+}
+
+fn whole_pull(to: usize, from: usize) -> Step {
+    Step::Pull {
+        to,
+        from,
+        order: vec![0, 1, 2],
+        cut: false,
+    }
+}
+
+/// Let the devices pull until nothing is new, and judge what they show.
+async fn finish(mut w: World) -> Faults {
+    let devices = w.devs.len();
+    for _ in 0..4 {
+        for to in 0..devices {
+            for from in (0..devices).filter(|f| *f != to) {
+                w.run(&whole_pull(to, from)).await;
+            }
+        }
+    }
+    let mut bad = w.verdict().await;
+    let today = chrono::Local::now().date_naive();
+    for d in &w.devs {
+        let report = settled_reconciliation_report(&d.pool, &d.mat, None, today)
+            .await
+            .unwrap();
+        for s in report.samples.unwrap_or_default() {
+            // Raised by the op of a drag, and these devices exchange no op logs.
+            if s.artefact == "pages_cache.last_edited_ms" {
+                continue;
+            }
+            let what = format!(
+                "{}: {} is {}, not {}",
+                d.id,
+                w.name(&s.key),
+                s.actual,
+                s.expected
+            );
+            bad.insert(format!("{STALE}{}", s.artefact), what);
+        }
+        d.mat.assert_saved_engines_match_live().await;
+        d.mat.shutdown();
+    }
+    bad
+}
+
+/// Run a random history. What ran is in `steps`, also when it panics.
+async fn history(start: &Start, seed: u64, moves: bool, steps: &mut Vec<Step>) -> Faults {
+    let mut rng = Rng(seed);
+    let mut w = world(start).await;
+    let devices = start.devices;
+    for _ in 0..=rng.below(4) {
+        for d in 0..devices {
+            for _ in 0..rng.below(4) {
+                if let Some(step) = w.choose(d, moves, &mut rng).await {
+                    w.take(step, steps).await;
+                }
+                if rng.below(6) == 0 {
+                    let save = rng.below(2) == 0;
+                    w.take(Step::Restart { d, save }, steps).await;
+                }
+                if rng.below(4) == 0 {
+                    w.take(Step::Undo { d }, steps).await;
+                }
+            }
+        }
+        for _ in 0..rng.below(3) {
+            let to = rng.below(devices);
+            let from = (to + 1 + rng.below(devices - 1)) % devices;
+            let mut order: Vec<usize> = (0..w.spaces.len()).collect();
+            for k in (1..order.len()).rev() {
+                order.swap(k, rng.below(k + 1));
+            }
+            let cut = rng.below(3) == 0;
+            if cut {
+                order.truncate(1 + rng.below(w.spaces.len() - 1));
+            }
+            let step = Step::Pull {
+                to,
+                from,
+                order,
+                cut,
+            };
+            w.take(step, steps).await;
+        }
+    }
+    finish(w).await
+}
+
+async fn replay(start: &Start, steps: &[Step]) -> Faults {
+    let mut w = world(start).await;
+    for s in steps {
+        w.run(s).await;
+    }
+    finish(w).await
+}
+
+fn block_on<T>(f: impl Future<Output = T>) -> T {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(f)
+}
+
+/// The faults of the history `f` runs; a panic is a fault of its own.
+fn caught(f: impl Future<Output = Faults>) -> Faults {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| block_on(f))).unwrap_or_else(|e| {
+        let msg = e
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_owned()))
+            .unwrap_or_default();
+        let kind = format!("panic: {}", msg.lines().next().unwrap_or_default());
+        Faults::from([(kind, msg)])
+    })
+}
+
+/// Leave out steps while the history still shows one of the faults it was
+/// found with. Something lost is not traded for a stale table.
+fn shortened(start: &Start, mut steps: Vec<Step>, mut bad: Faults) -> (Faults, Vec<Step>) {
+    let only_stale = bad.keys().all(|k| k.starts_with(STALE));
+    let kinds: BTreeSet<String> = bad
+        .keys()
+        .filter(|k| only_stale || !k.starts_with(STALE))
+        .cloned()
+        .collect();
+    loop {
+        let before = steps.len();
+        for i in (0..steps.len()).rev() {
+            let mut fewer = steps.clone();
+            fewer.remove(i);
+            let left = caught(replay(start, &fewer));
+            if left.keys().any(|k| kinds.contains(k)) {
+                (bad, steps) = (left, fewer);
+            }
+        }
+        if steps.len() == before {
+            return (bad, steps);
+        }
+    }
+}
+
+/// Run the history of each of `seeds` on `devices` devices, and panic with each
+/// that fails: its seed, its shortest form and its faults. Only the first few
+/// are shortened.
+fn check(devices: usize, seeds: impl Iterator<Item = u64>, moves: bool) {
+    const SHORTENED: usize = 5;
+    crate::db::distinct_now_ms();
+    let start = block_on(start(devices));
+    let (mut ran, mut failed) = (0, Vec::new());
+    for seed in seeds {
+        ran += 1;
+        let mut steps = Vec::new();
+        let mut bad = caught(history(&start, seed, moves, &mut steps));
+        if bad.is_empty() {
+            continue;
+        }
+        if failed.len() < SHORTENED {
+            (bad, steps) = shortened(&start, steps, bad);
+        }
+        let story: Vec<String> = steps.iter().map(ToString::to_string).collect();
+        let told = format!("seed {seed}: {}\n    {bad:#?}", story.join("; "));
+        // A long search is read while it runs.
+        println!("{told}");
+        failed.push(told);
+    }
+    assert!(
+        failed.is_empty(),
+        "{} of {ran} histories of {devices} devices fail:\n{}",
+        failed.len(),
+        failed.join("\n")
+    );
+}
+
+#[test]
+fn two_devices_lose_nothing_in_everyday_use() {
+    // 188 adds a block under one that is deleted for good elsewhere.
+    check(2, (1..10).chain([188]), false);
+}
+
+#[test]
+fn three_devices_lose_nothing_in_everyday_use() {
+    check(3, 1..9, false);
+}
+
+#[test]
+#[ignore = "a search of any length; the environment says how long"]
+fn search_random_histories() {
+    let number = |name: &str, default: u64| {
+        std::env::var(name).map_or(default, |v| {
+            v.parse()
+                .unwrap_or_else(|_| panic!("{name}={v} is no number"))
+        })
+    };
+    let first = number("EVERYDAY_FIRST_SEED", 1000);
+    check(
+        usize::try_from(number("EVERYDAY_DEVICES", 2)).unwrap(),
+        first..first + number("EVERYDAY_HISTORIES", 20),
+        number("EVERYDAY_MOVES", 0) != 0,
+    );
+}

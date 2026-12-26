@@ -88,8 +88,10 @@ async function handleToggleBlock(
 ): Promise<void> {
   const editor = ctx.rovingEditor.editor
   if (!editor) return
-  toggle(editor)
-  await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed')
+  await holdUndoWhile(ctx.rootParentId, async () => {
+    toggle(editor)
+    await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed')
+  })
 }
 
 /**

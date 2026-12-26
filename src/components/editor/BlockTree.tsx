@@ -90,9 +90,11 @@ import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { pageAnchors } from '@/editor/anchor-block'
 import type { TextPoint } from '@/editor/click-caret'
 import { pageFootnotes } from '@/editor/footnotes'
+import { insertEmoji } from '@/editor/insert-emoji'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-block-keyboard'
 import { useEditorEventDispatch } from '@/editor/use-editor-event-dispatch'
+import { useFocusOnMount } from '@/editor/use-focus-on-mount'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
 import { BatchPropertiesProvider, type BatchPropertiesPeek } from '@/hooks/useBatchPropertyRows'
@@ -133,7 +135,7 @@ import {
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndoWhile } from '@/stores/undo-holds'
-import { runUnmountFlush } from '@/stores/unmount-flush'
+import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
 // The slash-command pickers mount only while open; lazy so the date
@@ -543,7 +545,6 @@ export function BlockTree({
     openVoiceNoteRecorder,
     openMeetingDialog,
     openMoveToPage,
-    handleEmojiSelect,
     handleQuerySave,
   } = useBlockDialogs({
     focusedBlockId,
@@ -650,6 +651,8 @@ export function BlockTree({
       if (getActiveEditor() === editor) setActiveEditor(null)
     }
   }, [rovingEditor.editor])
+
+  useFocusOnMount(rovingEditor, focusedBlockId)
 
   const viewport = useViewportObserver()
 
@@ -846,12 +849,13 @@ export function BlockTree({
         // lag live typing. Flush the mounted editor first so the conversion reads
         // the live text.
         const editor = editorHere()
-        // In this order: `unmount()` clears the other two.
         const left = editor && {
           loaded: editor.originalMarkdown,
           stored: editor.storedMarkdown,
-          typed: editor.unmount(),
+          typed: null as string | null,
         }
+        // Last: `unmount()` clears the other two.
+        if (left) left.typed = textToSave(editor.unmount(), left.stored, blockId, pageStore)
         const flushed =
           left && left.typed !== null
             ? runUnmountFlush({
@@ -1802,7 +1806,7 @@ export function BlockTree({
               handleQuerySave={handleQuerySave}
               emojiPickerOpen={emojiPickerOpen}
               setEmojiPickerOpen={setEmojiPickerOpen}
-              handleEmojiSelect={handleEmojiSelect}
+              handleEmojiSelect={(char) => insertEmoji(rovingEditor.editor, char)}
               voiceNoteBlockId={voiceNoteBlockId}
               setVoiceNoteBlockId={setVoiceNoteBlockId}
               meetingBlockId={meetingBlockId}

@@ -618,9 +618,8 @@ async fn cache_title(pool: &SqlitePool, page: &str, title: &str) {
 
 #[tokio::test]
 async fn sort_by_title_ascending_with_keyset_pagination() {
-    // Guards the correlated-subquery → LEFT JOIN materialisation for the Title
-    // sort: the sort key (`pages_cache.title_sort_key`) must drive the
-    // ORDER BY and the keyset WHERE identically across page boundaries.
+    // The sort key must drive the ORDER BY and the keyset WHERE identically
+    // across page boundaries.
     let (pool, _d) = test_pool().await;
 
     // Register the space (blocks.space_id REFERENCES spaces(id)).
@@ -648,10 +647,11 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
     ];
     for (id, title) in pages {
         sqlx::query(
-            "INSERT INTO blocks (id, block_type, page_id, space_id) VALUES (?, 'page', ?, ?)",
+            "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
+             VALUES (?1, 'page', ?2, ?1, ?3)",
         )
         .bind(id)
-        .bind(id)
+        .bind(title)
         .bind(SPACE)
         .execute(&pool)
         .await
@@ -1232,6 +1232,33 @@ async fn fulltext_pagination_under_relevance_equals_one_big_page() {
         collected.len(),
         "no duplicate rows across pages"
     );
+}
+
+/// A rank read again can come back a hair off the one the page ended on.
+#[tokio::test]
+async fn a_relevance_page_goes_on_after_its_last_row_when_the_rank_is_a_hair_off() {
+    use base64::Engine as _;
+    let base64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let (pool, _d) = test_pool().await;
+    seed_ft(&pool).await;
+    let page = |cursor: Option<String>| {
+        let mut req = ft_req("alpha");
+        req.limit = Some(1);
+        req.cursor = cursor;
+        compile_and_run(&pool, req)
+    };
+    let cursor = page(None).await.unwrap().next_cursor.unwrap();
+    let next = page(Some(cursor.clone())).await.unwrap().rows;
+
+    let mut held: serde_json::Value =
+        serde_json::from_slice(&base64.decode(&cursor).unwrap()).unwrap();
+    let rank = held["values"][0]["v"].as_f64().unwrap();
+    for off in [1.0 - 1e-12, 1.0 + 1e-12] {
+        held["values"][0]["v"] = (rank * off).into();
+        let moved = base64.encode(held.to_string());
+        let rows = page(Some(moved)).await.unwrap().rows;
+        assert_eq!(rows[0].block.id, next[0].block.id, "{off}");
+    }
 }
 
 /// A word most blocks hold ranks near -1e-6, and blocks differing by one
@@ -2503,10 +2530,18 @@ async fn a_kept_misfit_under_a_typed_key_stays_out_of_the_fold_6206() {
 
 /// A date, a range and a version held as text are not numbers.
 #[tokio::test]
-async fn a_text_that_only_starts_with_a_number_is_not_summed() {
+async fn a_text_that_only_looks_like_a_number_is_not_summed() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
-    for (block, value) in [(B1, "-2.5"), (B2, "2026-01-05"), (B3, "1.2.3"), (B4, "1-2")] {
+    let dash = "01DASH0000000000000000000";
+    insert_block(&pool, dash, Some(SPACE), "content", None, None, None).await;
+    for (block, value) in [
+        (B1, "-2.5"),
+        (B2, "2026-01-05"),
+        (B3, "1.2.3"),
+        (B4, "1-2"),
+        (dash, "-"),
+    ] {
         set_property(&pool, block, "misc", value).await;
     }
     let mut request = req(default_filter());
@@ -2993,6 +3028,7 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     const BODY: &str = "01SOURCEBODY0000000000000B";
     const TRASHED: &str = "01SOURCETRASH000000000000D";
     const ELSEWHERE: &str = "01ELSEWHERE00000000000000E";
+    const QUERY: &str = "01SOURCEQUERY000000000000C";
     insert_on_page(&pool, LINK_SOURCE, "page", LINK_SOURCE, false).await;
     insert_on_page(&pool, BODY, "content", LINK_SOURCE, false).await;
     insert_on_page(&pool, TRASHED, "content", LINK_SOURCE, true).await;
@@ -3003,6 +3039,15 @@ async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     // A trashed block on the page and another page hold the rest.
     insert_link(&pool, TRASHED, "01B3000000000000000000000").await;
     insert_link(&pool, ELSEWHERE, "01B4000000000000000000000").await;
+    // A query block on the page names a page to look for, which is no link.
+    insert_on_page(&pool, QUERY, "content", LINK_SOURCE, false).await;
+    insert_link(&pool, QUERY, ELSEWHERE).await;
+    sqlx::query("UPDATE blocks SET content = '{{query links-to:[[' || ? || ']]}}' WHERE id = ?")
+        .bind(ELSEWHERE)
+        .bind(QUERY)
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let resp = compile_and_run(
         &pool,
@@ -3333,7 +3378,7 @@ async fn has_parent_matching_depth_exceeded_is_rejected() {
 /// reverted in the grouped path (`grouped_date_bucket_key_is_correlated_index_seek_2269`).
 ///
 /// This pins the flat statement's shape against the REAL correlated expression
-/// the engine now emits (see `resolve_sort` / `SortJoins` in `engine.rs`): a
+/// the engine now emits (see `LAST_EDITED_EXPR` in `engine.rs`): a
 /// correlated `SEARCH` on the composite index, and NO `MATERIALIZE` node nor a
 /// standalone full `SCAN op_log`.
 #[tokio::test]
@@ -3517,6 +3562,34 @@ async fn malformed_last_edited_range_is_rejected_before_compile_4638() {
             assert!(message.contains("range start"), "got: {message}");
         }
         other => panic!("expected Err(Validation), got {other:?}"),
+    }
+}
+
+/// The compiler compares a due or scheduled date as text and drops a creation
+/// bound it cannot read, so a malformed one would change the answer in silence.
+#[tokio::test]
+async fn a_malformed_date_in_a_filter_is_refused() {
+    use crate::filters::primitive::DatePredicate;
+    let (pool, _dir) = test_pool().await;
+    let typo = || "2026-13-01".to_owned();
+    let on = || DatePredicate::On { date: typo() };
+    for primitive in [
+        FilterPrimitive::DueDate { predicate: on() },
+        FilterPrimitive::Scheduled { predicate: on() },
+        FilterPrimitive::Created {
+            after: Some(typo()),
+            before: None,
+        },
+        FilterPrimitive::Created {
+            after: None,
+            before: Some(typo()),
+        },
+    ] {
+        let refused = compile_and_run(&pool, req(leaf(primitive.clone()))).await;
+        assert!(
+            matches!(refused, Err(AppError::Validation { .. })),
+            "{primitive:?}: {refused:?}"
+        );
     }
 }
 

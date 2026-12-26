@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.block_id FROM sync_deferred_purges d JOIN blocks b ON b.id = d.block_id WHERE b.parent_id = ?1 AND EXISTS (SELECT 1 FROM json_each(d.writes) w WHERE json_extract(w.value, '$.write.place.parent') = ?1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "block_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_deferred_purges",
+            "name": "block_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7f925c2035a8d4281de5f94053d00e13a069dd7bb718c35feea3658229f90ab8"
+}

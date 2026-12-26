@@ -46,7 +46,7 @@ import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
-import { insertEmojiIntoActiveEditor } from '@/editor/insert-emoji'
+import { insertEmoji } from '@/editor/insert-emoji'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
@@ -307,7 +307,7 @@ function CanvasSurface({
             // It cannot itself: it was opened from a menu row that is gone.
             if (!open) cardEditor.rovingEditor.editor?.commands.focus()
           }}
-          onSelect={insertEmojiIntoActiveEditor}
+          onSelect={(char) => insertEmoji(cardEditor.rovingEditor.editor, char)}
         />
       )}
       {order.length === 0 && (

@@ -396,7 +396,7 @@ async function exportSpacePagesIntoZip(
 }
 
 /**
- * Each tag of `spaceId` with a colour or offered keys: a note names a
+ * Each tag of `spaceId` with a colour, offered keys or defaults: a note names a
  * tag only by `#name`, so these would not come back from the notes.
  */
 async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
@@ -412,10 +412,12 @@ async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
     const properties = rows
       ?.find((row) => row.key === 'tag_properties')
       ?.value_list?.filter((key): key is string => typeof key === 'string')
+    const defaults = rows?.find((row) => row.key === 'tag_defaults')?.value_text
     const tag: SpaceTag = { name }
     if (typeof color === 'string' && color.length > 0) tag.color = color
     if (properties !== undefined && properties.length > 0) tag.properties = properties
-    return tag.color === undefined && tag.properties === undefined ? [] : [tag]
+    if (typeof defaults === 'string') tag.defaults = defaults
+    return Object.keys(tag).length === 1 ? [] : [tag]
   })
 }
 

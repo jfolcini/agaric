@@ -322,8 +322,9 @@ describe('applyRevertForOp', () => {
   })
 
   // `space` is the one column-backed key riding the generic
-  // `set_property` op: its revert restores `space_id` and writes no row.
-  it('reverts set_property(space) by clearing the space_id column', () => {
+  // `set_property` op: its revert restores the `space_id` before it, if there
+  // was one, and writes no row.
+  it('leaves the space_id column at the reverse of a first set_property(space)', () => {
     const b = makeBlockRow('BLK_SP1', { space_id: 'SPACE_NEW' })
     blocks.set('BLK_SP1', b)
     const properties = new Map<string, Map<string, Record<string, unknown>>>()
@@ -336,7 +337,7 @@ describe('applyRevertForOp', () => {
     applyRevertForOp(op, blocks, { properties })
 
     expect(properties.has('BLK_SP1')).toBe(false)
-    expect(b['space_id']).toBeNull()
+    expect(b['space_id']).toBe('SPACE_NEW')
   })
 
   it('reverts set_property(space) to the PRIOR space when there was one', () => {

@@ -569,7 +569,7 @@ mod tests {
         assert_eq!(keys(None, &[]).await, "");
     }
 
-    /// The wiring: an expression's operands are read for the space's keys.
+    /// The wiring: both forms' operands are read for the space's keys.
     #[tokio::test]
     async fn read_datetime_operands_reads_what_the_space_declares() {
         let (pool, _dir) = crate::test_support::test_pool().await;
@@ -585,23 +585,33 @@ mod tests {
         let mut expr = FilterExpr::And {
             children: vec![on("starts"), on("ends"), on("due")],
         };
-        read_datetime_operands(&pool, Some(&[SPACE.to_owned()]), &mut expr)
+        let mut joined = ["starts", "ends", "due"].map(|key| match on(key) {
+            FilterExpr::Leaf { primitive } => primitive,
+            other => panic!("not a leaf: {other:?}"),
+        });
+        let spaces = [SPACE.to_owned()];
+        read_datetime_operands(&pool, Some(&spaces), &mut expr)
             .await
             .unwrap();
+        read_datetime_operands_of(&pool, Some(&spaces), &mut joined)
+            .await
+            .unwrap();
+        let read = leaf(
+            "starts",
+            Eq {
+                value: date("2026-11-14T14:30Z"),
+            },
+        );
+        let expected = FilterExpr::And {
+            children: vec![read, on("ends"), on("due")],
+        };
+        assert_eq!(expr, expected);
+        let children = joined.map(|primitive| FilterExpr::Leaf { primitive });
         assert_eq!(
-            expr,
             FilterExpr::And {
-                children: vec![
-                    leaf(
-                        "starts",
-                        Eq {
-                            value: date("2026-11-14T14:30Z")
-                        }
-                    ),
-                    on("ends"),
-                    on("due"),
-                ],
-            }
+                children: children.into()
+            },
+            expected
         );
     }
 }

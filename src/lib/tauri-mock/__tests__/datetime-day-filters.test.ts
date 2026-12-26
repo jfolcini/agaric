@@ -2,23 +2,26 @@
  * A day operand reads each stored value by its form on the References
  * panel's property leaf, `filtered_blocks_query` and `query_by_property`, as
  * the backend's `LocalDay::test` does: a datetime against the device's local
- * day, a date as written. Noon UTC is its UTC day in every zone from UTC-11
- * to UTC+11, so no case depends on the host's zone.
+ * day, a date as written. The instants are noon in the host's zone: no one
+ * UTC instant is on the same local day in every zone.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { localPartsToDatetime } from '@/lib/datetime-value'
 import { clearMock, id, setSpace } from '@/lib/tauri-mock/__tests__/mock-store-helpers'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, makeBlock, properties } from '@/lib/tauri-mock/seed'
 
+const NOON_14 = localPartsToDatetime('2026-11-14', '12:00')
+const NOON_20 = localPartsToDatetime('2026-11-20', '12:00')
 const SPACE = id('SPACE')
 const PAGE = id('PAGE')
 const TARGET = id('TARGET')
-const INSTANT = id('INSTANT') // when 2026-11-14T12:00Z
+const INSTANT = id('INSTANT') // when NOON_14
 const DAY = id('DAY') // when 2026-11-14, as a date key holds it
-const LISTED = id('LISTED') // when [2026-11-14T12:00Z]
-const LATER = id('LATER') // when 2026-11-20T12:00Z
+const LISTED = id('LISTED') // when [NOON_14]
+const LATER = id('LATER') // when NOON_20
 const NONE = id('NONE') // no when
 
 function hold(blockId: string, fields: Record<string, unknown>): void {
@@ -38,10 +41,10 @@ beforeEach(() => {
   for (const [i, blockId] of [INSTANT, DAY, LISTED, LATER, NONE].entries()) {
     blocks.set(blockId, makeBlock(blockId, 'content', `on [[${TARGET}]]`, PAGE, i + 1))
   }
-  hold(INSTANT, { value_date: '2026-11-14T12:00Z' })
+  hold(INSTANT, { value_date: NOON_14 })
   hold(DAY, { value_date: '2026-11-14' })
-  hold(LISTED, { value_list: ['2026-11-14T12:00Z'] })
-  hold(LATER, { value_date: '2026-11-20T12:00Z' })
+  hold(LISTED, { value_list: [NOON_14] })
+  hold(LATER, { value_date: NOON_20 })
 })
 
 const sorted = (ids: string[]) => ids.toSorted()

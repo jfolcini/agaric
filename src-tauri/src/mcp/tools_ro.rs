@@ -1358,7 +1358,9 @@ fn tool_desc_query() -> ToolDescription {
                 "sort": {
                     "type": "array",
                     "description": "[{source: {type: Column, name: created|lastEdited|position|\
-                                    priority|title}, desc?}]. Default: newest first.",
+                                    priority|title|content|taskState|dueDate|scheduledDate} or \
+                                    {type: Property, key}, desc?}]. A block without the value is \
+                                    last either way. Default: newest first.",
                 },
                 "group_by": {
                     "type": "object",
