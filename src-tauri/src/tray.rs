@@ -10,9 +10,10 @@
 //! Without the icon, closing ends the app as *Quit* does: the window hides at
 //! once, and the app ends when the frontend says that every save is answered,
 //! because a save can wait in the page behind another one. `SIGTERM` does the
-//! same. What sends macOS's `terminate:` past the app menu (the Dock's *Quit*,
-//! logging out) and Windows' end of session do not: `tao` hears of both only
-//! once the process is ending.
+//! same, and so does macOS's `terminate:` (the Dock's *Quit*, logging out,
+//! shutting down), which `macos_terminate` holds back. The end of a Windows or
+//! Linux session does not wait: `tao` hears of the first only once the process is
+//! ending, and in the second the page is ended too.
 //!
 //! On Linux the icon speaks StatusNotifierItem over D-Bus (Tauri's `linux-ksni`)
 //! and loads no system library. The default backend panics when libappindicator
@@ -92,6 +93,8 @@ pub use desktop::app_menu;
 
 #[cfg(desktop)]
 mod desktop {
+    #[cfg(any(target_os = "macos", test))]
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
@@ -130,6 +133,11 @@ mod desktop {
     /// save is still unanswered. Two waits for the database's write lock
     /// (`busy_timeout`) fit in it.
     const QUIT_LIMIT: Duration = Duration::from_secs(10);
+
+    /// Lets macOS end the app, once, while it waits for that.
+    #[cfg(any(target_os = "macos", test))]
+    #[derive(Default)]
+    struct LetGo(Mutex<Option<Box<dyn FnOnce() + Send>>>);
 
     /// Make the icon, put new words on its menu, or (`None`) remove it.
     pub fn set_icon<R: Runtime>(
@@ -217,7 +225,7 @@ mod desktop {
         }
     }
 
-    /// Closing, `SIGTERM`, the menus, a click on the icon and the macOS dock icon.
+    /// Closing, `SIGTERM`, macOS's `terminate:`, the menus, a click on the icon and the macOS dock icon.
     /// The menus and the icon are answered here and not on the builder, whose
     /// listeners outlive the icon they came with.
     pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
@@ -235,6 +243,15 @@ mod desktop {
                 app.listen(SAVED_EVENT, move |_| end(&page));
                 #[cfg(unix)]
                 tauri::async_runtime::spawn(quit_on_sigterm(app.clone()));
+                #[cfg(any(target_os = "macos", test))]
+                app.manage(LetGo::default());
+                #[cfg(target_os = "macos")]
+                {
+                    let app = app.clone();
+                    crate::macos_terminate::ask_first(move || {
+                        may_terminate(&app, crate::macos_terminate::let_go)
+                    });
+                }
                 Ok(())
             })
             .on_webview_ready(|_webview| {
@@ -270,6 +287,8 @@ mod desktop {
                 }) => show_window(app),
                 #[cfg(target_os = "macos")]
                 RunEvent::Reopen { .. } => show_window(app),
+                #[cfg(any(target_os = "macos", test))]
+                RunEvent::ExitRequested { .. } => let_macos_go(app),
                 _ => {}
             })
             .build()
@@ -339,6 +358,36 @@ mod desktop {
         });
     }
 
+    /// Whether macOS may end the app now. If not, `let_go` runs once the app would
+    /// end by itself, and at the latest after [`QUIT_LIMIT`], whatever became of
+    /// the page and the window: macOS waits for it with the whole logout.
+    #[cfg(any(target_os = "macos", test))]
+    pub fn may_terminate<R: Runtime>(
+        app: &AppHandle<R>,
+        let_go: impl FnOnce() + Send + 'static,
+    ) -> bool {
+        let wait = app.state::<PageListens>().0.load(Ordering::Relaxed);
+        tracing::info!(wait, "macOS asks the app to end");
+        if wait {
+            *app.state::<LetGo>().0.lock().unwrap() = Some(Box::new(let_go));
+            quit(app);
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(QUIT_LIMIT).await;
+                let_macos_go(&app);
+            });
+        }
+        !wait
+    }
+
+    #[cfg(any(target_os = "macos", test))]
+    fn let_macos_go<R: Runtime>(app: &AppHandle<R>) {
+        let let_go = app.state::<LetGo>().0.lock().unwrap().take();
+        if let Some(let_go) = let_go {
+            let_go();
+        }
+    }
+
     /// A hidden window may no longer read as maximized, so its state is kept
     /// before it hides.
     fn remember_window<R: Runtime>(app: &AppHandle<R>) {
@@ -403,17 +452,22 @@ mod tests {
         assert!(!keep_running(&pool).await.unwrap());
     }
 
+    #[cfg(desktop)]
+    fn mock_app() -> tauri::App<tauri::test::MockRuntime> {
+        tauri::test::mock_builder()
+            .plugin(tauri_plugin_window_state::Builder::default().build())
+            .plugin(plugin())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap()
+    }
+
     /// Close the window, `times` times, of an app whose page has `said` those events,
     /// and return what happened, in order.
     #[cfg(desktop)]
     fn close_times(times: usize, said: &'static [(&'static str, bool)]) -> Vec<String> {
         use std::time::Duration;
         use tauri::Listener as _;
-        let app = tauri::test::mock_builder()
-            .plugin(tauri_plugin_window_state::Builder::default().build())
-            .plugin(plugin())
-            .build(tauri::test::mock_context(tauri::test::noop_assets()))
-            .unwrap();
+        let app = mock_app();
         let window = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
             .build()
             .unwrap();
@@ -473,5 +527,110 @@ mod tests {
     fn the_app_ends_when_the_page_has_saved() {
         let happened = close_times(1, &[("tray-listening", true), ("tray-saved", true)]);
         assert_eq!(happened.last().map(String::as_str), Some("ended"));
+    }
+
+    /// What macOS hears when it asks an app to end, and when, in seconds after it
+    /// asked: `now`, or `wait` and later `go`.
+    #[cfg(desktop)]
+    struct MacOs {
+        app: tauri::AppHandle<tauri::test::MockRuntime>,
+        asked: std::time::Instant,
+        hears: std::sync::mpsc::Sender<(&'static str, u64)>,
+        heard: std::sync::mpsc::Receiver<(&'static str, u64)>,
+    }
+
+    #[cfg(desktop)]
+    impl MacOs {
+        fn with(app: tauri::App<tauri::test::MockRuntime>, page_listens: bool) -> Self {
+            let handle = app.handle().clone();
+            crate::main_thread::emit(&handle, "tray-listening", page_listens);
+            std::thread::spawn(move || app.run(|_, _| {}));
+            let (hears, heard) = std::sync::mpsc::channel();
+            Self {
+                app: handle,
+                asked: std::time::Instant::now(),
+                hears,
+                heard,
+            }
+        }
+
+        fn asks(&self) {
+            let (asked, hears) = (self.asked, self.hears.clone());
+            let now = desktop::may_terminate(&self.app, move || {
+                hears.send(("go", asked.elapsed().as_secs())).unwrap();
+            });
+            let answer = if now { "now" } else { "wait" };
+            self.hears
+                .send((answer, self.asked.elapsed().as_secs()))
+                .unwrap();
+        }
+
+        /// Everything it heard until well after the ten seconds.
+        fn hears(self) -> Vec<(&'static str, u64)> {
+            std::thread::sleep(std::time::Duration::from_secs(13));
+            self.heard.try_iter().collect()
+        }
+    }
+
+    #[cfg(desktop)]
+    fn assert_let_go_at_the_limit(heard: &[(&str, u64)]) {
+        assert!(matches!(heard, [("wait", 0), ("go", 10..=12)]), "{heard:?}");
+    }
+
+    #[cfg(desktop)]
+    fn with_window(
+        app: tauri::App<tauri::test::MockRuntime>,
+    ) -> tauri::App<tauri::test::MockRuntime> {
+        tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
+            .build()
+            .unwrap();
+        app
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn macos_waits_until_the_page_has_saved() {
+        let macos = MacOs::with(with_window(mock_app()), true);
+        macos.asks();
+        crate::main_thread::emit(&macos.app, "tray-saved", ());
+        let heard = macos.hears();
+        assert_eq!(heard[0].0, "wait");
+        assert_eq!(heard[1].0, "go");
+        assert!(heard[1].1 < 8, "only the ten seconds let it go: {heard:?}");
+        assert_eq!(heard.len(), 2, "{heard:?}");
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn macos_waits_ten_seconds_for_a_page_that_never_answers() {
+        let macos = MacOs::with(with_window(mock_app()), true);
+        macos.asks();
+        assert_let_go_at_the_limit(&macos.hears());
+    }
+
+    /// No window is destroyed here, so nothing but the limit can answer.
+    #[cfg(desktop)]
+    #[test]
+    fn macos_is_answered_though_the_app_does_not_end() {
+        let macos = MacOs::with(mock_app(), true);
+        macos.asks();
+        assert_let_go_at_the_limit(&macos.hears());
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn macos_does_not_wait_while_no_page_listens() {
+        let macos = MacOs::with(with_window(mock_app()), false);
+        macos.asks();
+        assert_eq!(macos.hears(), [("now", 0)]);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn macos_does_not_wait_when_it_asks_a_second_time() {
+        let macos = MacOs::with(with_window(mock_app()), true);
+        macos.asks();
+        macos.asks();
+        assert_eq!(macos.hears()[..2], [("wait", 0), ("now", 0)]);
     }
 }
