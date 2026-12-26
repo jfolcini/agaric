@@ -90,8 +90,8 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
       const c = input[i]
       if (isWhitespace(c)) break
       // `prop:author=[[Two Words]]`: the brackets hold their spaces.
-      if (c === '[' && input[i + 1] === '[' && /[:=]/.test(input[i - 1] ?? '')) {
-        const close = input.indexOf(']]', i + 2)
+      if (c === '[' && input[i + 1] === '[' && /[:=]/.test(input.charAt(i - 1))) {
+        const close = input.indexOf(']]', i)
         if (close !== -1) {
           i = close + 2
           continue

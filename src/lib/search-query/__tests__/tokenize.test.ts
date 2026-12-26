@@ -135,6 +135,18 @@ describe('tokenize', () => {
     expect(t1.text).toBe('value')
   })
 
+  it.each([
+    ['prop:author=[[Plan B]] next', ['prop:author=[[Plan B]]', 'next']],
+    ['links-to:[[Plan B]] next', ['links-to:[[Plan B]]', 'next']],
+    // Only a closed `[[` right after `:` or `=` holds its spaces.
+    ['is:a [[Plan B]]', ['is:a', '[[Plan', 'B]]']],
+    ['a=[b c]]', ['a=[b', 'c]]']],
+    ['a=b[c d]]', ['a=b[c', 'd]]']],
+    ['prop:author=[[Plan B', ['prop:author=[[Plan', 'B']],
+  ])('keeps a page reference given as a value in one word: %s', (input, words) => {
+    expect(tokenize(input).map(({ text }) => text)).toEqual(words)
+  })
+
   it('flags a word whose mid-word quote never closed, and only that word', () => {
     const [open, plain] = tokenize('prop:key="unterminated value')
     expect(open).toMatchObject({ unclosedQuote: true })
