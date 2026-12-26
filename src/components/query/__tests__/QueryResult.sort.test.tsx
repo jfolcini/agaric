@@ -1,0 +1,165 @@
+/**
+ * The headings of a query block's table write its sort into the block, and the
+ * query asks the engine for it. What order comes back is the engine's, which
+ * the mock does not have: `e2e/query-table-columns.spec.ts` shows it.
+ */
+
+import { invoke } from '@tauri-apps/api/core'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type React from 'react'
+import { useState } from 'react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
+
+import { makeBlock } from '@/__tests__/fixtures'
+import { answerInvokeFromMock, mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { QueryResult } from '@/components/query/QueryResult'
+import type { PropertyRow, SortKey } from '@/lib/bindings'
+import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
+import { queryClient } from '@/lib/query-client'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { SEED_IDS } from '@/lib/tauri-mock/seed'
+import { useSpaceStore } from '@/stores/space'
+
+const mockedInvoke = vi.mocked(invoke)
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  queryClient.clear()
+  useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
+  await answerInvokeFromMock(mockedInvoke)
+})
+
+let saved = ''
+
+/** A block that holds `initial`, whose write changes it. */
+function Block({ initial }: { initial: string }): React.ReactElement {
+  const [expression, setExpression] = useState(initial)
+  return (
+    <QueryResult
+      expression={expression}
+      blockId="B1"
+      onSave={async (next) => {
+        saved = next
+        setExpression(next)
+        return true
+      }}
+    />
+  )
+}
+
+/** The sort the engine was last asked for. */
+function askedSort(): SortKey[] | undefined {
+  const call = mockedInvoke.mock.calls.findLast(([cmd]) => cmd === 'run_advanced_query')
+  return (call?.[1] as { request: { sort?: SortKey[] } } | undefined)?.request.sort
+}
+
+it('sorts a text query by the columns pressed, and turns off again', async () => {
+  const user = userEvent.setup()
+  const { container } = render(<Block initial="tag:#work table:true" />)
+  const state = await screen.findByRole('button', { name: 'Sort by State' })
+  expect(askedSort()).toBeUndefined()
+
+  await user.click(state)
+  expect(saved).toBe('tag:#work table:true sort:todo_state')
+  await waitFor(() =>
+    expect(askedSort()).toEqual([{ source: { type: 'Column', name: 'taskState' }, desc: false }]),
+  )
+  // The table stood throughout, so the heading is the same one and keeps the focus.
+  expect(state).toBeInTheDocument()
+  expect(state).toHaveFocus()
+  expect(state.closest('th')).toHaveAttribute('aria-sort', 'ascending')
+
+  await user.keyboard('{Enter}')
+  expect(saved).toBe('tag:#work table:true sort:todo_state:desc')
+  await user.keyboard('{Shift>}')
+  await user.click(screen.getByRole('button', { name: 'Sort by Content' }))
+  await user.keyboard('{/Shift}')
+  expect(saved).toBe('tag:#work table:true sort:todo_state:desc,content')
+  expect(screen.getByRole('button', { name: 'Sort by State, 1 of 2' })).toHaveTextContent('State1')
+  expect(screen.getByRole('button', { name: 'Sort by Content, 2 of 2' })).toBeInTheDocument()
+  await waitFor(() => expect(askedSort()).toHaveLength(2))
+  expect(await axe(container)).toHaveNoViolations()
+
+  await user.click(screen.getByRole('button', { name: 'Sort by State, 1 of 2' }))
+  await user.click(screen.getByRole('button', { name: 'Sort by State' }))
+  await user.click(screen.getByRole('button', { name: 'Sort by State' }))
+  expect(saved).toBe('tag:#work table:true')
+  // The sort is the table's, not one of the conditions in the block's header.
+  expect(screen.queryByText(/^sort:/)).not.toBeInTheDocument()
+})
+
+it('keeps the sort of a structured query in its payload, beside its columns', async () => {
+  const user = userEvent.setup()
+  const filter = {
+    type: 'Leaf' as const,
+    primitive: { type: 'TagOrRef' as const, tag: SEED_IDS.TAG_WORK },
+  }
+  render(<Block initial={encodeInlineQueryPayload({ filter, table: true, columns: ['effort'] })} />)
+  await user.click(await screen.findByRole('button', { name: 'Sort by Effort' }))
+
+  const sort = [{ source: { type: 'Property', key: 'effort' }, desc: false }]
+  expect(decodeInlineQueryPayload(saved)).toEqual({
+    filter,
+    table: true,
+    columns: ['effort'],
+    sort,
+  })
+  await waitFor(() => expect(askedSort()).toEqual(sort))
+})
+
+it('has plain headings over an older query the engine cannot run', async () => {
+  // The mock's `filtered_blocks_query` has no `!=` on a task field.
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands(
+      {
+        filtered_blocks_query: () => ({
+          items: [makeBlock({ id: 'B2', content: 'Ship it' })],
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
+        }),
+      },
+      { fallback: async (cmd, args) => await dispatch(cmd, args) },
+    ),
+  )
+  render(<Block initial="property:priority!=1 table:true" />)
+  const heading = await screen.findByRole('columnheader', { name: 'Content' })
+  expect(heading).not.toHaveAttribute('aria-sort')
+  expect(screen.queryByRole('button', { name: /^Sort by/ })).not.toBeInTheDocument()
+})
+
+it('keeps a row, and what is typed in it, that the cell edited before took out of the results', async () => {
+  const user = userEvent.setup()
+  const add = async (title: string, author: string) => {
+    const id = (await dispatch('create_page_in_space', {
+      parentId: null,
+      content: title,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })) as string
+    for (const [key, value_text] of [
+      ['kind', 'book'],
+      ['author', author],
+    ] as const) {
+      await dispatch('set_property', { blockId: id, key, value: { value_text } })
+    }
+    return id
+  }
+  const dune = await add('Dune', 'Frank')
+  await add('Emma', 'Jane')
+  render(<Block initial="prop:kind=book table:true" />)
+  const duneRow = (await screen.findByText('Dune')).closest('tr') as HTMLElement
+  await user.click(await within(duneRow).findByRole('button', { name: 'Edit Kind: book' }))
+  await user.clear(screen.getByRole('textbox'))
+  await user.type(screen.getByRole('textbox'), 'film')
+  await user.click(within(duneRow).getByRole('button', { name: 'Edit Author: Frank' }))
+  await user.type(screen.getByRole('textbox'), ' H')
+  // The write of the first cell is read back while the second is open.
+  await waitFor(() => expect(within(duneRow).getByText('film')).toBeInTheDocument())
+  await user.type(screen.getByRole('textbox'), 'erbert{Enter}')
+  await waitFor(() => expect(screen.queryByText('Dune')).not.toBeInTheDocument())
+  const stored = (await dispatch('get_properties', { blockId: dune })) as PropertyRow[]
+  expect(stored.find(({ key }) => key === 'author')?.value_text).toBe('Frank Herbert')
+  expect(screen.getByRole('button', { name: 'Edit Author: Jane' })).toBeInTheDocument()
+})

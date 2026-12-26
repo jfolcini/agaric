@@ -1,4 +1,4 @@
-/** The rows a tag is on directly, newest first, a page of them at a time. */
+/** The rows a tag is on directly, newest first unless its table sorts, a page of them at a time. */
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
@@ -31,12 +31,13 @@ const NOTHING: AdvancedQueryResponse = {
 
 /**
  * Which of a tag's rows: its pages, its blocks, or, for a tag with fields
- * (`keys`), its table (the pages, and the blocks with a value in a field) and
- * the blocks that leaves.
+ * (`keys`), its table (the pages, and the blocks with a value in a field), in
+ * its own order when `sort` gives one, and the blocks that leaves.
  */
 export type TaggedPart =
   | { kind: 'page' | 'content' }
-  | { kind: 'table' | 'rest'; keys: readonly string[] }
+  | { kind: 'rest'; keys: readonly string[] }
+  | { kind: 'table'; keys: readonly string[]; sort: SortKey[] }
 
 type TaggedPage = AdvancedQueryResponse & {
   properties: Record<string, PropertyRow[]>
@@ -96,7 +97,7 @@ export function useTaggedRows(tagId: string, part: TaggedPart) {
                   ...partFilter(part),
                 ],
               },
-              sort: NEWEST_FIRST,
+              sort: 'sort' in part && part.sort.length > 0 ? part.sort : NEWEST_FIRST,
               cursor: pageParam ?? null,
               limit: PAGINATION_LIMIT,
             }),
@@ -121,8 +122,8 @@ export function useTaggedRows(tagId: string, part: TaggedPart) {
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
       // The client never goes stale on its own; tagging happens on other pages.
-      refetchOnMount: 'always',
-      // A field added or removed asks anew, over the rows that stand there.
+      staleTime: 0,
+      // A field or a sort added or removed asks anew, over the rows that stand there.
       placeholderData: keepPreviousData,
     },
     queryClient,
