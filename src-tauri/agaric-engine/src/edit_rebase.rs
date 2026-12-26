@@ -59,9 +59,46 @@ pub fn rebase_edit(base: &str, to_text: &str, current: &str) -> Option<String> {
     Some([current.get(..start)?, typed, current.get(end..)?].concat())
 }
 
+/// The text a block goes to when the edit `found → wrote` is taken back and the
+/// block has come to hold `now`: [`rebase_edit`], but what `now` and the text
+/// put back both hold where they touch is written once. Another device's own
+/// undo writes a text both had erased as new text, so it is there already.
+#[must_use]
+pub fn take_edit_back(wrote: &str, found: &str, now: &str) -> Option<String> {
+    let (start, end, put_back) = splice(wrote, found);
+    let (their_start, their_end, theirs) = splice(wrote, now);
+    let (before, after) = (their_end == start, end == their_start);
+    let (at, text) = if !before && !after {
+        return rebase_edit(wrote, found, now);
+    } else if put_back.contains(theirs) {
+        (their_start.min(start), put_back.to_owned())
+    } else {
+        let (first, second) = (joined(theirs, put_back), joined(put_back, theirs));
+        if before && (!after || first.len() <= second.len()) {
+            (their_start, first)
+        } else {
+            (start, second)
+        }
+    };
+    let rest = at + theirs.len() + (end - start);
+    Some([now.get(..at)?, &text, now.get(rest..)?].concat())
+}
+
+/// `before` and `after` in a row, the longest text one ends and the other
+/// starts with written once.
+fn joined(before: &str, after: &str) -> String {
+    let own = after
+        .char_indices()
+        .rev()
+        .map(|(at, c)| at + c.len_utf8())
+        .find(|&shared| before.ends_with(&after[..shared]))
+        .unwrap_or(0);
+    [before, &after[own..]].concat()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::rebase_edit;
+    use super::{rebase_edit, take_edit_back};
     use proptest::prelude::*;
 
     #[test]
@@ -155,6 +192,47 @@ mod tests {
             rebase_edit("Hello world", "Hello world", "HELLO world").as_deref(),
             Some("HELLO world")
         );
+    }
+
+    /// Each: what the edit wrote, what it had found, what the block holds now,
+    /// and what taking the edit back gives.
+    #[test]
+    fn what_the_text_put_back_and_theirs_share_is_written_once() {
+        for (wrote, found, now, taken_back) in [
+            // Theirs is a part of the text put back: after it, before it, at its place.
+            ("一丒专且四", "一二三四", "一丒专且三四", "一二三四"),
+            ("buy X", "buy red wine", "buy redX", "buy red wine"),
+            ("buy ", "buy red wine", "buy red", "buy red wine"),
+            // Theirs goes on where the text put back ends, or ends where it starts.
+            ("buy X", "buy eggs", "buy Xeggs today", "buy eggs today"),
+            ("X today", "eggs today", "my eggsX today", "my eggs today"),
+            ("buy", "buy eggs", "buy eggs today", "buy eggs today"),
+            ("today", "eggs today", "my eggs today", "my eggs today"),
+            // Theirs took the place of a text of its own, which stays gone.
+            ("buy Xtwo", "buy redtwo", "buy Xred", "buy red"),
+            ("twoX", "twored", "redX", "red"),
+            // They erased the text beside it.
+            ("buy Xtwo", "buy redtwo", "buy X", "buy red"),
+            // Nothing shared: both are kept, as `rebase_edit` keeps them.
+            (
+                "milk",
+                "bread, milk",
+                "milk and eggs",
+                "bread, milk and eggs",
+            ),
+            ("buy X", "buy red", "buy X wine", "buy red wine"),
+            ("X wine", "red wine", "dark X wine", "dark red wine"),
+            ("buy", "buy milk", "buy and eat", "buy and eat milk"),
+            // Shared, but not where they touch.
+            ("X or tea", "tea or tea", "X or tea, tea", "tea or tea, tea"),
+        ] {
+            assert_eq!(
+                take_edit_back(wrote, found, now).as_deref(),
+                Some(taken_back),
+                "{found} -> {wrote}, then {now}"
+            );
+        }
+        assert_eq!(take_edit_back("a X c", "a b c", "a Y c"), None);
     }
 
     /// Chars that share UTF-8 lead bytes, combine with their neighbour, or
@@ -329,6 +407,25 @@ mod tests {
                 None
             };
             prop_assert_eq!(rebase_edit(&base_text, &sent, &current), expected);
+        }
+
+        /// Taking an edit back leaves out nothing: the text put back and theirs
+        /// are both in the result, and it is never longer than the two merged.
+        #[test]
+        fn an_edit_taken_back_keeps_both_texts(
+            (wrote, found, now) in text().prop_flat_map(|wrote| {
+                let (found, now) = (edited(&wrote), edited(&wrote));
+                (Just(wrote), found, now)
+            })
+        ) {
+            let (merged, taken) =
+                (rebase_edit(&wrote, &found, &now), take_edit_back(&wrote, &found, &now));
+            prop_assert_eq!(merged.is_some(), taken.is_some());
+            if let (Some(merged), Some(taken)) = (merged, taken) {
+                prop_assert!(taken.contains(super::splice(&wrote, &found).2));
+                prop_assert!(taken.contains(super::splice(&wrote, &now).2));
+                prop_assert!(taken.len() <= merged.len());
+            }
         }
     }
 }
