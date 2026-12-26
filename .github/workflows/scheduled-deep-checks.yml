@@ -3362,7 +3362,7 @@ jobs:
     if: needs.select-lanes.outputs.desktop_boot == 'true'
     uses: ./.github/workflows/_desktop-build.yml
     with:
-      targets: '["x86_64-pc-windows-msvc", "x86_64-apple-darwin"]'
+      targets: '["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "x86_64-apple-darwin", "aarch64-apple-darwin"]'
       deep-checks: true
 
   # The receiving end of `release.yml`'s `attest-desktop`, which only a tag
@@ -3375,7 +3375,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [x86_64-pc-windows-msvc, x86_64-apple-darwin]
+        target: [x86_64-unknown-linux-gnu, x86_64-pc-windows-msvc, x86_64-apple-darwin, aarch64-apple-darwin]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
