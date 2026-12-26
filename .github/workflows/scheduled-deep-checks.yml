@@ -1089,8 +1089,8 @@ jobs:
         # missing from `missed.txt` (#3364). The per-mutant cost is the build
         # and test durations `outcomes.json` records, on the slowest runner of
         # the last weekly run: sized by the average, a slow runner truncates.
-        # The figures and the arithmetic are in the logs of sessions 5095b, 5099
-        # and 5253. A package grows until its slice no longer fits, and its
+        # The figures and the arithmetic are in the logs of sessions 5095b,
+        # 5099, 5253 and 5356. A package grows until its slice no longer fits, and its
         # shard goes red.
         #
         # `-p` runs only the examined package's tests, so a mutant that only
@@ -1109,32 +1109,34 @@ jobs:
         # first. rust-cache saves in its post step, so only the shards that
         # start after that shard finishes restore its tree.
         include:
-          - { package: agaric, shard: 0, shards: 26 }
-          - { package: agaric, shard: 1, shards: 26 }
-          - { package: agaric, shard: 2, shards: 26 }
-          - { package: agaric, shard: 3, shards: 26 }
-          - { package: agaric, shard: 4, shards: 26 }
-          - { package: agaric, shard: 5, shards: 26 }
-          - { package: agaric, shard: 6, shards: 26 }
-          - { package: agaric, shard: 7, shards: 26 }
-          - { package: agaric, shard: 8, shards: 26 }
-          - { package: agaric, shard: 9, shards: 26 }
-          - { package: agaric, shard: 10, shards: 26 }
-          - { package: agaric, shard: 11, shards: 26 }
-          - { package: agaric, shard: 12, shards: 26 }
-          - { package: agaric, shard: 13, shards: 26 }
-          - { package: agaric, shard: 14, shards: 26 }
-          - { package: agaric, shard: 15, shards: 26 }
-          - { package: agaric, shard: 16, shards: 26 }
-          - { package: agaric, shard: 17, shards: 26 }
-          - { package: agaric, shard: 18, shards: 26 }
-          - { package: agaric, shard: 19, shards: 26 }
-          - { package: agaric, shard: 20, shards: 26 }
-          - { package: agaric, shard: 21, shards: 26 }
-          - { package: agaric, shard: 22, shards: 26 }
-          - { package: agaric, shard: 23, shards: 26 }
-          - { package: agaric, shard: 24, shards: 26 }
-          - { package: agaric, shard: 25, shards: 26 }
+          - { package: agaric, shard: 0, shards: 28 }
+          - { package: agaric, shard: 1, shards: 28 }
+          - { package: agaric, shard: 2, shards: 28 }
+          - { package: agaric, shard: 3, shards: 28 }
+          - { package: agaric, shard: 4, shards: 28 }
+          - { package: agaric, shard: 5, shards: 28 }
+          - { package: agaric, shard: 6, shards: 28 }
+          - { package: agaric, shard: 7, shards: 28 }
+          - { package: agaric, shard: 8, shards: 28 }
+          - { package: agaric, shard: 9, shards: 28 }
+          - { package: agaric, shard: 10, shards: 28 }
+          - { package: agaric, shard: 11, shards: 28 }
+          - { package: agaric, shard: 12, shards: 28 }
+          - { package: agaric, shard: 13, shards: 28 }
+          - { package: agaric, shard: 14, shards: 28 }
+          - { package: agaric, shard: 15, shards: 28 }
+          - { package: agaric, shard: 16, shards: 28 }
+          - { package: agaric, shard: 17, shards: 28 }
+          - { package: agaric, shard: 18, shards: 28 }
+          - { package: agaric, shard: 19, shards: 28 }
+          - { package: agaric, shard: 20, shards: 28 }
+          - { package: agaric, shard: 21, shards: 28 }
+          - { package: agaric, shard: 22, shards: 28 }
+          - { package: agaric, shard: 23, shards: 28 }
+          - { package: agaric, shard: 24, shards: 28 }
+          - { package: agaric, shard: 25, shards: 28 }
+          - { package: agaric, shard: 26, shards: 28 }
+          - { package: agaric, shard: 27, shards: 28 }
           - { package: agaric-sync, shard: 0, shards: 4 }
           - { package: agaric-sync, shard: 1, shards: 4 }
           - { package: agaric-sync, shard: 2, shards: 4 }
