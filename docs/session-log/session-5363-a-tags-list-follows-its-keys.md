@@ -1,4 +1,4 @@
-# Session 5311 — A tag's list follows its keys
+# Session 5363 — A tag's list follows its keys
 
 Step 2 of #7857: renaming a property key, or merging it into another, moves it in every tag that lists it or gives it a default.
 
@@ -11,3 +11,5 @@ Step 2 of #7857: renaming a property key, or merging it into another, moves it i
 **Ran.** The `7857` and `5841` Rust tests, the conformance fixtures on both sides (`property_key_moves_in_tags.json` is new), and `e2e/tag-defaults.spec.ts` on the bridge.
 
 **Shown red**, each by one of the three tests in `property_key_cmd_tests.rs`: the tags left alone by the rename, and by the merge; a target key listed twice; the merged key's default winning; another space's tags and those in the Trash; and an op that does not record what it replaced, which an undo needs for a list that came from another device; and, by a fourth, a left-over default that wins, comes back or stays. The mock's op refs and its space check by `property-key-moves.test.ts`.
+
+**Notes left from step 1's review.** The copy of `apply_page_source_inner` that an import used is gone: the import commits `open_page_source`'s transaction itself. The docs say that a bulk change past what one Undo takes back is refused whole.
