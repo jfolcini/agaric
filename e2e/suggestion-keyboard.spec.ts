@@ -1,12 +1,24 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   activeSuggestionPopup,
+  answerHeld,
   expect,
   focusBlock,
+  holdAnswer,
   openPage,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
+import {
+  backendTexts,
+  caret,
+  openInPageMode,
+  openPageByTitle,
+  PAGE_EDITOR,
+  seedPage,
+} from './page-mode'
 
 /**
  * E2E tests for suggestion popup + keyboard interactions.
@@ -134,6 +146,47 @@ test.describe('Enter key with suggestion popup @editor', () => {
         .filter({ hasText: 'work' }),
     ).toBeVisible()
   })
+})
+
+test.describe('Enter pressed before the results, and more typed @editor', () => {
+  for (const mode of ['block', 'page'] as const) {
+    test(`[[ picker: the link goes where Enter was pressed, in ${mode} mode`, async ({ page }) => {
+      await waitForBoot(page)
+      const title = `Held pick in ${mode} mode`
+      const { pageId } = await seedPage(page, title, [[0, 'see']])
+      await settleBackend(page)
+      const editor = page.locator(
+        mode === 'page' ? PAGE_EDITOR : '[data-testid="block-editor"] [contenteditable="true"]',
+      )
+      if (mode === 'page') {
+        await openInPageMode(page, title, 1)
+        await caret(page, 0, 'end')
+      } else {
+        await openPageByTitle(page, title)
+        await focusBlock(page)
+        await page.keyboard.press('End')
+      }
+
+      // The first list of pages, so that Enter comes before the popup has shown any result.
+      await holdAnswer(page, 'list_all_pages_in_space')
+      await page.keyboard.type(' [[Qu')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(' and more')
+      await expect(editor).toHaveText('see [[Qu and more')
+      await expect(activeSuggestionPopup(page)).toHaveCount(0)
+
+      await answerHeld(page)
+      await expect(editor.getByTestId('block-link-chip')).toHaveText('Quick Notes')
+      await page.keyboard.type(' typed')
+      await expect
+        .poll(() => backendTexts(page, pageId))
+        .toEqual([`see [[${SEED_IDS.PAGE_QUICK_NOTES}]] and more typed`])
+
+      await openPageByTitle(page, 'Getting Started')
+      await openPageByTitle(page, title)
+      await expect(page.getByTestId('block-link-chip')).toHaveText('Quick Notes')
+    })
+  }
 })
 
 // ===========================================================================

@@ -49,7 +49,7 @@ export interface PickerPluginConfig {
   command: NonNullable<SuggestionOptions<PickerItem>['command']>
   /**
    * Optional render override. When omitted, the helper provides
-   * `() => createSuggestionRenderer(displayName, pluginKey)`.
+   * `createSuggestionRenderer`, with `holdPick`.
    * SlashCommand passes a custom render that wraps the base renderer
    * with auto-execute timer logic.
    */
@@ -57,6 +57,15 @@ export interface PickerPluginConfig {
 }
 
 export function createPickerPlugin(cfg: PickerPluginConfig) {
+  let fetched: Promise<PickerItem[]>
+  const fetchItems = async (query: string) => {
+    try {
+      return await cfg.items(query)
+    } catch (err) {
+      logger.warn(cfg.loggerComponent, 'items callback failed, returning empty', { query }, err)
+      return []
+    }
+  }
   return Suggestion<PickerItem>({
     editor: cfg.editor,
     pluginKey: cfg.pluginKey,
@@ -65,17 +74,14 @@ export function createPickerPlugin(cfg: PickerPluginConfig) {
     ...(cfg.allowedPrefixes !== undefined ? { allowedPrefixes: cfg.allowedPrefixes } : {}),
     // Text already being made a token opens no picker, though it still reads as one's query.
     allow: (props) => !isPending(cfg.editor, props.range) && (cfg.allow?.(props) ?? true),
-    items: async ({ query }) => {
-      try {
-        return await cfg.items(query)
-      } catch (err) {
-        logger.warn(cfg.loggerComponent, 'items callback failed, returning empty', { query }, err)
-        return []
-      }
-    },
+    items: ({ query }) => (fetched = fetchItems(query)),
     command: cfg.command,
     render:
-      cfg.render ?? (() => createSuggestionRenderer(cfg.displayName, cfg.pluginKey, cfg.char)),
+      cfg.render ??
+      (() =>
+        createSuggestionRenderer(cfg.displayName, cfg.pluginKey, cfg.char, (range) =>
+          holdPick(cfg, range, fetched),
+        )),
   })
 }
 
@@ -95,24 +101,39 @@ interface PendingText {
   /** Where the text starts; `null` once it was deleted across, as a block switch does. */
   from: number | null
   readonly size: number
+  /** Whether a held pick's popup is open, as it is until the caret leaves the text. */
+  popupOpen: boolean
 }
 
 const pendingTexts = new WeakMap<Editor, Set<PendingText>>()
 
-function isPending(editor: Editor, range: Range): boolean {
-  return [...(pendingTexts.get(editor) ?? [])].some(
-    ({ from, size }) => from !== null && range.from < from + size && range.to > from,
+/** The texts that overlap `range`, a held pick's among them. */
+export function pendingTextsIn(editor: Editor, range: Range) {
+  return [...(pendingTexts.get(editor) ?? [])].filter(
+    (text): text is PendingText & { from: number } =>
+      text.from !== null && range.from < text.from + text.size && range.to > text.from,
   )
 }
 
-function trackPendingText(editor: Editor, range: Range) {
-  const pending: PendingText = { from: range.from, size: range.to - range.from }
+function isPending(editor: Editor, range: Range): boolean {
+  return pendingTextsIn(editor, range).some(
+    ({ from, size, popupOpen }) => !popupOpen || range.to > from + size,
+  )
+}
+
+function trackPendingText(editor: Editor, range: Range, popupOpen = false) {
+  const pending: PendingText = { from: range.from, size: range.to - range.from, popupOpen }
+  // A text is not pending by itself once a typed token takes it in, as `[[Name` closed by `]]` is.
+  const overlapped: PendingText[] = pendingTextsIn(editor, range)
+  for (const text of overlapped) text.from = null
   const texts = pendingTexts.get(editor) ?? new Set()
   pendingTexts.set(editor, texts.add(pending))
   const onTransaction = ({ transaction }: { transaction: Transaction }) => {
     if (pending.from === null) return
     const mapped = transaction.mapping.mapResult(pending.from)
     pending.from = mapped.deletedAcross ? null : mapped.pos
+    const caret = transaction.selection.from
+    if (caret <= mapped.pos || caret > mapped.pos + pending.size) pending.popupOpen = false
   }
   editor.on('transaction', onTransaction)
   return {
@@ -121,6 +142,53 @@ function trackPendingText(editor: Editor, range: Range) {
       editor.off('transaction', onTransaction)
       texts.delete(pending)
     },
+  }
+}
+
+/** Where `typed` still is in the document, `null` once it was edited or left. */
+function rangeOfPending(editor: Editor, { from, size }: PendingText, typed: string): Range | null {
+  if (editor.isDestroyed) return null
+  const { doc } = editor.state
+  // `textBetween` throws past the document's end, where a shortened text's range can run.
+  const end = Math.min((from ?? 0) + size, doc.content.size)
+  if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
+  return null
+}
+
+/**
+ * Enter or Tab was pressed on the query over `range` while its `items` load.
+ * Once the caret has left it the popup is closed, and the first of them takes
+ * the query's place here; until then the pick is the popup's, and undone as any
+ * other. An editor that lost focus keeps the text: picking would take the focus
+ * back.
+ */
+function holdPick(
+  { editor, command }: PickerPluginConfig,
+  range: Range,
+  items: Promise<PickerItem[]>,
+): () => void {
+  const typed = editor.state.doc.textBetween(range.from, range.to)
+  const { pending, stop } = trackPendingText(editor, range, true)
+  void items.then(([first]) => {
+    stop()
+    const at = rangeOfPending(editor, pending, typed)
+    if (!at || !first || pending.popupOpen || !editor.view.hasFocus()) return
+    const { selection } = editor.state
+    const caret = selection.getBookmark()
+    // A picker's command inserts at the caret, which has moved on: its chain starts back at the query.
+    const chain = editor.chain.bind(editor)
+    editor.chain = () => chain().setTextSelection(at.to)
+    const tr = editor.captureTransaction(() => command({ editor, range: at, props: first }))
+    Reflect.deleteProperty(editor, 'chain')
+    if (!tr) return
+    // One undo brings back the typed text.
+    closeHistory(tr)
+    // Mapped, a caret right in front of the text would land behind its token.
+    const kept = selection.to <= at.from ? caret : caret.map(tr.mapping)
+    editor.view.dispatch(tr.setSelection(kept.resolve(tr.doc)))
+  })
+  return () => {
+    pending.from = null
   }
 }
 
@@ -172,12 +240,8 @@ export async function resolveAndInsertPickerToken({
 }: ResolveAndInsertPickerTokenOptions): Promise<void> {
   const { pending, stop } = trackPendingText(editor, range)
   const place = (): Range | null => {
-    if (editor.isDestroyed) return null
-    const { from, size } = pending
-    const { doc } = editor.state
-    // `textBetween` throws past the document's end, where a shortened text's range can run.
-    const end = Math.min((from ?? 0) + size, doc.content.size)
-    if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
+    const at = rangeOfPending(editor, pending, typed)
+    if (at || editor.isDestroyed) return at
     logger.warn(loggerComponent, 'typed text edited or left before its lookup answered', { text })
     return null
   }

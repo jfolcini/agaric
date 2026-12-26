@@ -268,11 +268,12 @@ frontend	src/stores/space.ts	OptionalChaining	43	1	(s, i) => s.id === b[i]?.id &
 frontend	src/stores/space.ts	OptionalChaining	76	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
 # space: with no default space set, removing the preference changes nothing
 frontend	src/stores/space.ts	ConditionalExpression	5	1	if (defaultSpace !== null && !spaces.some((s) => s.id === defaultSpace)) {
-# picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
-frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
+# picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`; every picker's command dispatches, so the `!tr` check is for `captureTransaction`'s type
+frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].filter(
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
 frontend	src/editor/extensions/picker-plugin.ts	BooleanLiteral	8	1	return true
 frontend	src/editor/extensions/picker-plugin.ts	OptionalChaining	24	1	const match = items && matchItem?.(await items(text), text)
+frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (!tr) return
 # block-link-picker: an id only has to differ from the other rows', which are ULIDs and `__create__`; `isCreate` is what a pick reads.
 frontend	src/editor/extensions/block-link-picker.ts	StringLiteral	5	1	id: '__create_day__',
 # inline-turndown: the name of a rule is only its key, and no other is empty.
