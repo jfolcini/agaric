@@ -1,4 +1,4 @@
-# Session 5312 — A reference that knows its class
+# Session 5367 — A reference that knows its class
 
 Step 3 of #7857: a page-reference key takes the pages of a tag (`author` takes `#person`). The picker lists those pages first, *Create* tags the new page, and any other page can still be chosen.
 
