@@ -1,4 +1,3 @@
-import { ArrowDown, ArrowUp } from 'lucide-react'
 import type React from 'react'
 import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { PageIcon } from '@/components/common/PageIcon'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
+import { ColumnDrag, ColumnHeadings, type TableColumn } from '@/components/query/ColumnHeadings'
 import {
   QueryResultRowContent,
   useRefTitleResolver,
@@ -16,19 +16,9 @@ import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow, SortKey } from '@/lib/bindings'
-import { pressHeading, sortPlace } from '@/lib/column-sort'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
-
-/** Column definition for table mode. */
-export interface TableColumn {
-  key: string
-  label: string
-  /** When set, this is a custom-property column whose cell value is read from
-   * the `customProps` side map under this key (rather than off `BlockRow`). */
-  propKey?: string
-}
 
 export interface QueryResultTableProps {
   /** The block results to render in the table in the order of the query. */
@@ -44,6 +34,11 @@ export interface QueryResultTableProps {
    * Absent, the headings do not sort.
    */
   onSort?: ((sort: SortKey[]) => void) | undefined
+  /**
+   * Told the property keys of the columns after the title, in order, when one is moved or hidden.
+   * Absent, they stay as they are.
+   */
+  onColumns?: ((keys: string[]) => void) | undefined
   /** Navigate to a block's parent page. */
   onNavigate?: ((pageId: string) => void) | undefined
   /** Resolve block title by ID. */
@@ -93,6 +88,7 @@ export function QueryResultTable({
   pageTitles,
   sort,
   onSort,
+  onColumns,
   onNavigate,
   resolveBlockTitle,
   customProps,
@@ -126,149 +122,112 @@ export function QueryResultTable({
     ? 'relative h-10 px-3 py-1.5 coarse:h-(--touch-target)'
     : 'relative px-3 py-1.5 coarse:py-3'
   return (
-    <ScrollArea orientation="horizontal" className="w-full" viewportProps={SCROLL_ONLY_WHEN_WIDER}>
-      <table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
-        <thead>
-          <tr className="whitespace-nowrap border-b border-muted-foreground/20">
-            {columns.map((col) => (
-              <ColumnHeading key={col.key} col={col} sort={sort} onSort={onSort} />
-            ))}
-            {showPage && (
-              <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">
-                {t('query.column.page')}
-              </th>
-            )}
-            {headEnd && <th className="w-px px-1">{headEnd}</th>}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {rows.map((row) => {
-            const { block, title, displayMarkdown } = row
-            const page = pageOf(row)
-            return (
-              <tr key={block.id} data-query-result className="hover:bg-muted/40 transition-colors">
-                {columns.map((col) => (
-                  <td key={col.key} className={cellClass}>
-                    {col.key === 'content' ? (
-                      <div className="flex items-center gap-2">
-                        {block.todo_state && (
-                          <TaskMarkerButton
-                            blockId={block.id}
-                            textId={`${tableId}${block.id}`}
-                            todoState={block.todo_state}
-                            onSetTodo={(_, state) => setRowTaskState(block, state)}
-                          />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            id={`${tableId}${block.id}`}
-                            className={cn(
-                              'touch-hit-area focus-ring-visible block max-w-[300px] rounded-sm text-left font-note hover:underline',
-                              // A title asks for 300 px at most, and takes the whole
-                              // of its column: at layout the minimum wins.
-                              roomy && 'min-w-full',
-                            )}
-                            // See `resolveBlockDisplay` for why this string is
-                            // safe as a name.
-                            aria-label={title}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              if (onOpen) onOpen(block)
-                              else handleBlockNavigation(block, onNavigate)
-                            }}
-                          >
-                            {/* Inside, for a clipped button would clip its touch area too. */}
-                            <span className="block truncate">
-                              <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
-                              {displayMarkdown !== null ? (
-                                <QueryResultRowContent content={displayMarkdown} />
-                              ) : (
-                                title
-                              )}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <ValueCell
-                        block={block}
-                        col={col}
-                        display={
-                          (col.propKey
-                            ? customProps?.get(block.id)?.get(col.propKey)
-                            : (block[col.key as keyof BlockRow] as string)) || ''
-                        }
-                        prop={cellProperty(block, col, propertyRows)}
-                        defs={defs}
-                        onEditing={onEditing}
-                      />
-                    )}
-                  </td>
-                ))}
-                {showPage && (
-                  <td className={cn(cellClass, 'text-muted-foreground truncate max-w-[120px]')}>
-                    {page && <PageLink pageId={page.id} title={page.title} />}
-                  </td>
-                )}
-                {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- an empty cell under `headEnd`, which completes the row's hover; not a control */}
-                {headEnd && <td />}
-              </tr>
-            )
-          })}
-          {lastRow && (
-            <tr>
-              <td colSpan={columns.length + (showPage ? 1 : 0) + (headEnd ? 1 : 0)}>{lastRow}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </ScrollArea>
-  )
-}
-
-/** A heading: a button that sorts by its column, or its name alone. */
-function ColumnHeading({
-  col,
-  sort,
-  onSort,
-}: { col: TableColumn } & Pick<QueryResultTableProps, 'sort' | 'onSort'>): React.ReactElement {
-  const { t } = useTranslation()
-  if (!onSort) {
-    return <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">{col.label}</th>
-  }
-  const place = sortPlace(sort, col.key)
-  const desc = sort[place]?.desc === true
-  const Arrow = desc ? ArrowDown : ArrowUp
-  // Which one orders first shows only when there are several.
-  const nth = place >= 0 && sort.length > 1 ? place + 1 : null
-  const press = (add: boolean) => onSort(pressHeading(sort, col.key, add))
-  return (
-    <th
-      className="text-left font-medium text-muted-foreground"
-      aria-sort={place < 0 ? 'none' : desc ? 'descending' : 'ascending'}
-    >
-      <button
-        type="button"
-        className="touch-target flex w-full items-center gap-1 px-3 py-1.5 text-left select-none hover:bg-muted/40 transition-colors focus-ring-visible"
-        aria-label={
-          nth === null
-            ? t('queryResult.sortBy', { column: col.label })
-            : t('queryResult.sortByNth', { column: col.label, place: nth, total: sort.length })
-        }
-        onClick={(e) => press(e.shiftKey)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            press(e.shiftKey)
-          }
-        }}
+    <ColumnDrag columns={columns.slice(1)} onColumns={onColumns}>
+      <ScrollArea
+        orientation="horizontal"
+        className="w-full"
+        viewportProps={SCROLL_ONLY_WHEN_WIDER}
       >
-        {col.label}
-        {place >= 0 && <Arrow className="h-2.5 w-2.5" aria-hidden="true" />}
-        {nth !== null && <span className="tabular-nums">{nth}</span>}
-      </button>
-    </th>
+        <table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
+          <thead>
+            <tr className="whitespace-nowrap border-b border-muted-foreground/20">
+              <ColumnHeadings columns={columns} sort={sort} onSort={onSort} onColumns={onColumns} />
+              {showPage && (
+                <th className="px-3 py-1.5 text-left font-medium text-muted-foreground">
+                  {t('query.column.page')}
+                </th>
+              )}
+              {headEnd && <th className="w-px px-1">{headEnd}</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((row) => {
+              const { block, title, displayMarkdown } = row
+              const page = pageOf(row)
+              return (
+                <tr
+                  key={block.id}
+                  data-query-result
+                  className="hover:bg-muted/40 transition-colors"
+                >
+                  {columns.map((col) => (
+                    <td key={col.key} className={cellClass}>
+                      {col.key === 'content' ? (
+                        <div className="flex items-center gap-2">
+                          {block.todo_state && (
+                            <TaskMarkerButton
+                              blockId={block.id}
+                              textId={`${tableId}${block.id}`}
+                              todoState={block.todo_state}
+                              onSetTodo={(_, state) => setRowTaskState(block, state)}
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              id={`${tableId}${block.id}`}
+                              className={cn(
+                                'touch-hit-area focus-ring-visible block max-w-[300px] rounded-sm text-left font-note hover:underline',
+                                // A title asks for 300 px at most, and takes the whole
+                                // of its column: at layout the minimum wins.
+                                roomy && 'min-w-full',
+                              )}
+                              // See `resolveBlockDisplay` for why this string is
+                              // safe as a name.
+                              aria-label={title}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (onOpen) onOpen(block)
+                                else handleBlockNavigation(block, onNavigate)
+                              }}
+                            >
+                              {/* Inside, for a clipped button would clip its touch area too. */}
+                              <span className="block truncate">
+                                <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
+                                {displayMarkdown !== null ? (
+                                  <QueryResultRowContent content={displayMarkdown} />
+                                ) : (
+                                  title
+                                )}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <ValueCell
+                          block={block}
+                          col={col}
+                          display={
+                            (col.propKey
+                              ? customProps?.get(block.id)?.get(col.propKey)
+                              : (block[col.key as keyof BlockRow] as string)) || ''
+                          }
+                          prop={cellProperty(block, col, propertyRows)}
+                          defs={defs}
+                          onEditing={onEditing}
+                        />
+                      )}
+                    </td>
+                  ))}
+                  {showPage && (
+                    <td className={cn(cellClass, 'text-muted-foreground truncate max-w-[120px]')}>
+                      {page && <PageLink pageId={page.id} title={page.title} />}
+                    </td>
+                  )}
+                  {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- an empty cell under `headEnd`, which completes the row's hover; not a control */}
+                  {headEnd && <td />}
+                </tr>
+              )
+            })}
+            {lastRow && (
+              <tr>
+                <td colSpan={columns.length + (showPage ? 1 : 0) + (headEnd ? 1 : 0)}>{lastRow}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </ScrollArea>
+    </ColumnDrag>
   )
 }
 
