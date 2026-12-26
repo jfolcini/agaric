@@ -47,7 +47,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
   The list, its defaults and the tag whose pages each key takes travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)).
-  Renaming a property or merging it into another changes every tag that lists it, defaults and the tag it takes pages from included, and the message's Undo takes all of it back; in History the tags are entries of their own. A tag that listed both keeps the default of the one merged into.
+  Renaming a property or merging it into another changes every tag that lists it, defaults, the tag it takes pages from and how the table shows it included, and the message's Undo takes all of it back; in History the tags are entries of their own. A tag that listed both keeps the default, and the column with its sort, of the one merged into; its filters by either stay.
 - **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
   It is written as an ordinary value, however the tag is given: typed as `#book`, picked, by a bulk edit, pasted, captured, read back from a mirrored file or by an agent.
   One Undo takes back the tag and the value.
@@ -83,13 +83,14 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   A title opens the page or the block, a task has its checkbox before the title, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
   The newest come first until a heading sorts, which the tag keeps, as [a query's table](#inline-query-blocks) sorts.
   Its headings also filter by a column, and move and hide columns, as there, and the columns button after the `+` brings a hidden one back; the tag keeps all of it, and still offers a hidden property to its blocks.
+  **Include nested tags**, on a tag that others nest under, also lists what carries `book/novel` on the page of `book`; it is off until you turn it on, and the tag keeps that too.
   A page made with **New**, the table's last row, stands right above it until you sort, filter or open the tag again.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
   The Tags view indents a tag under its parent; a parent that is not itself a tag shows as a plain row.
   While you search the list, or sort it by use, it is flat and shows whole names.
   The hierarchy comes from the names alone: renaming a tag moves it, and tagging a block `projects/website` does not attach `projects`.
-  A tag's own page lists and counts only its exact tag.
+  A tag's own page lists only what carries that exact tag, unless its table includes nested tags (above).
 - **Tag colour** is stored on the tag, so it syncs to your other devices, survives a reinstall, and travels in a space export.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, the rows its page lists (template pages are not counted).
 - **Rename**: *Rename tag* in the ⋮ of its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).

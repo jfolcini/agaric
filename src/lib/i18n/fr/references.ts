@@ -164,6 +164,7 @@ export const references: Record<string, string> = {
   'tags.deleteConfirm': 'Supprimer l’étiquette',
   'tagList.empty': 'Aucune étiquette pour l’instant. Saisissez un nom ci-dessus pour en créer une.',
   'taggedItems.title': 'Titre',
+  'taggedItems.includeNested': 'Inclure les étiquettes imbriquées',
   'taggedItems.alsoTagged': 'Aussi étiquetés {{n}}',
   'taggedItems.new': 'Nouvelle',
   'taggedItems.newPage': 'Nouvelle page avec #{{name}}',

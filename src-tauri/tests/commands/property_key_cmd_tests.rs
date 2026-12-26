@@ -1218,3 +1218,176 @@ async fn a_rename_leaves_another_spaces_tags_7857() {
         fields(r#"["stage"]"#, None)
     );
 }
+
+/// How `tag`'s page shows its table, as the page keeps it.
+async fn set_table(pool: &SqlitePool, mat: &Materializer, tag: &str, table: serde_json::Value) {
+    let value = PropertyValueFields {
+        value_text: Some(table.to_string()),
+        ..Default::default()
+    };
+    set_property_list_inner(pool, DEV, mat, tag.into(), "tag_table".into(), value)
+        .await
+        .unwrap();
+}
+
+async fn table_of(pool: &SqlitePool, tag: &str) -> serde_json::Value {
+    let text: String = sqlx::query_scalar(
+        "SELECT value_text FROM block_properties WHERE block_id = ? AND key = 'tag_table'",
+    )
+    .bind(tag)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+/// A table that sorts by each of `keys`, with columns in `order`, and filters by
+/// each key and value of `filters`.
+fn table(
+    keys: &[&str],
+    order: &[&str],
+    hidden: &[&str],
+    filters: &[(&str, &str)],
+) -> serde_json::Value {
+    let sort = keys.iter().map(
+        |key| serde_json::json!({ "source": { "type": "Property", "key": key }, "desc": true }),
+    );
+    let title =
+        serde_json::json!({ "source": { "type": "Column", "name": "content" }, "desc": false });
+    let filters = filters
+        .iter()
+        .map(|(key, value)| serde_json::json!({ "column": key, "op": "is", "values": [value] }));
+    serde_json::json!({
+        "sort": sort.chain([title]).collect::<Vec<_>>(),
+        "order": order,
+        "hidden": hidden,
+        "filters": filters.collect::<Vec<_>>(),
+        "nested": true,
+    })
+}
+
+/// The table's sort, columns and filters follow a renamed key, and come back
+/// with its undo. A sort and a column an earlier property of the new name left
+/// there are dropped.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rename_moves_the_key_in_a_tags_table_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    space(&pool).await;
+    declare(&pool, &mat, "stage", "text", None).await;
+    let book = tag_listing(&pool, &mat, "book", &["stage", "pages"], None).await;
+    let before = table(
+        &["phase", "stage", "pages"],
+        &["pages", "stage"],
+        &["phase"],
+        &[("stage", "draft"), ("pages", "stage")],
+    );
+    set_table(&pool, &mat, &book, before.clone()).await;
+    let film = tag_listing(&pool, &mat, "film", &["pages"], None).await;
+    set_table(
+        &pool,
+        &mat,
+        &film,
+        table(&["pages"], &["pages"], &["phase"], &[]),
+    )
+    .await;
+
+    let renamed = rename(&pool, &mat, "stage", "phase").await.unwrap();
+    assert_eq!(
+        table_of(&pool, &book).await,
+        table(
+            &["phase", "pages"],
+            &["pages", "phase"],
+            &[],
+            &[("phase", "draft"), ("pages", "stage")]
+        )
+    );
+    assert_eq!(
+        renamed.op_refs.len(),
+        3,
+        "the rename, book's list and its table"
+    );
+
+    undo_ops_inner(&pool, DEV, &mat, renamed.op_refs)
+        .await
+        .unwrap();
+    assert_eq!(table_of(&pool, &book).await, before);
+}
+
+/// A tag that offers both keys, its own or a parent's, keeps the table it has
+/// for the one merged into; a sort only by the other becomes its. A filter works by a key its tag does not offer too,
+/// so none goes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merge_keeps_the_targets_place_in_a_tags_table_7857() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    space(&pool).await;
+    for key in ["stage", "phase"] {
+        declare(&pool, &mat, key, "text", None).await;
+    }
+    let mut tags = Vec::new();
+    for (name, keys) in [
+        ("both", &["stage", "phase"][..]),
+        ("series", &["phase"]),
+        ("Series/part", &["stage"]),
+        ("serieses/part", &["stage"]),
+        ("one", &["stage"]),
+        ("film/short", &["stage"]),
+        ("music/live", &["stage"]),
+        ("other", &["pages"]),
+        ("sorted", &["stage", "phase"]),
+    ] {
+        let tag = tag_listing(&pool, &mat, name, keys, None).await;
+        let stored = if name == "other" {
+            table(&["phase"], &["pages"], &["phase"], &[("phase", "a")])
+        } else if name == "sorted" {
+            table(&["stage"], &["stage"], &["stage"], &[])
+        } else {
+            let filters = [("stage", "a"), ("phase", "a"), ("stage", "b")];
+            table(&["stage", "phase"], &["stage"], &["phase"], &filters)
+        };
+        set_table(&pool, &mat, &tag, stored).await;
+        tags.push(tag);
+    }
+
+    // No parent: one in the Trash, one in another space.
+    let film = tag_listing(&pool, &mat, "film", &["phase"], None).await;
+    delete_block_inner(&pool, DEV, &mat, film.into())
+        .await
+        .unwrap();
+    let music = tag_listing(&pool, &mat, "music", &["phase"], None).await;
+    let other = create_space_inner(&pool, DEV, &mat, "Other".into(), None)
+        .await
+        .unwrap()
+        .into_string();
+    sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ?")
+        .bind(&other)
+        .bind(&music)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    merge(&pool, &mat, "stage", "phase", 0, 0).await.unwrap();
+    let filters = [("phase", "a"), ("phase", "b")];
+    let kept = table(&["phase"], &[], &["phase"], &filters);
+    let moved = table(&["phase"], &["phase"], &[], &filters);
+    let untouched = table(&["phase"], &["pages"], &["phase"], &[("phase", "a")]);
+    let mut tables = Vec::new();
+    for tag in &tags {
+        tables.push(table_of(&pool, tag).await);
+    }
+    assert_eq!(
+        tables,
+        [
+            kept.clone(),
+            kept.clone(),
+            kept,
+            moved.clone(),
+            moved.clone(),
+            moved.clone(),
+            moved,
+            untouched,
+            table(&["phase"], &[], &[], &[]),
+        ]
+    );
+}

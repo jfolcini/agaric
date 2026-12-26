@@ -8,6 +8,9 @@ import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
 
+/** Every read of a space's tags starts with this. */
+export const SPACE_TAGS_KEY = ['tagSearch'] as const
+
 const NO_TAGS: TagCacheRow[] = []
 
 /** Every tag of the space, read again each time `enabled` turns on or a reader mounts. */
@@ -17,7 +20,7 @@ export function useSpaceTags(
 ): { tags: TagCacheRow[]; loading: boolean; error: Error | null } {
   const { data, isLoading, error } = useQuery(
     {
-      queryKey: ['tagSearch', spaceId],
+      queryKey: [...SPACE_TAGS_KEY, spaceId],
       staleTime: 0,
       enabled: enabled && spaceId !== null,
       queryFn: async (): Promise<TagCacheRow[]> => {

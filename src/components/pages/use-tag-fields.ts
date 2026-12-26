@@ -8,6 +8,7 @@ import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
+import { useSpaceTags } from '@/hooks/useSpaceTags'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -16,6 +17,7 @@ import { savePropertyList } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { requireActiveScope } from '@/lib/space-scope'
+import { foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { useSpaceStore } from '@/stores/space'
 
 /** Every query about a tag's fields starts with this. */
@@ -24,6 +26,10 @@ export const TAG_FIELDS_KEY = ['tagProperties'] as const
 const KEY = 'tag_properties'
 const DEFAULTS_KEY = 'tag_defaults'
 const NONE: string[] = []
+
+/** Whether tag `name` is nested under `parent`, letter case as the backend's `NOCASE`. */
+const nestsUnder = (name: string, parent: string): boolean =>
+  foldAsciiUppercase(name).startsWith(`${foldAsciiUppercase(parent)}/`)
 
 /** A date's default that is the day the block gets the tag (`TAG_DEFAULT_TODAY`). */
 export const TODAY_DEFAULT = 'today'
@@ -97,7 +103,7 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
         try {
           const tags = unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId)))
           const parents = tags
-            .filter((tag) => tagName.toLowerCase().startsWith(`${tag.name.toLowerCase()}/`))
+            .filter((tag) => nestsUnder(tagName, tag.name))
             .toSorted((a, b) => b.name.length - a.name.length)
             .map((tag) => tag.tag_id)
           if (parents.length === 0) return []
@@ -112,6 +118,13 @@ export function useParentTagKeys(tagId: string, tagName: string): string[] | und
     queryClient,
   )
   return nested ? data : NONE
+}
+
+/** Whether a tag is nested under `tagName` (`book/novel` under `book`); `undefined` until read. */
+export function useHasNestedTags(tagName: string): boolean | undefined {
+  const { tags, loading } = useSpaceTags(useSpaceStore((s) => s.currentSpaceId))
+  if (loading) return undefined
+  return tags.some((tag) => nestsUnder(tag.name, tagName))
 }
 
 /** Writes `tagId`'s list and says `message` in a toast that offers Undo. */

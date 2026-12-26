@@ -1,0 +1,468 @@
+{
+  "description": "#7857 — how a tag's page shows its table (`tag_table`, JSON) follows a merged and a renamed key, as a `set_property` after the key's own op: its sort, its columns, the hidden ones and its filters. `book` offers only the merged key, so `phase` takes its place and what the table had under `phase` from before goes. `Series/part` also offers the target, which `series` lists, so its table keeps that key's column and drops the merged one's; its sort by the merged key alone is one by the target. Filters all stay, once each. A rename to `step` then does the same. `film` offers neither key: the merge leaves its table alone, and its filter by `phase` follows the rename. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "book",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B2",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "series",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B3",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "Series/part",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B4",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "film",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 18,
+      "ops": [
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "rewrite_properties"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "rename_property_key"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        },
+        {
+          "key": "tag_table",
+          "op_type": "set_property"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B2",
+        "key": "tag_properties",
+        "value": ["step", "pages"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B2",
+        "key": "tag_table",
+        "value": "{\"filters\":[{\"column\":\"step\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"pages\",\"op\":\"is\",\"values\":[\"stage\"]}],\"hidden\":[],\"nested\":true,\"order\":[\"pages\",\"step\"],\"sort\":[{\"desc\":true,\"source\":{\"key\":\"step\",\"type\":\"Property\"}},{\"desc\":true,\"source\":{\"key\":\"pages\",\"type\":\"Property\"}},{\"desc\":false,\"source\":{\"name\":\"content\",\"type\":\"Column\"}}]}",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B3",
+        "key": "tag_properties",
+        "value": ["step"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B4",
+        "key": "tag_properties",
+        "value": ["step"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B4",
+        "key": "tag_table",
+        "value": "{\"filters\":[{\"column\":\"step\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"step\",\"op\":\"is\",\"values\":[\"b\"]}],\"hidden\":[\"step\"],\"nested\":false,\"order\":[],\"sort\":[{\"desc\":true,\"source\":{\"key\":\"step\",\"type\":\"Property\"}},{\"desc\":false,\"source\":{\"name\":\"content\",\"type\":\"Column\"}}]}",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B5",
+        "key": "tag_table",
+        "value": "{\"filters\":[{\"column\":\"step\",\"op\":\"is\",\"values\":[\"a\"]}],\"hidden\":[],\"nested\":false,\"order\":[\"pages\"],\"sort\":[{\"desc\":true,\"source\":{\"key\":\"pages\",\"type\":\"Property\"}},{\"desc\":false,\"source\":{\"name\":\"content\",\"type\":\"Column\"}}]}",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"tag_properties\"]"],
+      "name": "book_lists",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B2#changed_keys=[\"tag_table\"]"],
+      "name": "book_shows",
+      "returns": ["B2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B3#changed_keys=[\"tag_properties\"]"],
+      "name": "series_lists",
+      "returns": ["B3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"tag_properties\"]"],
+      "name": "part_lists",
+      "returns": ["B4"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B4#changed_keys=[\"tag_table\"]"],
+      "name": "part_shows",
+      "returns": ["B4"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "events": ["block:properties-changed#block_id=B5#changed_keys=[\"tag_table\"]"],
+      "name": "film_shows",
+      "returns": ["B5"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "merge_stage_into_phase",
+      "returns": ["phase#value_type=text#options=null#builtin=false"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "rename_phase_to_step",
+      "returns": ["step#value_type=text#options=null#builtin=false"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "book_follows",
+      "rows": [
+        "tag_properties#List=[step,pages]",
+        "tag_table#Text={\"filters\":[{\"column\":\"step\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"pages\",\"op\":\"is\",\"values\":[\"stage\"]}],\"hidden\":[],\"nested\":true,\"order\":[\"pages\",\"step\"],\"sort\":[{\"desc\":true,\"source\":{\"key\":\"step\",\"type\":\"Property\"}},{\"desc\":true,\"source\":{\"key\":\"pages\",\"type\":\"Property\"}},{\"desc\":false,\"source\":{\"name\":\"content\",\"type\":\"Column\"}}]}"
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "part_keeps_the_target",
+      "rows": [
+        "tag_properties#List=[step]",
+        "tag_table#Text={\"filters\":[{\"column\":\"step\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"step\",\"op\":\"is\",\"values\":[\"b\"]}],\"hidden\":[\"step\"],\"nested\":false,\"order\":[],\"sort\":[{\"desc\":true,\"source\":{\"key\":\"step\",\"type\":\"Property\"}},{\"desc\":false,\"source\":{\"name\":\"content\",\"type\":\"Column\"}}]}"
+      ],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "film_keeps_its_filter",
+      "rows": [
+        "tag_table#Text={\"filters\":[{\"column\":\"step\",\"op\":\"is\",\"values\":[\"a\"]}],\"hidden\":[],\"nested\":false,\"order\":[\"pages\"],\"sort\":[{\"desc\":true,\"source\":{\"key\":\"pages\",\"type\":\"Property\"}},{\"desc\":false,\"source\":{\"name\":\"content\",\"type\":\"Column\"}}]}"
+      ],
+      "total_count": null
+    }
+  ],
+  "name": "property_key_moves_in_tag_table",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["stage", "pages"]
+        }
+      },
+      "command": "set_property",
+      "comment": "O1",
+      "name": "book_lists",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "key": "tag_table",
+        "value": {
+          "value_text": "{\"sort\":[{\"source\":{\"type\":\"Property\",\"key\":\"phase\"},\"desc\":true},{\"source\":{\"type\":\"Property\",\"key\":\"stage\"},\"desc\":true},{\"source\":{\"type\":\"Property\",\"key\":\"pages\"},\"desc\":true},{\"source\":{\"type\":\"Column\",\"name\":\"content\"},\"desc\":false}],\"order\":[\"pages\",\"stage\"],\"hidden\":[\"phase\"],\"filters\":[{\"column\":\"phase\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"stage\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"pages\",\"op\":\"is\",\"values\":[\"stage\"]}],\"nested\":true}"
+        }
+      },
+      "command": "set_property",
+      "comment": "O2",
+      "name": "book_shows",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["phase"]
+        }
+      },
+      "command": "set_property",
+      "comment": "O3",
+      "name": "series_lists",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["stage"]
+        }
+      },
+      "command": "set_property",
+      "comment": "O4",
+      "name": "part_lists",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "key": "tag_table",
+        "value": {
+          "value_text": "{\"sort\":[{\"source\":{\"type\":\"Property\",\"key\":\"stage\"},\"desc\":true},{\"source\":{\"type\":\"Column\",\"name\":\"content\"},\"desc\":false}],\"order\":[\"stage\"],\"hidden\":[\"phase\"],\"filters\":[{\"column\":\"phase\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"stage\",\"op\":\"is\",\"values\":[\"stage\"]},{\"column\":\"stage\",\"op\":\"is\",\"values\":[\"b\"]}],\"nested\":false}"
+        }
+      },
+      "command": "set_property",
+      "comment": "O5",
+      "name": "part_shows",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S5",
+        "key": "tag_table",
+        "value": {
+          "value_text": "{\"sort\":[{\"source\":{\"type\":\"Property\",\"key\":\"pages\"},\"desc\":true},{\"source\":{\"type\":\"Column\",\"name\":\"content\"},\"desc\":false}],\"order\":[\"pages\"],\"hidden\":[],\"filters\":[{\"column\":\"phase\",\"op\":\"is\",\"values\":[\"a\"]}],\"nested\":false}"
+        }
+      },
+      "command": "set_property",
+      "comment": "O6",
+      "name": "film_shows",
+      "via": "command"
+    },
+    {
+      "args": {
+        "acknowledged": {
+          "dropped": 0,
+          "moved": 0
+        },
+        "fromKey": "stage",
+        "intoKey": "phase",
+        "spaceId": "$SPACE"
+      },
+      "command": "merge_property_key",
+      "comment": "O7–O11 — the merge, then `book`'s list and table and `Series/part`'s.",
+      "name": "merge_stage_into_phase",
+      "via": "command"
+    },
+    {
+      "args": {
+        "newKey": "step",
+        "oldKey": "phase",
+        "spaceId": "$SPACE"
+      },
+      "command": "rename_property_key",
+      "comment": "The rename, `book`'s list and table, `series`' list, `Series/part`'s list and table.",
+      "name": "rename_phase_to_step",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "get_properties",
+      "comment": "`step` where `stage` was.",
+      "name": "book_follows"
+    },
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "get_properties",
+      "comment": "`step` hidden, as `phase` was.",
+      "name": "part_keeps_the_target"
+    },
+    {
+      "args": {
+        "blockId": "S5"
+      },
+      "command": "get_properties",
+      "comment": "Its filter by `phase`, a key it does not offer, is by `step`.",
+      "name": "film_keeps_its_filter"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "tag",
+        "content": "book",
+        "id": "S2",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "tag",
+        "content": "series",
+        "id": "S3",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "tag",
+        "content": "Series/part",
+        "id": "S4",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "tag",
+        "content": "film",
+        "id": "S5",
+        "parent_id": null,
+        "position": 5
+      }
+    ],
+    "properties": [],
+    "property_defs": [
+      {
+        "key": "stage",
+        "options": null,
+        "value_type": "text"
+      },
+      {
+        "key": "phase",
+        "options": null,
+        "value_type": "text"
+      },
+      {
+        "key": "pages",
+        "options": null,
+        "value_type": "text"
+      }
+    ],
+    "tags": []
+  }
+}
