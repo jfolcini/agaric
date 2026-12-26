@@ -225,6 +225,8 @@ The writes are read from the space's doc, so a value SQL cannot show (a ref whos
 `preview_property_merge` counts what the merge moves and drops, the Trash's blocks included; the merge recounts in its transaction and refuses a stale acknowledgement with `UnacknowledgedPropertyLoss`.
 Neither op needs projection code of its own on a receiver: the definitions pass moves the definitions, and Pass A rewrites each changed block's properties.
 A saved query naming the old key is not rewritten.
+Either command then appends a `set_property` for the `tag_properties` and `tag_defaults` of each of the space's tags, the Trash's included, that lists the old key (#7857, `move_tag_key`), so its op refs undo the key and the tags together; reverting the key's own op from History leaves the tags.
+A tag that lists both keys keeps what it has under the new one.
 
 **Renaming a select option (#5841).**
 `rename_property_option` appends one `rename_property_option`, filed under the space, and refuses, in this order: a built-in key (`BuiltinPropertyLocked`), an app-internal one, a blank new name, a rename onto itself, an undeclared key, a key that is not a select, options that are not a JSON array of strings, an old name that is not an option, a new name that is already one, and a new name any block of the space holds, the Trash's included.

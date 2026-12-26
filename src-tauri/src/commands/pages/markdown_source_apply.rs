@@ -142,35 +142,9 @@ pub async fn apply_page_source_inner(
     Ok(report)
 }
 
-/// [`apply_page_source_inner`] for a file an import merges into the page: a
-/// block the file tags gets none of the tag's defaults.
-pub(super) async fn apply_imported_source_inner(
-    pool: &SqlitePool,
-    device_id: &str,
-    materializer: &Materializer,
-    page_id: &str,
-    source: String,
-    base_source: String,
-    flags: SourceSaveFlags,
-) -> Result<PageSourceReport, AppError> {
-    let (tx, report, deletes) = Box::pin(open_page_source(
-        pool,
-        device_id,
-        materializer,
-        page_id,
-        source,
-        base_source,
-        flags,
-    ))
-    .await?;
-    tx.commit_and_dispatch(materializer).await?;
-    remove_deleted_fts(pool, &deletes).await;
-    Ok(report)
-}
-
 /// [`apply_page_source_in_tx`] in a transaction it opens, for the caller to
 /// commit.
-async fn open_page_source(
+pub(super) async fn open_page_source(
     pool: &SqlitePool,
     device_id: &str,
     materializer: &Materializer,
