@@ -1,6 +1,6 @@
 # The Microsoft Store listing
 
-The text of [Agaric's page](https://apps.microsoft.com/detail/9PNX580F5GPB), which Partner Center keeps and no workflow uploads. Change it here first, then paste it there ([docs/BUILD.md § Microsoft Store](../../docs/BUILD.md#microsoft-store) says when). The Snap Store's (`packaging/snap/snapcraft.yaml`) and AppImageHub's (`packaging/appimagehub/`) tell the same story.
+The text of [Agaric's page](https://apps.microsoft.com/detail/9PNX580F5GPB). Each release sends it to the Store, except the captions, which are changed in Partner Center ([docs/BUILD.md § Microsoft Store](../../docs/BUILD.md#microsoft-store)). `scripts/msstore-listing.mjs` reads it by its headings, so keep those as they are. The Snap Store's (`packaging/snap/snapcraft.yaml`) and AppImageHub's (`packaging/appimagehub/`) tell the same story.
 
 The fields are plain text: no Markdown, and no web addresses in the description.
 
@@ -68,6 +68,33 @@ Quick Capture from any app with Ctrl+Alt+N
 Direct sync between your own devices, with no server
 Markdown import and export
 No account, no ads, no telemetry
+```
+
+## What's new in 1.1.0
+
+At most 1,500 characters. Write it for each release and put its version in the heading, in every language: a release the heading does not name goes out without one.
+
+```text
+Before you update: let your devices sync once, then update all of them. A device with 1.1.0 and one with 1.0.12 or older do not sync with each other. After the update, an older Agaric no longer opens your notes.
+
+NEW
+- Three new looks, each light and dark: Spore print (the new default), Fly agaric and Foxfire. For the old look, choose Settings > Appearance > Look > Plain.
+- Pick a theme, an accent colour and a typeface for your notes.
+- Give a page an emoji as its icon.
+- Drag a task to another day.
+- A wide week has seven columns with each day's tasks.
+- Change the state, priority, date and tag of several blocks at once.
+- Move blocks to another page, and start a page from a template.
+- Focus mode (F11) hides everything but your notes.
+- Search ignores accents and can filter by last change.
+- Guides for the journal, tasks, projects and more, in Settings > About.
+
+BETTER
+- Tick a task in any list. In task lists, change its date or priority in the row.
+- Undo names what it took back and offers Redo.
+
+FIXED
+- Many fixes to sync, undo and saving: editing the same page on two devices keeps both sides' text in many cases where one was lost.
 ```
 
 ## Screenshots
@@ -149,6 +176,31 @@ Import und Export von Markdown
 Kein Konto, keine Werbung, keine Telemetrie
 ```
 
+### What's new in 1.1.0
+
+```text
+Vor dem Update: Synchronisiere deine Geräte einmal und aktualisiere dann alle. Ein Gerät mit 1.1.0 und eines mit 1.0.12 oder älter synchronisieren sich nicht miteinander. Nach dem Update öffnet ein älteres Agaric deine Notizen nicht mehr.
+
+NEU
+- Drei neue Looks, jeweils hell und dunkel: Sporenabdruck (der neue Standard), Fliegenpilz und Leuchtpilz. Den alten Look findest du unter Einstellungen > Darstellung > Aussehen > Schlicht.
+- Wähle ein Design, eine Akzentfarbe und eine Schriftart für deine Notizen.
+- Gib einer Seite ein Emoji als Symbol.
+- Zieh eine Aufgabe auf einen anderen Tag.
+- Im breiten Fenster hat die Woche sieben Spalten mit den Aufgaben jedes Tages.
+- Ändere Status, Priorität, Datum und Tags mehrerer Blöcke auf einmal.
+- Verschiebe Blöcke auf eine andere Seite und beginne eine Seite mit einer Vorlage.
+- Der Fokusmodus (F11) blendet alles außer deinen Notizen aus.
+- Die Suche ignoriert Akzente und kann nach der letzten Änderung filtern.
+- Anleitungen zu Journal, Aufgaben, Projekten und mehr (auf Englisch) unter Einstellungen > Über.
+
+BESSER
+- Aufgaben lassen sich in jeder Liste abhaken. In Aufgabenlisten änderst du Datum oder Priorität direkt in der Zeile.
+- „Rückgängig“ nennt, was zurückgenommen wurde, und bietet „Wiederholen“ an.
+
+BEHOBEN
+- Viele Korrekturen beim Synchronisieren, Rückgängigmachen und Speichern: Bearbeitest du dieselbe Seite auf zwei Geräten, bleiben beide Texte in vielen Fällen erhalten, in denen früher einer verloren ging.
+```
+
 ### Screenshots
 
 | File | Caption |
@@ -220,6 +272,31 @@ L’import et l’export en Markdown
 Pas de compte, pas de publicité, pas de télémétrie
 ```
 
+### What's new in 1.1.0
+
+```text
+Avant la mise à jour : laissez vos appareils se synchroniser une fois, puis mettez-les tous à jour. La version 1.1.0 ne se synchronise ni avec la 1.0.12 ni avec les précédentes. Après la mise à jour, une version plus ancienne d’Agaric n’ouvre plus vos notes.
+
+NOUVEAU
+- Trois nouveaux habillages, chacun en clair et en sombre : Sporée (désormais par défaut), Amanite tue-mouches et Feu follet. Pour retrouver l’ancien : Paramètres > Apparence > Habillage > Sobre.
+- Choisissez un thème, une couleur d’accentuation et une police pour vos notes.
+- Donnez à une page un emoji pour icône.
+- Faites glisser une tâche vers un autre jour.
+- Dans une fenêtre large, la semaine a sept colonnes, avec les tâches de chaque jour.
+- Changez l’état, la priorité, la date et l’étiquette de plusieurs blocs à la fois.
+- Déplacez des blocs vers une autre page et créez une page à partir d’un modèle.
+- Le mode concentration (F11) masque tout sauf vos notes.
+- La recherche ignore les accents et peut filtrer par dernière modification.
+- Guides en anglais (journal, tâches, projets, etc.), dans Paramètres > À propos.
+
+AMÉLIORÉ
+- Cochez une tâche dans n’importe quelle liste. Dans les listes de tâches, changez sa date ou sa priorité sur la ligne.
+- Annuler indique ce qui a été annulé et propose Rétablir.
+
+CORRIGÉ
+- Nombreuses corrections (synchronisation, annulation, enregistrement) : une page modifiée sur deux appareils conserve les deux textes dans bien des cas où l’un d’eux était perdu.
+```
+
 ### Screenshots
 
 | File | Caption |
@@ -289,6 +366,31 @@ Captura rápida desde cualquier aplicación con Ctrl+Alt+N
 Sincronización directa entre tus propios dispositivos, sin servidor
 Importación y exportación en Markdown
 Sin cuenta, sin anuncios, sin telemetría
+```
+
+### What's new in 1.1.0
+
+```text
+Antes de actualizar: deja que tus dispositivos se sincronicen una vez y después actualízalos todos. Un dispositivo con la 1.1.0 y otro con la 1.0.12 o anterior no se sincronizan entre sí. Después de la actualización, las versiones anteriores de Agaric ya no abrirán tus notas.
+
+NUEVO
+- Tres aspectos nuevos, cada uno en claro y oscuro: Esporada (el nuevo predeterminado), Matamoscas y Fuego fatuo. Para volver al anterior, elige Configuración > Apariencia > Aspecto > Sencillo.
+- Elige un tema, un color de acento y un tipo de letra para tus notas.
+- Ponle a una página un emoji como icono.
+- Arrastra una tarea a otro día.
+- En una ventana ancha, la semana tiene siete columnas con las tareas de cada día.
+- Cambia el estado, la prioridad, la fecha y la etiqueta de varios bloques a la vez.
+- Mueve bloques a otra página y empieza una página a partir de una plantilla.
+- El modo de concentración (F11) oculta todo menos tus notas.
+- La búsqueda ignora los acentos y permite filtrar por última edición.
+- Guías sobre el diario, las tareas, los proyectos y más (en inglés), en Configuración > Acerca de.
+
+MEJORADO
+- Marca una tarea como hecha en cualquier lista. En las listas de tareas, cambia la fecha o la prioridad en la propia fila.
+- Deshacer dice qué ha deshecho y ofrece Rehacer.
+
+CORREGIDO
+- Muchas correcciones al sincronizar, deshacer y guardar: al editar la misma página en dos dispositivos, se conservan ambos textos en muchos casos en los que antes se perdía uno.
 ```
 
 ### Screenshots

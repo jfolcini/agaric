@@ -1041,6 +1041,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: prek run --all-files markdownlint md-link-targets typos gitleaks remove-after-markers
 
+      - name: Check the Microsoft Store texts
+        # A `.md` file that each release sends to the Store: one that is
+        # missing a text or over a limit fails there, after the release is out.
+        run: node --test scripts/msstore-listing.test.mjs
+
       - name: Run doc-vs-code-paths (manual-stage hook)
         # A `manual`-stage hook, which the default-stage run above drops
         # without a word when named, so it needs the explicit selector.

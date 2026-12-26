@@ -1,15 +1,16 @@
 name: Publish to Microsoft Store
 
 # Repackages a published release's .msi as an MSIX and submits it to the
-# Microsoft Store (docs/BUILD.md § Microsoft Store). The Store signs an MSIX
-# after certification, so no certificate of ours is involved.
+# Microsoft Store with the texts of packaging/msstore/listing.md (docs/BUILD.md
+# § Microsoft Store). The Store signs an MSIX after certification, so no
+# certificate of ours is involved.
 #
 # Trigger: release.yml publishes the release with GITHUB_TOKEN, and events that
 # token causes start no workflow, so `release: published` never fires here. A
 # Release run concludes `success` only after its last job, publish-release, has
 # published the release, so this runs on that. A manual run packages any
-# published tag, checks the Store login once the setup below exists, and submits
-# only when asked.
+# published tag, checks the Store login once the setup below exists, and sends a
+# draft or a submission only when asked.
 #
 # Until the Partner Center variables and secrets exist, the automatic run stops
 # at a notice, and a manual run builds with a placeholder identity.
@@ -24,10 +25,11 @@ on:
         description: Release tag to package, e.g. 0.26.0
         required: true
         type: string
-      submit:
-        description: Submit it to the Store (otherwise build and validate only)
-        type: boolean
-        default: false
+      send:
+        description: What to send to the Store (a draft waits in Partner Center, to look at)
+        type: choice
+        options: [nothing, draft, submission]
+        default: nothing
 
 permissions: {}
 
@@ -56,7 +58,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Decide what to build and whether to submit
+      - name: Decide what to build and what to send
         id: decide
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,7 +66,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_TAG: ${{ inputs.tag }}
-          INPUT_SUBMIT: ${{ inputs.submit }}
+          INPUT_SEND: ${{ inputs.send }}
           MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
           MSSTORE_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
           MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME }}
@@ -92,12 +94,12 @@ jobs:
               echo "build=false" >>"$GITHUB_OUTPUT"
               exit 0
             fi
-            tag="$RUN_TAG" submit=true
+            tag="$RUN_TAG" send=submission
           else
-            tag="$INPUT_TAG" submit="$INPUT_SUBMIT"
-            if [ "$submit" = true ] && [ "${#missing[@]}" -gt 0 ]; then
-              echo "::warning title=Not submitted::Missing: ${list%, }. Building and validating only; see docs/BUILD.md § Microsoft Store."
-              submit=false
+            tag="$INPUT_TAG" send="$INPUT_SEND"
+            if [ "$send" != nothing ] && [ "${#missing[@]}" -gt 0 ]; then
+              echo "::warning title=Nothing sent::Missing: ${list%, }. Building and validating only; see docs/BUILD.md § Microsoft Store."
+              send=nothing
             fi
           fi
 
@@ -120,7 +122,7 @@ jobs:
           # The Store refuses a package version whose first field is 0 (App
           # package requirements, "Package version numbering").
           if [ "${BASH_REMATCH[1]}" = 0 ]; then
-            if [ "$submit" = true ]; then
+            if [ "$send" != nothing ]; then
               echo "::error::The Store refuses version $version.0: a package version cannot start with 0. See docs/BUILD.md § Microsoft Store."
               exit 1
             fi
@@ -135,7 +137,7 @@ jobs:
           {
             echo "build=true"
             echo "login=$login"
-            echo "submit=$submit"
+            echo "send=$send"
             echo "tag=$tag"
             echo "version=$version"
             echo "identity=$identity"
@@ -232,10 +234,19 @@ jobs:
           path: ${{ steps.pack.outputs.path }}
           if-no-files-found: error
 
-      - name: Log in to the Microsoft Store, and submit when asked
+      - name: Install Node.js
+        if: steps.decide.outputs.login == 'true' && steps.decide.outputs.send != 'nothing'
+        # No package-manager cache on a publishing lane (#3573).
+        uses: ./.github/actions/setup-node
+        with:
+          npm: 'false'
+          package-manager-cache: false
+
+      - name: Log in to the Microsoft Store, and send what was asked
         if: steps.decide.outputs.login == 'true'
         env:
-          SUBMIT: ${{ steps.decide.outputs.submit }}
+          SEND: ${{ steps.decide.outputs.send }}
+          VERSION: ${{ steps.decide.outputs.version }}
           MSIX: ${{ steps.pack.outputs.path }}
           PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
           TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
@@ -247,20 +258,33 @@ jobs:
           mkdir -p "$dir"
           bash scripts/pins.sh fetch msstore-cli windows-x86_64 "$dir/msstore.zip"
           7z x -y -o"$dir" "$dir/msstore.zip" '-x!*.pdb' >/dev/null
-          msstore="$dir/msstore.exe"
           # The Entra app has a federated credential for this repo's main
           # branch, so this job's OIDC token logs in and no client secret is
-          # stored. The CLI reads it from MSSTORE_CLIENT_ASSERTION on each run.
-          token="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)"
-          echo "::add-mask::$token"
-          export MSSTORE_CLIENT_ASSERTION="$token"
+          # stored. The CLI logs in with it on each run, and it expires after
+          # minutes, so each run gets a new one.
           # Input from /dev/null: a prompt the flags left open fails instead of hanging.
+          msstore() {
+            local token
+            token="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)"
+            echo "::add-mask::$token" >&2
+            MSSTORE_CLIENT_ASSERTION="$token" "$dir/msstore.exe" "$@" </dev/null
+          }
           # --verbose: without it the CLI drops Entra's AADSTS error and prints
           # only "Really failed to auth".
-          "$msstore" reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID" \
-            --clientId "$CLIENT_ID" --clientAssertion --verbose </dev/null
-          [ "$SUBMIT" = true ] || exit 0
-          # Replaces any draft with a new submission copied from the last
-          # published one, uploads the package to it and commits it.
-          "$msstore" publish "$MSIX" --appId "$PRODUCT_ID" </dev/null
+          msstore reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID" \
+            --clientId "$CLIENT_ID" --clientAssertion --verbose
+          [ "$SEND" != nothing ] || exit 0
+          # Replaces any draft with a new one copied from the last published
+          # submission, and uploads the package to it.
+          msstore publish "$MSIX" --appId "$PRODUCT_ID" --noCommit
+          msstore submission get "$PRODUCT_ID" >"$dir/draft.json"
+          node scripts/msstore-listing.mjs "$VERSION" "$dir/draft.json"
+          # Its output is the draft again, with a URL that anyone could upload
+          # to: not for a public log.
+          msstore submission update "$PRODUCT_ID" "$dir/draft.json" >/dev/null
+          [ "$SEND" = submission ] || exit 0
+          msstore submission publish "$PRODUCT_ID"
+          # The Store checks the submission after `publish` returned; `poll`
+          # waits for that and fails when it is refused.
+          msstore submission poll "$PRODUCT_ID"
