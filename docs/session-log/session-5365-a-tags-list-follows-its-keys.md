@@ -1,4 +1,4 @@
-# Session 5363 — A tag's list follows its keys
+# Session 5365 — A tag's list follows its keys
 
 Step 2 of #7857: renaming a property key, or merging it into another, moves it in every tag that lists it or gives it a default.
 
