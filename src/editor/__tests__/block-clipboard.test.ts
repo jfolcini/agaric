@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  copiedDocumentText,
   copiedForms,
   copiedTextForms,
-  documentTextIn,
   linkForms,
   markdownOf,
   plainTextOf,
@@ -18,6 +18,13 @@ const body = (documentText: string): string =>
   copiedForms(documentText)
     .html.replace(/^<meta charset="utf-8"><div data-agaric-blocks="[^"]*">/, '')
     .replace(/<\/div>$/, '')
+
+/** What Agaric reads from a paste of `html`. */
+function pasted(html: string): string | null {
+  const data = new DataTransfer()
+  data.setData('text/html', html)
+  return copiedDocumentText(data)
+}
 
 beforeEach(() => {
   useResolveStore.setState({ resolveTitle: (id) => (id === PAGE ? 'Paris' : id) })
@@ -63,8 +70,8 @@ describe('the HTML of a copy', () => {
 
   it('carries the Document text, whatever is in it', () => {
     const documentText = '- [ ] "é" 日本 🎉 <b>\n  priority:: 1\n'
-    expect(documentTextIn(copiedForms(documentText).html)).toBe(documentText)
-    expect(documentTextIn('<p>from elsewhere</p>')).toBeNull()
+    expect(pasted(copiedForms(documentText).html)).toBe(documentText)
+    expect(pasted('<p>from elsewhere</p>')).toBeNull()
   })
 })
 
@@ -92,7 +99,7 @@ describe('text inside a block, and a link to one', () => {
     const { html, text } = copiedTextForms(parse('two **words**'), 'two **words**')
     expect(html).toContain('>two <strong>words</strong></div>')
     expect(text).toBe('two words')
-    expect(documentTextIn(html)).toBe('two **words**')
+    expect(pasted(html)).toBe('two **words**')
   })
 
   it('a link has the address elsewhere, the first line as its name, and is a reference here', () => {

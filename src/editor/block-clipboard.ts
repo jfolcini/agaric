@@ -15,7 +15,7 @@ import {
   pushDocumentLines,
 } from '@/editor/source-buffer-document'
 import type { BlockLevelNode, DocNode, InlineNode, PMMark } from '@/editor/types'
-import type { CopiedForms } from '@/lib/clipboard'
+import { type CopiedForms, plainCopySource } from '@/lib/clipboard'
 import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -29,10 +29,16 @@ function encode(documentText: string): string {
 }
 
 /** The Document text a copy of ours carries in `html`; null for HTML from elsewhere. */
-export function documentTextIn(html: string): string | null {
+function documentTextIn(html: string): string | null {
   const encoded = new RegExp(`\\s${ATTRIBUTE}="([A-Za-z0-9+/=]*)"`).exec(html)?.[1]
   if (encoded === undefined) return null
   return new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)))
+}
+
+/** The Document text of a paste of our own copy; null for one from elsewhere. */
+export function copiedDocumentText(data: DataTransfer | null): string | null {
+  const html = data?.getData('text/html') ?? ''
+  return html === '' ? plainCopySource(data?.getData('text/plain') ?? '') : documentTextIn(html)
 }
 
 const escapeHtml = (text: string): string =>

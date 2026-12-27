@@ -10,12 +10,12 @@ import { Extension } from '@tiptap/core'
 import { type EditorState, Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
-import { copiedForms, copiedTextForms, documentTextIn } from '@/editor/block-clipboard'
+import { copiedDocumentText, copiedForms, copiedTextForms } from '@/editor/block-clipboard'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import { insideListOrTable, PAGE_BLOCK } from '@/editor/page-mode/page-document'
 import type { DocNode } from '@/editor/types'
-import { type CopiedForms, plainCopySource, rememberCopy } from '@/lib/clipboard'
+import { type CopiedForms, rememberCopy } from '@/lib/clipboard'
 
 /**
  * The selection's content within one block. Text within one paragraph, heading
@@ -103,16 +103,18 @@ export const CopyForms = Extension.create<CopyFormsOptions>({
             },
             paste(view, event) {
               if (handedOn) return false
-              const text = event.clipboardData?.getData('text/plain') ?? ''
-              const html = event.clipboardData?.getData('text/html') ?? ''
               const { $from } = view.state.selection
-              const documentText = html === '' ? plainCopySource(text) : documentTextIn(html)
+              const documentText = copiedDocumentText(event.clipboardData)
               if (documentText === null || $from.parent.type.spec.code === true) return false
               // Several lines go into a list or a table as they are, so there without markers' escapes.
               const asRead = insideListOrTable($from) && documentText.trimEnd().includes('\n')
               event.preventDefault()
               handedOn = true
-              pasteForms(view, asRead ? text : documentText, ownHtml(view, documentText))
+              pasteForms(
+                view,
+                asRead ? (event.clipboardData?.getData('text/plain') ?? '') : documentText,
+                ownHtml(view, documentText),
+              )
               handedOn = false
               return true
             },
