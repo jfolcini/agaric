@@ -38,14 +38,13 @@ pub async fn convert_saved_docs(
         copies,
         spaces,
         folded,
-        mut unprojected,
     }) = join_saved_docs(pool, registry, device_id).await?
     else {
         return Ok(false);
     };
     refuse_differences(&joined, &spaces)?;
     // What was written on one is on the block it is merged into now.
-    unprojected |= !copies.is_empty();
+    let mut unprojected = !copies.is_empty();
     joined.carry_from_copies(copies)?;
     let (put_back, mut gone) = put_back_waiting(pool, &mut joined).await?;
     unprojected |= put_back;
@@ -115,8 +114,6 @@ struct Joined {
     spaces: Vec<(DocKey, LoroEngine)>,
     /// The documents that had more than their snapshot, whole.
     folded: Vec<(DocKey, Vec<u8>)>,
-    /// A document was built with inbound changes no projection has written.
-    unprojected: bool,
 }
 
 /// `None` for a vault without documents of the old form. Saves nothing.
@@ -131,14 +128,13 @@ async fn join_saved_docs(
         copies: MergedCopies::default(),
         spaces: Vec::with_capacity(imported.len()),
         folded: Vec::new(),
-        unprojected: false,
     };
     for ImportedSpace {
         doc_key,
         mut engine,
         needs_index,
         from_deltas,
-        inbound,
+        ..
     } in imported
     {
         if needs_index {
@@ -157,7 +153,6 @@ async fn join_saved_docs(
         joined
             .engine
             .join_space(doc_key.as_str(), &doc, &loro::VersionVector::default())?;
-        joined.unprojected |= !inbound.is_empty();
         joined.spaces.push((doc_key, engine));
     }
     // A space whose first sync broke off has a change and no document yet.
@@ -1056,6 +1051,7 @@ mod tests {
             work.apply_create_block(NEW, "content", "new", Some(PAGE), 0)
                 .unwrap();
             work.apply_move_block(LATER, Some(NEW), 0).unwrap();
+            work.apply_edit_via_diff_splice(LATER, "late").unwrap();
             own.import(&peer.export_snapshot().unwrap()).unwrap();
             let rows = [
                 (PAGE, "page", "plans", None),
@@ -1069,6 +1065,8 @@ mod tests {
 
             let engine = converted(&pool).await;
             assert_eq!(engine.read_parent(LATER).unwrap().as_deref(), Some(below));
+            let later = engine.read_block(LATER).unwrap().unwrap();
+            assert_eq!(later.content, "late", "what came is newer than the row");
         }
     }
 

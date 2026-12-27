@@ -275,8 +275,8 @@ impl LoroEngine {
                 before.entry(block_id.clone()).or_insert(*node);
                 taken
             });
-            let kept = self.take_out_of_removals(&before, &copies.had, &HashSet::new())?;
-            if copies.is_empty() && kept.is_some() {
+            self.take_out_of_removals(&before, &copies.had, &HashSet::new())?;
+            if copies.is_empty() {
                 copies = self.merge_twins()?;
             }
         }
@@ -653,13 +653,11 @@ impl LoroEngine {
             let saw = moves.saw.entry(at).or_default();
             for (space, vv) in docs.iter() {
                 let LoroValue::Binary(vv) = vv else { continue };
+                let mut here = VersionVector::new();
                 for (peer, end) in VersionVector::decode(vv).unwrap_or_default().iter() {
-                    let peer = converted_peer(*peer, space);
-                    let end = have.get(&peer).map_or(0, |have| (*have).min(*end));
-                    if end > saw.get(&peer).copied().unwrap_or(0) {
-                        saw.insert(peer, end);
-                    }
+                    here.insert(converted_peer(*peer, space), *end);
                 }
+                saw.merge(&here.intersection(&have));
             }
         }
         moves
@@ -753,15 +751,12 @@ impl LoroEngine {
                 let by = tree.get_last_move_id(&node)?;
                 let seen = self.doc.frontiers_to_vv(&Frontiers::from_id(by))?;
                 let now = self.node_in_tree(&block_id);
-                let moved = tree
-                    .get_meta(node)
-                    .is_ok_and(|m| m.get(FIELD_LEFT_AT).is_some());
                 let merged = now.filter(|now| match converted_from(by.peer) {
-                    Some(_) => !moved && self.moved_at(*now).is_some(),
+                    Some(_) => self.moved_at(*now).is_some(),
                     None => seen.includes_id(ID::new(now.peer, now.counter)),
                 });
                 let seen = match merged {
-                    Some(now) => self.merged_into(now, node, &block_id, &moves),
+                    Some(now) => seen.intersection(&self.merged_into(now, node, &block_id, &moves)),
                     None => seen,
                 };
                 Some(Removal {

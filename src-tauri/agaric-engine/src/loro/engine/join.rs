@@ -282,6 +282,7 @@ mod tests {
     use super::*;
     use crate::spaces::{SPACE_PERSONAL_ULID as HOME, SPACE_WORK_ULID as WORK};
     use agaric_store::op::PropertyDefState;
+    use std::collections::HashSet;
 
     const PAGE: &str = "01HZ0000000000000000000P01";
     const BLOCK: &str = "01HZ0000000000000000000B01";
@@ -1010,6 +1011,48 @@ mod tests {
         }
     }
 
+    /// Both moved the page, and one had a block in it that the other, which
+    /// moved it last, typed on where it was before.
+    #[test]
+    fn text_on_a_block_one_of_two_moves_took_along_is_there_7901() {
+        const OTHER: &str = "01HZ0000000000000000000P02";
+        for last in [0, 1] {
+            let (mut a, mut b) = two_devices();
+            let home = a.doc(HOME);
+            home.apply_create_block_at(OTHER, "page", "", None, 1)
+                .unwrap();
+            home.apply_create_block_at(NEW, "content", "new", Some(OTHER), 0)
+                .unwrap();
+            b.sync(&a);
+            type_more(a.doc(HOME), NEW, " mine");
+            b.doc(HOME).apply_move_block(NEW, Some(PAGE), 0).unwrap();
+            a.move_page(HOME, WORK, 5 + last);
+            b.move_page(HOME, WORK, 6 - last);
+
+            assert_eq!(below_once_met(&a, &b, Some(PAGE)), [NEW, BLOCK]);
+            let mut one = a.join();
+            pull(&mut one, &b.join());
+            assert_eq!(text(&one, NEW), Some("new mine".into()), "{last}");
+        }
+    }
+
+    /// Each put one of two blocks below the other: the copy that moved has it
+    /// its way.
+    #[test]
+    fn two_blocks_put_below_each_other_go_by_the_move_7901() {
+        let (mut a, mut b) = two_devices();
+        a.doc(HOME)
+            .apply_create_block_at(NEW, "content", "", Some(PAGE), 1)
+            .unwrap();
+        b.sync(&a);
+        a.doc(HOME).apply_move_block(BLOCK, Some(NEW), 0).unwrap();
+        b.move_page(HOME, WORK, 5);
+        b.doc(WORK).apply_move_block(NEW, Some(BLOCK), 0).unwrap();
+
+        assert_eq!(below_once_met(&a, &b, Some(PAGE)), [BLOCK]);
+        assert_eq!(below_once_met(&a, &b, Some(BLOCK)), [NEW]);
+    }
+
     /// One takes a page out of the page the other moves with it.
     #[test]
     fn a_page_taken_out_of_a_moved_page_is_below_none_7901() {
@@ -1037,11 +1080,12 @@ mod tests {
                 .unwrap();
             b.sync(&a);
             b.move_the_page(first, HOME, WORK, 5);
-            type_more(&mut a, second, " two");
+            type_more(a.doc(HOME), second, " two");
             b.sync(&a);
             b.move_the_page(second, HOME, WORK, 6);
-            type_more(&mut a, first, " mine");
-            type_more(&mut a, second, " three");
+            type_more(b.doc(WORK), second, " his");
+            type_more(a.doc(HOME), first, " mine");
+            type_more(a.doc(HOME), second, " three");
 
             let (mut one_a, mut one_b) = (a.join(), b.join());
             for _ in 0..2 {
@@ -1050,13 +1094,12 @@ mod tests {
             }
             for one in [&one_a, &one_b] {
                 assert_eq!(text(one, first), Some("Page mine".into()));
-                assert_eq!(text(one, second), Some("Page two three".into()));
+                assert_eq!(text(one, second), Some("Page two his three".into()));
             }
         }
     }
 
-    fn type_more(device: &mut Old, id: &str, more: &str) {
-        let doc = device.doc(HOME);
+    fn type_more(doc: &mut LoroEngine, id: &str, more: &str) {
         let whole = text(doc, id).unwrap() + more;
         doc.apply_edit_via_diff_splice(id, &whole).unwrap();
     }
@@ -2006,6 +2049,18 @@ mod tests {
         ]
     }
 
+    /// All that is in `doc`, also on the nodes that are deleted.
+    fn all_held(doc: &LoroEngine) -> String {
+        let tree = doc.tree();
+        let nodes = tree.nodes().into_iter();
+        let nodes = nodes.filter_map(|node| Some(tree.get_meta(node).ok()?.get_deep_value()));
+        format!(
+            "{:?} {:?}",
+            doc.doc.get_deep_value(),
+            nodes.collect::<Vec<_>>()
+        )
+    }
+
     /// A device before or after its conversion.
     enum Device {
         Old(Box<Old>),
@@ -2108,12 +2163,14 @@ mod tests {
         let mut typed = Vec::new();
         let mut tagged = Vec::new();
         // What a device saw of what it deleted for good.
-        let mut purged = std::collections::HashSet::new();
+        let mut purged = HashSet::new();
+        // Who deleted each page for good, and the blocks one of them had in it.
+        let mut purges: HashMap<String, (HashSet<usize>, HashSet<String>)> = HashMap::new();
         // Whether format 10 wrote a block anew, in a place where one was.
         let mut written_anew = false;
         // What was written in format 10, and what each device showed of it as
         // it converted: the rest was lost before.
-        let mut before = std::collections::HashSet::new();
+        let mut before = HashSet::new();
         let mut showed: Vec<BlockRow> = Vec::new();
         // Who moved each block to another space before they converted.
         let mut moves: HashMap<String, Vec<usize>> = HashMap::new();
@@ -2234,8 +2291,16 @@ mod tests {
                             let whole = text(doc, &id).unwrap_or_default();
                             let tags = doc.read_tags(&id).unwrap();
                             let on_it = typed.iter().chain(&tagged).filter(|(on, _)| *on == id);
-                            let held = on_it.filter(|(_, w)| whole.contains(w) || tags.contains(w));
+                            // The device that wrote on a copy that is gone
+                            // brings it over: until then it is here unseen.
+                            let unseen = if old { String::new() } else { all_held(doc) };
+                            let held = on_it.filter(|(_, w)| {
+                                whole.contains(w) || tags.contains(w) || unseen.contains(w)
+                            });
                             purged.extend(held.map(|(_, what)| what.clone()));
+                            let (by, blocks) = purges.entry(page.clone()).or_default();
+                            by.insert(d % count);
+                            blocks.insert(id);
                         }
                         doc.apply_delete_block(&page, "1").unwrap();
                         if old {
@@ -2315,10 +2380,17 @@ mod tests {
             let by = moves.get(id).map_or(&[][..], Vec::as_slice);
             by.len() > 2 && by.iter().any(|device| *device != by[0])
         };
+        // A block that one of two who deleted the page had dragged there goes
+        // with what the other had typed on it where it was before.
+        let shared = |id: &String| {
+            let mut pages = purges.values();
+            pages.any(|(by, blocks)| by.len() > 1 && blocks.contains(id))
+        };
         let stays = |id: &String, what: &String| {
             let mut of = showed.iter().filter(|row| row.id == *id);
             !purged.contains(what)
                 && !mazy(id)
+                && !shared(id)
                 && (!before.contains(what)
                     || of.any(|row| row.content.contains(what) || row.tags.contains(what)))
         };

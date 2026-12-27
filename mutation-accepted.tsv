@@ -947,3 +947,7 @@ rust	src/macos_terminate.rs	replace may_terminate -> bool with false	MAY_TERMINA
 rust	src/macos_terminate.rs	replace should_terminate -> NSApplicationTerminateReply with Default::default()	if may_terminate() {
 rust	src/macos_terminate.rs	replace quit_again with ()	let _ = may_terminate();
 rust	src/macos_terminate.rs	replace let_go with ()	DispatchQueue::main().exec_async(|| {
+# #7901 the documents become one: `true` arm: a move of a node that is there under one that is there, to a slot counted from its children, fails for a cycle only.
+rust	agaric-engine/src/loro/engine/removals.rs	replace match guard is_cyclic_move(&e) with true in LoroEngine::carry_place	Err(e) if is_cyclic_move(&e) => Ok(()),
+# #7901 the documents become one: at 0 there is no change with the counter before it, so the body returns the `None` that the end of the loop does.
+rust	agaric-engine/src/loro/engine/rows.rs	replace > with >= in LoroEngine::own_history_before	while until > 0 {
