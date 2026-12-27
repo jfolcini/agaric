@@ -235,8 +235,9 @@ fn refuse_differences(
         );
         return Err(AppError::Snapshot(format!(
             "Agaric stopped before it changed how this vault is stored: {} of its entries \
-             would have come out different ({}). Your notes are as they were. Go back to the version \
-             you had before, and report this.",
+             would have come out different ({}). Your notes are as they were. Report this. To go \
+             back to the version you had before, first put the copy of the vault from before \
+             the update in its place.",
             differences.len(),
             differences[0],
         )));
@@ -266,11 +267,11 @@ fn join_inbound(
     let since = doc.oplog_vv();
     let blobs: Vec<&[u8]> = blobs.iter().map(Vec::as_slice).collect();
     for (gate, blob) in engine.gate_replay_blobs(&blobs).iter().zip(&blobs) {
-        if matches!(gate, ReplayBlobGate::Accept { .. }) {
-            engine.import(blob)?;
-        } else {
-            // Boot would not have imported it either. The peer sends it again.
+        // Boot would not have imported it either. The peer sends it again.
+        if !matches!(gate, ReplayBlobGate::Accept { .. }) {
             tracing::warn!(space, ?gate, "loro: an inbound change stays behind (#7901)");
+        } else if let Err(error) = engine.import(blob) {
+            tracing::warn!(space, %error, "loro: an inbound change does not read (#7901)");
         }
     }
     joined.join_space(space, &doc, &since)
@@ -357,6 +358,7 @@ mod tests {
         set_boots_from_saved_rows(&pool, true).await.unwrap();
         let mut home = LoroEngine::with_peer_id(DEVICE).unwrap().of_one_space();
         let mut work = LoroEngine::with_peer_id(DEVICE).unwrap().of_one_space();
+        home.write_and_leave_format_1();
         home.apply_create_block(PAGE, "page", "plans", None, 0)
             .unwrap();
         work.apply_create_block(OTHER, "page", "work", None, 0)
@@ -376,6 +378,18 @@ mod tests {
             .unwrap();
         drop(conn);
         (pool, dir)
+    }
+
+    async fn set_the_inbox_aside(pool: &SqlitePool) {
+        sqlx::query(
+            "INSERT INTO loro_sync_quarantine \
+                 (inbox_id, space_id, bytes, declared_end_vv, last_reason, unresolved_boots, \
+                  first_seen_at_ms, quarantined_at_ms) \
+             SELECT id, space_id, bytes, '[]', 'test', 3, 0, 0 FROM loro_sync_inbox",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
     }
 
     async fn convert(pool: &SqlitePool) -> Result<bool, AppError> {
@@ -595,15 +609,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        sqlx::query(
-            "INSERT INTO loro_sync_quarantine \
-                 (inbox_id, space_id, bytes, declared_end_vv, last_reason, unresolved_boots, \
-                  first_seen_at_ms, quarantined_at_ms) \
-             SELECT id, space_id, bytes, '[]', 'test', 3, 0, 0 FROM loro_sync_inbox",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
+        set_the_inbox_aside(&pool).await;
 
         assert!(convert(&pool).await.unwrap());
 
@@ -617,6 +623,24 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(left, 0, "nothing of the old form is left waiting");
+    }
+
+    /// Neither one that waits nor one that boot had set aside.
+    #[tokio::test]
+    async fn a_change_that_does_not_read_stops_no_start_7901() {
+        let (pool, _dir) = vault().await;
+        sqlx::query(
+            "INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, x'00', 0)",
+        )
+        .bind(HOME)
+        .execute(&pool)
+        .await
+        .unwrap();
+        set_the_inbox_aside(&pool).await;
+
+        assert!(convert(&pool).await.unwrap());
+
+        assert_eq!(shown(&converted(&pool).await), everything());
     }
 
     /// Two devices each moved the page here before they met, on a version that

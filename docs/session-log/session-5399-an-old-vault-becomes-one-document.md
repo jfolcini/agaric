@@ -20,6 +20,8 @@
 - Known limit: of a page that more than one device had moved to another space before the update, three times or more in all, some of what was written on it before the update can be missing.
 - Known limit: when two devices each wrote on a page a third one moved, or on one that was deleted for good, a word can be on it twice.
 - Known limit: a block dragged onto a page that another device moved at the same time can be back where it was, with all that was written on it.
+- A trial on a copy of a real vault did not start: its history went back to format 1, whose flat map `blocks` is empty since and still in every such history. No vault a test had written was that old. The names of all roots the engine ever wrote are now in the join (searched in the full history of the repository), and the vault of the conversion's tests has such a beginning.
+- The real-binary lane found that a change which a sync had brought and which does not read stopped the start. It is left behind now, as boot does, and the peer sends it again.
 - Four more, found by a third review and accepted by the maintainer as they are, because each needs moves of one page that cross on several devices, or a sync that broke off, right before the update:
   - Known limit: when one device drags a block off a page and types on it while two others both move that page, the block can be back on the page without what was typed on it.
   - Known limit: when two devices on 1.0 had both moved a page to the same space, what one wrote on it since can be missing on the other from its update until the writer has updated and synced too.

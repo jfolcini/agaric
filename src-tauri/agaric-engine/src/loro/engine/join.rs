@@ -45,6 +45,8 @@ fn joined_root(name: &str, space: &str) -> Option<String> {
     }
     match name {
         BLOCKS_TREE_ROOT | PROPERTY_DEFINITIONS_ROOT | ENGINE_META_ROOT => Some(name.to_owned()),
+        // Empty, but in the history of a vault that began with format 1.
+        LEGACY_BLOCKS_ROOT => Some(filed_root(name, Some(space_tag(space)))),
         _ if PER_BLOCK_ROOTS.contains(&name) => Some(filed_root(name, Some(space_tag(space)))),
         _ => None,
     }
@@ -187,6 +189,21 @@ impl LoroEngine {
         self.doc.commit();
         self.rebuild_index();
         Ok(MergedCopies::new(had, twins))
+    }
+
+    /// What a build of format 1 wrote for a block and the next one took out.
+    #[cfg(test)]
+    pub fn write_and_leave_format_1(&mut self) {
+        let blocks = self.doc.get_map(LEGACY_BLOCKS_ROOT);
+        let block = blocks.insert_container("b", LoroMap::new()).unwrap();
+        block.insert(FIELD_BLOCK_TYPE, "content").unwrap();
+        let text = block
+            .insert_container(FIELD_CONTENT, LoroText::new())
+            .unwrap();
+        text.insert(0, "text").unwrap();
+        self.doc.commit();
+        blocks.delete("b").unwrap();
+        self.doc.commit();
     }
 
     /// Index the joined document. What was written on a copy of a page that is
@@ -2082,6 +2099,35 @@ mod tests {
         assert_eq!(a.differences(&one), Vec::<String>::new());
         assert_eq!(prop(&one, PAGE, "stage").as_deref(), Some("first"));
         assert_eq!(filed::converted_from(one.peer_id()), None);
+    }
+
+    /// A vault of the first builds: its history has the blocks of format 1,
+    /// written and taken out again, and tags that were a list.
+    #[test]
+    fn the_history_of_format_1_comes_along_7901() {
+        let (mut a, mut b) = (Old::new("dev-a"), Old::new("dev-b"));
+        for space in [HOME, WORK] {
+            let doc = a.doc(space);
+            doc.write_and_leave_format_1();
+            let id = format!("{space}1");
+            doc.apply_create_block_at(&id, "page", "Page", None, 0)
+                .unwrap();
+            doc.seed_legacy_tag_list(&id, &[TAG]).unwrap();
+        }
+        b.sync(&a);
+        type_more(b.doc(HOME), &format!("{HOME}1"), ", b");
+        type_more(a.doc(WORK), &format!("{WORK}1"), ", a");
+
+        let mut one = once_met(&a, &b);
+        let had = one.version_vector();
+        one.join_space(HOME, &a.doc(HOME).doc, &VersionVector::default())
+            .unwrap();
+        assert_eq!(one.version_vector(), had);
+        assert_eq!(text(&one, &format!("{HOME}1")), Some("Page, b".into()));
+        assert_eq!(text(&one, &format!("{WORK}1")), Some("Page, a".into()));
+        assert_eq!(one.read_tags(&format!("{HOME}1")).unwrap(), [TAG]);
+        let saved = one.export_snapshot().unwrap();
+        LoroEngine::new().import(&saved).unwrap();
     }
 
     #[test]
