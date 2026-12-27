@@ -1109,7 +1109,12 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Vitest (shard ${{ matrix.shard }}/2, blob report + raw coverage)
+      - name: Vitest (shard ${{ matrix.shard }}/2, blob report + raw coverage, in Chatham time)
+        # Noon UTC is the next day there, at a quarter to an hour, so a test that
+        # takes a day or a time from a fixed UTC instant fails here (not late in
+        # the evening there, when `away-from-midnight.ts` changes the zone).
+        env:
+          TZ: Pacific/Chatham
         # `--reporter=blob` records this shard's results and raw v8 coverage
         # to `.vitest-reports/blob-${{ matrix.shard }}-2.json`, named
         # EXPLICITLY rather than left to the reporter's default: vitest 5 moved
@@ -1670,8 +1675,11 @@ jobs:
           [ "$(cat /tmp/free-disk.status)" = 0 ]
           df -h /
 
-      - name: Cargo test (nextest, with llvm-cov)
+      - name: Cargo test (nextest, with llvm-cov, in Chatham time)
         working-directory: src-tauri
+        # As for vitest above: a fixed UTC instant is not the day it looks like.
+        env:
+          TZ: Pacific/Chatham
         # Run the whole suite under llvm-cov, then emit the lcov the
         # coverage steps below gate. `--no-fail-fast` mirrors plain
         # nextest so the coverage map shape is pass/fail-independent.
