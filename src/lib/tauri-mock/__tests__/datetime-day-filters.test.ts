@@ -150,8 +150,9 @@ describe('run_advanced_query on a key the space declares a datetime', () => {
       sorted([TEXT_DAY, LISTED]),
     )
     expect(matching({ type: 'Contains', value: text('2026-11-14') })).toContain(TEXT_DAY)
-    expect(matching({ type: 'Between', from: text('2'), to: text('2026-11-14') })).toEqual([
-      TEXT_DAY,
-    ])
+    // `!` sorts before the `T` of a stored instant.
+    expect(
+      matching({ type: 'Between', from: text('2026-11-14'), to: text('2026-11-14!') }),
+    ).toEqual([TEXT_DAY])
   })
 })
