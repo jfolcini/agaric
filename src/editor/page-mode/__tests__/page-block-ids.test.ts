@@ -18,6 +18,7 @@ import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
 import { RemoveNodeMarkStep } from '@tiptap/pm/transform'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
   blockId,
   caret,
@@ -171,7 +172,7 @@ describe('paste and duplicates', () => {
     )
     caret(ed, 2, 5)
 
-    ed.view.pasteHTML(data.getData('text/html'))
+    pasteForms(ed.view, '', data.getData('text/html'))
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'one'],
@@ -317,7 +318,7 @@ describe('undo and redo after a peer’s change', () => {
     const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 1, 5))
     ed.view.dispatch(closeHistory(ed.state.tr))
     caret(ed, 0, 0)
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
     peerRewrites(ed, 0, 'peer ')
     expect(rowsOf(ed.state.doc)).toEqual([
       [B, 0, 'peer '],
@@ -447,7 +448,7 @@ describe('cut and paste', () => {
     ])
     caret(ed, 1, 0)
 
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [C, 0, 'three'],
@@ -470,7 +471,7 @@ describe('cut and paste', () => {
     ])
     caret(ed, 1, 5)
 
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'o'],
@@ -502,7 +503,7 @@ describe('cut and paste', () => {
     const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 2, 5))
     caret(ed, 0, 0)
 
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     const rows = rowsOf(ed.state.doc)
     expect(rows.find(([, , text]) => text.startsWith('three'))?.[0]).toBe(C)
@@ -517,7 +518,7 @@ describe('cut and paste', () => {
     ])
     const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 2, 0))
     caret(ed, 1, 0)
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'one'],
       [B, 0, 'two'],
@@ -525,7 +526,7 @@ describe('cut and paste', () => {
     ])
     caret(ed, 2, 0)
 
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'one'],
@@ -561,7 +562,7 @@ describe('cut and paste', () => {
     )
     caret(ed, 1, 0)
 
-    ed.view.pasteHTML(data.getData('text/html'))
+    pasteForms(ed.view, '', data.getData('text/html'))
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'one'],
@@ -582,7 +583,7 @@ describe('cut and paste', () => {
     )
     caret(ed, 0, 0)
 
-    ed.view.pasteHTML(data.getData('text/html'))
+    pasteForms(ed.view, '', data.getData('text/html'))
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'two'],
@@ -598,7 +599,7 @@ describe('cut and paste', () => {
     const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 1, 3))
     caret(ed, 0, 0)
 
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [B, 0, 'twoone'],
@@ -747,7 +748,7 @@ describe('a cut block pasted where no block starts', () => {
     const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 1, 3))
     ed.commands.setTextSelection(after(ed, 'item') - 'item'.length)
 
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     expect(idsOf(ed.state.doc)[0]).toBe(A)
     expect(ed.state.doc.child(0).textContent).toBe('twoitem')
@@ -766,7 +767,7 @@ it('a block made while the page is open, cut and pasted where a block starts, ke
   const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 2, 0))
   caret(ed, 0, 0)
 
-  ed.view.pasteHTML(html)
+  pasteForms(ed.view, '', html)
 
   expect(rowsOf(ed.state.doc)).toEqual([
     [NEW_1, 0, 'new'],
@@ -799,7 +800,7 @@ it('select all, then blocks cut from this page pasted, brings them back under th
   const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 2, 0))
   ed.commands.selectAll()
 
-  ed.view.pasteHTML(html)
+  pasteForms(ed.view, '', html)
 
   // After them, an empty block: the cut ended where C starts.
   expect(rowsOf(ed.state.doc).slice(0, 2)).toEqual([
@@ -827,7 +828,7 @@ it('select all, then one block’s text cut from this page pasted, brings it bac
   const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 1, 3))
   ed.commands.selectAll()
 
-  ed.view.pasteHTML(html)
+  pasteForms(ed.view, '', html)
 
   expect(rowsOf(ed.state.doc)).toEqual([[B, 0, 'two']])
 })
@@ -888,7 +889,7 @@ describe('what a paste brings in', () => {
       metas.push([transaction.getMeta('paste'), transaction.getMeta('uiEvent')]),
     )
 
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     expect(metas[0]).toEqual([true, 'paste'])
   })
