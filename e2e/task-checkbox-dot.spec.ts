@@ -109,47 +109,58 @@ async function measure(page: Page, state: string): Promise<Dot> {
   )
 }
 
+/** Choose the font size as Settings does: the stored value, then the same-tab broadcast. */
+async function chooseFontSize(page: Page, size: string): Promise<void> {
+  await page.evaluate((value) => {
+    localStorage.setItem('agaric-font-size', value)
+    dispatchEvent(new StorageEvent('storage', { key: 'agaric-font-size', newValue: value }))
+  }, size)
+}
+
+const FONT_SIZES = { small: '14px', medium: '16px', large: '18px' }
+
 for (const ratio of [1, 1.25, 1.5, 2]) {
   for (const theme of ['light', 'dark', 'spore-light', 'spore-dark']) {
     test.describe(`the task checkbox's dot at ${ratio}x, ${theme} @editor`, () => {
       test.use({ deviceScaleFactor: ratio })
 
-      for (const size of ['small', 'medium', 'large']) {
-        test(`is round and centred, ${size} text`, async ({ page }) => {
-          await page.addInitScript(storeTheme, theme)
-          await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), size)
-          // The row fades in; a screenshot mid-fade reads a half-painted box.
-          await page.emulateMedia({ reducedMotion: 'reduce' })
-          await waitForBoot(page)
-          const pageId = await ipc<string>(page, 'create_page_in_space', {
-            parentId: null,
-            content: 'Dots',
-            spaceId: SCOPE.space_id,
-          })
-          const { id } = await ipc<{ id: string }>(page, 'create_block', {
-            blockType: 'content',
-            content: 'Doing task',
-            parentId: pageId,
-            index: null,
-            scope: SCOPE,
-          })
-          await ipc(page, 'set_todo_state', { blockId: id, state: 'DOING' })
-          await page.keyboard.press('Control+k')
-          await page.locator('[cmdk-input]').first().fill('Dots')
-          await page.locator('[cmdk-item]').filter({ hasText: 'Dots' }).first().waitFor()
-          await page.keyboard.press('Enter')
-          await expect(page.locator('[aria-label="Page title"]')).toHaveText('Dots')
-          await page.mouse.move(0, 0)
+      test('is round and centred at every font size', async ({ page }) => {
+        await page.addInitScript(storeTheme, theme)
+        // The row fades in; a screenshot mid-fade reads a half-painted box.
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await waitForBoot(page)
+        const pageId = await ipc<string>(page, 'create_page_in_space', {
+          parentId: null,
+          content: 'Dots',
+          spaceId: SCOPE.space_id,
+        })
+        const { id } = await ipc<{ id: string }>(page, 'create_block', {
+          blockType: 'content',
+          content: 'Doing task',
+          parentId: pageId,
+          index: null,
+          scope: SCOPE,
+        })
+        await ipc(page, 'set_todo_state', { blockId: id, state: 'DOING' })
+        await page.keyboard.press('Control+k')
+        await page.locator('[cmdk-input]').first().fill('Dots')
+        await page.locator('[cmdk-item]').filter({ hasText: 'Dots' }).first().waitFor()
+        await page.keyboard.press('Enter')
+        await expect(page.locator('[aria-label="Page title"]')).toHaveText('Dots')
+        await page.mouse.move(0, 0)
+        for (const [size, px] of Object.entries(FONT_SIZES)) {
+          await chooseFontSize(page, size)
+          await expect(page.getByText('Doing task', { exact: true })).toHaveCSS('font-size', px)
           // Retried while the box has not been painted; an off-centre dot never becomes centred.
           await expect(async () => {
             const dot = await measure(page, 'doing')
-            const what = JSON.stringify(dot)
+            const what = `${size} text: ${JSON.stringify(dot)}`
             expect(Math.abs(dot.dx), what).toBeLessThanOrEqual(0.5)
             expect(Math.abs(dot.dy), what).toBeLessThanOrEqual(0.5)
             expect(Math.abs(dot.width - dot.height), what).toBeLessThanOrEqual(1)
           }).toPass({ timeout: 10_000 })
-        })
-      }
+        }
+      })
     })
   }
 }
