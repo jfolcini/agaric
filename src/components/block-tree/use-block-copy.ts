@@ -17,7 +17,6 @@ import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 
 interface BlockCopyParams {
-  focusedBlockId: string | null
   pageStore: StoreApi<PageBlockState>
   visibleIds: MountedIds
   rovingEditorRef: RefObject<RovingEditorHandle | null>
@@ -38,7 +37,6 @@ interface BlockCopy {
 }
 
 export function useBlockCopy({
-  focusedBlockId,
   pageStore,
   visibleIds,
   rovingEditorRef,
@@ -56,6 +54,8 @@ export function useBlockCopy({
       if (!cut) return (await copyBlocks(pages.map((page) => page.roots))) !== ''
       return await cutBlocks(pages, () => {
         clearSelected()
+        // From the store: a dependency on it would render every row at each move of the caret.
+        const { focusedBlockId } = useBlockStore.getState()
         const editor = rovingEditorRef.current
         const gone = new Set(roots.flatMap((id) => [...getDragDescendants(state.blocks, id)]))
         for (const id of roots) gone.add(id)
@@ -70,17 +70,18 @@ export function useBlockCopy({
         editor.mount(next, content, before === undefined ? {} : { cursorPlacement: 'end' })
       })
     },
-    [focusedBlockId, pageStore, visibleIds, rovingEditorRef, setFocused, clearSelected],
+    [pageStore, visibleIds, rovingEditorRef, setFocused, clearSelected],
   )
   const copyAtCaret = useCallback(
     (cut: boolean) => {
+      const { focusedBlockId } = useBlockStore.getState()
       if (focusedBlockId === null) return false
       const hasChildren = pageStore.getState().blocks.some((b) => b.parent_id === focusedBlockId)
       if (rovingEditorRef.current?.editor?.isEmpty !== false && !hasChildren) return false
       copy([focusedBlockId], cut).catch(reportCopyFailed)
       return true
     },
-    [focusedBlockId, pageStore, rovingEditorRef, copy],
+    [pageStore, rovingEditorRef, copy],
   )
   return { copy, copyAtCaret }
 }

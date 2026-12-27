@@ -34,9 +34,9 @@ function dayOf(pageId: string, ...ids: string[]): PageStore {
 function setup(pageStore: PageStore, focusedBlockId: string | null = null, isEmpty = false) {
   const editor = { editor: { isEmpty }, unmount: vi.fn(), mount: vi.fn() }
   const clearSelected = vi.fn()
+  useBlockStore.setState({ focusedBlockId })
   const { result } = renderHook(() =>
     useBlockCopy({
-      focusedBlockId,
       pageStore,
       visibleIds: pageStore.getState().blocks.map((b) => b.id) as unknown as MountedIds,
       rovingEditorRef: { current: editor as unknown as RovingEditorHandle },

@@ -1316,7 +1316,6 @@ export function BlockTree({
     [rawSelectAll, selectAllIds],
   )
   const { copy: handleCopy, copyAtCaret } = useBlockCopy({
-    focusedBlockId,
     pageStore,
     visibleIds,
     rovingEditorRef,

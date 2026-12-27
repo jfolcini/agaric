@@ -360,7 +360,7 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     }
   })
 
-  it('puts clean HTML with the blocks in it on the system clipboard, by Ctrl+C and by the web view’s own Copy', async () => {
+  it('puts clean HTML with the blocks in it on the system clipboard, from a caret and from selected text', async () => {
     await navigateTo('Journal')
     await openNewPage()
     await typeMarkerVerified(OUTER)
@@ -384,10 +384,9 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     expect(blocks).toContain('data-agaric-blocks="')
     expect(blocks).toContain(`<ul><li>${OUTER}<ul><li>${INNER}</li></ul></li></ul>`)
 
-    // What the system's *Copy* runs on text selected in the block.
+    // With text selected the key is the web view's own Copy, as its menu runs it.
     await browser.keys(['Control', 'a'])
-    // oxlint-disable-next-line typescript/no-deprecated -- the one way a script runs the web view's own Copy
-    await browser.execute(() => document.execCommand('copy'))
+    await browser.keys(['Control', 'c'])
     await browser.waitUntil(async () => (await clipboardText()).trimEnd() === OUTER, {
       timeout: ACTION_TIMEOUT,
       timeoutMsg: 'the web view’s Copy never copied the selected text',
