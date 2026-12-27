@@ -1,0 +1,22 @@
+# Session 5397 — Slow tests that waited for nothing, and Load more pressed during a refresh
+
+The maintainer asked for the slow tests and the flakes to be fixed. The rule was that no test gets faster by checking less: each changed test was seen red on the fault it is for.
+
+**Rust.** Most slow tests waited for something that was not their subject.
+
+- Nine refusals past the op cap built 5,000 blocks to reach it. `with_lowered_cap` (`agaric_store::pagination`, test builds only) runs a future with a cap of six. It is a task-local, so a task the future spawns keeps the real cap. `batch_over_one_undo_is_refused_5399` still reaches the real one.
+- The pairing tests sat out the five seconds the QR waits for a sync endpoint no daemon would publish. They publish one.
+- Two catch-up tests waited five seconds for a responder that waits for the initiator to hang up. They hang up.
+- The tray tests waited the ten seconds a page gets to save. The limit is now a value the plugin is built with; a test pins the ten.
+- `conformance_fixtures_match_backend` was one test over every fixture. It is now a module of eight tests, so the documented filter still selects all of them.
+- `mirror_round_trip` imported the whole corpus once per case for one generated page. Each of the three encodings now has one vault with eight generated pages.
+
+**Vitest.** `theme-contrast` cut each theme out of `index.css` again for every pair of colours. Four page-mode tests seeded 5,001 blocks; they lower the cap through the hook `VITE_E2E` builds already have. The large component files (App, CommandPalette, PageHeader, PageBlockMenu, PageModeEditor) were profiled: their time is React rendering, with no shared cost to take out.
+
+**Counts on random draws.** One stood three standard deviations from its bound, in `page-lists.per-key.test.ts`; its blocks are now drawn to leave their list. The others stand five or more away.
+
+**Browser.** The Settings sweep of `mobile-overflow` measured the Data tab as its loading skeleton, so nothing in that tab could fail it. It waits for the panel now, and walks the tabs in one boot. `views-axe` was already one test per view and theme.
+
+**Load more (sibling of #7958).** The linked and unlinked references, Trash, the projected agenda and the outgoing links dropped a change when *Load more* was pressed while the list was being read again. They use `useLoadMore`.
+
+**Left slow, for what they do:** `large_batch_fanout_tests` (a batch must outgrow the background queue), `mirror_convergence`, `conformance_fuzz`, and `BlockTree.scale-envelope`'s 10,000-row mount. The proptests of `spaces::` and the compaction, payload and MCP grace-period tests wait for the one-document work, which rewrites their files.
