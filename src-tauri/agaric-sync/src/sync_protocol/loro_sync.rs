@@ -1150,32 +1150,11 @@ async fn project_pass_c(
         Ok::<_, AppError>(below)
     })??;
     changed.extend(project_deleted_at(&mut *tx, &below.into_iter().collect::<Vec<_>>()).await?);
-    drop_inherited_tags_of_deleted(tx, &changed).await?;
+    agaric_store::tag_inheritance::remove_inherited_of_deleted(tx, &changed).await?;
     Ok(changed
         .iter()
         .map(|id| agaric_core::ulid::BlockId::from_trusted(id))
         .collect())
-}
-
-/// A block in the Trash inherits no tag and hands none down. The refresh after
-/// the import walks live blocks only.
-async fn drop_inherited_tags_of_deleted(
-    tx: &mut sqlx::SqliteConnection,
-    changed: &[String],
-) -> Result<(), AppError> {
-    let changed = serde_json::to_string(changed)?;
-    sqlx::query!(
-        "WITH gone AS (
-             SELECT b.id FROM json_each(?) AS je JOIN blocks b ON b.id = je.value
-              WHERE b.deleted_at IS NOT NULL
-         )
-         DELETE FROM block_tag_inherited
-          WHERE block_id IN (SELECT id FROM gone) OR inherited_from IN (SELECT id FROM gone)",
-        changed,
-    )
-    .execute(&mut *tx)
-    .await?;
-    Ok(())
 }
 
 /// Give each block outside `purged` whose `page_id` names one of them the page
