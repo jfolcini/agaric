@@ -44,11 +44,8 @@ impl Moves {
         let saw = self.saw.get(&at)?;
         let nodes = self.nodes.get(block_id)?.iter();
         let known = nodes.filter(|(_, node)| saw.includes_id(ID::new(node.peer, node.counter)));
-        // The document it left may not be here yet, and of two moves that took
-        // one node out it has the time of one.
-        let (_, node) = known.max_by_key(|(left_at, node)| {
-            (*left_at == Some(at), left_at.is_none(), *left_at, *node)
-        })?;
+        // The document it left may not be here yet.
+        let (_, node) = known.max_by_key(|(left_at, node)| (left_at.is_none(), *left_at, *node))?;
         Some((saw, *node))
     }
 }

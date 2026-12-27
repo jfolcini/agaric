@@ -1943,9 +1943,9 @@ mod tests {
                     }
                 }
                 let mut whole = text(doc, id).unwrap();
-                for word in block.content.split_inclusive('>') {
-                    if !whole.contains(word.trim_start_matches("Page")) {
-                        whole += word.trim_start_matches("Page");
+                for word in block.content.chars() {
+                    if !whole.contains(word) {
+                        whole.push(word);
                     }
                 }
                 doc.apply_edit_via_diff_splice(id, &whole).unwrap();
@@ -1962,8 +1962,7 @@ mod tests {
             let held = |id: &str| self.docs.iter().any(|(_, doc)| doc.contains_block(id));
             let gone = rows.iter().filter(|row| !held(&row.id));
             let words = |row: &BlockRow| {
-                let words = row.content.split_inclusive('>');
-                let words = words.map(|word| word.trim_start_matches("Page").to_owned());
+                let words = row.content.chars().map(String::from);
                 words.chain(row.tags.clone()).collect::<Vec<_>>()
             };
             gone.flat_map(words).collect()
@@ -2147,7 +2146,9 @@ mod tests {
                     // One in four is a title.
                     if let Some((id, space)) = devices[d % count].pick(b / 4, b % 4 == 3) {
                         let engine = devices[d % count].at(&space);
-                        let word = format!("<{n}>");
+                        // One letter, so no two words have a part in common.
+                        let word = char::from_u32(0x4E00 + u32::try_from(n).unwrap());
+                        let word = String::from(word.unwrap());
                         let whole = text(engine, &id).unwrap() + &word;
                         engine.apply_edit_via_diff_splice(&id, &whole).unwrap();
                         if matches!(devices[d % count], Device::Old(_)) {
@@ -2199,6 +2200,7 @@ mod tests {
                         match &mut devices[d % count] {
                             Device::Old(old) => {
                                 written_anew = true;
+                                let mut of_page = Vec::new();
                                 let doc = old.doc(&space);
                                 for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
                                     // Format 10 writes it over the one that is there.
@@ -2210,7 +2212,13 @@ mod tests {
                                         there.contains(what) && !from.contains(what)
                                     });
                                     purged.extend(over.map(|(_, what)| what.clone()));
-                                    moves.entry(id).or_default().push(d % count);
+                                    // As often as its page, which it may have come to late.
+                                    let its = moves.entry(id).or_default();
+                                    its.push(d % count);
+                                    if of_page.len() > its.len() {
+                                        its.clone_from(&of_page);
+                                    }
+                                    of_page.clone_from(its);
                                 }
                                 old.move_the_page(&page, &space, to, at);
                             }
@@ -2301,7 +2309,7 @@ mod tests {
         }
         assert_eq!(shows(&ones[0]), shows(&ones[1]));
         assert_eq!(shows(&ones[0]), shows(&ones[2]));
-        // Of three moves of a block or more, by more than one device, it is not
+        // Of three moves of a page or more, by more than one device, it is not
         // always found which copy was made of which.
         let mazy = |id: &String| {
             let by = moves.get(id).map_or(&[][..], Vec::as_slice);
