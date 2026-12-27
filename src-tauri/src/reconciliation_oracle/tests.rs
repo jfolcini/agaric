@@ -24,6 +24,7 @@
 //! ownership over generated chains.
 
 use super::*;
+use agaric_engine::loro::doc_key::doc_of;
 
 use crate::commands::attachments::{add_attachment_with_bytes_inner, delete_attachment_inner};
 use crate::materializer::Materializer;
@@ -3863,6 +3864,24 @@ fn an_unreadable_engine_doc_fails_the_run_5628() {
     );
 }
 
+/// Two devices can each make a node for one block id; a block with one node is
+/// not reported.
+#[test]
+fn a_block_with_two_nodes_is_reported_and_one_with_a_single_node_is_not() {
+    let nodes = |spaces: &[&str]| spaces.iter().map(ToString::to_string).collect();
+    let view = EngineView {
+        nodes: BTreeMap::from([
+            ("ONE".to_owned(), nodes(&["S"])),
+            ("TWO".to_owned(), nodes(&["S", "S"])),
+        ]),
+        ..EngineView::default()
+    };
+    let mut out = Vec::new();
+    diff_engine_copies(&view, &mut out);
+    let reported: Vec<_> = out.iter().map(|d| (d.artefact, d.key.as_str())).collect();
+    assert_eq!(reported, [("engine.blocks.copies", "TWO")]);
+}
+
 // ---------------------------------------------------------------------------
 // Artefact 10 — `agenda_cache`
 // ---------------------------------------------------------------------------
@@ -4553,11 +4572,17 @@ fn eq_engines() -> agaric_engine::loro::shared::LoroState {
     let state = agaric_engine::loro::shared::LoroState::new();
     {
         let space = agaric_store::space::SpaceId::from_trusted(EQ_SPACE_E);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let engine = guard.engine_mut();
         engine
             .apply_create_block(EQ_PAGE_S, "page", EQ_PAGE_S, None, 1)
             .expect("seed the page");
+        engine
+            .place_in_space(EQ_PAGE_S, EQ_SPACE_E, 1)
+            .expect("place the page");
         engine
             .apply_set_property(EQ_PAGE_S, "due2", Some("2026-01-05"))
             .expect("seed the value");
@@ -4569,7 +4594,7 @@ fn eq_engines() -> agaric_engine::loro::shared::LoroState {
                 description: None,
             };
             engine
-                .apply_set_property_def(key, Some(&def))
+                .apply_set_property_def(EQ_SPACE_E, key, Some(&def))
                 .expect("seed a definition");
         }
     }
@@ -5018,8 +5043,8 @@ fn pr_engine_claim(mat: &Materializer, space: &str, page: &str, alias: &str) {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     guard
         .engine_mut()
         .apply_add_page_alias(page, alias)
@@ -5099,8 +5124,8 @@ async fn a_purged_tag_left_in_the_engine_tag_map_is_not_a_divergence_6207() {
         let mut guard = mat
             .loro_state()
             .registry
-            .for_space(&space, DEV)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         guard.engine_mut().read_tags(&child).expect("read_tags")
     };
     assert_eq!(
@@ -5665,8 +5690,8 @@ async fn property_rows_reconcile_with_the_engine_in_every_form_6206() {
         let mut guard = mat
             .loro_state()
             .registry
-            .for_space(&space, DEV)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         guard
             .engine_mut()
             .read_all_properties_typed(block)

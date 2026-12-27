@@ -24,7 +24,7 @@
 //!   -E 'test(search_random_histories)'
 //! ```
 //!
-//! `EVERYDAY_MOVES=1` moves pages between spaces too, which loses writes today.
+//! `EVERYDAY_MOVES=1` moves pages between spaces too.
 //!
 //! Not reached: clocks that disagree, a command killed half way, the order of
 //! blocks, and files, links, aliases and templates.
@@ -180,8 +180,7 @@ enum Step {
     Pull {
         to: usize,
         from: usize,
-        order: Vec<usize>,
-        cut: bool,
+        killed: bool,
     },
     Restart {
         d: usize,
@@ -240,11 +239,10 @@ impl std::fmt::Display for Step {
             Step::Pull {
                 to,
                 from,
-                order,
-                cut: true,
+                killed: true,
             } => write!(
                 f,
-                "{} syncs from {} but only spaces {order:?} arrive",
+                "{} syncs from {} and is killed before it has saved what came",
                 dev(to),
                 dev(from)
             ),
@@ -463,23 +461,18 @@ impl World {
     /// Run `step` where it applies. `false` when it did nothing.
     async fn run(&mut self, step: &Step) -> bool {
         let (d, target) = match step {
-            Step::Pull {
-                to,
-                from,
-                order,
-                cut,
-            } => {
-                for s in order {
-                    self.devs[*to]
-                        .import_news(&self.devs[*from], &self.spaces[*s])
-                        .await;
+            Step::Pull { to, from, killed } => {
+                if *killed {
+                    pull_and_die(&mut self.devs, *to, *from).await;
+                } else {
+                    let held = self.devs[*to]
+                        .registry()
+                        .loro_vv(&agaric_engine::loro::doc_key::DocKey::vault());
+                    self.devs[*to].pull_news(&self.devs[*from]).await.unwrap();
+                    self.devs[*to].tell(&self.devs[*from], held).await;
                 }
-                // What a sync that broke off brought is not counted as seen.
-                if !*cut {
-                    self.devs[*to].end_session().await;
-                    let news = self.seen[*from].clone();
-                    self.seen[*to].extend(news);
-                }
+                let news = self.seen[*from].clone();
+                self.seen[*to].extend(news);
                 return true;
             }
             Step::Restart { d, save } => {
@@ -811,10 +804,8 @@ impl World {
                     format!("A: {} || {}: {}", near(&x), d.id, near(&y)),
                 );
             }
-            for s in &self.spaces {
-                if d.engine_view(s) != self.devs[0].engine_view(s) {
-                    bad.insert("documents differ".into(), self.name(s));
-                }
+            if d.engine_view() != self.devs[0].engine_view() {
+                bad.insert("documents differ".into(), d.id.into());
             }
         }
         // The writes nobody replaced knowingly, per slot.
@@ -829,33 +820,14 @@ impl World {
                 top.entry((&w.block, w.slot)).or_default().insert(&w.value);
             }
         }
-        // A purge takes a block dragged onto the page meanwhile, and what is under it
-        // (`a_block_only_moved_under_the_purged_page_is_purged_6561`).
-        let mut purged: HashSet<&str> = self.purged.iter().map(String::as_str).collect();
-        loop {
-            let before = purged.len();
-            for (&(b, _), under) in top.iter().filter(|((_, slot), _)| *slot == "parent") {
-                let mut gone = under.iter().map(|page| purged.contains(page));
-                let took = if rows.contains_key(b) {
-                    gone.all(|gone| gone)
-                } else {
-                    gone.any(|gone| gone)
-                };
-                if took {
-                    purged.insert(b);
-                }
-            }
-            if purged.len() == before {
-                break;
-            }
-        }
+        let purged: HashSet<&str> = self.purged.iter().map(String::as_str).collect();
         let tag_known = |b: &str| {
             self.purged_tagged.contains(b)
                 || !self.purged.contains(b) && self.on_screen.get(b).is_some_and(|known| known.1)
         };
         for b in self.pages.iter().chain(self.blocks.iter().flatten()) {
             if !rows.contains_key(b.as_str()) && purged.contains(b.as_str()) {
-                if !self.devs[0].holders(b).is_empty() {
+                if self.devs[0].space_of(b).is_some() {
                     bad.insert("purged in the rows only".into(), self.name(b.as_str()));
                 }
                 continue;
@@ -863,8 +835,8 @@ impl World {
             if !rows.contains_key(b.as_str()) {
                 bad.insert("block lost".into(), self.name(b.as_str()));
             }
-            if self.devs[0].holders(b).len() != 1 {
-                bad.insert("not in exactly one document".into(), self.name(b.as_str()));
+            if self.devs[0].space_of(b).is_none() {
+                bad.insert("not in the document".into(), self.name(b.as_str()));
             }
         }
         for (b, toks) in &self.typed {
@@ -910,20 +882,16 @@ impl World {
             }
         }
         for (&(b, slot), ok) in &top {
-            // On a block another device deleted for good, text or a tag it had not seen
-            // keeps the block. Every other value goes with it.
+            // Of what is gone, only a tag is known not to have been seen by the
+            // device that deleted it for good. What is kept has every value.
             let kept_by = slot == "tag" && ok.contains("true") && !tag_known(b);
-            if purged.contains(b) && !kept_by {
+            if purged.contains(b) && !rows.contains_key(b) && !kept_by {
                 continue;
             }
             let Some(r) = rows.get(b) else {
                 bad.insert(format!("{slot} lost to a purge"), self.name(b));
                 continue;
             };
-            // What a purge would have taken is kept under a page of its own in the Trash.
-            if slot == "parent" && ok.iter().any(|v| self.purged.contains(*v)) {
-                continue;
-            }
             let now = match slot {
                 "parent" => r.parent.clone().unwrap_or_default(),
                 "space" => r.space.clone().unwrap_or_default(),
@@ -950,17 +918,10 @@ impl World {
             let mut up = Some(b.clone());
             let mut touched = false;
             while let Some(x) = up {
-                // A page no device made by hand is the one a purge leaves for what it had not seen.
-                let made_by_a_purge = !self.purged.is_empty()
-                    && !self
-                        .pages
-                        .iter()
-                        .chain(self.blocks.iter().flatten())
-                        .any(|k| k.as_str() == x);
                 let deleted = top
                     .get(&(x.as_str(), "in trash"))
                     .is_some_and(|ok| ok.contains("trashed"));
-                touched |= deleted || made_by_a_purge;
+                touched |= deleted;
                 up = rows.get(&x).and_then(|r| r.parent.clone());
             }
             if r.trashed.is_some() && !touched {
@@ -975,11 +936,15 @@ impl World {
 /// `save` writes the documents first, as the periodic save does. The app's orderly
 /// exit also moves the apply cursor, which this does not: for the start that
 /// follows, both kinds are a kill.
-async fn restart(dev: &mut Device, save: bool) {
+pub(super) async fn restart(dev: &mut Device, save: bool) {
     use agaric_engine::loro::{
         delta::boots_from_saved_rows, peer_epoch::load_peer_epoch, snapshot,
     };
     if save {
+        // The daily job, which carries out the purges every device has.
+        crate::maintenance::op_log_compact(&dev.pool, &dev.mat)
+            .await
+            .unwrap();
         snapshot::save_all_engines(&dev.pool, &dev.mat.loro_state().registry).await;
     }
     dev.mat.shutdown();
@@ -1002,12 +967,39 @@ async fn restart(dev: &mut Device, save: bool) {
         .await
         .unwrap();
     crate::repair::repair_unreachable_content_at_boot(&dev.pool, &dev.pool, dev.id, &mat).await;
+    // What the inbox brought owes, a moment after the start.
+    mat.flush_inbound_rebuilds().await.unwrap();
+    // The sweeper's first tick, which runs the rebuilds a kill left owed.
+    crate::materializer::retry_queue::sweep_once(&dev.pool, &dev.pool, &mat)
+        .await
+        .unwrap();
     mat.flush_background().await.unwrap();
     assert!(
         boots_from_saved_rows(&dev.pool).await.unwrap(),
         "the next start is a replay"
     );
     dev.mat = mat;
+}
+
+/// `to` pulls from `from` and is killed after the document took what came and
+/// before its rows were written: the start that follows finds it in the inbox.
+async fn pull_and_die(devs: &mut [Device], to: usize, from: usize) {
+    sqlx::query(
+        "CREATE TRIGGER killed BEFORE DELETE ON loro_sync_inbox \
+         BEGIN SELECT RAISE(ABORT, 'killed'); END",
+    )
+    .execute(&devs[to].pool)
+    .await
+    .unwrap();
+    devs[to]
+        .pull_news(&devs[from])
+        .await
+        .expect_err("the import dies before its rows are written");
+    sqlx::query("DROP TRIGGER killed")
+        .execute(&devs[to].pool)
+        .await
+        .unwrap();
+    restart(&mut devs[to], false).await;
 }
 
 /// The vaults every history starts from, built once: two pages of two blocks
@@ -1041,9 +1033,15 @@ async fn start(devices: usize) -> Start {
         }
         pages.push(page);
     }
-    let order: Vec<&str> = spaces.iter().map(String::as_str).collect();
     for d in &devs[1..] {
-        super::two_device_move_tests::met(a, d, &order).await;
+        super::two_device_move_tests::met(a, d).await;
+    }
+    for one in &devs {
+        for other in devs.iter().filter(|other| other.id != one.id) {
+            agaric_store::peer_refs::upsert_peer_ref(&one.pool, other.id)
+                .await
+                .unwrap();
+        }
     }
     let dir = tempfile::TempDir::new().unwrap();
     for d in &mut devs {
@@ -1118,8 +1116,7 @@ fn whole_pull(to: usize, from: usize) -> Step {
     Step::Pull {
         to,
         from,
-        order: vec![0, 1, 2],
-        cut: false,
+        killed: false,
     }
 }
 
@@ -1140,10 +1137,6 @@ async fn finish(mut w: World) -> Faults {
             .await
             .unwrap();
         for s in report.samples.unwrap_or_default() {
-            // Raised by the op of a drag, and these devices exchange no op logs.
-            if s.artefact == "pages_cache.last_edited_ms" {
-                continue;
-            }
             let what = format!(
                 "{}: {} is {}, not {}",
                 d.id,
@@ -1182,21 +1175,8 @@ async fn history(start: &Start, seed: u64, moves: bool, steps: &mut Vec<Step>) -
         for _ in 0..rng.below(3) {
             let to = rng.below(devices);
             let from = (to + 1 + rng.below(devices - 1)) % devices;
-            let mut order: Vec<usize> = (0..w.spaces.len()).collect();
-            for k in (1..order.len()).rev() {
-                order.swap(k, rng.below(k + 1));
-            }
-            let cut = rng.below(3) == 0;
-            if cut {
-                order.truncate(1 + rng.below(w.spaces.len() - 1));
-            }
-            let step = Step::Pull {
-                to,
-                from,
-                order,
-                cut,
-            };
-            w.take(step, steps).await;
+            let killed = rng.below(3) == 0;
+            w.take(Step::Pull { to, from, killed }, steps).await;
         }
     }
     finish(w).await

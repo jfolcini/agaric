@@ -81,6 +81,27 @@ pub const MAX_PAGE_SIZE: i64 = 200;
 /// `crate::commands::ensure_batch_within_cap` re-export.
 pub const MAX_BATCH_BLOCK_IDS: usize = 5000;
 
+#[cfg(any(test, feature = "test-util"))]
+tokio::task_local! {
+    static LOWERED_CAP: usize;
+}
+
+/// Run `f` with [`ensure_batch_within_cap`] refusing past `cap`, so a test of
+/// a refusal need not build thousands of ops to reach it. A task `f` spawns
+/// keeps the real cap.
+#[cfg(any(test, feature = "test-util"))]
+pub async fn with_lowered_cap<F: Future>(cap: usize, f: F) -> F::Output {
+    LOWERED_CAP.scope(cap, f).await
+}
+
+fn cap_in_force() -> usize {
+    #[cfg(any(test, feature = "test-util"))]
+    if let Ok(cap) = LOWERED_CAP.try_with(|cap| *cap) {
+        return cap;
+    }
+    MAX_BATCH_BLOCK_IDS
+}
+
 /// Reject an over-cap batch with the canonical
 /// `"{subject} length {len} exceeds maximum {MAX_BATCH_BLOCK_IDS}"`
 /// [`AppError::Validation`] message, sharing the [`MAX_BATCH_BLOCK_IDS`]
@@ -91,9 +112,10 @@ pub const MAX_BATCH_BLOCK_IDS: usize = 5000;
 /// Callers still perform their own empty-list check separately; this helper
 /// only covers the upper-bound branch.
 pub fn ensure_batch_within_cap(subject: &str, len: usize) -> Result<(), AppError> {
-    if len > MAX_BATCH_BLOCK_IDS {
+    let cap = cap_in_force();
+    if len > cap {
         return Err(AppError::validation(format!(
-            "{subject} length {len} exceeds maximum {MAX_BATCH_BLOCK_IDS}"
+            "{subject} length {len} exceeds maximum {cap}"
         )));
     }
     Ok(())

@@ -22,6 +22,7 @@ import {
   expect,
   focusBlock,
   openPage,
+  pickWithEnter,
   saveBlock,
   test,
   waitForBoot,
@@ -39,9 +40,7 @@ async function chipOnQuickNotes(page: Page) {
   await page.keyboard.type(' ((Welcome', { delay: 30 })
   const suggestions = activeSuggestionList(page)
   await expect(suggestions.locator('[data-testid="suggestion-item"]').first()).toBeVisible()
-  await page.keyboard.press('Enter')
-  // Picked: the picker waits for the results of the last letter typed, and has the keys till then.
-  await expect(suggestions).toHaveCount(0)
+  await pickWithEnter(page)
   await saveBlock(page, 'Enter')
 
   const chip = page.locator('[data-testid="block-static"] [data-testid="block-ref-chip"]').first()

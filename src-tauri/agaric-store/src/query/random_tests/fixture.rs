@@ -466,7 +466,7 @@ fn as_a_fixture_holds_it(mut vault: Vault) -> Vault {
                 |item| matches!(item, Item::Text(one) if left.iter().any(|slot| id(*slot) == *one)),
             );
         }
-        row.props.values_mut().for_each(at_midday);
+        row.props.values_mut().for_each(at_ten_utc);
         row.props.retain(|key, value| {
             fits(key, value)
                 && match value {
@@ -489,19 +489,19 @@ fn as_a_fixture_holds_it(mut vault: Vault) -> Vault {
     vault
 }
 
-/// A stored moment at midday UTC, so that its day is the same on every machine
-/// from UTC-12 to UTC+11: the answers are written down on one of them.
-fn at_midday(value: &mut Value) {
-    let midday = |held: &mut String| {
+/// A stored moment at 10:00 UTC, so that its day is the same on every machine
+/// from UTC-10 to New Zealand: the answers are written down on one of them.
+fn at_ten_utc(value: &mut Value) {
+    let at_ten = |held: &mut String| {
         if let Some((day, _)) = held.split_once('T').filter(|_| held.ends_with('Z')) {
-            *held = format!("{day}T12:00Z");
+            *held = format!("{day}T10:00Z");
         }
     };
     match value {
-        Value::Date(held) => midday(held),
+        Value::Date(held) => at_ten(held),
         Value::List(items) => items.iter_mut().for_each(|item| {
             if let Item::Text(held) = item {
-                midday(held);
+                at_ten(held);
             }
         }),
         _ => {}

@@ -3,7 +3,7 @@
 //! directly from shutdown / sync-pull paths.
 //!
 //! The module exposes the surface the materializer + sync layers need
-//! to drive the per-space `LoroEngine`:
+//! to drive the `LoroEngine`:
 //!
 //! * [`engine::LoroEngine`](crate::loro::engine::LoroEngine) — the CRDT engine, using
 //!   [`agaric_core::error::AppError`] for fallible operations.
@@ -20,6 +20,9 @@ pub mod engine;
 // `loro_doc_delta`: what each transaction added to an engine, saved in that
 // transaction.
 pub mod delta;
+
+// Which document holds a space's blocks.
+pub mod doc_key;
 
 // What a property value becomes under another type.
 pub mod coerce;
@@ -44,7 +47,7 @@ pub mod revert;
 
 pub mod shared;
 
-// Per-space LoroDoc snapshot persistence. The `loro_doc_state` table
+// LoroDoc snapshot persistence. The `loro_doc_state` table
 // is created by migration `0052`; this module exposes save / load
 // helpers.
 pub mod snapshot;

@@ -3,6 +3,7 @@
 
 use crate::prelude::*;
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::OpRef;
 
 /// A page in the test space, made through the commands so its aliases take
@@ -32,7 +33,11 @@ async fn aliases(pool: &SqlitePool, page_id: &str) -> Vec<String> {
 
 fn engine_aliases(mat: &Materializer, page_id: &str) -> Vec<String> {
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
-    let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+    let mut guard = mat
+        .loro_state()
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .unwrap();
     let mut held = guard
         .engine_mut()
         .read_page_aliases(page_id)
@@ -258,7 +263,11 @@ async fn clearing_a_page_drops_an_alias_it_lost_so_recovery_cannot_hand_it_back(
     // stays with the lower page id.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+        let mut guard = mat
+            .loro_state()
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .unwrap();
         guard
             .engine_mut()
             .apply_add_page_alias(&loser, "x")

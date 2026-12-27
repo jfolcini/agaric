@@ -71,7 +71,7 @@ test.describe('App health on a real vault (#5741, #5740) @boot @settings @markdo
     async ({ page }) => {
       await settleBackend(page)
       await openAppHealth(page)
-      await expect.poll(async () => Object.keys(await readMetrics(page)).length).toBe(6)
+      await expect.poll(async () => Object.keys(await readMetrics(page)).length).toBe(5)
       const before = await readMetrics(page)
       expect([before['Foreground queue'], before['Background queue']]).toEqual([0, 0])
 
@@ -110,10 +110,7 @@ test.describe('App health on a real vault (#5741, #5740) @boot @settings @markdo
         .toEqual({ idle: true, opsRose: true, backgroundRose: true })
       // A boot and ordinary edits take the sync engine's path for every write.
       const after = await readMetrics(page)
-      expect([
-        after['Writes the sync engine missed'],
-        after['Cascades the sync engine missed'],
-      ]).toEqual([0, 0])
+      expect(after['Writes the sync engine missed']).toBe(0)
     },
   )
 

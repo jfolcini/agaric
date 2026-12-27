@@ -34,6 +34,7 @@ impl LoroEngine {
             content,
             parent_id,
             position,
+            space: self.space_of_node(node),
         }))
     }
     /// Membership-only companion to [`Self::read_block`].
@@ -69,8 +70,9 @@ impl LoroEngine {
     /// and for one minted under this device's retired pre-reset peer id,
     /// which no device holds now: like a device that is gone, nobody created it.
     pub fn created_here(&self, block_id: &str) -> bool {
+        let own = || filed::own_before(self.doc.peer_id(), self.converted_spaces.values());
         self.node_for(block_id)
-            .is_some_and(|node| node.peer == self.doc.peer_id())
+            .is_some_and(|node| own().contains(&node.peer))
     }
     /// Lean, content-only companion to [`Self::read_block`] for the edit
     /// hot path.
@@ -149,7 +151,7 @@ impl LoroEngine {
             let parent = tree.parent(node).unwrap_or(TreeParentId::Root);
             let ranks = rank_by_parent.entry(parent).or_insert_with(|| {
                 let mut m = HashMap::new();
-                if let Some(children) = tree.children(parent) {
+                if let Some(children) = self.children_of(parent) {
                     for (idx, child) in children.iter().enumerate() {
                         // 1-based rank, saturating exactly as `child_rank_position`.
                         let rank = i64::try_from(idx).unwrap_or(i64::MAX).saturating_add(1);
@@ -169,6 +171,7 @@ impl LoroEngine {
                 content,
                 parent_id,
                 position,
+                space: self.space_of_node(node),
             }));
         }
         Ok(out)
@@ -182,7 +185,7 @@ impl LoroEngine {
         &self,
         block_id: &str,
     ) -> Result<Vec<(String, PropertyValue)>, AppError> {
-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
+        let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
         let Some(voc) = props_root.get(block_id) else {
             return Ok(Vec::new());
         };
@@ -222,24 +225,17 @@ impl LoroEngine {
         }
         Ok(out)
     }
-    /// Test-only single-key companion to [`Self::read_all_properties_typed`].
+    /// Single-key companion to [`Self::read_all_properties_typed`].
     ///
     /// Returns `Ok(None)` for an unset key (no entry in the map),
     /// `Ok(Some(PropertyValue::Null))` for an explicit-null clear, and
-    /// `Ok(Some(value))` for any present scalar. Production property
-    /// reads go through SQL / `read_all_properties_typed`; this exists
-    /// for parity-checking in tests and proptests.
-    ///
-    /// Exposed via the `test-util` feature (not just `#[cfg(test)]`) so the
-    /// app crate's engine/materializer parity tests reach it across the crate
-    /// boundary.
-    #[cfg(any(test, feature = "test-util"))]
+    /// `Ok(Some(value))` for any present scalar.
     pub fn read_property_typed(
         &self,
         block_id: &str,
         key: &str,
     ) -> Result<Option<PropertyValue>, AppError> {
-        let props_root: LoroMap = self.doc.get_map(BLOCK_PROPERTIES_ROOT);
+        let props_root = self.root_of(BLOCK_PROPERTIES_ROOT, block_id);
         let Some(voc) = props_root.get(block_id) else {
             return Ok(None);
         };
@@ -302,7 +298,7 @@ impl LoroEngine {
     /// used by the sync-pull projection, engine unit tests and
     /// parity-check paths.
     pub fn read_tags(&self, block_id: &str) -> Result<Vec<String>, AppError> {
-        let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
+        let tags_root = self.root_of(BLOCK_TAGS_ROOT, block_id);
         let mut out: Vec<String> = Vec::new();
         let mut err: Option<AppError> = None;
         let mut push_unique = |tag_id: String| {
@@ -368,7 +364,7 @@ impl LoroEngine {
     /// import projection and the reconciliation oracle read them.
     pub fn read_tag_edges(&self) -> Result<Vec<(String, String)>, AppError> {
         let mut blocks = Vec::new();
-        self.doc.get_map(BLOCK_TAGS_ROOT).for_each(|block_id, _| {
+        self.for_each_slot(BLOCK_TAGS_ROOT, |block_id, _| {
             if self.contains_block(block_id) {
                 blocks.push(block_id.to_owned());
             }
@@ -381,43 +377,93 @@ impl LoroEngine {
         }
         Ok(edges)
     }
-    /// True iff `deleted_at` has been set on this block (any non-null value).
+    /// Whether this block is in the Trash ([`Self::read_deleted_at`]). Errors
+    /// for a block the engine does not hold.
     pub fn read_deleted(&self, block_id: &str) -> Result<bool, AppError> {
-        let block_map = self.get_block_map(block_id, "read deleted")?;
-        match block_map.get(FIELD_DELETED_AT) {
-            None => Ok(false),
-            Some(voc) => {
-                let value = voc.into_value().map_err(|_| {
-                    AppError::validation(format!(
-                        "loro: read_deleted block {block_id} deleted_at is not a scalar"
-                    ))
-                })?;
-                Ok(!matches!(value, LoroValue::Null))
+        self.get_block_map(block_id, "read deleted")?;
+        Ok(self.read_deleted_at(block_id)?.is_some())
+    }
+    /// When this block went to the Trash: its own mark, else that of the
+    /// nearest block above it that has one. `None` for a live block and for one
+    /// the engine does not hold.
+    ///
+    /// The doc holds a mark only for what the user deleted. What lies below is
+    /// deleted for as long as it lies there, and nothing is written for it, so
+    /// no device can hold a copy of the answer that is older than the tree.
+    /// This is the one place it is worked out; SQL's `deleted_at` column is a
+    /// projection of it.
+    pub fn read_deleted_at(&self, block_id: &str) -> Result<Option<String>, AppError> {
+        let tree = self.tree();
+        let mut next = self.node_for(block_id).map(TreeParentId::Node);
+        while let Some(TreeParentId::Node(node)) = next {
+            if let Some(at) = self.delete_mark(node)? {
+                return Ok(Some(at));
+            }
+            next = tree.parent(node);
+        }
+        Ok(None)
+    }
+    /// [`Self::read_deleted_at`] in epoch-ms.
+    pub fn deleted_at_ms(&self, block_id: &str) -> Result<Option<i64>, AppError> {
+        self.read_deleted_at(block_id)?
+            .as_deref()
+            .map(deleted_at_ms)
+            .transpose()
+    }
+    /// The topmost block that is in the Trash with `block_id`, itself included:
+    /// where a restore of it starts. `None` for a live block.
+    pub fn top_of_the_deleted(&self, block_id: &str) -> Result<Option<String>, AppError> {
+        let mut top = None;
+        let mut next = Some(block_id.to_owned());
+        while let Some(id) = next {
+            if self.read_deleted_at(&id)?.is_none() {
+                break;
+            }
+            next = self.read_parent(&id)?;
+            top = Some(id);
+        }
+        Ok(top)
+    }
+    /// The mark a delete of just this node left on it.
+    pub(super) fn delete_mark(&self, node: TreeID) -> Result<Option<String>, AppError> {
+        let meta = self.tree().get_meta(node).map_err(|e| {
+            AppError::validation(format!("loro: delete mark of {node}: get_meta: {e}"))
+        })?;
+        read_deleted_at_meta(&meta, "delete mark")
+    }
+    /// [`Self::read_deleted_at`] of `block_id` and of every block below it, a
+    /// parent before its children. Empty for a block the engine does not hold.
+    pub fn deleted_at_below(&self, block_id: &str) -> Result<Vec<(String, Option<i64>)>, AppError> {
+        let Some(node) = self.node_for(block_id) else {
+            return Ok(Vec::new());
+        };
+        self.deleted_at_from(vec![(node, self.read_deleted_at(block_id)?)])
+    }
+    /// The blocks of `nodes` and below them, each with its time: `nodes` gives
+    /// the time of its own members.
+    fn deleted_at_from(
+        &self,
+        mut nodes: Vec<(TreeID, Option<String>)>,
+    ) -> Result<Vec<(String, Option<i64>)>, AppError> {
+        let tree = self.tree();
+        let mut out = Vec::new();
+        while let Some((node, at)) = nodes.pop() {
+            for child in self
+                .children_of(TreeParentId::Node(node))
+                .unwrap_or_default()
+            {
+                let own = self.delete_mark(child)?;
+                nodes.push((child, own.or_else(|| at.clone())));
+            }
+            let meta = tree
+                .get_meta(node)
+                .map_err(|e| AppError::validation(format!("loro: deleted_at_from: {e}")))?;
+            // A node without a block id is no block ([`Self::rebuild_index`]).
+            if let Ok(block_id) = read_string(&meta, FIELD_BLOCK_ID) {
+                out.push((block_id, at.as_deref().map(deleted_at_ms).transpose()?));
             }
         }
-    }
-    /// Read the real `deleted_at` timestamp set on this block, or
-    /// `None` when the block is alive (no `deleted_at` slot, or an
-    /// explicit `Null`) or absent from the engine.
-    ///
-    /// Lossless counterpart to [`Self::read_deleted`] (which returns
-    /// only the boolean): inbound-sync re-projection
-    /// (`reproject_block_deleted_at_from_engine`) reads the actual
-    /// timestamp so the SQL descendant cascade + restore cohort key off
-    /// The same value the originating peer wrote.
-    ///
-    /// Returns `Ok(None)` for an absent block (rather than erroring like
-    /// the `get_block_map`-based readers) so a purged/missing id maps to
-    /// the same "not deleted" answer — the re-projection caller treats
-    /// absence and aliveness identically.
-    pub fn read_deleted_at(&self, block_id: &str) -> Result<Option<String>, AppError> {
-        let Some(node) = self.node_for(block_id) else {
-            return Ok(None);
-        };
-        let meta = self.tree().get_meta(node).map_err(|e| {
-            AppError::validation(format!("loro: read_deleted_at {block_id}: get_meta: {e}"))
-        })?;
-        read_deleted_at_meta(&meta, block_id)
+        Ok(out)
     }
     /// Collect the live (non-soft-deleted) child `block_id`s of `parent_id` in
     /// sibling order — the tree's **fractional-index order**, which is
@@ -429,8 +475,11 @@ impl LoroEngine {
         let Some(parent_node) = self.node_for(parent_id) else {
             return Ok(Vec::new());
         };
+        if self.read_deleted_at(parent_id)?.is_some() {
+            return Ok(Vec::new());
+        }
         let tree = self.tree();
-        let Some(children) = tree.children(TreeParentId::Node(parent_node)) else {
+        let Some(children) = self.children_of(TreeParentId::Node(parent_node)) else {
             return Ok(Vec::new());
         };
         let mut out = Vec::with_capacity(children.len());
@@ -445,51 +494,20 @@ impl LoroEngine {
         }
         Ok(out)
     }
-    /// Count blocks that have NOT been soft-deleted (and are not
-    /// hard-purged).  Used by debug/audit paths and parity checks; not a
-    /// hot-path read.
+    /// How many blocks are live. For audits and parity checks, not a hot path.
     pub fn count_alive_blocks(&self) -> Result<usize, AppError> {
-        let tree = self.tree();
-        let mut alive = 0usize;
-        // `get_nodes(false)` is the live (non-hard-purged) forest, so no
-        // tombstone walk; a soft-deleted node is still live in the tree, so
-        // filter it out on the `deleted_at` meta.
-        for node in tree.get_nodes(false) {
-            let meta = tree
-                .get_meta(node.id)
-                .map_err(|e| AppError::validation(format!("loro: count_alive: get_meta: {e}")))?;
-            if read_deleted_at_meta(&meta, "count_alive")?.is_none() {
-                alive += 1;
-            }
-        }
-        Ok(alive)
+        Ok(self.live_block_ids()?.len())
     }
 
-    /// Collect the `block_id`s the engine currently holds as **live**
-    /// (non-hard-purged AND not soft-deleted) — i.e. exactly the blocks an
-    /// `export_snapshot()` / `export_update_since()` would carry as present.
-    ///
-    /// The sync-export freshness gate cross-checks this set against
-    /// SQL's `deleted_at` column. A block the engine still treats as live but
-    /// which SQL has soft-deleted is the eager-apply divergence hazard — the
-    /// engine tombstones rather than removes on delete, so a delete that
-    /// reached SQL but not the engine leaves the node exportable here.
-    ///
-    /// Mirrors [`Self::count_alive_blocks`]' walk (`get_nodes(false)` live
-    /// forest, then filter on `deleted_at` meta) but returns the ids rather
-    /// than a count.
+    /// The blocks that are in the doc and not in the Trash.
     pub fn live_block_ids(&self) -> Result<Vec<String>, AppError> {
-        let tree = self.tree();
-        let mut out = Vec::new();
-        for (node_id, block_id) in self.live_nodes_with_block_id() {
-            let meta = tree.get_meta(node_id).map_err(|e| {
-                AppError::validation(format!("loro: live_block_ids: get_meta: {e}"))
-            })?;
-            if read_deleted_at_meta(&meta, "live_block_ids")?.is_none() {
-                out.push(block_id);
-            }
+        let mut roots = Vec::new();
+        for root in self.children_of(TreeParentId::Root).unwrap_or_default() {
+            roots.push((root, self.delete_mark(root)?));
         }
-        Ok(out)
+        let mut blocks = self.deleted_at_from(roots)?;
+        blocks.retain(|(_, deleted_at)| deleted_at.is_none());
+        Ok(blocks.into_iter().map(|(id, _)| id).collect())
     }
 }
 

@@ -75,12 +75,10 @@ pub async fn bootstrap_spaces(
     // which we drain into the tx's pending queue before commit.
     let mut tx = CommandTx::begin_immediate(pool, "bootstrap_spaces").await?;
     // Rollback-safe engine apply. The page backfill hydrates each
-    // space-less page into the default space's LoroDoc, and the misfiled-tag
-    // repair below prunes a tag out of one space's LoroDoc and hydrates it
-    // into another, both inside this tx; if the commit then fails, the
-    // in-memory docs must be rewound so they never sit ahead of the
-    // rolled-back SQL. Same
-    // arming as `move_blocks_to_space_inner`, the canonical cross-space move.
+    // space-less page into the document, and the misfiled-tag
+    // repair below moves a tag to another space, both inside this tx; if the
+    // commit then fails, the engine must be rewound so it never sits ahead of
+    // the rolled-back SQL. Same arming as `move_blocks_to_space_inner`.
     tx.arm_engine_rollback(state);
     let mut records: Vec<OpRecord> = Vec::new();
 
@@ -154,15 +152,14 @@ async fn ensure_seeded_space_blocks(
         records,
     )
     .await?;
-    let personal_is_space_set =
-        ensure_is_space_property(tx, state, device_id, SPACE_PERSONAL_ULID, records).await?;
     let work_created =
         ensure_seeded_space_block(tx, state, device_id, SPACE_WORK_ULID, "Work", records).await?;
+    // The property ops below are written to the blocks in the document.
+    give_seeded_spaces_their_doc(tx, state, device_id).await?;
+    let personal_is_space_set =
+        ensure_is_space_property(tx, state, device_id, SPACE_PERSONAL_ULID, records).await?;
     let work_is_space_set =
         ensure_is_space_property(tx, state, device_id, SPACE_WORK_ULID, records).await?;
-    // Registered now, so the accent ops below route to the docs: give the
-    // blocks there first.
-    give_seeded_spaces_their_doc(tx, state, device_id).await?;
     let personal_accent_set = ensure_accent_color_property(
         tx,
         state,
@@ -206,9 +203,9 @@ async fn ensure_seeded_space_block(
     Ok(created)
 }
 
-/// Every user-created space's own block lives in the space's doc, which
+/// Every user-created space's own block lives in the document, which
 /// is how the space reaches peers. Spaces created before that held true have
-/// no such block in their doc; seed it. Idempotent (the engine skips a block
+/// no such block in it; seed it. Idempotent (the engine skips a block
 /// it already holds), so a steady-state boot costs one SELECT plus one engine
 /// read per space. The seeded Personal / Work blocks are excluded: every
 /// device mints those under the same ULID, so their nodes come from one shared
@@ -338,6 +335,7 @@ pub async fn bootstrap_spaces_for_test(pool: &SqlitePool, device_id: &str) -> Re
 mod tests {
     use super::*;
     use crate::db::init_pool;
+    use agaric_engine::loro::doc_key::doc_of;
     use std::path::PathBuf;
     use tempfile::TempDir;
 
@@ -382,7 +380,7 @@ mod tests {
     // ----------------------------------------------------------------------
     // The tag space migration / repair, observed the way the USER sees it:
     // through the ref cache the move exists to unblock, and through the
-    // per-space Loro docs a peer would import. The engine-crate tests for the
+    // document a peer would import. The engine-crate tests for the
     // same functions stop at `blocks.space_id`; these do not.
     // ----------------------------------------------------------------------
 
@@ -573,19 +571,18 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2907 for the repair: the tag must leave Personal's LoroDoc and join
-    /// Work's — on this device AND on a fresh peer importing both snapshots.
-    /// A hand-rolled `UPDATE blocks SET space_id` in front of the op leaves
-    /// it in both docs, and the marker means nothing ever corrects that.
+    /// #2907 for the repair: the tag's space in the engine must change with the
+    /// one in SQL, on this device and on a fresh peer. A hand-rolled
+    /// `UPDATE blocks SET space_id` in front of the op leaves the engine behind,
+    /// and the marker means nothing ever corrects that.
     #[tokio::test]
-    async fn repair_prunes_the_tag_from_the_old_space_doc_2907() {
+    async fn repair_moves_the_tag_in_the_engine_2907() {
         let (pool, mat, _tmp) = boot_pool().await;
         let state = mat.loro_state();
         bootstrap_spaces(&pool, DEV, &mat).await.unwrap();
 
-        // Put the tag in Personal through the production LOCAL path so it is
-        // genuinely a member of Personal's doc — exactly how the buggy
-        // migration's tags ended up there on a device whose engines were
+        // Put the tag in Personal through the production LOCAL path, as the
+        // buggy migration's tags ended up there on a device whose engines were
         // replayed from the op log.
         let meet = seed_tag(&pool, "meet", None).await;
         {
@@ -606,59 +603,29 @@ mod tests {
             .unwrap();
             tx.commit_without_dispatch().await.unwrap();
         }
-        let personal = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        let work = SpaceId::from_trusted(SPACE_WORK_ULID);
-        {
-            let mut guard = state.registry.for_space(&personal, DEV).unwrap();
-            assert!(
-                guard.engine_mut().read_block(&meet).unwrap().is_some(),
-                "precondition: the tag is in Personal's doc before the repair"
-            );
-        }
+        let space_of = |engine: &agaric_engine::loro::engine::LoroEngine| engine.space_of(&meet);
+        let doc = agaric_engine::loro::doc_key::DocKey::vault();
+        let here = || {
+            let read = state
+                .registry
+                .with_engine(&doc, DEV, |engine| space_of(engine));
+            read.unwrap()
+        };
+        assert_eq!(here().as_deref(), Some(SPACE_PERSONAL_ULID));
         seed_reference(&pool, SPACE_WORK_ULID, &meet).await;
         clear_repair_marker(&pool).await;
 
         bootstrap_spaces(&pool, DEV, &mat).await.unwrap();
 
-        let personal_bytes = {
-            let mut guard = state.registry.for_space(&personal, DEV).unwrap();
-            let engine = guard.engine_mut();
-            assert!(
-                engine.read_block(&meet).unwrap().is_none(),
-                "the tag must be PRUNED from the old space's doc"
-            );
-            engine.export_snapshot().unwrap()
-        };
-        let work_bytes = {
-            let mut guard = state.registry.for_space(&work, DEV).unwrap();
-            let engine = guard.engine_mut();
-            assert_eq!(
-                engine
-                    .read_block(&meet)
-                    .unwrap()
-                    .expect("the tag must be hydrated into the new space's doc")
-                    .content,
-                "meet"
-            );
-            engine.export_snapshot().unwrap()
-        };
-
-        // A fresh peer importing each per-space snapshot: the tag must live
-        // ONLY in Work — no resurrection from the Personal doc.
-        let mut peer_personal =
-            agaric_engine::loro::engine::LoroEngine::with_peer_id("fresh-peer").unwrap();
-        peer_personal.import(&personal_bytes).unwrap();
-        assert!(
-            peer_personal.read_block(&meet).unwrap().is_none(),
-            "a peer importing the OLD doc must not see the moved tag"
-        );
-        let mut peer_work =
-            agaric_engine::loro::engine::LoroEngine::with_peer_id("fresh-peer").unwrap();
-        peer_work.import(&work_bytes).unwrap();
-        assert!(
-            peer_work.read_block(&meet).unwrap().is_some(),
-            "a peer importing the NEW doc must see the moved tag"
-        );
+        assert_eq!(here().as_deref(), Some(SPACE_WORK_ULID));
+        let export = state
+            .registry
+            .with_engine(&doc, DEV, |engine| engine.export_snapshot())
+            .unwrap()
+            .unwrap();
+        let mut peer = agaric_engine::loro::engine::LoroEngine::with_peer_id("fresh-peer").unwrap();
+        peer.import(&export).unwrap();
+        assert_eq!(space_of(&peer).as_deref(), Some(SPACE_WORK_ULID));
 
         mat.shutdown();
     }
@@ -723,7 +690,7 @@ mod tests {
             .unwrap();
         let held: Vec<(bool, bool)> = {
             let personal = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-            let mut guard = registry.for_space(&personal, DEV).unwrap();
+            let mut guard = registry.for_doc(&doc_of(&personal), DEV).unwrap();
             let engine = guard.engine_mut();
             space_less
                 .iter()
@@ -782,13 +749,17 @@ mod tests {
             placed.push(space);
         }
         let personal = SpaceId::from_trusted(SPACE_PERSONAL_ULID);
-        let mut guard = mat.loro_state().registry.for_space(&personal, DEV).unwrap();
+        let mut guard = mat
+            .loro_state()
+            .registry
+            .for_doc(&doc_of(&personal), DEV)
+            .unwrap();
         let engine = guard.engine_mut();
         let held = ids.iter().map(|id| engine.contains_block(id)).collect();
         (placed, held)
     }
 
-    /// The boot backfill hydrates each page into the default space's engine
+    /// The boot backfill hydrates each page into the engine
     /// in its transaction, so a failure part-way must rewind the engine with
     /// the SQL, or the pages it hydrated stay in that doc while SQL says they
     /// have no space.

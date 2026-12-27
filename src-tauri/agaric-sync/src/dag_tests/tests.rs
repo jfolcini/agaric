@@ -35,6 +35,7 @@ fn make_create(block_id: &str, content: &str) -> OpPayload {
         position: Some(0),
         index: None,
         content: content.into(),
+        space_id: None,
     })
 }
 

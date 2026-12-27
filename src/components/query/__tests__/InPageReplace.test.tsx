@@ -169,6 +169,24 @@ describe('InPageFind replace row', () => {
     )
   })
 
+  it('gives the editor the text it wrote when the block is deleted while it saves', async () => {
+    seed([['A', 'foo']])
+    stubInvoke(mockedInvoke, {
+      edit_block: (args) => {
+        const content = String(args['toText'])
+        store.setState({ blocks: [] })
+        return { ...makeBlockRow({ id: 'A', content }), op_refs: [{ device_id: 'dev1', seq: 1 }] }
+      },
+    })
+    const { user } = await openReplace('foo', 'bar')
+    await user.keyboard('{Enter}')
+
+    await waitFor(() =>
+      expect(vi.mocked(takeReloadedText).mock.calls).toEqual([['A', 'bar', 'baseline']]),
+    )
+    expect(contents()).toEqual([])
+  })
+
   it('two Replaces in one block are two undo entries', async () => {
     seed([['A', 'foo foo']])
     const { user, input } = await openReplace('foo', 'bar')

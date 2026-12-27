@@ -1224,8 +1224,8 @@ async fn same_page_indent_skips_three_rebuilds_without_stale_state_2700() {
 ///
 /// This is the one shape where the local command can sweep: the target parent
 /// is LIVE (so `validate_move_in_tx` lets the move through) but an ancestor
-/// ABOVE it is tombstoned — a pre-#4112 vault, or a subtree stranded by a
-/// `sql_only`-fallback move. The sweep then stamps the moved subtree with that
+/// ABOVE it is tombstoned, in rows the engine does not hold. The sweep then
+/// stamps the moved subtree with that
 /// ancestor's cohort, i.e. the move performs a DELETE.
 ///
 /// Every page-derived comparison still says "unchanged": `page_id` is derived
@@ -1242,37 +1242,26 @@ async fn same_page_indent_skips_three_rebuilds_without_stale_state_2700() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_move_that_sweeps_a_subtree_rebuilds_the_tags_cache_4200() {
     const TAG_ID: &str = "01HZ00000000000000004200TG";
+    const OUTER: &str = "01HZ00000000000000004200AA";
+    const INNER: &str = "01HZ00000000000000004200BB";
     const TOMBSTONE_TS: i64 = 1_700_000_000_000;
 
     let s = build_same_page_scene().await;
 
-    // A live intermediate chain on page A: outer > inner. `outer` is then
-    // tombstoned directly (the invisible-orphan state the sweep exists to
-    // repair) while `inner` stays live, so `inner` is a legal move target.
-    let outer = create_block_inner(
-        &s.pool,
-        DEV,
-        &s.mat,
-        "content".into(),
-        "outer".into(),
-        Some(s.page_a.clone().into()),
-        Some(4),
-    )
-    .await
-    .unwrap();
-    settle(&s.mat).await;
-    let inner = create_block_inner(
-        &s.pool,
-        DEV,
-        &s.mat,
-        "content".into(),
-        "inner".into(),
-        Some(outer.id.clone()),
-        Some(0),
-    )
-    .await
-    .unwrap();
-    settle(&s.mat).await;
+    // Page A: outer > inner, which only SQL holds. `outer` is tombstoned
+    // below while `inner` stays live, so `inner` is a legal move target.
+    for (id, parent) in [(OUTER, s.page_a.as_str()), (INNER, OUTER)] {
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, parent_id, page_id, position) \
+             VALUES (?, 'content', '', ?, ?, 4)",
+        )
+        .bind(id)
+        .bind(parent)
+        .bind(&s.page_a)
+        .execute(&s.pool)
+        .await
+        .unwrap();
+    }
 
     // `sib` holds a tag, and the cache is seeded from the arbiter.
     sqlx::query(
@@ -1307,7 +1296,7 @@ async fn local_move_that_sweeps_a_subtree_rebuilds_the_tags_cache_4200() {
 
     sqlx::query("UPDATE blocks SET deleted_at = ? WHERE id = ?")
         .bind(TOMBSTONE_TS)
-        .bind(outer.id.as_str())
+        .bind(OUTER)
         .execute(&s.pool)
         .await
         .unwrap();
@@ -1319,7 +1308,7 @@ async fn local_move_that_sweeps_a_subtree_rebuilds_the_tags_cache_4200() {
         DEV,
         &s.mat,
         s.sib.clone().into(),
-        Some(inner.id.as_str().into()),
+        Some(INNER.into()),
         0,
     )
     .await

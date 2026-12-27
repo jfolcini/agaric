@@ -40,6 +40,7 @@ import {
   duplicateSubtree,
   paginateKeyset,
 } from '@/lib/tauri-mock/handlers/blocks'
+import { isTemplateBlock } from '@/lib/tauri-mock/handlers/search'
 import {
   type TypedHandlers,
   appErrorRejection,
@@ -96,7 +97,7 @@ import {
   unfitValues,
 } from '@/lib/tauri-mock/property-unfit'
 import { shiftDate } from '@/lib/tauri-mock/recurrence'
-import { valueFieldsOf } from '@/lib/tauri-mock/revert'
+import { setPageGroupSpace, valueFieldsOf } from '@/lib/tauri-mock/revert'
 import {
   allOrNothing,
   appSettings,
@@ -111,7 +112,7 @@ import {
   spacePropertyDefs,
   todayDate,
 } from '@/lib/tauri-mock/seed'
-import { MAX_REVERT_OPS, leaveForSpace, rankArrivals } from '@/lib/tauri-mock/space-move'
+import { MAX_REVERT_OPS } from '@/lib/tauri-mock/space-move'
 
 /** A block id as it is stored: `BlockId::from_string(s)` answering `s` itself. */
 const CANONICAL_ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
@@ -409,7 +410,7 @@ function setSpaceProperty(
     )
   }
   const fromSpace = (target['space_id'] as string | null | undefined) ?? null
-  if (leaveForSpace(target, valueRef)) rankArrivals(valueRef, new Set([blockId]))
+  setPageGroupSpace(blocks, blockId, valueRef)
   const op = pushOp('set_property', {
     block_id: blockId,
     key: 'space',
@@ -820,13 +821,13 @@ function writeTypedPropertyRow(
   return b ? { ...b, op_refs: [{ device_id: op.device_id, seq: op.seq }] } : null
 }
 
-/** A live page or content block of `spaceId`, neither under a template page nor a saved view. */
+/** A live page or content block of `spaceId` that a query lists: neither a template's nor a saved view. */
 function isQueriedRow(b: Record<string, unknown>, spaceId: string | null): boolean {
   return (
     (b['block_type'] === 'page' || b['block_type'] === 'content') &&
     b['deleted_at'] == null &&
     ownerSpaceOf(b) === spaceId &&
-    properties.get(b['page_id'] as string)?.get('template')?.['value_text'] !== 'true' &&
+    !isTemplateBlock(b) &&
     !properties.get(b['id'] as string)?.has('saved_view')
   )
 }
@@ -834,8 +835,8 @@ function isQueriedRow(b: Record<string, unknown>, spaceId: string | null): boole
 /**
  * The tag page's set (`tagged_rows`, `commands/tag_properties.rs`):
  * live pages and content blocks of the tag's space carrying it (or, with
- * `includeNested`, a tag named under it) attached or inline, neither under a
- * template page nor a saved view.
+ * `includeNested`, a tag named under it) attached or inline, neither a
+ * template's nor a saved view.
  */
 function taggedBlockIds(tagId: string, includeNested: boolean): string[] {
   const tag = blocks.get(tagId)

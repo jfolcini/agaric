@@ -1,21 +1,20 @@
 //! Batch-vs-fold equivalence for the block lifecycle bulk paths.
 //!
-//! * [`delete_blocks_by_ids_inner`] vs a loop of [`delete_block_inner`]: a
-//!   genuine fork. The bulk path stamps the UNION of its per-root cohorts in
-//!   one `write_cohort_deleted_at_json` call instead of routing each root
-//!   through the apply projection, a documented, permanent exception.
+//! * [`delete_blocks_by_ids_inner`] vs a loop of [`delete_block_inner`]: N
+//!   roots in one transaction, each through the apply projection.
 //! * [`restore_blocks_by_ids_inner`] and [`purge_blocks_by_ids_inner`] vs a
 //!   loop of their single-id siblings, which are the same body run with one
 //!   id. These pin that N roots in one transaction leave what N one-root runs
 //!   leave, across two delete cohorts.
 //!
 //! The tests after the scenarios are not oracles. The #3834/#3856 pair asserts
-//! an ABSOLUTE invariant (the per-space Loro engine agrees with SQL about the
+//! an ABSOLUTE invariant (the engine agrees with SQL about the
 //! whole restored subtree — ancestor chain, seed and descendant cohort — after
 //! a local restore): that divergence lives in the LoroDoc, and this harness
 //! snapshots SQL + op_log. They live here for the fixture, which is the one
 //! that seeds every block into the engine.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::sync::Arc;
 
 use agaric_core::error::AppError;
@@ -87,12 +86,12 @@ pub(super) async fn seed_space_row(pool: &SqlitePool) {
         .expect("register space");
 }
 
-/// Insert one block into BOTH SQL and the arm's per-space Loro engine.
+/// Insert one block into BOTH SQL and the arm's engine.
 ///
 /// Seeding the engine is load-bearing, not decoration: `apply_delete_block`
 /// and `apply_restore_block` route through the engine only when the target
-/// block EXISTS in the resolved space's tree. A SQL-only fixture would make
-/// every op record an `EngineMissingTarget` fallback, and the harness's
+/// block EXISTS in its tree. A SQL-only fixture would make
+/// every op record a fallback, and the harness's
 /// zero-fallback guard would (correctly) fail the scenario as false-green.
 pub(super) async fn seed_block(
     pool: &SqlitePool,
@@ -108,8 +107,8 @@ pub(super) async fn seed_block(
     {
         let mut guard = state
             .registry
-            .for_space(&space, ARM_DEVICE)
-            .expect("for_space (fixture seed)");
+            .for_doc(&doc_of(&space), ARM_DEVICE)
+            .expect("for_doc (fixture seed)");
         guard
             .engine_mut()
             .apply_create_block(&block_id, block_type, label, parent_id.as_deref(), position)
@@ -506,11 +505,11 @@ async fn purge_refuses_a_subtree_past_the_depth_cap() {
 // These two are NOT batch-vs-fold scenarios, and deliberately so. The oracle
 // cannot see this defect: both arms were EQUALLY wrong, so `batch ≡ fold` held
 // while the CRDT diverged from SQL on both. What is asserted instead is an
-// absolute invariant — after a LOCAL restore, the per-space Loro engine and
+// absolute invariant — after a LOCAL restore, the engine and
 // SQL agree about the restored ancestor chain — driven once through each
 // restore path. They live here rather than in `tests/command_integration/`
 // because this module's fixture is the one that seeds every block into the
-// per-space engine (see `seed_block`); a SQL-only fixture would make the
+// engine (see `seed_block`); a SQL-only fixture would make the
 // engine assertions vacuous.
 
 /// Both arms of the live-orphan shape #1884 fixed: delete the CHILD first,
@@ -532,7 +531,7 @@ async fn seed_tree_with_a_tombstoned_ancestor(env: Arc<ArmEnv>) {
     env.settle().await;
 }
 
-/// This arm's per-space Loro engine's view of `label`: whether it is
+/// This arm's engine's view of `label`: whether it is
 /// tombstoned, and the raw `deleted_at` marker a reproject would be driven
 /// from.
 fn engine_deleted_state(env: &ArmEnv, label: &str) -> (bool, Option<String>) {
@@ -540,8 +539,8 @@ fn engine_deleted_state(env: &ArmEnv, label: &str) -> (bool, Option<String>) {
     let state = env.materializer.loro_state();
     let mut guard = state
         .registry
-        .for_space(&space, ARM_DEVICE)
-        .expect("for_space (engine readback)");
+        .for_doc(&doc_of(&space), ARM_DEVICE)
+        .expect("for_doc (engine readback)");
     let engine = guard.engine_mut();
     let block_id = id(label);
     (
@@ -568,7 +567,7 @@ async fn sql_deleted_at(pool: &SqlitePool, label: &str) -> Option<i64> {
 /// where.
 ///
 /// Note what is NOT the point: the block being live in SQL. SQL was always
-/// right — the cohort UPDATE and `restore_deleted_ancestor_chain` cleared it
+/// right — the restore cleared it
 /// in-tx, before and after either fix — so a test that stopped there would be
 /// vacuous. It is asserted only as the precondition that makes the engine
 /// assertions meaningful (with no SQL restore there would be no divergence to
@@ -582,24 +581,12 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
 
     // THE CORE: the block is alive IN THE ENGINE, not just in SQL.
     //
-    // #3834 (ancestor): nothing in either local command reached the engine for
-    // the chain — the `apply_op` → `dispatch_restored` arm the code
-    // cited runs for a locally authored op only if boot replays it (the
-    // snapshot pass moves the cursor past LOCAL ops), and by then the
-    // chain is already live in SQL and the projection returns an empty chain).
-    //
-    // #3856 (seed + descendant cohort): `restore_block_inner` and
-    // `restore_all_deleted_inner` performed NO engine work of their own at all —
-    // they never route through `apply_op_projected` the way `delete_block_inner`
-    // does — so after #3834 the ancestor came back in the CRDT while the seed
-    // and its descendants stayed tombstoned: a tombstoned CHILD under a live
-    // PARENT, the inverse of the live-orphan.
     let (engine_deleted, engine_deleted_at) = engine_deleted_state(env, label);
     assert!(
         !engine_deleted,
         "#3834/#3856 ({path}): restoring R1C1 must leave {label} ({role}) alive \
          IN THE ENGINE — a SQL-only restore leaves the block live in SQL and \
-         tombstoned in the per-space CRDT",
+         tombstoned in the CRDT",
     );
     assert!(
         engine_deleted_at.is_none(),
@@ -643,7 +630,7 @@ fn assert_subtree_tombstoned_in_engine(env: &ArmEnv) {
 }
 
 /// #3834 + #3856, the by-ids restore and its single-id wrapper. The restore
-/// once kept `restore_deleted_ancestor_chain`'s `chain` off the engine
+/// once kept the blocks above the seed off the engine
 /// and, on the single path, did no engine work at all, so the seed and its
 /// descendant cohort stayed tombstoned in the CRDT.
 ///
@@ -671,7 +658,7 @@ async fn restore_block_inner_fans_the_restored_subtree_to_the_engine() {
 
 /// #3856, restore-ALL path. `restore_all_deleted_inner` had the TOTAL gap: no
 /// engine apply and no engine fan-out, so every block it un-deleted
-/// — the whole trash — stayed tombstoned in the per-space CRDT. Measured on the
+/// — the whole trash — stayed tombstoned in the CRDT. Measured on the
 /// #3856 probe as `engine_deleted=true` for all three roles, the ancestor
 /// included (the other two paths at least converged R1 via #3834's upward
 /// fan-out; this one restores everything downward and had nothing at all).

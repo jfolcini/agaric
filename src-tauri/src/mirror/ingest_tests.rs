@@ -20,6 +20,7 @@ use crate::commands::{
 };
 use crate::db::init_pool;
 use agaric_core::ulid::BlockId;
+use agaric_store::pagination::with_lowered_cap;
 
 const ALPHA: &str = "TestSpace/Alpha.md";
 
@@ -628,17 +629,18 @@ async fn an_emptied_or_undecodable_file_is_refused_and_left_alone() {
     }
 }
 
+/// The ops one undo reverts in the tests of a refusal past them.
+const OP_CAP: usize = 6;
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_ingest_one_undo_could_not_revert_is_refused_and_left_alone() {
     let mut fx = Fx::new().await;
     let (page, _) = fx.page("Alpha", &["one"]).await;
     fx.tick().await;
-    let huge = crate::commands::tests::common::nested_bullets(
-        agaric_store::pagination::MAX_BATCH_BLOCK_IDS + 1,
-    );
+    let huge = crate::commands::tests::common::nested_bullets(OP_CAP + 1);
     let file = format!("{}\n\n{huge}", fx.read().trim_end());
     fx.write(&file);
-    fx.settle_file().await;
+    with_lowered_cap(OP_CAP, fx.settle_file()).await;
 
     assert_eq!(fx.contents(&page).await, ["one"]);
     assert_eq!(fx.read(), file);
@@ -827,11 +829,9 @@ async fn a_new_file_over_the_op_cap_leaves_no_page_and_is_listed_as_not_read() {
     let mut fx = Fx::new().await;
     fx.tick().await;
     let ops = op_count(&fx).await;
-    let huge = crate::commands::tests::common::nested_bullets(
-        agaric_store::pagination::MAX_BATCH_BLOCK_IDS + 1,
-    );
+    let huge = crate::commands::tests::common::nested_bullets(OP_CAP + 1);
     write_at(&fx, "TestSpace/Huge.md", huge);
-    fx.settle_file().await;
+    with_lowered_cap(OP_CAP, fx.settle_file()).await;
 
     let pages = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM blocks WHERE block_type = 'page' AND content = 'Huge'",
@@ -929,11 +929,9 @@ async fn a_file_outside_every_space_folder_or_hidden_is_left_alone() {
 async fn a_new_file_one_undo_could_not_revert_leaves_no_page() {
     let mut fx = Fx::new().await;
     fx.tick().await;
-    let huge = crate::commands::tests::common::nested_bullets(
-        agaric_store::pagination::MAX_BATCH_BLOCK_IDS + 1,
-    );
+    let huge = crate::commands::tests::common::nested_bullets(OP_CAP + 1);
     write_at(&fx, "TestSpace/Huge.md", &huge);
-    fx.settle_file().await;
+    with_lowered_cap(OP_CAP, fx.settle_file()).await;
 
     assert!(pages_titled(&fx, "Huge").await.is_empty());
     let failed = fx.status().await.failed;

@@ -162,7 +162,7 @@ pub type ArmFuture<T> = Pin<Box<dyn Future<Output = T>>>;
 // ---------------------------------------------------------------------------
 
 /// One arm's isolated world: its own on-disk SQLite database, its own
-/// `Materializer`, and therefore its own per-space Loro engine registry.
+/// `Materializer`, and therefore its own engine registry.
 ///
 /// The `TempDir` is held so the database outlives the arm.
 pub struct ArmEnv {

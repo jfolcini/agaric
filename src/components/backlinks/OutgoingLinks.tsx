@@ -33,6 +33,7 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { SectionCount } from '@/components/ui/section-count'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useReferenceControls } from '@/hooks/useReferenceControls'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
@@ -127,6 +128,8 @@ export function OutgoingLinks({
       queryClient,
     )
 
+  const loadMore = useLoadMore({ data, fetchNextPage })
+
   const rows = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
   const groups = useMemo(() => groupRows(rows, t('outgoingLinks.unresolved')), [rows, t])
 
@@ -217,7 +220,7 @@ export function OutgoingLinks({
                 <LoadMoreButton
                   hasMore={hasNextPage}
                   loading={isFetchingNextPage}
-                  onLoadMore={() => void fetchNextPage()}
+                  onLoadMore={loadMore}
                   label={t('references.loadMore')}
                 />
               </div>

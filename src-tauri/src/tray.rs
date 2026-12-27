@@ -136,7 +136,10 @@ mod desktop {
     /// When the app ends although the frontend has not said so: it hangs, or a
     /// save is still unanswered. Two waits for the database's write lock
     /// (`busy_timeout`) fit in it.
-    const QUIT_LIMIT: Duration = Duration::from_secs(10);
+    pub(super) const QUIT_LIMIT: Duration = Duration::from_secs(10);
+
+    /// The [`QUIT_LIMIT`] of this app, shorter in a test that waits it out.
+    struct QuitLimit(Duration);
 
     /// Lets macOS end the app, once, while it waits for that.
     #[cfg(any(target_os = "macos", test))]
@@ -239,9 +242,16 @@ mod desktop {
     /// The menus and the icon are answered here and not on the builder, whose
     /// listeners outlive the icon they came with.
     pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
+        plugin_quitting_within(QUIT_LIMIT)
+    }
+
+    pub(super) fn plugin_quitting_within<R: Runtime>(
+        limit: Duration,
+    ) -> tauri::plugin::TauriPlugin<R> {
         // Not "tray": Tauri's own plugin of that name would replace this one.
         tauri::plugin::Builder::new("keep-running")
-            .setup(|app, _| {
+            .setup(move |app, _| {
+                app.manage(QuitLimit(limit));
                 listen(app);
                 Ok(())
             })
@@ -383,6 +393,10 @@ mod desktop {
         }
     }
 
+    pub(super) fn quit_limit<R: Runtime>(app: &AppHandle<R>) -> Duration {
+        app.state::<QuitLimit>().0
+    }
+
     /// End the app once `useTray` says that everything typed is saved, or at once
     /// when asked again.
     fn quit<R: Runtime>(app: &AppHandle<R>) {
@@ -394,7 +408,7 @@ mod desktop {
         hide_window(app);
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(QUIT_LIMIT).await;
+            tokio::time::sleep(quit_limit(&app)).await;
             end(&app);
         });
     }
@@ -433,7 +447,7 @@ mod desktop {
             quit(app);
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(QUIT_LIMIT).await;
+                tokio::time::sleep(quit_limit(&app)).await;
                 let_macos_go(&app);
             });
         } else {
@@ -516,9 +530,16 @@ mod tests {
 
     #[cfg(desktop)]
     fn mock_app() -> tauri::App<tauri::test::MockRuntime> {
+        mock_app_with(plugin())
+    }
+
+    #[cfg(desktop)]
+    fn mock_app_with(
+        keep_running: tauri::plugin::TauriPlugin<tauri::test::MockRuntime>,
+    ) -> tauri::App<tauri::test::MockRuntime> {
         tauri::test::mock_builder()
             .plugin(tauri_plugin_window_state::Builder::default().build())
-            .plugin(plugin())
+            .plugin(keep_running)
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap()
     }
@@ -552,11 +573,15 @@ mod tests {
                 _ => {}
             });
         });
-        let first = happened.recv_timeout(Duration::from_secs(10)).unwrap();
-        // The mock runtime handles one message a second: the second close, then the
-        // end it asks for.
-        let rest = std::iter::from_fn(|| happened.recv_timeout(Duration::from_secs(3)).ok());
-        std::iter::once(first).chain(rest).collect()
+        let mut heard = vec![happened.recv_timeout(Duration::from_secs(10)).unwrap()];
+        // Nothing follows the end. The mock runtime handles one message a second:
+        // the second close, then the end it asks for.
+        while heard.last().is_some_and(|last| last != "ended")
+            && let Ok(next) = happened.recv_timeout(Duration::from_secs(3))
+        {
+            heard.push(next);
+        }
+        heard
     }
 
     #[cfg(desktop)]
@@ -628,7 +653,7 @@ mod tests {
         }
 
         /// The first `count` things it heard, or fewer when they take longer than
-        /// the ten seconds and some.
+        /// [`desktop::QUIT_LIMIT`] and some.
         fn hears(self, count: usize) -> Vec<(&'static str, u64)> {
             let limit = std::time::Duration::from_secs(13);
             std::iter::from_fn(|| self.heard.recv_timeout(limit).ok())
@@ -637,9 +662,17 @@ mod tests {
         }
     }
 
+    /// An app whose page gets two seconds, not ten, to answer.
+    #[cfg(desktop)]
+    fn mock_app_quitting_soon() -> tauri::App<tauri::test::MockRuntime> {
+        mock_app_with(desktop::plugin_quitting_within(
+            std::time::Duration::from_secs(2),
+        ))
+    }
+
     #[cfg(desktop)]
     fn assert_let_go_at_the_limit(heard: &[(&str, u64)]) {
-        assert!(matches!(heard, [("wait", 0), ("go", 10..=12)]), "{heard:?}");
+        assert!(matches!(heard, [("wait", 0), ("go", 2..=4)]), "{heard:?}");
     }
 
     #[cfg(desktop)]
@@ -667,17 +700,26 @@ mod tests {
 
     #[cfg(desktop)]
     #[test]
-    fn macos_waits_ten_seconds_for_a_page_that_never_answers() {
-        let macos = MacOs::with(with_window(mock_app()), true);
+    fn macos_waits_the_limit_for_a_page_that_never_answers() {
+        let macos = MacOs::with(with_window(mock_app_quitting_soon()), true);
         macos.asks();
         assert_let_go_at_the_limit(&macos.hears(2));
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn the_app_gives_the_page_ten_seconds() {
+        assert_eq!(
+            desktop::quit_limit(mock_app().handle()),
+            std::time::Duration::from_secs(10)
+        );
     }
 
     /// No window is destroyed here, so nothing but the limit can answer.
     #[cfg(desktop)]
     #[test]
     fn macos_is_answered_though_the_app_does_not_end() {
-        let macos = MacOs::with(mock_app(), true);
+        let macos = MacOs::with(mock_app_quitting_soon(), true);
         macos.asks();
         assert_let_go_at_the_limit(&macos.hears(2));
     }

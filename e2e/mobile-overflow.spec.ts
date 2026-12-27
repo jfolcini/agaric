@@ -650,17 +650,20 @@ for (const width of [768, 820]) {
   test.describe(`Settings tabs at ${width} × 1000 @settings @editor @mcp @sync`, () => {
     test.use({ viewport: { width, height: 1000 } })
 
-    for (const tab of SETTINGS_TABS) {
-      test(`${tab} has no horizontal overflow`, async ({ page }) => {
-        await waitForBoot(page)
-        await navigateToView(page, 'Settings')
+    test('no tab has horizontal overflow', async ({ page }) => {
+      await waitForBoot(page)
+      await navigateToView(page, 'Settings')
+      for (const tab of SETTINGS_TABS) {
         await openSettingsTab(page, tab)
         await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute(
           'aria-selected',
           'true',
         )
+        // Some panels load late: an empty one, or its skeleton, overflows nothing.
+        await expect(page.getByRole('tabpanel', { name: tab, exact: true })).not.toBeEmpty()
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
         await expectNoHorizontalOverflow(page, undefined, `Settings · ${tab} @ ${width}px`)
-      })
-    }
+      }
+    })
   })
 }

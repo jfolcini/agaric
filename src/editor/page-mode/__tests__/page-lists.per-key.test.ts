@@ -359,6 +359,8 @@ function leftByFullWalk(before: PMNode, doc: PMNode, styled: ReadonlySet<string>
   return left
 }
 
+const BULLET = { depth: 0, content: 'plain text', style: 'bullet' as const }
+
 describe('a list block leaving its list', () => {
   it('is found as a full walk of the document finds it, change after random change', async () => {
     let left = 0
@@ -366,7 +368,14 @@ describe('a list block leaving its list', () => {
       fc.property(
         fc.array(row, { minLength: 1, maxLength: 8 }),
         fc.array(fc.array(change, { minLength: 1, maxLength: 3 }), { maxLength: 12 }),
-        (rows, steps) => {
+        // Random changes alone seldom take a block off its list, so a run may open with one
+        // block that leaves it, or with two that leave in one change.
+        fc.constantFrom(0, 1, 2),
+        (drawnRows, drawnSteps, leaving) => {
+          const leavers = Array.from({ length: leaving }, (_, block) => block)
+          const rows = [...leavers.map(() => BULLET), ...drawnRows]
+          const opening = leavers.map((block): Change => ({ kind: 'heading', block, on: true }))
+          const steps = [opening, ...drawnSteps]
           const ids = rows.map((_, i) => blockId(i + 1))
           const lists = new PageLists(
             Object.fromEntries(ids.map((id, i) => [id, styleRows(rows[i]?.style ?? 'none')])),

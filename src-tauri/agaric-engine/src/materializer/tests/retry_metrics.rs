@@ -353,6 +353,7 @@ async fn foreground_applyop_exhausted_persists_and_re_enqueues_on_boot() {
             position: Some(0),
             index: None,
             content: "recovered content".into(),
+            space_id: None,
         }),
     )
     .await;

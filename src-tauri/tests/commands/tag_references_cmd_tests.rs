@@ -245,7 +245,9 @@ impl Fixture {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_page_knows_the_keys_that_hold_it_7857() {
     let f = fixture().await;
-    for key in ["author", "reviewer", "viewer", "owner", "lender"] {
+    for key in [
+        "author", "reviewer", "viewer", "owner", "lender", "guest", "host",
+    ] {
         f.define(&f.space, key, false, "ref").await;
     }
     f.define(&f.space, "editors", true, "ref").await;
@@ -287,6 +289,12 @@ async fn a_page_knows_the_keys_that_hold_it_7857() {
     f.set(&note, "editors", list(&[dune.as_str(), frank.as_str()]))
         .await
         .unwrap();
+    let journal = f.page("Journal template", None).await;
+    f.set(&journal, "journal-template", text("true"))
+        .await
+        .unwrap();
+    let plain = append_child(&f.pool, &f.mat, &journal, "not a task").await;
+    f.hold(&plain, "host", &frank).await;
     // Not one of these holds it where a query would list it.
     f.set(&note, "mentions", list(&[frank.as_str()]))
         .await
@@ -294,6 +302,9 @@ async fn a_page_knows_the_keys_that_hold_it_7857() {
     let form = f.page("Form", None).await;
     f.hold(&form, "reviewer", &frank).await;
     f.set(&form, "template", text("true")).await.unwrap();
+    let task = append_child(&f.pool, &f.mat, &journal, "a task").await;
+    f.set(&task, "todo_state", text("TODO")).await.unwrap();
+    f.hold(&task, "guest", &frank).await;
     let view = f.page("View", None).await;
     f.hold(&view, "viewer", &frank).await;
     f.set(&view, "saved_view", text("{}")).await.unwrap();
@@ -314,6 +325,7 @@ async fn a_page_knows_the_keys_that_hold_it_7857() {
         vec![
             ("author".to_owned(), names(&["article", "Book"])),
             ("editors".to_owned(), names(&[])),
+            ("host".to_owned(), names(&[])),
         ]
     );
     assert_eq!(

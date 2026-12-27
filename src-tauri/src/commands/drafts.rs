@@ -37,7 +37,7 @@ pub async fn flush_draft_inner(
     let block_id_str = block_id.as_str();
     let mut tx = CommandTx::begin_immediate(pool, "flush_draft").await?;
     // Arm rollback-safe engine apply: the in-tx `apply_op_projected`
-    // below mutates the per-space Loro engine in place; if this tx aborts the
+    // below mutates the engine in place; if this tx aborts the
     // engine is rewound so it never stays ahead of the rolled-back SQL
     // (mirrors `edit_block_inner`).
     tx.arm_engine_rollback(materializer.loro_state());
@@ -189,7 +189,7 @@ pub async fn flush_all_drafts_inner(
 ) -> Result<FlushAllDraftsResult, AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "flush_all_drafts").await?;
     // Arm rollback-safe engine apply. Each live draft's
-    // `apply_op_projected` below mutates the per-space Loro engine in place; if
+    // `apply_op_projected` below mutates the engine in place; if
     // any draft errors and the whole batch rolls back, every in-place engine
     // mutation made so far is rewound (mirrors `edit_block_inner`).
     tx.arm_engine_rollback(materializer.loro_state());

@@ -105,6 +105,58 @@ function expectNoConsoleErrors(page: Page): void {
 
 const OPENING_SHEET = '[data-slot="sheet-content"][data-state="open"]:not([data-arrived])'
 
+/**
+ * The two soaks that make a race fail within a few runs, in milliseconds: every
+ * backend answer up to `E2E_LATE_ANSWERS` late, every animation frame
+ * `E2E_LATE_FRAMES` late. Set one at a time, on either lane. A spec that defines
+ * `__TAURI_INTERNALS__` itself, as `boot-gate.spec.ts` does, gets no late answers.
+ */
+const LATE = {
+  answers: Number(process.env['E2E_LATE_ANSWERS'] ?? 0),
+  frames: Number(process.env['E2E_LATE_FRAMES'] ?? 0),
+}
+
+// Runs in the page. The app looks for `__TAURI_INTERNALS__` to choose the mock,
+// so the global is caught as it is assigned and stays unset until then. Only the
+// first `invoke` is slowed: the bridge wraps that one in its own.
+function makeLate({ answers, frames }: typeof LATE): void {
+  type Invoke = (cmd: string, ...rest: unknown[]) => Promise<unknown>
+  if (frames > 0) {
+    window.requestAnimationFrame = (draw) =>
+      window.setTimeout(() => draw(performance.now()), frames)
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id)
+  }
+  if (answers === 0) return
+  const slowed =
+    (invoke: Invoke): Invoke =>
+    async (cmd, ...rest) => {
+      try {
+        return await invoke(cmd, ...rest)
+      } finally {
+        if (!cmd.startsWith('plugin:')) {
+          await new Promise((done) => window.setTimeout(done, Math.random() * answers))
+        }
+      }
+    }
+  let internals: object | undefined
+  Object.defineProperty(window, '__TAURI_INTERNALS__', {
+    configurable: true,
+    get: () => internals,
+    set: (assigned: object) => {
+      if (assigned === internals) return
+      internals = assigned
+      let invoke: Invoke | undefined
+      Object.defineProperty(assigned, 'invoke', {
+        configurable: true,
+        get: () => invoke,
+        set: (next: Invoke) => {
+          invoke = invoke === undefined ? slowed(next) : next
+        },
+      })
+    },
+  })
+}
+
 // An auto fixture, not module-level `beforeEach` / `afterEach`: a worker loads
 // this module once, so module-level hooks attach only to the first spec file
 // it runs and every later file in that worker goes ungated. A page the test
@@ -114,6 +166,7 @@ export const test = baseTest.extend<
     arrivedSheets: void
     consoleErrorGate: void
     coverage: void
+    lateApp: void
     realBackend: void
     screenshotEvidence: void
   },
@@ -147,6 +200,13 @@ export const test = baseTest.extend<
           ;(window as unknown as Record<string, unknown>)['__AGARIC_BRIDGE__'] = url
         }, bridge.url)
       }
+      await use()
+    },
+    { auto: true },
+  ],
+  lateApp: [
+    async ({ context }, use) => {
+      if (LATE.answers > 0 || LATE.frames > 0) await context.addInitScript(makeLate, LATE)
       await use()
     },
     { auto: true },
@@ -730,6 +790,15 @@ export function activeSuggestionPopup(page: Page): Locator {
 /** Active TipTap suggestion list (role="listbox" child of the popup). */
 export function activeSuggestionList(page: Page): Locator {
   return page.locator('[data-testid="suggestion-list"]').last()
+}
+
+/**
+ * Enter in the open picker, which waits for the results of the last letter
+ * typed and has the keys till then: what follows starts once it is gone.
+ */
+export async function pickWithEnter(page: Page) {
+  await page.keyboard.press('Enter')
+  await expect(activeSuggestionList(page)).toHaveCount(0)
 }
 
 /**

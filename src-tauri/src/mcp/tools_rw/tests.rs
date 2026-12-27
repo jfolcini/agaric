@@ -5,6 +5,7 @@ use crate::commands::{
 };
 use crate::db::init_pool;
 use crate::materializer::Materializer;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::space::{SpaceId, SpaceScope};
 use agaric_store::task_locals::Actor;
 use sqlx::SqlitePool;
@@ -3430,9 +3431,8 @@ async fn capture_appends_at_the_end_of_an_existing_day_5396() {
 async fn capture_refusals_write_nothing_5396() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
     settle(&mat).await;
-    let too_many: String = (0..=agaric_store::pagination::MAX_BATCH_BLOCK_IDS)
-        .map(|i| format!("- line {i}\n"))
-        .collect();
+    let cap = 6;
+    let too_many: String = (0..=cap).map(|i| format!("- line {i}\n")).collect();
     let before = op_count(&pool).await;
 
     let unknown_space = BlockId::new().into_string();
@@ -3450,8 +3450,9 @@ async fn capture_refusals_write_nothing_5396() {
             json!({ "content": too_many, "date": "2026-03-01", "space_id": space }),
         ),
     ] {
-        let err = tools
-            .call_tool("capture", args, &test_ctx_agent())
+        let ctx = test_ctx_agent();
+        let capture = tools.call_tool("capture", args, &ctx);
+        let err = agaric_store::pagination::with_lowered_cap(cap, capture)
             .await
             .expect_err(what);
         assert!(
@@ -4508,7 +4509,7 @@ fn engine_children(mat: &Materializer, space: &str, parent: &str) -> Vec<String>
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
+        .for_doc(&doc_of(&space), DEV)
         .expect("the space's engine");
     guard
         .engine_mut()
@@ -4522,7 +4523,7 @@ fn engine_deleted(mat: &Materializer, space: &str, block: &str) -> bool {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
+        .for_doc(&doc_of(&space), DEV)
         .expect("the space's engine");
     guard
         .engine_mut()

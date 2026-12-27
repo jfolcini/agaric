@@ -2397,33 +2397,32 @@ async fn a_silent_end_after_head_exchange_from_a_synced_peer_is_coded_6523() {
 async fn restored_device_and_its_peers_snapshot() -> (SqlitePool, TempDir, Materializer, SyncMessage)
 {
     use crate::sync_protocol::loro_sync;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
-    let space = SpaceId::from_trusted("01HZ6523FORKEDSPACEAAAAAAA");
+    let space = DocKey::vault();
     let (peer_pool, _peer_dir) = test_pool().await;
     let peer_registry = LoroEngineRegistry::new();
     for id in ["01HZ6523FORKA", "01HZ6523FORKB", "01HZ6523FORKC"] {
         peer_registry
-            .for_space(&space, "LOCAL_DEV")
-            .expect("for_space")
+            .for_doc(&space, "LOCAL_DEV")
+            .expect("for_doc")
             .engine_mut()
             .apply_create_block(id, "content", "made before the restore", None, 0)
             .expect("create");
     }
     let held_by_peer =
-        loro_sync::prepare_outgoing_for_pool(&peer_pool, &peer_registry, &space, "LOCAL_DEV", None)
+        loro_sync::prepare_outgoing(&peer_pool, &peer_registry, &space, "LOCAL_DEV", None)
             .await
-            .expect("prepare")
-            .expect("a consistent space exports");
+            .expect("prepare");
 
     let (pool, dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
     materializer
         .loro_state()
         .registry
-        .for_space(&space, "LOCAL_DEV")
-        .expect("for_space")
+        .for_doc(&space, "LOCAL_DEV")
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block("01HZ6523FORKD", "content", "made after it", None, 0)
         .expect("create");
@@ -2482,15 +2481,15 @@ async fn a_snapshot_that_forks_this_devices_own_history_is_coded_6523() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_session_that_fails_after_importing_says_what_it_imported() {
     use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     const PEER: &str = "RESP_GONE_MID_STREAM";
     const PAGE: &str = "01HZ0000000000000000PAGE91";
-    let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    let space = DocKey::vault();
     let peer_registry = LoroEngineRegistry::new();
     let bytes = {
-        let mut held = peer_registry.for_space(&space, PEER).expect("for_space");
+        let mut held = peer_registry.for_doc(&space, PEER).expect("for_doc");
         let engine = held.engine_mut();
         engine
             .apply_create_block(PAGE, "page", "Plan", None, 0)
@@ -2566,143 +2565,90 @@ impl SyncEventSink for CancelsAt {
     }
 }
 
-/// A cancel during the snapshot catch-up ends it at its next wait on the peer,
-/// as one during the exchange does: the catch-up's receives had no cancel, so
-/// the session sat out the receive clock of a peer that had gone quiet. A
-/// snapshot that had arrived is merged whole first, and the session says so.
+/// A cancel during the snapshot catch-up ends its wait on the peer, as one
+/// during the exchange does: the catch-up's receive had no cancel, so the
+/// session sat out the receive clock of a peer that had gone quiet.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_cancel_during_the_snapshot_catch_up_ends_it_at_the_next_receive() {
-    use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
-    use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
-
     const PEER: &str = "RESP_QUIET_IN_CATCH_UP";
-    const PAGE: &str = "01HZ0000000000000000PAGE92";
-    let space = SpaceId::from_trusted("01ARZ3NDEKTSV4RRFFQ69G5FAV");
-    let bytes = {
-        let peer_registry = LoroEngineRegistry::new();
-        let mut held = peer_registry.for_space(&space, PEER).expect("for_space");
-        let engine = held.engine_mut();
-        engine
-            .apply_create_block(PAGE, "page", "Plan", None, 0)
-            .expect("create");
-        engine.export_snapshot().expect("export")
-    };
-    let falls_back_to_a_snapshot = SyncMessage::ResetRequired {
-        reason: "scripted".into(),
-    };
-    let first_space_of_several = SyncMessage::LoroSync {
-        msg: LoroSyncMessage::Snapshot {
-            protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-            space_id: space,
-            bytes,
-        },
-        is_last: false,
-    };
-    let the_page = [PAGE.to_owned()];
-    // The peer goes quiet, its stream open, before its offer and in the middle
-    // of it.
-    let cancelled_at = [
-        (
-            "reset_required",
-            vec![falls_back_to_a_snapshot.clone()],
-            vec![],
-        ),
-        (
-            "loro_snapshot_merging",
-            vec![falls_back_to_a_snapshot, first_space_of_several],
-            vec![(PEER, &the_page[..], None)],
-        ),
-    ];
+
     let harness = ServiceHarness::new().await;
-    for (state, frames, merged) in cancelled_at {
-        let (pool, _dir) = test_pool().await;
-        let materializer = Materializer::new(pool.clone());
-        let scheduler = SyncScheduler::new();
-        let cancel = Arc::new(AtomicBool::new(false));
-        let sink = Arc::new(CancelsAt {
-            state,
-            cancel: Arc::clone(&cancel),
-            events: RecordingEventSink::new(),
-        });
-        let event_sink: Arc<dyn SyncEventSink> = sink.clone();
-        let responder = {
-            let service = harness.service.clone();
-            tokio::spawn(async move {
-                let mut session = service
-                    .accept()
-                    .await
-                    .expect("the accept loop does not error")
-                    .expect("an inbound connection is admitted")
-                    .establish()
-                    .await
-                    .expect("the initiator opens its stream");
-                recv_sync_message(&mut session.recv)
-                    .await
-                    .expect("the initiator's opening frame arrives");
-                for frame in &frames {
-                    send_sync_message(&mut session.send, frame)
-                        .await
-                        .expect("the frame is sent");
-                }
-                session.conn.closed().await;
-            })
-        };
+    let (pool, _dir) = test_pool().await;
+    let materializer = Materializer::new(pool.clone());
+    let scheduler = SyncScheduler::new();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let sink = Arc::new(CancelsAt {
+        state: "reset_required",
+        cancel: Arc::clone(&cancel),
+        events: RecordingEventSink::new(),
+    });
+    let event_sink: Arc<dyn SyncEventSink> = sink.clone();
+    let responder = {
+        let service = harness.service.clone();
+        tokio::spawn(async move {
+            let mut session = service
+                .accept()
+                .await
+                .expect("the accept loop does not error")
+                .expect("an inbound connection is admitted")
+                .establish()
+                .await
+                .expect("the initiator opens its stream");
+            recv_sync_message(&mut session.recv)
+                .await
+                .expect("the initiator's opening frame arrives");
+            // Then the peer goes quiet, its stream open.
+            let falls_back_to_a_snapshot = SyncMessage::ResetRequired {
+                reason: "scripted".into(),
+            };
+            send_sync_message(&mut session.send, &falls_back_to_a_snapshot)
+                .await
+                .expect("the frame is sent");
+            session.conn.closed().await;
+        })
+    };
 
-        let apply_host: Arc<dyn crate::apply_host::ApplyHost> = Arc::new(materializer.clone());
-        let ctx = SyncSessionContext {
-            pool: &pool,
-            device_id: "LOCAL_DEV",
-            materializer: &apply_host,
-            scheduler: &scheduler,
-            event_sink: &event_sink,
-            cancel: &cancel,
-            endpoint: &harness.client_endpoint,
-            bind_prefix_len: None,
-            relay_url: None,
-        };
-        let peer = discovered_service_peer(PEER, &harness);
-        let was_cancelled = tokio::time::timeout(
-            std::time::Duration::from_secs(15),
-            try_sync_with_peer(&ctx, &peer, &[make_peer_ref(PEER)], None),
-        )
+    let apply_host: Arc<dyn crate::apply_host::ApplyHost> = Arc::new(materializer.clone());
+    let ctx = SyncSessionContext {
+        pool: &pool,
+        device_id: "LOCAL_DEV",
+        materializer: &apply_host,
+        scheduler: &scheduler,
+        event_sink: &event_sink,
+        cancel: &cancel,
+        endpoint: &harness.client_endpoint,
+        bind_prefix_len: None,
+        relay_url: None,
+    };
+    let peer = discovered_service_peer(PEER, &harness);
+    let was_cancelled = tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        try_sync_with_peer(&ctx, &peer, &[make_peer_ref(PEER)], None),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("a cancel must end the catch-up's wait on the peer"));
+    tokio::time::timeout(std::time::Duration::from_secs(20), responder)
         .await
-        .unwrap_or_else(|_| panic!("a cancel at {state} must end the catch-up's wait on the peer"));
-        tokio::time::timeout(std::time::Duration::from_secs(20), responder)
-            .await
-            .expect("the initiator closed the connection")
-            .expect("the responder does not panic");
+        .expect("the initiator closed the connection")
+        .expect("the responder does not panic");
 
-        assert!(was_cancelled, "at {state}: the attempt reports the cancel");
-        let events = sink.events.events();
-        assert!(
-            events.last().is_some_and(|end| is_user_cancel(end, PEER)),
-            "at {state}: the session ends as the user's cancel, got {events:?}"
-        );
-        let imported: Vec<_> = events.iter().filter_map(SyncEvent::imported).collect();
-        assert_eq!(imported, merged, "at {state}, got {events:?}");
-        let pages: Vec<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
-            .bind(PAGE)
-            .fetch_all(&pool)
-            .await
-            .unwrap();
-        let whole: Vec<String> = merged.iter().map(|_| "Plan".to_owned()).collect();
-        assert_eq!(
-            pages, whole,
-            "at {state}: a snapshot is merged whole or not at all"
-        );
-        assert_eq!(
-            scheduler.failure_count(PEER),
-            0,
-            "at {state}: a cancel books no failure"
-        );
-        assert!(
-            !cancel.load(Ordering::Acquire),
-            "at {state}: the session that took the cancel resets the flag"
-        );
+    assert!(was_cancelled, "the attempt reports the cancel");
+    let events = sink.events.events();
+    assert!(
+        events.last().is_some_and(|end| is_user_cancel(end, PEER)),
+        "the session ends as the user's cancel, got {events:?}"
+    );
+    assert_eq!(
+        scheduler.failure_count(PEER),
+        0,
+        "a cancel books no failure"
+    );
+    assert!(
+        !cancel.load(Ordering::Acquire),
+        "the session that took the cancel resets the flag"
+    );
 
-        materializer.shutdown();
-    }
+    materializer.shutdown();
 }
 
 /// The fork above fails the same way at every retry, and the whole
@@ -2796,28 +2742,27 @@ async fn a_peer_whose_session_forked_is_dialled_again_only_on_a_press_7065() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_snapshot_from_a_peer_that_forked_its_own_history_is_coded_7065() {
     use crate::sync_protocol::loro_sync;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     const PEER: &str = "RESP_FORK_7065";
-    let space = SpaceId::from_trusted("01HZ7065FORKEDSPACEAAAAAAA");
+    let space = DocKey::vault();
     // What this device holds of the peer: three blocks the peer made before
     // it was restored.
     let (scratch_pool, _scratch_dir) = test_pool().await;
     let before_restore = LoroEngineRegistry::new();
     for id in ["01HZ7065FORKA", "01HZ7065FORKB", "01HZ7065FORKC"] {
         before_restore
-            .for_space(&space, PEER)
-            .expect("for_space")
+            .for_doc(&space, PEER)
+            .expect("for_doc")
             .engine_mut()
             .apply_create_block(id, "content", "made before the restore", None, 0)
             .expect("create");
     }
     let made_before_restore =
-        loro_sync::prepare_outgoing_for_pool(&scratch_pool, &before_restore, &space, PEER, None)
+        loro_sync::prepare_outgoing(&scratch_pool, &before_restore, &space, PEER, None)
             .await
-            .expect("prepare")
-            .expect("a consistent space exports");
+            .expect("prepare");
     let (pool, _dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
     let pulled = loro_sync::apply_remote(
@@ -2839,8 +2784,8 @@ async fn a_snapshot_from_a_peer_that_forked_its_own_history_is_coded_7065() {
     peer_materializer
         .loro_state()
         .registry
-        .for_space(&space, PEER)
-        .expect("for_space")
+        .for_doc(&space, PEER)
+        .expect("for_doc")
         .engine_mut()
         .apply_create_block("01HZ7065FORKD", "content", "made after it", None, 0)
         .expect("create");
@@ -3281,9 +3226,7 @@ async fn unpair_during_a_session(initiator_bound: bool) {
     make_local_edit_602(
         &resp_pool,
         &resp_mat,
-        resp_mat.loro_state(),
         RESP_DEV,
-        &agaric_store::space::SpaceId::from_trusted("01HZ6956SPACEXXXXXXXXXXXXX"),
         "01HZ6956BLKXXXXXXXXXXXXXXX",
         "an edit to stream",
         1_736_942_400_000,
@@ -6417,7 +6360,7 @@ async fn lifecycle_default_from_start_is_equivalent_to_always_foreground() {
 ///    responder-authored ops the responder's engine can no longer produce.
 /// 3. Responder's orchestrator returns `ResetRequired`; server.rs then runs
 ///    `try_offer_loro_snapshot_catchup` which streams the responder's
-///    per-space Loro snapshot(s) as `LoroSync { Snapshot }`.
+///    Loro snapshot(s) as `LoroSync { Snapshot }`.
 /// 4. Initiator's catch-up (`try_receive_snapshot_catchup`) MERGES the
 ///    snapshot into its own engine and reprojects SQL — no wipe.
 /// 5. Verify: initiator's DB + engine reflect the responder's block, and the
@@ -6450,6 +6393,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
             position: Some(1),
             index: None,
             content: "compacted-state content".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -6459,9 +6403,9 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     resp_mat.flush_foreground().await.unwrap();
 
     // Mirror the op into the responder's ENGINE (dispatch_op writes only
-    // the SQL projection) so its per-space Loro vv holds one FEAT6_RESP op —
+    // the SQL projection) so its Loro vv holds one FEAT6_RESP op —
     // the local frontier the own-lineage-loss reset check compares against.
-    let resp_space = agaric_store::space::SpaceId::from_trusted("01HZFEAT6SPACEXXXXXXXXXXXX");
+    let resp_space = agaric_engine::loro::doc_key::DocKey::vault();
     let resp_state = resp_mat.loro_state();
     agaric_engine::merge::engine_apply(
         &format!("FEAT6_RESP/{}", record.seq),
@@ -6472,9 +6416,9 @@ async fn end_to_end_compact_then_snapshot_catchup() {
             position: Some(1),
             index: None,
             content: "compacted-state content".into(),
+            space_id: None,
         }),
         "FEAT6_RESP",
-        &resp_space,
         &record.created_at.to_string(),
         resp_state,
     );
@@ -6621,14 +6565,14 @@ async fn end_to_end_compact_then_snapshot_catchup() {
         Some(crate::sync_daemon::snapshot_transfer::EngineReloadCtx {
             registry: &init_state.registry,
             device_id: "FEAT6_INIT",
-            inbound: None,
             paired_peer: false,
         }),
     )
     .await
     .expect("catch-up must succeed end-to-end");
 
-    // Let the server task finish cleanly.
+    // The responder waits for the initiator to hang up.
+    client.conn.close(0u32.into(), b"test done");
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), server_task).await;
 
     init_mat.flush_background().await.unwrap();
@@ -6675,8 +6619,8 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     // The initiator's engine merged the responder's snapshot — the
     // block is present in the live engine, not just SQL.
     {
-        let space = agaric_store::space::SpaceId::from_trusted("01HZFEAT6SPACEXXXXXXXXXXXX");
-        let mut g = init_state.registry.for_space(&space, "FEAT6_INIT").unwrap();
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
+        let mut g = init_state.registry.for_doc(&space, "FEAT6_INIT").unwrap();
         assert!(
             g.engine_mut().read_block("FEAT6BLK001").unwrap().is_some(),
             "#2503: merged responder block must be present in the initiator engine"
@@ -6761,7 +6705,7 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
     // under the RESPONDER's own peer id, for a space its (empty) registry holds
     // no local vv for. That is `check_reset_required`'s missing-local-space
     // case, and it is what B's restored-from-an-older-backup engine looks like.
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ4960SPACEXXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let crafted_resp_vv = {
         let mut craft =
             agaric_engine::loro::engine::LoroEngine::with_peer_id(RESP_DEV).expect("craft engine");
@@ -6815,13 +6759,14 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
         Some(crate::sync_daemon::snapshot_transfer::EngineReloadCtx {
             registry: &init_state.registry,
             device_id: INIT_DEV,
-            inbound: None,
             paired_peer: false,
         }),
     )
     .await
     .expect("an empty catch-up is not a sync failure");
 
+    // The responder waits for the initiator to hang up.
+    client.conn.close(0u32.into(), b"test done");
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), server_task).await;
 
     // ── The responder's user is not told its sync failed ─────────────
@@ -6923,26 +6868,14 @@ async fn pump_full_session_602(
 
 /// Make ONE local edit on a device through the real local-edit
 /// pipeline: op_log append (`append_local_op_at`, the only legitimate
-/// op_log writer) → materializer SQL projection (`dispatch_op`) →
-/// engine dispatch (`merge::engine_apply` — the same dispatcher the
-/// production in-tx via-loro apply mirrors, invoked here against
-/// THIS device's registry because the process-global `OnceLock`
-/// registry cannot represent two devices in one test process).
+/// op_log writer) → materializer apply (`dispatch_op`).
 ///
 /// Crucially this seeds ONLY the device's own state — nothing is ever
 /// hand-written into the PEER's op_log (no real flow does).
-// Surfaced once clippy began linting test targets (`--all-targets`).
-// This is a test fixture that mirrors the local-edit pipeline's full
-// parameter set (pool, materializer, engine state, device, space, block,
-// content, timestamp); bundling them into a struct would obscure the
-// call sites more than it helps. Allow the arg count for the helper.
-#[allow(clippy::too_many_arguments)]
 async fn make_local_edit_602(
     pool: &SqlitePool,
     mat: &Materializer,
-    state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
-    space: &agaric_store::space::SpaceId,
     block_id: &str,
     content: &str,
     ts: i64,
@@ -6955,34 +6888,24 @@ async fn make_local_edit_602(
         position: Some(1),
         index: None,
         content: content.into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op_at(pool, device_id, payload.clone(), ts)
         .await
         .expect("append_local_op_at");
     mat.dispatch_op(&record).await.expect("dispatch_op");
     mat.flush_foreground().await.expect("flush_foreground");
-    agaric_engine::merge::engine_apply(
-        &format!("{device_id}/{}", record.seq),
-        &payload,
-        device_id,
-        space,
-        &record.created_at.to_string(),
-        state,
-    );
 }
 
 /// Apply an ARBITRARY local op through the SAME real local-edit
-/// pipeline as `make_local_edit_602` (op_log append → materializer SQL
-/// projection → engine dispatch against THIS device's registry). Lets the
+/// pipeline as `make_local_edit_602` (op_log append → materializer apply). Lets the
 /// real-loopback convergence test seed richer divergent state (tags, typed
 /// properties, soft-deletes) than a single `CreateBlock`, so the
 /// convergence assertions cover more than plain block content.
 async fn apply_local_op_602(
     pool: &SqlitePool,
     mat: &Materializer,
-    state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
-    space: &agaric_store::space::SpaceId,
     payload: agaric_store::op::OpPayload,
     ts: i64,
 ) {
@@ -6991,14 +6914,6 @@ async fn apply_local_op_602(
         .expect("append_local_op_at");
     mat.dispatch_op(&record).await.expect("dispatch_op");
     mat.flush_foreground().await.expect("flush_foreground");
-    agaric_engine::merge::engine_apply(
-        &format!("{device_id}/{}", record.seq),
-        &payload,
-        device_id,
-        space,
-        &record.created_at.to_string(),
-        state,
-    );
 }
 
 /// Two devices that have BOTH made local edits must still be able to sync.
@@ -7027,7 +6942,7 @@ async fn issue602_two_edited_devices_converge_without_reset_required() {
     const DEV_B: &str = "DEV602B";
     const BLOCK_A: &str = "01HZ602BLKAXXXXXXXXXXXXXXX";
     const BLOCK_B: &str = "01HZ602BLKBXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ602SPACEXXXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
@@ -7049,9 +6964,7 @@ async fn issue602_two_edited_devices_converge_without_reset_required() {
     make_local_edit_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         BLOCK_A,
         "edit from device A",
         1_736_942_400_000,
@@ -7060,9 +6973,7 @@ async fn issue602_two_edited_devices_converge_without_reset_required() {
     make_local_edit_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         BLOCK_B,
         "edit from device B",
         1_736_942_401_000,
@@ -7147,11 +7058,11 @@ async fn issue602_two_edited_devices_converge_without_reset_required() {
 
     // ── Convergence: both engines reached the same version vector ────
     let vv_a = {
-        let mut g = state_a.registry.for_space(&space, DEV_A).expect("space A");
+        let mut g = state_a.registry.for_doc(&space, DEV_A).expect("space A");
         g.engine_mut().version_vector()
     };
     let vv_b = {
-        let mut g = state_b.registry.for_space(&space, DEV_B).expect("space B");
+        let mut g = state_b.registry.for_doc(&space, DEV_B).expect("space B");
         g.engine_mut().version_vector()
     };
     let decoded_a = loro::VersionVector::decode(&vv_a).expect("decode vv A");
@@ -7168,15 +7079,14 @@ async fn issue602_two_edited_devices_converge_without_reset_required() {
 }
 
 // ======================================================================
-// A sync session marks only the spaces its imports changed
+// A sync session marks the vault only when an import changed it
 // ======================================================================
 
 const DEV_A_6525: &str = "DEV6525A";
 const DEV_B_6525: &str = "DEV6525B";
-const SPACES_6525: [&str; 2] = ["01HZ6525SPACE1XXXXXXXXXXXX", "01HZ6525SPACE2XXXXXXXXXXXX"];
 
-/// Two paired devices that both hold B's blocks in both [`SPACES_6525`],
-/// every engine saved: nothing is dirty.
+/// Two paired devices that both hold B's block, every engine saved: nothing is
+/// dirty.
 struct ConvergedPair6525 {
     pool_a: SqlitePool,
     mat_a: Materializer,
@@ -7204,10 +7114,7 @@ impl ConvergedPair6525 {
             mat_b,
             _dirs: (dir_a, dir_b),
         };
-        for (n, space) in SPACES_6525.iter().enumerate() {
-            pair.edit_on_b(space, &format!("01HZ6525B{n}XXXXXXXXXXXXXXXX"), "seed")
-                .await;
-        }
+        pair.edit_on_b("01HZ6525BXXXXXXXXXXXXXXXXX", "seed").await;
         pair.pull().await;
         for (pool, mat) in [(&pair.pool_a, &pair.mat_a), (&pair.pool_b, &pair.mat_b)] {
             mat.flush_background().await.unwrap();
@@ -7217,14 +7124,12 @@ impl ConvergedPair6525 {
         pair
     }
 
-    /// Device B creates `block` in `space` through the local-edit pipeline.
-    async fn edit_on_b(&self, space: &str, block: &str, content: &str) {
+    /// Device B creates `block` through the local-edit pipeline.
+    async fn edit_on_b(&self, block: &str, content: &str) {
         make_local_edit_602(
             &self.pool_b,
             &self.mat_b,
-            self.mat_b.loro_state(),
             DEV_B_6525,
-            &agaric_store::space::SpaceId::from_trusted(space),
             block,
             content,
             1_736_942_400_000,
@@ -7262,12 +7167,12 @@ impl ConvergedPair6525 {
     }
 }
 
-/// A session between converged devices marks no space dirty on
+/// A session between converged devices marks nothing dirty on
 /// either side, so the next snapshot pass writes nothing. Reddens if the
-/// responder's export or the puller's import goes back to marking every
-/// space it reads.
+/// responder's export or the puller's import goes back to marking what
+/// it reads.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_session_that_changes_nothing_leaves_every_space_clean_6525() {
+async fn a_session_that_changes_nothing_leaves_the_vault_clean_6525() {
     let pair = ConvergedPair6525::new().await;
 
     pair.pull().await;
@@ -7289,13 +7194,12 @@ async fn a_session_that_changes_nothing_leaves_every_space_clean_6525() {
     pair.shutdown();
 }
 
-/// A session that brings one space's edit leaves exactly that space
-/// dirty on the puller, and none on the responder.
+/// A session that brings an edit leaves the vault dirty on the puller, and
+/// not on the responder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_importing_session_leaves_exactly_the_imported_space_dirty_6525() {
+async fn an_importing_session_leaves_only_the_puller_dirty_6525() {
     let pair = ConvergedPair6525::new().await;
-    pair.edit_on_b(SPACES_6525[1], "01HZ6525NEWXXXXXXXXXXXXXXX", "new")
-        .await;
+    pair.edit_on_b("01HZ6525NEWXXXXXXXXXXXXXXX", "new").await;
     agaric_engine::loro::snapshot::save_all_engines(
         &pair.pool_b,
         &pair.mat_b.loro_state().registry,
@@ -7304,18 +7208,10 @@ async fn an_importing_session_leaves_exactly_the_imported_space_dirty_6525() {
 
     pair.pull().await;
 
-    let dirty: Vec<agaric_store::space::SpaceId> = pair
-        .mat_a
-        .loro_state()
-        .registry
-        .snapshot_dirty_engines()
-        .into_iter()
-        .map(|(space, _, _)| space)
-        .collect();
     assert_eq!(
-        dirty,
-        vec![agaric_store::space::SpaceId::from_trusted(SPACES_6525[1])],
-        "the puller's only dirty space is the one the session imported into"
+        pair.mat_a.loro_state().registry.dirty_count(),
+        1,
+        "the puller imported"
     );
     assert_eq!(
         pair.mat_b.loro_state().registry.dirty_count(),
@@ -7323,316 +7219,6 @@ async fn an_importing_session_leaves_exactly_the_imported_space_dirty_6525() {
         "the responder only read"
     );
     pair.shutdown();
-}
-
-// ======================================================================
-// Multi-space delta sync must not fail on the second LoroSync
-// ======================================================================
-
-/// a responder streamingLoroSync for TWO registered
-/// spaces (the normal case in production: every vault seeds a "Personal"
-/// and a "Work" space) must not fail the puller's session.
-///
-/// `head_exchange_outgoing_loro` streams one `LoroSync` per registered
-/// space, marking only the LAST one `is_last: true`. On the puller side,
-/// `handle_message`'s `LoroSync` arm sets `self.state =
-/// SyncState::ApplyingOps` before importing, and — critically — only
-/// restores `StreamingOps` on the FINAL (`is_last: true`) message; a
-/// non-final message hits `if !is_last { return Ok(None) }` and leaves
-/// the puller parked in `ApplyingOps`. The state-validation match only
-/// accepts `LoroSync` in `StreamingOps | ExchangingHeads`, so the second
-/// `LoroSync` (for the second space) is rejected by the wildcard arm
-/// with "LoroSync received before HeadExchange" and the session fails —
-/// even though the puller never actually saw a HeadExchange-ordering
-/// violation.
-///
-/// This test seeds a responder (device B) with local edits in TWO
-/// distinct, dirty/registered Loro spaces (mirroring the production
-/// Personal + Work default vaults), drives one full session with device
-/// A as the initiator/puller, and asserts both spaces' blocks converge
-/// on the puller and BOTH sides reach `SyncState::Complete` — i.e. no
-/// `Failed` from the second `LoroSync` in the stream.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn issue2536_multi_space_delta_sync_completes() {
-    use crate::sync_protocol::{SyncOrchestrator, SyncState};
-
-    const DEV_A: &str = "DEV2536A";
-    const DEV_B: &str = "DEV2536B";
-    const BLOCK_PERSONAL: &str = "01HZ2536BLKPERSONALXXXXXXX";
-    const BLOCK_WORK: &str = "01HZ2536BLKWORKXXXXXXXXXXX";
-    let space_personal = agaric_store::space::SpaceId::from_trusted("01HZ2536SPACEPERSONALXXXXX");
-    let space_work = agaric_store::space::SpaceId::from_trusted("01HZ2536SPACEWORKXXXXXXXXX");
-
-    let (pool_a, _dir_a) = test_pool().await;
-    let (pool_b, _dir_b) = test_pool().await;
-    let mat_a = Materializer::new(pool_a.clone());
-    let mat_b = Materializer::new(pool_b.clone());
-
-    let state_a = std::sync::Arc::clone(mat_a.loro_state());
-    let state_b = std::sync::Arc::clone(mat_b.loro_state());
-
-    peer_refs::upsert_peer_ref(&pool_a, DEV_B).await.unwrap();
-    peer_refs::upsert_peer_ref(&pool_b, DEV_A).await.unwrap();
-
-    // The responder (B) has touched/dirty edits in TWO distinct spaces —
-    // this is what forces `head_exchange_outgoing_loro` to stream two
-    // `LoroSync` messages (one per space), with only the second marked
-    // `is_last: true`.
-    make_local_edit_602(
-        &pool_b,
-        &mat_b,
-        &state_b,
-        DEV_B,
-        &space_personal,
-        BLOCK_PERSONAL,
-        "personal space content",
-        1_752_000_000_000,
-    )
-    .await;
-    make_local_edit_602(
-        &pool_b,
-        &mat_b,
-        &state_b,
-        DEV_B,
-        &space_work,
-        BLOCK_WORK,
-        "work space content",
-        1_752_000_001_000,
-    )
-    .await;
-    assert_eq!(
-        state_b.registry.dirty_count(),
-        2,
-        "responder must have two dirty/registered spaces going into the session"
-    );
-
-    // ── A initiates, B responds — B streams both spaces to A ─────────
-    let mut init_a = SyncOrchestrator::new(
-        pool_a.clone(),
-        DEV_A.into(),
-        std::sync::Arc::new(mat_a.clone()),
-    )
-    .with_expected_remote_id(DEV_B.into());
-    let mut resp_b = SyncOrchestrator::new(
-        pool_b.clone(),
-        DEV_B.into(),
-        std::sync::Arc::new(mat_b.clone()),
-    )
-    .with_expected_remote_id(DEV_A.into());
-    pump_full_session_602(&mut init_a, &mut resp_b).await;
-
-    assert_eq!(
-        init_a.session().state,
-        SyncState::Complete,
-        "#2536: puller (initiator A) must reach Complete after receiving \
-         LoroSync for BOTH spaces — a Failed state here reproduces the \
-         'LoroSync received before HeadExchange' bug on the second \
-         space's message"
-    );
-    assert_eq!(
-        resp_b.session().state,
-        SyncState::Complete,
-        "#2536: responder B (the streamer) must also reach Complete"
-    );
-
-    mat_a.flush_background().await.unwrap();
-
-    // ── Convergence: puller's DB holds BOTH spaces' blocks ────────────
-    for (block_id, content) in [
-        (BLOCK_PERSONAL, "personal space content"),
-        (BLOCK_WORK, "work space content"),
-    ] {
-        let row: Option<String> = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
-            .bind(block_id)
-            .fetch_optional(&pool_a)
-            .await
-            .unwrap();
-        assert_eq!(
-            row.as_deref(),
-            Some(content),
-            "puller's DB must hold block {block_id} after multi-space sync"
-        );
-    }
-
-    // ── Convergence: puller's engines match the responder's per-space ──
-    for (label, space, block_id) in [
-        ("personal", &space_personal, BLOCK_PERSONAL),
-        ("work", &space_work, BLOCK_WORK),
-    ] {
-        let mut g = state_a
-            .registry
-            .for_space(space, DEV_A)
-            .expect("puller space");
-        let block = g
-            .engine_mut()
-            .read_block(block_id)
-            .unwrap()
-            .unwrap_or_else(|| panic!("puller engine must have {label} space's block"));
-        let _ = block;
-    }
-
-    mat_a.shutdown();
-    mat_b.shutdown();
-}
-
-/// Pin the INTERMEDIATE puller
-/// state between the two streamed `LoroSync` messages, not just the
-/// terminal `Complete`.
-///
-/// The end-to-end `issue2536_multi_space_delta_sync_completes` test only
-/// pins the `self.state = StreamingOps` half of the fix: the daemon's
-/// state-validation match reads `self.state`, so reverting only that line
-/// makes the second `LoroSync` fail validation and the pump panics. But
-/// the fix also restores `self.session.state`, and NOTHING in the
-/// end-to-end test observes `session().state` mid-stream — reverting only
-/// the `self.session.state` line still passes that test.
-///
-/// This test drives the initiator's `handle_message` MANUALLY (no pump)
-/// and, after delivering the first non-final `LoroSync`, asserts
-/// `init_a.session().state == StreamingOps`. That directly pins the
-/// `self.session.state = StreamingOps` line: without it the puller would
-/// be observably parked in `ApplyingOps` between messages. It then feeds
-/// the final `LoroSync` and asserts the terminal `Complete`, and confirms
-/// no intermediate handle_message errored.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn issue2536_puller_rests_in_streaming_ops_between_loro_messages() {
-    use crate::sync_protocol::{SyncMessage, SyncOrchestrator, SyncState};
-
-    const DEV_A: &str = "DEV2536IA";
-    const DEV_B: &str = "DEV2536IB";
-    const BLOCK_PERSONAL: &str = "01HZ2536IBLKPERSONALXXXXXX";
-    const BLOCK_WORK: &str = "01HZ2536IBLKWORKXXXXXXXXXX";
-    let space_personal = agaric_store::space::SpaceId::from_trusted("01HZ2536ISPACEPERSONALXXXX");
-    let space_work = agaric_store::space::SpaceId::from_trusted("01HZ2536ISPACEWORKXXXXXXXX");
-
-    let (pool_a, _dir_a) = test_pool().await;
-    let (pool_b, _dir_b) = test_pool().await;
-    let mat_a = Materializer::new(pool_a.clone());
-    let mat_b = Materializer::new(pool_b.clone());
-
-    let state_b = std::sync::Arc::clone(mat_b.loro_state());
-
-    peer_refs::upsert_peer_ref(&pool_a, DEV_B).await.unwrap();
-    peer_refs::upsert_peer_ref(&pool_b, DEV_A).await.unwrap();
-
-    make_local_edit_602(
-        &pool_b,
-        &mat_b,
-        &state_b,
-        DEV_B,
-        &space_personal,
-        BLOCK_PERSONAL,
-        "personal space content",
-        1_752_000_000_000,
-    )
-    .await;
-    make_local_edit_602(
-        &pool_b,
-        &mat_b,
-        &state_b,
-        DEV_B,
-        &space_work,
-        BLOCK_WORK,
-        "work space content",
-        1_752_000_001_000,
-    )
-    .await;
-    assert_eq!(state_b.registry.dirty_count(), 2, "two dirty spaces seeded");
-
-    let mut init_a = SyncOrchestrator::new(
-        pool_a.clone(),
-        DEV_A.into(),
-        std::sync::Arc::new(mat_a.clone()),
-    )
-    .with_expected_remote_id(DEV_B.into());
-    let mut resp_b = SyncOrchestrator::new(
-        pool_b.clone(),
-        DEV_B.into(),
-        std::sync::Arc::new(mat_b.clone()),
-    )
-    .with_expected_remote_id(DEV_A.into());
-
-    // A -> B: HeadExchange.
-    let head = init_a.start().await.expect("initiator start");
-
-    // B handles HeadExchange, streams its two LoroSync messages.
-    let first_loro = resp_b
-        .handle_message(wire_roundtrip_602(&head))
-        .await
-        .expect("responder handles HeadExchange")
-        .expect("responder replies with first LoroSync");
-    let mut streamed: Vec<SyncMessage> = vec![first_loro];
-    while let Some(m) = resp_b.next_message() {
-        streamed.push(m);
-    }
-    // B authored two ops that A lacks and A advertises
-    // op_log_replication, so B now streams two LoroSync (one per dirty space)
-    // PLUS an OpLogBatch audit tail. The two LoroSync are therefore both
-    // non-final; the OpLogBatch carries the single `is_last`.
-    assert_eq!(
-        streamed.len(),
-        3,
-        "responder streams two LoroSync (one per dirty space) + one OpLogBatch tail (#2481)"
-    );
-    for (i, m) in streamed.iter().take(2).enumerate() {
-        match m {
-            SyncMessage::LoroSync { is_last, .. } => assert!(
-                !is_last,
-                "LoroSync #{i} must be non-final — the OpLogBatch tail carries is_last"
-            ),
-            other => panic!("expected LoroSync at {i}, got {other:?}"),
-        }
-    }
-    match &streamed[2] {
-        SyncMessage::OpLogBatch { is_last, records } => {
-            assert!(is_last, "the OpLogBatch tail is the final streamed message");
-            assert!(
-                !records.is_empty(),
-                "B replicates its two authored ops as audit records"
-            );
-        }
-        other => panic!("expected an OpLogBatch tail, got {other:?}"),
-    }
-
-    // A handles the two non-final LoroSync messages. Each returns Ok(None) and
-    // parks in StreamingOps, NOT ApplyingOps.
-    for m in streamed.iter().take(2) {
-        let r = init_a
-            .handle_message(wire_roundtrip_602(m))
-            .await
-            .expect("initiator handles a non-final LoroSync without error");
-        assert!(r.is_none(), "non-final LoroSync yields no immediate reply");
-        assert_eq!(
-            init_a.session().state,
-            SyncState::StreamingOps,
-            "#2536: between stream messages the puller must rest in \
-             StreamingOps (pins `self.session.state`); ApplyingOps here means \
-             the `self.session.state` line was dropped"
-        );
-        assert!(
-            !init_a.is_terminal(),
-            "puller must not be terminal mid-stream"
-        );
-    }
-
-    // A handles the FINAL message (the OpLogBatch tail) -> Complete + SyncComplete.
-    let r_final = init_a
-        .handle_message(wire_roundtrip_602(&streamed[2]))
-        .await
-        .expect("initiator handles the final OpLogBatch without error")
-        .expect("the final message yields a SyncComplete reply");
-    assert!(
-        matches!(r_final, SyncMessage::SyncComplete { .. }),
-        "the final message must reply SyncComplete, got {r_final:?}"
-    );
-    assert_eq!(
-        init_a.session().state,
-        SyncState::Complete,
-        "#2536: puller must reach Complete after the final message"
-    );
-
-    mat_a.shutdown();
-    mat_b.shutdown();
 }
 
 // ======================================================================
@@ -7791,20 +7377,15 @@ async fn holds_block_6551(device: &Device2141, block_id: &str) -> bool {
         .unwrap()
 }
 
-const SPACE_6551: &str = "01HZ6551SPACEXXXXXXXXXXXXX";
-
 /// Two paired devices, each holding the other's one block.
 async fn converged_pair_6551() -> (Device2141, Device2141) {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_6551);
     let mut devices = make_n_devices_2141(&["DEV6551A", "DEV6551B"]).await;
     for (n, dev) in devices.iter().enumerate() {
         let block = format!("01HZ6551SEED{n:0>14}");
         make_local_edit_602(
             &dev.pool,
             &dev.mat,
-            &dev.state,
             &dev.id,
-            &space,
             &block,
             "seed",
             1_736_942_400_000,
@@ -7825,7 +7406,6 @@ async fn converged_pair_6551() -> (Device2141, Device2141) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_edit_costs_one_pull_back_and_a_converged_pair_none_6551() {
     const EDIT: &str = "01HZ6551EDITXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_6551);
     let (a, b) = converged_pair_6551().await;
 
     let idle_pull_backs = async || {
@@ -7841,9 +7421,7 @@ async fn an_edit_costs_one_pull_back_and_a_converged_pair_none_6551() {
     make_local_edit_602(
         &a.pool,
         &a.mat,
-        &a.state,
         &a.id,
-        &space,
         EDIT,
         "typed on A",
         1_736_942_500_000,
@@ -7876,73 +7454,50 @@ async fn an_edit_costs_one_pull_back_and_a_converged_pair_none_6551() {
 }
 
 /// A gap a pull cannot close prompts one pull-back, not one per
-/// session. A holds a block its export gate refuses to send (live in the
-/// engine, deleted in SQL, with a quarantined inbound change that keeps the
-/// export's repair off the space), so B stays behind however often it
-/// pulls; B asks again only once A's advertisement has moved.
+/// session. B is put back to what it held before each pull, so it stays behind
+/// however often it pulls; it asks again only once A's advertisement has moved.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_gap_no_pull_can_close_is_pulled_for_once_6551() {
-    const WITHHELD: &str = "01HZ6551WITHHELDXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_6551);
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let (a, b) = converged_pair_6551().await;
-
-    let withhold_a_block = async |block: &str| {
+    let behind = {
+        let mut guard = b.state.registry.for_doc(&space, &b.id).unwrap();
+        guard.engine_mut().export_snapshot().unwrap()
+    };
+    // A snapshot stamps the doc: A takes the stamp, so it lacks nothing of B's.
+    pull_counting_pull_backs_6551(&a, &b).await;
+    let put_b_back = || {
+        let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id(&b.id).unwrap();
+        engine.import(&behind).unwrap();
+        b.state.registry.install_engine(space.clone(), engine);
+    };
+    let write_on_a = |block: &str| {
         a.state
             .registry
-            .for_space(&space, &a.id)
+            .for_doc(&space, &a.id)
             .unwrap()
             .engine_mut()
-            .apply_create_block(block, "content", "withheld", None, 9)
+            .apply_create_block(block, "content", "out of reach", None, 9)
             .unwrap();
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-             VALUES (?, 'content', 'withheld', NULL, 9, ?)",
-        )
-        .bind(block)
-        .bind(agaric_store::db::now_ms())
-        .execute(&a.pool)
-        .await
-        .unwrap();
     };
-    // A change the engine already holds: the kind that keeps the repair off.
-    let held: Vec<(String, i32)> =
-        loro::VersionVector::decode(&a.state.registry.loro_vv(&space).unwrap())
-            .unwrap()
-            .iter()
-            .map(|(peer, counter)| (peer.to_string(), *counter))
-            .collect();
-    sqlx::query(
-        "INSERT INTO loro_sync_quarantine (inbox_id, space_id, bytes, declared_end_vv, \
-         last_reason, unresolved_boots, first_seen_at_ms, quarantined_at_ms) \
-         VALUES (1, ?, x'00', ?, 'projection failed', 5, 0, 0)",
-    )
-    .bind(space.as_str())
-    .bind(serde_json::to_string(&held).unwrap())
-    .execute(&a.pool)
-    .await
-    .unwrap();
-    withhold_a_block(WITHHELD).await;
 
+    write_on_a("01HZ6551WITHHELDXXXXXXXXXX");
     assert_eq!(
         pull_counting_pull_backs_6551(&a, &b).await,
         1,
         "first shown"
     );
-    assert_eq!(pull_counting_pull_backs_6551(&b, &a).await, 0);
-    assert!(
-        !holds_block_6551(&b, WITHHELD).await,
-        "precondition: the pull-back could not close the gap"
-    );
     for _resync in 0..3 {
+        assert_eq!(pull_counting_pull_backs_6551(&b, &a).await, 0);
+        put_b_back();
         assert_eq!(
             pull_counting_pull_backs_6551(&a, &b).await,
             0,
             "the same advertisement, already pulled for"
         );
-        assert_eq!(pull_counting_pull_backs_6551(&b, &a).await, 0);
     }
 
-    withhold_a_block("01HZ6551WITHHELD2XXXXXXXXX").await;
+    write_on_a("01HZ6551WITHHELD2XXXXXXXXX");
     assert_eq!(
         pull_counting_pull_backs_6551(&a, &b).await,
         1,
@@ -8004,7 +7559,6 @@ async fn cache_route_to_6551(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_local_edit_reaches_the_other_running_device_6551() {
     const EDIT: &str = "01HZ6551DAEMONEDITXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_6551);
     let (a, b) = converged_pair_6551().await;
     let (secret_a, secret_b) = (SecretKey::generate(), SecretKey::generate());
     let new_scheduler = || {
@@ -8024,9 +7578,7 @@ async fn a_local_edit_reaches_the_other_running_device_6551() {
     make_local_edit_602(
         &a.pool,
         &a.mat,
-        &a.state,
         &a.id,
-        &space,
         EDIT,
         "typed on A",
         1_736_942_500_000,
@@ -8093,7 +7645,7 @@ async fn issue5608_attachments_reach_the_other_device_over_real_loopback() {
     const BLOCK: &str = "01HZ5608IMGBLOCKXXXXXXXXXX";
     const IMG: &str = "01HZ5608ATTIMGXXXXXXXXXXXX";
     const DOC: &str = "01HZ5608ATTDOCXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ5608SPACEXXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let devices = make_n_devices_2141(&["DEV5608A", "DEV5608B"]).await;
     let (a, b) = (&devices[0], &devices[1]);
     let ts = 1_736_942_400_000;
@@ -8123,20 +7675,11 @@ async fn issue5608_attachments_reach_the_other_device_over_real_loopback() {
         })
     };
 
-    make_local_edit_602(&a.pool, &a.mat, &a.state, &a.id, &space, BLOCK, "img", ts).await;
+    make_local_edit_602(&a.pool, &a.mat, &a.id, BLOCK, "img", ts).await;
     let bytes = b"png bytes";
     crate::sync_files::write_attachment_file(a._dir.path(), &format!("attachments/{IMG}"), bytes)
         .unwrap();
-    apply_local_op_602(
-        &a.pool,
-        &a.mat,
-        &a.state,
-        &a.id,
-        &space,
-        add(IMG, "photo.png"),
-        ts + 1,
-    )
-    .await;
+    apply_local_op_602(&a.pool, &a.mat, &a.id, add(IMG, "photo.png"), ts + 1).await;
 
     sync_both_ways_5608(a, b).await;
 
@@ -8157,9 +7700,7 @@ async fn issue5608_attachments_reach_the_other_device_over_real_loopback() {
     apply_local_op_602(
         &a.pool,
         &a.mat,
-        &a.state,
         &a.id,
-        &space,
         rename(IMG, "photo.png", "holiday.png"),
         ts + 2,
     )
@@ -8171,16 +7712,7 @@ async fn issue5608_attachments_reach_the_other_device_over_real_loopback() {
         "a rename converges"
     );
 
-    apply_local_op_602(
-        &a.pool,
-        &a.mat,
-        &a.state,
-        &a.id,
-        &space,
-        delete(IMG, "holiday.png"),
-        ts + 3,
-    )
-    .await;
+    apply_local_op_602(&a.pool, &a.mat, &a.id, delete(IMG, "holiday.png"), ts + 3).await;
     sync_both_ways_5608(a, b).await;
     assert_eq!(
         attachment_rows_5608(&b.pool).await,
@@ -8188,33 +7720,13 @@ async fn issue5608_attachments_reach_the_other_device_over_real_loopback() {
         "a delete removes B's row"
     );
 
-    apply_local_op_602(
-        &a.pool,
-        &a.mat,
-        &a.state,
-        &a.id,
-        &space,
-        add(DOC, "doc.png"),
-        ts + 4,
-    )
-    .await;
+    apply_local_op_602(&a.pool, &a.mat, &a.id, add(DOC, "doc.png"), ts + 4).await;
     sync_both_ways_5608(a, b).await;
-    apply_local_op_602(
-        &a.pool,
-        &a.mat,
-        &a.state,
-        &a.id,
-        &space,
-        delete(DOC, "doc.png"),
-        ts + 5,
-    )
-    .await;
+    apply_local_op_602(&a.pool, &a.mat, &a.id, delete(DOC, "doc.png"), ts + 5).await;
     apply_local_op_602(
         &b.pool,
         &b.mat,
-        &b.state,
         &b.id,
-        &space,
         rename(DOC, "doc.png", "renamed.png"),
         ts + 6,
     )
@@ -8271,7 +7783,6 @@ async fn a_peer_row_carries_the_hash_and_held_bytes_are_not_requested_again_5608
     const BLOCK: &str = "01HZ5608HASHBLOCKXXXXXXXXX";
     const IMG: &str = "01HZ5608HASHIMGXXXXXXXXXXX";
     const COPY: &str = "01HZ5608HASHCOPYXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ5608HASHSPACEXXXXXXXXX");
     let devices = make_n_devices_2141(&["DEV5608HA", "DEV5608HB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
     let ts = 1_736_942_400_000;
@@ -8290,7 +7801,7 @@ async fn a_peer_row_carries_the_hash_and_held_bytes_are_not_requested_again_5608
         })
     };
 
-    make_local_edit_602(&a.pool, &a.mat, &a.state, &a.id, &space, BLOCK, "img", ts).await;
+    make_local_edit_602(&a.pool, &a.mat, &a.id, BLOCK, "img", ts).await;
     for id in [IMG, COPY] {
         crate::sync_files::write_attachment_file(
             a._dir.path(),
@@ -8299,7 +7810,7 @@ async fn a_peer_row_carries_the_hash_and_held_bytes_are_not_requested_again_5608
         )
         .unwrap();
     }
-    apply_local_op_602(&a.pool, &a.mat, &a.state, &a.id, &space, add(IMG), ts + 1).await;
+    apply_local_op_602(&a.pool, &a.mat, &a.id, add(IMG), ts + 1).await;
 
     assert_eq!(
         files_requested_5608(b, a).await,
@@ -8314,7 +7825,7 @@ async fn a_peer_row_carries_the_hash_and_held_bytes_are_not_requested_again_5608
             .unwrap();
     assert_eq!(b_hash, Some(hash.clone()), "B's row carries the add's hash");
 
-    apply_local_op_602(&a.pool, &a.mat, &a.state, &a.id, &space, add(COPY), ts + 2).await;
+    apply_local_op_602(&a.pool, &a.mat, &a.id, add(COPY), ts + 2).await;
     assert_eq!(
         files_requested_5608(b, a).await,
         0,
@@ -8349,7 +7860,6 @@ async fn a_peer_row_carries_the_hash_and_held_bytes_are_not_requested_again_5608
 async fn issue2481_op_authored_on_a_replicates_into_b_op_log_over_real_socket() {
     use crate::sync_protocol::SyncState;
 
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2481REPLSPACEXXXXXXXXX");
     let devices = make_n_devices_2141(&["DEV2481AA", "DEV2481BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
 
@@ -8357,9 +7867,7 @@ async fn issue2481_op_authored_on_a_replicates_into_b_op_log_over_real_socket() 
     make_local_edit_602(
         &a.pool,
         &a.mat,
-        &a.state,
         &a.id,
-        &space,
         "01HZ2481BLKAXXXXXXXXXXXXXX",
         "edit from A",
         1_736_942_400_000,
@@ -8450,6 +7958,7 @@ async fn issue2593_oversized_op_record_replicates_over_real_socket() {
         position: Some(0),
         index: None,
         content: big_content.clone(),
+        space_id: None,
     });
     agaric_store::op_log::append_local_op_at(&a.pool, &a.id, payload, 1_736_942_400_000)
         .await
@@ -8527,16 +8036,13 @@ async fn issue2593_oversized_op_record_replicates_over_real_socket() {
 async fn issue2481_device_recovers_own_lost_op_history_from_peer_over_real_socket() {
     use crate::sync_protocol::SyncState;
 
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2481HEALSPACEXXXXXXXXX");
     let devices = make_n_devices_2141(&["DEV2481HA", "DEV2481HB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
 
     make_local_edit_602(
         &a.pool,
         &a.mat,
-        &a.state,
         &a.id,
-        &space,
         "01HZ2481HEALBLKAXXXXXXXXXX",
         "edit from A",
         1_736_942_400_000,
@@ -8664,7 +8170,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     // Device B's blocks: a content block plus a tag block it links.
     const BLOCK_B: &str = "01HZ2129BLKBXXXXXXXXXXXXXX";
     const TAG_B: &str = "01HZ2129TAGBXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2129SPACEXXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
@@ -8686,9 +8192,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     make_local_edit_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         BLOCK_A,
         "edit from device A",
         1_736_942_400_000,
@@ -8698,9 +8202,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         // A NON-reserved key so the value projects into `block_properties`
         // (the reserved keys `todo_state`/`priority`/`due_date`/
         // `scheduled_date` are column-backed on `blocks` instead — see
@@ -8723,9 +8225,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         OpPayload::CreateBlock(CreateBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_A_DEL),
             block_type: "content".into(),
@@ -8733,6 +8233,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
             position: Some(2),
             index: None,
             content: "to be deleted".into(),
+            space_id: None,
         }),
         1_736_942_400_200,
     )
@@ -8740,9 +8241,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         OpPayload::DeleteBlock(DeleteBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_A_DEL),
         }),
@@ -8755,9 +8254,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     make_local_edit_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         BLOCK_B,
         "edit from device B",
         1_736_942_401_000,
@@ -8767,9 +8264,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         OpPayload::CreateBlock(CreateBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(TAG_B),
             block_type: "tag".into(),
@@ -8777,6 +8272,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
             position: Some(2),
             index: None,
             content: "important".into(),
+            space_id: None,
         }),
         1_736_942_401_100,
     )
@@ -8785,9 +8281,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         OpPayload::AddTag(AddTagPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_B),
             tag_id: agaric_core::ulid::BlockId::from_trusted(TAG_B),
@@ -8879,11 +8373,11 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
 
     // ── Convergence: both engines reached the same version vector ────
     let vv_a = {
-        let mut g = state_a.registry.for_space(&space, DEV_A).expect("space A");
+        let mut g = state_a.registry.for_doc(&space, DEV_A).expect("space A");
         g.engine_mut().version_vector()
     };
     let vv_b = {
-        let mut g = state_b.registry.for_space(&space, DEV_B).expect("space B");
+        let mut g = state_b.registry.for_doc(&space, DEV_B).expect("space B");
         g.engine_mut().version_vector()
     };
     let decoded_a = loro::VersionVector::decode(&vv_a).expect("decode vv A");
@@ -8905,11 +8399,11 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
         "#2129 idempotence: a re-sync of converged devices must complete"
     );
     let vv_a2 = {
-        let mut g = state_a.registry.for_space(&space, DEV_A).expect("space A");
+        let mut g = state_a.registry.for_doc(&space, DEV_A).expect("space A");
         g.engine_mut().version_vector()
     };
     let vv_b2 = {
-        let mut g = state_b.registry.for_space(&space, DEV_B).expect("space B");
+        let mut g = state_b.registry.for_doc(&space, DEV_B).expect("space B");
         g.engine_mut().version_vector()
     };
     assert_eq!(
@@ -8961,7 +8455,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
     const BLOCK_C: &str = "01HZ21290000000000000000CC";
     const BLOCK_D: &str = "01HZ21290000000000000000DD";
     const BLOCK_E: &str = "01HZ21290000000000000000EE";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2129MOVESPACEXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
@@ -8983,7 +8477,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
         (BLOCK_D, "to delete then restore"),
         (BLOCK_E, "to delete then purge"),
     ] {
-        make_local_edit_602(&pool_a, &mat_a, &state_a, DEV_A, &space, block, content, ts).await;
+        make_local_edit_602(&pool_a, &mat_a, DEV_A, block, content, ts).await;
         ts += 1_000;
     }
 
@@ -9019,9 +8513,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         OpPayload::MoveBlock(MoveBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_C),
             new_parent_id: Some(agaric_core::ulid::BlockId::from_trusted(BLOCK_P)),
@@ -9038,9 +8530,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         OpPayload::DeleteBlock(DeleteBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_D),
         }),
@@ -9051,9 +8541,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         OpPayload::RestoreBlock(RestoreBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_D),
             // The restore guard matches the delete op's epoch-ms created_at.
@@ -9069,9 +8557,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         OpPayload::DeleteBlock(DeleteBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_E),
         }),
@@ -9082,9 +8568,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
     apply_local_op_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_E),
             space_id: None,
@@ -9154,11 +8638,11 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
 
     // ── Engines converged to the same version vector ─────────────────────
     let vv_a = {
-        let mut g = state_a.registry.for_space(&space, DEV_A).expect("space A");
+        let mut g = state_a.registry.for_doc(&space, DEV_A).expect("space A");
         g.engine_mut().version_vector()
     };
     let vv_b = {
-        let mut g = state_b.registry.for_space(&space, DEV_B).expect("space B");
+        let mut g = state_b.registry.for_doc(&space, DEV_B).expect("space B");
         g.engine_mut().version_vector()
     };
     assert_eq!(
@@ -9189,7 +8673,7 @@ async fn issue2006_concurrent_same_block_edits_converge_deterministically() {
     const DEV_A: &str = "DEV2006A";
     const DEV_B: &str = "DEV2006B";
     const BLOCK_SHARED: &str = "01HZ2006BLKXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2006SPACEXXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
@@ -9207,9 +8691,7 @@ async fn issue2006_concurrent_same_block_edits_converge_deterministically() {
     make_local_edit_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         BLOCK_SHARED,
         "content from A",
         1_736_942_400_000,
@@ -9218,9 +8700,7 @@ async fn issue2006_concurrent_same_block_edits_converge_deterministically() {
     make_local_edit_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         BLOCK_SHARED,
         "content from B",
         1_736_942_401_000,
@@ -9306,11 +8786,11 @@ async fn issue2006_concurrent_same_block_edits_converge_deterministically() {
 
     // ── Convergence: identical version vectors ───────────────────────
     let vv_a = {
-        let mut g = state_a.registry.for_space(&space, DEV_A).expect("space A");
+        let mut g = state_a.registry.for_doc(&space, DEV_A).expect("space A");
         g.engine_mut().version_vector()
     };
     let vv_b = {
-        let mut g = state_b.registry.for_space(&space, DEV_B).expect("space B");
+        let mut g = state_b.registry.for_doc(&space, DEV_B).expect("space B");
         g.engine_mut().version_vector()
     };
     assert_eq!(
@@ -9353,7 +8833,7 @@ async fn issue2006_interrupted_then_resumed_transfer_converges() {
     const DEV_B: &str = "DEV2006IRB";
     const BLOCK_A: &str = "01HZ2006IRBLKAXXXXXXXXXXXX";
     const BLOCK_B: &str = "01HZ2006IRBLKBXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2006IRSPACEXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
@@ -9370,9 +8850,7 @@ async fn issue2006_interrupted_then_resumed_transfer_converges() {
     make_local_edit_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         BLOCK_A,
         "edit from device A",
         1_736_942_400_000,
@@ -9381,9 +8859,7 @@ async fn issue2006_interrupted_then_resumed_transfer_converges() {
     make_local_edit_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         BLOCK_B,
         "edit from device B",
         1_736_942_401_000,
@@ -9517,11 +8993,11 @@ async fn issue2006_interrupted_then_resumed_transfer_converges() {
 
     // ── Convergence: identical version vectors. ──────────────────────────
     let vv_a = {
-        let mut g = state_a.registry.for_space(&space, DEV_A).expect("space A");
+        let mut g = state_a.registry.for_doc(&space, DEV_A).expect("space A");
         g.engine_mut().version_vector()
     };
     let vv_b = {
-        let mut g = state_b.registry.for_space(&space, DEV_B).expect("space B");
+        let mut g = state_b.registry.for_doc(&space, DEV_B).expect("space B");
         g.engine_mut().version_vector()
     };
     assert_eq!(
@@ -9556,13 +9032,11 @@ async fn issue610_only_the_puller_records_synced_at() {
     const DEV_A: &str = "DEV610A";
     const DEV_B: &str = "DEV610B";
     const BLOCK_B: &str = "01HZ610BLKBXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ610SPACEXXXXXXXXXXXXXX");
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
     let mat_a = Materializer::new(pool_a.clone());
     let mat_b = Materializer::new(pool_b.clone());
-    let state_b = std::sync::Arc::clone(mat_b.loro_state());
 
     // Mutually paired; both peer rows start with synced_at = NULL.
     peer_refs::upsert_peer_ref(&pool_a, DEV_B).await.unwrap();
@@ -9572,9 +9046,7 @@ async fn issue610_only_the_puller_records_synced_at() {
     make_local_edit_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         BLOCK_B,
         "edit from device B",
         1_736_942_401_000,
@@ -9670,13 +9142,11 @@ async fn issue4084_responder_only_device_records_streamed_at() {
     const DEV_A: &str = "DEV4084A";
     const DEV_B: &str = "DEV4084B";
     const BLOCK_B: &str = "01HZ4084BLKBXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ4084SPACEXXXXXXXXXXXXX");
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
     let mat_a = Materializer::new(pool_a.clone());
     let mat_b = Materializer::new(pool_b.clone());
-    let state_b = std::sync::Arc::clone(mat_b.loro_state());
 
     peer_refs::upsert_peer_ref(&pool_a, DEV_B).await.unwrap();
     peer_refs::upsert_peer_ref(&pool_b, DEV_A).await.unwrap();
@@ -9685,9 +9155,7 @@ async fn issue4084_responder_only_device_records_streamed_at() {
     make_local_edit_602(
         &pool_b,
         &mat_b,
-        &state_b,
         DEV_B,
-        &space,
         BLOCK_B,
         "edit from device B",
         1_736_942_401_000,
@@ -9788,13 +9256,11 @@ async fn issue610_empty_registry_initiator_records_via_synccomplete() {
     const DEV_A: &str = "DEV610EA";
     const DEV_B: &str = "DEV610EB";
     const BLOCK_A: &str = "01HZ610EBLKAXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ610ESPACEXXXXXXXXXXXXX");
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
     let mat_a = Materializer::new(pool_a.clone());
     let mat_b = Materializer::new(pool_b.clone());
-    let state_a = std::sync::Arc::clone(mat_a.loro_state());
 
     peer_refs::upsert_peer_ref(&pool_a, DEV_B).await.unwrap();
     peer_refs::upsert_peer_ref(&pool_b, DEV_A).await.unwrap();
@@ -9804,9 +9270,7 @@ async fn issue610_empty_registry_initiator_records_via_synccomplete() {
     make_local_edit_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         BLOCK_A,
         "edit from device A",
         1_736_942_400_000,
@@ -9879,8 +9343,7 @@ async fn issue610_empty_registry_initiator_records_via_synccomplete() {
 /// `SyncComplete`-receive arm that carries every other completion's
 /// bookkeeping, so without its own write it would record nothing whatsoever: no
 /// `streamed_at`, no `synced_at`, no `loro_vv_bytes`. A device whose sessions all
-/// take this branch — a fresh install, or one whose spaces the freshness gate
-/// keeps refusing — would complete session after session while its `peer_refs`
+/// take this branch, as a fresh install's do, would complete session after session while its `peer_refs`
 /// row stayed as blank as a peer it had never met.
 ///
 /// Which column it writes is the substance, not a detail:
@@ -9899,13 +9362,11 @@ async fn issue4096_empty_stream_short_circuit_records_streamed_at() {
     const DEV_A: &str = "DEV4096A";
     const DEV_B: &str = "DEV4096B";
     const BLOCK_A: &str = "01HZ4096BLKAXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ4096SPACEXXXXXXXXXXXXX");
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
     let mat_a = Materializer::new(pool_a.clone());
     let mat_b = Materializer::new(pool_b.clone());
-    let state_a = std::sync::Arc::clone(mat_a.loro_state());
 
     peer_refs::upsert_peer_ref(&pool_a, DEV_B).await.unwrap();
     peer_refs::upsert_peer_ref(&pool_b, DEV_A).await.unwrap();
@@ -9916,9 +9377,7 @@ async fn issue4096_empty_stream_short_circuit_records_streamed_at() {
     make_local_edit_602(
         &pool_a,
         &mat_a,
-        &state_a,
         DEV_A,
-        &space,
         BLOCK_A,
         "edit from device A",
         1_736_942_400_000,
@@ -10032,7 +9491,7 @@ async fn issue4096_empty_stream_short_circuit_records_streamed_at() {
 }
 
 /// Incremental sync (#87 §10.5): when the initiator advertises a
-/// per-space Loro version vector in `HeadExchange`, the responder ships a
+/// Loro version vector in `HeadExchange`, the responder ships a
 /// delta `Update` (the ops since that vv) instead of a full `Snapshot`. A
 /// space the initiator did not advertise — or an older peer that sends no
 /// vvs — still gets a full `Snapshot`. This is what ends the
@@ -10048,44 +9507,23 @@ async fn head_exchange_streams_update_when_initiator_advertises_vv() {
     const DEV_B: &str = "DEVVVB";
     const BLOCK_A: &str = "01HZVVBLKAXXXXXXXXXXXXXXXX";
     const BLOCK_B: &str = "01HZVVBLKBXXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZVVSPACEXXXXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
     let mat_a = Materializer::new(pool_a.clone());
     let mat_b = Materializer::new(pool_b.clone());
     let state_a = std::sync::Arc::clone(mat_a.loro_state());
-    let state_b = std::sync::Arc::clone(mat_b.loro_state());
 
     peer_refs::upsert_peer_ref(&pool_b, DEV_A).await.unwrap();
 
     // Both devices have an edit in the space, so A holds a non-empty vv to
     // advertise and B holds an op A is missing (the delta).
-    make_local_edit_602(
-        &pool_a,
-        &mat_a,
-        &state_a,
-        DEV_A,
-        &space,
-        BLOCK_A,
-        "a",
-        1_736_942_400_000,
-    )
-    .await;
-    make_local_edit_602(
-        &pool_b,
-        &mat_b,
-        &state_b,
-        DEV_B,
-        &space,
-        BLOCK_B,
-        "b",
-        1_736_942_401_000,
-    )
-    .await;
+    make_local_edit_602(&pool_a, &mat_a, DEV_A, BLOCK_A, "a", 1_736_942_400_000).await;
+    make_local_edit_602(&pool_b, &mat_b, DEV_B, BLOCK_B, "b", 1_736_942_401_000).await;
 
     let a_vv = {
-        let mut g = state_a.registry.for_space(&space, DEV_A).expect("space A");
+        let mut g = state_a.registry.for_doc(&space, DEV_A).expect("space A");
         g.engine_mut().version_vector()
     };
     let head = DeviceHead {
@@ -10217,7 +9655,6 @@ async fn issue778_fresh_device_empty_heads_completes_session_against_seeded_resp
     const RESP_DEV: &str = "RESP778";
     const FRESH_DEV: &str = "FRESH778";
     const BLOCK: &str = "01HZ778BLKXXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ778SPACEXXXXXXXXXXXXXX");
 
     // ── Responder: one seeded local edit ─────────────────────────────
     // `handle_incoming_sync` builds its orchestrator against the
@@ -10226,7 +9663,6 @@ async fn issue778_fresh_device_empty_heads_completes_session_against_seeded_resp
     // two-registry `with_loro_state` test seam.
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_mat = Materializer::new(resp_pool.clone());
-    let resp_state = std::sync::Arc::clone(resp_mat.loro_state());
     let resp_scheduler = Arc::new(SyncScheduler::new());
     let resp_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
 
@@ -10236,9 +9672,7 @@ async fn issue778_fresh_device_empty_heads_completes_session_against_seeded_resp
     make_local_edit_602(
         &resp_pool,
         &resp_mat,
-        &resp_state,
         RESP_DEV,
-        &space,
         BLOCK,
         "seeded on responder",
         1_736_942_400_000,
@@ -10400,8 +9834,8 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
     use crate::apply_host::ApplyHost;
     use crate::apply_host::test_support::RecordingApplyHost;
     use crate::sync_protocol::SyncState;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::shared::LoroState;
-    use agaric_store::space::SpaceId;
 
     const RESP_DEV: &str = "RESP5761";
     const INIT_DEV: &str = "INIT5761";
@@ -10409,7 +9843,7 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
     /// A 64 MiB cap on Loro state, which the snapshot must exceed.
     const OLD_CAP_LORO_BYTES: usize = 64 * 1024 * 1024;
     const CONTENT_BYTES: usize = 48 * 1024 * 1024;
-    let space = SpaceId::from_trusted("01HZ5761SPACEXXXXXXXXXXXXX");
+    let space = DocKey::vault();
     let timeout = std::time::Duration::from_secs(120);
 
     let content: String = {
@@ -10424,14 +9858,14 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
     let resp_state = Arc::new(LoroState::new());
     resp_state
         .registry
-        .for_space(&space, RESP_DEV)
+        .for_doc(&space, RESP_DEV)
         .expect("the responder's engine")
         .engine_mut()
         .apply_create_block(BLOCK, "content", &content, None, 1)
         .expect("seed the block");
     let snapshot_len = resp_state
         .registry
-        .for_space(&space, RESP_DEV)
+        .for_doc(&space, RESP_DEV)
         .expect("the responder's engine")
         .engine_mut()
         .export_snapshot()
@@ -10512,7 +9946,7 @@ async fn a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761() {
 
     let in_engine = init_state
         .registry
-        .for_space(&space, INIT_DEV)
+        .for_doc(&space, INIT_DEV)
         .expect("the initiator's engine")
         .engine_mut()
         .read_block_content(BLOCK)
@@ -11194,9 +10628,12 @@ async fn run_session_2141(
 }
 
 /// Decode a device's engine version vector for `space`.
-fn device_vv_2141(dev: &Device2141, space: &agaric_store::space::SpaceId) -> loro::VersionVector {
+fn device_vv_2141(
+    dev: &Device2141,
+    space: &agaric_engine::loro::doc_key::DocKey,
+) -> loro::VersionVector {
     let vv = {
-        let mut g = dev.state.registry.for_space(space, &dev.id).expect("space");
+        let mut g = dev.state.registry.for_doc(space, &dev.id).expect("space");
         g.engine_mut().version_vector()
     };
     loro::VersionVector::decode(&vv).expect("decode vv")
@@ -11237,7 +10674,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
         vec!["DEV2141W", "DEV2141X", "DEV2141Y", "DEV2141Z"],
     ] {
         let n = ids.len();
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ2141SPACEXXXXXXXXXXXXX");
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         let devices = make_n_devices_2141(&ids).await;
 
         // Each device makes a DISTINCT divergent content block. Block ids
@@ -11250,9 +10687,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
             make_local_edit_602(
                 &dev.pool,
                 &dev.mat,
-                &dev.state,
                 &dev.id,
-                &space,
                 &block_id,
                 &format!("edit from {}", dev.id),
                 1_736_942_400_000 + i64::try_from(i).unwrap() * 1_000,
@@ -11267,9 +10702,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
         apply_local_op_602(
             &devices[0].pool,
             &devices[0].mat,
-            &devices[0].state,
             &devices[0].id,
-            &space,
             OpPayload::SetProperty(SetPropertyPayload {
                 block_id: agaric_core::ulid::BlockId::from_trusted(&block_ids[0]),
                 key: "custom_rank".into(),
@@ -11287,9 +10720,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
         apply_local_op_602(
             &devices[1].pool,
             &devices[1].mat,
-            &devices[1].state,
             &devices[1].id,
-            &space,
             OpPayload::CreateBlock(agaric_store::op::CreateBlockPayload {
                 block_id: agaric_core::ulid::BlockId::from_trusted(tag_block),
                 block_type: "tag".into(),
@@ -11297,6 +10728,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
                 position: Some(2),
                 index: None,
                 content: "important".into(),
+                space_id: None,
             }),
             1_736_942_500_100,
         )
@@ -11304,9 +10736,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
         apply_local_op_602(
             &devices[1].pool,
             &devices[1].mat,
-            &devices[1].state,
             &devices[1].id,
-            &space,
             OpPayload::AddTag(AddTagPayload {
                 block_id: agaric_core::ulid::BlockId::from_trusted(&block_ids[1]),
                 tag_id: agaric_core::ulid::BlockId::from_trusted(tag_block),
@@ -11423,7 +10853,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
 async fn issue2141_device_acts_as_responder_and_initiator_concurrently() {
     use crate::sync_protocol::SyncState;
 
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2141CONCSPACEXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let devices = make_n_devices_2141(&["DEV2141RA", "DEV2141RB", "DEV2141RC"]).await;
     let (a, b, c) = (&devices[0], &devices[1], &devices[2]);
 
@@ -11434,9 +10864,7 @@ async fn issue2141_device_acts_as_responder_and_initiator_concurrently() {
         make_local_edit_602(
             &dev.pool,
             &dev.mat,
-            &dev.state,
             &dev.id,
-            &space,
             block,
             &format!("edit from {}", dev.id),
             1_736_942_400_000,
@@ -11534,16 +10962,13 @@ async fn issue2141_device_acts_as_responder_and_initiator_concurrently() {
 async fn issue2140_connection_drop_mid_stream_fails_then_recovers() {
     use crate::sync_protocol::SyncState;
 
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2140DROPSPACEXXXXXXXXX");
     let devices = make_n_devices_2141(&["DEV2140DA", "DEV2140DB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
 
     make_local_edit_602(
         &a.pool,
         &a.mat,
-        &a.state,
         &a.id,
-        &space,
         "01HZ2140DROPBLKAXXXXXXXXXX",
         "edit from A",
         1_736_942_400_000,
@@ -11552,9 +10977,7 @@ async fn issue2140_connection_drop_mid_stream_fails_then_recovers() {
     make_local_edit_602(
         &b.pool,
         &b.mat,
-        &b.state,
         &b.id,
-        &space,
         "01HZ2140DROPBLKBXXXXXXXXXX",
         "edit from B",
         1_736_942_401_000,
@@ -11811,6 +11234,7 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
             position: Some(1),
             index: None,
             content: "compacted-state content".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -11829,9 +11253,9 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
             position: Some(1),
             index: None,
             content: "compacted-state content".into(),
+            space_id: None,
         }),
         RESP_DEV,
-        &agaric_store::space::SpaceId::from_trusted("01HZ2140SNAPSPACEXXXXXXXXX"),
         &record.created_at.to_string(),
         &resp.state,
     );
@@ -11865,6 +11289,7 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
             position: Some(1),
             index: None,
             content: "stale claim".into(),
+            space_id: None,
         }),
         1_736_942_399_000,
     )
@@ -11879,7 +11304,7 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
     // trips on, driving ResetRequired → snapshot catch-up. These engine ops are
     // deliberately kept OUT of the op_log (so the advertised head stays
     // `{RESP: 1}` for the covering check) and are wiped by the snapshot apply.
-    let snap_space = agaric_store::space::SpaceId::from_trusted("01HZ2140SNAPSPACEXXXXXXXXX");
+    let snap_space = agaric_engine::loro::doc_key::DocKey::vault();
     // The claim extends the responder's own lineage: the initiator's engine
     // starts from what the responder holds, so the catch-up snapshot is a
     // prefix of it. Loro refuses a merge of two histories that put different
@@ -11887,14 +11312,14 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
     let resp_lineage = resp
         .state
         .registry
-        .for_space(&snap_space, RESP_DEV)
+        .for_doc(&snap_space, RESP_DEV)
         .expect("responder space")
         .engine_mut()
         .export_snapshot()
         .expect("responder lineage");
     init.state
         .registry
-        .for_space(&snap_space, RESP_DEV)
+        .for_doc(&snap_space, RESP_DEV)
         .expect("initiator space")
         .engine_mut()
         .import(&resp_lineage)
@@ -11911,9 +11336,9 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
                 position: Some(1),
                 index: None,
                 content: "init lineage claim".into(),
+                space_id: None,
             }),
             RESP_DEV,
-            &snap_space,
             "1736942399000",
             &init.state,
         );
@@ -11936,7 +11361,7 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
         let mut g = init
             .state
             .registry
-            .for_space(&snap_space, INIT_DEV)
+            .for_doc(&snap_space, INIT_DEV)
             .expect("space");
         assert!(
             g.engine_mut()
@@ -11982,16 +11407,13 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
 async fn issue2140_backoff_advances_on_failure_and_clears_on_success() {
     use crate::sync_protocol::SyncState;
 
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2140BOSPACEXXXXXXXXXXX");
     let devices = make_n_devices_2141(&["DEV2140BA", "DEV2140BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
 
     make_local_edit_602(
         &a.pool,
         &a.mat,
-        &a.state,
         &a.id,
-        &space,
         "01HZ2140BOBLKAXXXXXXXXXXXX",
         "edit from A",
         1_736_942_400_000,
@@ -12005,9 +11427,7 @@ async fn issue2140_backoff_advances_on_failure_and_clears_on_success() {
     make_local_edit_602(
         &b.pool,
         &b.mat,
-        &b.state,
         &b.id,
-        &space,
         "01HZ2140BOBLKBXXXXXXXXXXXX",
         "edit from B",
         1_736_942_401_000,
@@ -12119,7 +11539,6 @@ async fn cancel_2537_no_session_cancel_does_not_poison_inbound_session() {
     const RESP_DEV: &str = "RESP2537";
     const INIT_DEV: &str = "INIT2537";
     const BLOCK: &str = "01HZ2537BLKXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2537SPACEXXXXXXXXXXXXX");
 
     // Shared daemon-wide state: ONE cancel flag + ONE scheduler, exactly as
     // production wires them into both `cancel_sync_inner` and the responder.
@@ -12143,7 +11562,6 @@ async fn cancel_2537_no_session_cancel_does_not_poison_inbound_session() {
     // Responder: one seeded local edit so the session actually streams data.
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_mat = Materializer::new(resp_pool.clone());
-    let resp_state = std::sync::Arc::clone(resp_mat.loro_state());
     let resp_sink_typed = Arc::new(RecordingEventSink::new());
     let resp_sink: Arc<dyn SyncEventSink> = resp_sink_typed.clone();
 
@@ -12153,9 +11571,7 @@ async fn cancel_2537_no_session_cancel_does_not_poison_inbound_session() {
     make_local_edit_602(
         &resp_pool,
         &resp_mat,
-        &resp_state,
         RESP_DEV,
-        &space,
         BLOCK,
         "seeded on responder (#2537)",
         1_736_942_400_000,
@@ -12287,7 +11703,7 @@ async fn cancel_2537_no_session_cancel_does_not_poison_inbound_session() {
 /// [`super::server::dispatch_with_handshake_timeout`] must abort a dispatch
 /// that outlives `HANDSHAKE_TIMEOUT` with the session loops' long-standing
 /// elapsed error. The responder's FIRST-message dispatch (the heavyweight
-/// `HeadExchange`: per-space Loro exports, a vault-wide soft-deleted read, VV
+/// `HeadExchange`: Loro exports, a vault-wide soft-deleted read, VV
 /// decodes — run while holding a responder permit + the per-peer lock) used
 /// to run bare; it now routes through this exact helper, as do the
 /// responder's message loop (`server.rs`) and the initiator's loop
@@ -12373,21 +11789,17 @@ async fn complete_2539_full_session_emits_single_complete_per_role() {
     const INIT_DEV: &str = "INIT2539";
     const RESP_DEV: &str = "RESP2539";
     const BLOCK: &str = "01HZ2539BLKXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2539SPACEXXXXXXXXXXXXX");
 
     // ── Responder: real handle_incoming_sync with one seeded edit ─────
     let (resp_pool, _resp_dir) = test_pool().await;
     let resp_mat = Materializer::new(resp_pool.clone());
-    let resp_state = std::sync::Arc::clone(resp_mat.loro_state());
     peer_refs::upsert_peer_ref(&resp_pool, INIT_DEV)
         .await
         .unwrap();
     make_local_edit_602(
         &resp_pool,
         &resp_mat,
-        &resp_state,
         RESP_DEV,
-        &space,
         BLOCK,
         "seeded on responder (#2539)",
         1_736_942_400_000,
@@ -12504,13 +11916,13 @@ async fn complete_2539_full_session_emits_single_complete_per_role() {
 ///
 /// Mirrors the scripted-responder harness (real `try_sync_with_peer` against a scripted
 /// loopback responder), but the script ACCEPTS the catch-up: after
-/// `HeadExchange → ResetRequired` it streams one valid per-space Loro
+/// `HeadExchange → ResetRequired` it streams one valid Loro
 /// snapshot frame (`LoroSync { is_last: true }`, the merge flow).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn complete_2539_snapshot_catchup_emits_single_complete() {
     const PEER: &str = "PEER2539CU";
     const BLOCK: &str = "01HZ2539CBLKXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ2539CSPACEXXXXXXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
 
     let (pool, _dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
@@ -12704,7 +12116,6 @@ const HOST_DEV_3507: &str = "HOST3507";
 const JOINER_DEV_3507: &str = "JOIN3507";
 const HOST_BLOCK_3507: &str = "01HZ3507HBLKXXXXXXXXXXXXXX";
 const JOINER_BLOCK_3507: &str = "01HZ3507JBLKXXXXXXXXXXXXXX";
-const SPACE_3507: &str = "01HZ3507SPACEXXXXXXXXXXXXX";
 const HOST_CONTENT_3507: &str = "seeded on the host (#3507)";
 
 /// Everything one pairing run leaves behind, on **both** devices.
@@ -12770,12 +12181,9 @@ async fn drive_two_device_pairing_windowed_3507(
     joiner_types_the_hosts_passphrase: bool,
     joiner_window_open: bool,
 ) -> PairingOutcome3507 {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_3507);
-
     // ── The host: shows the code, arms its own window ──────────────────
     let (host_pool, _host_dir) = test_pool().await;
     let host_mat = Materializer::new(host_pool.clone());
-    let host_state = std::sync::Arc::clone(host_mat.loro_state());
     let host_sched = Arc::new(SyncScheduler::new());
     let host_sink = Arc::new(RecordingEventSink::new());
     let host_slot = std::sync::Mutex::new(None);
@@ -12791,7 +12199,6 @@ async fn drive_two_device_pairing_windowed_3507(
     //    and then the user types the host's ───────────────────────────────
     let (joiner_pool, _joiner_dir) = test_pool().await;
     let joiner_mat = Materializer::new(joiner_pool.clone());
-    let joiner_state = std::sync::Arc::clone(joiner_mat.loro_state());
     let joiner_sched = Arc::new(SyncScheduler::new());
     let joiner_sink = Arc::new(RecordingEventSink::new());
     let joiner_slot = std::sync::Mutex::new(None);
@@ -12829,9 +12236,7 @@ async fn drive_two_device_pairing_windowed_3507(
     make_local_edit_602(
         &host_pool,
         &host_mat,
-        &host_state,
         HOST_DEV_3507,
-        &space,
         HOST_BLOCK_3507,
         HOST_CONTENT_3507,
         1_736_942_400_000,
@@ -12840,9 +12245,7 @@ async fn drive_two_device_pairing_windowed_3507(
     make_local_edit_602(
         &joiner_pool,
         &joiner_mat,
-        &joiner_state,
         JOINER_DEV_3507,
-        &space,
         JOINER_BLOCK_3507,
         "seeded on the joiner (#3507)",
         1_736_942_400_100,
@@ -13860,7 +13263,6 @@ const VICTIM_DEV_4230: &str = "VICT4230";
 const BOUND_DEV_4230: &str = "BOUND4230";
 const HOST_BLOCK_4230: &str = "01HZ4230HBLKXXXXXXXXXXXXXX";
 const JOINER_BLOCK_4230: &str = "01HZ4230JBLKXXXXXXXXXXXXXX";
-const SPACE_4230: &str = "01HZ4230SPACEXXXXXXXXXXXXX";
 const HOST_CONTENT_4230: &str = "seeded on the host (#4230)";
 
 /// The victim's persisted export floor before the run.
@@ -13941,12 +13343,9 @@ async fn drive_pairing_claim_4230(
     expected_peer: &str,
     bind_victim: bool,
 ) -> PairingClaimRun4230 {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_4230);
-
     // ── The host: one already-paired peer, and content worth streaming ──
     let (host_pool, _host_dir) = test_pool().await;
     let host_mat = Materializer::new(host_pool.clone());
-    let host_state = std::sync::Arc::clone(host_mat.loro_state());
     let host_sched = Arc::new(SyncScheduler::new());
     let host_sink = Arc::new(RecordingEventSink::new());
 
@@ -13982,9 +13381,7 @@ async fn drive_pairing_claim_4230(
     make_local_edit_602(
         &host_pool,
         &host_mat,
-        &host_state,
         HOST_DEV_4230,
-        &space,
         HOST_BLOCK_4230,
         HOST_CONTENT_4230,
         1_736_942_400_000,
@@ -13994,16 +13391,13 @@ async fn drive_pairing_claim_4230(
     // ── The joiner: one op, authored by whoever it is going to claim ────
     let (joiner_pool, _joiner_dir) = test_pool().await;
     let joiner_mat = Materializer::new(joiner_pool.clone());
-    let joiner_state = std::sync::Arc::clone(joiner_mat.loro_state());
     let joiner_sched = Arc::new(SyncScheduler::new());
     let joiner_sink = Arc::new(RecordingEventSink::new());
 
     make_local_edit_602(
         &joiner_pool,
         &joiner_mat,
-        &joiner_state,
         joiner_identity,
-        &space,
         JOINER_BLOCK_4230,
         "seeded on the joiner (#4230)",
         1_736_942_400_100,
@@ -14342,7 +13736,7 @@ async fn a_legitimate_pairing_still_records_its_own_bookkeeping_4230() {
     assert!(
         out.expected_vv_after.is_some(),
         "#2502: the joiner's advertised frontier must be persisted as the export \
-         floor, or the next session re-ships a full snapshot per space"
+         floor, or the next session re-ships a full snapshot"
     );
     assert_eq!(
         row.remote_device_name.as_deref(),
@@ -14621,7 +14015,6 @@ const HIGH_FOREIGN_4380: &str = "ZFOREIGN4380";
 const HOST_BLOCK_4380: &str = "01HZ4380HBLKXXXXXXXXXXXXXX";
 const JOINER_BLOCK_4380: &str = "01HZ4380JBLKXXXXXXXXXXXXXX";
 const FOREIGN_BLOCK_4380: &str = "01HZ4380FBLKXXXXXXXXXXXXXX";
-const SPACE_4380: &str = "01HZ4380SPACEXXXXXXXXXXXXX";
 const HOST_CONTENT_4380: &str = "seeded on the host (#4380)";
 const PASSPHRASE_4380: &str = "the pairing passphrase 4380";
 
@@ -14658,6 +14051,7 @@ async fn seed_replicated_op_4380(
         position: Some(1),
         index: None,
         content: content.into(),
+        space_id: None,
     });
     let op_type = payload.op_type_str().to_owned();
     let payload_json = agaric_store::op_log::serialize_inner_payload(&payload).unwrap();
@@ -14703,21 +14097,16 @@ struct BindRun4380 {
 /// Drive one three-device pairing: a joiner whose op log holds `foreign_device`'s
 /// ops as well as its own, dialling a host that has never seen either.
 async fn drive_pairing_bind_4380(foreign_device: &str) -> BindRun4380 {
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE_4380);
-
     // ── The host: a fresh device with an open pairing window ────────────
     let (host_pool, _host_dir) = test_pool().await;
     let host_mat = Materializer::new(host_pool.clone());
-    let host_state = std::sync::Arc::clone(host_mat.loro_state());
     let host_sched = Arc::new(SyncScheduler::new());
     let host_sink = Arc::new(RecordingEventSink::new());
 
     make_local_edit_602(
         &host_pool,
         &host_mat,
-        &host_state,
         HOST_DEV_4380,
-        &space,
         HOST_BLOCK_4380,
         HOST_CONTENT_4380,
         1_736_942_400_000,
@@ -14732,7 +14121,6 @@ async fn drive_pairing_bind_4380(foreign_device: &str) -> BindRun4380 {
     // therefore advertises that device's frontier alongside its own.
     let (joiner_pool, _joiner_dir) = test_pool().await;
     let joiner_mat = Materializer::new(joiner_pool.clone());
-    let joiner_state = std::sync::Arc::clone(joiner_mat.loro_state());
     let joiner_sched = Arc::new(SyncScheduler::new());
     let joiner_sink = Arc::new(RecordingEventSink::new());
 
@@ -14747,9 +14135,7 @@ async fn drive_pairing_bind_4380(foreign_device: &str) -> BindRun4380 {
     make_local_edit_602(
         &joiner_pool,
         &joiner_mat,
-        &joiner_state,
         JOINER_DEV_4380,
-        &space,
         JOINER_BLOCK_4380,
         "authored on the joiner (#4380)",
         1_736_942_400_100,
@@ -15202,11 +14588,9 @@ async fn page_alias_added_on_a_reaches_b_on_an_ordinary_sync_5387() {
     };
 
     const PAGE: &str = "01HZ5387PAGEXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ5387SPACEXXXXXXXXXXXXX");
     let devices = make_n_devices_2141(&["DEV5387AA", "DEV5387BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
-    let on_a =
-        |payload, ts| apply_local_op_602(&a.pool, &a.mat, &a.state, &a.id, &space, payload, ts);
+    let on_a = |payload, ts| apply_local_op_602(&a.pool, &a.mat, &a.id, payload, ts);
     on_a(
         OpPayload::CreateBlock(CreateBlockPayload {
             block_id: BlockId::from_trusted(PAGE),
@@ -15215,6 +14599,7 @@ async fn page_alias_added_on_a_reaches_b_on_an_ordinary_sync_5387() {
             position: None,
             index: Some(0),
             content: "Planning".into(),
+            space_id: None,
         }),
         1_736_942_400_000,
     )
@@ -15276,7 +14661,7 @@ async fn property_def_declared_on_a_retypes_bs_values_on_an_ordinary_sync_5841()
     const SPACE: &str = "01HZ5841SPACEXXXXXXXXXXXXX";
     const PAGE: &str = "01HZ5841PAGEXXXXXXXXXXXXXX";
     const BLOCK: &str = "01HZ5841BLKXXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted(SPACE);
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let devices = make_n_devices_2141(&["DEV5841AA", "DEV5841BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
     // Both devices know the space, so the blocks its doc brings land in it.
@@ -15292,8 +14677,7 @@ async fn property_def_declared_on_a_retypes_bs_values_on_an_ordinary_sync_5841()
                 .unwrap();
         }
     }
-    let on_a =
-        |payload, ts| apply_local_op_602(&a.pool, &a.mat, &a.state, &a.id, &space, payload, ts);
+    let on_a = |payload, ts| apply_local_op_602(&a.pool, &a.mat, &a.id, payload, ts);
     for (id, block_type, parent) in [(PAGE, "page", None), (BLOCK, "content", Some(PAGE))] {
         on_a(
             OpPayload::CreateBlock(CreateBlockPayload {
@@ -15303,11 +14687,19 @@ async fn property_def_declared_on_a_retypes_bs_values_on_an_ordinary_sync_5841()
                 position: None,
                 index: Some(0),
                 content: "Planning".into(),
+                space_id: None,
             }),
             1_736_942_400_000,
         )
         .await;
     }
+    a.state
+        .registry
+        .with_engine(&space, &a.id, |engine| {
+            engine.place_in_space(PAGE, SPACE, 1)
+        })
+        .unwrap()
+        .unwrap();
     on_a(
         OpPayload::SetProperty(SetPropertyPayload {
             block_id: BlockId::from_trusted(BLOCK),
@@ -15389,25 +14781,15 @@ async fn all_page_aliases_5387(pool: &SqlitePool) -> Vec<(String, String)> {
         .unwrap()
 }
 
-/// Apply `payload` on `dev`, in `space`, through the local-edit pipeline.
-async fn on_5387(
-    dev: &Device2141,
-    space: &agaric_store::space::SpaceId,
-    payload: agaric_store::op::OpPayload,
-    ts: i64,
-) {
-    apply_local_op_602(&dev.pool, &dev.mat, &dev.state, &dev.id, space, payload, ts).await;
+/// Apply `payload` on `dev` through the local-edit pipeline.
+async fn on_5387(dev: &Device2141, payload: agaric_store::op::OpPayload, ts: i64) {
+    apply_local_op_602(&dev.pool, &dev.mat, &dev.id, payload, ts).await;
 }
 
 /// Two devices that gave one alias to different pages before they met: A
 /// writes pages `low` and `high` and B pulls them, then A gives `low` `plans`
 /// and B gives `high` `Plans`, and a session each way merges the claims.
-async fn contested_page_alias_5387(
-    device_ids: &[&str],
-    space: &agaric_store::space::SpaceId,
-    low: &str,
-    high: &str,
-) -> Vec<Device2141> {
+async fn contested_page_alias_5387(device_ids: &[&str], low: &str, high: &str) -> Vec<Device2141> {
     use crate::sync_protocol::SyncState;
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{AddPageAliasPayload, CreateBlockPayload, OpPayload};
@@ -15417,7 +14799,6 @@ async fn contested_page_alias_5387(
     for (page, ts) in [(low, 1_736_942_400_000), (high, 1_736_942_400_001)] {
         on_5387(
             a,
-            space,
             OpPayload::CreateBlock(CreateBlockPayload {
                 block_id: BlockId::from_trusted(page),
                 block_type: "page".into(),
@@ -15425,6 +14806,7 @@ async fn contested_page_alias_5387(
                 position: None,
                 index: Some(0),
                 content: "Planning".into(),
+                space_id: None,
             }),
             ts,
         )
@@ -15443,7 +14825,6 @@ async fn contested_page_alias_5387(
     ] {
         on_5387(
             dev,
-            space,
             OpPayload::AddPageAlias(AddPageAliasPayload {
                 page_id: BlockId::from_trusted(page),
                 alias: alias.into(),
@@ -15465,8 +14846,7 @@ async fn contested_page_alias_5387(
 async fn a_contested_page_alias_goes_to_the_same_page_on_both_devices_5387() {
     const LOW: &str = "01HZ5387PAGAXXXXXXXXXXXXXX";
     const HIGH: &str = "01HZ5387PAGBXXXXXXXXXXXXXX";
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ5387SPACEXXXXXXXXXXXXX");
-    let devices = contested_page_alias_5387(&["DEV5387CC", "DEV5387DD"], &space, LOW, HIGH).await;
+    let devices = contested_page_alias_5387(&["DEV5387CC", "DEV5387DD"], LOW, HIGH).await;
     let (a, b) = (&devices[0], &devices[1]);
 
     let expected = vec![(LOW.to_owned(), "plans".to_owned())];
@@ -15496,13 +14876,10 @@ async fn a_synced_removal_of_a_contested_alias_hands_it_to_the_other_claimant_62
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{OpPayload, RemovePageAliasPayload};
 
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ6229SPACEXXXXXXXXXXXXX");
-    let devices =
-        contested_page_alias_5387(&["DEV6229AA", "DEV6229BB"], &space, LOW_6229, HIGH_6229).await;
+    let devices = contested_page_alias_5387(&["DEV6229AA", "DEV6229BB"], LOW_6229, HIGH_6229).await;
     let (a, b) = (&devices[0], &devices[1]);
     on_5387(
         a,
-        &space,
         OpPayload::RemovePageAlias(RemovePageAliasPayload {
             page_id: BlockId::from_trusted(LOW_6229),
             alias: "plans".into(),
@@ -15529,9 +14906,7 @@ async fn a_synced_purge_of_a_contested_alias_holder_hands_it_to_the_other_claima
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{DeleteBlockPayload, OpPayload, PurgeBlockPayload};
 
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ6229SPACEXXXXXXXXXXXXX");
-    let devices =
-        contested_page_alias_5387(&["DEV6229CC", "DEV6229DD"], &space, LOW_6229, HIGH_6229).await;
+    let devices = contested_page_alias_5387(&["DEV6229CC", "DEV6229DD"], LOW_6229, HIGH_6229).await;
     let (a, b) = (&devices[0], &devices[1]);
     let low = BlockId::from_trusted(LOW_6229);
     for (payload, ts) in [
@@ -15551,7 +14926,7 @@ async fn a_synced_purge_of_a_contested_alias_holder_hands_it_to_the_other_claima
             1_736_942_400_400,
         ),
     ] {
-        on_5387(a, &space, payload, ts).await;
+        on_5387(a, payload, ts).await;
     }
     assert_eq!(run_session_2141(b, a).await, SyncState::Complete);
     assert_eq!(
@@ -15580,7 +14955,6 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
     const PAGES: usize = 3;
     const BLOCKS_PER_PAGE: usize = 20;
     const PADDING: usize = 100_000;
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ5739SPACEXXXXXXXXXXXXX");
     let devices = make_n_devices_2141(&["DEV5739AA", "DEV5739BB"]).await;
     let (a, b) = (&devices[0], &devices[1]);
 
@@ -15600,6 +14974,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
                         position: None,
                         index: Some(0),
                         content,
+                        space_id: None,
                     }),
                     ts,
                 )
@@ -15611,7 +14986,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
             ops.push(create(&block, "content", Some(&page), text));
         }
         for (payload, at) in ops {
-            on_5387(a, &space, payload, at).await;
+            on_5387(a, payload, at).await;
         }
     }
     let last_block = written.last().unwrap().0.clone();

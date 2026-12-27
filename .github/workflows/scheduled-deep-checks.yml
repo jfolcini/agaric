@@ -1072,7 +1072,7 @@ jobs:
     needs: select-lanes
     if: needs.select-lanes.outputs.mutants == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 210
     strategy:
       # A shard that dies must not cancel the others: each carries a
       # different slice of the surface, and the slices that DID run are still
@@ -1083,20 +1083,12 @@ jobs:
       # queued every PR gate behind them.
       max-parallel: 14
       matrix:
-        # #3393 — the shard counts are DERIVED, not guessed. A shard's
-        # capacity is floor((MUTANTS_WALL_BUDGET - baseline) / one viable
-        # mutant), both measured on this 4-vCPU runner, and a package's shard
-        # count is the smallest n whose largest round-robin slice,
-        # ceil(generated/n), fits that capacity with a mutant to spare. The
-        # spare one is the point: a slice sized at exactly capacity truncates
-        # on any suite growth, and a truncated shard still records a Success
-        # baseline, so it counts as usable and its untested survivors go
-        # missing from `missed.txt` (#3364). The per-mutant cost is the build
-        # and test durations `outcomes.json` records, on the slowest runner of
-        # the last weekly run: sized by the average, a slow runner truncates.
-        # The figures and the arithmetic are in the logs of sessions 5095b,
-        # 5099, 5253, 5356 and 5361. A package grows until its slice no longer
-        # fits, and its shard goes red.
+        # #3393 — the shard counts are DERIVED, not guessed: the smallest n
+        # whose largest round-robin slice, ceil(generated/n), takes a slow
+        # runner about half of MUTANTS_WALL_BUDGET, by the baseline, build and
+        # test durations its `outcomes.json` records. The other half is for the
+        # package and its suite to grow into: cut to fit, a shard went red
+        # every time either did (sessions 5253, 5356, 5361).
         #
         # `-p` runs only the examined package's tests, so a mutant that only
         # another package's test would catch is listed as a survivor: the tests
@@ -1181,12 +1173,9 @@ jobs:
     # number: the guard names the budget in its partial-coverage error, and
     # two copies of it would drift (#3386).
     #
-    # 5400 s is the OTHER derived number, and small on purpose: many short
-    # shards finish the sweep in about half the wall-clock of a few long ones,
-    # and the extra baselines they each pay for cost nothing on a public repo.
-    # The arithmetic against a larger budget is in the session log.
+    # Twice what a shard needs: a cap, which a run on time never reaches.
     env:
-      MUTANTS_WALL_BUDGET: '5400'
+      MUTANTS_WALL_BUDGET: '10800'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1367,11 +1356,10 @@ jobs:
         # `missed.txt`. The default location, `src-tauri/mutants.out/`, is
         # what the steps below read.
         #
-        # The wall-clock budget stays what it was, now per shard. 90 min of
-        # scan, the confirm's five-minute floor and two `--kill-after` grace
-        # periods come to ~99 min of the job's 120; the rest is setup, install
-        # and upload (observed: ~2 min of setup before cargo-mutants starts). Without it
-        # a slow shard would be CANCELLED at 120 minutes, the guard step below
+        # The wall-clock budget is per shard. The scan, the confirm's
+        # five-minute floor and two `--kill-after` grace periods leave the
+        # job's `timeout-minutes` room for setup, install and upload. Without it
+        # a slow shard would be CANCELLED at that limit, the guard step below
         # would never run, and the lane would be red for a brand-new reason.
         # `timeout --signal=INT` instead makes cargo-mutants stop cleanly: it
         # writes the partial `outcomes.json` / `missed.txt` for the mutants it
@@ -1897,18 +1885,17 @@ jobs:
   # through barrel re-exports like `search-query/index.ts` and drags in
   # 271+ unrelated component tests otherwise).
   #
-  # #5915 — one leg per module group, because the whole sweep outgrew the
-  # 60-minute job cap (run 39183149461). `run-mutation.mjs --group k/n` deals
+  # #5915 — one leg per module group. `run-mutation.mjs --group k/n` deals
   # `MODULE_NAMES` round-robin, so the legs partition the modules and a new
-  # module joins a group with no edit here. Sized from #5915.
-  # `mutants-frontend-merge` below unions the groups and is where this lane
-  # can go red.
+  # module joins a group with no edit here. The limit leaves the modules
+  # room to grow. `mutants-frontend-merge` below unions the groups and is where
+  # this lane can go red.
   # ---------------------------------------------------------------------------
   mutants-frontend:
     needs: select-lanes
     if: needs.select-lanes.outputs.mutants_frontend == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       # A group that dies must not cancel the others: their reports are still
       # the week's signal, and the merge names what is missing.

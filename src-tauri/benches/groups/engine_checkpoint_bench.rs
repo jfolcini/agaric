@@ -8,7 +8,7 @@
 //!
 //! #2604 proposes making the in-memory Loro engine apply
 //! transactional-by-construction: stage each op against a checkpoint / **fork**
-//! of the per-space `LoroDoc`, and PROMOTE it to the canonical engine only after
+//! of the `LoroDoc`, and PROMOTE it to the canonical engine only after
 //! SQL COMMIT succeeds (DISCARD on abort). Its gating design question is the
 //! per-op cost of that checkpoint: `LoroDoc::fork` is documented `O(n)` in time
 //! and space, so a fork PER op could blow the interactive SLO

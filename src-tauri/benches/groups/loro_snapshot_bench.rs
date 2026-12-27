@@ -2,8 +2,8 @@
 #![allow(clippy::cast_possible_wrap)]
 #![allow(clippy::cast_precision_loss)]
 
-//! What one space's Loro state costs as its history grows, and what
-//! the first sync of that space costs the device receiving it.
+//! What a vault's Loro state costs as its history grows, and what
+//! its first sync costs the device receiving it.
 //!
 //! The fixture is one space of `n` blocks (a page per 100 blocks, built through
 //! the engine's write path, as `rehydrate_bench` does), then `m` rounds of one
@@ -26,6 +26,10 @@
 //!   every block. One such call is one sync dispatch, so it is printed next to
 //!   `HANDSHAKE_TIMEOUT`, the dispatch limit it must fit.
 //!
+//! - `convert` — `convert_saved_docs`, the first start with one document for
+//!   the whole vault (#7901), of a vault saved in the old form. Its peak heap is
+//!   printed too.
+//!
 //! `attachment_scan` times `find_missing_attachments` over `ATTACHMENTS` live
 //! rows whose files are all present: the stat of every attachment the receive
 //! phase of every sync session pays before it requests any file.
@@ -40,6 +44,7 @@
 //! must fit a short budget. The numbers in `docs/architecture/operations.md`
 //! § Loro engine cost come from this group, by the command there.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::cell::RefCell;
 use std::hint::black_box;
 use std::rc::Rc;
@@ -48,6 +53,7 @@ use std::time::{Duration, Instant};
 
 use agaric_engine::loro::engine::LoroEngine;
 use agaric_engine::loro::registry::LoroEngineRegistry;
+use agaric_engine::loro::snapshot::convert::convert_saved_docs;
 use agaric_lib::db::init_pool;
 use agaric_store::space::SpaceId;
 use agaric_sync::sync_constants::HANDSHAKE_TIMEOUT;
@@ -220,7 +226,7 @@ fn heap_after_rehydrate(snapshot: &[u8], read_id: &str) -> (isize, isize) {
 fn snapshot_message(snapshot: &[u8]) -> LoroSyncMessage {
     LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: SpaceId::from_trusted(SPACE),
+        space_id: doc_of(&SpaceId::from_trusted(SPACE)),
         bytes: snapshot.to_vec(),
     }
 }
@@ -240,6 +246,64 @@ async fn cold_vault() -> ColdVault {
         registry: LoroEngineRegistry::new(),
         _dir: dir,
     }
+}
+
+/// A vault whose space is saved in the old form, to be converted.
+async fn saved_vault(snapshot: &[u8]) -> ColdVault {
+    let vault = cold_vault().await;
+    sqlx::query("INSERT INTO loro_doc_state (space_id, snapshot, updated_at) VALUES (?, ?, 0)")
+        .bind(SPACE)
+        .bind(snapshot)
+        .execute(&vault.pool)
+        .await
+        .unwrap();
+    vault
+}
+
+async fn convert(vault: &ColdVault) {
+    let converted = convert_saved_docs(&vault.pool, &vault.registry, DEVICE_A)
+        .await
+        .expect("convert");
+    assert!(converted, "the vault holds a document to convert");
+}
+
+/// The first start of an old vault: its peak heap, printed, and its times.
+fn bench_convert(c: &mut Criterion, rt: &Runtime, scale: &str, snapshot: &[u8]) {
+    let vault = rt.block_on(saved_vault(snapshot));
+    LIVE.store(0, Ordering::Relaxed);
+    PEAK.store(0, Ordering::Relaxed);
+    TRACKING.store(true, Ordering::Relaxed);
+    rt.block_on(convert(&vault));
+    TRACKING.store(false, Ordering::Relaxed);
+    let saved = rt.block_on(saved_bytes(&vault.pool));
+    println!(
+        "{GROUP}: convert @ {scale}: peak heap {} bytes; loro_doc_state {} rows, {} bytes, of \
+         them {} before",
+        PEAK.load(Ordering::Relaxed),
+        saved.state_rows,
+        saved.state_bytes,
+        snapshot.len(),
+    );
+    let samples = Samples::default();
+    let mut group = c.benchmark_group("loro_snapshot");
+    group.sample_size(SAMPLE_SIZE);
+    group.sampling_mode(SamplingMode::Flat);
+    group.bench_function(BenchmarkId::new("convert", scale), |b| {
+        b.iter_custom(|iters| {
+            let mut total = Duration::ZERO;
+            for _ in 0..iters {
+                let vault = rt.block_on(saved_vault(snapshot));
+                let start = Instant::now();
+                rt.block_on(convert(&vault));
+                let elapsed = start.elapsed();
+                samples.record(elapsed);
+                total += elapsed;
+            }
+            total
+        });
+    });
+    group.finish();
+    report(GROUP, "convert", scale, &samples);
 }
 
 async fn cold_first_sync(vault: &ColdVault, msg: LoroSyncMessage) {
@@ -393,6 +457,7 @@ fn bench_case(c: &mut Criterion, rt: &Runtime, n: usize, rounds: usize) {
             HANDSHAKE_TIMEOUT.as_secs()
         );
     }
+    bench_convert(c, rt, &scale, &snapshot);
 }
 
 fn bench_loro_snapshot(c: &mut Criterion) {

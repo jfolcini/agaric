@@ -1140,7 +1140,6 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
         &obs_config,
         agaric_observability::MaterializerCounters {
             sql_only_fallback: materializer::sql_only_fallback_count,
-            descendant_fanout_dropped: materializer::descendant_fanout_dropped_count,
         },
     );
     let obs_guard = obs.guard;
@@ -1358,7 +1357,7 @@ fn recover_and_bootstrap(
 ) -> Result<recovery::RecoveryReport, Box<dyn std::error::Error>> {
     use materializer::MaterializeTask;
 
-    // Boot ordering: the per-space `LoroEngine` registry MUST be
+    // Boot ordering: the `LoroEngine` registry MUST be
     // populated before the materializer dispatches its first op.
     // Recovery (`recover_at_boot` below) replays unmaterialised ops
     // through the materializer, so any op it replays would race a
@@ -1374,7 +1373,7 @@ fn recover_and_bootstrap(
     // task; blocking on it would pin boot).
     let loro_state = materializer.loro_state();
     // Install the persisted peer-id epoch BEFORE any engine is
-    // constructed (rehydrate below + every lazy `for_space`). A vault
+    // constructed (rehydrate below + every lazy `for_doc`). A vault
     // that went through a snapshot RESET or a restore from a daily
     // snapshot carries its own epoch in
     // `app_settings`; deriving the Loro PeerID from it keeps this
@@ -1405,20 +1404,26 @@ fn recover_and_bootstrap(
             );
         }
     }
+    // Boot-fatal too: it leaves the vault as it was and says what is wrong.
+    tauri::async_runtime::block_on(agaric_engine::loro::snapshot::convert::convert_saved_docs(
+        &pools.write,
+        &loro_state.registry,
+        device_id,
+    ))?;
     let started = std::time::Instant::now();
-    // Boot-fatal, like the epoch load above. Going on without a space's
-    // engine would let the first save overwrite the snapshot this build cannot
+    // Boot-fatal, like the epoch load above. Going on without the vault's
+    // document would let the first save overwrite the snapshot this build cannot
     // read, and the periodic save is spawned only after this returns.
-    let rehydrated_spaces =
+    let rehydrated =
         tauri::async_runtime::block_on(agaric_engine::loro::snapshot::rehydrate_registry(
             &pools.write,
             &loro_state.registry,
             device_id,
         ))?;
     tracing::info!(
-        rehydrated_spaces,
+        rehydrated,
         elapsed_ms = started.elapsed().as_millis(),
-        "loro: rehydrated per-space LoroDoc snapshots from loro_doc_state (pre-recovery)",
+        "loro: rehydrated the document from loro_doc_state (pre-recovery)",
     );
 
     // Run crash recovery before anything else
@@ -4202,8 +4207,6 @@ mod boot_path_tests {
         );
     }
 
-    const SPACE_6525: &str = "01J0SPACE6525000000000000A";
-
     /// `(snapshot, updated_at, op_count, applied_through_seq)`.
     type SnapshotRow = (Vec<u8>, i64, i64, i64);
 
@@ -4212,7 +4215,7 @@ mod boot_path_tests {
             "SELECT snapshot, updated_at, op_count, applied_through_seq \
              FROM loro_doc_state WHERE space_id = ?",
         )
-        .bind(SPACE_6525)
+        .bind("VAULT")
         .fetch_one(pool)
         .await
         .expect("the seeded loro_doc_state row")
@@ -4232,7 +4235,7 @@ mod boot_path_tests {
                  (space_id, snapshot, updated_at, op_count, applied_through_seq) \
                  VALUES (?, ?, 1767225600000, 0, 41)",
             )
-            .bind(SPACE_6525)
+            .bind("VAULT")
             .bind(snapshot)
             .execute(&pools.write)
             .await
@@ -4283,10 +4286,8 @@ mod boot_path_tests {
 
         let dialog = failure.expect("boot must fail on an unreadable snapshot");
         assert!(
-            dialog.contains(&format!(
-                "The saved state of space {SPACE_6525} cannot be read"
-            )),
-            "the dialog names the unreadable space: {dialog}"
+            dialog.contains("The saved state of this vault cannot be read"),
+            "the dialog says what is unreadable: {dialog}"
         );
         assert_eq!(
             after, before,

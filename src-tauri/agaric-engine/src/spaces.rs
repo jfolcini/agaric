@@ -17,6 +17,7 @@
 //! a generic `Executor`, or a `&SqlitePool`) — none of them touch `CommandTx`
 //! or the `Materializer`.
 
+use crate::loro::doc_key::doc_of;
 use std::collections::HashMap;
 
 use sqlx::SqlitePool;
@@ -109,6 +110,7 @@ pub async fn ensure_space_block(
         position: Some(1),
         index: None,
         content: name.into(),
+        space_id: None,
     });
     let record = op_log::append_local_op_in_tx(tx, device_id, payload, now_ms()).await?;
     records.push(record);
@@ -224,7 +226,7 @@ pub async fn ensure_accent_color_property(
 /// `SetProperty(space)` op per page, applied in this transaction through the
 /// shared projection like any other op. For the `space` key that stamps
 /// `blocks.space_id` on the page group and hydrates the page's subtree into
-/// the space's engine. The apply has to happen here: once a snapshot
+/// the engine. The apply has to happen here: once a snapshot
 /// pass moves the apply cursor past these ops, boot no longer replays
 /// them, and a page missing from the engine never syncs and is lost to a
 /// reprojection from the engine.
@@ -640,19 +642,12 @@ const TAG_SPACE_REPAIR_MARKER: &str = "repair.tag_space_misfiled.v1";
 ///
 /// # This is a genuine cross-space move, so it goes through the engine
 ///
-/// Unlike [`migrate_orphan_tags_to_space`], whose candidates have NO space
-/// (so #2907's prune gate is a no-op by construction), every tag here is
-/// already a member of a registered space's per-space `LoroDoc`. The
-/// `SetProperty(space)` record is therefore applied through
-/// `apply_set_property_via_loro` — the same projection the LOCAL
-/// `move_blocks_to_space_inner` path and REMOTE sync use — which captures
-/// the OLD space before the column is overwritten, purges the tag out of the
-/// old space's doc, projects `blocks.space_id`, and hydrates the tag into
-/// the new space's doc. A hand-rolled `UPDATE blocks SET space_id` in front
-/// of that record would pre-empt the old-space capture (`old == new`, no
-/// prune) and leave the tag durably a member of BOTH docs: a peer importing
-/// the old doc re-stamps the old `space_id`, and with the marker already
-/// written nothing ever corrects it.
+/// The `SetProperty(space)` record is applied through
+/// `apply_set_property_via_loro`, the projection the LOCAL
+/// `move_blocks_to_space_inner` path uses: it writes the space on the tag's
+/// node and projects `blocks.space_id` from it. A hand-rolled
+/// `UPDATE blocks SET space_id` would leave the old space in the document, and
+/// the next import or recovery would stamp it back.
 ///
 /// # What this does NOT do: repopulate `block_tag_refs`
 ///
@@ -708,10 +703,8 @@ pub async fn repair_misfiled_tag_spaces(
         // … applied IN this transaction through the collapsed LOCAL
         // projection (`advance_cursor = false`, #1257 — exactly what
         // `set_property_in_tx_with_declaration` does at its step 4). For the
-        // `space` key that is `apply_set_property_via_loro`: old-space capture
-        // → column fan-out → #2907 prune from the old doc → hydrate into the
-        // new one. NOT a hand-rolled `UPDATE blocks SET space_id`: see the
-        // "genuine cross-space move" section of the doc comment. The
+        // `space` key that is `apply_set_property_via_loro`, not a hand-rolled
+        // `UPDATE blocks SET space_id`: see the doc comment. The
         // validating wrapper is deliberately not used here — its
         // registration checks reject with a Validation error, which at this
         // call site would be boot-fatal, and every candidate already satisfies
@@ -763,9 +756,12 @@ pub async fn restore_seeded_spaces_deleted_in_their_doc_only(
             continue;
         }
         let space = agaric_store::space::SpaceId::from_trusted(id);
-        let deleted_in_doc = state
-            .registry
-            .with_engine(&space, device_id, |engine| engine.read_deleted_at(id))??;
+        let deleted_in_doc =
+            state
+                .registry
+                .with_engine(&doc_of(&space), device_id, |engine| {
+                    engine.read_deleted_at(id)
+                })??;
         let Some(deleted_at) = deleted_in_doc else {
             continue;
         };
@@ -816,9 +812,10 @@ pub async fn give_seeded_spaces_their_doc(
         };
         let space = agaric_store::space::SpaceId::from_trusted(id);
         let roots = {
-            let mut guard = state
-                .registry
-                .for_space_recording(&space, device_id, &state.revert)?;
+            let mut guard =
+                state
+                    .registry
+                    .for_doc_recording(&doc_of(&space), device_id, &state.revert)?;
             let engine = guard.engine_mut();
             let name = row.content.unwrap_or_default();
             if !engine.import_seeded_genesis(genesis, &name)? {
@@ -942,7 +939,7 @@ mod tests {
             assert_eq!(space.as_deref(), Some(SPACE_PERSONAL_ULID), "{id}");
             let held = state
                 .registry
-                .with_engine(&personal, DEV, |engine| engine.contains_block(id));
+                .with_engine(&doc_of(&personal), DEV, |engine| engine.contains_block(id));
             assert!(held.unwrap(), "Personal's doc holds {id}");
         }
     }
@@ -957,7 +954,9 @@ mod tests {
         let deleted_in_doc = || {
             state
                 .registry
-                .with_engine(&personal, DEV, |e| e.read_deleted_at(SPACE_PERSONAL_ULID))
+                .with_engine(&doc_of(&personal), DEV, |e| {
+                    e.read_deleted_at(SPACE_PERSONAL_ULID)
+                })
                 .unwrap()
                 .unwrap()
         };
@@ -967,7 +966,7 @@ mod tests {
             .unwrap();
         state
             .registry
-            .with_engine(&personal, DEV, |e| {
+            .with_engine(&doc_of(&personal), DEV, |e| {
                 e.apply_delete_block(SPACE_PERSONAL_ULID, "5")
             })
             .unwrap()
@@ -1064,8 +1063,8 @@ mod tests {
         // reprojection from Loro loses it.
         let mut work = state
             .registry
-            .for_space(
-                &agaric_store::space::SpaceId::from_trusted(SPACE_WORK_ULID),
+            .for_doc(
+                &doc_of(&agaric_store::space::SpaceId::from_trusted(SPACE_WORK_ULID)),
                 DEV,
             )
             .unwrap();

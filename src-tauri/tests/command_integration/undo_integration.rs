@@ -15,6 +15,7 @@
 //! `src-tauri/tests/AGENTS.md` § "Process-global state".
 
 use super::common::*;
+use agaric_engine::loro::doc_key::doc_of;
 
 // ======================================================================
 // undo / redo — integration tests
@@ -24,7 +25,7 @@ use super::common::*;
 // Undo-of-move reprojection (engine path)
 // ----------------------------------------------------------------------
 
-/// Seed one pre-existing block into BOTH SQL and the per-space Loro engine tree,
+/// Seed one pre-existing block into BOTH SQL and the engine tree,
 /// mirroring the conformance harness's `insert_seed_block` + `seed_block_into_engine`.
 /// Production never seeds out-of-band (every block is born from a CreateBlock op),
 /// but a brand-new ROOT page created via op resolves no space yet and would take
@@ -44,8 +45,8 @@ async fn seed_block_both(
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space seed");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc seed");
     guard
         .engine_mut()
         .apply_create_block(id, block_type, content, parent_id, position)
@@ -136,6 +137,7 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -243,7 +245,10 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
     // and silently regresses to the fallback, this fails loudly.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [S1, S2, A, B, C] {
             assert!(
                 guard
@@ -318,6 +323,7 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -334,6 +340,7 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -423,7 +430,10 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
     // ENGINE-PATH guard: a silent regression to the SQL-only fallback fails here.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [S1, S2, A, B, C, X, Y] {
             assert!(
                 guard
@@ -843,7 +853,7 @@ async fn undo_move_block_synchronously_refreshes_page_id() {
 /// `dispatch_op` → settle pipeline, via `dispatch_via_engine`, then undo),
 /// asserting the SETTLED state: the row
 /// is present-but-soft-deleted in SQL and the node is still readable from the
-/// per-space engine tree (a hard purge would have removed both).
+/// engine tree (a hard purge would have removed both).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
     use agaric_core::ulid::BlockId;
@@ -875,6 +885,7 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
             position: None,
             index: Some(0),
             content: "to be undone".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -933,7 +944,10 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
     // create) would also fail here.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             guard
                 .engine_mut()
@@ -952,19 +966,16 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
 // ======================================================================
 //
 // The undo/redo/revert family applied reverse ops via bespoke reverse SQL only
-// (`apply_reverse_in_tx`) and never told the per-space engine (what sync
-// exports), so the engine went stale after an undo. The worst case: an
-// undo-of-create tombstoned the row in SQL but left the engine node LIVE, which
-// trips the sync-export freshness gate. These tests drive
+// (`apply_reverse_in_tx`) and never told the engine (what sync
+// exports), so the engine went stale after an undo: an
+// undo-of-create deleted the row in SQL and left the engine node LIVE. These tests drive
 // create/edit/delete/property undo+redo through the production engine pipeline
 // and assert the engine converges with SQL.
 
 /// #2655 CORE REGRESSION. Undo-of-create must tombstone the block in the engine
-/// too. The engine is read directly: since #6565 the export gate repairs an
-/// engine-live, SQL-deleted block, so an export that succeeds proves nothing
-/// about what the undo wrote.
+/// too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
+async fn undo_of_create_deletes_the_block_in_the_engine_2655() {
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{CreateBlockPayload, OpPayload};
 
@@ -988,6 +999,7 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
             position: None,
             index: Some(0),
             content: "to be undone".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -997,7 +1009,10 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
 
     // PRECONDITION: reproduce the bug's trigger — the block is engine-live.
     {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             g.engine_mut()
                 .live_block_ids()
@@ -1023,7 +1038,10 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
     // The engine node is now TOMBSTONED (present but soft-deleted), so
     // `live_block_ids` excludes it — matching SQL's soft-delete.
     {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             g.engine_mut().read_deleted(BLK).expect("read_deleted"),
             "#2655: undo-of-create must tombstone the block in the engine"
@@ -1066,6 +1084,7 @@ async fn undo_redo_edit_converges_engine_2655() {
             position: None,
             index: Some(0),
             content: "original".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1086,7 +1105,10 @@ async fn undo_redo_edit_converges_engine_2655() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_content = |state: &agaric_engine::loro::shared::LoroState| -> Option<String> {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut()
             .read_block_content(BLK)
             .expect("read_block_content")
@@ -1160,6 +1182,7 @@ async fn undo_redo_delete_converges_engine_2655() {
             position: None,
             index: Some(0),
             content: "doomed".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1177,7 +1200,10 @@ async fn undo_redo_delete_converges_engine_2655() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_deleted = |state: &agaric_engine::loro::shared::LoroState| {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut().read_deleted(BLK).expect("read_deleted")
     };
     assert!(
@@ -1253,6 +1279,7 @@ async fn undo_property_converges_engine_2655() {
             position: None,
             index: Some(0),
             content: "task".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1279,7 +1306,10 @@ async fn undo_property_converges_engine_2655() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_prop = |state: &agaric_engine::loro::shared::LoroState| -> Option<String> {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         match g
             .engine_mut()
             .read_property_typed(BLK, "importance")
@@ -1317,8 +1347,7 @@ async fn undo_property_converges_engine_2655() {
 // Engine-convergence tests for AddTag / RemoveTag / DeleteProperty
 // undo (follow-up to #2655, which covered DeleteBlock / RestoreBlock /
 // EditBlock / SetProperty). The AddTag/RemoveTag/DeleteProperty reverse
-// arms in `apply_reverse_in_tx` (`drive_reverse_engine(..., "add_tag", ...)`
-// / `"remove_tag"` / `"delete_property"`) mirror the forward
+// arms in `apply_reverse_in_tx` mirror the forward
 // `apply_add_tag_via_loro` / `apply_remove_tag_via_loro` /
 // `apply_delete_property_via_loro` engine paths — these tests lock in that
 // undo (and, for AddTag, redo) converges the engine's `block_tags` map /
@@ -1384,6 +1413,7 @@ async fn undo_redo_add_tag_converges_engine_2838() {
             position: None,
             index: Some(0),
             content: "taggable".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1399,6 +1429,7 @@ async fn undo_redo_add_tag_converges_engine_2838() {
             position: None,
             index: Some(1),
             content: "important".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1417,7 +1448,10 @@ async fn undo_redo_add_tag_converges_engine_2838() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_has_tag = |state: &agaric_engine::loro::shared::LoroState| -> bool {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut()
             .read_tags(BLK)
             .expect("read_tags")
@@ -1499,6 +1533,7 @@ async fn undo_remove_tag_converges_engine_2838() {
             position: None,
             index: Some(0),
             content: "taggable".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1514,6 +1549,7 @@ async fn undo_remove_tag_converges_engine_2838() {
             position: None,
             index: Some(1),
             content: "important".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1541,7 +1577,10 @@ async fn undo_remove_tag_converges_engine_2838() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_has_tag = |state: &agaric_engine::loro::shared::LoroState| -> bool {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         g.engine_mut()
             .read_tags(BLK)
             .expect("read_tags")
@@ -1609,6 +1648,7 @@ async fn undo_delete_property_converges_engine_2838() {
             position: None,
             index: Some(0),
             content: "task".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -1645,7 +1685,10 @@ async fn undo_delete_property_converges_engine_2838() {
 
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let engine_prop = |state: &agaric_engine::loro::shared::LoroState| -> Option<String> {
-        let mut g = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut g = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         match g
             .engine_mut()
             .read_property_typed(BLK, KEY)

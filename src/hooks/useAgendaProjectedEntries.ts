@@ -10,6 +10,7 @@ import { useEffect, useMemo } from 'react'
 
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useToday } from '@/hooks/useToday'
 import { planAgendaProjection } from '@/lib/agenda-projection'
 import { unwrap } from '@/lib/app-error'
@@ -110,10 +111,12 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
     void fetchNextPage()
   }, [entries.length, hasMore, isFetching, isError, fetchNextPage])
 
+  const loadMore = useLoadMore({ data, fetchNextPage })
+
   return {
     entries,
     hasMore,
     loadingMore: isFetchingNextPage,
-    loadMore: () => void fetchNextPage(),
+    loadMore,
   }
 }

@@ -413,8 +413,8 @@ function withoutPageFilters(table: string): string {
 
 /**
  * Each tag of `spaceId` with a colour, offered keys, defaults, keys that take
- * its pages or a table of its own order: a note names a tag only by `#name`, so
- * these would not come back from the notes.
+ * its pages or a table it keeps settings for: a note names a tag only by
+ * `#name`, so these would not come back from the notes.
  */
 async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
   const tags = unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId)))

@@ -70,6 +70,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   Both devices say which one to update, in the Sync & devices card, on the Sync button, and in a toast when you press Sync: *Pixel 8 runs an older version of Agaric.
   Update Agaric on Pixel 8, then sync again.*
   On Android the toast links the releases page when the phone is the one to update.
+  Update your devices in any order. What a device had not sent arrives once both run the same version.
 - **Per-peer progress** in the device's row during a sync this device started: messages sent and received, then attachment files and bytes with a progress bar.
 - **Undo survives a sync**: `Ctrl+Z` still takes back your own last change.
   What another device wrote in the same text meanwhile stays, unless you both changed the same words.
@@ -77,10 +78,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   Changes from another device land in the open page with no toast.
   A press on Sync is answered: *Sync complete* once every device synced, or why it failed.
   *Sync now* and *Sync all* in Settings answer in the status card at the top of Sync & devices instead, except that a toast names a device that was not found or, on *Sync now*, that is already syncing.
-- **A space whose changes are held back** is named in a warning in Sync & devices and in Settings › App health: *Changes in the space Work are not reaching your other devices…*.
-  Other spaces keep syncing, and Agaric repairs it at the next sync when it can.
-  If the warning stays, restart Agaric.
-- **Sync changes that could not be applied**, first in Settings › Sync & devices when there are any: each row names the space, when the change arrived, its size, and why it would not merge.
+- **Sync changes that could not be applied**, first in Settings › Sync & devices when there are any: each row says when the change arrived, its size, and why it would not merge.
   *Retry* tries it again the next time Agaric starts (its toast offers *Restart now*); one that still fails comes back with the new reason.
   A listed change whose content has since reached this device another way is applied and leaves the list by itself the next time Agaric starts.
   A toast at startup says when changes were newly moved to this list, and its *Review* opens it.
@@ -96,33 +94,21 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Encrypted**: everything travels encrypted over UDP between your devices.
 - **Attachments** reach the other device with their bytes, checked against the hash they were added with; bytes a device already holds are not sent again.
   A file refused because its bytes were damaged is not asked for again until you press Sync, restart Agaric, or another device offers it.
-- **Blocks you added under a page another device purged** are kept.
-  If another device deletes a page and empties its Trash while this one, out of contact, adds blocks under it, the next sync puts your new blocks in the Trash under a page with the old title.
-  A toast says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
-  A block the other device already had is kept the same way when you edited its text or gave it a tag or an attachment in that time; a page you renamed is kept as itself, without the blocks you did not touch.
-  When two devices each keep the same block, it has what both wrote.
-  Kept blocks sit directly under that page: a block between them that you did not touch is not kept.
-  What the other device had received before it deleted the page goes with the page.
-  A tag or an attachment you only took off does not keep the block, and what a third device wrote is kept by that device.
-  A sync that is cut off after the purge arrived leaves the page on screen until the next sync completes. What you write on it in that time is kept the same way: blocks you add, and blocks you edit, tag or attach a file to, go to the Trash under a page with the old title (a page you renamed is kept as itself), and a block you moved onto it goes back where it was.
-- **A page another device moved to another space** takes with it what you did on it here before the two synced, on both devices, with no toast: text, properties, task states, tags, attachments and aliases you changed, blocks you added or dragged onto it, a new order, and blocks you deleted, which are in the Trash of the new space.
-  It makes no difference how often the other device moved the page, or that it moved it away and back; and what you write on the page between a sync that was cut off and the next one that completes follows it too.
-  Where both devices changed the same thing (the text of one block, one property), what the device that did not move the page has is kept; changes to different things are both kept.
-  A property the two spaces define differently stays behind, as when you move the page yourself: its value is in the page's history.
-  A new order applies to the blocks both devices have; a block only one of them has stays behind the neighbour it had.
-  A block you deleted goes to the Trash even when the other device edited it.
-  A block you deleted and then emptied from the Trash comes back with the page, because the other device's copy of it is a new one.
-  After a sync that was cut off, the page can show the other device's copy until the next sync completes; what you had done is back then.
+- **A page another device deleted for good** is kept in the Trash when you wrote on it something that device had not received.
+  If another device deletes a page and empties its Trash while this one, out of contact, adds a block to it, edits one, tags it or attaches a file, the next sync puts the page in the Trash on both, with all its blocks.
+  A toast on the device that wrote says *Another device deleted or moved “Trip notes”…* with *Open Trash*; restoring the page brings the blocks back.
+  A block dragged onto the page in that time is in the Trash with it.
+  Once you delete the page for good again it is gone, unless there is something newer on it.
+  Taking a tag or a file off a block does not keep the page.
+  A page nobody wrote on is gone from every device after its next sync.
+- **A page another device moved to another space** takes with it what you did on it here before the two synced, as if it had not moved: what both devices changed merges as it does on any other page.
+  A property the new space does not define keeps its value.
+  A sync that is cut off never leaves a page in two spaces or in none: a sync brings all of a device's changes or none of them.
 - **Same names from two devices**: if two devices each create a page with the same name (case ignored) in a space while apart, both pages are kept.
   The one created later is renamed `Foo (2)`, with a toast and an entry in History.
   Two tags with the same name merge into the older one, and two pages for the same journal day merge into the older page.
-- **A page moved to another space on two devices**: if both devices move a page to the same space while apart, the next sync leaves one copy of the page and of each of its blocks, with the text either of them wrote on it after its own move.
-  If they move it to different spaces, the move made last wins on both devices and the page leaves the other space.
+- **A page moved to another space on two devices**: if both devices move a page while apart, the move made last wins on both, and what either wrote on the page is in it.
   A move made on a device that had already received the other one counts as the later, whatever the two clocks read.
-  When neither move recorded a time (both made by a version older than this rule), the page ends in the space with the lowest id.
-  A tag that both devices refiled while apart is settled the same way.
-- **A page moved out of a space and back** returns as it left: an alias you removed and an attachment you deleted while it was away do not come back with the old copy, and an alias another page took meanwhile stays with that page.
-  A vault an older version left with a page in two spaces, or twice in one, keeps it that way until the page syncs again; the integrity check (Settings › App health) lists its blocks as *blocks the sync engine holds more than once*.
 - **Undoing a block another device has added to** takes back your block and leaves theirs.
   If you add a block, another device writes or drags blocks under it, and you then undo adding it, your block goes to the Trash with what you put under it yourself, and the other device's blocks move to where your block was, each with what lies under it.
   Redo brings your block back; the other device's blocks stay where the undo put them, just above it.
@@ -131,7 +117,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 
 ## Snapshot catch-up
 
-When two devices have drifted too far for an ordinary sync, they exchange a full copy of each space and merge it.
+When two devices have drifted too far for an ordinary sync, they exchange a full copy of the vault and merge it.
 Nothing written on either device is lost.
 A power cut or a flat battery cannot break sync; putting back an older copy of the database by hand can (see [Pitfalls](#pitfalls-to-know)).
 

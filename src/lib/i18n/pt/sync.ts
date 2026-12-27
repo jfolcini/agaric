@@ -203,7 +203,8 @@ export const sync: Record<string, string> = {
   'sync.quarantineLoadFailed':
     'Não foi possível verificar se há alterações de sincronização que não foram aplicadas',
   'sync.quarantineRetry': 'Tentar novamente',
-  'sync.quarantineRetryLabel': 'Tentar novamente a alteração de sincronização de {{space}}',
+  'sync.quarantineRetryLabel':
+    'Tentar novamente a alteração de sincronização vista pela primeira vez {{when}}',
   'sync.quarantineRetried':
     'Uma nova tentativa será feita na próxima vez que o Agaric for iniciado',
   'sync.quarantineRestartNow': 'Reiniciar agora',

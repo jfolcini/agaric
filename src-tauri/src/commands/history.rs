@@ -9,10 +9,10 @@ use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::awaiting_move::{record_restored, undo_on_a_waiting_block};
 use agaric_engine::apply::loro_apply::{
-    apply_delete_attachment_via_loro, apply_remove_page_alias_via_loro,
-    apply_rename_attachment_via_loro, doc_with, resolve_doc_space,
+    apply_delete_attachment_via_loro, apply_delete_block_via_loro,
+    apply_remove_page_alias_via_loro, apply_rename_attachment_via_loro,
+    apply_restore_block_via_loro, on_engine_block,
 };
 use agaric_engine::apply::pages_cache::{PreOpState, maintain_pages_cache_counts_after_op};
 use agaric_engine::apply::property_defs::{
@@ -107,10 +107,9 @@ async fn reverse_preflight(
 /// purge of the parent), a dangling `parent_id` (opaque FK abort), or a
 /// `parent_id` CYCLE (both subtrees unreachable from every page root).
 ///
-/// The target parent may also now sit in another space than the block
-/// (the block's page moved space after the move). Each block lives in one
-/// space's engine, so the reverse could not reach the engine there, and every
-/// later edit of the block would be SQL-only and never sync.
+/// The target parent may also now sit in another space than the block (its page
+/// moved space after the move). The forward move refuses to take a block into
+/// another space, and so does its reverse.
 ///
 /// Failures are classified [`AppError::NonReversible`] — the same contract
 /// `compute_reverse` uses for ops discovered non-reversible at runtime — so
@@ -288,7 +287,7 @@ async fn reverse_move_block(
     // The engine moves the block and both groups take its ranks, trashed
     // siblings counted, as the forward move does.
     let slot = reverse_move_slot(tx, p, extra_exclude).await?;
-    if let Some((left, joined)) = reverse_move_in_engine(tx, state, device_id, p, slot).await? {
+    if let Some((left, joined)) = reverse_move_in_engine(state, device_id, p, slot)? {
         for group in [left, joined] {
             agaric_engine::loro::projection::reproject_dense_positions(tx, &group).await?;
         }
@@ -334,49 +333,30 @@ async fn reverse_move_slot(
         .map_or(0, |(at, _)| at + 1))
 }
 
-/// Move the block in its space's engine to the live-sibling `slot`
-/// (`apply_move_block_to`), and answer with the engine's order of the group it
-/// left and, when it is another, of the group it joined (else empty).
-/// The engines are session-persistent and boot replay does not re-sync them, so
-/// one left on the pre-undo order would have the next forward move in the group
-/// write the undone move back over SQL.
-///
-/// `None`, with a breadcrumb the integrity check reports, when the block has no
-/// space or the engine lacks the block or its parent.
-async fn reverse_move_in_engine(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+/// The engine's order of the group a block left and, when it is another, of the
+/// group it joined (else empty).
+type MovedBetween = (Vec<String>, Vec<String>);
+
+/// Move the block in the engine to the live-sibling `slot`. `None`, which the integrity check reports, when the
+/// engine lacks the block or its parent.
+fn reverse_move_in_engine(
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     p: &agaric_store::op::MoveBlockPayload,
     slot: usize,
-) -> Result<Option<(Vec<String>, Vec<String>)>, AppError> {
-    let Some(space_id) = agaric_store::space::resolve_block_space(&mut **tx, &p.block_id).await?
-    else {
-        tracing::warn!(
-            block_id = %p.block_id,
-            "reverse move: space unresolved; SQL reversed without engine \
-             convergence",
-        );
-        return Ok(None);
-    };
-    let parent = p.new_parent_id.as_ref();
-    let space_id = doc_with(&state.registry, &p.block_id, parent, space_id);
+) -> Result<Option<MovedBetween>, AppError> {
     let placed = agaric_store::op::MoveBlockPayload {
         new_index: Some(i64::try_from(slot).unwrap_or(i64::MAX)),
         ..p.clone()
     };
-    // Records a rollback checkpoint, so an aborted undo rewinds the engine.
-    let moved = agaric_engine::apply::loro_apply::move_block_in_engine(
-        state, device_id, &space_id, &placed,
-    )?;
+    let moved = agaric_engine::apply::loro_apply::move_block_in_engine(state, device_id, &placed)?;
     if moved.is_none() {
         tracing::warn!(
             block_id = %p.block_id,
-            "reverse move: block or prior parent missing from the per-space \
-             engine; SQL reversed without engine convergence",
+            "reverse move: the engine lacks the block or its prior parent; only SQL is reversed",
         );
     }
-    Ok(moved.map(|(_, _, left, joined)| (left, joined)))
+    Ok(moved.map(|(_, _, left, joined, _)| (left, joined)))
 }
 
 /// Mint the SINGLE timestamp for a reverse op: it becomes both the op's
@@ -397,50 +377,6 @@ fn reverse_op_timestamp(reverse_payload: &OpPayload) -> i64 {
     } else {
         crate::db::now_ms()
     }
-}
-
-/// Drive a reverse op's settled effect into the shared per-space Loro
-/// engine, mirroring the engine-convergence block of [`reverse_move_block`].
-///
-/// The reverse-apply path ([`apply_reverse_in_tx`]) never enters `apply_op_tx`,
-/// so — exactly like the reverse MOVE arm — every OTHER reverse op type
-/// must fan its effect onto the per-space engine itself or the engine goes stale
-/// after an undo/redo/revert. The staleness is not cosmetic: an undo-of-create
-/// that tombstones the row in SQL but leaves the engine node LIVE trips the
-/// #1257 sync-export freshness gate (`prepare_outgoing` sees an engine-live
-/// block SQL has soft-deleted), which has to repair the engine before the
-/// space syncs, and holds the WHOLE space back when it cannot.
-///
-/// `space_id` is the caller's `resolve_doc_space` with `in_trash`: a peer may
-/// have trashed the block since, and its tag and property reverses still have
-/// to reach that peer. A `None` space warns and leaves the SQL write as the
-/// durable outcome — identical to the reverse-move fallback.
-///
-/// `apply` runs the SYNCHRONOUS engine mutation(s) under the recording guard
-/// (the rollback checkpoint, armed by the caller via
-/// `tx.arm_engine_rollback`); it must NOT `.await` — the `EngineGuard` is
-/// `!Send` and cannot cross an await point.
-fn drive_reverse_engine(
-    state: &agaric_engine::loro::shared::LoroState,
-    device_id: &str,
-    space_id: Option<agaric_store::space::SpaceId>,
-    op_label: &str,
-    apply: impl FnOnce(&mut agaric_engine::loro::engine::LoroEngine) -> Result<(), AppError>,
-) -> Result<(), AppError> {
-    let Some(space_id) = space_id else {
-        tracing::warn!(
-            op = op_label,
-            "reverse {op_label}: space unresolved; SQL reversed without engine \
-             convergence",
-        );
-        return Ok(());
-    };
-    let mut guard = state
-        .registry
-        .for_space_recording(&space_id, device_id, &state.revert)?;
-    apply(guard.engine_mut())?;
-    drop(guard);
-    Ok(())
 }
 
 /// The `attachments.fs_path` a reverse [`OpPayload::AddAttachment`] would
@@ -776,9 +712,7 @@ impl ReverseCohortFanout {
     /// is stale derived state, which the next rebuild reconciles.
     pub async fn apply(&self, pool: &sqlx::SqlitePool) {
         // Links first, as `handlers::apply` orders the same pair.
-        // `restored` already carries the ancestor chain, so the second set
-        // the helper takes is empty.
-        crate::materializer::reindex_restored_cohort_links(pool, &self.restored, &[]).await;
+        crate::materializer::reindex_restored_cohort_links(pool, &self.restored).await;
         crate::materializer::remove_deleted_cohort_fts(pool, &self.deleted).await;
         crate::materializer::reindex_restored_cohort_fts(pool, &self.restored).await;
     }
@@ -982,17 +916,14 @@ async fn fit_reverse_to_declared_type(
 /// permanent exception (Stage 3), NOT a site to route through the collapsed
 /// projection. Leave the SQL projection as reverse SQL.
 ///
-/// But the SQL write alone is not enough: the per-space Loro engine is
+/// But the SQL write alone is not enough: the engine is
 /// what sync exports, so EVERY engine-modeled reverse arm additionally fans its
-/// settled effect onto the engine (via `drive_reverse_engine`, mirroring the
-/// MoveBlock arm's convergence). Without this the engine goes stale after
-/// an undo/redo/revert — and an undo-of-create leaves an engine-live block SQL
-/// has soft-deleted, tripping the sync-export freshness gate, which holds
-/// the whole space back when it cannot repair that. The engine
+/// settled effect onto the engine, as the
+/// MoveBlock arm does. Without this the engine goes stale after
+/// an undo/redo/revert, and no other device hears of it. The engine
 /// drives here:
-///   * DeleteBlock (undo-of-create / reverse-of-restore) — tombstone the cohort;
-///   * RestoreBlock (undo-of-delete / redo-of-create) — restore the cohort + the
-///     restored ancestor chain;
+///   * DeleteBlock and RestoreBlock, through the same functions as their
+///     forward ops (`apply_delete_block_via_loro`, `apply_restore_block_via_loro`);
 ///   * EditBlock — diff-splice back to the prior text;
 ///   * SetProperty / DeleteProperty — set/clear the engine property. The
 ///     column-backed `space` key never enters the property map: a
@@ -1065,12 +996,11 @@ pub async fn apply_reverse_in_tx(
             // see [`ReverseCohortFanout`]. The seed's own `RemoveFtsBlock` covers
             // only the seed.
             fanout.deleted =
-                apply_reverse_delete_block(tx, state, device_id, p, op_created_at).await?;
+                apply_delete_block_via_loro(tx, state, device_id, p, op_created_at, false).await?;
         }
         OpPayload::RestoreBlock(p) => {
             // Everything this arm brought back to life owes an FTS
-            // re-index after the commit — see [`ReverseCohortFanout`]. Same
-            // two sets the engine fan-out walked, for the same reason: the
+            // re-index after the commit — see [`ReverseCohortFanout`]: the
             // seed's `UpdateFtsBlock` reaches the seed alone.
             fanout.restored = apply_reverse_restore_block(tx, state, device_id, p).await?;
         }
@@ -1102,7 +1032,7 @@ pub async fn apply_reverse_in_tx(
         }
         OpPayload::RemovePageAlias(p) => {
             crate::commands::pages::aliases::require_live_page(tx, p.page_id.as_str()).await?;
-            apply_remove_page_alias_via_loro(tx, state, device_id, p, false).await?;
+            apply_remove_page_alias_via_loro(tx, state, device_id, p).await?;
         }
         OpPayload::SetProperty(p) => {
             apply_reverse_set_property(tx, state, device_id, p).await?;
@@ -1114,12 +1044,12 @@ pub async fn apply_reverse_in_tx(
         // hard-deletes the row (C7, #345) and leaves the bytes to the orphan
         // GC, as the forward delete does.
         OpPayload::DeleteAttachment(p) => {
-            apply_delete_attachment_via_loro(tx, state, device_id, p, op_created_at, false).await?;
+            apply_delete_attachment_via_loro(tx, state, device_id, p, op_created_at).await?;
         }
         // The payload is already swapped by `reverse_rename_attachment`, so
         // `new_filename` is the name to restore.
         OpPayload::RenameAttachment(p) => {
-            apply_rename_attachment_via_loro(tx, state, device_id, p, false).await?;
+            apply_rename_attachment_via_loro(tx, state, device_id, p).await?;
         }
         OpPayload::AddAttachment(p) => {
             apply_reverse_add_attachment(tx, state, device_id, p, op_created_at, app_data_dir)
@@ -1160,77 +1090,6 @@ pub async fn apply_reverse_in_tx(
     // After the reverse SQL, so the recompute reads the reverted tree.
     agaric_store::tag_inheritance::apply_op_tag_inheritance(tx, reverse_payload).await?;
     Ok(fanout)
-}
-
-/// `DeleteBlock` arm of [`apply_reverse_in_tx`]: cascade soft-delete (same as
-/// `delete_block_inner`). Returns the tombstoned cohort.
-///
-/// `descendants_cte_active!()` filters `deleted_at IS NULL` so already-deleted
-/// descendants aren't re-swept; `depth < 100` bounds the walk. Shared CTE lives
-/// in `agaric_store::block_descendants`.
-///
-/// Page_id is invariant under re-delete; the descendants keep their existing
-/// `page_id` and on next restore the restore path (`restore_block_inner` or
-/// [`apply_reverse_restore_block`]) picks them up. No page_id work is needed
-/// here.
-///
-/// Cohort invariant: stamp the CALLER-minted op timestamp, never a
-/// fresh `now_ms()` — `deleted_at` must equal the reverse op's `created_at`
-/// exactly or the matching redo/undo `RestoreBlock { deleted_at_ref }` finds
-/// zero rows.
-///
-/// Walk depth-UNBOUNDED (batched capped CTEs) + json_each UPDATE — the
-/// same shape as `project_delete_block_to_sql` — so an undo-produced delete of
-/// a merged tree deeper than the depth-100 cap tombstones the WHOLE subtree
-/// instead of leaving a live tail stranded under tombstoned ancestors.
-async fn apply_reverse_delete_block(
-    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
-    state: &agaric_engine::loro::shared::LoroState,
-    device_id: &str,
-    p: &agaric_store::op::DeleteBlockPayload,
-    op_created_at: i64,
-) -> Result<Vec<String>, AppError> {
-    let now = op_created_at;
-    let cohort = agaric_store::block_descendants::collect_subtree_ids_unbounded(
-        tx,
-        p.block_id.as_str(),
-        agaric_store::block_descendants::DescendantWalkFilter::Active,
-    )
-    .await?;
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    // Borrowed serialization (`to_string(&cohort)`) so `cohort` stays
-    // alive for the engine fan-out below; `serde_json::Error` converts to
-    // `AppError::Json`.
-    let cohort_json = serde_json::to_string(&cohort)?;
-    // The json_each cohort soft-delete UPDATE lives behind the
-    // `blocks`-owning engine crate.
-    agaric_engine::block_ops::write_cohort_deleted_at_json(
-        tx,
-        &cohort_json,
-        agaric_engine::block_ops::CohortDeletedAt::Stamp(now),
-    )
-    .await?;
-
-    // Tombstone the SAME cohort in the per-space engine so its
-    // `live_block_ids()` no longer holds a block SQL has soft-deleted —
-    // the exact #1257 freshness-gate divergence that suspends sync. The
-    // per-id present-guard mirrors the forward path (engine
-    // `apply_delete_block` errors on an absent node); stamp the SAME
-    // `op_created_at` the SQL cascade wrote (engine `deleted_at` is a
-    // String slot), matching `apply_delete_block_via_loro`.
-    // `cohort` was collected with the `Active` filter, so it holds only
-    // currently-live ids — identical membership to the `deleted_at IS
-    // NULL` SQL guard above.
-    let deleted_at_str = now.to_string();
-    drive_reverse_engine(state, device_id, space_id, "delete_block", |engine| {
-        for id in &cohort {
-            if engine.read_block(id)?.is_some() {
-                engine.apply_delete_block(id, &deleted_at_str)?;
-            }
-        }
-        Ok(())
-    })?;
-    Ok(cohort)
 }
 
 /// What an undo reports: the op it reversed and the op it appended.
@@ -1343,16 +1202,10 @@ async fn move_out_what_other_devices_placed(
     ACTOR.scope(context, moves).await
 }
 
-/// `RestoreBlock` arm of [`apply_reverse_in_tx`]: cascade restore (same as
-/// `restore_block_inner`). Returns everything it brought back to life — the
-/// descendant cohort followed by the ancestor chain — or an empty list
-/// when there is nothing to restore: the block was purged since, or a later
-/// delete put it in the trash, and that one is not being undone.
-///
-/// Cohort-contiguous, depth-UNBOUNDED walk + json_each UPDATE — the same
-/// shape as `restore_block_inner` / `project_restore_block_to_sql` /
-/// `collect_restore_cohort` — so undo/revert restores the WHOLE cohort of a
-/// merged tree deeper than the depth-100 cap.
+/// `RestoreBlock` arm of [`apply_reverse_in_tx`]. Returns everything it
+/// brought back, or an empty list when there is nothing to restore: the block
+/// was purged since, or a later delete put it in the trash, and that one is
+/// not being undone.
 async fn apply_reverse_restore_block(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &agaric_engine::loro::shared::LoroState,
@@ -1365,95 +1218,17 @@ async fn apply_reverse_restore_block(
     if !matches!(trashed_at, Some(at) if at.is_none_or(|at| at == p.deleted_at_ref)) {
         return Ok(Vec::new());
     }
-    let cohort = agaric_store::block_descendants::collect_subtree_ids_unbounded(
-        tx,
-        p.block_id.as_str(),
-        agaric_store::block_descendants::DescendantWalkFilter::Cohort(p.deleted_at_ref),
-    )
-    .await?;
-    // Borrowed serialization keeps `cohort` alive for the engine
-    // fan-out at the end of this arm.
-    let cohort_json = serde_json::to_string(&cohort)?;
-    // The json_each cohort restore UPDATE lives behind the
-    // `blocks`-owning engine crate.
-    agaric_engine::block_ops::write_cohort_deleted_at_json(
-        tx,
-        &cohort_json,
-        agaric_engine::block_ops::CohortDeletedAt::ClearWhereRef(p.deleted_at_ref),
-    )
-    .await?;
-
-    // Also restore UPWARD, mirroring the two other restore
-    // writers (`restore_block_inner`, `project_restore_block_to_sql`).
-    // The downward cohort UPDATE alone leaves the block LIVE under a
-    // still-tombstoned parent when that parent was deleted SEPARATELY
-    // (its cascade skipped the already-deleted block, so the block
-    // kept its own cohort): invisible in both the tree and trash, and
-    // hard-deleted by a later purge of the parent. Walk the contiguous
-    // soft-deleted ancestor chain up to the nearest live ancestor and
-    // clear it. Idempotent (an already-live chain restores nothing),
-    // preserving the batch-undo idempotency policy of `apply_reverse_in_tx`.
-    // (`&mut Transaction` deref-coerces to `&mut SqliteConnection`,
-    // so pass `tx` directly — clippy::explicit_auto_deref.)
-    // Keep the FULL restored chain (`chain`), not only `topmost`
-    // — the engine fan-out below re-clears `deleted_at` on every restored
-    // ancestor so the CRDT converges with the SQL UPDATE (mirrors the
-    // forward path's `dispatch_restored`).
-    let restored_chain =
-        agaric_store::block_descendants::restore_deleted_ancestor_chain(tx, p.block_id.as_str())
-            .await?;
-    let restored_ancestor_top = restored_chain.topmost.clone();
-
-    // Refresh `page_id` AND `space_id` for the restored
-    // subtree synchronously, mirroring `restore_block_inner` and
-    // ultimately `move_block_inner`. Without this sync update,
-    // callers reading right after commit can see a stale `page_id`
-    // (the moved-then-deleted descendant case described in
-    // `restore_block_inner`) or stale `space_id`. Before
-    // #664 this arm open-coded the chain and had drifted to skip
-    // the `space_id` step; routing through the shared helper makes
-    // the complete behaviour structurally impossible to drift.
-    agaric_store::block_descendants::rederive_page_and_space_ids(tx, p.block_id.as_str()).await?;
-
-    // When an ancestor chain was restored above, ALSO
-    // re-derive from the TOPMOST restored ancestor so the whole
-    // reconnected subtree — not just `block_id`'s — is refreshed,
-    // mirroring `restore_block_inner`'s `inheritance_root`.
-    if let Some(ref top) = restored_ancestor_top {
-        agaric_store::block_descendants::rederive_page_and_space_ids(tx, top).await?;
-    }
-
-    let restored: Vec<String> = cohort.into_iter().chain(restored_chain.chain).collect();
+    let restored = apply_restore_block_via_loro(tx, state, device_id, p, false).await?;
+    super::blocks::crud::rederive_ids_of_restored(tx, &restored).await?;
     // As the rename rule refuses it, an undo revives no page or tag
     // whose name its space has given another since; the caller rolls back.
     crate::commands::blocks::crud::reject_taken_names(tx, &restored).await?;
-
-    // Converge the per-space engine with the SQL restore.
-    // `apply_restore_block` is idempotent and silently no-ops on an
-    // absent node, so re-clearing an already-live cohort/chain member
-    // (or one never in the engine) is harmless. Restoring the cohort
-    // clears the engine tombstones the reverse-of-restore / redo path
-    // set; restoring the ancestor chain mirrors the forward path's
-    // `dispatch_restored` so a later reproject does
-    // not re-delete the reconnected ancestors in SQL.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "restore_block", |engine| {
-        for id in &restored {
-            engine.apply_restore_block(id)?;
-        }
-        Ok(())
-    })?;
-
-    // The rebuild swept a trashed page's `pages_cache` row, and the
-    // Pages list reads its rows from there.
-    agaric_store::cache::insert_missing_pages_cache_rows(tx, &restored).await?;
-    crate::materializer::seed_restored_cohort_repairs_tx(tx, &restored, &[]).await?;
-    record_restored(tx, &state.registry, &restored).await?;
+    crate::materializer::seed_restored_cohort_repairs_tx(tx, &restored).await?;
     Ok(restored)
 }
 
 /// `EditBlock` arm of [`apply_reverse_in_tx`]: write the prior text back and
-/// diff-splice it into the per-space engine.
+/// diff-splice it into the engine.
 async fn apply_reverse_edit_block(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &agaric_engine::loro::shared::LoroState,
@@ -1479,18 +1254,14 @@ async fn apply_reverse_edit_block(
     crate::commands::blocks::crud::reject_duplicate_name(tx, &block_type, block_id_str, &p.to_text)
         .await?;
 
-    // Splice the prior text into the per-space engine's `LoroText`
+    // Splice the prior text into the engine's `LoroText`
     // so the CRDT matches the SQL content, mirroring the forward
     // `apply_edit_block_via_loro`. `apply_edit_via_diff_splice` computes
     // the minimal diff from the engine's CURRENT content to `to_text`.
-    // The present-guard mirrors the forward path's block-absent fallback.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "edit_block", |engine| {
-        if engine.read_block(block_id_str)?.is_some() {
-            engine.apply_edit_via_diff_splice(block_id_str, &p.to_text)?;
-        }
-        Ok(())
-    })
+    on_engine_block(state, device_id, "edit_block", block_id_str, |engine| {
+        engine.apply_edit_via_diff_splice(block_id_str, &p.to_text)
+    })?;
+    Ok(())
 }
 
 /// `AddTag` arm of [`apply_reverse_in_tx`]. Idempotent: `INSERT OR IGNORE`
@@ -1512,16 +1283,13 @@ async fn apply_reverse_add_tag(
     .execute(&mut **tx)
     .await?;
 
-    // Mirror the tag association into the per-space engine's
+    // Mirror the tag association into the engine's
     // `block_tags` map (idempotent, per-key LWW), matching the forward
     // `apply_add_tag_via_loro`, so the exported CRDT carries the tag.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "add_tag", |engine| {
-        if engine.read_block(block_id_str)?.is_some() {
-            engine.apply_add_tag(block_id_str, tag_id_str)?;
-        }
-        Ok(())
-    })
+    on_engine_block(state, device_id, "add_tag", block_id_str, |engine| {
+        engine.apply_add_tag(block_id_str, tag_id_str)
+    })?;
+    Ok(())
 }
 
 /// `RemoveTag` arm of [`apply_reverse_in_tx`]. Idempotent: the `DELETE` does
@@ -1543,16 +1311,13 @@ async fn apply_reverse_remove_tag(
     .execute(&mut **tx)
     .await?;
 
-    // Mirror the tag removal into the per-space engine (idempotent
+    // Mirror the tag removal into the engine (idempotent
     // — no-ops when the tag is absent), matching the forward
     // `apply_remove_tag_via_loro`.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "remove_tag", |engine| {
-        if engine.read_block(block_id_str)?.is_some() {
-            engine.apply_remove_tag(block_id_str, tag_id_str)?;
-        }
-        Ok(())
-    })
+    on_engine_block(state, device_id, "remove_tag", block_id_str, |engine| {
+        engine.apply_remove_tag(block_id_str, tag_id_str)
+    })?;
+    Ok(())
 }
 
 /// `AddPageAlias` arm of [`apply_reverse_in_tx`] — the undo of a removal.
@@ -1574,8 +1339,7 @@ async fn apply_reverse_add_page_alias(
             format!("alias '{}' is already used by another page", p.alias),
         ));
     }
-    agaric_engine::apply::loro_apply::apply_add_page_alias_via_loro(tx, state, device_id, p, false)
-        .await
+    agaric_engine::apply::loro_apply::apply_add_page_alias_via_loro(tx, state, device_id, p).await
 }
 
 /// `RenamePropertyOption` arm of [`apply_reverse_in_tx`]: the forward apply,
@@ -1643,11 +1407,8 @@ async fn apply_reverse_set_property(
     device_id: &str,
     p: &agaric_store::op::SetPropertyPayload,
 ) -> Result<(), AppError> {
-    // `space` is doc MEMBERSHIP, not an engine property, and its undo
-    // is a cross-space move like the forward op, so it takes the forward path
-    // (purge from the old space's doc, hydrate into the new one). SQL alone
-    // left the page in the destination doc, where every later edit fell back
-    // to SQL-only and never synced.
+    // `space` is written on the page's node, not as an engine property, and its
+    // undo is a move like the forward op, so it takes the forward path.
     if p.key == agaric_store::op::SPACE_PROPERTY_KEY {
         agaric_engine::apply::loro_apply::apply_set_property_via_loro(
             tx, state, device_id, p, None,
@@ -1680,20 +1441,23 @@ async fn apply_reverse_set_property(
 
     agaric_engine::loro::projection::project_set_property_to_sql(tx, p).await?;
 
-    // Mirror the property write into the per-space engine's
+    // Mirror the property write into the engine's
     // property map, matching the forward `apply_set_property_via_loro`.
     // Reserved keys (todo_state / priority / due_date / scheduled_date) DO
     // enter the engine map on the forward path, so they are driven here too.
     // `PropertyValue::from(p)` recovers the native typed value by the same
     // precedence the forward path uses.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "set_property", |engine| {
-        if engine.read_block(p.block_id.as_str())?.is_some() {
+    on_engine_block(
+        state,
+        device_id,
+        "set_property",
+        p.block_id.as_str(),
+        |engine| {
             let value = agaric_engine::loro::engine::PropertyValue::from(p);
-            engine.apply_set_property_typed(p.block_id.as_str(), &p.key, &value)?;
-        }
-        Ok(())
-    })
+            engine.apply_set_property_typed(p.block_id.as_str(), &p.key, &value)
+        },
+    )?;
+    Ok(())
 }
 
 /// `DeleteProperty` arm of [`apply_reverse_in_tx`].
@@ -1714,16 +1478,17 @@ async fn apply_reverse_delete_property(
     )
     .await?;
 
-    // Clear the key from the per-space engine property map
+    // Clear the key from the engine property map
     // (idempotent — no-ops when the key is absent), matching the forward
     // `apply_delete_property_via_loro`.
-    let space_id = resolve_doc_space(tx, &state.registry, &p.block_id, true).await?;
-    drive_reverse_engine(state, device_id, space_id, "delete_property", |engine| {
-        if engine.read_block(p.block_id.as_str())?.is_some() {
-            engine.apply_delete_property(p.block_id.as_str(), &p.key)?;
-        }
-        Ok(())
-    })
+    on_engine_block(
+        state,
+        device_id,
+        "delete_property",
+        p.block_id.as_str(),
+        |engine| engine.apply_delete_property(p.block_id.as_str(), &p.key),
+    )?;
+    Ok(())
 }
 
 /// `AddAttachment` arm of [`apply_reverse_in_tx`]: the undo of a delete.
@@ -2302,7 +2067,6 @@ async fn apply_reverses_in_order(
         )
         .await?;
 
-        let waiting = undo_on_a_waiting_block(tx, &state.registry, &op_record).await?;
         // A distinct-move group's MoveBlock reverses bypass
         // `apply_reverse_in_tx` and call `reverse_move_block` directly so
         // OTHER group members targeting a DIFFERENT parent than this op are
@@ -2331,10 +2095,6 @@ async fn apply_reverses_in_order(
                 apply_reverse_in_tx(tx, state, device_id, reverse_payload, op_ts, app_data_dir)
                     .await?,
             );
-        }
-
-        if let Some(waiting) = waiting {
-            waiting.record(tx).await?;
         }
 
         let undone = undo_result(op_ref, reversed_op_type, reverse_payload, &op_record);
@@ -2748,8 +2508,6 @@ pub async fn redo_page_op_inner(
     )
     .await?;
 
-    let registry = &materializer.loro_state().registry;
-    let waiting = undo_on_a_waiting_block(&mut tx, registry, &op_record).await?;
     let cohort_fanout = apply_reverse_in_tx(
         &mut tx,
         materializer.loro_state(),
@@ -2759,9 +2517,6 @@ pub async fn redo_page_op_inner(
         materializer.app_data_dir().as_deref(),
     )
     .await?;
-    if let Some(waiting) = waiting {
-        waiting.record(&mut tx).await?;
-    }
 
     // Retain the identity fields the UndoResult needs after the tx
     // consumes its owned clone.
@@ -2944,8 +2699,8 @@ async fn undo_group_size(
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space' \
                    AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1 \
-                       AND prior.op_type = 'set_property' \
-                       AND json_extract(prior.payload, '$.key') = 'space' \
+                       AND (json_extract(prior.payload, '$.space_id') IS NOT NULL \
+                           OR json_extract(prior.payload, '$.key') = 'space') \
                        AND (prior.created_at, prior.seq, prior.device_id) \
                            < (ol.created_at, ol.seq, ol.device_id))))) \
                AND NOT EXISTS (SELECT 1 FROM op_log r \
@@ -3154,8 +2909,8 @@ async fn enumerate_undo_group_in_tx(
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
                    AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1
-                       AND prior.op_type = 'set_property'
-                       AND json_extract(prior.payload, '$.key') = 'space'
+                       AND (json_extract(prior.payload, '$.space_id') IS NOT NULL
+                           OR json_extract(prior.payload, '$.key') = 'space')
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
                AND NOT EXISTS (SELECT 1 FROM op_log r
@@ -3869,6 +3624,7 @@ mod tests {
             position: Some(1),
             index: None,
             content: "hello".into(),
+            space_id: None,
         });
         let record = append_local_op_at(&pool, DEV, payload, FIXED_TS)
             .await
@@ -4298,6 +4054,7 @@ mod tests {
             position: None,
             index: Some(0),
             content: "v1".into(),
+            space_id: None,
         });
         append_local_op_at(pool, DEV, create, FIXED_TS)
             .await
@@ -4607,6 +4364,7 @@ mod tests {
             position: None,
             index: Some(0),
             content: "v1".into(),
+            space_id: None,
         });
         append_local_op_at(&pool, DEV, create, FIXED_TS)
             .await
@@ -4727,6 +4485,7 @@ mod tests {
             position: None,
             index: Some(0),
             content: "v1".into(),
+            space_id: None,
         });
         append_local_op_at(&pool, DEV, create, FIXED_TS)
             .await
@@ -5241,6 +5000,7 @@ mod tests {
                 position: Some(0),
                 index: None,
                 content: "v1".into(),
+                space_id: None,
             });
             append_local_op_at(pool, DEV, create, FIXED_TS - 100_000)
                 .await
@@ -5926,6 +5686,7 @@ mod tests {
                 position: None,
                 index: Some(0),
                 content: "v1".into(),
+                space_id: None,
             });
             append_local_op_at(pool, DEV, create, FIXED_TS - 1000)
                 .await

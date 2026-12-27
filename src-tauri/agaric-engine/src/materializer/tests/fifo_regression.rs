@@ -39,6 +39,7 @@ async fn parent_and_child_create_both_land_under_strict_fifo() {
             position: Some(1),
             index: None,
             content: "parent".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -52,6 +53,7 @@ async fn parent_and_child_create_both_land_under_strict_fifo() {
             position: Some(1),
             index: None,
             content: "child".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -133,6 +135,7 @@ async fn batch_and_concurrent_apply_op_serialize_in_fifo() {
             position: Some(1),
             index: None,
             content: "x-initial".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -145,6 +148,7 @@ async fn batch_and_concurrent_apply_op_serialize_in_fifo() {
             position: Some(2),
             index: None,
             content: "y-initial".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -248,6 +252,7 @@ async fn apply_op_permanent_failure_leaves_op_log_populated() {
             position: Some(0),
             index: None,
             content: "orphan".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -331,6 +336,7 @@ async fn apply_op_parent_child_same_batch_fk_ordering() {
             position: Some(0),
             index: None,
             content: "parent".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -346,6 +352,7 @@ async fn apply_op_parent_child_same_batch_fk_ordering() {
             position: Some(1),
             index: None,
             content: "child".into(),
+            space_id: None,
         }),
     )
     .await;

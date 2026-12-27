@@ -16,6 +16,7 @@ import { useCallback, useMemo } from 'react'
 
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { unwrap } from '@/lib/app-error'
 import type {
   BacklinkFilter,
@@ -166,9 +167,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
   // zeroes BOTH counts on non-first pages.
   const filteredCount = data?.pages[0]?.filtered_count ?? 0
 
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const loadMore = useLoadMore({ data, fetchNextPage })
 
   const retry = useCallback(() => {
     void refetch()

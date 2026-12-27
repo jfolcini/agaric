@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE blocks SET deleted_at = ?1\n            WHERE id IN (SELECT value FROM json_each(?2)) AND deleted_at IS NULL\n        RETURNING id AS \"id!: String\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "145e577f6f9b0cad493586c5b85c60e07e0bb9922b08acedef7eadc49e90bb37"
+}

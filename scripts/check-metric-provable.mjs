@@ -57,8 +57,8 @@
 //                 `fn count()` / `last()` / `total()` / `snapshot()`. That
 //                 pair is the repo's process-global counter idiom
 //                 (`sql_only_fallback`, `divergence`,
-//                 `cycle_rejected_metrics`, `snapshot_fallback_metrics`,
-//                 `descendant_fanout_dropped`) and is what the OTel
+//                 `cycle_rejected_metrics`, `snapshot_fallback_metrics`)
+//                 and is what the OTel
 //                 observable counters in `agaric-observability` read.
 //                 Metric id: `<module basename>::<NAME>`.
 //
@@ -2439,7 +2439,6 @@ function runSelfTest() {
     'src-tauri/agaric-engine/src/apply/sql_only_fallback.rs',
     'src-tauri/agaric-engine/src/loro/engine/cycle_rejected_metrics.rs',
     // #4502 moved the materializer (and its counters) into the engine.
-    'src-tauri/agaric-engine/src/materializer/handlers/descendant_fanout_dropped.rs',
     'src-tauri/agaric-engine/src/materializer/metrics.rs',
     'src-tauri/agaric-engine/src/merge/divergence.rs',
     // #3726 / #3727 audit op-log ingest aggregates.

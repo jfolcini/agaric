@@ -44,9 +44,7 @@
 //! replayed ops resolve their space and route through the engine, not the
 //! SQL-only fallback — whose provisional `index+1` positions DIFFER from
 //! production, producing the spurious `position_reproject_drift`.
-//! Both live fallback reasons remain relevant: `SpaceUnresolved`, and
-//! `EngineMissingTarget` when a block (or a move's target parent) is absent
-//! from the resolved space's engine. The fixture-local parity checks below run
+//! The fixture-local parity checks below run
 //! after setup and after every op, catching a fallback whenever its SQL result
 //! diverges from the isolated engine — in particular the position drift —
 //! without consulting the process-global fallback metric.
@@ -82,6 +80,7 @@
 
 use super::common::*;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::{DocKey, doc_of};
 use agaric_store::op::{
     AddTagPayload, CreateBlockPayload, DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload,
     MoveBlockPayload, OpPayload, PurgeBlockPayload, RemoveTagPayload, RestoreBlockPayload,
@@ -313,11 +312,11 @@ async fn seed_property_def(
     let space = agaric_store::space::SpaceId::from_trusted(TEST_SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEV)
+        .for_doc(&doc_of(&space), DEV)
         .expect("seed def engine");
     guard
         .engine_mut()
-        .apply_set_property_def(key, Some(&def))
+        .apply_set_property_def(TEST_SPACE_ID, key, Some(&def))
         .expect("seed def root");
 }
 
@@ -340,8 +339,12 @@ fn seed_block_into_engine(state: &agaric_engine::loro::shared::LoroState, b: &Va
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     state
         .registry
-        .seed(&space, DEV, |engine| {
-            engine.apply_create_block(&id, block_type, content, parent_id.as_deref(), position)
+        .seed(&doc_of(&space), DEV, |engine| {
+            engine.apply_create_block(&id, block_type, content, parent_id.as_deref(), position)?;
+            if parent_id.is_none() {
+                engine.place_in_space(&id, TEST_SPACE_ID, 0)?;
+            }
+            Ok::<_, agaric_core::error::AppError>(())
         })
         .expect("seed apply_create_block into engine");
 }
@@ -414,6 +417,7 @@ async fn apply_op(pool: &SqlitePool, mat: &Materializer, op: &Value, created_ids
             position: None,
             index: arg("index").and_then(Value::as_i64),
             content: expand_content_labels(&arg_str("content").unwrap_or_default(), created_ids),
+            space_id: None,
         }),
         "edit_block" => OpPayload::EditBlock(EditBlockPayload {
             block_id: label_block_id("blockId"),
@@ -774,7 +778,7 @@ async fn read_op_refs_in_op_order(pool: &SqlitePool) -> Vec<(String, i64)> {
 
 fn parity_property_key(key: &str) -> bool {
     // Auto timestamps are deliberately outside the shared conformance surface.
-    // `space` is projected to `blocks.space_id` and hydrates the per-space doc;
+    // `space` is projected to `blocks.space_id` and hydrates the document;
     // it is membership metadata, not an engine property entry.
     !matches!(key, "created_at" | "completed_at" | "space")
 }
@@ -878,49 +882,11 @@ async fn verify_fixture_engine_parity(
             _ => {}
         }
     }
-    // Per BLOCK, not one space for the whole fixture. A block's engine
-    // doc is the space it belongs to (`blocks.space_id`); a block that IS a
-    // space carries no membership of its own, so its doc is keyed by its own id
-    // — which is why `ensure_test_space` leaves the harness space unstamped and
-    // why `create_space_inner` ends with `hydrate_space_block_into_own_engine`.
-    // Resolving every id against TEST_SPACE_ID alone made any fixture that
-    // created a space fail this guard on presence, which is what "outside the
-    // single-space conformance scope" actually meant.
-    //
-    // The own-id fallback applies ONLY to a block with a SQL row. A block with
-    // no row is PURGED, and `Registry::for_space` creates an engine on miss, so
-    // keying a purged id by itself would open a fresh empty doc — under which
-    // `read_block` answers `None` and the satellites below answer `[]` by
-    // construction, making the purge half of this guard vacuous. A purged
-    // block's node and satellites, if they leaked, are still in whichever doc
-    // it lived in, so search the spaces the registry ALREADY holds
-    // (`space_ids()` does not create) and answer from the first that has it.
-    let space_of = |id: &str| -> SpaceId {
-        match sql_blocks.get(id) {
-            // A block that IS a space is not a member of itself.
-            Some(block) => SpaceId::from_trusted(block.space_id.as_deref().unwrap_or(id)),
-            None => state
-                .registry
-                .space_ids()
-                .into_iter()
-                .find(|space| {
-                    state.registry.for_space(space, DEV).is_ok_and(|mut guard| {
-                        let engine = guard.engine_mut();
-                        engine.read_block(id).is_ok_and(|row| row.is_some())
-                            || engine
-                                .read_all_properties_typed(id)
-                                .is_ok_and(|p| !p.is_empty())
-                            || engine.read_tags(id).is_ok_and(|t| !t.is_empty())
-                    })
-                })
-                .unwrap_or_else(|| SpaceId::from_trusted(TEST_SPACE_ID)),
-        }
-    };
-    let engine_for = |id: &str| {
+    let engine = || {
         state
             .registry
-            .for_space(&space_of(id), DEV)
-            .expect("for_space (conformance parity)")
+            .for_doc(&DocKey::vault(), DEV)
+            .expect("for_doc (conformance parity)")
     };
 
     let fail = |detail: String| {
@@ -932,27 +898,14 @@ async fn verify_fixture_engine_parity(
 
     for id in known_ids {
         let sql = sql_blocks.get(id.as_str()).copied();
-        let loro = engine_for(id)
+        let loro = engine()
             .engine_mut()
             .read_block(id)
             .map_err(|error| format!("fixture '{fixture_name}': read Loro block {id}: {error}"))?;
         if sql.is_none() || loro.is_none() {
+            // What a purged block was given stays in the document: a device
+            // that keeps the block has it.
             if sql.is_none() && loro.is_none() {
-                let properties = engine_for(id)
-                    .engine_mut()
-                    .read_all_properties_typed(id)
-                    .map_err(|error| {
-                        format!("fixture '{fixture_name}': read purged properties {id}: {error}")
-                    })?;
-                let tags = engine_for(id).engine_mut().read_tags(id).map_err(|error| {
-                    format!("fixture '{fixture_name}': read purged tags {id}: {error}")
-                })?;
-                if !properties.is_empty() || !tags.is_empty() {
-                    return fail(format!(
-                        "purged block {id} retained Loro satellites \
-                         (properties={properties:?}, tags={tags:?})"
-                    ));
-                }
                 continue;
             }
             return fail(format!(
@@ -964,7 +917,7 @@ async fn verify_fixture_engine_parity(
         }
         let sql = sql.expect("SQL presence checked");
         let loro = loro.expect("Loro presence checked");
-        let loro_deleted = engine_for(id)
+        let loro_deleted = engine()
             .engine_mut()
             .read_deleted(id)
             .map_err(|error| format!("fixture '{fixture_name}': read deleted {id}: {error}"))?;
@@ -1008,12 +961,9 @@ async fn verify_fixture_engine_parity(
         let sql_order: Vec<_> = sql_order.into_iter().map(|(_, id)| id).collect();
         let mut loro_order = Vec::new();
         for id in &sql_order {
-            let position = engine_for(id)
-                .engine_mut()
-                .read_position(id)
-                .map_err(|error| {
-                    format!("fixture '{fixture_name}': read position {id}: {error}")
-                })?;
+            let position = engine().engine_mut().read_position(id).map_err(|error| {
+                format!("fixture '{fixture_name}': read position {id}: {error}")
+            })?;
             loro_order.push((position, *id));
         }
         loro_order.sort_unstable();
@@ -1045,7 +995,7 @@ async fn verify_fixture_engine_parity(
                 .values()
                 .filter(|block| block.parent_id == *parent)
             {
-                let position = engine_for(&block.id)
+                let position = engine()
                     .engine_mut()
                     .read_position(&block.id)
                     .map_err(|error| {
@@ -1097,7 +1047,7 @@ async fn verify_fixture_engine_parity(
                 property.block_id, property.key
             ));
         };
-        let actual = engine_for(&property.block_id)
+        let actual = engine()
             .engine_mut()
             .read_all_properties_typed(&property.block_id)
             .map_err(|error| {
@@ -1117,7 +1067,7 @@ async fn verify_fixture_engine_parity(
         }
     }
     for block in sql_blocks.values() {
-        let loro_properties = engine_for(&block.id)
+        let loro_properties = engine()
             .engine_mut()
             .read_all_properties_typed(&block.id)
             .map_err(|error| format!("fixture '{fixture_name}': read properties: {error}"))?;
@@ -1175,7 +1125,7 @@ async fn verify_fixture_engine_parity(
         if !known.contains(tag.block_id.as_str()) || !sql_blocks.contains_key(tag.tag_id.as_str()) {
             continue;
         }
-        let tags = engine_for(&tag.block_id)
+        let tags = engine()
             .engine_mut()
             .read_tags(&tag.block_id)
             .map_err(|error| format!("fixture '{fixture_name}': read tags: {error}"))?;
@@ -1187,7 +1137,7 @@ async fn verify_fixture_engine_parity(
         }
     }
     for block in sql_blocks.values() {
-        for tag_id in engine_for(&block.id)
+        for tag_id in engine()
             .engine_mut()
             .read_tags(&block.id)
             .map_err(|error| format!("fixture '{fixture_name}': read tags: {error}"))?
@@ -1239,8 +1189,8 @@ fn verify_removed_value_in_engine(
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (negative parity)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (negative parity)");
     let engine = guard.engine_mut();
     let fail = |detail| Err(format!("fixture '{fixture_name}': {detail}"));
 
@@ -1383,7 +1333,7 @@ pub async fn replay_fixture(
     // seed op or fixture op) so `resolve_block_space` returns a space and the
     // engine path engages instead of the SQL-only fallback.
     assign_all_to_test_space(&pool).await;
-    // Replay each seed block into the per-space engine tree so the engine
+    // Replay each seed block into the engine tree so the engine
     // and SQL agree on the pre-op state. Page-first seed order satisfies the
     // engine's parent-before-child requirement.
     if let Some(blocks) = seed["blocks"].as_array() {
@@ -1966,12 +1916,49 @@ async fn run_fixture(path: &PathBuf) {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn conformance_fixtures_match_backend() {
-    let paths = fixture_paths();
-    assert!(!paths.is_empty(), "no conformance fixtures found");
-    for path in &paths {
-        run_fixture(path).await;
+/// Every fixture, dealt to as many tests as are named here, which nextest runs
+/// side by side.
+mod conformance_fixtures_match_backend {
+    use super::{fixture_paths, run_fixture};
+
+    macro_rules! parts {
+        ($($name:ident = $part:literal),+ $(,)?) => {
+            const PARTS: &[usize] = &[$($part),+];
+            $(
+                #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+                async fn $name() {
+                    run_part($part).await;
+                }
+            )+
+        };
+    }
+
+    parts!(
+        part_0 = 0,
+        part_1 = 1,
+        part_2 = 2,
+        part_3 = 3,
+        part_4 = 4,
+        part_5 = 5,
+        part_6 = 6,
+        part_7 = 7,
+    );
+
+    // A number left out would leave its fixtures out.
+    const _: () = {
+        let mut i = 0;
+        while i < PARTS.len() {
+            assert!(PARTS[i] == i, "the parts are numbered from 0, in order");
+            i += 1;
+        }
+    };
+
+    async fn run_part(part: usize) {
+        let paths = fixture_paths();
+        assert!(paths.len() > PARTS.len(), "too few conformance fixtures");
+        for path in paths.iter().skip(part).step_by(PARTS.len()) {
+            run_fixture(path).await;
+        }
     }
 }
 
@@ -2347,12 +2334,15 @@ async fn move_same_parent_tail_clamp_matches_fe_new_index() {
         "sibling group must be dense 1-based {{1,2,3}} with no duplicate / out-of-range rank after the tail clamp",
     );
 
-    // ENGINE-PATH GUARD: A is present in the per-space engine tree, proving the
+    // ENGINE-PATH GUARD: A is present in the engine tree, proving the
     // moves ran the production engine path (clamp + reproject), not the
     // SQL-only fallback (which never clamps and never touches the engine).
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         assert!(
             guard
                 .engine_mut()
@@ -2468,7 +2458,10 @@ async fn local_create_is_engine_fresh_and_dense_1257() {
     //     new block and orders it at the HEAD of S1's children.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let snap = guard
             .engine_mut()
             .read_block(&new_id)
@@ -2985,8 +2978,7 @@ async fn local_move_block_parity_local_matches_remote_2344() {
         // L is two levels deep (L -> P -> S1); `insert_seed_block` stamps a
         // non-page block's `page_id` from its DIRECT parent (P), so pin L's
         // owning page to S1 (its nearest ancestor page) BEFORE the space
-        // derivation runs, so L resolves into the test space (engine path, not
-        // the SpaceUnresolved SQL-only fallback) and starts on page S1.
+        // derivation runs, so L resolves into the test space and starts on page S1.
         sqlx::query("UPDATE blocks SET page_id = ? WHERE id = ?")
             .bind(s1)
             .bind(l)
@@ -3399,6 +3391,7 @@ async fn remote_apply_op_create_stamps_page_id_and_inbound_in_tx_2344() {
         position: None,
         index: Some(0),
         content: format!("see [[{tgt}]]"),
+        space_id: None,
     };
     let record = agaric_store::op_log::append_local_op(&pool, DEV, OpPayload::CreateBlock(payload))
         .await
@@ -3477,12 +3470,7 @@ async fn remote_apply_op_create_stamps_page_id_and_inbound_in_tx_2344() {
 ///       cohort id), while the un-targeted page S1 stays alive;
 ///   (b) `DeleteResponse.descendants_affected` == the cohort size (2) — the seed
 ///       IS counted, so it equals the old cascade UPDATE's `rows_affected()`;
-///   (c) the per-space ENGINE received the DESCENDANT delete: `read_deleted(BC)`
-///       AND `read_deleted(BP)` are `true` while `read_deleted(S1)` is `false`.
-///       The in-tx engine apply (`apply_delete_block_via_loro`) reaches only the
-///       SEED, so a still-live BC in the engine would mean the post-commit
-///       `dispatch_delete_descendants` fan-out never ran — this is the direct
-///       proof of the NEW wire;
+///   (c) the per-space ENGINE holds both BP and BC deleted, and S1 not;
 ///   (d) a subsequent `restore_block_inner(BP, deleted_at)` restores the WHOLE
 ///       cohort (both BP and BC back to `deleted_at IS NULL`), proving the
 ///       `deleted_at` cohort id is preserved end-to-end through the routed path;
@@ -3559,17 +3547,17 @@ async fn local_delete_block_cohort_engine_fanout_2344() {
         "the un-targeted owning page S1 must remain alive",
     );
 
-    // (c) the per-space engine received the DESCENDANT delete — the direct proof
-    // that `dispatch_delete_descendants` fanned the cohort onto the engine
-    // post-commit (the in-tx apply reached only the seed BP).
+    // (c) the engine holds the descendant deleted too.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let engine = guard.engine_mut();
         assert!(
             engine.read_deleted(&bc).expect("engine read_deleted(BC)"),
-            "descendant BC still alive in the engine — dispatch_delete_descendants \
-             fan-out did not run on the LOCAL command path (#2344)",
+            "descendant BC still alive in the engine (#2344)",
         );
         assert!(
             engine.read_deleted(&bp).expect("engine read_deleted(BP)"),
@@ -3693,7 +3681,10 @@ async fn local_edit_block_is_engine_fresh_1257() {
     // (a) ENGINE freshness — WITHOUT boot replay the engine already has the edit.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let snap = guard
             .engine_mut()
             .read_block(&target)
@@ -3789,7 +3780,10 @@ async fn local_set_property_is_engine_fresh_1257() {
     // (a) ENGINE freshness — WITHOUT boot replay the engine has the property.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let v = guard
             .engine_mut()
             .read_property_typed(&target, "status")
@@ -3885,7 +3879,10 @@ async fn local_add_tag_is_engine_fresh_1257() {
     // (a) ENGINE freshness — WITHOUT boot replay the engine has the tag.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let tags = guard.engine_mut().read_tags(&target).expect("read_tags");
         drop(guard);
         assert!(
@@ -4036,7 +4033,10 @@ async fn local_move_is_engine_fresh_and_dense_1257() {
     //     BOTH parents: A2 left A's children; A2 sits between B1 and B2 in B.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let a_order = guard
             .engine_mut()
             .children_ordered_block_ids(Some(pa.as_str()))
@@ -4144,34 +4144,26 @@ async fn local_move_is_engine_fresh_and_dense_1257() {
 }
 
 /// #1257 LOCAL `delete_blocks_by_ids` tombstones the WHOLE subtree
-/// cohort on the engine IN the CommandTx, with NO #1257 phantom and the apply
-/// cursor PINNED; then `restore_blocks_by_ids` restores the cohort on both
+/// on the engine IN the CommandTx, with the apply cursor PINNED; then `restore_blocks_by_ids` restores the cohort on both
 /// sides.
 ///
 /// Before the LOCAL batch-delete command path ran ONLY the multi-root SQL
-/// soft-delete cascade and never told the per-space Loro engine — so the engine
-/// kept the deleted subtree LIVE while SQL reported it gone. That is exactly the
-/// Engine-live-but-SQL-deleted divergence the freshness gate
-/// (`prepare_outgoing` / `live_block_ids` ∩ SQL-deleted) refuses to ship: a
-/// "phantom". PRE-CAPTURES each root's active subtree cohort + space BELOW
-/// the SQL UPDATE (a post-delete `resolve_block_space` would return None for
-/// every now-deleted row) and fans the captured cohort onto the engine
-/// before it commits (`dispatch_delete_descendants`).
+/// soft-delete cascade and never told the engine — so the engine
+/// kept the deleted subtree LIVE while SQL reported it gone.
 ///
 /// Drives the REAL `delete_blocks_by_ids_inner` on a 3-level subtree
 /// (parent→child→grandchild) and asserts, WITHOUT any boot replay:
-///   (a) the engine tombstones the WHOLE cohort (`read_deleted` true for parent,
+///   (a) the engine reads the WHOLE subtree deleted (`read_deleted` true for parent,
 ///       child AND grandchild — not just the parent root);
 ///   (b) SQL `deleted_at` is set on the whole cohort;
 ///   (c) the apply cursor (`materialized_through_seq`) did NOT advance while
 ///       `op_log.seq` did;
-/// (d) the gate sees NO phantom — `live_block_ids()` ∩
-///       SQL-deleted is empty (no block is engine-live yet SQL-deleted).
+///   (d) `live_block_ids()` and what SQL has deleted share no block.
 /// Then drives `restore_blocks_by_ids_inner` on the root and asserts the cohort
 /// is restored in BOTH the engine (`read_deleted` false) and SQL (`deleted_at`
 /// NULL).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
+async fn local_delete_and_restore_reach_the_engine_with_the_whole_subtree_1257() {
     // 26-char ids so `seed_label_to_id` treats them as literal ids.
     let _s1 = seed_label_to_id("S1");
     let p = seed_label_to_id("PP"); // parent (delete root)
@@ -4253,7 +4245,10 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
     //     and the engine kept all three LIVE, so this would FAIL on C and G.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [&p, &c, &g] {
             let deleted = guard.engine_mut().read_deleted(id).expect("read_deleted");
             assert!(
@@ -4288,15 +4283,15 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
          cursor moved {cursor_before} -> {cursor_after}",
     );
 
-    // (d) #1257 GATE — NO phantom. The set of blocks the engine still
-    //     holds LIVE must contain NONE that SQL has soft-deleted. This is the
-    //     whole point: an eager local delete that did NOT reach the engine
-    //     would leave P/C/G engine-live-but-SQL-deleted, and `prepare_outgoing`
-    //     would refuse to export this space.
+    // (d) No block the engine
+    //     holds live is deleted in SQL.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
         let live: Vec<String> = {
-            let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+            let mut guard = state
+                .registry
+                .for_doc(&doc_of(&space), DEV)
+                .expect("for_doc");
             guard.engine_mut().live_block_ids().expect("live_block_ids")
         };
         let sql_deleted_set: std::collections::HashSet<String> =
@@ -4312,7 +4307,7 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
             .collect();
         assert!(
             phantom.is_empty(),
-            "#1257 phantom: engine holds blocks SQL has soft-deleted (engine-live ∩ \
+            "#1257: the engine holds live blocks SQL has soft-deleted (engine-live ∩ \
              SQL-deleted = {phantom:?}); the eager local delete must reach the engine",
         );
     }
@@ -4331,7 +4326,10 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
     // ENGINE — the whole cohort is restored (read_deleted false).
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [&p, &c, &g] {
             let deleted = guard.engine_mut().read_deleted(id).expect("read_deleted");
             assert!(
@@ -4509,10 +4507,8 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
 // explicit call, on EACH arm:
 //   * `local_move_inheritance_engine_arm_1392`  — engine seeded → the move
 //     routes through `apply_move_block_via_loro`'s engine path;
-//   * `local_move_inheritance_sql_fallback_arm_1392` — blocks left WITHOUT a
-//     space (`SpaceUnresolved`; the old EngineUninit arm is structurally gone,
-//     while `EngineMissingTarget` remains a separate live fallback) → the move
-//     falls back to `apply_move_block_sql_only`.
+//   * `local_move_inheritance_sql_fallback_arm_1392` — the engine lacks the
+//     blocks → the move falls back to `apply_move_block_sql_only`.
 //
 // Fixture (both arms): S1 > {PA > XX, PB}; PB carries a direct tag TG. Moving
 // XX from PA into PB must make XX inherit TG from PB (the move's recompute
@@ -4522,9 +4518,7 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
 // ---------------------------------------------------------------------------
 
 /// Seed the shared #1392 fixture into SQL; `assign_space` scopes every block
-/// to the test space (the engine arm needs it so `resolve_block_space`
-/// succeeds; the fallback arm passes `false` so the move hits the
-/// `SpaceUnresolved` sql_only arm). Returns `(pa, pb, xx, tg)` literal
+/// to the test space. Returns `(pa, pb, xx, tg)` literal
 /// ids. Does NOT touch the
 /// engine — callers seed the engine themselves on the engine arm only.
 async fn seed_move_inheritance_fixture_1392(
@@ -4644,9 +4638,7 @@ async fn local_move_inheritance_engine_arm_1392() {
     mat.shutdown();
 }
 
-/// #1392 SQL-FALLBACK ARM — with the blocks left OUTSIDE any space
-/// (`resolve_block_space` misses → `SpaceUnresolved`, one of the live sql_only
-/// triggers after #2249/#2250 deleted EngineUninit), the same move
+/// #1392 SQL-FALLBACK ARM — with blocks the engine lacks, the same move
 /// falls back to `apply_move_block_sql_only`, whose own
 /// `recompute_subtree_inheritance` likewise makes XX inherit TG from PB —
 /// confirming the dropped explicit call is unnecessary on the fallback arm
@@ -4656,11 +4648,7 @@ async fn local_move_inheritance_sql_fallback_arm_1392() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // Deliberately do NOT assign the blocks to a space —
-    // `resolve_block_space` returns None, so `apply_move_block_via_loro`
-    // records a `SpaceUnresolved` fallback and routes the move through
-    // `apply_move_block_sql_only` (#2250: the engine is always present now;
-    // an unresolvable space is the only legitimate sql_only trigger).
+    // The rows are in SQL alone.
     let (pa, pb, xx, tg) = seed_move_inheritance_fixture_1392(&pool, false).await;
 
     assert!(
@@ -5639,7 +5627,7 @@ async fn local_create_block_link_parity_local_matches_remote_2344() {
 //
 // These three tests PROVE the scoped in-tx update is BYTE-IDENTICAL to a
 // from-scratch full `rebuild_all` for a CONTENT-block lifecycle op, driven
-// through the real command pipeline (`*_inner` + per-space engine + `settle`)
+// through the real command pipeline (`*_inner` + engine + `settle`)
 // and asserted on the SETTLED `block_tag_inherited`. This is the invariant that
 // justifies dropping `RebuildTagInheritanceCache` from
 // `CONTENT_LIFECYCLE_REBUILD_TASKS`. They pass BOTH before the drop (the
@@ -5679,7 +5667,7 @@ async fn deleted_at_2934(pool: &SqlitePool, id: &str) -> Option<i64> {
         .unwrap()
 }
 
-/// Seed the shared #2934 fixture into SQL + the per-space engine, assign the
+/// Seed the shared #2934 fixture into SQL + the engine, assign the
 /// test space, wire the two direct tag edges, and populate the initial
 /// `block_tag_inherited` via a full rebuild. Returns the expanded
 /// `(s1, aa, bb, cc, dd, t1, t2)` ids.

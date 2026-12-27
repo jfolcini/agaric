@@ -68,6 +68,7 @@
 use crate::db::init_pool;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::registry::LoroEngineRegistry;
 use agaric_engine::proptest_db_harness::{
     HARNESS_DEVICE, HARNESS_SPACE_IDS, op_chain_strategy, resolve_chain, ts_for,
@@ -78,9 +79,7 @@ use agaric_store::op::{
 };
 use agaric_store::op_log::{OpRecord, append_local_op_at};
 use agaric_store::space::SpaceId;
-use agaric_sync::sync_protocol::loro_sync::{
-    ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-};
+use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
 use agaric_sync::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
 use proptest::prelude::*;
 use sqlx::SqlitePool;
@@ -187,7 +186,7 @@ async fn assert_projected_tables(
     Ok(())
 }
 
-/// Seed the rooting page into BOTH the per-space engine tree AND SQL so every
+/// Seed the rooting page into BOTH the engine tree AND SQL so every
 /// harness root create can be re-anchored under it and route through the engine.
 ///
 /// The page is seeded DIRECTLY into the engine (`engine.apply_create_block`),
@@ -197,7 +196,7 @@ async fn assert_projected_tables(
 /// fallback and leave the page ABSENT from the engine tree — which then makes
 /// every child create land at the engine root instead of under the page. The
 /// caller must have run [`seed_space_row`] first (registers SPACE_ID + the space
-/// block) so `for_space` resolves and the child creates' `resolve_block_space`
+/// block) so `for_doc` resolves and the child creates' `resolve_block_space`
 /// succeeds via the page's stamped `space_id`.
 async fn seed_page_via_engine(
     pool: &SqlitePool,
@@ -208,8 +207,8 @@ async fn seed_page_via_engine(
     {
         let mut guard = state
             .registry
-            .for_space(&space, device_id)
-            .expect("for_space (page seed)");
+            .for_doc(&doc_of(&space), device_id)
+            .expect("for_doc (page seed)");
         guard
             .engine_mut()
             .apply_create_block(PAGE_ID, "page", "page", None, 1)
@@ -264,12 +263,7 @@ async fn seed_page_via_engine(
 ///   tags — it uses [`prepare_chain_b5`] instead, which RETAINS the tag ops and
 ///   remaps their `tag_id` to the seeded [`TAG_ID`].
 /// * `PurgeBlock` — dropped from these reprojection / LOCAL-vs-REMOTE parity
-///   properties, but NO LONGER because it forces the engine's SQL-only arm.
-///   #2868 fixed `apply_purge_block_via_loro` to resolve a soft-deleted block's
-///   space via `resolve_soft_deleted_block_space` (the `deleted_at IS NULL`
-///   filter in the canonical `resolve_block_space` USED to force the SQL-only
-///   cascade + a `sql_only_fallback`), so a remote purge now runs the engine
-///   arm with a ZERO fallback delta. Purge still stays out of these chains for
+///   properties for
 ///   STRUCTURAL reasons: it is TERMINAL (removes the block + its subtree, so
 ///   later generated ops that reference it are invalidated) and its LOCAL path
 ///   is the dedicated `purge_block_inner` COMMAND — not `apply_op_tx` — so it
@@ -284,10 +278,8 @@ async fn seed_page_via_engine(
 ///   affect `parent_id` / `position` / `block_links` / `block_properties`, so it
 ///   is orthogonal to the reprojection pipeline these tests target. Attachment
 ///   coverage lives in the inverse-law property.
-/// * `SetProperty(space)` — a page-group space migration prunes the
-///   group from one per-space engine and re-seeds it into another
-///   (`apply_set_property_via_loro`'s arm), while B2's rank check and
-///   B4's snapshot exchange read ONE engine, `for_space(SPACE_ID)`. Retained
+/// * `SetProperty(space)` — B2's rank check and B4's snapshot exchange
+///   expect the page to stay in its space. Retained
 ///   only by [`prepare_chain_b5`], whose LOCAL/REMOTE parity and B6 oracle
 ///   read the resolved SQL state instead.
 fn prepare_chain(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
@@ -418,8 +410,8 @@ async fn seed_tag(pool: &SqlitePool) {
 
 /// Drives a prepared op chain through the production engine apply path.
 struct ChainDriver {
-    /// Device id every op is appended under — drives the engine's per-space Loro
-    /// peer id (`for_space(space, device_id)`). Distinct device ids give B4's two
+    /// Device id every op is appended under — drives the engine's Loro
+    /// peer id (`for_doc(space, device_id)`). Distinct device ids give B4's two
     /// peers distinct Loro op-spaces so their independent edits merge cleanly
     /// (a shared device id would fork — #792 — and request snapshot fallback).
     device_id: String,
@@ -519,17 +511,11 @@ impl ChainDriver {
         // its `MoveBlock` arm enqueues nothing at all. Without these the oracle
         // reports every tombstoned descendant's retained row and every revived
         // descendant's missing one. The move arm matters HERE specifically:
-        // this generator emits `MoveBlock` after `DeleteBlock`, which is the
-        // un-sweep / sweep shape, and a driver missing that call would redden
+        // this generator emits `MoveBlock` after `DeleteBlock`, which can take
+        // a subtree out of the Trash, and a driver missing that call would redden
         // `reconciliation_failure` on the chains that reach it.
         crate::materializer::remove_deleted_cohort_fts(pool, &effects.deleted_cohort).await;
-        let restored: Vec<&str> = effects
-            .restored_cohort
-            .iter()
-            .chain(effects.restored_ancestors.iter())
-            .map(String::as_str)
-            .collect();
-        crate::materializer::reindex_restored_cohort_fts(pool, &restored).await;
+        crate::materializer::reindex_restored_cohort_fts(pool, &effects.restored_cohort).await;
         crate::materializer::reindex_restored_cohort_fts(pool, &effects.move_fts_cohort).await;
 
         if let Some((id, parent)) = created {
@@ -612,16 +598,9 @@ impl ChainDriver {
                     .expect("local create_block / edit_block");
             }
             OpPayload::MoveBlock(p) => {
-                loro_apply::apply_move_block_via_loro(
-                    &mut tx,
-                    state,
-                    &self.device_id,
-                    p,
-                    false,
-                    None,
-                )
-                .await
-                .expect("local move_block");
+                loro_apply::apply_move_block_via_loro(&mut tx, state, &self.device_id, p, None)
+                    .await
+                    .expect("local move_block");
             }
             OpPayload::SetProperty(p) => {
                 loro_apply::apply_set_property_via_loro(&mut tx, state, &self.device_id, p, None)
@@ -629,15 +608,9 @@ impl ChainDriver {
                     .expect("local set_property");
             }
             OpPayload::DeleteProperty(p) => {
-                loro_apply::apply_delete_property_via_loro(
-                    &mut tx,
-                    state,
-                    &self.device_id,
-                    p,
-                    false,
-                )
-                .await
-                .expect("local delete_property");
+                loro_apply::apply_delete_property_via_loro(&mut tx, state, &self.device_id, p)
+                    .await
+                    .expect("local delete_property");
             }
             // Delete/restore on the LOCAL command path are bare
             // `apply_*_via_loro` calls too. `DeleteBlock` stamps `deleted_at`
@@ -647,12 +620,19 @@ impl ChainDriver {
             // dispatcher path — so the projected `deleted_at` cascade is
             // byte-identical between LOCAL and REMOTE.
             OpPayload::DeleteBlock(p) => {
-                loro_apply::apply_delete_block_via_loro(&mut tx, state, &self.device_id, p, ts)
-                    .await
-                    .expect("local delete_block");
+                loro_apply::apply_delete_block_via_loro(
+                    &mut tx,
+                    state,
+                    &self.device_id,
+                    p,
+                    ts,
+                    false,
+                )
+                .await
+                .expect("local delete_block");
             }
             OpPayload::RestoreBlock(p) => {
-                loro_apply::apply_restore_block_via_loro(&mut tx, state, &self.device_id, p)
+                loro_apply::apply_restore_block_via_loro(&mut tx, state, &self.device_id, p, false)
                     .await
                     .expect("local restore_block");
             }
@@ -663,12 +643,12 @@ impl ChainDriver {
             // helper here faithfully models it. Retained only by
             // `prepare_chain_b5`.
             OpPayload::AddTag(p) => {
-                loro_apply::apply_add_tag_via_loro(&mut tx, state, &self.device_id, p, false)
+                loro_apply::apply_add_tag_via_loro(&mut tx, state, &self.device_id, p)
                     .await
                     .expect("local add_tag");
             }
             OpPayload::RemoveTag(p) => {
-                loro_apply::apply_remove_tag_via_loro(&mut tx, state, &self.device_id, p, false)
+                loro_apply::apply_remove_tag_via_loro(&mut tx, state, &self.device_id, p)
                     .await
                     .expect("local remove_tag");
             }
@@ -864,8 +844,8 @@ proptest! {
             let parents = distinct_parents(&pool).await;
             for parent in parents {
                 let engine_order: Vec<String> = {
-                    let mut guard = state.registry.for_space(&space, HARNESS_DEVICE)
-                        .expect("for_space");
+                    let mut guard = state.registry.for_doc(&doc_of(&space), HARNESS_DEVICE)
+                        .expect("for_doc");
                     guard.engine_mut()
                         .children_ordered_block_ids(parent.as_deref())
                         .expect("children_ordered_block_ids")
@@ -1594,7 +1574,7 @@ proptest! {
             // --- Fresh boot: a clean DB + a CLEARED engine, then re-apply the
             //     SAME resolved op chain in seq order through the production
             //     engine apply path. This models a boot that rebuilds the
-            //     per-space engine tree and re-materializes SQL from the op log,
+            //     engine tree and re-materializes SQL from the op log,
             //     from scratch. A #891-class reprojection bug whose outcome
             //     depended on residual engine/SQL state from the first apply (as
             //     opposed to the op log alone) would surface here as a mismatch.
@@ -1771,7 +1751,7 @@ proptest! {
 /// one insert at the start, which a merge keeps whole.
 const SHARED_ID: &str = "01HZ0000000000000000SHARED";
 
-/// Build the shared common-ancestor snapshot: a single per-space Loro doc
+/// Build the shared common-ancestor snapshot: a single document
 /// containing the rooting page and [`SHARED_ID`] under it, created on the
 /// GLOBAL engine (cleared first) under a dedicated base device id. Both peers
 /// import this so each of its blocks has ONE Loro identity across them.
@@ -1783,8 +1763,8 @@ async fn build_base_snapshot(state: &agaric_engine::loro::shared::LoroState) -> 
     let space = SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, "base-peer")
-        .expect("for_space (base export)");
+        .for_doc(&doc_of(&space), "base-peer")
+        .expect("for_doc (base export)");
     guard
         .engine_mut()
         .apply_create_block(SHARED_ID, "content", "", Some(PAGE_ID), 1)
@@ -1795,7 +1775,7 @@ async fn build_base_snapshot(state: &agaric_engine::loro::shared::LoroState) -> 
 /// Apply a peer's chain, then its edit of [`SHARED_ID`] to `shared_edit`, on
 /// top of the shared `base` snapshot through the production engine path
 /// against the GLOBAL engine (cleared, then re-seeded from `base`) + a
-/// throwaway pool, then export the per-space Loro snapshot.
+/// throwaway pool, then export the Loro snapshot.
 /// The snapshot encodes the shared base PLUS this peer's full op history under
 /// its own `device_id` (⇒ its own Loro peer id), which is what makes the two
 /// peers' independent edits merge cleanly on cross-import.
@@ -1818,8 +1798,8 @@ async fn build_peer_snapshot(
     {
         let mut guard = state
             .registry
-            .for_space(&space, device_id)
-            .expect("for_space (peer base import)");
+            .for_doc(&doc_of(&space), device_id)
+            .expect("for_doc (peer base import)");
         guard.engine_mut().import(base).expect("import base");
     }
     // dynamic-sql: test-only harness seed/readback (not a production query path)
@@ -1863,10 +1843,9 @@ async fn build_peer_snapshot(
         "B4 peer build took the SQL-only fallback"
     );
 
-    let msg = prepare_outgoing_for_pool(&pool, &state.registry, &space, device_id, None)
+    let msg = prepare_outgoing(&pool, &state.registry, &doc_of(&space), device_id, None)
         .await
-        .expect("prepare_outgoing")
-        .expect("#1257 freshness gate must not refuse a consistent engine");
+        .expect("prepare_outgoing");
     let bytes = match msg {
         LoroSyncMessage::Snapshot { bytes, .. } => bytes,
         LoroSyncMessage::Update { bytes, .. } => bytes,
@@ -1874,7 +1853,7 @@ async fn build_peer_snapshot(
     Ok(bytes)
 }
 
-/// Import a snapshot into `mat`'s per-space engine + project it to `pool`'s
+/// Import a snapshot into `mat`'s engine + project it to `pool`'s
 /// SQL through the production inbound-sync path: `apply_remote`, then the
 /// fan-out a pull session runs after an import, which is the only writer of
 /// `block_links` on this path. The space row must already be registered in
@@ -1888,7 +1867,7 @@ async fn merge_snapshot(
     let space = SpaceId::from_trusted(SPACE_ID);
     let msg = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: space,
+        space_id: doc_of(&space),
         bytes: bytes.to_vec(),
     };
     let outcome = apply_remote(pool, &mat.loro_state().registry, device_id, msg)
@@ -2088,10 +2067,8 @@ struct DeleteRestoreObs {
     links: Vec<(String, String, String)>,
     /// `ApplyEffects` the DeleteBlock apply returned (sorted for comparison).
     del_cohort: Vec<String>,
-    del_space: Option<String>,
     /// `ApplyEffects` the RestoreBlock apply returned (sorted).
     restored_cohort: Vec<String>,
-    restored_ancestors: Vec<String>,
     /// `blocks.deleted_at` for PARENT/CHILD BETWEEN the delete and the restore.
     post_delete_parent: Option<i64>,
     post_delete_child: Option<i64>,
@@ -2138,8 +2115,7 @@ async fn deleted_at_of(pool: &SqlitePool, id: &str) -> Option<i64> {
 
 /// Seed a PAGE -> PARENT -> CHILD hierarchy (identically on an independent pool)
 /// and drive `DeleteBlock(PARENT)` then `RestoreBlock(PARENT, <real deleted_at>)`
-/// through [`apply_op_projected`] with the given `advance_cursor`, running the
-/// returned [`ApplyEffects`] fan-out on the engine exactly as `apply_op` does.
+/// through [`apply_op_projected`] with the given `advance_cursor`.
 async fn run_delete_restore(
     state: &agaric_engine::loro::shared::LoroState,
     name: &str,
@@ -2168,6 +2144,7 @@ async fn run_delete_restore(
                 position: Some(0),
                 index: None,
                 content: String::new(),
+                space_id: None,
             }),
         )
         .await;
@@ -2182,6 +2159,7 @@ async fn run_delete_restore(
                 position: Some(0),
                 index: None,
                 content: format!("[[{PAGE_ID}]]"),
+                space_id: None,
             }),
         )
         .await;
@@ -2252,12 +2230,7 @@ async fn run_delete_restore(
         blocks: read_blocks_full(&pool).await,
         links: read_block_links(&pool).await,
         del_cohort: sort(del_effects.deleted_cohort),
-        del_space: del_effects
-            .delete_space_id
-            .as_ref()
-            .map(|s| s.as_str().to_owned()),
         restored_cohort: sort(restore_effects.restored_cohort),
-        restored_ancestors: sort(restore_effects.restored_ancestors),
         post_delete_parent,
         post_delete_child,
         post_restore_parent,
@@ -2272,11 +2245,11 @@ async fn run_delete_restore(
 /// fixture owns delete/restore parity). Drives an identical PAGE->PARENT->CHILD
 /// tree through `apply_op_projected` on two independently-seeded pools+engines —
 /// `advance_cursor = true` (REMOTE/single-op) on one, `false` (LOCAL) on
-/// the other, running the returned `ApplyEffects` cohort fan-out on both — and
+/// the other — and
 /// asserts:
 ///   * identical `blocks` (incl. the `deleted_at` cascade over CHILD) +
 ///     `block_links`,
-///   * identical returned effects (delete cohort/space, restore cohort/ancestors),
+///   * identical returned effects (delete cohort, restore cohort),
 ///   * ZERO `sql_only_fallback` delta (delete/restore stay on the engine path),
 ///   * the cursor advanced ONLY on the `advance_cursor = true` drive, and
 ///   * the EXPLICIT expected cascade (PARENT+CHILD deleted, then both cleared) on
@@ -2310,18 +2283,9 @@ async fn delete_restore_local_matches_remote() {
         "DeleteBlock cohort diverged LOCAL vs REMOTE"
     );
     assert_eq!(
-        local.del_space, remote.del_space,
-        "DeleteBlock space diverged LOCAL vs REMOTE"
-    );
-    assert_eq!(
         local.restored_cohort, remote.restored_cohort,
         "RestoreBlock cohort diverged LOCAL vs REMOTE"
     );
-    assert_eq!(
-        local.restored_ancestors, remote.restored_ancestors,
-        "RestoreBlock ancestors diverged LOCAL vs REMOTE"
-    );
-
     // Neither drive may touch the sql_only fallback — delete/restore must stay on
     // the engine path (the whole point of the collapse; the failure mode).
     assert_eq!(
@@ -2345,9 +2309,7 @@ async fn delete_restore_local_matches_remote() {
         "LOCAL (advance_cursor=false) must NOT advance the apply cursor"
     );
 
-    // Non-vacuity: the effects carried the WHOLE PARENT+CHILD cohort and a
-    // resolved space; no ancestor was deleted so the restored-ancestor set is
-    // empty.
+    // Non-vacuity: the effects carried the whole PARENT+CHILD cohort.
     let mut expected_cohort = vec![PARENT_ID.to_owned(), CHILD_ID.to_owned()];
     expected_cohort.sort();
     assert_eq!(
@@ -2357,15 +2319,6 @@ async fn delete_restore_local_matches_remote() {
     assert_eq!(
         remote.restored_cohort, expected_cohort,
         "restore cohort must be exactly {{PARENT, CHILD}}"
-    );
-    assert!(
-        remote.restored_ancestors.is_empty(),
-        "no ancestor was deleted, so none restored"
-    );
-    assert_eq!(
-        remote.del_space.as_deref(),
-        Some(SPACE_ID),
-        "delete space must resolve to SPACE_ID"
     );
 
     // Explicit EXPECTED cascade on BOTH drives (correctness, not just equality):

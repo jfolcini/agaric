@@ -2095,7 +2095,7 @@ async fn legacy_satellite_counts(pool: &SqlitePool, block_id: &str) -> (i64, i64
 /// Register through the canonical `is_space` property trigger and assert the
 /// precondition before stamping the member. It also gives the member one row
 /// in every other child the rebuild must restore (attachments, page_opens,
-/// sync_deferred_purges, block_tags) — `child_rows_606` reads them back.
+/// block_tags) — `child_rows_606` reads them back.
 async fn seed_registered_space_with_member_and_satellites(
     pool: &SqlitePool,
     space_id: &str,
@@ -2186,11 +2186,6 @@ async fn seed_registered_space_with_member_and_satellites(
         .execute(pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
-        .bind(member_id)
-        .execute(pool)
-        .await
-        .unwrap();
     sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?, ?)")
         .bind(member_id)
         .bind(space_id)
@@ -2200,9 +2195,9 @@ async fn seed_registered_space_with_member_and_satellites(
 }
 
 /// The seeded rows of the children a post-0089 rebuild restores, in the order
-/// is_space property, attachment, page open, deferred purge, tag.
-async fn child_rows_606(pool: &SqlitePool, space_id: &str, member_id: &str) -> [i64; 5] {
-    let (property, attachment, open, purge, tag): (i64, i64, i64, i64, i64) = sqlx::query_as(
+/// is_space property, attachment, page open, tag.
+async fn child_rows_606(pool: &SqlitePool, space_id: &str, member_id: &str) -> [i64; 4] {
+    let (property, attachment, open, tag): (i64, i64, i64, i64) = sqlx::query_as(
         "SELECT \
              (SELECT COUNT(*) FROM block_properties \
                WHERE block_id = ?1 AND key = 'is_space' AND value_text = 'true'), \
@@ -2210,7 +2205,6 @@ async fn child_rows_606(pool: &SqlitePool, space_id: &str, member_id: &str) -> [
                WHERE block_id = ?2 AND fs_path = 'attachments/ATT606.txt'), \
              (SELECT COUNT(*) FROM page_opens \
                WHERE page_id = ?2 AND opened_ms = 1755259200000), \
-             (SELECT COUNT(*) FROM sync_deferred_purges WHERE block_id = ?2), \
              (SELECT COUNT(*) FROM block_tags WHERE block_id = ?2 AND tag_id = ?1)",
     )
     .bind(space_id)
@@ -2218,7 +2212,7 @@ async fn child_rows_606(pool: &SqlitePool, space_id: &str, member_id: &str) -> [
     .fetch_one(pool)
     .await
     .unwrap();
-    [property, attachment, open, purge, tag]
+    [property, attachment, open, tag]
 }
 
 /// Assert exact registry ownership, member linkage, and satellite payload.
@@ -2305,8 +2299,8 @@ async fn assert_registered_space_state(
 
     assert_eq!(
         child_rows_606(pool, space_id, member_id).await,
-        [1, 1, 1, 1, 1],
-        "{stage}: the is_space property, attachment, page open, deferred purge and tag must survive"
+        [1, 1, 1, 1],
+        "{stage}: the is_space property, attachment, page open and tag must survive"
     );
 }
 
@@ -2581,7 +2575,6 @@ async fn agents_md_table_rebuild_recipe_preserves_authoritative_state_606() {
              CREATE TEMP TABLE _keep_block_drafts AS SELECT * FROM block_drafts;\n\
              CREATE TEMP TABLE _keep_attachments AS SELECT * FROM attachments;\n\
              CREATE TEMP TABLE _keep_page_opens AS SELECT * FROM page_opens;\n\
-             CREATE TEMP TABLE _keep_sync_deferred_purges AS SELECT * FROM sync_deferred_purges;\n\
              CREATE TEMP TABLE _keep_block_properties AS SELECT * FROM block_properties;\n\
              CREATE TEMP TABLE _keep_block_tags AS SELECT * FROM block_tags;\n\
              CREATE TEMP TABLE _keep_spaces AS SELECT * FROM spaces;\n\
@@ -2606,14 +2599,12 @@ async fn agents_md_table_rebuild_recipe_preserves_authoritative_state_606() {
              INSERT INTO block_drafts SELECT * FROM _keep_block_drafts;\n\
              INSERT INTO attachments SELECT * FROM _keep_attachments;\n\
              INSERT INTO page_opens SELECT * FROM _keep_page_opens;\n\
-             INSERT INTO sync_deferred_purges SELECT * FROM _keep_sync_deferred_purges;\n\
              INSERT INTO block_properties SELECT * FROM _keep_block_properties;\n\
              INSERT INTO block_tags SELECT * FROM _keep_block_tags;\n\
              DROP TABLE _keep_page_aliases;\n\
              DROP TABLE _keep_block_drafts;\n\
              DROP TABLE _keep_attachments;\n\
              DROP TABLE _keep_page_opens;\n\
-             DROP TABLE _keep_sync_deferred_purges;\n\
              DROP TABLE _keep_block_properties;\n\
              DROP TABLE _keep_block_tags;\n\
              DROP TABLE _keep_spaces;\n\
@@ -5274,7 +5265,8 @@ async fn mcp_agents_0125_round_trips_an_agent_5667() {
 /// and goes with its block on a hard delete.
 #[tokio::test]
 async fn sync_deferred_purges_0126_is_strict_and_cascades_with_its_block_5712() {
-    let (pool, _dir) = test_pool().await;
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 126).await;
     let strict: i64 = sqlx::query_scalar(
         "SELECT strict FROM pragma_table_list WHERE name = 'sync_deferred_purges'",
     )
@@ -6541,4 +6533,64 @@ async fn sync_deferred_purges_0144_adds_writes_and_keeps_waiting_rows() {
         refused.to_string().contains("CHECK constraint failed"),
         "{refused}"
     );
+}
+
+/// A build whose engine reads no format above 10 ends at 0144. It must not
+/// open a vault 0145 has run on: it cannot read the saved document.
+#[tokio::test]
+async fn loro_doc_state_0145_is_out_of_reach_of_an_older_build_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mut older = sqlx::migrate!("./migrations");
+    older.migrations.to_mut().retain(|m| m.version < 145);
+    let refused = older.run(&pool).await.unwrap_err();
+    assert!(
+        matches!(refused, sqlx::migrate::MigrateError::VersionMissing(145)),
+        "{refused}"
+    );
+}
+
+/// 0145 drops `sync_deferred_purges`; a block that waited in it keeps its row,
+/// and the conversion gets to know of it.
+#[tokio::test]
+async fn sync_deferred_purges_0145_goes_and_its_block_stays_7901() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 144).await;
+    for sql in [
+        "INSERT INTO blocks (id, block_type, content) VALUES ('BLK', 'content', 'one')",
+        "INSERT INTO blocks (id, block_type, content) VALUES ('TWO', 'content', 'two')",
+        "INSERT INTO sync_deferred_purges (block_id, edited) VALUES ('BLK', 1)",
+        "INSERT INTO sync_deferred_purges (block_id, edited, writes) VALUES ('TWO', 0, '[1]')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("seed");
+    }
+
+    apply_migrations_through(&pool, 144, 145).await;
+
+    let tables: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM pragma_table_list WHERE name = 'sync_deferred_purges'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let blocks: Vec<String> = sqlx::query_scalar("SELECT content FROM blocks")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        (tables, blocks),
+        (0, vec!["one".to_owned(), "two".to_owned()])
+    );
+    let waiting = "SELECT value FROM app_settings WHERE key = 'conversion.waiting_blocks'";
+    let waiting: String = sqlx::query_scalar(waiting).fetch_one(&pool).await.unwrap();
+    assert_eq!(waiting, r#"{"BLK":[1,0],"TWO":[0,1]}"#);
+}
+
+/// Without a sync that broke off there is nothing to say.
+#[tokio::test]
+async fn sync_deferred_purges_0145_leaves_no_note_of_an_empty_table_7901() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 145).await;
+    let noted = "SELECT COUNT(*) FROM app_settings WHERE key = 'conversion.waiting_blocks'";
+    let noted: i64 = sqlx::query_scalar(noted).fetch_one(&pool).await.unwrap();
+    assert_eq!(noted, 0);
 }

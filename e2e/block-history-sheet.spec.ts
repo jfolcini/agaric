@@ -122,14 +122,15 @@ test('restoring an older version, then Undo on its toast, keeps the newer text @
   const block = page.locator(`[data-block-id="${GS_1}"] [data-testid="block-static"]`)
   await expect(block).toHaveText('Alpha first edit')
 
-  // The sheet is modal: the toast below it takes clicks once it closes.
-  await page.keyboard.press('Escape')
-  await expect(sheet).toHaveCount(0)
+  // The sheet is modal, and the toast over it still takes clicks.
   await restored.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(
     page.locator('[data-sonner-toast]').filter({ hasText: 'Restore undone' }),
   ).toBeVisible()
   await expect(block).toHaveText('Alpha second edit')
+  await expect(sheet).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
 
   await reopenPage(page, 'Getting Started')
   await expect(block).toHaveText('Alpha second edit')

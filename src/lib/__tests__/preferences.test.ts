@@ -459,8 +459,8 @@ describe('representative real preferences (#2466 migration)', () => {
  * the app silently ceasing to persist.
  */
 describe('imageCollapse (#4864)', () => {
-  /** A pasted screenshot: a `data:` src of ~2 MB. */
-  const HUGE_DATA_SRC = `data:image/png;base64,${'A'.repeat(2_000_000)}`
+  /** A pasted screenshot: a `data:` src thousands of times longer than a digest. */
+  const HUGE_DATA_SRC = `data:image/png;base64,${'A'.repeat(100_000)}`
 
   it('keys an image by a bounded digest, however large its src', () => {
     expect(imageCollapseKey(HUGE_DATA_SRC).length).toBeLessThan(20)

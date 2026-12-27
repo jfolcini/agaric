@@ -184,6 +184,15 @@ export async function findIn(el: HTMLElement, selector: string): Promise<HTMLEle
   return getIn(el, selector)
 }
 
+/**
+ * Lower page mode's cap for one test, as an e2e build may (`page-mode-fit.ts`); the caller's
+ * `vi.unstubAllEnvs` and `vi.unstubAllGlobals` give the app's back.
+ */
+export function lowerPageModeCap(cap: number): void {
+  vi.stubEnv('VITE_E2E', 'true')
+  vi.stubGlobal('__pageModeBlockCap', cap)
+}
+
 /** A page in the mock backend holding `texts`, one top-level block each; resolves its id. */
 export function seedPage(
   texts: readonly string[],

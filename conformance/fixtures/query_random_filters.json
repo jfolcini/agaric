@@ -831,7 +831,7 @@
       {
         "block_id": "B2",
         "key": "slots",
-        "value": ["2026-03-01T12:00Z", "2026-03-01T12:00Z", "2026-03-02T12:00Z"],
+        "value": ["2026-03-01T10:00Z", "2026-03-01T10:00Z", "2026-03-02T10:00Z"],
         "value_type": "List"
       },
       {
@@ -915,7 +915,7 @@
       {
         "block_id": "B14",
         "key": "slots",
-        "value": ["2026-03-02T12:00Z"],
+        "value": ["2026-03-02T10:00Z"],
         "value_type": "List"
       },
       {
@@ -945,7 +945,7 @@
       {
         "block_id": "B18",
         "key": "starts",
-        "value": "2026-03-02T12:00Z",
+        "value": "2026-03-02T10:00Z",
         "value_type": "Date"
       },
       {
@@ -963,7 +963,7 @@
       {
         "block_id": "B20",
         "key": "slots",
-        "value": ["2026-03-02T12:00Z", "2026-03-02T12:00Z"],
+        "value": ["2026-03-02T10:00Z", "2026-03-02T10:00Z"],
         "value_type": "List"
       },
       {
@@ -1959,8 +1959,8 @@
       "error": null,
       "has_more": false,
       "name": "random_79",
-      "rows": ["B2"],
-      "total_count": 1
+      "rows": ["B20", "B14", "B2"],
+      "total_count": 3
     },
     {
       "cursor": null,
@@ -5646,7 +5646,7 @@
         "blockId": "01KDVDNA000000000000000002",
         "key": "slots",
         "value": {
-          "value_list": ["2026-03-01T12:00Z", "2026-03-01T12:00Z", "2026-03-02T12:00Z"]
+          "value_list": ["2026-03-01T10:00Z", "2026-03-01T10:00Z", "2026-03-02T10:00Z"]
         }
       },
       "command": "set_property"
@@ -5982,7 +5982,7 @@
         "blockId": "01KE70EHG0000000000000000E",
         "key": "slots",
         "value": {
-          "value_list": ["2026-03-02T12:00Z"]
+          "value_list": ["2026-03-02T10:00Z"]
         }
       },
       "command": "set_property"
@@ -6088,7 +6088,7 @@
         "blockId": "01KDY02100000000000000000J",
         "key": "starts",
         "value": {
-          "value_date": "2026-03-02T12:00Z"
+          "value_date": "2026-03-02T10:00Z"
         }
       },
       "command": "set_property"
@@ -6171,7 +6171,7 @@
         "blockId": "01KEAW1M01000000000000000M",
         "key": "slots",
         "value": {
-          "value_list": ["2026-03-02T12:00Z", "2026-03-02T12:00Z"]
+          "value_list": ["2026-03-02T10:00Z", "2026-03-02T10:00Z"]
         }
       },
       "command": "set_property"
@@ -8243,7 +8243,7 @@
             "primitive": {
               "key": "slots",
               "predicate": {
-                "type": "Eq",
+                "type": "Lte",
                 "value": {
                   "type": "Text",
                   "value": "2026-03-01T12:00+00:00"
@@ -8267,10 +8267,10 @@
             "primitive": {
               "key": "slots",
               "predicate": {
-                "type": "Lte",
+                "type": "Lt",
                 "value": {
                   "type": "Text",
-                  "value": "2026-03-01T12:00+00:00"
+                  "value": "2026-03-02T08:30Z"
                 }
               },
               "type": "HasProperty"
@@ -8291,10 +8291,10 @@
             "primitive": {
               "key": "slots",
               "predicate": {
-                "type": "Lt",
+                "type": "Gte",
                 "value": {
                   "type": "Text",
-                  "value": "2026-03-02T08:30Z"
+                  "value": "2026-03-01T12:00+00:00"
                 }
               },
               "type": "HasProperty"
@@ -8315,10 +8315,10 @@
             "primitive": {
               "key": "slots",
               "predicate": {
-                "type": "Gte",
+                "type": "Gt",
                 "value": {
                   "type": "Text",
-                  "value": "2026-03-01T12:00+00:00"
+                  "value": "2026-03-02T00:00Z"
                 }
               },
               "type": "HasProperty"
@@ -8368,7 +8368,7 @@
                 "type": "Eq",
                 "value": {
                   "type": "Text",
-                  "value": "2026-03-02t00:00z"
+                  "value": "2026-03-01T12:00+00:00"
                 }
               },
               "type": "HasProperty"

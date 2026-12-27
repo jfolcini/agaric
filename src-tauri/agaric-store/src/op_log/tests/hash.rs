@@ -21,6 +21,7 @@ async fn hash_verification_from_db_read() {
             position: None,
             index: None,
             content: "first".into(),
+            space_id: None,
         }),
         OpPayload::EditBlock(EditBlockPayload {
             block_id: BlockId::test_id("BLK-H1"),

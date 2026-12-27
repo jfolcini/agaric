@@ -39,6 +39,7 @@ import { TRASH_QUERY_ROOT } from '@/hooks/derived-caches'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useListMultiSelect } from '@/hooks/useListMultiSelect'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useTrashBreadcrumbs } from '@/hooks/useTrashBreadcrumbs'
 import { useTrashDescendantCounts } from '@/hooks/useTrashDescendantCounts'
@@ -141,9 +142,7 @@ export function TrashView(): React.ReactElement {
   // `isLoading`, which a Retry after a failed first read leaves false.
   const loading = (isFetching && data === undefined) || isFetchingNextPage
   const hasMore = hasNextPage
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const loadMore = useLoadMore({ data, fetchNextPage })
   // The batch-action callers below reload to reflect a just-applied write.
   const reload = useCallback(() => {
     void refetch()
