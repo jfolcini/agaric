@@ -2760,4 +2760,31 @@ mod tests {
         assert_eq!(text(&one_a, BLOCK), Some("text mine".into()));
         assert!(one_a.read_deleted_at(BLOCK).unwrap().is_some());
     }
+
+    /// A typed on a block and dragged it to another page, then moved the first
+    /// page. B had dragged it back, C deleted that page for good and B kept it,
+    /// with a copy of the block that no move made. A's text goes there.
+    #[test]
+    fn text_on_a_block_that_came_without_its_page_is_there_7901() {
+        use Step::{Block, Drag, Move, Page, Purge, Sync, Text};
+        let steps = [
+            Page(262),
+            Block(628, 0),
+            Page(384),
+            Sync(16, 209),
+            Block(328, 0),
+            Purge(20, 152),
+            Move(444, 0),
+            Sync(31, 87),
+            Text(444, 340),
+            Drag(108, 103, 71),
+            Move(574, 1),
+            Drag(682, 61, 338),
+            Move(21, 500),
+            Sync(145, 47),
+        ];
+        for names in [1, 153] {
+            ends_in_one_vault(&steps, names);
+        }
+    }
 }

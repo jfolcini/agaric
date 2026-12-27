@@ -724,12 +724,18 @@ impl LoroEngine {
     /// is what the other one holds.
     fn removals(&self, removed: &[TreeID]) -> Vec<Removal> {
         let tree = self.tree();
-        let came_at =
-            |node| id_of(&tree, node).and_then(|id| self.moved_at(self.node_in_tree(&id)?));
+        let own = own_before(self.doc.peer_id(), self.converted_spaces.values());
+        let came_at = |node| {
+            let now = self.node_in_tree(&id_of(&tree, node)?)?;
+            let at = self.moved_at(now);
+            // 1.0 leaves no time: then it tells whether this device made it.
+            Some((at, at.is_none() && own.contains(&now.peer)))
+        };
         // Two devices moved the page, and one had a block in it that the other
-        // had not: that block came with the move the page did not come with.
+        // had not: that block came with the move the page did not come with, or
+        // with none.
         let came_apart = |node, top| {
-            let at = came_at(node).filter(|at| came_at(top) != Some(*at))?;
+            let at = came_at(node).filter(|at| came_at(top).is_some_and(|top| top != *at))?;
             let path = std::iter::once(node).chain(above(&tree, node));
             path.filter(|node| came_at(*node) == Some(at)).last()
         };
@@ -753,7 +759,7 @@ impl LoroEngine {
                 let seen = self.doc.frontiers_to_vv(&Frontiers::from_id(by))?;
                 let now = self.node_in_tree(&block_id);
                 let merged = now.filter(|now| match converted_from(by.peer) {
-                    Some(_) => self.moved_at(*now).is_some(),
+                    Some(_) => self.moved_at(*now).is_some() || above(&tree, node).next().is_some(),
                     None => seen.includes_id(ID::new(now.peer, now.counter)),
                 });
                 let seen = match merged {
