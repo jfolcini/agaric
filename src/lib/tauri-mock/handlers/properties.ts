@@ -40,6 +40,7 @@ import {
   duplicateSubtree,
   paginateKeyset,
 } from '@/lib/tauri-mock/handlers/blocks'
+import { isTemplateBlock } from '@/lib/tauri-mock/handlers/search'
 import {
   type TypedHandlers,
   appErrorRejection,
@@ -820,13 +821,13 @@ function writeTypedPropertyRow(
   return b ? { ...b, op_refs: [{ device_id: op.device_id, seq: op.seq }] } : null
 }
 
-/** A live page or content block of `spaceId`, neither under a template page nor a saved view. */
+/** A live page or content block of `spaceId` that a query lists: neither a template's nor a saved view. */
 function isQueriedRow(b: Record<string, unknown>, spaceId: string | null): boolean {
   return (
     (b['block_type'] === 'page' || b['block_type'] === 'content') &&
     b['deleted_at'] == null &&
     ownerSpaceOf(b) === spaceId &&
-    properties.get(b['page_id'] as string)?.get('template')?.['value_text'] !== 'true' &&
+    !isTemplateBlock(b) &&
     !properties.get(b['id'] as string)?.has('saved_view')
   )
 }
@@ -834,8 +835,8 @@ function isQueriedRow(b: Record<string, unknown>, spaceId: string | null): boole
 /**
  * The tag page's set (`tagged_rows`, `commands/tag_properties.rs`):
  * live pages and content blocks of the tag's space carrying it (or, with
- * `includeNested`, a tag named under it) attached or inline, neither under a
- * template page nor a saved view.
+ * `includeNested`, a tag named under it) attached or inline, neither a
+ * template's nor a saved view.
  */
 function taggedBlockIds(tagId: string, includeNested: boolean): string[] {
   const tag = blocks.get(tagId)

@@ -337,6 +337,37 @@ async fn suggested_properties_follow_direct_tags_and_name_nesting_6755() {
     );
 }
 
+/// A task on the journal template is not in the tag's table, so the write
+/// neither counts nor sets it; a plain block there is, and gets the value. The
+/// task is still offered the tag's keys: each new day copies what it holds.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn set_on_tagged_blocks_leaves_a_journal_template_task_be() {
+    let f = fixture().await;
+    f.set(&f.book, "tag_properties", keys(&["stage"]))
+        .await
+        .unwrap();
+    f.set_text(&f.page, "journal-template", "true").await;
+    let task = f.tagged("read", &f.book).await;
+    f.set_text(&task, "todo_state", "TODO").await;
+    let plain = f.tagged("notes", &f.book).await;
+
+    let write = || f.write("final", false, false);
+    assert_eq!(f.preview(write()).await.unwrap(), counts(1, 0));
+    let done = f.apply(write(), counts(1, 0)).await.unwrap();
+    assert_eq!(done.op_refs.len(), 1);
+    assert_eq!(f.text(&plain, "stage").await.as_deref(), Some("final"));
+    assert_eq!(f.text(&task, "stage").await, None);
+
+    assert_eq!(
+        f.suggested(&task).await,
+        [("stage".to_owned(), "book".to_owned())]
+    );
+
+    // Another value makes no template.
+    f.set_text(&f.page, "journal-template", "Daily").await;
+    assert_eq!(f.preview(write()).await.unwrap(), counts(1, 0));
+}
+
 /// The preview counts the live blocks tagged with the tag (and, asked, with
 /// a nested tag) that lack the key, and with overwrite those holding another
 /// value; the write refuses a stale count or a value its definition refuses,

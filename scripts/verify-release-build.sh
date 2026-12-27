@@ -58,7 +58,7 @@ fi
 echo "→ migrating the sqlx dev DB (scripts/setup-dev-db.sh)"
 scripts/setup-dev-db.sh
 
-# externalBin pre-build (sidecar agaric-mcp binary) — release.yml does
+# externalBin pre-build (sidecar agaric-mcp binary) — _desktop-build.yml does
 # this via `node scripts/prepare-external-bins.mjs` AFTER the validate
 # gate. We do it here so the bundler finds the artifact.
 echo "→ building externalBin sidecar (agaric-mcp)"
@@ -110,7 +110,7 @@ case "$OS" in
       exit 1
     }
 
-    # AppImage icon fix is part of release.yml's Linux path.
+    # AppImage icon fix is part of _desktop-build.yml's Linux path.
     if [ -x scripts/fix-appimage-icons.sh ]; then
       echo "→ running fix-appimage-icons.sh"
       FIX_APPIMAGE_STRICT=1 bash scripts/fix-appimage-icons.sh || {

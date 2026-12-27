@@ -1,5 +1,5 @@
 {
-  "description": "#6755 — a tag's `tag_properties`: a list of keys a user can set (a built-in is refused), offered on the blocks directly tagged with the tag or with one its name nests under, minus the keys a block holds (`list_suggested_properties`); `set_property_on_tagged_blocks` sets a value on the tag's blocks (nested tags included, held values overwritten) as one `set_property` per block, refused when the acknowledged counts are stale (`UnacknowledgedPropertyLoss`), leaving the Trash be, and one `undo_ops` of its ops puts every block back. Seed: page S1 holds S2 tagged `book` (S5), S3 tagged `book` holding `stage` = draft after O6, S4 tagged `book/novel` (S6), and S7 tagged `book`, trashed by O5. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#6755 — a tag's `tag_properties`: a list of keys a user can set (a built-in is refused), offered on the blocks directly tagged with the tag or with one its name nests under, minus the keys a block holds (`list_suggested_properties`); `set_property_on_tagged_blocks` sets a value on the tag's blocks (nested tags included, held values overwritten) as one `set_property` per block, refused when the acknowledged counts are stale (`UnacknowledgedPropertyLoss`), leaving the Trash be, and one `undo_ops` of its ops puts every block back. Seed: page S1 holds S2 tagged `book` (S5), S3 tagged `book` holding `stage` = draft after O6, S4 tagged `book/novel` (S6), and S7 tagged `book`, trashed by O5. S8 is a journal template whose task S9 and plain S10 are tagged `film` (S11): `film`'s table shows S10 alone, so only S10 is counted. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [
       {
@@ -17,6 +17,14 @@
       {
         "block_id": "B7",
         "tag_id": "B5"
+      },
+      {
+        "block_id": "B9",
+        "tag_id": "B11"
+      },
+      {
+        "block_id": "B10",
+        "tag_id": "B11"
       }
     ],
     "blocks": [
@@ -110,10 +118,62 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Daily",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B8",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "a task",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B8",
+        "parent_id": "B8",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "a note",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B10",
+        "page_id": "B8",
+        "parent_id": "B8",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "film",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B11",
+        "page_id": "B11",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 14,
+      "count": 19,
       "ops": [
         {
           "op_type": "add_tag"
@@ -163,6 +223,23 @@
         },
         {
           "op_type": "delete_property"
+        },
+        {
+          "key": "journal-template",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "op_type": "add_tag"
+        },
+        {
+          "key": "tag_properties",
+          "op_type": "set_property"
         }
       ]
     },
@@ -184,6 +261,18 @@
         "block_id": "B6",
         "key": "tag_properties",
         "value": ["pages"],
+        "value_type": "List"
+      },
+      {
+        "block_id": "B8",
+        "key": "journal-template",
+        "value": "true",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B11",
+        "key": "tag_properties",
+        "value": ["stage"],
         "value_type": "List"
       }
     ]
@@ -293,6 +382,22 @@
       "has_more": null,
       "name": "trashed_block_is_offered_nothing",
       "rows": [],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "a_journal_template_task_is_not_counted",
+      "rows": ["tagged_write_counts#added=1#changed=0"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "a_journal_template_task_is_offered_the_keys",
+      "rows": ["stage#tag_id=B11#tag_name=film"],
       "total_count": null
     }
   ],
@@ -477,6 +582,52 @@
       "expect_error": "not_found",
       "name": "a_page_is_not_a_tag",
       "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "key": "journal-template",
+        "value": {
+          "value_text": "true"
+        }
+      },
+      "command": "set_property",
+      "comment": "S8 is the journal template."
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "comment": "Its task."
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "tagId": "S11"
+      },
+      "command": "add_tag",
+      "comment": "Tagged `film`."
+    },
+    {
+      "args": {
+        "blockId": "S10",
+        "tagId": "S11"
+      },
+      "command": "add_tag",
+      "comment": "So is its plain block."
+    },
+    {
+      "args": {
+        "blockId": "S11",
+        "key": "tag_properties",
+        "value": {
+          "value_list": ["stage"]
+        }
+      },
+      "command": "set_property",
+      "comment": "`film` offers `stage`."
     }
   ],
   "queries": [
@@ -544,6 +695,30 @@
       "comment": "S7 is tagged `book`, whose keys S2 is offered, but it is in the Trash. `expect_empty` because the emptiness is the behaviour: a mock that skips the Trash check offers `book`'s keys.",
       "expect_empty": true,
       "name": "trashed_block_is_offered_nothing"
+    },
+    {
+      "args": {
+        "write": {
+          "include_nested": false,
+          "key": "stage",
+          "overwrite": false,
+          "tag_id": "S11",
+          "value": {
+            "value_text": "final"
+          }
+        }
+      },
+      "command": "preview_set_property_on_tagged_blocks",
+      "comment": "S10; the journal template's task is not in the tag's table.",
+      "name": "a_journal_template_task_is_not_counted"
+    },
+    {
+      "args": {
+        "blockId": "S9"
+      },
+      "command": "list_suggested_properties",
+      "comment": "The task is edited on the template, and each new day copies what it holds.",
+      "name": "a_journal_template_task_is_offered_the_keys"
     }
   ],
   "seed": {
@@ -596,6 +771,34 @@
         "id": "S7",
         "parent_id": "S1",
         "position": 4
+      },
+      {
+        "block_type": "page",
+        "content": "Daily",
+        "id": "S8",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "a task",
+        "id": "S9",
+        "parent_id": "S8",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "a note",
+        "id": "S10",
+        "parent_id": "S8",
+        "position": 2
+      },
+      {
+        "block_type": "tag",
+        "content": "film",
+        "id": "S11",
+        "parent_id": null,
+        "position": 5
       }
     ],
     "properties": [],

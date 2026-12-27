@@ -7,6 +7,7 @@ import {
   ipc,
   openPage,
   pasteText,
+  pickWithEnter,
   readClipboard,
   reopenPage,
   test,
@@ -74,9 +75,7 @@ test.describe('picking a heading after `[[Page#` @editor @pages', () => {
     await expect(options(page)).toHaveText([/Beds/, /Tools and pots/, /Garden/])
     await page.keyboard.type('pot', { delay: 20 })
     await expect(options(page)).toHaveText([/Tools and pots/])
-    await page.keyboard.press('Enter')
-    // Picked: the picker waits for the results of the last letter typed, and has the keys till then.
-    await expect(options(page)).toHaveCount(0)
+    await pickWithEnter(page)
     await blurEditors(page)
 
     await expect.poll(() => content(page, id)).toBe(`see ((${tools}))`)

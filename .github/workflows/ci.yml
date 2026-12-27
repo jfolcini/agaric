@@ -119,7 +119,7 @@ jobs:
       - name: Toolchain (apt, mold, Rust, Node, npm ci)
         uses: ./.github/actions/toolchain
         with:
-          # Only scripts/in-jammy.sh compiles here, as in release.yml.
+          # Only scripts/in-jammy.sh compiles here, as in _desktop-build.yml.
           system-deps: 'false'
           # Objects linked against jammy's glibc: rust-cache's key does not name
           # the system they were built on, so no other job may share this one.
@@ -135,7 +135,7 @@ jobs:
           tool: cargo-auditable@${{ steps.pins.outputs.cargo_auditable }}
 
       # The Rust build after this embeds its exact crate list in the binary
-      # (cargo auditable), as release.yml does; the SBOM step below reads it
+      # (cargo auditable), as _desktop-build.yml does; the SBOM step below reads it
       # back, so a release whose SBOM would come out empty reds here first.
       - name: Embed the crate list in the binaries (cargo auditable)
         run: |
@@ -178,7 +178,7 @@ jobs:
 
       - name: Fix AppImage icon symlinks
         env:
-          # release.yml's update information, so a PR shows the repack still
+          # _desktop-build.yml's update information, so a PR shows the repack still
           # writes the .zsync the release uploads.
           LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|jfolcini|agaric|latest|Agaric_*_amd64.AppImage.zsync'
         run: |
@@ -214,7 +214,7 @@ jobs:
           echo "Inspecting $deb"
           dpkg-deb -c "$deb" | grep -E '(^|/)agaric-mcp( |$)'
 
-      - name: SBOMs and OpenVEX (the release.yml step, as a gate)
+      - name: SBOMs and OpenVEX (the _desktop-build.yml step, as a gate)
         uses: ./.github/actions/syft-sbom
         with:
           source: dir:src-tauri/target/release/bundle

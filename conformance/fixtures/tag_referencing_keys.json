@@ -1,5 +1,5 @@
 {
-  "description": "#7857 — the keys under which blocks hold a page, alone or in a list, each with the tags that list it, which `list_referencing_keys` answers by key. A value on a template page or in the Trash, and a list under a key that holds no pages, is none. Seed: S1 is Frank, the page asked for. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#7857 — the keys under which blocks hold a page, alone or in a list, each with the tags that list it, which `list_referencing_keys` answers by key. A value on a template page, on a journal template's task or in the Trash, and a list under a key that holds no pages, is none. Seed: S1 is Frank, the page asked for. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -93,10 +93,36 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Daily",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B8",
+        "parent_id": null,
+        "position": 7,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "a task",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B8",
+        "parent_id": "B8",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
       }
     ],
     "op_log_digest": {
-      "count": 11,
+      "count": 14,
       "ops": [
         {
           "op_type": "set_property_def"
@@ -138,6 +164,17 @@
         },
         {
           "op_type": "delete_block"
+        },
+        {
+          "key": "journal-template",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "guest",
+          "op_type": "set_property"
         }
       ]
     },
@@ -152,8 +189,8 @@
       {
         "block_id": "B3",
         "key": "reviewer",
-        "value": "000000000000000000000000S1",
-        "value_type": "Text"
+        "value": "B1",
+        "value_type": "Ref"
       },
       {
         "block_id": "B3",
@@ -164,8 +201,8 @@
       {
         "block_id": "B4",
         "key": "owner",
-        "value": "000000000000000000000000S1",
-        "value_type": "Text"
+        "value": "B1",
+        "value_type": "Ref"
       },
       {
         "block_id": "B5",
@@ -190,6 +227,18 @@
         "key": "tag_properties",
         "value": ["author"],
         "value_type": "List"
+      },
+      {
+        "block_id": "B8",
+        "key": "journal-template",
+        "value": "true",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B9",
+        "key": "guest",
+        "value": "B1",
+        "value_type": "Ref"
       }
     ]
   },
@@ -427,6 +476,36 @@
       "comment": "which goes to the Trash.",
       "name": "gone_goes",
       "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "key": "journal-template",
+        "value": {
+          "value_text": "true"
+        }
+      },
+      "command": "set_property",
+      "comment": "S8 is the journal template."
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "state": "TODO"
+      },
+      "command": "set_todo_state",
+      "comment": "Its task,"
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "key": "guest",
+        "value": {
+          "value_ref": "S1"
+        }
+      },
+      "command": "set_property",
+      "comment": "which alone holds him under `guest`."
     }
   ],
   "queries": [
@@ -498,10 +577,40 @@
         "id": "S7",
         "parent_id": null,
         "position": 6
+      },
+      {
+        "block_type": "page",
+        "content": "Daily",
+        "id": "S8",
+        "parent_id": null,
+        "position": 7
+      },
+      {
+        "block_type": "content",
+        "content": "a task",
+        "id": "S9",
+        "parent_id": "S8",
+        "position": 1
       }
     ],
     "properties": [],
-    "property_defs": [],
+    "property_defs": [
+      {
+        "key": "reviewer",
+        "options": null,
+        "value_type": "ref"
+      },
+      {
+        "key": "owner",
+        "options": null,
+        "value_type": "ref"
+      },
+      {
+        "key": "guest",
+        "options": null,
+        "value_type": "ref"
+      }
+    ],
     "tags": []
   }
 }
