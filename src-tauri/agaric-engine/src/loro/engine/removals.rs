@@ -25,9 +25,6 @@ struct Removal {
     node: TreeID,
     block_id: String,
     seen: VersionVector,
-    /// The node it had last seen of the block. A copy that a move made since,
-    /// which can be `node`, was made from it.
-    made_from: TreeID,
 }
 
 /// The moves between two documents before the conversion.
@@ -80,9 +77,6 @@ struct Seen {
     then: LoroEngine,
     /// [`Self::then`] short of what this device had not got yet.
     common: LoroEngine,
-    common_vv: VersionVector,
-    /// The blocks of the page in it.
-    held: HashMap<String, TreeID>,
 }
 
 impl Seen {
@@ -94,9 +88,7 @@ impl Seen {
         if self.then.tree().is_node_deleted(&old) == Ok(false) {
             return Some((&self.then, old));
         }
-        let held = self.held.get(block_id).copied();
-        let held = held.or_else(|| self.common.node_for(block_id));
-        Some((&self.common, held?))
+        Some((&self.common, self.common.node_for(block_id)?))
     }
 }
 
@@ -404,10 +396,7 @@ impl LoroEngine {
         if copied.is_empty() {
             return Ok(());
         }
-        // The removal emptied what was filed for the block, so what this device
-        // took out shows against what it had in common with the other.
-        let common = ours.oplog_vv().intersection(seen);
-        let view = self.view_of(removal, common, views)?;
+        let view = self.view_of(seen, ours, views)?;
         for Below {
             node: old,
             block_id: id,
@@ -430,30 +419,23 @@ impl LoroEngine {
         Ok(())
     }
 
-    /// What `removal` had seen and what of it was `common`, read once for all
-    /// the blocks of a page.
+    /// What a removal had `seen`, read once for all the blocks of a page.
     fn view_of<'a>(
         &self,
-        removal: &Removal,
-        common: VersionVector,
+        seen: &VersionVector,
+        ours: &LoroDoc,
         views: &'a mut Vec<Seen>,
     ) -> Result<&'a Seen, AppError> {
-        let is_it = |view: &Seen| {
-            view.vv == removal.seen
-                && view.common_vv == common
-                && view.held.values().any(|node| *node == removal.made_from)
-        };
-        let at = if let Some(at) = views.iter().position(is_it) {
+        let at = if let Some(at) = views.iter().position(|view| view.vv == *seen) {
             at
         } else {
-            let was = self.as_of(&common)?;
-            let held = was.subtree(removal.made_from);
+            // The removal emptied what was filed for the block, so what this
+            // device took out shows against what it had in common with the other.
+            let common = ours.oplog_vv().intersection(seen);
             views.push(Seen {
-                vv: removal.seen.clone(),
-                then: self.as_of(&removal.seen)?,
-                common: was,
-                common_vv: common,
-                held: held.into_iter().map(|(node, id)| (id, node)).collect(),
+                vv: seen.clone(),
+                then: self.as_of(seen)?,
+                common: self.as_of(&common)?,
             });
             views.len() - 1
         };
@@ -705,27 +687,27 @@ impl LoroEngine {
         nodes
     }
 
-    /// What `now` holds of what was written on `node`, which is merged into it,
-    /// and the node both were made from. When none is, one that no move made
-    /// has what was written in its document. Of a move that a version before
-    /// 1.1.0 made it is not known what it had seen: that is taken for all from
-    /// before the conversion.
+    /// What `now` holds of what was written on `node`, which is merged into it:
+    /// what the moves that made them of one node had seen. When none is, one
+    /// that no move made has what was written in its document. Of a move that a
+    /// version before 1.1.0 made it is not known what it had seen: that is taken
+    /// for all from before the conversion.
     fn merged_into(
         &self,
         now: TreeID,
         node: TreeID,
         block_id: &str,
         moves: &Moves,
-    ) -> (VersionVector, TreeID) {
+    ) -> VersionVector {
         let of_now = self.lineage(now, block_id, moves);
         let of_node = self.lineage(node, block_id, moves);
         let both = of_node.iter().find_map(|(from, copied)| {
             let (_, saw) = of_now.iter().find(|(other, _)| other == from)?;
-            Some((*from, copied.as_ref(), saw.as_ref()))
+            Some((copied.as_ref(), saw.as_ref()))
         });
         match both {
-            Some((from, Some(copied), Some(saw))) => (saw.intersection(copied), from),
-            Some((from, Some(saw), None) | (from, None, Some(saw))) => (saw.clone(), from),
+            Some((Some(copied), Some(saw))) => saw.intersection(copied),
+            Some((Some(saw), None) | (None, Some(saw))) => saw.clone(),
             _ => {
                 let mut held = VersionVector::new();
                 // Else the device that moved the page had not heard of `node`: a
@@ -736,7 +718,7 @@ impl LoroEngine {
                     held = self.doc.oplog_vv();
                     held.retain(|peer, _| converted_from(*peer).is_some());
                 }
-                (held, node)
+                held
             }
         }
     }
@@ -781,14 +763,13 @@ impl LoroEngine {
                     Some(_) => !moved && self.moved_at(*now).is_some(),
                     None => seen.includes_id(ID::new(now.peer, now.counter)),
                 });
-                let (seen, made_from) = match merged {
+                let seen = match merged {
                     Some(now) => self.merged_into(now, node, &block_id, &moves),
-                    None => (seen, node),
+                    None => seen,
                 };
                 Some(Removal {
                     node,
                     block_id,
-                    made_from,
                     seen,
                 })
             })
