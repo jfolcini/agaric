@@ -416,7 +416,8 @@ mod desktop {
     /// A session that asks whether it may end can still be kept, by the user or
     /// by another app: the page saves and the app goes on. `saved` runs once the
     /// page says so, and the caller sets the limit. `false` while nobody listens:
-    /// the page is not asked.
+    /// the page is not asked. A question asked before the page has answered
+    /// takes the earlier one's place, whose asker goes on at its own limit.
     #[cfg(any(not(target_os = "macos"), test))]
     pub fn save_and_go_on<R: Runtime>(
         app: &AppHandle<R>,

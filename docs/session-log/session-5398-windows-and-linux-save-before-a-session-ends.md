@@ -53,6 +53,8 @@ One assertion was edited: `useTray.test.ts` expected `['tray-saved']` after a qu
 - A page that has crashed on Windows is waited for, for the four seconds; no lane shows which way WebView2 goes after a crash. Left as it is, under *Not covered*.
 - No lane shows that WebView2's processes are still alive when a real log-out asks Agaric: a line for #6515.
 
+The reviewer bot approved #7968 with one note taken: a second question replaces the first one's answer, which is then never given. Nothing is lost, because each asker goes on at its own limit; `save_and_go_on` now says so.
+
 **Mutants** (`just mutants-diff`, `tray.rs`): five caught, five unviable, one missed, the label check on the Windows-only line that installs the subclass. It and the mutants of the two platform files, which no Linux test build compiles, are in `mutation-accepted.tsv`.
 
 **Keeping the draft sooner** does not replace this. The draft holds the text of the block being typed, two seconds after the last key and five at most (`useDraftAutosave.ts`); a save that waits behind another one, a property or a title is in no draft. It would narrow what a crash, a `systemctl poweroff` or an Xfce log-out loses, and it is cheap: one draft save is about 0.2 ms in the database (`cargo bench -p agaric --features test-util --bench io_bench -- save_draft`, in the cloud container: 166 to 180 µs alone, 192 to 212 µs beside a thousand other drafts), plus one call from the page. Not changed here.
