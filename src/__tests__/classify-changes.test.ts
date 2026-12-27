@@ -1031,6 +1031,8 @@ describe('classify-changes.sh', () => {
     'src-tauri/src/sync_event_sinks.rs',
     'src-tauri/src/commands/sync_cmds.rs',
     'src-tauri/diagnostics/src/bin/e2e_sync_peer.rs',
+    'src-tauri/src/linux_session.rs',
+    'src-tauri/diagnostics/src/bin/e2e_session_portal.rs',
     'src-tauri/src/mcp/server.rs',
     'src-tauri/src/bin/agaric-mcp.rs',
     'src-tauri/src/commands/mcp.rs',

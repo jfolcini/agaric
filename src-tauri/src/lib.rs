@@ -23,12 +23,17 @@
 mod android_jni;
 #[cfg(target_os = "linux")]
 pub mod appimage_integration;
+// Not in a test: the session bus there is the developer's own.
+#[cfg(all(target_os = "linux", not(test)))]
+mod linux_session;
 #[cfg(target_os = "macos")]
 mod macos_terminate;
 #[cfg(target_os = "linux")]
 mod skip_library_teardown;
 #[cfg(target_os = "linux")]
 mod snap_single_instance;
+#[cfg(windows)]
+mod windows_session;
 // The ONE seam that resolves the app-data directory ("the vault"),
 // honouring `AGARIC_DATA_DIR` and refusing to fall back to the real vault under
 // `AGARIC_E2E_SANDBOX`. Nothing else may call `app.path().app_data_dir()`.

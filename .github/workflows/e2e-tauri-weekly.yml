@@ -180,9 +180,10 @@ jobs:
         # One compile. The CLI runs `cargo build --bins --features
         # tauri/custom-protocol` with the arguments after `--`, so it emits
         # src-tauri/target/debug/agaric (the app, `dist/` embedded), the
-        # `agaric-mcp` bridge `mcp-agent-token.e2e.ts` spawns, and the
-        # `e2e_sync_peer` second device of the sync specs (#5365), plus the two
-        # diagnostics tools nothing here runs. A cargo call of its own would
+        # `agaric-mcp` bridge `mcp-agent-token.e2e.ts` spawns, the
+        # `e2e_sync_peer` second device of the sync specs (#5365) and the
+        # `e2e_session_portal` that ends a session for `keep-running.e2e.ts`,
+        # plus the two diagnostics tools nothing here runs. A cargo call of its own would
         # compile `agaric` again: the app's build script reruns when
         # `TAURI_CONFIG`, which only the CLI sets, changes. Adding the
         # diagnostics crate changes no feature of the app's dependencies.
@@ -207,6 +208,7 @@ jobs:
             src-tauri/target/debug/agaric
             src-tauri/target/debug/agaric-mcp
             src-tauri/target/debug/e2e_sync_peer
+            src-tauri/target/debug/e2e_session_portal
             src-tauri/target/debug/tauri-driver
           if-no-files-found: error
           # Read only by this run's specs job.
@@ -246,7 +248,7 @@ jobs:
       - name: Restore the binaries' exec bits
         # An artifact does not keep file modes.
         working-directory: src-tauri/target/debug
-        run: chmod +x agaric agaric-mcp e2e_sync_peer tauri-driver
+        run: chmod +x agaric agaric-mcp e2e_sync_peer e2e_session_portal tauri-driver
 
       - name: Run WebdriverIO real-backend specs (Xvfb)
         # The binaries come from `build`, so tell wdio.conf.ts to skip its

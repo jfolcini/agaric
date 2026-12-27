@@ -1,0 +1,43 @@
+# Session 5398 — Windows and Linux save before a session ends
+
+What sessions 5244 (#7820) and 5385 (#7829) left: logging out and shutting down on Windows and Linux did not wait for the last saves. No issue; the maintainer asked for it.
+
+**What was lost, and how that was established.**
+
+- Windows, from `tao` 0.38.0's source: `WM_QUERYENDSESSION` is commented out, and `WM_ENDSESSION` calls `std::process::exit(0)` in the window procedure of its hidden event-target window. Nothing asked the page. A save that waited in the page behind another one, and what was typed since the last draft autosave, were gone.
+- Linux, from `tao`, GTK 3 and the session managers' sources: `tao` registers its `gtk::Application` before the app could ask GTK to be a session client, so the app heard nothing. The session then ended it by closing the display or with `SIGTERM` to the whole scope, the page's process included, where `watch_page_process` ends the app at once. The same loss.
+
+**The decision** is one function in `tray.rs`, `save_and_go_on`. A session that asks whether it may end can still be kept, by the user or by another app, so the page saves (`"save"` on the tray event, answered with `tray-saved` `"save"`) and the app goes on. The app quits only when the session does end.
+
+**Windows** (`windows_session.rs`). The main window is subclassed with `SetWindowSubclass`, from the `windows` crate Tauri already resolves. At `WM_QUERYENDSESSION` the answer is held back in a message loop of its own, which the page's answer needs, for four seconds at most and 800 ms when the shutdown is forced (`ENDSESSION_CRITICAL`): Windows allows five seconds and one, by its documentation of the shutdown changes in Vista, the newest that states them. `WM_ENDSESSION` stays `tao`'s. A cancelled log-out sends nothing the app acts on, so it runs on. The Restart Manager (`ENDSESSION_CLOSEAPP`) is passed on at once, because its documentation asks for that. No `ShutdownBlockReasonCreate`: it adds no time, and it puts the app into the list of what blocks the shutdown.
+
+**Linux** (`linux_session.rs`). One mechanism, the desktop portal's session monitor (`org.freedesktop.portal.Inhibit.CreateMonitor`), spoken with the `gio` that GTK brings. It is the only one a strict snap may use with the plugs it has: snapd's `desktop` interface allows `org.freedesktop.portal.*` and nothing of `org.gnome.SessionManager`, and a logind delay lock needs the `shutdown` interface, which the Snap Store connects by hand. The delay lock would also help little: GNOME asks its clients before it calls logind, and Plasma calls logind after it has closed the session. At *Query End* the page saves and the portal is answered; at *Ending* the app quits as from the tray.
+
+Which desktop says what, from the portals' sources: the GTK portal (GNOME) and the xapp one (Cinnamon, MATE) are clients of the session manager and say both; the KDE portal has the monitor, and Plasma tells it only that the session is ending, from 6.9; the GNOME, LXQt and wlroots portals have no `Inhibit`, and on Xfce the xapp portal finds no `org.gnome.SessionManager`.
+
+**Traps.**
+
+- `CreateMonitor` refuses a call without a `session_handle_token`. The first stand-in did not, and the spec was green on an app that the real portal turned away with `Missing token`. The portal happened to be installed in the container and was started by the app's call. The stand-in now refuses as the portal does.
+- The stand-in takes the portal's name with `REPLACE`, because an earlier app start in the same spec may have started the real portal.
+- `tray::plugin` grew past clippy's line limit on Windows only; its setup moved to `listen`.
+- The mock runtime runs a main-thread task at once when the test's own thread asks for it, and queues the end of a window. A marker that is to come after an end has to be queued from another thread. The first version of the test survived its falsification over this.
+- This path has no timer in `tray.rs`, so there is nothing for tokio's paused clock to skip. The test waits for one turn of the mock runtime's loop, which sleeps a real second.
+- Clippy for `x86_64-pc-windows-gnu` reports `unnested_or_patterns` in `mcp/mod.rs` and `too_many_lines` in `mcp/server.rs`. Both are on `main`; no lane lints the Windows build.
+- Wine aborts in the cloud container, so the four tests of `windows_session.rs` first ran on the Windows runner.
+
+**Seen with the real portal** (not committed): xdg-desktop-portal 1.18.4 and xdg-desktop-portal-gtk 1.15.1 on a private bus, with a throwaway `org.gnome.SessionManager` and `org.gnome.ScreenSaver`, and the debug app. `QueryEndSession` reached the app as state 2, and the session manager had its `EndSessionResponse` after 8 ms, not the portal's own second; `CancelEndSession` left the app running; `EndSession` arrived as state 3 and the app ended.
+
+**Reds.**
+
+- `cargo nextest run -p agaric --lib -E 'test(tray::tests::a_session)'` with `save_and_go_on` answering `false`: *a session that only asks has the page save and the app goes on* failed on `assertion failed: waits`.
+- The same test with the answer to a `"save"` also ending the app (`just falsify src-tauri/src/tray.rs 'return saved.into_iter()…' 'saved.into_iter()…'`): `left: "ended"`, `right: "goes on"`.
+- `npx vitest run src/hooks/__tests__/useTray.test.ts` before `useTray.ts` knew `"save"`: two failed, the page's save not called and no `['tray-saved', 'save']`.
+- `just falsify src-tauri/src/tray.rs '#[cfg(all(target_os = "linux", not(test)))]' '#[cfg(any())]' -- <build, then keep-running.e2e.ts>`: the two new cases failed on `the portal never printed monitor, only: ready` and `the window never became hidden`.
+- The stand-in that refuses a missing token, on the app that sent none: `the portal never printed monitor, only: ready`.
+- `npx vitest run src/__tests__/classify-changes.test.ts` before the pattern knew the two paths: two failed.
+
+One assertion was edited: `useTray.test.ts` expected `['tray-saved']` after a quit and now `['tray-saved', 'quit']`, because the answer says which question it answers.
+
+**Keeping the draft sooner** does not replace this. The draft holds the text of the block being typed, two seconds after the last key and five at most (`useDraftAutosave.ts`); a save that waits behind another one, a property or a title is in no draft. It would narrow what a crash, a `systemctl poweroff` or an Xfce log-out loses.
+
+**Not covered.** A real log-out or shutdown on Windows (#6515) and on a Linux desktop (#7715). On Linux: Xfce, Plasma before 6.9, a bare window manager and `systemctl poweroff` end the app as before. On Windows: the Restart Manager of an installer is not held, and a page that has crashed is waited for like one that is slow, for the four seconds.

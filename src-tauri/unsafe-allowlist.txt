@@ -54,3 +54,8 @@ src/skip_library_teardown.rs
 # `applicationShouldTerminate:` that it lacks. `objc2` has no safe way to add a
 # method to a class that exists, and a delegate of our own would replace `tao`'s.
 src/macos_terminate.rs
+
+# Windows: `SetWindowSubclass` hears `WM_QUERYENDSESSION` on the main window,
+# which `tao` passes to nobody, and handles the thread's messages while the page
+# saves. The `windows` crate has these Win32 calls only as `unsafe`.
+src/windows_session.rs

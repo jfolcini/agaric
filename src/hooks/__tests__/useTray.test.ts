@@ -154,7 +154,7 @@ describe('useTray at start', () => {
 })
 
 describe('useTray events', () => {
-  it.each(['hide', 'quit'])('saves what is being typed on %s', async (payload) => {
+  it.each(['hide', 'quit', 'save'])('saves what is being typed on %s', async (payload) => {
     const save = vi.fn()
     window.addEventListener('pagehide', save)
     const send = await renderWithTray()
@@ -176,7 +176,27 @@ describe('useTray events', () => {
     expect(told).toEqual([['tray-listening', true]])
 
     await act(async () => save.resolve())
-    expect(told).toEqual([['tray-listening', true], ['tray-saved']])
+    expect(told).toEqual([
+      ['tray-listening', true],
+      ['tray-saved', 'quit'],
+    ])
+  })
+
+  it('tells a session that only asked once what was typed is saved', async () => {
+    const save = deferred<void>()
+    const typed = () => void trackWrite(save.promise)
+    window.addEventListener('pagehide', typed)
+    const send = await renderWithTray()
+
+    await send('save')
+    window.removeEventListener('pagehide', typed)
+    expect(told).toEqual([['tray-listening', true]])
+
+    await act(async () => save.resolve())
+    expect(told).toEqual([
+      ['tray-listening', true],
+      ['tray-saved', 'save'],
+    ])
   })
 
   it('says when nobody will answer any more, as on the crash screen', async () => {

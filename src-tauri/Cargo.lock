@@ -119,6 +119,7 @@ dependencies = [
  "ulid",
  "url",
  "webkit2gtk",
+ "windows",
 ]
 
 [[package]]
@@ -150,6 +151,8 @@ dependencies = [
  "agaric-core",
  "agaric-store",
  "agaric-sync",
+ "gio",
+ "glib",
  "rustc-hash",
  "serde",
  "serde_json",
