@@ -17,6 +17,8 @@ The maintainer asked for the slow tests and the flakes to be fixed. The rule was
 
 **Browser.** The Settings sweep of `mobile-overflow` measured the Data tab as its loading skeleton, so nothing in that tab could fail it. It waits for the panel now, and walks the tabs in one boot. `views-axe` was already one test per view and theme.
 
+`e2e/spec-durations.json` is rebuilt from a whole run of the mock lane, and the three shards now hold equal test time. The old file was not why a shard of `main` takes 16 to 18 minutes: over seven runs every shard took 12 to 13 most of the time, and the slow one was not always the same, so it is the runner. No single test comes near the 60-second limit; the slowest took 12 seconds.
+
 **Load more (sibling of #7958).** The linked and unlinked references, Trash, the projected agenda and the outgoing links dropped a change when *Load more* was pressed while the list was being read again. They use `useLoadMore`.
 
 **Left slow, for what they do:** `large_batch_fanout_tests` (a batch must outgrow the background queue), `mirror_convergence`, `conformance_fuzz`, and `BlockTree.scale-envelope`'s 10,000-row mount. The proptests of `spaces::` and the compaction, payload and MCP grace-period tests wait for the one-document work, which rewrites their files.
