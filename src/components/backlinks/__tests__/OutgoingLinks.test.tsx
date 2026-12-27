@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { OutgoingLinks } from '@/components/backlinks/OutgoingLinks'
 import type { OutgoingLinkRow, PageResponse } from '@/lib/bindings'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
@@ -174,6 +174,38 @@ describe('OutgoingLinks (#6749)', () => {
   // The section stays mounted from page to page, and a change made on another
   // page invalidates only that page's prefix: returning must read again, not
   // serve the entry cached before the change.
+  it('Load more pressed while a changed link is read again shows the change and the next page', async () => {
+    let content = 'see the plan'
+    let reading = Promise.resolve()
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_outgoing_links: async ({ cursor }) => {
+          const link = cursor
+            ? row({ source_id: 'SRC_2', source_content: 'quote from notes' })
+            : row({ source_content: content })
+          await reading
+          return page([link], cursor === null)
+        },
+        batch_resolve: () => [],
+      }),
+    )
+    const user = userEvent.setup()
+    renderSection()
+    await expand(user)
+    await screen.findByText('see the plan')
+
+    content = 'see the new plan'
+    const read = deferred<void>()
+    reading = read.promise
+    act(() => recordGraphStructureChange())
+    await waitFor(() => expect(listCalls()).toHaveLength(2))
+    await user.click(screen.getByRole('button', { name: t('references.loadMore') }))
+    await act(async () => read.resolve())
+
+    expect(await screen.findByText('quote from notes')).toBeInTheDocument()
+    expect(screen.getByText('see the new plan')).toBeInTheDocument()
+  })
+
   it('returning to a page read before reads its links again', async () => {
     let homeLinks = page([row({})])
     const elsewhere = page([

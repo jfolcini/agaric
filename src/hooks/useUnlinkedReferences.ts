@@ -26,6 +26,7 @@ import { useCallback, useMemo, useRef } from 'react'
 
 import { EMPTY_GROUPED_RESPONSE } from '@/hooks/useBacklinkGroups'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { unwrap } from '@/lib/app-error'
 import type {
   BacklinkFilter,
@@ -294,9 +295,7 @@ export function useUnlinkedReferences(
   const filteredCount = lastPage?.filtered_count ?? carried?.filtered ?? 0
   const truncated = lastPage?.truncated ?? carried?.truncated ?? false
 
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const loadMore = useLoadMore({ data, fetchNextPage })
 
   const retry = useCallback(() => {
     void refetch()
