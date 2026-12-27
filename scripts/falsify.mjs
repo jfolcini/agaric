@@ -126,7 +126,7 @@ async function main() {
     process.exit(1)
   }
   console.log(
-    `falsify: caught (exit ${status}). Check the failure is the assertion you predicted, not a build error.`,
+    `falsify: caught (exit ${status}). Check the failure is the assertion you predicted, not a build error, and that the command passes without the mutation.`,
   )
 }
 
