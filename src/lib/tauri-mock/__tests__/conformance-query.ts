@@ -47,7 +47,8 @@ const ENGINE_SEMANTICS =
  * Read commands whose query steps the mock leg does not run: the mock
  * answers them with a thin stub (`handlers/search.ts`), so their steps pin the
  * engine on the backend alone. `conformance.test.ts` drops these steps and
- * `conformance-coverage.test.ts` counts them as backend-only.
+ * `conformance-coverage.test.ts` counts them as backend-only. The filters
+ * of `query_random_filters.json` run on both, in `query-random-filters.test.ts`.
  */
 export const QUERY_COMMANDS_BACKEND_ONLY: Readonly<Record<string, string>> = {
   search_blocks: ENGINE_SEMANTICS,
@@ -897,6 +898,18 @@ const WIRE: Readonly<Record<string, WireShape>> = {
   list_suggested_properties: {
     rows: { kind: 'bare-array' },
     token: { kind: 'id', idKey: 'key', attrKeys: ['tag_id', 'tag_name'] },
+    hasMoreKey: null,
+    totalKey: null,
+  },
+  list_referencing_keys: {
+    rows: { kind: 'bare-array' },
+    token: { kind: 'id', idKey: 'key', attrKeys: ['tags'] },
+    hasMoreKey: null,
+    totalKey: null,
+  },
+  list_reference_classes: {
+    rows: { kind: 'bare-array' },
+    token: { kind: 'id', idKey: 'tag_id', attrKeys: ['name', 'page_ids'] },
     hasMoreKey: null,
     totalKey: null,
   },

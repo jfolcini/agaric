@@ -85,8 +85,8 @@
 //! | `tags_cache.usage_count` | `blocks`, `block_tags` **and** `block_tag_refs` (explicit + inline, so it rides on Artefact 12), plus `block_properties` for the `template` key that takes a page's blocks out of the count | `rebuild_tags_cache(_split)` / `refresh_tag_usage_count` — audited by [`reconcile_tags_cache`], NOT by [`reconcile`] |
 //! | `agenda_cache` (the date roll-up) | `blocks`, `block_properties` **and** `block_tags` | `rebuild_agenda_cache(_split)` (the `RebuildAgendaCache` task) — audited by [`reconcile_agenda_cache`], NOT by [`reconcile`] |
 //! | `projected_agenda_cache` (the recurrence horizon) | `blocks` **and** `block_properties`, plus a `today` the caller supplies | `rebuild_projected_agenda_cache(_split)` (the `RebuildProjectedAgendaCache` task) — audited by [`reconcile_projected_agenda`], NOT by [`reconcile`] |
-//! | `pages_cache.{title_sort_key,last_edited_ms,space_id}` (the Pages sort keys) | the cached `pages_cache.title`; `op_log` and `blocks.page_id` for a floor; the page's `blocks.space_id` | the page-row rebuild, its restore insert (`insert_missing_pages_cache_rows`) and the page-create INSERT (key, space) / `raise_pages_last_edited_ms` on every op-landing path (last edited) / `sync_pages_cache_space_ids` in a `space` op's projection (space) — audited by [`reconcile_pages_cache_sort_keys`], NOT by [`reconcile`] |
-//! | `block_tag_inherited` (tag inheritance) | `blocks` — `parent_id`, `deleted_at` — **and** `block_tags` | the in-transaction arms of `tag_inheritance::apply_op_tag_inheritance`, the purge cascades, `loro_sync`'s post-import refresh / `rebuild_all` (the `RebuildTagInheritanceCache` task) — row membership in [`reconcile`], `inherited_from` in [`diff_block_tag_inherited_provenance`] only |
+//! | `pages_cache.{title_sort_key,last_edited_ms,space_id}` (the Pages sort keys) | the cached `pages_cache.title`; `op_log` and `blocks.page_id` for a floor; the page's `blocks.space_id` | the page-row rebuild, its restore insert (`insert_missing_pages_cache_rows`) and the page-create INSERT (key, space) / `raise_pages_last_edited_ms` on every op-landing path and `raise_last_edited_where_blocks_went` where a sync moves a block (last edited) / `sync_pages_cache_space_ids` in a `space` op's projection (space) — audited by [`reconcile_pages_cache_sort_keys`], NOT by [`reconcile`] |
+//! | `block_tag_inherited` (tag inheritance) | `blocks` — `parent_id`, `deleted_at` — **and** `block_tags` | the in-transaction arms of `tag_inheritance::apply_op_tag_inheritance`, the purge cascades, `loro_sync`'s Pass C (a remote delete) and post-import refresh / `rebuild_all` (the `RebuildTagInheritanceCache` task) — row membership in [`reconcile`], `inherited_from` in [`diff_block_tag_inherited_provenance`] only |
 //! | SQL `blocks` ITSELF against the Loro engine | the live engine docs — not a SQL table | the per-op projections in `loro::projection` (`project_*_to_sql`) after every engine apply / the SQL-only fallbacks, which write SQL without the engine — audited by [`reconcile_engine`], NOT by [`reconcile`] |
 //! | SQL `attachments` against the Loro engine | the attachment entries the live engine docs' nodes hold | `apply::attachments` (the op path) / `reproject_attachments_from_engine` (imports and recovery) / `repair::attachments` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
 //! | SQL `block_tags` and `page_aliases` against the Loro engine | the document's tag maps and `page_aliases` root, for the blocks both sides hold | `project_add_tag_to_sql` / `project_remove_tag_to_sql` and `project_add_page_alias_to_sql` / `project_remove_page_alias_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_tags_from_engine` and `reproject_page_aliases_from_engine` (imports and recovery) / `project_dropped_tags` (a tag the FK guard dropped, once the tag has a row) / `project_unheld_page_alias_claims` (the hand-off to the next claimant, at a local commit and a sync import) / `repair::page_aliases` (the boot backfill) / the purge cascades — audited by [`reconcile_engine`], NOT by [`reconcile`] |
@@ -1704,7 +1704,8 @@ const BLOCK_TAG_INHERITED_OWNER: &str = "the in-transaction arms of \
      tag_inheritance::apply_op_tag_inheritance (inherit_parent_tags on create, \
      remove_subtree_inherited on delete, recompute_subtree_inheritance on move, restore and a \
      page's space migration, propagate_tag_to_descendants / remove_inherited_tag on add / \
-     remove tag), the purge cascades and loro_sync's post-import refresh, backstopped by \
+     remove tag), the purge cascades, loro_sync's Pass C (remove_subtree_inherited on a remote \
+     delete) and its post-import refresh, backstopped by \
      rebuild_all (the RebuildTagInheritanceCache task): tag filters and inherited-tag queries \
      read this table, so a missing row hides a block from a filter that should match it";
 
@@ -4098,7 +4099,8 @@ const PAGES_CACHE_LAST_EDITED_OWNER: &str = "cache::raise_pages_last_edited_ms, 
      that lands an op in op_log: CommandTx::commit_and_dispatch (every op a local command \
      queues, enqueue_without_dispatch's included), apply_op_projected_with_mode and \
      apply_records_in_tx (the materializer), dag::ingest_replicated_record (a peer's replicated \
-     op); a row the rebuild or a restore inserts is born from the op log";
+     op); cache::raise_last_edited_where_blocks_went for a block a sync puts on another page; \
+     a row the rebuild or a restore inserts is born from the op log";
 
 const PAGES_CACHE_SPACE_OWNER: &str = "the page-create INSERT in apply::pages_cache, \
      cache::sync_pages_cache_space_ids (a `space` op's projection, which the boot placement of \

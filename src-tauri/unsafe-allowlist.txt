@@ -49,3 +49,8 @@ src/mcp/mod.rs
 # thread that `tao` leaves running. `on_exit` and `_exit` have no safe wrapper in
 # the crates we use.
 src/skip_library_teardown.rs
+
+# #7829, macOS: `class_addMethod` gives `tao`'s app delegate the answer to
+# `applicationShouldTerminate:` that it lacks. `objc2` has no safe way to add a
+# method to a class that exists, and a delegate of our own would replace `tao`'s.
+src/macos_terminate.rs

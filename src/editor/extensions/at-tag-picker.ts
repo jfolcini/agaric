@@ -31,6 +31,7 @@ import { type EditorState, PluginKey } from '@tiptap/pm/state'
 
 import {
   createPickerPlugin,
+  pendingTextsIn,
   type PickerPluginConfig,
   resolveAndInsertPickerToken,
   resolveRangeToPickerToken,
@@ -202,12 +203,15 @@ export const AtTagPicker = Extension.create<AtTagPickerOptions>({
         },
         handler: ({ range, match }) => {
           const tag = match.data as CompletedTag
+          const tagRange = { from: range.from, to: range.from + tag.typed.length }
+          // Enter picked a tag for it before the character that ends it.
+          if (pendingTextsIn(editor, tagRange).length > 0) return
           // The document is left to the keystroke; the lookup replaces the tag.
           void resolveAndInsertPickerToken({
             editor,
             text: tag.name,
             typed: tag.typed,
-            range: { from: range.from, to: range.from + tag.typed.length },
+            range: tagRange,
             items: extensionOptions.items,
             matchItem: (items, text) =>
               items.find((item) => !item.isCreate && nameKey(item.label) === nameKey(text)),

@@ -416,7 +416,7 @@ for `react/refs --` for the current set):
   `.configure` closure, a ref-callback registration, an event handler passed
   through a render prop: `src/editor/use-roving-editor.ts`,
   `src/components/editor/BlockContextMenu.tsx`,
-  `src/components/AdvancedQuery/HasParentMatchingEditor.tsx`,
+  `src/components/AdvancedQuery/MatcherEditor.tsx`,
   `src/components/editor/useLazyRovingEditor.ts`.
 - **A ref chosen deliberately so a value does not force a re-render**:
   `src/components/journal/DaySection.tsx`'s measured placeholder height.

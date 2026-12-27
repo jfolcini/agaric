@@ -17,17 +17,17 @@
  * changes its results. The older text is frozen:
  * read, never extended.
  *
- * `table:` and `columns:` are the view words both texts carry
- * (`readQueryColumns`); the reader blanks them, so the search box never
+ * `table:`, `columns:`, `sort:` and `filters:` are the view words both texts carry
+ * (`readQueryColumns`, `readQuerySort`, `readQueryFilters`); the reader blanks them, so the search box never
  * registers them.
  */
 
 import { ULID_RE } from '@/editor/markdown-common'
 import { isEscapableChar } from '@/editor/markdown-parse/parser'
-import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive, Relation } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
-import { type FilterToken, parse, type SearchQueryAST, tokenize } from '@/lib/search-query'
+import { type FilterToken, parseQuery, type SearchQueryAST, tokenize } from '@/lib/search-query'
 import { isOrWord } from '@/lib/search-query/classify-word'
 import {
   canonical,
@@ -35,12 +35,13 @@ import {
   conditions,
   leafOf,
   type PageIds,
+  pageNameOf,
   pageTitleOf,
   pathPatterns,
 } from '@/lib/search-query/compile-filter'
 import { prepareGlobs } from '@/lib/search-query/glob-validate'
 import { isIsoDate } from '@/lib/search-query/is-iso-date'
-import { readRange, readsAsTyped, shiftDay } from '@/lib/search-query/property-value'
+import { readRange, readsAsTyped, readToday, shiftDay } from '@/lib/search-query/property-value'
 import { quoteValueIfNeeded } from '@/lib/search-query/serialize'
 
 /** The keys only the older query text reads (`parseQueryExpression` and its resolver). */
@@ -55,7 +56,7 @@ const LEGACY_ONLY_KEYS: ReadonlySet<string> = new Set([
   'date',
 ])
 
-const VIEW_WORD = /^(?:table|columns):/
+const VIEW_WORD = /^(?:table|columns|sort|filters):/
 
 /** The text as the editor shows it: the block's Markdown escapes decoded, as its parser decodes them. */
 export function unescapeQueryText(text: string): string {
@@ -88,7 +89,7 @@ export function readQueryText(expression: string): { ast: SearchQueryAST; source
     const [start, end] = token.span
     source = source.slice(0, start) + ' '.repeat(end - start) + source.slice(end)
   }
-  return { ast: parse(source), source }
+  return { ast: parseQuery(source), source }
 }
 
 /** A token the block cannot run, with the 1-based column it starts at. */
@@ -102,8 +103,8 @@ export interface QueryTextProblem {
  * What to run, or why not: the tokens the block cannot run, none when it holds
  * nothing to run at all. `fulltext` is the text outside every filter, empty for
  * none. `textOnly` marks what the builder's form has no control for (free text,
- * `under:`, a property's range, an `edited:` date, and a relative date, which
- * the form would save as today's dates).
+ * `under:`, a property's range, an `edited:` date, and `today`
+ * and the like, which the form would save as the days they are now).
  */
 export type CompiledQueryText =
   | { ok: true; filter: FilterExpr; fulltext: string; textOnly: boolean }
@@ -137,7 +138,10 @@ function tokenProblem(token: FilterToken): string | null {
 function isTextOnly(token: FilterToken): boolean {
   if (token.kind === 'under') return true
   if (token.kind === 'prop' || token.kind === 'notProp') {
-    return token.op === undefined && !token.quoted && readRange(token.value) !== null
+    if (token.quoted || token.op === '~=' || token.op === '^=') return false
+    return (
+      readToday(token.value) !== null || (token.op === undefined && readRange(token.value) !== null)
+    )
   }
   if (token.kind === 'edited') return token.value.type === 'Range'
   return (
@@ -182,18 +186,57 @@ export function compileQueryTextWithTags(
   pages: PageIds = new Map(),
 ): CompiledQueryText {
   const { ast, source } = readQueryText(expression)
+  return compileQuery(ast, source, { tags, today, pages })
+}
+
+interface Names {
+  tags: ReadonlyArray<{ tag_id: string; name: string }>
+  today: Date
+  pages: PageIds
+}
+
+/** What the queries nested in `ast` compile to; the tokens of them that cannot run go to `problems`. */
+function compileNested(
+  ast: SearchQueryAST,
+  names: Names,
+  problems: QueryTextProblem[],
+): { matchers: Map<FilterToken, FilterExpr>; nestedTextOnly: boolean } {
+  const matchers = new Map<FilterToken, FilterExpr>()
+  let nestedTextOnly = false
+  for (const token of ast.filters) {
+    if (token.kind !== 'related') continue
+    const nested = compileQuery(token.query, token.raw, names)
+    if (nested.ok) {
+      matchers.set(token, nested.filter)
+      nestedTextOnly ||= nested.textOnly
+    } else {
+      for (const p of nested.problems) problems.push({ ...p, column: p.column + token.at })
+    }
+  }
+  return { matchers, nestedTextOnly }
+}
+
+/** Why the page `token` names cannot be found, or `null` when it can or it names none. */
+function pageProblem(token: FilterToken, pages: PageIds): string | null {
+  if (pageNameOf(token) === '' && !pages.has('')) return t('query.text.noThisPage')
+  const title = pageTitleOf(token)
+  return title === null || pages.has(title) ? null : t('query.text.unknownPage', { name: title })
+}
+
+/** `ast`, read from `source`, or the tokens of it that cannot run. */
+function compileQuery(ast: SearchQueryAST, source: string, names: Names): CompiledQueryText {
+  const { tags, today, pages } = names
   const problems: QueryTextProblem[] = []
   const at = (token: FilterToken) => ({
     token: source.slice(token.span[0], token.span[1]),
     column: token.span[0] + 1,
   })
+  const { matchers, nestedTextOnly } = compileNested(ast, names, problems)
   for (const token of ast.filters) {
     const message = tokenProblem(token)
     if (message !== null) problems.push({ ...at(token), message })
-    const title = pageTitleOf(token)
-    if (title !== null && !pages.has(title)) {
-      problems.push({ ...at(token), message: t('query.text.unknownPage', { name: title }) })
-    }
+    const page = pageProblem(token, pages)
+    if (page !== null) problems.push({ ...at(token), message: page })
   }
 
   if (ast.expr) {
@@ -215,6 +258,7 @@ export function compileQueryTextWithTags(
       },
       today,
       pages,
+      matchers,
     )
     if (problems.length > 0) {
       return { ok: false, problems: problems.toSorted((a, b) => a.column - b.column) }
@@ -223,7 +267,7 @@ export function compileQueryTextWithTags(
       ok: true,
       filter: tree,
       fulltext: ast.freeText,
-      textOnly: ast.freeText !== '' || nestedOnly || ast.filters.some(isTextOnly),
+      textOnly: ast.freeText !== '' || nestedOnly || nestedTextOnly || ast.filters.some(isTextOnly),
     }
   }
 
@@ -265,7 +309,7 @@ export function compileQueryTextWithTags(
     return { ok: false, problems: problems.toSorted((a, b) => a.column - b.column) }
   }
   const children = [
-    ...conditions(ast.filters, tagIds, tagLeaf, today, pages),
+    ...conditions(ast.filters, tagIds, tagLeaf, today, pages, matchers),
     ...nestedOnly,
     ...excluded,
   ]
@@ -276,16 +320,28 @@ export function compileQueryTextWithTags(
     filter: { type: 'And', children },
     fulltext: ast.freeText,
     // A name standing for its nested tags would be saved as today's tags.
-    textOnly: ast.freeText !== '' || nestedOnly.length > 0 || ast.filters.some(isTextOnly),
+    textOnly:
+      ast.freeText !== '' ||
+      nestedOnly.length > 0 ||
+      nestedTextOnly ||
+      ast.filters.some(isTextOnly),
   }
 }
 
-/** {@link compileQueryTextWithTags} over the space's tags and pages, asked for only when the text names one. */
+/** The filters of `ast` and of every query nested in them. */
+const everyToken = ({ filters }: SearchQueryAST): FilterToken[] =>
+  filters.flatMap((f) => (f.kind === 'related' ? [f, ...everyToken(f.query)] : [f]))
+
+/**
+ * {@link compileQueryTextWithTags} over the space's tags and pages, asked for
+ * only when the text names one. `thisPage` is the page the block is on.
+ */
 export async function compileQueryText(
   expression: string,
   deps: QueryTextDeps,
+  thisPage: string | null = null,
 ): Promise<CompiledQueryText> {
-  const { filters } = readQueryText(expression).ast
+  const filters = everyToken(readQueryText(expression).ast)
   const namesATag = filters.some(
     (f) =>
       (f.kind === 'tag' || f.kind === 'under' || f.kind === 'notTag') &&
@@ -296,7 +352,7 @@ export async function compileQueryText(
     namesATag ? deps.listTags() : [],
     Promise.all(titles.map(deps.findPage)),
   ])
-  const pages = new Map<string, string>()
+  const pages = new Map<string, string>(thisPage ? [['', thisPage]] : [])
   titles.forEach((title, i) => {
     const id = ids[i]
     if (id) pages.set(title, id)
@@ -311,6 +367,7 @@ const signed = ({ exclude }: { exclude?: boolean }, prefix: string): string =>
 
 /** The words a leaf would be in the search syntax; none for a leaf the syntax has no token for. */
 function leafWords(leaf: FilterPrimitive): string[] {
+  if ('matcher' in leaf) return relatedWords(leaf)
   switch (leaf.type) {
     case 'Tag': {
       return [`#[${leaf.tag}]`]
@@ -349,7 +406,6 @@ function leafWords(leaf: FilterPrimitive): string[] {
     case 'CaseSensitive':
     case 'ChildOf':
     case 'HasNoInboundLinks':
-    case 'HasParentMatching':
     case 'Orphan':
     case 'Regex':
     case 'Snippet':
@@ -361,6 +417,34 @@ function leafWords(leaf: FilterPrimitive): string[] {
     // A `v2:` query's leaf is only checked to be an object; its `type` can be one this build lacks.
     default: {
       return []
+    }
+  }
+}
+
+function relatedWords(
+  leaf: Extract<FilterPrimitive, { type: 'HasParentMatching' | 'Related' }>,
+): string[] {
+  const by = leaf.type === 'Related' ? relationWord(leaf.by) : 'parent'
+  const words = exprWords(leaf.matcher)
+  return words === null ? [] : [`${by}:(${words})`]
+}
+
+function relationWord(by: Relation): string {
+  switch (by.type) {
+    case 'Page': {
+      return 'on-page'
+    }
+    case 'LinksTo': {
+      return 'links-to'
+    }
+    case 'LinkedFrom': {
+      return 'linked-from'
+    }
+    case 'Below': {
+      return 'below'
+    }
+    case 'Property': {
+      return `prop:${by.key}`
     }
   }
 }
@@ -428,7 +512,8 @@ function preparedPath({
       leafOf({ type: 'PathGlob', pattern: p, exclude }),
     )
     if (leaves.length === 1) return leaves[0] as FilterExpr
-    return { type: exclude ? 'And' : 'Or', children: leaves }
+    // No pattern at all leaves nothing out, as an empty AND.
+    return { type: exclude || leaves.length === 0 ? 'And' : 'Or', children: leaves }
   } catch {
     return null
   }
@@ -440,6 +525,9 @@ function normalisedTree(expr: FilterExpr): string {
     // The engine prepares a page-name pattern before it binds it, so two
     // patterns it prepares alike are one filter.
     if (e.type === 'Leaf' && e.primitive.type === 'PathGlob') return preparedPath(e.primitive) ?? e
+    if (e.type === 'Leaf' && 'matcher' in e.primitive) {
+      return leafOf({ ...e.primitive, matcher: flat(e.primitive.matcher) })
+    }
     if (e.type === 'Leaf') return e
     if (e.type === 'Not') return { type: 'Not', child: flat(e.child) }
     const children = e.children

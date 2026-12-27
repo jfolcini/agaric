@@ -15,10 +15,7 @@ import { typeDate } from '@/__tests__/helpers/date-field'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { propertyHandlers } from '@/__tests__/helpers/properties'
 import { FilterGroup } from '@/components/AdvancedQuery/FilterGroup'
-import {
-  HasParentMatchingEditor,
-  type HasParentMatchingEditorProps,
-} from '@/components/AdvancedQuery/HasParentMatchingEditor'
+import { MatcherEditor, type MatcherEditorProps } from '@/components/AdvancedQuery/MatcherEditor'
 import { AddFilterPopover } from '@/components/PageBrowser/AddFilterPopover'
 import type { FilterPrimitive } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
@@ -29,12 +26,12 @@ import { useSpaceStore } from '@/stores/space'
 const mockedInvoke = vi.mocked(invoke)
 
 // The has-parent facet's editor (and its recursive sub-builder) is
-// dependency-injected: `AddFilterPopover` imports neither `HasParentMatchingEditor`
+// dependency-injected: `AddFilterPopover` imports neither `MatcherEditor`
 // nor `FilterGroup`, to keep the import graph acyclic. Production (FilterGroup)
 // injects this exact closure; mirror it here so the has-parent tests exercise the
 // same nested-builder UX they always did.
-const renderHasParentEditor = (props: { onApply: HasParentMatchingEditorProps['onApply'] }) => (
-  <HasParentMatchingEditor {...props} renderBuilder={(b) => <FilterGroup {...b} />} />
+const renderMatcherEditor = (props: { onApply: MatcherEditorProps['onApply'] }) => (
+  <MatcherEditor {...props} renderBuilder={(b) => <FilterGroup {...b} />} />
 )
 
 /** Opens the popover via its trigger and resolves once the dialog is mounted. */
@@ -1063,7 +1060,7 @@ describe('AddFilterPopover', () => {
         <AddFilterPopover
           onAddFilter={vi.fn()}
           showAdvancedFacets
-          renderHasParentEditor={renderHasParentEditor}
+          renderMatcherEditor={renderMatcherEditor}
         />,
       )
       await openPopover(user)
@@ -1151,13 +1148,13 @@ describe('AddFilterPopover', () => {
         <AddFilterPopover
           onAddFilter={onAddFilter}
           showAdvancedFacets
-          renderHasParentEditor={renderHasParentEditor}
+          renderMatcherEditor={renderMatcherEditor}
         />,
       )
       await openPopover(user)
 
       await user.click(screen.getByText('Has parent matching'))
-      const editor = await screen.findByTestId('has-parent-matching-editor')
+      const editor = await screen.findByTestId('matcher-editor')
       // Apply is gated until the matcher has at least one condition.
       expect(within(editor).getByRole('button', { name: 'Add' })).toBeDisabled()
 
@@ -1177,13 +1174,13 @@ describe('AddFilterPopover', () => {
       // Now the matcher is non-empty; Apply the has-parent leaf.
       await waitFor(() =>
         expect(
-          within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
+          within(screen.getByTestId('matcher-editor')).getByRole('button', {
             name: 'Add',
           }),
         ).toBeEnabled(),
       )
       await user.click(
-        within(screen.getByTestId('has-parent-matching-editor')).getByRole('button', {
+        within(screen.getByTestId('matcher-editor')).getByRole('button', {
           name: 'Add',
         }),
       )
@@ -1197,21 +1194,53 @@ describe('AddFilterPopover', () => {
       })
     })
 
+    it.each([
+      ['On a page that…', { type: 'Page' }],
+      ['Links to a page that…', { type: 'LinksTo' }],
+      ['Linked from a page that…', { type: 'LinkedFrom' }],
+      ['Property is a page that…', { type: 'Property', key: 'author' }],
+      ['Has a block below that…', { type: 'Below' }],
+    ])('%s holds its filter for that relation', async (row, by) => {
+      const user = userEvent.setup()
+      const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
+      const matcher = { type: 'And' as const, children: [] }
+      mockProperties({ author: 'ref' })
+      render(
+        <AddFilterPopover
+          onAddFilter={onAddFilter}
+          showAdvancedFacets
+          renderMatcherEditor={({ onApply }) => (
+            <button type="button" onClick={() => onApply(matcher)}>
+              Apply it
+            </button>
+          )}
+        />,
+      )
+      await openPopover(user)
+      await user.click(screen.getByText(row))
+      if (by.type === 'Property') {
+        expect(screen.queryByText('Apply it')).not.toBeInTheDocument()
+        await pickKey(user, 'author')
+      }
+      await user.click(await screen.findByText('Apply it'))
+      expect(onAddFilter).toHaveBeenCalledWith({ type: 'Related', by, matcher })
+    })
+
     it('disables has-parent Apply on an empty matcher', async () => {
       const user = userEvent.setup()
       render(
         <AddFilterPopover
           onAddFilter={vi.fn()}
           showAdvancedFacets
-          renderHasParentEditor={renderHasParentEditor}
+          renderMatcherEditor={renderMatcherEditor}
         />,
       )
       await openPopover(user)
 
       await user.click(screen.getByText('Has parent matching'))
-      const editor = await screen.findByTestId('has-parent-matching-editor')
+      const editor = await screen.findByTestId('matcher-editor')
       expect(within(editor).getByRole('button', { name: 'Add' })).toBeDisabled()
-      expect(within(editor).getByTestId('has-parent-empty-hint')).toBeInTheDocument()
+      expect(within(editor).getByTestId('matcher-empty-hint')).toBeInTheDocument()
     })
 
     it('has no a11y violations with each relational editor open', async () => {
@@ -1220,7 +1249,7 @@ describe('AddFilterPopover', () => {
         <AddFilterPopover
           onAddFilter={vi.fn()}
           showAdvancedFacets
-          renderHasParentEditor={renderHasParentEditor}
+          renderMatcherEditor={renderMatcherEditor}
         />,
       )
       await openPopover(user)
@@ -1231,7 +1260,12 @@ describe('AddFilterPopover', () => {
       await user.click(screen.getByRole('button', { name: 'Back to all filters' }))
 
       await user.click(screen.getByText('Has parent matching'))
-      await screen.findByTestId('has-parent-matching-editor')
+      await screen.findByTestId('matcher-editor')
+      expect(await axe(document.body)).toHaveNoViolations()
+      await user.click(screen.getByRole('button', { name: 'Back to all filters' }))
+
+      await user.click(screen.getByText('Property is a page that…'))
+      await screen.findByLabelText('Property key')
       expect(await axe(document.body)).toHaveNoViolations()
     })
   })

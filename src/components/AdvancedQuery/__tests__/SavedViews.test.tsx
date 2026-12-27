@@ -64,7 +64,7 @@ const TODO_SPEC: SavedQuerySpec = {
   aggregates: [],
 }
 
-const ORDER: SavedQuerySpec['sort'] = [{ source: { type: 'Relevance' } }]
+const WORST_FIRST: SavedQuerySpec['sort'] = [{ source: { type: 'Relevance' }, desc: true }]
 
 const OTHER_SPEC: SavedQuerySpec = { ...SAMPLE_SPEC, fulltext: '' }
 
@@ -379,7 +379,7 @@ describe('SavedViews', () => {
   it('copies a view as a query block, saying what the line leaves out', async () => {
     await saveView(SPACE_ID, 'Grouped', {
       kind: 'query',
-      spec: { ...TODO_SPEC, group_by: { key: { type: 'State' } }, sort: ORDER },
+      spec: { ...TODO_SPEC, group_by: { key: { type: 'State' } }, sort: WORST_FIRST },
     })
     await saveView(SPACE_ID, 'Plain', { kind: 'query', spec: TODO_SPEC })
     renderPicker()
@@ -398,21 +398,19 @@ describe('SavedViews', () => {
 
     await user.click(copyRow(await openActions(user, 'Grouped')))
     await waitFor(() =>
-      expect(mockedToastSuccess).toHaveBeenLastCalledWith(
-        'Copied as a plain list, without its order and groups',
-      ),
+      expect(mockedToastSuccess).toHaveBeenLastCalledWith('Copied without its order and groups'),
     )
     expect(mockedWriteText).toHaveBeenLastCalledWith('{{query budget state:TODO}}')
   })
 
   it.each([
     [
-      'words beside a condition on the parent',
+      'words beside an age without a word',
       {
         ...TODO_SPEC,
         filter: {
           type: 'Leaf',
-          primitive: { type: 'HasParentMatching', matcher: TODO_SPEC.filter },
+          primitive: { type: 'LastEdited', spec: { type: 'OlderThan', days: 45 } },
         } as const,
       },
       'Search words and these conditions do not fit in one block',

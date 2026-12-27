@@ -268,11 +268,12 @@ frontend	src/stores/space.ts	OptionalChaining	43	1	(s, i) => s.id === b[i]?.id &
 frontend	src/stores/space.ts	OptionalChaining	76	1	(s, i) => s.id === b[i]?.id && s.name === b[i]?.name && s.accent_color === b[i]?.accent_color,
 # space: with no default space set, removing the preference changes nothing
 frontend	src/stores/space.ts	ConditionalExpression	5	1	if (defaultSpace !== null && !spaces.some((s) => s.id === defaultSpace)) {
-# picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`
-frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].some(
+# picker-plugin: a string among the pending texts has no `from` or `size`, so it overlaps no range; `null` would read the text from the document's boundary, one character short of the typed text, so the check is for the type; tiptap's chain dispatches whatever a command returned; every caller that passes `items` passes `matchItem`; every picker's command dispatches, so the `!tr` check is for `captureTransaction`'s type
+frontend	src/editor/extensions/picker-plugin.ts	ArrayDeclaration	41	1	return [...(pendingTexts.get(editor) ?? [])].filter(
 frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (from !== null && doc.textBetween(from, end) === typed) return { from, to: end }
 frontend	src/editor/extensions/picker-plugin.ts	BooleanLiteral	8	1	return true
 frontend	src/editor/extensions/picker-plugin.ts	OptionalChaining	24	1	const match = items && matchItem?.(await items(text), text)
+frontend	src/editor/extensions/picker-plugin.ts	ConditionalExpression	5	1	if (!tr) return
 # block-link-picker: an id only has to differ from the other rows', which are ULIDs and `__create__`; `isCreate` is what a pick reads.
 frontend	src/editor/extensions/block-link-picker.ts	StringLiteral	5	1	id: '__create_day__',
 # inline-turndown: the name of a rule is only its key, and no other is empty.
@@ -904,6 +905,9 @@ frontend	src/components/journal/RescheduleDragSourceProvider.tsx	ObjectLiteral	5
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	13	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	StringLiteral	30	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
 frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('PageTitleMenu', 'clipboard failed', { row }, err)
+# #7858 projection: the subquery of a `Related` filter never reads the outer row, so its alias may be the outer one's, or an ancestor's, and only hides it
+rust	agaric-store/src/query/projection.rs	replace + with - in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
+rust	agaric-store/src/query/projection.rs	replace + with * in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
 # #7858 to-search-filter: the arm for what only a tree holds is a bare `break`, there so that the switch names every filter; without it, or with its body empty, the token falls out of the switch and changes nothing
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'created':
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'blockType':
@@ -934,3 +938,12 @@ rust	agaric-engine/src/loro/engine/tree.rs	replace < with <= in LoroEngine::rebu
 # #7901 join: how large a piece is changes the memory it takes, not what comes out
 rust	agaric-engine/src/loro/engine/join.rs	replace < with <= in LoroEngine::join_space	while ops < OPS_AT_ONCE
 rust	agaric-engine/src/loro/engine/join.rs	replace += with *= in LoroEngine::join_space	ops += change.ops.len();
+# macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, but for `&&` and `!` in ask_first, which matter only to the warning for a tao that has the method itself, and `Default`, which that reply type lacks
+rust	src/macos_terminate.rs	replace ask_first with ()	let delegate =
+rust	src/macos_terminate.rs	replace && with || in ask_first	) && add_method(
+rust	src/macos_terminate.rs	delete ! in ask_first	if !added {
+rust	src/macos_terminate.rs	replace may_terminate -> bool with true	MAY_TERMINATE.get().is_none_or(|may| may())
+rust	src/macos_terminate.rs	replace may_terminate -> bool with false	MAY_TERMINATE.get().is_none_or(|may| may())
+rust	src/macos_terminate.rs	replace should_terminate -> NSApplicationTerminateReply with Default::default()	if may_terminate() {
+rust	src/macos_terminate.rs	replace quit_again with ()	let _ = may_terminate();
+rust	src/macos_terminate.rs	replace let_go with ()	DispatchQueue::main().exec_async(|| {

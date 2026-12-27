@@ -30,7 +30,7 @@
 
 use std::collections::HashSet;
 
-use crate::filters::primitive::{Bind, DatePredicate, FilterPrimitive};
+use crate::filters::primitive::{Bind, DatePredicate, FilterPrimitive, Relation};
 use crate::filters::{
     FilterExpr, LastEditedSpec, PagesProjection, Projection, PropertyPredicate, SearchProjection,
     WhereClause,
@@ -71,6 +71,7 @@ pub static QUERY_ALLOWED_KEYS: std::sync::LazyLock<HashSet<&'static str>> =
             "links-to",
             "linked-from",
             "has-parent-matching",
+            "related",
             // Direct-children structural leaf (`b.parent_id = ?`).
             "child-of",
         ])
@@ -181,6 +182,9 @@ impl Projection for QueryProjection {
         // the first parent level.
         compile_parent_matching(matcher, alias, 1)
     }
+    fn compile_related(&self, by: &Relation, matcher: &FilterExpr, alias: &str) -> WhereClause {
+        compile_related_at(by, matcher, alias, 1)
+    }
 
     // Pages-only physical leaves (orphan / stub / has-no-inbound-links) and
     // Search-only leaves keep the trait's `unsupported()` default — the
@@ -216,18 +220,81 @@ fn compile_parent_matching(matcher: &FilterExpr, outer: &str, level: usize) -> W
     )
 }
 
+/// `related` at nesting `level`, which names the tested row as in
+/// [`compile_parent_matching`]. The subquery does not read the outer row, so
+/// SQLite runs it once for the whole query and not once per block. A link or a
+/// property can lead to a page moved to another space, which passes nothing;
+/// the space is compared beside the id for that reason.
+fn compile_related_at(
+    by: &Relation,
+    matcher: &FilterExpr,
+    outer: &str,
+    level: usize,
+) -> WhereClause {
+    let row = format!("p{level}");
+    let inner = compile_expr_on_alias(matcher, &row, level);
+    if inner.is_unsupported() {
+        return WhereClause::unsupported();
+    }
+    let matching = format!("{row}.deleted_at IS NULL AND ({})", inner.sql);
+    let page = format!("{row}.block_type = 'page' AND {matching}");
+    let here = format!("({outer}.id, {outer}.space_id)");
+    let mut binds = inner.binds;
+    let sql = match by {
+        Relation::Page => {
+            format!("{outer}.page_id IN (SELECT {row}.id FROM blocks {row} WHERE {page})")
+        }
+        Relation::LinksTo => format!(
+            "{here} IN (SELECT l.source_id, {row}.space_id FROM blocks {row} \
+               JOIN block_links l ON l.target_id = {row}.id WHERE {page}) \
+             AND {outer}.content NOT GLOB '{{{{query *}}}}'"
+        ),
+        Relation::LinkedFrom => format!(
+            "{here} IN (SELECT l.target_id, src.space_id FROM blocks src \
+               JOIN block_links l ON l.source_id = src.id \
+             WHERE src.page_id IN (SELECT {row}.id FROM blocks {row} WHERE {page}) \
+               AND src.deleted_at IS NULL \
+               AND src.content NOT GLOB '{{{{query *}}}}')"
+        ),
+        Relation::Property { key } => {
+            binds.insert(0, Bind::Text(key.clone()));
+            format!(
+                "{here} IN (SELECT bp.block_id, {row}.space_id FROM block_properties bp \
+                   LEFT JOIN json_each(bp.value_list) li \
+                   JOIN blocks {row} ON {row}.id = COALESCE(bp.value_ref, li.value) \
+                 WHERE bp.key = ? AND {page})"
+            )
+        }
+        // Up from every match, so the matcher runs once and not once per
+        // block above it.
+        Relation::Below => format!(
+            "{outer}.id IN (WITH RECURSIVE above(id, depth) AS (\
+               SELECT {row}.parent_id, 1 FROM blocks {row} \
+               WHERE {row}.parent_id IS NOT NULL AND {matching} \
+               UNION SELECT up.parent_id, above.depth + 1 FROM above \
+                 JOIN blocks up ON up.id = above.id \
+               WHERE up.parent_id IS NOT NULL AND above.depth < 100) \
+             SELECT id FROM above)"
+        ),
+    };
+    WhereClause::new(sql, binds)
+}
+
 /// Compile a [`FilterExpr`] so every leaf references `alias.` directly.
 /// Mirrors [`CompileExpr::compile_expr`](crate::filters::CompileExpr::compile_expr)'s
 /// AND/OR/NOT folding (including the 3-valued `NOT COALESCE((…), 0)`
 /// complement) but compiles each leaf onto `alias` AT COMPILE TIME (#2320 —
 /// via [`Projection::compile_on_alias`], no post-hoc SQL rewrite) and, for a
-/// nested `has-parent-matching` leaf, descends via [`compile_parent_matching`]
-/// at `level + 1` with `alias` as the outer row.
+/// nested `has-parent-matching` or `related` leaf, descends at `level + 1`
+/// with `alias` as the outer row.
 fn compile_expr_on_alias(expr: &FilterExpr, alias: &str, level: usize) -> WhereClause {
     match expr {
         FilterExpr::Leaf {
             primitive: FilterPrimitive::HasParentMatching { matcher },
         } => compile_parent_matching(matcher, alias, level + 1),
+        FilterExpr::Leaf {
+            primitive: FilterPrimitive::Related { by, matcher },
+        } => compile_related_at(by, matcher, alias, level + 1),
         FilterExpr::Leaf { primitive } => QueryProjection.compile_on_alias(primitive, alias),
         FilterExpr::And { children } => combine_on_alias(children, alias, level, " AND ", "1=1"),
         FilterExpr::Or { children } => combine_on_alias(children, alias, level, " OR ", "1=0"),

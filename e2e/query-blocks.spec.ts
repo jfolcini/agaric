@@ -401,6 +401,8 @@ test.describe('Backlinks query sort and pagination @editor @search', () => {
   // the content order: the first 50 rows are every even plus the odds 55..11.
   const byIdDesc = [...odds, ...evens].toReversed()
   const firstPage = byIdDesc.slice(0, 50)
+  const ascending = byIdDesc.toSorted()
+  const descending = ascending.toReversed()
   const rowsFor = (labels: string[]): RegExp[] =>
     labels.map((n) => new RegExp(`^Referrer ${n} links`))
 
@@ -435,29 +437,25 @@ test.describe('Backlinks query sort and pagination @editor @search', () => {
     await expect(rows).toHaveText(rowsFor(firstPage))
     await expect(contentHeader).toHaveAttribute('aria-sort', 'none')
 
-    await contentHeader.getByRole('button').click()
+    await contentHeader.getByRole('button', { name: 'Sort by Content' }).click()
     await expect(contentHeader).toHaveAttribute('aria-sort', 'ascending')
-    await expect(rows).toHaveText(rowsFor(firstPage.toSorted()))
+    await expect(rows).toHaveText(rowsFor(ascending.slice(0, 50)))
 
-    await contentHeader.getByRole('button').click()
+    await contentHeader.getByRole('button', { name: 'Sort by Content' }).click()
     await expect(contentHeader).toHaveAttribute('aria-sort', 'descending')
-    await expect(rows).toHaveText(rowsFor(firstPage.toSorted().toReversed()))
+    await expect(rows).toHaveText(rowsFor(descending.slice(0, 50)))
 
-    // The second page joins the sorted table: 09..01 land at the bottom.
     await loadMore.click()
-    await expect(rows).toHaveText(rowsFor(byIdDesc.toSorted().toReversed()))
+    await expect(rows).toHaveText(rowsFor(descending))
     await expect(loadMore).toHaveCount(0)
     await expect(queryResult).toContainText('55 results')
-    await expect(
-      table.getByRole('columnheader', { name: 'Sort by Content', exact: true }),
-    ).toHaveAttribute('aria-sort', 'descending')
+    await expect(contentHeader).toHaveAttribute('aria-sort', 'descending')
 
-    // The query block persisted; on return it re-fetches every loaded page and
-    // drops the column sort, so all 55 referrers come back in default order.
+    // The query block keeps the sort; on return it re-fetches every loaded page.
     await reopenPage(page, 'Getting Started')
     await expect(queryResult).toContainText('55 results')
-    await expect(rows).toHaveText(rowsFor(byIdDesc))
-    await expect(contentHeader).toHaveAttribute('aria-sort', 'none')
+    await expect(rows).toHaveText(rowsFor(descending))
+    await expect(contentHeader).toHaveAttribute('aria-sort', 'descending')
     await expect(loadMore).toHaveCount(0)
   })
 })

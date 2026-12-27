@@ -2733,6 +2733,15 @@ export async function pickTagAction(
   await page.getByRole('menuitem', { name: action, exact: true }).click()
 }
 
+/** Make the first block of the open page the query `text`; returns its result widget. */
+export async function writeQueryBlock(page: Page, text: string): Promise<Locator> {
+  await focusBlock(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type(`{{query ${text}}}`, { delay: 10 })
+  await saveBlock(page)
+  return page.getByTestId('sortable-block').first().getByTestId('query-result')
+}
+
 interface HeldAnswerWindow {
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
   __answerHeld?: () => void

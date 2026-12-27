@@ -12,10 +12,18 @@ import type {
   FilterPrimitive,
   PropertyPredicate,
   PropertyValue,
+  Relation,
 } from '@/lib/bindings'
 import { prepareGlobs } from '@/lib/search-query/glob-validate'
-import { pageRef, readOrdered, readRange } from '@/lib/search-query/property-value'
-import { resolveNamedDate } from '@/lib/search-query/resolve-date'
+import {
+  pageRef,
+  readOrdered,
+  readRange,
+  readsAsTyped,
+  readToday,
+  THIS_PAGE,
+} from '@/lib/search-query/property-value'
+import { iso, resolveNamedDate } from '@/lib/search-query/resolve-date'
 import type {
   DateFilterValue,
   FilterNode,
@@ -24,10 +32,44 @@ import type {
   SearchQueryAST,
 } from '@/lib/search-query/types'
 
-/** Page ids by title, for the titles a query names; a title no page holds is absent. */
+/**
+ * Page ids by title, for the titles a query names; a title no page holds is
+ * absent. The empty title is the page the query is on.
+ */
 export type PageIds = ReadonlyMap<string, string>
 
 const NO_PAGES: PageIds = new Map()
+
+/** What each `on-page:(…)` token's own query compiles to. */
+export type Matchers = ReadonlyMap<FilterToken, FilterExpr>
+
+const NO_MATCHERS: Matchers = new Map()
+
+/** The leaf of `by` over `matcher`. */
+function relatedLeaf(by: string, matcher: FilterExpr): FilterPrimitive {
+  if (by === 'parent') return { type: 'HasParentMatching', matcher }
+  return { type: 'Related', by: relationOf(by), matcher }
+}
+
+function relationOf(by: string): Relation {
+  switch (by) {
+    case 'on-page': {
+      return { type: 'Page' }
+    }
+    case 'below': {
+      return { type: 'Below' }
+    }
+    case 'links-to': {
+      return { type: 'LinksTo' }
+    }
+    case 'linked-from': {
+      return { type: 'LinkedFrom' }
+    }
+    default: {
+      return { type: 'Property', key: by.slice('prop:'.length) }
+    }
+  }
+}
 
 /** A block chip's id (`[[ULID]]`), which names a page as its title does. */
 const CHIP_ID = /^[0-9A-Z]{26}$/
@@ -38,7 +80,7 @@ const pageIdOf = (name: string, pages: PageIds): string | undefined =>
 /** The title a token names a page by, or `null` when it names none or holds a chip's id. */
 export function pageTitleOf(token: FilterToken): string | null {
   const name = pageNameOf(token)
-  return name === null || CHIP_ID.test(name) ? null : name
+  return name === null || name === '' || CHIP_ID.test(name) ? null : name
 }
 
 /** The id of the chip a token names a page by, or `null`. */
@@ -47,11 +89,12 @@ export function chipPageId(token: FilterToken): string | null {
   return name !== null && CHIP_ID.test(name) ? name : null
 }
 
-/** The page a token names, as its title or a chip's id. */
+/** The page a token names, as its title or a chip's id; empty for the page the query is on. */
 export function pageNameOf(token: FilterToken): string | null {
   if (token.kind === 'linksTo' || token.kind === 'linkedFrom') return token.value
   if (token.kind !== 'prop' && token.kind !== 'notProp') return null
-  return token.op === undefined && !token.quoted ? pageRef(token.value) : null
+  if (token.op !== undefined || token.quoted) return null
+  return token.value === THIS_PAGE ? '' : pageRef(token.value)
 }
 
 /** `resolve_date_filter` + `meta_date_to_primitive` (Rust): a date token as search runs it on `today`. */
@@ -84,10 +127,10 @@ function datePredicate(value: DateFilterValue, today: Date): DatePredicate | nul
  * which changes nothing in one that is prepared.
  */
 export function pathPatterns(token: FilterToken): string[] {
-  return token.kind === 'pathInclude' || token.kind === 'pathExclude'
-    ? prepareGlobs([token.value])
-    : []
+  return isPath(token) ? prepareGlobs([token.value]) : []
 }
+
+const isPath = (token: FilterToken) => token.kind === 'pathInclude' || token.kind === 'pathExclude'
 
 /** One `State` / `Priority` leaf over `values`, `none` as the null bucket, as search builds it. */
 function membership(
@@ -128,28 +171,37 @@ const PROP_OPS = {
   '^=': 'StartsWith',
 } as const satisfies Record<PropOp, PropertyPredicate['type']>
 
-/** The predicate of `token` read as a `prop:`, or `null` when it names a page no title holds. */
-function propertyPredicate(token: PropToken, pages: PageIds): PropertyPredicate | null {
-  const { value, op, quoted } = token
+/** The predicate of `token` read as a `prop:`, or `null` when nothing can match it: a page no title holds, an empty range. */
+function propertyPredicate(
+  token: PropToken,
+  today: Date,
+  pages: PageIds,
+): PropertyPredicate | null {
+  const { op, quoted } = token
+  if (op === '~=' || op === '^=') {
+    return { type: PROP_OPS[op], value: { type: 'Text', value: token.value } }
+  }
+  const value = (!quoted && readToday(token.value)?.(iso(today))) || token.value
   const text: PropertyValue = { type: 'Text', value }
-  if (op === '~=' || op === '^=') return { type: PROP_OPS[op], value: text }
   if (op !== undefined) return { type: PROP_OPS[op], value: readOrdered(value) ?? text }
   if (quoted) return { type: 'Eq', value: text }
   if (value === '') return { type: 'Exists' }
-  const page = pageRef(value)
+  const page = pageNameOf(token)
   if (page !== null) {
     const id = pageIdOf(page, pages)
     return id === undefined ? null : { type: 'Eq', value: { type: 'Ref', value: id } }
   }
   const range = readRange(value)
-  if (range !== null && range !== 'invalid') return { type: 'Between', ...range }
+  // `today` can pass the other end of its range, which then holds no day.
+  if (range === 'invalid') return null
+  if (range !== null) return { type: 'Between', ...range }
   return { type: 'Eq', value: readOrdered(value) ?? text }
 }
 
 type PropToken = Extract<FilterToken, { kind: 'prop' | 'notProp' }>
 
-function propertyCondition(token: PropToken, pages: PageIds): FilterExpr {
-  const predicate = propertyPredicate(token, pages)
+function propertyCondition(token: PropToken, today: Date, pages: PageIds): FilterExpr {
+  const predicate = propertyPredicate(token, today, pages)
   const leaf = (p: PropertyPredicate): FilterExpr =>
     leafOf({ type: 'HasProperty', key: token.key.trim(), predicate: p })
   if (token.kind === 'prop') return predicate === null ? NOTHING : leaf(predicate)
@@ -161,6 +213,8 @@ function propertyCondition(token: PropToken, pages: PageIds): FilterExpr {
 /** What a page no title names matches: an `Or` of nothing. */
 const NOTHING: FilterExpr = { type: 'Or', children: [] }
 
+const EVERYTHING: FilterExpr = { type: 'And', children: [] }
+
 export const leafOf = (primitive: FilterPrimitive): FilterExpr => ({ type: 'Leaf', primitive })
 
 /** The conditions of a text whose every token can run, in the order search adds them. */
@@ -170,6 +224,7 @@ export function conditions(
   type: 'Tag' | 'TagUnder',
   today: Date,
   pages: PageIds = NO_PAGES,
+  matchers: Matchers = NO_MATCHERS,
 ): FilterExpr[] {
   const out: FilterExpr[] = [...new Set(tagIds)].map((tag) => leafOf({ type, tag }))
   // Search ORs the page names to keep and drops a block on any name to leave out.
@@ -193,8 +248,11 @@ export function conditions(
     if (primitive) out.push(leafOf(primitive))
   }
   for (const f of filters) {
-    if (f.kind === 'prop' || f.kind === 'notProp') out.push(propertyCondition(f, pages))
-    else if (f.kind === 'created') out.push(leafOf({ type: 'Created', ...f.value }))
+    if (f.kind === 'prop' || f.kind === 'notProp') out.push(propertyCondition(f, today, pages))
+    else if (f.kind === 'related') {
+      const matcher = matchers.get(f)
+      if (matcher) out.push(leafOf(relatedLeaf(f.by, matcher)))
+    } else if (f.kind === 'created') out.push(leafOf({ type: 'Created', ...f.value }))
     else if (f.kind === 'linksTo' || f.kind === 'linkedFrom') {
       const id = pageIdOf(f.value, pages)
       if (id === undefined) out.push(NOTHING)
@@ -223,6 +281,7 @@ function runConditions(
   tagCondition: TagCondition,
   today: Date,
   pages: PageIds,
+  matchers: Matchers,
 ): FilterExpr[] {
   const tags: FilterExpr[] = []
   for (const token of tokens) {
@@ -234,7 +293,7 @@ function runConditions(
       tags.push(condition)
     }
   }
-  return [...tags, ...conditions(tokens, [], 'Tag', today, pages)]
+  return [...tags, ...conditions(tokens, [], 'Tag', today, pages, matchers)]
 }
 
 function compileNode(
@@ -243,20 +302,22 @@ function compileNode(
   tagCondition: TagCondition,
   today: Date,
   pages: PageIds,
+  matchers: Matchers,
 ): FilterExpr | null {
   if (node.kind === 'not') {
-    const child = compileNode(ast, node.child, tagCondition, today, pages)
+    const child = compileNode(ast, node.child, tagCondition, today, pages, matchers)
     return child && { type: 'Not', child }
   }
   if (node.kind === 'token') {
     const token = ast.filters[node.index]
-    const run = token ? runConditions([token], tagCondition, today, pages) : []
-    if (run.length === 0) return null
+    const run = token ? runConditions([token], tagCondition, today, pages, matchers) : []
+    // A page name with no pattern in it leaves nothing out: an AND can drop it, an OR and a NOT cannot.
+    if (run.length === 0) return token && isPath(token) ? EVERYTHING : null
     return run.length === 1 ? (run[0] as FilterExpr) : { type: 'And', children: run }
   }
   const groups = node.children.flatMap((child) => {
     if (node.kind === 'and' && child.kind === 'token') return []
-    return compileNode(ast, child, tagCondition, today, pages) ?? []
+    return compileNode(ast, child, tagCondition, today, pages, matchers) ?? []
   })
   if (node.kind === 'or') return { type: 'Or', children: groups }
   const tokens = node.children.flatMap((child) =>
@@ -264,7 +325,7 @@ function compileNode(
   )
   return {
     type: 'And',
-    children: [...runConditions(tokens, tagCondition, today, pages), ...groups],
+    children: [...runConditions(tokens, tagCondition, today, pages, matchers), ...groups],
   }
 }
 
@@ -278,8 +339,9 @@ export function compileFilterTree(
   tagCondition: TagCondition,
   today: Date = new Date(),
   pages: PageIds = NO_PAGES,
+  matchers: Matchers = NO_MATCHERS,
 ): FilterExpr {
-  return compileNode(ast, ast.expr, tagCondition, today, pages) ?? { type: 'And', children: [] }
+  return compileNode(ast, ast.expr, tagCondition, today, pages, matchers) ?? EVERYTHING
 }
 
 /** Whether the search box's flat fields cannot hold `token`. */
@@ -288,9 +350,8 @@ function needsLeaf(token: FilterToken): boolean {
     case 'prop':
     case 'notProp': {
       const { op, quoted, value } = token
-      return (
-        op !== undefined || quoted === true || readRange(value) !== null || pageRef(value) !== null
-      )
+      if (op !== undefined || quoted) return true
+      return readsAsTyped(value) && readOrdered(value) === null
     }
     case 'due':
     case 'scheduled': {
@@ -313,6 +374,8 @@ function needsLeaf(token: FilterToken): boolean {
     case 'priority':
     case 'notPriority':
     case 'edited':
+    // `parse` leaves the search box none.
+    case 'related':
     case 'invalid': {
       return false
     }

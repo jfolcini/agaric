@@ -39,7 +39,7 @@ other groups are surface specialties.
 |-------|----------|
 | **Shared** | `Tag`, `TagOrRef`, `PathGlob { pattern, exclude }` (the page's own row on Pages; the title of the block's page on Search and the advanced query), `HasProperty { key, predicate: PropertyPredicate }`, `LastEdited { spec: LastEditedSpec }`, `Space { space_id }`, `Priority { values, is_null, exclude }` |
 | **Metadata** | `State { values, is_null, exclude }`, `BlockType { values, exclude }`, `DueDate { predicate: DatePredicate }`, `Scheduled { predicate: DatePredicate }`, `Created { after, before }` |
-| **Advanced query only** | `TagUnder { tag }` (what `Tag` matches, or inherited; key `tag-under`), `ChildOf { parent }`, `LinksTo { target }`, `LinkedFrom { source }`, `HasParentMatching { matcher: FilterExpr }` |
+| **Advanced query only** | `TagUnder { tag }` (what `Tag` matches, or inherited; key `tag-under`), `ChildOf { parent }`, `LinksTo { target }`, `LinkedFrom { source }`, `HasParentMatching { matcher: FilterExpr }`, `Related { by: Relation, matcher: FilterExpr }` |
 | **Pages-only** | `Orphan`, `Stub`, `HasNoInboundLinks` |
 | **Search-only** | `Regex`, `CaseSensitive`, `WholeWord`, `Snippet { spec: SnippetSpec }` |
 
@@ -50,7 +50,8 @@ other groups are surface specialties.
   hierarchy, read by `TAG_AND_NESTED_IDS_SQL`. Pages, Search and the advanced
   query share the leaf. A block carries a tag attached (`block_tags`) or written
   inline (`block_tag_refs`), except a query block's inline tags, which name what
-  it looks for: it would list itself. `TagOrRef`, the leaf a tag's own page lists by,
+  it looks for: it would list itself. A tag in the Trash is still carried where it is
+  attached, and no longer where a text names it. `TagOrRef`, the leaf a tag's own page lists by,
   matches the one tag, carried the same two ways, a query block's inline tags
   included, as the Tags list counts it.
 - **`State`, `Priority`** with no value and no `is_null` filter nothing. A
@@ -67,7 +68,8 @@ other groups are surface specialties.
   comparators `Lt` / `Gt` / `Lte` / `Gte` / `Contains` / `StartsWith` (each
   carrying a `PropertyValue`), and `Between { from, to }`, which one value has to
   satisfy at both ends: two comparisons would let two items of a list each meet one.
-- **`PropertyValue`** — `Text { value }` / `Ref { value }`,
+- **`PropertyValue`** — `Text { value }` (`Eq` / `Ne` fold ASCII case as
+  `Contains` does, except a select's options: `text_is`) / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`; `Eq` / `Ne` also read `value_text`, where a key with no
@@ -167,7 +169,9 @@ defence-in-depth.
   exceptions delegate to `SearchProjection`, whose rows are blocks too:
   `last-edited` (Pages reads the page-wide `pages_cache` column), `path` (Pages
   matches the page row), `tag-under`, `links-to` and `linked-from`. It compiles
-  `has-parent-matching` itself. Pages-only
+  `has-parent-matching` and `related` itself. `related` (the page the block is on, one it links to, one that links to it, one a property holds, or any block below it: `Relation`) is a
+  subquery that does not read the outer row, so SQLite runs the matcher once per
+  query and not once per block. Pages-only
   physical leaves and Search-only leaves fall through to `unsupported()`.
 
 ## Per-surface allow-list gate
@@ -185,7 +189,7 @@ with `AppError::Validation`:
   keys (`state` / `block-type` / `due-date` / `scheduled` / `created`).
 - `QUERY_ALLOWED_KEYS` — the shared keys plus the metadata keys and the
   advanced-query-only keys (`tag-under` / `child-of` / `links-to` /
-  `linked-from` / `has-parent-matching`). Deliberately **excludes** the Pages-only physical leaves and the Search-only
+  `linked-from` / `has-parent-matching` / `related`). Deliberately **excludes** the Pages-only physical leaves and the Search-only
   leaves (both compile to `unsupported()` on this surface).
 
 The gate is the trust boundary: on Pages, the *Add filter* menu
@@ -252,7 +256,10 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
 - **Response:** `AdvancedQueryResponse { rows, groups, next_cursor, has_more, total_count, aggregates }`,
   where each `QueryResultRow` is an `ActiveBlockRow` flattened with a `score`.
   A `group_by` request runs the grouped path (`run_grouped`): `groups` carries
-  the bucket page and `rows` stays empty.
+  the bucket page and `rows` stays empty. `GroupSpec::inner` splits each bucket
+  by a second key into its own `groups` (at most `SUBGROUP_PREVIEW`, with
+  `group_count` for the rest), and `GroupSpec::sort` orders both levels by the
+  row count or by one of the request's aggregates.
 
 ### Pipeline
 

@@ -24,6 +24,7 @@ export const references: Record<string, string> = {
   'references.filtersAppliedBadge': '{{count}}',
   'references.filtersAppliedAriaLabel_one': '{{count}} filtro aplicado',
   'references.filtersAppliedAriaLabel_other': '{{count}} filtros aplicados',
+  'referencing.loadFailed': 'No se ha podido cargar {{title}}',
   'outgoingLinks.header': 'Enlaces salientes',
   'outgoingLinks.empty': 'Ningún bloque de esta página enlaza a otro sitio.',
   'outgoingLinks.loadFailed': 'No se han podido cargar los enlaces salientes',
@@ -159,6 +160,7 @@ export const references: Record<string, string> = {
   'tags.deleteConfirm': 'Eliminar etiqueta',
   'tagList.empty': 'Aún no hay etiquetas. Escribe un nombre arriba para crear una.',
   'taggedItems.title': 'Título',
+  'taggedItems.includeNested': 'Incluir etiquetas anidadas',
   'taggedItems.alsoTagged': 'También con esta etiqueta {{n}}',
   'taggedItems.new': 'Nueva',
   'taggedItems.newPage': 'Nueva página con #{{name}}',
@@ -171,6 +173,8 @@ export const references: Record<string, string> = {
   'taggedItems.nothing':
     'Nada tiene esta etiqueta todavía. Escribe {{tag}} en una nota para usarla.',
   'taggedItems.loadFailed': 'No se ha podido cargar lo que lleva esta etiqueta.',
+  'taggedItems.tableSaveFailed': 'No se ha podido guardar la tabla.',
+  'taggedItems.columnsOfTag': 'Columnas como las lista la etiqueta',
   'taggedItems.noChildren': 'No hay bloques hijos.',
   'taggedItems.moreChildren_one': '{{count}} bloque más — abre el bloque para verlo',
   'taggedItems.moreChildren_other': '{{count}} bloques más — abre el bloque para verlos',
@@ -274,6 +278,7 @@ export const references: Record<string, string> = {
   'searchQuery.propKeyValueRequired': '{{prefix}}: se necesita key=value',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: se esperaba 'key=value'",
   'searchQuery.propKeyEmpty': '{{prefix}}: la clave no puede estar vacía',
+  'searchQuery.propKeyParens': 'ninguna propiedad se llama {{key}}',
   'searchQuery.tagBesideUnder':
     'tag: y #tag no se pueden combinar con under:; usa under: para todas las etiquetas',
   'searchQuery.unbalancedParen': 'a este paréntesis le falta su pareja',
@@ -283,6 +288,13 @@ export const references: Record<string, string> = {
   'searchQuery.wordGroupNotAlone':
     'las palabras entre paréntesis deben ser todas las palabras de la consulta',
   'searchQuery.notBeforeWords': 'NOT no puede negar palabras entre paréntesis',
+  'searchQuery.relatedNeedsQuery':
+    "escribe un filtro entre paréntesis después de '{{word}}:', como {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated': "'{{words}}' no es un filtro, y {{word}}:(…) solo admite filtros",
+  'searchQuery.relatedNotInSearch':
+    '{{word}}:(…) funciona en un bloque de consulta, no en el cuadro de búsqueda',
+  'searchQuery.thisPageNotInSearch':
+    'this-page funciona en un bloque de consulta, no en el cuadro de búsqueda',
   'searchQuery.unknownBlockType':
     "tipo de bloque desconocido '{{value}}': usa content, page, tag o todo",
   'searchQuery.pageExpected':

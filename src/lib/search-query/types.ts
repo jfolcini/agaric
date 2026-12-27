@@ -78,6 +78,12 @@ export interface SearchPropertyFilter {
   value: string
 }
 
+/** The words only a filter that holds a query for another block starts with. */
+export const RELATION_WORDS = ['on-page', 'parent', 'below'] as const
+
+/** What stands before the `:(` of such a filter: a word, or `prop:` and a property's key. */
+export const RELATION = `(?:${RELATION_WORDS.join('|')}|links-to|linked-from|prop:[^\\s"()[\\]=<>]+)`
+
 /** A single recognised filter token in the parsed query. */
 export type FilterToken =
   // `tag:#tag` — the tag or one nested under it, attached or written inline
@@ -113,8 +119,18 @@ export type FilterToken =
   | { kind: 'created'; value: CreatedValue; raw: string; span: [number, number] }
   // `block-type:` / `not-block-type:`
   | { kind: 'blockType' | 'notBlockType'; value: string; span: [number, number] }
-  // `links-to:[[page]]` / `linked-from:[[page]]` — a page's title or its chip's id
+  // `links-to:[[page]]` / `linked-from:[[page]]` — a page's title or its chip's id, empty for `this-page`
   | { kind: 'linksTo' | 'linkedFrom'; value: string; span: [number, number] }
+  // `on-page:(…)`, `prop:author:(…)` — another block passes the query between the parentheses,
+  // `by` and `raw` as written; `at` is where `raw` starts
+  | {
+      kind: 'related'
+      by: string
+      raw: string
+      query: SearchQueryAST
+      at: number
+      span: [number, number]
+    }
   | { kind: 'invalid'; source: string; error: string; span: [number, number] }
 
 /**
@@ -159,5 +175,6 @@ export function tokenKey(t: FilterToken): string {
   if (t.kind === 'prop' || t.kind === 'notProp') {
     return `${t.kind}:${t.key}${t.op ?? '='}${t.value}:${t.span[0]}`
   }
+  if (t.kind === 'related') return `${t.by}:${t.raw}:${t.span[0]}`
   return `${t.kind}:${t.value}:${t.span[0]}`
 }

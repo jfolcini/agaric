@@ -227,6 +227,8 @@ The writes are read from the document, so a value SQL cannot show (a ref whose b
 `preview_property_merge` counts what the merge moves and drops, the Trash's blocks included; the merge recounts in its transaction and refuses a stale acknowledgement with `UnacknowledgedPropertyLoss`.
 Neither op needs projection code of its own on a receiver: the definitions pass moves the definitions, and Pass A rewrites each changed block's properties.
 A saved query naming the old key is not rewritten.
+Either command then appends a `set_property` for the `tag_properties`, `tag_defaults` and `tag_referenced_by` of each of the space's tags, the Trash's included, that lists the old key (#7857, `move_tag_key`), so its op refs undo the key and the tags together; reverting the key's own op from History leaves the tags.
+A tag that lists both keys keeps what it has under the new one.
 
 **Renaming a select option (#5841).**
 `rename_property_option` appends one `rename_property_option`, filed under the space, and refuses, in this order: a built-in key (`BuiltinPropertyLocked`), an app-internal one, a blank new name, a rename onto itself, an undeclared key, a key that is not a select, options that are not a JSON array of strings, an old name that is not an option, a new name that is already one, and a new name any block of the space holds, the Trash's included.
@@ -291,7 +293,7 @@ So an all-spaces search where one space declares a key `date` and another `datet
 `DESIRED_AGENDA_SQL` takes only ten-character `value_date`s, so a datetime is no agenda date.
 
 **Properties for tagged blocks (#6755).**
-A tag block's `tag_properties` list names property keys.
+A tag block's `tag_properties` list names property keys, and its `tag_table` holds, as JSON, how the tag's page shows them as a table (`src/components/pages/use-tag-table.ts`).
 `list_suggested_properties(block_id)` answers, in one query, each key the block does not hold that a tag on it lists: a tag attached to it or written inline in it (`block_tags` ∪ `block_tag_refs`), or a live tag of the same space whose name it nests under (`TAG_AND_NESTED_IDS_SQL`), the first tag by name winning a key two list.
 The frontend shows them as empty rows; nothing is stored for a suggestion.
 `set_property_on_tagged_blocks` selects the blocks itself in one `BEGIN IMMEDIATE` transaction, the set the tag page lists (attached or inline, pages and content blocks, live, the tag's space, no template page or saved view), optionally with the blocks of nested tags; it validates the value against the key's definition in the tag's space, refuses built-in and internal keys, recounts against the preview's `TaggedWriteCounts` (`UnacknowledgedPropertyLoss`), refuses more blocks than one undo reverts (`MAX_REVERT_OPS`), and appends one ordinary `SetProperty` per block that changes, so the returned op refs revert in one `undo_ops`.
@@ -305,6 +307,10 @@ A tag in the text a split or a merge moves is not gained (`note_text_moved`).
 Import, sync, undo, a restore from the Trash, duplicate, repair and boot's draft recovery write none.
 The command's answer does not name the values, so the change feed's event lists the blocks in `defaults_given` and the frontend reads their properties again.
 
+**The tag a reference takes its pages from (#7857).**
+A tag block's `tag_referenced_by` lists the page-reference keys that take its pages.
+`list_reference_classes(space_id, key)` answers the live tags that list `key`, by name, each with the live pages that carry it or a tag nested under it; the picker (`RefPageList`) offers those first and tags a page it creates with the first tag, and nothing refuses another page.
+
 **A tag's page (#6755).**
 Tag `x` of a space is paired with the page titled `Tag/x` of that space, by the title alone under `name_key` (`tag_norm::tag_page_title`, `tag_of_page_title`): no property, no column.
 `create_tag_page(tag_id)` answers the page under that title, creating it (a `CreateBlock` and its `space` stamp) when there is none; the frontend finds the pairing with `resolve_page_title` and `list_all_tags_in_space`.
@@ -315,7 +321,7 @@ Every revert (`revert_ops_in_tx`: the History view, a page's positional undo, `u
 A restore, a move between spaces, an incoming op and the name-tie repair (`edit_block_off_tag_path_in_tx`) run none of the rename rules, so two devices that each started a tag's page end with `Tag/x` and `Tag/x (2)`.
 
 **Lists in files and under undeclared keys (#6741).**
-An undeclared key takes a list of text or number items, as it takes any value shape, but a key the app keeps for itself (`is_internal_property_key`) does not (`validate_list_value`), except `tag_properties` (#6755), which takes only a list of property keys that are neither built in nor internal.
+An undeclared key takes a list of text or number items, as it takes any value shape, but a key the app keeps for itself (`is_internal_property_key`) does not (`validate_list_value`), except `tag_properties` (#6755) and `tag_referenced_by` (#7857), which take only a list of property keys that are neither built in nor internal.
 Front matter writes a list, and a text under a key that holds one, as a YAML flow sequence (`render_frontmatter`, `yaml_flow_sequence`), in an export, the mirror's file and the buffer alike.
 A front matter YAML list reads as a list (`frontmatter_values` gives its items' `write_property_list` text, so an item holding a comma stays one): `PropertyLines::note_list` marks that `(key, text)` pair, and `PropertyLines::read` writes it as a list of text under an undeclared key, as a list under a key that holds one, and joined by `", "` under a key of one value or a key the app keeps.
 A block's `key::` line carries nothing that says it is a list, so under an undeclared key it stays text; Duplicate and the journal and meeting template copies, which re-read the blocks' own rendering, mark each list the copied blocks hold the same way (`held_lists`), so a copy keeps it.
@@ -382,7 +388,7 @@ Rebuilt by the materializer; never read-through:
 | `block_tag_refs` | Inline `#[ULID]` references | content scan, separate from explicit tag membership | Yes — `ReindexBlockTagRefs` is a persisted per-block task |
 | `block_tag_inherited` | Materialized ancestor-tag inheritance | `add_tag` / `remove_tag` + tree moves | Yes — `RebuildTagInheritanceCache` is a persisted global task |
 | `tags_cache` | Per-tag aggregate (usage, descendant count) | tag-touching ops | Yes — `RebuildTagsCache` is a persisted global task |
-| `pages_cache` | Per-page aggregate. `title_sort_key` is the title NFKD-decomposed, combining marks stripped and lowercased, the key the Alphabetical sort orders by (`agaric_core::title_sort`). `last_edited_ms` is the newest op on the page or any block on it, raised in that op's own transaction and never lowered, the key the Last-edited sort orders by. `space_id` is the page's `blocks.space_id`, which every Pages sort index leads with. | page-touching ops; a `space` op moves `space_id` in its own transaction | Yes — `RebuildPagesCache` is a persisted global task |
+| `pages_cache` | Per-page aggregate. `title_sort_key` is the title NFKD-decomposed, combining marks stripped and lowercased, the key the Alphabetical sort orders by (`agaric_core::title_sort`). `last_edited_ms` is the newest op on the page or any block on it, raised in that op's own transaction, and again where a sync puts a block on another page, and never lowered, the key the Last-edited sort orders by. `space_id` is the page's `blocks.space_id`, which every Pages sort index leads with. | page-touching ops; a `space` op moves `space_id` in its own transaction | Yes — `RebuildPagesCache` is a persisted global task |
 | `agenda_cache` | Per-date task index | due / scheduled / completed property writes | Yes — `RebuildAgendaCache` is a persisted global task |
 | `projected_agenda_cache` | Occurrences of repeating tasks, 90 days back through the horizon | repeat / date / todo-state property writes (one block's rows); `template` and `journal-template`, lifecycle ops, cross-page moves and inbound sync (full) | Yes — `UpdateProjectedAgendaBlock` is a persisted per-block task, `RebuildProjectedAgendaCache` a persisted global one |
 | `fts_blocks` (FTS5 virtual table) | Tokenised block content for search | edit_block, materializer post-commit | Yes for incremental per-block reindex (`UpdateFtsBlock` is persisted); **no** for a full reindex — `RebuildFtsIndex` has no retry row. Its clear replaces the strip's version record with a rebuild mark in the same transaction, and only its last step writes the version back, so a rebuild that fails or is cut short after the clear is rerun by the next boot |

@@ -24,6 +24,7 @@ export const references: Record<string, string> = {
   'references.filtersAppliedBadge': '{{count}}',
   'references.filtersAppliedAriaLabel_one': '{{count}} filtre appliqué',
   'references.filtersAppliedAriaLabel_other': '{{count}} filtres appliqués',
+  'referencing.loadFailed': 'Échec du chargement de {{title}}',
   'outgoingLinks.header': 'Liens sortants',
   'outgoingLinks.empty': 'Aucun bloc de cette page ne contient de lien.',
   'outgoingLinks.loadFailed': 'Échec du chargement des liens sortants',
@@ -163,6 +164,7 @@ export const references: Record<string, string> = {
   'tags.deleteConfirm': 'Supprimer l’étiquette',
   'tagList.empty': 'Aucune étiquette pour l’instant. Saisissez un nom ci-dessus pour en créer une.',
   'taggedItems.title': 'Titre',
+  'taggedItems.includeNested': 'Inclure les étiquettes imbriquées',
   'taggedItems.alsoTagged': 'Aussi étiquetés {{n}}',
   'taggedItems.new': 'Nouvelle',
   'taggedItems.newPage': 'Nouvelle page avec #{{name}}',
@@ -175,6 +177,8 @@ export const references: Record<string, string> = {
   'taggedItems.nothing':
     'Rien ne porte encore cette étiquette. Écrivez {{tag}} dans une note pour l’utiliser.',
   'taggedItems.loadFailed': 'Impossible de charger les éléments qui portent cette étiquette.',
+  'taggedItems.tableSaveFailed': 'Impossible d’enregistrer le tableau.',
+  'taggedItems.columnsOfTag': 'Colonnes comme l’étiquette les liste',
   'taggedItems.noChildren': 'Aucun bloc enfant.',
   'taggedItems.moreChildren_one': '{{count}} bloc de plus — ouvrez le bloc pour le voir',
   'taggedItems.moreChildren_other': '{{count}} blocs de plus — ouvrez le bloc pour les voir',
@@ -276,6 +280,7 @@ export const references: Record<string, string> = {
   'searchQuery.propKeyValueRequired': '{{prefix}}\u00A0: forme key=value requise',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}\u00A0: 'key=value' attendu",
   'searchQuery.propKeyEmpty': '{{prefix}}\u00A0: la clé ne peut pas être vide',
+  'searchQuery.propKeyParens': 'aucune propriété ne s’appelle {{key}}',
   'searchQuery.tagBesideUnder':
     'tag: et #tag ne peuvent pas être combinés avec under:\u00A0; utilisez under: pour chaque étiquette',
   'searchQuery.unbalancedParen': 'cette parenthèse n’a pas de parenthèse correspondante',
@@ -285,6 +290,14 @@ export const references: Record<string, string> = {
   'searchQuery.wordGroupNotAlone':
     'les mots entre parenthèses doivent être tous les mots de la requête',
   'searchQuery.notBeforeWords': 'NOT ne peut pas inverser des mots entre parenthèses',
+  'searchQuery.relatedNeedsQuery':
+    "écrivez un filtre entre parenthèses après '{{word}}:', comme {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated':
+    "'{{words}}' n’est pas un filtre, et {{word}}:(…) n’accepte que des filtres",
+  'searchQuery.relatedNotInSearch':
+    '{{word}}:(…) fonctionne dans un bloc de requête, pas dans la recherche',
+  'searchQuery.thisPageNotInSearch':
+    'this-page fonctionne dans un bloc de requête, pas dans le champ de recherche',
   'searchQuery.unknownBlockType':
     "type de bloc inconnu '{{value}}'\u00A0: utilisez content, page, tag ou todo",
   'searchQuery.pageExpected': "une page entre [[doubles crochets]] est attendue après '{{prefix}}'",

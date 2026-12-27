@@ -482,7 +482,7 @@ export const commands = {
 	countPropertyUsage: (spaceId: SpaceId, options?: InvokeOptions) => typedError<PropertyUsage[], AppError>(__TAURI_INVOKE("count_property_usage", { spaceId }, options)),
 	/**
 	 * Tauri command: rename a space's property key. Delegates to
-	 * [`rename_property_key_inner`]; the response carries the op ref.
+	 * [`rename_property_key_inner`]; the response carries the op refs.
 	 */
 	renamePropertyKey: (spaceId: SpaceId, oldKey: string, newKey: string, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("rename_property_key", { spaceId, oldKey, newKey }, options)),
 	/**
@@ -492,7 +492,7 @@ export const commands = {
 	previewPropertyMerge: (spaceId: SpaceId, fromKey: string, intoKey: string, options?: InvokeOptions) => typedError<PropertyMergeCounts, AppError>(__TAURI_INVOKE("preview_property_merge", { spaceId, fromKey, intoKey }, options)),
 	/**
 	 * Tauri command: merge one of a space's property keys into another.
-	 * Delegates to [`merge_property_key_inner`]; the response carries the op ref.
+	 * Delegates to [`merge_property_key_inner`]; the response carries the op refs.
 	 */
 	mergePropertyKey: (spaceId: SpaceId, fromKey: string, intoKey: string, acknowledged: PropertyMergeCounts, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("merge_property_key", { spaceId, fromKey, intoKey, acknowledged }, options)),
 	/**
@@ -572,6 +572,16 @@ export const commands = {
 	 * the ops it appended for the toast's Undo.
 	 */
 	setPropertyOnTaggedBlocks: (write: TaggedBlocksWrite, acknowledged: TaggedWriteCounts, options?: InvokeOptions) => typedError<WithOps<TaggedWriteCounts>, AppError>(__TAURI_INVOKE("set_property_on_tagged_blocks", { write, acknowledged }, options)),
+	/**
+	 * Tauri command: the tags whose pages a page-reference key takes. Delegates
+	 * to [`list_reference_classes_inner`].
+	 */
+	listReferenceClasses: (spaceId: BlockId, key: string, options?: InvokeOptions) => typedError<ReferenceClass[], AppError>(__TAURI_INVOKE("list_reference_classes", { spaceId, key }, options)),
+	/**
+	 * Tauri command: the keys under which blocks hold a page. Delegates to
+	 * [`list_referencing_keys_inner`].
+	 */
+	listReferencingKeys: (pageId: BlockId, options?: InvokeOptions) => typedError<ReferencingKey[], AppError>(__TAURI_INVOKE("list_referencing_keys", { pageId }, options)),
 	/**
 	 * Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
 	 * appended for the undo stack.
@@ -2532,16 +2542,15 @@ export type FilterPrimitive =
  */
 { type: "Created"; after: string | null; before: string | null } | 
 /**
- *  #1455 — block has an OUTBOUND link to the concrete `target` block id. The
- *  richer "target is itself a `FilterExpr`" form is a deliberate follow-up;
- *  this leaf takes a concrete id.
+ *  #1455 — block has an OUTBOUND link to the concrete `target` block id.
+ *  [`Relation::LinksTo`] takes a filter on the page instead.
  */
 { type: "LinksTo"; target: string } | 
 /**
  *  #1455 — block has an INBOUND link FROM the page `source`: a link held
  *  by any live block on that page, its title row included (links are
- *  stored against the block that holds them). The richer FilterExpr-source
- *  form is a follow-up; this leaf takes a concrete page id.
+ *  stored against the block that holds them).
+ *  [`Relation::LinkedFrom`] takes a filter on the page instead.
  */
 { type: "LinkedFrom"; source: string } | 
 /**
@@ -2556,6 +2565,11 @@ export type FilterPrimitive =
  *  recursion cannot run away.
  */
 { type: "HasParentMatching"; matcher: FilterExpr } | 
+/**
+ *  A live block that `by` leads to satisfies the nested `matcher`: "on a
+ *  page that is tagged `#client`".
+ */
+{ type: "Related"; by: Relation; matcher: FilterExpr } | 
 /**
  *  Pages-only — page has no inbound links AND no outbound links.
  *  (`HasNoInboundLinks` is the looser inbound-only sibling.)
@@ -2704,14 +2718,27 @@ source: DateField;
 unit: DateBucketUnit };
 
 /**
- *  A grouping directive: bucket the matched rows by ONE dimension.
- * 
- *  A later change will extend this with per-group aggregates; for now it carries only
- *  the [`GroupKey`].
+ *  The number groups are ordered by. Ties go to the larger group, then to the
+ *  key; a group with no value comes last in either direction.
+ */
+export type GroupSort = {
+	/**  Which of the request's `aggregates`, by index. `None` → the row count. */
+	aggregate?: number | null,
+	/**  Highest first when `true` (default lowest first). */
+	desc?: boolean,
+};
+
+/**
+ *  A grouping directive: bucket the matched rows by one dimension, or by a
+ *  second one inside each bucket of the first.
  */
 export type GroupSpec = {
 	/**  The dimension to bucket by. */
 	key: GroupKey,
+	/**  The dimension each bucket is split by, into [`QueryGroup::groups`]. */
+	inner?: GroupKey | null,
+	/**  The order of the buckets, on both levels. `None` → the largest first. */
+	sort?: GroupSort | null,
 };
 
 /**  Response for grouped backlink queries — backlinks organized by source page. */
@@ -4333,6 +4360,13 @@ export type QueryGroup = {
 	 *  applies). Empty when no aggregates were requested.
 	 */
 	aggregates?: AggregateResult[],
+	/**
+	 *  With [`GroupSpec::inner`], the first [`engine::SUBGROUP_PREVIEW`] groups
+	 *  inside this one, each with its own members; `members` is then empty.
+	 */
+	groups?: QueryGroup[],
+	/**  With [`GroupSpec::inner`], how many groups are inside this one. */
+	groupCount?: number | null,
 };
 
 /**
@@ -4420,6 +4454,41 @@ export type RecoveryStatus = {
 	 */
 	restore_given_up: RestoreGivenUp | null,
 };
+
+/**
+ *  A tag whose pages a page-reference key takes: `page_ids` are the live pages
+ *  with it or a tag nested under it.
+ */
+export type ReferenceClass = {
+	tag_id: string,
+	name: string,
+	page_ids: string[],
+};
+
+/**
+ *  A key under which blocks hold a page, with the names of the tags that list
+ *  the key: `author`, listed by `book`.
+ */
+export type ReferencingKey = {
+	key: string,
+	tags: string[],
+};
+
+/**
+ *  How [`FilterPrimitive::Related`] gets from a block to the block its matcher
+ *  tests.
+ */
+export type Relation = 
+/**  The page the block is on. A page is on itself. */
+{ type: "Page" } | 
+/**  A page the block's text links to, as `LinksTo` reads it. */
+{ type: "LinksTo" } | 
+/**  A page with a link to the block anywhere on it, as `LinkedFrom` reads it. */
+{ type: "LinkedFrom" } | 
+/**  A page the block's `key` property holds, alone or in a list. */
+{ type: "Property"; key: string } | 
+/**  Any block under the block, at any depth. */
+{ type: "Below" };
 
 /**
  *  The device-local reminder preferences, stored in `app_settings` so the

@@ -1,23 +1,21 @@
 /**
- * The values and the saved column choice of an inline query's table.
+ * The values of an inline query's table, and its saved columns, sort and filters.
  *
  * The four reserved block fields (`todo_state`, `priority`, `due_date`,
  * `scheduled_date`) are read straight off `BlockRow`. Arbitrary *custom*
  * properties live in the separate `block_props` table and are not carried on
  * `BlockRow`, so they are fetched per result block via `getBatchProperties`
- * and mapped here to display and sort values.
+ * and mapped here to display values.
  */
 
-import type { BlockRow, PropertyRow } from '@/lib/bindings'
+import type { PropertyRow, SortKey } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import { type ColumnFilter, filterWord, parseFilterWord } from '@/lib/column-filter'
+import { parseSortWord, sortWord } from '@/lib/column-sort'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { APP_MANAGED_BUILTIN_KEYS } from '@/lib/property-save-utils'
-
-/** Prefix that marks a custom-property column key, keeping it distinct from
- * `BlockRow` field keys (so a custom property literally named `content` or
- * `priority` cannot collide with a structural / reserved column). */
-export const CUSTOM_COLUMN_PREFIX = 'prop:'
+import { unescapeQueryText } from '@/lib/query-text'
 
 /** Keys never surfaced as a custom column: the reserved block fields (columns
  * of their own), the app's bookkeeping keys, and the space
@@ -63,25 +61,6 @@ export function buildCustomPropsMap(
   return byBlock
 }
 
-/** The value a block sorts by under a column: its own field, or its property,
- * a number as one, a page by its title (`titleOf`, which answers any other
- * text as it is), a list by its first item. */
-export function columnSortValue(
-  block: BlockRow,
-  columnKey: string,
-  propertyRows: Record<string, PropertyRow[]>,
-  titleOf: (id: string) => string,
-): string | number | null {
-  if (!columnKey.startsWith(CUSTOM_COLUMN_PREFIX)) {
-    return (block[columnKey as keyof BlockRow] as string | null) ?? null
-  }
-  const propKey = columnKey.slice(CUSTOM_COLUMN_PREFIX.length)
-  const row = propertyRows[block.id]?.find((r) => r.key === propKey)
-  if (!row) return null
-  const value = row.value_list?.[0] ?? row.value_num ?? propertyRowDisplay(row)
-  return typeof value === 'string' ? titleOf(value) : value
-}
-
 /** A text query names its columns as `columns:a,b`, beside `table:true`. */
 const TEXT_COLUMNS_PARAM = /(?:^|\s)columns:(\S*)/
 
@@ -89,7 +68,7 @@ const TEXT_COLUMNS_PARAM = /(?:^|\s)columns:(\S*)/
 export function readQueryColumns(expression: string): string[] | null {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) return structured.columns ?? null
-  const match = TEXT_COLUMNS_PARAM.exec(expression)
+  const match = TEXT_COLUMNS_PARAM.exec(unescapeQueryText(expression))
   return match ? (match[1] ?? '').split(',').filter((key) => key !== '') : null
 }
 
@@ -97,9 +76,54 @@ export function readQueryColumns(expression: string): string[] | null {
 export function writeQueryColumns(expression: string, columns: string[] | null): string {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) {
-    const { filter, table } = structured
-    return encodeInlineQueryPayload(columns ? { filter, table, columns } : { filter, table })
+    const { columns: _, ...rest } = structured
+    return encodeInlineQueryPayload(columns ? { ...rest, columns } : rest)
   }
   const text = expression.replace(TEXT_COLUMNS_PARAM, '').trim()
   return columns ? `${text} columns:${columns.join(',')}` : text
+}
+
+/** A text query's sort, beside its columns. */
+const TEXT_SORT_PARAM = /(?:^|\s)sort:(\S*)/
+
+/** What a `{{query}}` payload sorts its table by; empty for the engine's own order. */
+export function readQuerySort(expression: string): SortKey[] {
+  const structured = decodeInlineQueryPayload(expression)
+  if (structured) return structured.sort ?? []
+  return parseSortWord(TEXT_SORT_PARAM.exec(unescapeQueryText(expression))?.[1] ?? '')
+}
+
+export function writeQuerySort(expression: string, sort: SortKey[]): string {
+  const structured = decodeInlineQueryPayload(expression)
+  if (structured) {
+    const { sort: _, ...rest } = structured
+    return encodeInlineQueryPayload(sort.length > 0 ? { ...rest, sort } : rest)
+  }
+  const text = expression.replace(TEXT_SORT_PARAM, '').trim()
+  return sort.length > 0 ? `${text} sort:${sortWord(sort)}` : text
+}
+
+/** What a text query's headings filter by, beside its columns. */
+const TEXT_FILTERS_PARAM = /(?:^|\s)filters:(\S*)/
+
+export function readQueryFilters(expression: string): ColumnFilter[] {
+  const structured = decodeInlineQueryPayload(expression)
+  if (structured) return structured.filters ?? []
+  const word = TEXT_FILTERS_PARAM.exec(unescapeQueryText(expression))?.[1]
+  return word ? parseFilterWord(word) : []
+}
+
+export function writeQueryFilters(expression: string, filters: ColumnFilter[]): string {
+  const structured = decodeInlineQueryPayload(expression)
+  if (structured) {
+    const { filters: _, ...rest } = structured
+    return encodeInlineQueryPayload(filters.length > 0 ? { ...rest, filters } : rest)
+  }
+  const text = expression.replace(TEXT_FILTERS_PARAM, '').trim()
+  return filters.length > 0 ? `${text} filters:${filterWord(filters)}` : text
+}
+
+/** `expression` without its table's columns, sort and filters: what the query itself asks for. */
+export function queryMatches(expression: string): string {
+  return writeQueryColumns(writeQuerySort(writeQueryFilters(expression, []), []), null)
 }

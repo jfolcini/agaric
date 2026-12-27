@@ -80,7 +80,7 @@ pub async fn flush_draft_inner(
         DraftWrite::Superseded => tx.commit_without_dispatch().await?,
         // Dropping `tx` without commit keeps the row: the user can edit it down.
         DraftWrite::Oversized(len) => return Err(draft::oversized_draft(len)),
-        DraftWrite::Written { record, .. } => {
+        DraftWrite::Written { record } => {
             // `edit_block_inner`'s projection: `blocks.content` and the engine
             // change with the op, and the background task rebuilds the
             // `page_link_cache` rollup the in-tx apply does not maintain.
@@ -264,7 +264,7 @@ pub async fn flush_all_drafts_inner(
                 continue;
             }
             // Projected as `flush_draft_inner` projects it.
-            DraftWrite::Written { record, .. } => {
+            DraftWrite::Written { record } => {
                 crate::materializer::apply_op_projected(&mut tx, &record, state, false).await?;
                 tx.note_text_before(block_id, held.as_deref());
                 tx.enqueue_edit_background(record, block_type);

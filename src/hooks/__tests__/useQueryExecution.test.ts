@@ -890,6 +890,49 @@ describe('useQueryExecution refresh axes', () => {
   })
 })
 
+// One text can ask for something else on another page or another day.
+describe('useQueryExecution, the words a page or a day decides', () => {
+  /** The rows are named after the filter that asked for them. */
+  function stubEchoedFilter(): void {
+    stubInvoke({
+      run_advanced_query: (args) =>
+        advancedPage([makeBlock({ id: 'B1', content: JSON.stringify(args), parent_id: null })]),
+      batch_resolve: () => [],
+    })
+  }
+
+  it('gives each of two mounted pages its own rows', async () => {
+    stubEchoedFilter()
+    const run = (pageId: string) =>
+      renderHook(() => useQueryExecution({ expression: 'links-to:this-page', pageId })).result
+    const [first, second] = [run('PAGE_1'), run('PAGE_2')]
+    await waitFor(() => {
+      expect(first.current.results[0]?.content).toContain('PAGE_1')
+      expect(second.current.results[0]?.content).toContain('PAGE_2')
+    })
+    expect(first.current.results[0]?.content).not.toContain('PAGE_2')
+  })
+
+  it('reads `today` again after midnight', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 0, 14, 23, 59) })
+    try {
+      stubEchoedFilter()
+      const { result } = renderHook(() => useQueryExecution({ expression: 'prop:review=today' }))
+      await waitFor(() => {
+        expect(result.current.results[0]?.content).toContain('2026-01-14')
+      })
+      act(() => {
+        vi.advanceTimersByTime(120_000)
+      })
+      await waitFor(() => {
+        expect(result.current.results[0]?.content).toContain('2026-01-15')
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 // Every fetch helper carries the active space; with none known each
 // resolves to an empty result without dispatching.
 describe('fetch helpers — no active space', () => {

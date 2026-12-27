@@ -92,7 +92,6 @@ export const block: Record<string, string> = {
   'blockZoom.breadcrumbs': 'Trilha de navegação do zoom',
   'blockZoom.exitZoom': 'Sair do zoom',
   'block.searchPages': 'Pesquisar páginas...',
-  'block.noPagesFound': 'Nenhuma página encontrada',
   'block.refPickerLabel': 'Selecione uma página',
   'block.editProperty': 'Editar propriedade',
   'block.reschedule': 'Reagendar',

@@ -38,11 +38,12 @@
 //!
 //! ## Grouping (this fast-follow)
 //!
-//! A [`GroupSpec`] picks ONE dimension ([`GroupKey`]) to bucket the matched
+//! A [`GroupSpec`] picks a dimension ([`GroupKey`]) to bucket the matched
 //! rows by — tag, page, state, block-type, priority, a typed property, or a
-//! date bucket. The engine runs a `GROUP BY <key-expr>` over the SAME
+//! date bucket — and may name a second one to split each bucket by. The engine runs a `GROUP BY <key-expr>` over the SAME
 //! predicate as the flat path (structural + optional FTS `MATCH`), returns
-//! the buckets ordered by descending count (then key) with group-level
+//! the buckets ordered by the spec's sort (largest first without one, ties by
+//! key) with group-level
 //! keyset pagination, and attaches a bounded per-group member PREVIEW (the
 //! first N members in the default sort, via a `ROW_NUMBER()` window) so a
 //! huge bucket cannot blow the payload. The full member list of one bucket
@@ -146,15 +147,32 @@ fn default_filter() -> FilterExpr {
     }
 }
 
-/// A grouping directive: bucket the matched rows by ONE dimension.
-///
-/// A later change will extend this with per-group aggregates; for now it carries only
-/// the [`GroupKey`].
+/// A grouping directive: bucket the matched rows by one dimension, or by a
+/// second one inside each bucket of the first.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupSpec {
     /// The dimension to bucket by.
     pub key: GroupKey,
+    /// The dimension each bucket is split by, into [`QueryGroup::groups`].
+    #[serde(default)]
+    pub inner: Option<GroupKey>,
+    /// The order of the buckets, on both levels. `None` → the largest first.
+    #[serde(default)]
+    pub sort: Option<GroupSort>,
+}
+
+/// The number groups are ordered by. Ties go to the larger group, then to the
+/// key; a group with no value comes last in either direction.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupSort {
+    /// Which of the request's `aggregates`, by index. `None` → the row count.
+    #[serde(default)]
+    pub aggregate: Option<u32>,
+    /// Highest first when `true` (default lowest first).
+    #[serde(default)]
+    pub desc: bool,
 }
 
 /// The dimension an advanced query groups by. Internally-tagged on `"type"`.
@@ -451,6 +469,13 @@ pub struct QueryGroup {
     /// applies). Empty when no aggregates were requested.
     #[serde(default)]
     pub aggregates: Vec<AggregateResult>,
+    /// With [`GroupSpec::inner`], the first [`engine::SUBGROUP_PREVIEW`] groups
+    /// inside this one, each with its own members; `members` is then empty.
+    #[serde(default)]
+    pub groups: Vec<QueryGroup>,
+    /// With [`GroupSpec::inner`], how many groups are inside this one.
+    #[serde(default)]
+    pub group_count: Option<i64>,
 }
 
 /// The paginated result of an advanced query.

@@ -601,6 +601,17 @@ describe('compileQueryText: OR between conditions (#6742)', () => {
     })
   })
 
+  it.each([
+    ['state:TODO OR path:" , "', { type: 'Or', children: [todo, { type: 'And', children: [] }] }],
+    ['NOT path:" , "', { type: 'Not', child: { type: 'And', children: [] } }],
+    ['NOT not-path:" , "', { type: 'Not', child: { type: 'And', children: [] } }],
+  ] satisfies [string, FilterExpr][])(
+    'a page name with nothing in it leaves nothing out: %s (#7855)',
+    (text, filter) => {
+      expect(run(text).filter).toEqual(filter)
+    },
+  )
+
   it('compiles a group, and repeated states within a run OR as they always did', () => {
     expect(run('state:TODO state:DOING (tag:#work OR priority:1)').filter).toEqual({
       type: 'And',
@@ -689,6 +700,8 @@ describe('filterToQueryText: the text the builder saves', () => {
       textOnly: false,
     })
     expect(filterToQueryText(pattern('{A,B} notes'))).toBe('path:"{A,B} notes"')
+    const nothingInIt = pattern(' , ')
+    expect(filterToQueryText({ type: 'Not', child: nothingInIt })).toBe('NOT path:" , "')
   })
 
   it('leaves a range of property values to the text, which the form has no control for', () => {
@@ -719,7 +732,12 @@ describe('filterToQueryText: the text the builder saves', () => {
 
   /** `filter` with nested nodes of one kind flattened, a single child unwrapped and children sorted. */
   function sortedTree(filter: FilterExpr): unknown {
-    if (filter.type === 'Leaf') return filter
+    if (filter.type === 'Leaf') {
+      const { primitive } = filter
+      return 'matcher' in primitive
+        ? { ...primitive, matcher: sortedTree(primitive.matcher) }
+        : filter
+    }
     if (filter.type === 'Not') return { not: sortedTree(filter.child) }
     const children = filter.children
       .map(sortedTree)
@@ -919,7 +937,10 @@ describe('filterToQueryText: the text the builder saves', () => {
       built({ type: 'BlockType', values: ['canvas'], exclude: false }),
     ],
     ['a page that is not an id', built({ type: 'LinksTo', target: 'work' })],
-    ['a parent', built({ type: 'HasParentMatching', matcher: asLeaf(todo) })],
+    [
+      'a parent whose own filter has no text',
+      built({ type: 'HasParentMatching', matcher: asLeaf({ type: 'Tag', tag: 'work' }) }),
+    ],
     // The text would read these back as another filter.
     ['text holding a Markdown escape', built(text('a\\*b'))],
     [
@@ -1005,7 +1026,20 @@ describe('filterToQueryText: the text the builder saves', () => {
 
   it('never writes a text that reads back as another filter, or as the older text', async () => {
     const value = fc.oneof(
-      fc.constantFrom('done', 'in progress', '5', 'a*b', 'x type:y', 'tag:z', '"q"', 'a}}b', ''),
+      fc.constantFrom(
+        'done',
+        'in progress',
+        '5',
+        'today',
+        'this-page',
+        'today..2026-01-05',
+        'a*b',
+        'x type:y',
+        'tag:z',
+        '"q"',
+        'a}}b',
+        '',
+      ),
       fc.string({ maxLength: 12 }),
     )
     const key = fc.oneof(fc.constantFrom('k', 'a_b', 'my key', 'k=v'), fc.string({ maxLength: 6 }))
@@ -1024,7 +1058,8 @@ describe('filterToQueryText: the text the builder saves', () => {
           key,
           fc.oneof(
             value.map((v) => ({ type: 'Text' as const, value: v })),
-            fc.double({ noNaN: true }).map((v) => ({ type: 'Num' as const, value: v })),
+            // `+ 0` makes -0 a 0: a filter travels as JSON, which has no -0.
+            fc.double({ noNaN: true }).map((v) => ({ type: 'Num' as const, value: v + 0 })),
             date.map((v) => ({ type: 'Date' as const, value: v })),
             fc.constantFrom(PAGE, 'A page').map((v) => ({ type: 'Ref' as const, value: v })),
           ),
@@ -1080,6 +1115,15 @@ describe('filterToQueryText: the text the builder saves', () => {
         .map(([type, days]) => ({ type: 'LastEdited' as const, spec: { type, days } })),
     )
     // Trees of And and Or over those leaves, as the builder's groups nest.
+    const relation = fc.constantFrom(
+      { type: 'HasParentMatching' as const },
+      { type: 'Related' as const, by: { type: 'Page' as const } },
+      { type: 'Related' as const, by: { type: 'LinksTo' as const } },
+      { type: 'Related' as const, by: { type: 'LinkedFrom' as const } },
+      { type: 'Related' as const, by: { type: 'Below' as const } },
+      { type: 'Related' as const, by: { type: 'Property' as const, key: 'k' } },
+      { type: 'Related' as const, by: { type: 'Property' as const, key: 'my key' } },
+    )
     const { tree } = fc.letrec<{ tree: FilterExpr }>((tie) => ({
       tree: fc.oneof(
         { depthSize: 'small', withCrossShrink: true },
@@ -1102,11 +1146,13 @@ describe('filterToQueryText: the text the builder saves', () => {
           )
           .map(([type, children]): FilterExpr => ({ type, children })),
         tie('tree').map((child): FilterExpr => ({ type: 'Not', child })),
+        fc.tuple(relation, tie('tree')).map(([by, matcher]) => asLeaf({ ...by, matcher })),
       ),
     }))
     let written = 0
     let writtenWithOr = 0
     let writtenWithNot = 0
+    let writtenWithRelation = 0
     await fc.assert(
       fc.property(
         fc.oneof(
@@ -1123,6 +1169,7 @@ describe('filterToQueryText: the text the builder saves', () => {
           written += 1
           if (queryText.includes(' OR ')) writtenWithOr += 1
           if (queryText.includes('NOT ')) writtenWithNot += 1
+          if (queryText.includes(':(')) writtenWithRelation += 1
           expect(isLegacyQueryText(queryText)).toBe(false)
           const read = compileQueryTextWithTags(queryText, [])
           if (!read.ok) throw new Error(`"${queryText}" did not compile`)
@@ -1135,5 +1182,61 @@ describe('filterToQueryText: the text the builder saves', () => {
     expect(written).toBeGreaterThan(100)
     expect(writtenWithOr).toBeGreaterThan(20)
     expect(writtenWithNot).toBeGreaterThan(20)
+    expect(writtenWithRelation).toBeGreaterThan(20)
+  })
+})
+
+describe('this-page', () => {
+  const names = { listTags: async () => [], findPage: async () => null }
+
+  it('is the page the block is on, wherever a filter takes a page', async () => {
+    const leaf = (primitive: unknown) => ({ type: 'Leaf', primitive })
+    await expect(
+      compileQueryText(
+        'links-to:this-page linked-from:this-page prop:client=this-page on-page:(links-to:this-page)',
+        names,
+        'PAGE_1',
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      fulltext: '',
+      textOnly: false,
+      filter: {
+        type: 'And',
+        children: [
+          leaf({ type: 'LinksTo', target: 'PAGE_1' }),
+          leaf({ type: 'LinkedFrom', source: 'PAGE_1' }),
+          leaf({
+            type: 'HasProperty',
+            key: 'client',
+            predicate: { type: 'Eq', value: { type: 'Ref', value: 'PAGE_1' } },
+          }),
+          leaf({
+            type: 'Related',
+            by: { type: 'Page' },
+            matcher: { type: 'And', children: [leaf({ type: 'LinksTo', target: 'PAGE_1' })] },
+          }),
+        ],
+      },
+    })
+  })
+
+  it.each([
+    ['prop:finished=today', true],
+    ['prop:finished>=today', true],
+    ['prop:finished="today"', false],
+    ['prop:finished~=today', false],
+  ])('%s opens as text: %s', async (text, textOnly) => {
+    await expect(compileQueryText(text, names, 'PAGE_1')).resolves.toMatchObject({
+      ok: true,
+      textOnly,
+    })
+  })
+
+  it('is a problem at its word where there is no page', async () => {
+    await expect(compileQueryText('state:TODO links-to:this-page', names)).resolves.toEqual({
+      ok: false,
+      problems: [{ token: 'links-to:this-page', column: 12, message: t('query.text.noThisPage') }],
+    })
   })
 })

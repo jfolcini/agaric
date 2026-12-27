@@ -4,9 +4,17 @@ import { useCallback, useMemo } from 'react'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
+import { useLoadMore } from '@/hooks/useLoadMore'
+import { useToday } from '@/hooks/useToday'
 import { isValidation, unwrap } from '@/lib/app-error'
-import type { BlockRow, FilterExpr, PropertyFilter as WirePropertyFilter } from '@/lib/bindings'
+import type {
+  BlockRow,
+  FilterExpr,
+  PropertyFilter as WirePropertyFilter,
+  SortKey,
+} from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { withColumnFilters } from '@/lib/column-filter'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
 import { resolveLegacyQueryToFilterExpr } from '@/lib/inline-query-resolve'
@@ -14,6 +22,7 @@ import { decodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { logger } from '@/lib/logger'
 import { parseDate } from '@/lib/parse-date'
 import { queryClient } from '@/lib/query-client'
+import { queryMatches, readQueryFilters, readQuerySort } from '@/lib/query-result-columns'
 import { compileQueryText, isLegacyQueryText } from '@/lib/query-text'
 import { type PropertyFilter, parseQueryExpression } from '@/lib/query-utils'
 import { paginationLimit } from '@/lib/safe-limit'
@@ -25,6 +34,8 @@ const PAGE_SIZE = 50
 
 interface UseQueryExecutionOptions {
   expression: string
+  /** The page the query is on, `this-page` in its text. */
+  pageId?: string | null
 }
 
 interface UseQueryExecutionResult {
@@ -34,6 +45,8 @@ interface UseQueryExecutionResult {
   hasMore: boolean
   loadingMore: boolean
   pageTitles: Map<string, string>
+  /** Whether a heading can sort the results: not those of older query text the engine cannot run. */
+  sortable: boolean
   /** When the results last arrived; moves on every fetch, even one returning the same rows. */
   resultsUpdatedAt: number
   handleLoadMore: () => void
@@ -45,6 +58,8 @@ export interface QueryFetchResult {
   items: BlockRow[]
   nextCursor: string | null
   hasMore: boolean
+  /** Whether the query engine ran it, which is what sorts. */
+  sortable?: boolean
 }
 
 /** #5415 — with no active space nothing is dispatched; every helper resolves to this. */
@@ -222,6 +237,7 @@ export async function fetchRichInlineQuery(
   filter: FilterExpr,
   pageCursor?: string,
   spaceId?: string | null,
+  sort: SortKey[] = [],
   fulltext = '',
 ): Promise<QueryFetchResult> {
   if (!spaceId) return EMPTY_FETCH_RESULT
@@ -230,6 +246,7 @@ export async function fetchRichInlineQuery(
       spaceId,
       filter,
       limit: PAGE_SIZE,
+      ...(sort.length > 0 ? { sort } : {}),
       ...(fulltext !== '' ? { fulltext } : {}),
       ...(pageCursor != null ? { cursor: pageCursor } : {}),
     }),
@@ -238,6 +255,7 @@ export async function fetchRichInlineQuery(
     items: response.rows as unknown as BlockRow[],
     nextCursor: response.nextCursor,
     hasMore: response.hasMore,
+    sortable: true,
   }
 }
 
@@ -252,13 +270,18 @@ export async function fetchTextInlineQuery(
   expression: string,
   pageCursor?: string,
   spaceId?: string | null,
+  pageId?: string | null,
 ): Promise<QueryFetchResult> {
   if (!spaceId) return EMPTY_FETCH_RESULT
-  const compiled = await compileQueryText(expression, {
-    listTags: async () => unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
-    findPage: async (title) =>
-      unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
-  })
+  const compiled = await compileQueryText(
+    expression,
+    {
+      listTags: async () => unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId))),
+      findPage: async (title) =>
+        unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId))).page_id,
+    },
+    pageId,
+  )
   if (!compiled.ok) {
     const message =
       compiled.problems.length === 0
@@ -266,7 +289,13 @@ export async function fetchTextInlineQuery(
         : compiled.problems.map((problem) => t('query.text.problem', { ...problem })).join('; ')
     throw new QueryValidationError(message)
   }
-  return await fetchRichInlineQuery(compiled.filter, pageCursor, spaceId, compiled.fulltext)
+  return await fetchRichInlineQuery(
+    withColumnFilters(compiled.filter, readQueryFilters(expression)),
+    pageCursor,
+    spaceId,
+    readQuerySort(expression),
+    compiled.fulltext,
+  )
 }
 
 /**
@@ -281,13 +310,19 @@ export async function resolveInlineQuery(
   expression: string,
   pageCursor?: string,
   spaceId?: string | null,
+  pageId?: string | null,
 ): Promise<QueryFetchResult> {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) {
-    return await fetchRichInlineQuery(structured.filter, pageCursor, spaceId)
+    return await fetchRichInlineQuery(
+      withColumnFilters(structured.filter, structured.filters ?? []),
+      pageCursor,
+      spaceId,
+      structured.sort,
+    )
   }
   if (!isLegacyQueryText(expression)) {
-    return await fetchTextInlineQuery(expression, pageCursor, spaceId)
+    return await fetchTextInlineQuery(expression, pageCursor, spaceId, pageId)
   }
   const parsed = parseQueryExpression(expression)
   const resolved = await resolveLegacyQueryToFilterExpr(parsed, {
@@ -299,7 +334,12 @@ export async function resolveInlineQuery(
         : [],
   })
   if (resolved.filterExpr != null) {
-    return await fetchRichInlineQuery(resolved.filterExpr, pageCursor, spaceId)
+    return await fetchRichInlineQuery(
+      withColumnFilters(resolved.filterExpr, readQueryFilters(expression)),
+      pageCursor,
+      spaceId,
+      readQuerySort(expression),
+    )
   }
   return await dispatchQuery(parsed, pageCursor, spaceId)
 }
@@ -326,12 +366,14 @@ interface QueryPage {
   items: BlockRow[]
   nextCursor: string | null
   hasMore: boolean
+  sortable: boolean
   titles: Map<string, string>
 }
 
 export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryExecutionResult {
-  const { expression } = options
+  const { expression, pageId = null } = options
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  const today = useToday()
 
   // A tick, an edit or a peer's write elsewhere changes what the query matches
   // while its block stays mounted. Both refresh axes invalidate this
@@ -360,7 +402,8 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     refetch,
   } = useInfiniteQuery(
     {
-      queryKey: ['queryExecution', currentSpaceId, expression],
+      // The day too: `due:today` and a filter such as *this week* ask for another then.
+      queryKey: ['queryExecution', currentSpaceId, expression, pageId, today],
       // Resolve the execution path:
       //   1. A structured (`v2:`) payload runs through the rich engine.
       //   2. Search-syntax text is compiled and runs there too.
@@ -372,18 +415,21 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
       // Page-title resolution is folded IN so each page carries its own titles.
       queryFn: async ({ pageParam }): Promise<QueryPage> => {
         // No active space: nothing runs.
-        if (currentSpaceId == null) return { ...EMPTY_FETCH_RESULT, titles: new Map() }
+        if (currentSpaceId == null)
+          return { ...EMPTY_FETCH_RESULT, sortable: false, titles: new Map() }
         try {
           const result = await resolveInlineQuery(
             expression,
             pageParam ?? undefined,
             currentSpaceId,
+            pageId,
           )
           const titles = await resolvePageTitles(result.items, currentSpaceId)
           return {
             items: result.items,
             nextCursor: result.nextCursor,
             hasMore: result.hasMore,
+            sortable: result.sortable === true,
             titles,
           }
         } catch (e) {
@@ -400,6 +446,12 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
       enabled: expression.trim() !== '',
       // Re-keys while mounted: a key it returns to is read again (`useInvalidateOnCounter`).
       staleTime: 0,
+      // The rows stand until the same query answers in its new order or columns.
+      placeholderData: (before, query) =>
+        query?.queryKey[1] === currentSpaceId &&
+        queryMatches(String(query.queryKey[2])) === queryMatches(expression)
+          ? before
+          : undefined,
     },
     queryClient,
   )
@@ -435,9 +487,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     }
   }
 
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const handleLoadMore = useLoadMore({ data, fetchNextPage })
 
   const fetchResults = useCallback(() => {
     void refetch()
@@ -450,6 +500,8 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
     hasMore: hasNextPage,
     loadingMore: isFetchingNextPage,
     pageTitles,
+    // Until the answer says otherwise, so its filters stay in reach while it loads, and when it fails.
+    sortable: data?.pages[0]?.sortable ?? data === undefined,
     resultsUpdatedAt: dataUpdatedAt,
     handleLoadMore,
     fetchResults,

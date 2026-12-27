@@ -19,7 +19,7 @@
 #
 # Strict mode (either --strict or FIX_APPIMAGE_STRICT=1) causes the script to
 # exit 1 if linuxdeploy-plugin-appimage is not available, instead of warning
-# and continuing. The release workflow (.github/workflows/release.yml) enables
+# and continuing. The release build (.github/workflows/_desktop-build.yml) enables
 # strict mode so a missing repack tool blocks the release; local dev contributors
 # keep the default warn-and-continue behaviour.
 set -euo pipefail

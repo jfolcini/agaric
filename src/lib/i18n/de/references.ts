@@ -24,6 +24,7 @@ export const references: Record<string, string> = {
   'references.filtersAppliedBadge': '{{count}}',
   'references.filtersAppliedAriaLabel_one': '{{count}} Filter angewendet',
   'references.filtersAppliedAriaLabel_other': '{{count}} Filter angewendet',
+  'referencing.loadFailed': '{{title}} konnte nicht geladen werden',
   'outgoingLinks.header': 'Ausgehende Links',
   'outgoingLinks.empty': 'Kein Block auf dieser Seite verlinkt irgendwohin.',
   'outgoingLinks.loadFailed': 'Ausgehende Links konnten nicht geladen werden',
@@ -162,6 +163,7 @@ export const references: Record<string, string> = {
   'tags.deleteConfirm': 'Tag löschen',
   'tagList.empty': 'Noch keine Tags. Gib oben einen Namen ein, um einen zu erstellen.',
   'taggedItems.title': 'Titel',
+  'taggedItems.includeNested': 'Verschachtelte Tags einbeziehen',
   'taggedItems.alsoTagged': 'Außerdem getaggt {{n}}',
   'taggedItems.new': 'Neu',
   'taggedItems.newPage': 'Neue Seite mit #{{name}}',
@@ -175,6 +177,8 @@ export const references: Record<string, string> = {
   'taggedItems.nothing':
     'Noch hat nichts diesen Tag. Schreibe {{tag}} in eine Notiz, um ihn zu verwenden.',
   'taggedItems.loadFailed': 'Die Elemente mit diesem Tag konnten nicht geladen werden.',
+  'taggedItems.tableSaveFailed': 'Die Tabelle konnte nicht gespeichert werden.',
+  'taggedItems.columnsOfTag': 'Spalten wie beim Tag aufgeführt',
   'taggedItems.noChildren': 'Keine untergeordneten Blöcke.',
   'taggedItems.moreChildren_one': '{{count}} weiterer Block — öffne den Block, um ihn zu sehen',
   'taggedItems.moreChildren_other': '{{count}} weitere Blöcke — öffne den Block, um sie zu sehen',
@@ -279,6 +283,7 @@ export const references: Record<string, string> = {
   'searchQuery.propKeyValueRequired': '{{prefix}}: key=value erforderlich',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: 'key=value' erwartet",
   'searchQuery.propKeyEmpty': '{{prefix}}: Der Schlüssel darf nicht leer sein',
+  'searchQuery.propKeyParens': 'keine Eigenschaft heißt {{key}}',
   'searchQuery.tagBesideUnder':
     'tag: und #tag können nicht mit under: kombiniert werden; verwende under: für alle Tags',
   'searchQuery.unbalancedParen': 'diese Klammer hat kein Gegenstück',
@@ -287,6 +292,13 @@ export const references: Record<string, string> = {
     'Freitext kann nicht Teil eines OR von Filtern oder einer Gruppe davon sein; setze die Filter oder alle Wörter in eigene Klammern',
   'searchQuery.wordGroupNotAlone': 'Wörter in Klammern müssen alle Wörter der Abfrage sein',
   'searchQuery.notBeforeWords': 'NOT kann keine Wörter in Klammern negieren',
+  'searchQuery.relatedNeedsQuery':
+    "schreibe nach '{{word}}:' einen Filter in Klammern, etwa {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated': "'{{words}}' ist kein Filter, und {{word}}:(…) nimmt nur Filter",
+  'searchQuery.relatedNotInSearch':
+    '{{word}}:(…) funktioniert in einem Abfrageblock, nicht im Suchfeld',
+  'searchQuery.thisPageNotInSearch':
+    'this-page funktioniert in einem Abfrageblock, nicht im Suchfeld',
   'searchQuery.unknownBlockType':
     "unbekannter Blocktyp '{{value}}': verwende content, page, tag oder todo",
   'searchQuery.pageExpected':

@@ -14,6 +14,9 @@ export const LONG_PRESS_DELAY = 400
  */
 export const LONG_PRESS_MOVE_THRESHOLD = 5
 
+/** Pointer travel (px) that starts a drag with a mouse, so a click still clicks. */
+export const MOUSE_DRAG_ACTIVATION_DISTANCE = 8
+
 /** dnd-kit's `hasExceededDistance`: either axis past the threshold. */
 export function exceedsThreshold(dx: number, dy: number): boolean {
   return Math.abs(dx) > LONG_PRESS_MOVE_THRESHOLD || Math.abs(dy) > LONG_PRESS_MOVE_THRESHOLD

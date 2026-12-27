@@ -9,13 +9,15 @@ use sqlx::SqlitePool;
 
 use super::{AdvancedQueryRequest, compile_and_run};
 use crate::filters::FilterExpr;
-use crate::filters::primitive::{FilterPrimitive, PropertyPredicate, PropertyValue};
+use crate::filters::primitive::{FilterPrimitive, PropertyPredicate, PropertyValue, Relation};
 use crate::test_support::test_pool;
 
 const SPACE: &str = "01SPACE00000000000000000A";
 
-/// Block 0 of every hundred is a page; the rest sit under it. Every tenth
-/// block has a number and a page as properties, every fifth links to a page.
+/// Block 0 of every hundred is a page; the rest are its outline, three to a
+/// parent. Every tenth
+/// block has a number and a page as properties, every fifth links to a page. A
+/// quarter of the pages are French.
 async fn seed(pool: &SqlitePool) {
     for sql in [
         "INSERT INTO blocks (id, block_type, page_id) \
@@ -25,7 +27,7 @@ async fn seed(pool: &SqlitePool) {
          INSERT INTO blocks (id, block_type, content, parent_id, page_id, space_id, position, \
                              todo_state, due_date) \
          SELECT printf('01B%023d', i), iif(i % 100 = 0, 'page', 'content'), 'block ' || i, \
-                iif(i % 100 = 0, NULL, printf('01B%023d', i - i % 100)), \
+                iif(i % 100 = 0, NULL, printf('01B%023d', i - i % 100 + (i % 100 - 1) / 3)), \
                 printf('01B%023d', i - i % 100), '01SPACE00000000000000000A', i % 100 + 1, \
                 CASE WHEN i % 100 = 0 THEN NULL WHEN i % 7 = 0 THEN 'TODO' \
                      WHEN i % 7 = 1 THEN 'DONE' END, \
@@ -42,6 +44,9 @@ async fn seed(pool: &SqlitePool) {
         "INSERT INTO block_links (source_id, target_id) \
          SELECT id, printf('01B%023d', (rowid / 5 * 13 % 1000) * 100) FROM blocks \
          WHERE space_id IS NOT NULL AND rowid % 5 = 1",
+        "INSERT INTO block_properties (block_id, key, value_text) \
+         SELECT id, 'country', iif(rowid % 400 < 100, 'France', 'Peru') FROM blocks \
+         WHERE space_id IS NOT NULL AND block_type = 'page'",
         "ANALYZE",
     ] {
         // dynamic-sql: the literals above; `ANALYZE` has no checked form
@@ -58,6 +63,24 @@ fn property(key: &str, predicate: PropertyPredicate) -> FilterExpr {
         key: key.to_owned(),
         predicate,
     })
+}
+
+fn related(by: Relation, matcher: FilterExpr) -> FilterExpr {
+    leaf(FilterPrimitive::Related {
+        by,
+        matcher: Box::new(matcher),
+    })
+}
+
+fn french() -> FilterExpr {
+    property(
+        "country",
+        PropertyPredicate::Eq {
+            value: PropertyValue::Text {
+                value: "France".into(),
+            },
+        },
+    )
 }
 
 #[ignore = "seeds 100K blocks and measures"]
@@ -130,27 +153,88 @@ async fn filters_over_100k_blocks() {
                 }),
             },
         ),
+        (
+            "on-page:(prop:country=France)",
+            related(Relation::Page, french()),
+        ),
+        (
+            "NOT on-page:(prop:country=France)",
+            FilterExpr::Not {
+                child: Box::new(related(Relation::Page, french())),
+            },
+        ),
+        (
+            "links-to:(prop:country=France)",
+            related(Relation::LinksTo, french()),
+        ),
+        (
+            "linked-from:(prop:country=France)",
+            related(Relation::LinkedFrom, french()),
+        ),
+        (
+            "prop:author:(prop:country=France)",
+            related(
+                Relation::Property {
+                    key: "author".into(),
+                },
+                french(),
+            ),
+        ),
+        (
+            "below:(state:TODO)",
+            related(Relation::Below, state("TODO")),
+        ),
+        (
+            "NOT below:(state:TODO)",
+            FilterExpr::Not {
+                child: Box::new(related(Relation::Below, state("TODO"))),
+            },
+        ),
     ] {
-        let request = || {
-            serde_json::from_value::<AdvancedQueryRequest>(serde_json::json!({
-                "filter": filter, "spaceId": SPACE, "limit": 50,
-            }))
-            .unwrap()
-        };
-        let found = compile_and_run(&pool, request()).await.unwrap().total_count;
-        let mut ms = Vec::new();
-        for _ in 0..7 {
-            let start = Instant::now();
-            compile_and_run(&pool, request()).await.unwrap();
-            ms.push(start.elapsed().as_secs_f64() * 1e3);
-        }
-        ms.sort_by(f64::total_cmp);
-        println!(
-            "{text} @ 100K = median {:.1} ms [{:.1} – {:.1}] n={} rows={found:?}",
-            ms[3],
-            ms[0],
-            ms[6],
-            ms.len()
-        );
+        let request = serde_json::json!({ "filter": filter, "spaceId": SPACE, "limit": 50 });
+        measure(&pool, text, request).await;
     }
+    for (text, group_by) in [
+        (
+            "group by page",
+            serde_json::json!({ "key": { "type": "Page" } }),
+        ),
+        (
+            "group by page, by number of blocks",
+            serde_json::json!({ "key": { "type": "Page" }, "sort": { "desc": false } }),
+        ),
+        (
+            "group by page, by average rating",
+            serde_json::json!({ "key": { "type": "Page" }, "sort": { "aggregate": 0, "desc": true } }),
+        ),
+        (
+            "group by page, then state",
+            serde_json::json!({ "key": { "type": "Page" }, "inner": { "type": "State" } }),
+        ),
+    ] {
+        let request = serde_json::json!({
+            "spaceId": SPACE, "limit": 50, "groupBy": group_by,
+            "aggregates": [{ "op": "avg", "target": { "type": "Property", "key": "rating" } }],
+        });
+        measure(&pool, text, request).await;
+    }
+}
+
+async fn measure(pool: &SqlitePool, text: &str, request: serde_json::Value) {
+    let request = || serde_json::from_value::<AdvancedQueryRequest>(request.clone()).unwrap();
+    let found = compile_and_run(pool, request()).await.unwrap().total_count;
+    let mut ms = Vec::new();
+    for _ in 0..7 {
+        let start = Instant::now();
+        compile_and_run(pool, request()).await.unwrap();
+        ms.push(start.elapsed().as_secs_f64() * 1e3);
+    }
+    ms.sort_by(f64::total_cmp);
+    println!(
+        "{text} @ 100K = median {:.1} ms [{:.1} – {:.1}] n={} rows={found:?}",
+        ms[3],
+        ms[0],
+        ms[6],
+        ms.len()
+    );
 }

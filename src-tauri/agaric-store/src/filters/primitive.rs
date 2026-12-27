@@ -110,14 +110,13 @@ pub enum FilterPrimitive {
         before: Option<String>,
     },
     // ── #1455 relational / multi-hop predicates ───────────────────
-    /// #1455 — block has an OUTBOUND link to the concrete `target` block id. The
-    /// richer "target is itself a `FilterExpr`" form is a deliberate follow-up;
-    /// this leaf takes a concrete id.
+    /// #1455 — block has an OUTBOUND link to the concrete `target` block id.
+    /// [`Relation::LinksTo`] takes a filter on the page instead.
     LinksTo { target: String },
     /// #1455 — block has an INBOUND link FROM the page `source`: a link held
     /// by any live block on that page, its title row included (links are
-    /// stored against the block that holds them). The richer FilterExpr-source
-    /// form is a follow-up; this leaf takes a concrete page id.
+    /// stored against the block that holds them).
+    /// [`Relation::LinkedFrom`] takes a filter on the page instead.
     LinkedFrom { source: String },
     /// #1455 — block's PARENT row satisfies the nested `matcher` expression:
     /// `EXISTS (SELECT 1 FROM blocks p WHERE p.id = b.parent_id AND
@@ -129,6 +128,12 @@ pub enum FilterPrimitive {
     /// depth gate descends into the boxed matcher (#1455), so the compile
     /// recursion cannot run away.
     HasParentMatching {
+        matcher: Box<crate::filters::FilterExpr>,
+    },
+    /// A live block that `by` leads to satisfies the nested `matcher`: "on a
+    /// page that is tagged `#client`".
+    Related {
+        by: Relation,
         matcher: Box<crate::filters::FilterExpr>,
     },
     // ── Pages-only ────────────────────────────────────────────────
@@ -151,6 +156,23 @@ pub enum FilterPrimitive {
     WholeWord { enabled: bool },
     /// Search-only — FTS5 `snippet()` window spec.
     Snippet { spec: SnippetSpec },
+}
+
+/// How [`FilterPrimitive::Related`] gets from a block to the block its matcher
+/// tests.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "type")]
+pub enum Relation {
+    /// The page the block is on. A page is on itself.
+    Page,
+    /// A page the block's text links to, as `LinksTo` reads it.
+    LinksTo,
+    /// A page with a link to the block anywhere on it, as `LinkedFrom` reads it.
+    LinkedFrom,
+    /// A page the block's `key` property holds, alone or in a list.
+    Property { key: String },
+    /// Any block under the block, at any depth.
+    Below,
 }
 
 /// Predicate on a `has-property:` primitive.
@@ -675,6 +697,15 @@ pub trait Projection {
     {
         WhereClause::unsupported()
     }
+    /// `related:` — default `unsupported()`; the advanced query implements it.
+    fn compile_related(
+        &self,
+        _by: &Relation,
+        _matcher: &crate::filters::FilterExpr,
+        _alias: &str,
+    ) -> WhereClause {
+        WhereClause::unsupported()
+    }
 
     // Pages-only — default to `unsupported`.
     fn compile_orphan(&self, _alias: &str) -> WhereClause {
@@ -756,6 +787,7 @@ pub trait Projection {
             FilterPrimitive::HasParentMatching { matcher } => {
                 self.compile_has_parent_matching(matcher, alias)
             }
+            FilterPrimitive::Related { by, matcher } => self.compile_related(by, matcher, alias),
             FilterPrimitive::Orphan => self.compile_orphan(alias),
             FilterPrimitive::Stub => self.compile_stub(alias),
             FilterPrimitive::HasNoInboundLinks => self.compile_has_no_inbound_links(alias),
@@ -864,10 +896,30 @@ impl FilterPrimitive {
             // sub-tree (potentially nested); emit it after any index-backed
             // clause that can pre-narrow the candidate rows.
             | FilterPrimitive::HasParentMatching { .. }
+            | FilterPrimitive::Related { .. }
             | FilterPrimitive::Regex { .. }
             | FilterPrimitive::CaseSensitive { .. }
             | FilterPrimitive::WholeWord { .. }
             | FilterPrimitive::Snippet { .. } => 3,
+        }
+    }
+
+    /// The filter this primitive holds for another block, if it holds one.
+    #[must_use]
+    pub fn matcher(&self) -> Option<&crate::filters::FilterExpr> {
+        match self {
+            FilterPrimitive::HasParentMatching { matcher }
+            | FilterPrimitive::Related { matcher, .. } => Some(matcher),
+            _ => None,
+        }
+    }
+
+    /// [`matcher`](Self::matcher), to rewrite in place.
+    pub fn matcher_mut(&mut self) -> Option<&mut crate::filters::FilterExpr> {
+        match self {
+            FilterPrimitive::HasParentMatching { matcher }
+            | FilterPrimitive::Related { matcher, .. } => Some(matcher),
+            _ => None,
         }
     }
 
@@ -897,6 +949,7 @@ impl FilterPrimitive {
             FilterPrimitive::LinksTo { .. } => "links-to",
             FilterPrimitive::LinkedFrom { .. } => "linked-from",
             FilterPrimitive::HasParentMatching { .. } => "has-parent-matching",
+            FilterPrimitive::Related { .. } => "related",
             FilterPrimitive::Orphan => "orphan",
             FilterPrimitive::Stub => "stub",
             FilterPrimitive::HasNoInboundLinks => "has-no-inbound-links",
@@ -935,6 +988,19 @@ fn property_value_column(value: &PropertyValue) -> (&'static str, Bind) {
             ("value_date", Bind::Text(value.clone()))
         }
     }
+}
+
+/// The text `held` is the text `operand`, whatever the case of its ASCII
+/// letters, as `LIKE` folds them: what *is* finds, *contains* finds too. The
+/// options of a select, `key` in the space `space`, are told apart by case.
+/// `operand` appears twice, so a bare `?` takes the value twice.
+#[must_use]
+pub fn text_is(held: &str, operand: &str, space: &str, key: &str) -> String {
+    format!(
+        "({held} = {operand} COLLATE NOCASE AND ({held} = {operand} OR NOT EXISTS \
+         (SELECT 1 FROM property_definitions d WHERE d.space_id = {space} \
+         AND d.key = {key} AND d.value_type = 'select')))"
+    )
 }
 
 /// One item of the JSON array in `list` (a `block_properties.value_list`
@@ -990,14 +1056,44 @@ fn compile_property_day(
 ///
 /// A day also equals the same day held as text, which is how a key with no
 /// definition holds one: a value typed into a filter is a `Date` by its shape
-/// alone. The text `true` or `false` likewise equals a ticked or an unticked
-/// checkbox.
+/// alone. A text is equal as [`text_is`] says, and the text `true` or `false`
+/// likewise equals a ticked or an unticked checkbox.
 fn compile_property_eq(key: &str, value: &PropertyValue, negate: bool, alias: &str) -> WhereClause {
     let exists = if negate { "NOT EXISTS" } else { "EXISTS" };
     if let PropertyValue::DatetimeDay(day) = value {
         return compile_property_day(key, day, "=", exists, alias);
     }
     let (col, bind) = property_value_column(value);
+    if let PropertyValue::Text { value: text } = value {
+        let checkbox = match text.as_str() {
+            "true" => " OR value_bool = 1",
+            "false" => " OR value_bool = 0",
+            _ => "",
+        };
+        let is = |held: &str| {
+            text_is(
+                held,
+                "?",
+                &format!("{alias}.space_id"),
+                "block_properties.key",
+            )
+        };
+        let item = any_list_item_where("value_list", false, &is("li.value"));
+        return WhereClause::new(
+            format!(
+                "{exists} (SELECT 1 FROM block_properties \
+                 WHERE block_id = {alias}.id AND key = ? AND ({}{checkbox} OR {item}))",
+                is(col)
+            ),
+            vec![
+                Bind::Text(key.to_string()),
+                bind.clone(),
+                bind.clone(),
+                bind.clone(),
+                bind,
+            ],
+        );
+    }
     let item = any_list_item(
         "value_list",
         matches!(value, PropertyValue::Num { .. }),
@@ -1009,8 +1105,6 @@ fn compile_property_eq(key: &str, value: &PropertyValue, negate: bool, alias: &s
             binds.push(bind.clone());
             " OR value_text = ?"
         }
-        PropertyValue::Text { value } if value == "true" => " OR value_bool = 1",
-        PropertyValue::Text { value } if value == "false" => " OR value_bool = 0",
         _ => "",
     };
     binds.push(bind);
@@ -1749,9 +1843,8 @@ impl Projection for SearchProjection {
         )
     }
     fn compile_path_glob(&self, pattern: &str, exclude: bool, alias: &str) -> WhereClause {
-        // #1320 Search reads `GLOB` + brace + `[class]` patterns, NOT the
-        // Pages `COLLATE NOCASE LIKE` form. This emits the fragment of one
-        // pattern:
+        // #1320 Search reads `GLOB` + brace + `[class]` patterns. This emits
+        // the fragment of one pattern:
         //   `b.page_id IN (SELECT page_id FROM pages_cache
         //                  WHERE LOWER(title) GLOB ?)`, or for an exclude
         //   `(b.page_id IS NULL OR b.page_id NOT IN (…))`
@@ -2008,6 +2101,10 @@ mod tests {
                     },
                 }),
             },
+            FilterPrimitive::Related {
+                by: Relation::Page,
+                matcher: Box::new(crate::filters::FilterExpr::leaf(FilterPrimitive::Orphan)),
+            },
             FilterPrimitive::Orphan,
             FilterPrimitive::Stub,
             FilterPrimitive::HasNoInboundLinks,
@@ -2047,6 +2144,7 @@ mod tests {
                 | FilterPrimitive::LinksTo { .. }
                 | FilterPrimitive::LinkedFrom { .. }
                 | FilterPrimitive::HasParentMatching { .. }
+                | FilterPrimitive::Related { .. }
                 | FilterPrimitive::Orphan
                 | FilterPrimitive::Stub
                 | FilterPrimitive::HasNoInboundLinks
@@ -2260,8 +2358,8 @@ mod tests {
         let w = p.compile(&eq_text);
         assert!(!w.is_unsupported());
         assert!(w.sql.contains("EXISTS") && w.sql.contains("value_text = ?"));
-        // The key, then the value for the scalar and again for a list item.
-        assert_eq!(w.binds.len(), 3);
+        // The key, then the value twice for the scalar and twice for an item.
+        assert_eq!(w.binds.len(), 5);
 
         let exists = FilterPrimitive::HasProperty {
             key: "kind".into(),
@@ -3554,14 +3652,10 @@ mod explain_query_plan_tests {
     }
 
     /// #1320 `SearchProjection::compile_path_glob` pins the LEGACY
-    /// `LOWER(title) GLOB ?` dialect (NOT the Pages `COLLATE NOCASE LIKE`
-    /// form), proving the FTS path-glob cutover is byte-for-byte the same
+    /// `LOWER(title) GLOB ?` dialect, proving the FTS path-glob cutover is byte-for-byte the same
     /// SQL the legacy `append_page_glob_subselect` emits for one pattern.
     /// The pattern is bound verbatim as `Bind::Text` (already prepared by
-    /// `prepare_globs` — this compile site does NOT preprocess). The Pages
-    /// `path_glob_compiles_to_collate_nocase_like_not_glob` test above
-    /// continues to assert the LIKE shape, so the two surfaces stay
-    /// independent.
+    /// `prepare_globs` — this compile site does NOT preprocess).
     #[test]
     fn search_path_glob_compiles_to_glob() {
         // INCLUDE → `IN`, exact legacy fragment + verbatim text bind.

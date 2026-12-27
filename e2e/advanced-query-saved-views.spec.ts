@@ -3,7 +3,8 @@
  * leaving the view and coming back, applying it restores its tree and results,
  * rename, delete and its Undo stick, and another space does not list it. A view is a page carrying
  * the `saved_view` property, left out of the Pages list and the `[[`
- * picker, and a deleted one waits in the Trash. *Copy as query block* pastes a
+ * picker, and a deleted one waits in the Trash. A result that stops matching
+ * leaves the view's list. *Copy as query block* pastes a
  * view into a page as a block that lists the same blocks, live.
  *
  * Seed ids pointer: `SEED_IDS` in `src/lib/tauri-mock/seed.ts`; the opt-in
@@ -11,6 +12,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { openQueryForm, openSavedViews, saveQueryView } from './domain'
 import {
   activeSuggestionList,
@@ -18,6 +20,7 @@ import {
   createPageFromPagesView,
   expect,
   focusBlock,
+  ipc,
   navigateToView,
   openPage,
   pasteText,
@@ -158,6 +161,41 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await expect(page.getByTestId('trash-item').filter({ hasText: RENAMED })).toHaveCount(1)
 })
 
+test('a result edited so that it no longer matches leaves a saved view, and stays out of it @search @pages', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [
+    { content: 'marzipan stays open', todo: 'TODO' },
+    { content: 'marzipan gets done', todo: 'TODO' },
+    { content: 'marzipan was done', todo: 'DONE' },
+  ])
+  await navigateToView(page, 'Advanced query')
+  await page.getByRole('searchbox', { name: 'Full-text search' }).fill('marzipan')
+  const root = page.getByRole('group', { name: 'Filter', exact: true })
+  const pop = await pickFilterRow(page, 'State', root)
+  await pop.getByRole('checkbox', { name: 'TODO', exact: true }).click()
+  await pop.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(resultRows(page)).toHaveCount(2)
+  await saveQueryView(page, VIEW)
+  await page.getByRole('button', { name: 'Clear all', exact: true }).click()
+
+  const applyView = async (): Promise<void> => {
+    await navigateToView(page, 'Journal')
+    await navigateToView(page, 'Advanced query')
+    const menu = await openSavedViews(page)
+    await menu.getByRole('button', { name: `Apply view ${VIEW}`, exact: true }).click()
+  }
+  await applyView()
+  const row = resultRows(page).filter({ hasText: 'marzipan gets done' })
+  await expect(resultRows(page)).toHaveCount(2)
+  await row.getByTestId('task-marker').click()
+  await expect(row).toHaveCount(0)
+  await expect(resultRows(page)).toHaveText([/marzipan stays open/])
+
+  await applyView()
+  await expect(resultRows(page)).toHaveText([/marzipan stays open/])
+})
+
 test.describe('Copy as query block @search @editor @pages', () => {
   const COPY = 'Copy as query block'
   const PLAIN = 'Copied. Paste it into an empty line.'
@@ -291,7 +329,7 @@ test.describe('Copy as query block @search @editor @pages', () => {
 
   // `@real-only`: the mock computes no groups.
   test(
-    'a view with groups is pasted as a plain list, and the toast says so',
+    'a view with groups is pasted without them, and the toast says so',
     { tag: '@real-only' },
     async ({ page }) => {
       await search(page)
@@ -300,7 +338,7 @@ test.describe('Copy as query block @search @editor @pages', () => {
       const grouped = page.getByTestId('advanced-query-groups').getByRole('listitem')
       // DOING before TODO; the plain list has the best match first.
       await expect.poll(() => tasksIn(grouped)).toEqual(['quokka lunch', 'quokka tea'])
-      const line = await copyView(page, 'Copied as a plain list, without its groups')
+      const line = await copyView(page, 'Copied without its groups')
 
       await navigateToView(page, 'Pages')
       await createPageFromPagesView(page, COPIES)
@@ -311,4 +349,117 @@ test.describe('Copy as query block @search @editor @pages', () => {
       await finishAndCompare(page, 'quokka lunch', ['quokka tea'], grouped)
     },
   )
+})
+
+/** 56 rated blocks: the best are the first made, so newest-first puts them past the first page of 50. */
+async function seedRated(page: Page): Promise<void> {
+  const num = (value: number) => ({
+    value_text: null,
+    value_num: value,
+    value_date: null,
+    value_ref: null,
+    value_bool: null,
+  })
+  await ipc(page, 'create_property_def', {
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+    key: 'rating',
+    valueType: 'number',
+    options: null,
+    multiple: false,
+  })
+  const books = await seedSearchBlocks(
+    page,
+    Array.from({ length: 56 }, (_, i) => ({ content: `tapir book${i}`, todo: 'TODO' })),
+  )
+  for (const [i, id] of books.entries()) {
+    await ipc(page, 'set_property', { blockId: id, key: 'rating', value: num(i < 4 ? 9 - i : 1) })
+  }
+  await settleBackend(page)
+}
+
+test('a view shown as a table keeps its order, columns and filters, and its copy has them too @search @editor @pages', async ({
+  page,
+}) => {
+  await seedRated(page)
+  await navigateToView(page, 'Advanced query')
+  await page.getByRole('searchbox', { name: 'Full-text search' }).fill('tapir')
+  await expect(page.getByTestId('advanced-query-total')).toHaveText('56 matching blocks')
+  await page.getByRole('radio', { name: 'Table', exact: true }).click()
+  const table = page.getByTestId('advanced-query-table')
+  const headers = table.getByRole('columnheader')
+  const rowsOf = (where: Locator) => where.locator('[data-query-result]')
+  await expect(headers.filter({ hasText: /./ })).toHaveText(['Content', 'State', 'Rating', 'Page'])
+
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
+  await expect(rowsOf(table).first()).toContainText('tapir book0')
+  await table.getByRole('button', { name: 'Options for State' }).click()
+  await page.getByRole('button', { name: 'Hide', exact: true }).click()
+  await table.getByRole('button', { name: 'Options for Rating' }).click()
+  await page.getByRole('button', { name: 'Filter…' }).click()
+  await chooseSelectOption(page, 'What to ask', '≥')
+  await page.getByRole('spinbutton', { name: 'Value' }).fill('7')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  const expectBest = async (where: Locator) => {
+    await expect(rowsOf(where)).toHaveText([/book0.*9/, /book1.*8/, /book2.*7/])
+    await expect(where.getByRole('columnheader').filter({ hasText: /./ })).toHaveText([
+      'Content',
+      'Rating',
+      'Page',
+    ])
+  }
+  await expectBest(table)
+
+  await saveQueryView(page, VIEW)
+  await expect(savedViews(page)).toHaveAccessibleName(`Saved views — ${VIEW} applied`)
+  // Changed and left, so it is the view that brings it back.
+  await page.getByRole('button', { name: 'Remove filter Rating ≥ 7' }).click()
+  await page.getByRole('radio', { name: 'List', exact: true }).click()
+  await expect(page.getByTestId('advanced-query-total')).toHaveText('56 matching blocks')
+  await navigateToView(page, 'Pages')
+  await navigateToView(page, 'Advanced query')
+  await (
+    await openSavedViews(page)
+  )
+    .getByRole('button', { name: `Apply view ${VIEW}`, exact: true })
+    .click()
+  await expectBest(table)
+  await expect(page.getByRole('group', { name: 'Filter: Rating ≥ 7' })).toBeVisible()
+
+  await pickViewAction(page, VIEW, 'Copy as query block')
+  await expect.poll(() => readClipboard(page)).toContain('table:true')
+  const line = await readClipboard(page)
+  expect(line).toBe(
+    '{{query tapir table:true filters:rating:gte:7 columns:rating sort:rating:desc}}',
+  )
+  await navigateToView(page, 'Pages')
+  await createPageFromPagesView(page, 'Best books')
+  await pasteText(page.locator('[data-testid="block-editor"] [contenteditable="true"]'), line)
+  await saveBlock(page)
+  await expectBest(page.getByTestId('query-result'))
+  await openPageByTitle(page, 'Projects')
+  await openPageByTitle(page, 'Best books')
+  await expectBest(page.getByTestId('query-result'))
+})
+
+test('a press on the next cell opens it, though the last one is being saved @search', async ({
+  page,
+}) => {
+  await seedRated(page)
+  await navigateToView(page, 'Advanced query')
+  await page.getByRole('searchbox', { name: 'Full-text search' }).fill('tapir')
+  await expect(page.getByTestId('advanced-query-total')).toHaveText('56 matching blocks')
+  await page.getByRole('radio', { name: 'Table', exact: true }).click()
+  const rows = page.getByTestId('advanced-query-table').locator('[data-query-result]')
+  const cell = (n: number) => rows.nth(n).getByRole('button', { name: /^Edit Rating/ })
+  const editor = (n: number) => rows.nth(n).getByRole('spinbutton')
+  await cell(0).click()
+  for (const n of [0, 1, 2, 3, 4]) {
+    await editor(n).fill('3')
+    // As long as a finger holds it: the write is under way when it is let go.
+    await cell(n + 1).click({ delay: 80 })
+    await expect(editor(n + 1)).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+  await expect(rows.getByRole('button', { name: 'Edit Rating: 3' })).toHaveCount(5)
 })

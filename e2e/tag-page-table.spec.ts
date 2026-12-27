@@ -12,6 +12,9 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
+  carryOver,
+  centerOf,
+  chooseSelectOption,
   clearInvokeCalls,
   expect,
   expectNoHorizontalOverflow,
@@ -21,7 +24,9 @@ import {
   navigateToView,
   pageTitle,
   test,
+  typeDate,
   waitForBoot,
+  withTouch,
 } from './helpers'
 
 const SPACE = SEED_IDS.SPACE_PERSONAL
@@ -309,6 +314,88 @@ test('a nested tag also has its parents’ columns, and + adds one of its own @p
   await expect(headings).toHaveText(['Title', 'Effort', 'Author', 'Rating', ''])
 })
 
+test('Include nested tags adds what carries book/novel, and stays on after going away @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [AUTHOR])
+  const novel = await createTag(page, 'book/novel', [])
+  const atlas = await createPage(page, 'Atlas')
+  await tag(page, atlas, book)
+  const dune = await createPage(page, 'Dune')
+  await tag(page, dune, novel)
+  const lent = await createBlock(page, 'Lent to a friend', dune)
+  await tag(page, lent, novel)
+
+  let table = await openTag(page, 'book')
+  const toggle = page.getByRole('switch', { name: 'Include nested tags' })
+  await expect(toggle).not.toBeChecked()
+  await expect(titles(table)).toHaveText(['Atlas'])
+  await expect(alsoTagged(page)).toHaveCount(0)
+
+  await toggle.press('Space')
+  await expect(toggle).toBeChecked()
+  await expect(toggle).toBeFocused()
+  await expect(titles(table)).toHaveText(['Dune', 'Atlas'])
+  await expect(alsoTagged(page)).toContainText('Lent to a friend')
+
+  table = await openTag(page, 'book')
+  await expect(toggle).toBeChecked()
+  await expect(titles(table)).toHaveText(['Dune', 'Atlas'])
+  await toggle.click()
+  await expect(titles(table)).toHaveText(['Atlas'])
+  await expect(alsoTagged(page)).toHaveCount(0)
+
+  // Nothing is nested under the nested tag.
+  await openTag(page, 'book/novel')
+  await expect(toggle).toHaveCount(0)
+})
+
+test('a renamed property keeps its place, sort and filter in the table, and Undo takes them back @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [
+    { key: 'shelf', type: 'text' },
+    { key: 'pages', type: 'number' },
+  ])
+  for (const [name, shelf] of [
+    ['Atlas', 'oak'],
+    ['Dune', 'pine'],
+    ['Emma', 'oak, top'],
+  ] as const) {
+    const id = await createPage(page, name)
+    await setProperty(page, id, 'shelf', { value_text: shelf })
+    await tag(page, id, book)
+  }
+  const shelf = { type: 'Property', key: 'shelf' }
+  await setProperty(page, book, 'tag_table', {
+    value_text: JSON.stringify({
+      sort: [{ source: shelf, desc: true }],
+      order: ['pages', 'shelf'],
+      hidden: [],
+      filters: [{ column: 'shelf', op: 'contains', values: ['oak'] }],
+      nested: false,
+    }),
+  })
+  const headings = page.getByTestId('tagged-table').getByRole('columnheader')
+
+  const { op_refs: ops } = await ipc<{ op_refs: unknown[] }>(page, 'rename_property_key', {
+    spaceId: SPACE,
+    oldKey: 'shelf',
+    newKey: 'place',
+  })
+  let table = await openTag(page, 'book')
+  await expect(headings).toHaveText(['Title', 'Pages', 'Place', ''])
+  await expect(headings.nth(2)).toHaveAttribute('aria-sort', 'descending')
+  await expect(titles(table)).toHaveText(['Emma', 'Atlas'])
+
+  await ipc(page, 'undo_ops', { ops })
+  table = await openTag(page, 'book')
+  await expect(headings).toHaveText(['Title', 'Pages', 'Shelf', ''])
+  await expect(titles(table)).toHaveText(['Emma', 'Atlas'])
+})
+
 test('a long title uses the room its column has @pages', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await waitForBoot(page)
@@ -323,7 +410,9 @@ test('a long title uses the room its column has @pages', async ({ page }) => {
   ).toBeLessThanOrEqual(0)
 })
 
-test('120 pages load in batches, and a sort says what it covers @pages', async ({ page }) => {
+test('120 pages load in batches, and a heading sorts all of them, kept on the tag @pages', async ({
+  page,
+}) => {
   await waitForBoot(page)
   await installIpcRecorder(page)
   const book = await createTag(page, 'book', [RATING])
@@ -342,15 +431,168 @@ test('120 pages load in batches, and a sort says what it covers @pages', async (
   const batches = await getInvokeCalls(page, 'get_batch_properties')
   expect(batches.map((args) => (args['blockIds'] as string[]).length)).toEqual([50])
 
-  await expect(page.getByTestId('query-sort-partial-notice')).toHaveCount(0)
-  await table.getByRole('button', { name: /^Sort .*Rating/ }).click()
-  // By size: 21 is the smallest of the hundred loaded, 100 is not before it.
-  await expect(titles(table).first()).toHaveText('Book 21')
-  await expect(page.getByTestId('query-sort-partial-notice')).toContainText('100')
-  await page.getByRole('button', { name: 'Load more' }).click()
-  await expect(titles(table)).toHaveCount(120)
+  // By size over all 120, not over the hundred loaded, whose smallest is 21.
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
   await expect(titles(table).first()).toHaveText('Book 1')
-  await expect(page.getByTestId('query-sort-partial-notice')).toHaveCount(0)
+  await table.getByRole('button', { name: 'Sort by Rating' }).click()
+  await expect(titles(table).first()).toHaveText('Book 120')
+  await expect(titles(table).nth(20)).toHaveText('Book 100')
+
+  await navigateToView(page, 'Pages')
+  await openTag(page, 'book')
+  await expect(titles(table).nth(20)).toHaveText('Book 100')
+  await expect(table.getByRole('columnheader', { name: 'Sort by Rating' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  )
+})
+
+test('Shift and a click sort the ties by a second column, a title without regard to case @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [RATING])
+  for (const [title, rating] of [
+    ['beta', 5],
+    ['Alpha', 5],
+    ['Unrated', null],
+    ['Gamma', 3],
+  ] as const) {
+    const id = await createPage(page, title)
+    await tag(page, id, book)
+    if (rating !== null) await setProperty(page, id, 'rating', { value_num: rating })
+  }
+  const table = await openTag(page, 'book')
+  const rating = table.getByRole('button', { name: /^Sort by Rating/ })
+  await rating.click()
+  await rating.click()
+  await table.getByRole('button', { name: 'Sort by Title' }).click({ modifiers: ['Shift'] })
+  await expect(titles(table)).toHaveText(['Alpha', 'beta', 'Gamma', 'Unrated'])
+
+  // From the keyboard: down, then off again.
+  await table.getByRole('button', { name: 'Sort by Title, 2 of 2' }).press('Shift+Enter')
+  await expect(titles(table)).toHaveText(['beta', 'Alpha', 'Gamma', 'Unrated'])
+  await table.getByRole('button', { name: 'Sort by Title, 2 of 2' }).press('Shift+Enter')
+  await expect(table.getByRole('button', { name: 'Sort by Title', exact: true })).toBeFocused()
+  await rating.click()
+  await expect(rating.locator('xpath=ancestor::th')).toHaveAttribute('aria-sort', 'none')
+  await expect(titles(table)).toHaveText(['Gamma', 'Unrated', 'Alpha', 'beta'])
+})
+
+const headings = (table: Locator): Locator => table.getByRole('columnheader')
+
+test('a heading dragged or moved from its menu, and a hidden one, stay so after going away @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const text = (key: string) => ({ key, type: 'text' })
+  const book = await createTag(page, 'book', [AUTHOR, text('series'), text('shelf')])
+  await tag(page, await createPage(page, 'Dune'), book)
+  const table = await openTag(page, 'book')
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Series', 'Shelf', ''])
+
+  // Onto the last column: the line stands after it, and so does the column.
+  const author = table.getByRole('button', { name: 'Sort by Author' })
+  const from = await centerOf(author, 'the heading')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await carryOver(from, headings(table).nth(3), (x, y) => page.mouse.move(x, y), 8)
+  const line = await centerOf(page.getByTestId('column-drop-line'), 'the drop line')
+  const shelf = await headings(table).nth(3).boundingBox()
+  expect(Math.abs(line.x - ((shelf?.x ?? 0) + (shelf?.width ?? 0)))).toBeLessThan(3)
+  await page.mouse.up()
+  await expect(headings(table)).toHaveText(['Title', 'Series', 'Shelf', 'Author', ''])
+  // The drag's release is no press on the heading.
+  await expect(headings(table).nth(3)).toHaveAttribute('aria-sort', 'none')
+
+  const menu = table.getByRole('button', { name: 'Options for Author' })
+  const moveLeft = page.getByRole('button', { name: 'Move left' })
+  // For a moment after a drop the drag takes every click, the one Enter makes too.
+  await expect(async () => {
+    await menu.press('Enter')
+    await expect(moveLeft).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await moveLeft.click()
+  await expect(headings(table)).toHaveText(['Title', 'Series', 'Author', 'Shelf', ''])
+  await expect(menu).toBeFocused()
+  await table.getByRole('button', { name: 'Sort by Series' }).click({ button: 'right' })
+  await page.getByRole('button', { name: 'Hide' }).click()
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', ''])
+
+  await navigateToView(page, 'Pages')
+  await openTag(page, 'book')
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', ''])
+  await table.getByRole('button', { name: 'Choose columns' }).click()
+  await page.getByRole('checkbox', { name: 'Series' }).click()
+  await expect(headings(table)).toHaveText(['Title', 'Author', 'Shelf', 'Series', ''])
+})
+
+test('headings filter by a page, a day and a checkbox, together, and the tag keeps it @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const book = await createTag(page, 'book', [
+    { key: 'writer', type: 'ref' },
+    { key: 'finished', type: 'datetime' },
+    { key: 'lent', type: 'boolean' },
+  ])
+  const herbert = await createPage(page, 'Frank Herbert')
+  const eliot = await createPage(page, 'George Eliot')
+  for (const [title, writer, finished, lent] of [
+    ['Dune', herbert, '2020-03-01T12:00Z', true],
+    ['Children of Dune', herbert, '2020-03-09T12:00Z', false],
+    ['Dune Messiah', herbert, null, null],
+    ['Middlemarch', eliot, '2020-03-01T12:00Z', null],
+  ] as const) {
+    const id = await createPage(page, title)
+    await tag(page, id, book)
+    await setProperty(page, id, 'writer', { value_ref: writer })
+    if (finished !== null) await setProperty(page, id, 'finished', { value_date: finished })
+    if (lent !== null) await setProperty(page, id, 'lent', { value_bool: lent })
+  }
+  const table = await openTag(page, 'book')
+  await expect(titles(table)).toHaveCount(4)
+  const form = page.getByTestId('column-filter-form')
+  const openForm = async (column: string) => {
+    // The one before it takes a moment to go.
+    await expect(form).toHaveCount(0)
+    await table.getByRole('button', { name: `Options for ${column}` }).press('Enter')
+    await activePopover(page).getByRole('button', { name: 'Filter…' }).press('Enter')
+    await expect(form).toBeVisible()
+  }
+  const ask = (what: string) => chooseSelectOption(page, 'What to ask', what)
+  const add = () => form.getByRole('button', { name: 'Add', exact: true }).click()
+
+  await openForm('Writer')
+  await form.getByRole('button', { name: 'Frank Herbert' }).click()
+  await add()
+  await expect(titles(table)).toHaveText(['Dune Messiah', 'Children of Dune', 'Dune'])
+  await expect(page.getByRole('group', { name: 'Filter: Writer is Frank Herbert' })).toBeVisible()
+
+  // Not lent is what is false and what nobody has said.
+  await openForm('Lent')
+  await ask('is not checked')
+  await add()
+  await expect(titles(table)).toHaveText(['Dune Messiah', 'Children of Dune'])
+
+  await navigateToView(page, 'Pages')
+  await openTag(page, 'book')
+  await expect(titles(table)).toHaveText(['Dune Messiah', 'Children of Dune'])
+  await page.getByRole('button', { name: 'Remove filter Lent is not checked' }).click()
+  await page.getByRole('button', { name: 'Remove filter Writer is Frank Herbert' }).click()
+  await expect(titles(table)).toHaveCount(4)
+
+  await openForm('Finished')
+  await ask('is empty')
+  await add()
+  await expect(titles(table)).toHaveText(['Dune Messiah'])
+  await page.getByRole('button', { name: 'Remove filter Finished is empty' }).click()
+  await openForm('Finished')
+  await ask('is between')
+  await typeDate(page, form.getByRole('button', { name: 'From', exact: true }), '2020-02-28')
+  await typeDate(page, form.getByRole('button', { name: 'To', exact: true }), '2020-03-01')
+  await add()
+  await expect(titles(table)).toHaveText(['Middlemarch', 'Dune'])
 })
 
 test('on a phone the table scrolls inside its own area @pages', async ({ page }) => {
@@ -384,5 +626,63 @@ test.describe('with a finger @pages', () => {
     if (box === null) throw new Error('the row has no box')
     await page.touchscreen.tap(box.x + 30, box.y + 4)
     await expect(pageTitle(page)).toHaveText('Dune')
+  })
+
+  test('a hold and a drag move a column, a swipe scrolls the table, and a tap opens the sheet', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const keys = ['author', 'series', 'publisher', 'language', 'translator']
+    const book = await createTag(
+      page,
+      'book',
+      keys.map((key) => ({ key, type: 'text' })),
+    )
+    await tag(page, await createPage(page, 'Dune'), book)
+    const table = await openTag(page, 'book')
+    const heading = table.getByRole('button', { name: 'Author', exact: true })
+    const first = await centerOf(heading, 'the heading')
+
+    await withTouch(page, async (touch) => {
+      await touch.start(first.x, first.y)
+      await expect(headings(table).nth(1)).toHaveCSS('opacity', '0.5')
+      await carryOver(first, headings(table).nth(2), touch.move, 8)
+      await expect(page.getByTestId('column-drop-line')).toBeVisible()
+      await touch.end()
+    })
+    await expect(headings(table)).toHaveText([
+      'Title',
+      'Series',
+      'Author',
+      'Publisher',
+      'Language',
+      'Translator',
+      '',
+    ])
+
+    const scroller = table.locator('[data-slot="scroll-area-viewport"]')
+    const at = () => scroller.evaluate((el) => el.scrollLeft)
+    const before = await at()
+    const swipe = await centerOf(headings(table).nth(2), 'the heading')
+    await withTouch(page, async (touch) => {
+      await touch.start(swipe.x, swipe.y)
+      for (let dx = 10; dx <= 120; dx += 10) await touch.move(swipe.x - dx, swipe.y)
+      await touch.end()
+    })
+    await expect.poll(at).toBeGreaterThan(before + 50)
+
+    await heading.tap()
+    const sheet = page.getByRole('dialog', { name: 'Author' })
+    await sheet.getByRole('button', { name: 'Filter…' }).tap()
+    await sheet.getByRole('textbox', { name: 'Value' }).fill('Eliot')
+    await sheet.getByRole('button', { name: 'Add', exact: true }).tap()
+    await expect(titles(table)).toHaveCount(0)
+    await expectNoHorizontalOverflow(page)
+    await page.getByRole('button', { name: 'Remove filter Author contains Eliot' }).tap()
+    await expect(titles(table)).toHaveText(['Dune'])
+
+    await heading.tap()
+    await sheet.getByRole('button', { name: 'Hide' }).tap()
+    await expect(headings(table)).toHaveCount(6)
   })
 })

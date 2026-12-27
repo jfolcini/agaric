@@ -62,7 +62,7 @@ The script is best-effort and idempotent: tools already on PATH are skipped (a p
 
 ### Linux
 
-Install what CI installs (the apt lists in `.github/workflows/ci.yml` and `release.yml` are authoritative — `libayatana-appindicator3-dev`, `patchelf` and the `gstreamer1.0-*` packages are needed only for bundling):
+Install what CI installs (the apt list of `scripts/in-jammy.sh`, the container CI bundles in, is authoritative — `libayatana-appindicator3-dev`, `patchelf` and the `gstreamer1.0-*` packages are needed only for bundling):
 
 ```bash
 sudo apt install -y \
@@ -342,7 +342,7 @@ The guard also checks the second half of the requirement on APKs: a library the 
 
 ## Releasing
 
-One command, from a clean `main`. First burn down, in an ordinary PR, every kill-date marker at or below the new version: the `remove-after-markers` hook fails the bump commit itself and names each one.
+One command, from a clean `main`. First, in an ordinary PR, burn down every kill-date marker at or below the new version (the `remove-after-markers` hook fails the bump commit itself and names each one), and write the Microsoft Store's *What's new* for it, in every language of [`packaging/msstore/listing.md`](../packaging/msstore/listing.md).
 
 ```bash
 scripts/release.sh <new-version>          # e.g. scripts/release.sh 0.2.1
@@ -399,13 +399,15 @@ Each store workflow first checks its file with `gh attestation verify` against t
 1. **`verify-version`** — fail-fast if the tag's version doesn't match the manifests (it's the first job; the bump already happened locally).
 2. **`validate`** — the `_validate.yml` gate CI runs.
 3. **`e2e-tauri`** — the real-backend WebdriverIO lane (`e2e-tauri-weekly.yml`) over every spec, beside the builds; a red run blocks `publish-release`.
-4. **`build-and-release`** — Linux + Windows + macOS (x86_64 + aarch64) desktop bundles, uploaded unsigned to a draft Release created up front.
-5. **`android-launch-smoke`** — builds a release-profile x86_64 APK (`android-launch-smoke.yml`), launches it on an emulator and fails on a dead process or a crash in logcat, then runs `scripts/android-e2e-safe-area.mjs`, `scripts/android-e2e-persist.mjs` (a typed block survives `am force-stop`), `scripts/android-e2e-entry-points.mjs` (the icon's shortcuts, the quick settings tile and another app's text selection) and `scripts/android-e2e-reminders.mjs` (a due task announced with the app closed); the nightly lane runs the same workflow.
-6. **`android-build-and-release`** — the APK and App Bundle, built once the launch smoke is green, beside the desktop builds. It hands them on unsigned, as the run's `android-unsigned` artifact, and restores no cache.
-7. **Provenance + SBOMs** — each artifact gets a Sigstore bundle (`*.sigstore.json` — signature) and an in-toto SLSA statement (`*.intoto.jsonl` — provenance, what OpenSSF Scorecard's Signed-Releases provenance probe matches), plus, per platform, SPDX + CycloneDX SBOMs and an OpenVEX document written from that SBOM (`.github/actions/syft-sbom`): see SECURITY.md § Mitigations, "SBOM and OpenVEX".
-8. **`sign`** — waits for your approval in the `release` environment once every build is done, then signs in one go: it checks the attestation of every file it is about to sign, signs the APK, the App Bundle and the updater payloads, attests the signed Android files, verifies every updater `.sig` with `minisign` against the pubkey pinned in `tauri.conf.json` (#2971), and writes the `latest.json` the in-app updater fetches. Without a signing secret it fails, so the release stays a draft.
-9. **`finalize-release-notes`** — writes the draft's final notes: the changelog and a recipe for verifying the SLSA provenance.
-10. **`publish-release`** — gated on *every* terminal job above reporting success, waits for your approval in the `release-publish` environment ([Trying the draft](#trying-the-draft)), refuses a version older than the newest release, runs `gh attestation verify` on every attested file of the draft, then publishes it and marks it Latest.
+4. **`build-desktop`** — Linux + Windows + macOS (x86_64 + aarch64) desktop bundles, compiled by `_desktop-build.yml` with a token that can only read: no `id-token` or `attestations` permission, no secret, no cache. Each target's bundles, SBOMs and OpenVEX document leave it as the run's `desktop-<target>` artifact, and the job reports their sha256s as its output. The weekly `desktop-boot` lane of `scheduled-deep-checks.yml` runs the same workflow for Windows and the Intel Mac.
+5. **`attest-desktop`** — compiles nothing and installs no package. For each target it downloads that artifact, checks every file against the sha256s the build reported (`scripts/handover.mjs`: a changed, missing or extra file fails the release), attests the files and uploads them, unsigned, to a draft Release it creates.
+6. **`android-launch-smoke`** — builds a release-profile x86_64 APK (`android-launch-smoke.yml`), launches it on an emulator and fails on a dead process or a crash in logcat, then runs `scripts/android-e2e-safe-area.mjs`, `scripts/android-e2e-persist.mjs` (a typed block survives `am force-stop`), `scripts/android-e2e-entry-points.mjs` (the icon's shortcuts, the quick settings tile and another app's text selection) and `scripts/android-e2e-reminders.mjs` (a due task announced with the app closed); the nightly lane runs the same workflow.
+7. **`android-build-and-release`** — the APK and App Bundle, built once the launch smoke is green, beside the desktop builds, with a token that can only read, as `build-desktop` has. It hands them on unsigned, as the run's `android-unsigned` artifact, reports their sha256s as its output, and restores no cache.
+8. **`attest-android`** — compiles nothing and installs no package. It checks that artifact against the sha256s the build reported, as `attest-desktop` does, and attests the unsigned files; `sign` takes them from the artifact.
+9. **Provenance + SBOMs** — each artifact gets a Sigstore bundle (`*.sigstore.json` — signature) and an in-toto SLSA statement (`*.intoto.jsonl` — provenance, what OpenSSF Scorecard's Signed-Releases provenance probe matches), plus, per platform, SPDX + CycloneDX SBOMs and an OpenVEX document written from that SBOM (`.github/actions/syft-sbom`): see SECURITY.md § Mitigations, "SBOM and OpenVEX".
+10. **`sign`** — waits for your approval in the `release` environment once every build is done, then signs in one go: it checks the attestation of every file it is about to sign, signs the APK, the App Bundle and the updater payloads, attests the signed Android files, verifies every updater `.sig` with `minisign` against the pubkey pinned in `tauri.conf.json` (#2971), and writes the `latest.json` the in-app updater fetches. Without a signing secret it fails, so the release stays a draft.
+11. **`finalize-release-notes`** — writes the draft's final notes: the changelog and a recipe for verifying the SLSA provenance.
+12. **`publish-release`** — gated on *every* terminal job above reporting success, waits for your approval in the `release-publish` environment ([Trying the draft](#trying-the-draft)), refuses a version older than the newest release, runs `gh attestation verify` on every attested file of the draft, then publishes it and marks it Latest.
 
 ### If a release tag fails at `verify-version`
 
@@ -433,22 +435,26 @@ git push --no-verify origin <version>         # starts the workflow again
 
 This is the push `scripts/bump-version.sh` ends with, so the same rules apply: the tag must verify, and the `release` environment still waits for your approval. `git verify-tag` checks only the signature locally; the script also asks GitHub whether the tag object is verified (`release_require_verified_tag`) and this manual path skips that, so confirm the tag shows Verified on GitHub.
 
-The `gh release delete` line deletes a leftover draft only: a failed run that got as far as `build-and-release` created one for the tag up front, and the next run would reuse it.
+The `gh release delete` line deletes a leftover draft only: a failed run that got as far as `attest-desktop` created one for the tag, and the next run would reuse it.
 
 ### Microsoft Store
 
 `.github/workflows/publish-msstore.yml` turns each published release's `.msi` into an MSIX and submits it to the Store. No certificate of ours is involved: the Store signs an MSIX after certification, while an MSI or EXE submission would need our own Authenticode signature. Installed from the Store, the app runs from `C:\Program Files\WindowsApps\…`, turns its own updater off, and the Store updates it.
 
-**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, *Actions › Publish to Microsoft Store › Run workflow* with a tag, dispatched from `main` (the only branch the federated credential matches, so a run from another branch fails its login), builds and validates the MSIX, uploads it as the run's `msix` artifact, logs in to the Store once the setup below exists, and submits it only with *submit* ticked: a run without *submit* checks the login. Until the variables and secrets below exist, a release's run stops at a notice and a manual run builds with a placeholder identity.
+**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, *Actions › Publish to Microsoft Store › Run workflow* with a tag, dispatched from `main` (the only branch the federated credential matches, so a run from another branch fails its login), builds and validates the MSIX, uploads it as the run's `msix` artifact, logs in to the Store once the setup below exists, and does what *send* says: *nothing* only checks the login, *draft* leaves a draft in Partner Center, and *submission* submits it. Until the variables and secrets below exist, a release's run stops at a notice and a manual run builds with a placeholder identity.
 
 **Each release:**
 
 1. Downloads `Agaric_<version>_x64_en-US.msi` from the release and checks it with `gh attestation verify` against the provenance `release.yml` recorded when it built that tag.
 2. Unpacks `agaric.exe` and the `agaric-mcp` bridge from it with an administrative install (`msiexec /a`), which only copies the files out: no registry, shortcuts or custom actions.
 3. Writes the manifest from [`packaging/msstore/AppxManifest.xml`](../packaging/msstore/AppxManifest.xml) and the logos from `src-tauri/icons/icon.png` (`scripts/msstore-stage.sh`), indexes the logos with MakePri and packs with MakeAppx, which validates the manifest and the files it names. Both come with the Windows SDK on the runner image. The package version is the tag's `x.y.z.0`.
-4. Submits with the [Microsoft Store Developer CLI](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview), pinned in `pins.txt`. `msstore publish` deletes any draft submission, copies a new one from the last published submission (listing, screenshots, age rating), puts the package in it and commits it to certification.
+4. Submits with the [Microsoft Store Developer CLI](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview), pinned in `pins.txt`. It deletes any draft submission, copies a new one from the last published submission (listing, screenshots, age rating) and puts the package in it. `scripts/msstore-listing.mjs` puts the texts of [`listing.md`](../packaging/msstore/listing.md) in that draft, and it goes to certification.
 
-So edit the listing between releases and submit it from Partner Center, once the last release's submission is through certification, or the next release's run discards the draft. Its text is kept in [`packaging/msstore/listing.md`](../packaging/msstore/listing.md), and `just pictures stores` takes its screenshots. A release that lands while the previous submission is still in certification fails to submit; once certification is through, run the workflow by hand with that tag and *submit*. The Windows App Certification Kit does not run here: the runner image does not list it, and it installs the package, which only a signed package allows. The Store's certification runs its tests on every submission.
+**The listing.** The descriptions, features and *What's new* of every release come from `listing.md`, in each language, over what Partner Center holds. *What's new* belongs to the version its heading names: any other release goes out without one, and its run warns. The screenshots and their captions live only in Partner Center; `just pictures stores` takes the screenshots. Change those there between releases, and submit once the last release's submission is through certification, or the next release's run discards the draft. Add a language there first too, with its screenshots, then to `listing.md`.
+
+**To look before it goes out,** run the workflow by hand with *send* on *draft* and open the draft in Partner Center. Change nothing in it there: Microsoft's API [can no longer change or submit](https://learn.microsoft.com/en-us/windows/uwp/monetize/manage-app-submissions) a draft of its own that Partner Center edited. Delete it, or leave it for the next run to replace.
+
+A release that lands while the previous submission is still in certification fails to submit; once certification is through, run the workflow by hand with that tag and *send* on *submission*. The Windows App Certification Kit does not run here: the runner image does not list it, and it installs the package, which only a signed package allows. The Store's certification runs its tests on every submission.
 
 **One-time setup:**
 
@@ -470,7 +476,7 @@ So edit the listing between releases and submit it from Partner Center, once the
    - *Properties*: the category, and the privacy policy URL `https://github.com/jfolcini/agaric/blob/main/PRIVACY.md`.
    - *Age ratings*: the IARC questionnaire.
    - *Packages*: the `.msix`, and under *Device family availability* tick **Windows 10/11 Desktop**: unticked, the Store lists the app but [no new user on a PC can get it](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/upload-app-packages#device-family-availability). Later submissions copy the setting, so correcting it takes a new submission from Partner Center.
-   - *Store listings*, English (United States): the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). Each language the manifest's `Resources` lists needs its own listing.
+   - *Store listings*, English (United States), German, French and Spanish: the text and screenshots of [`listing.md`](../packaging/msstore/listing.md). The manifest's `Resources` lists English alone, whose listing the Store then asks for; add the other three by hand (*Add/remove languages*).
    - *Submission options*: why the package declares the restricted capability `runFullTrust`: Agaric is a desktop app that runs as an ordinary Win32 process, with a local database and a LAN sync server.
 
    Submit it and wait until it is published. From the next release on, the workflow submits by itself.
@@ -487,9 +493,9 @@ So edit the listing between releases and submit it from Partner Center, once the
 
 ### Snap Store
 
-`packaging/snap/snapcraft.yaml` makes the release's `.deb` into a strictly confined core24 snap, with WebKitGTK and GTK from the GNOME extension's content snap. `.github/workflows/publish-snap.yml` builds it with LXD (`snapcore/action-build`), keeps the `.snap` as the run's `snap` artifact, installs and starts it, and releases it to `stable` only if it finishes its boot and stays up. The app turns its own updater off in its own snap (`SNAP_NAME` is `agaric`), so the store's refreshes are its only updates.
+`packaging/snap/snapcraft.yaml` makes the release's `.deb` into a strictly confined core24 snap, with WebKitGTK and GTK from the GNOME extension's content snap. `.github/workflows/publish-snap.yml` has two jobs. `build` has no secret: it builds the snap with LXD (`snapcore/action-build`), keeps the `.snap` as the run's `snap` artifact, installs and starts it, and fails unless it finishes its boot and stays up. `publish` holds the store login and neither builds nor runs the app: it takes that artifact, checks that it is the one file `build` made, by name and sha256, and releases it to `stable`. The app turns its own updater off in its own snap (`SNAP_NAME` is `agaric`), so the store's refreshes are its only updates.
 
-**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, `gh workflow run publish-snap.yml -f tag=<version>` builds the snap of a published release, and releases it only with `-f publish=true`; dispatch it from `main`, the only branch its environment accepts. Until the secret below exists, a release's run stops at a notice and a manual run builds only.
+**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, `gh workflow run publish-snap.yml -f tag=<version>` builds the snap of a published release, and releases it only with `-f publish=true`. A build-only run can be dispatched from any branch (`--ref`), to try a change to the snap; one that publishes only from `main`, the only branch the `publish` job's environment accepts. Without the secret below, `build` still runs and `publish` fails.
 
 One-time setup:
 
@@ -510,7 +516,7 @@ The snap declares no interface the store reviews by hand: a second launch reache
 
 **The listing.** The summary, description, links and licence come from `snapcraft.yaml`, and the dashboard's Listing page (`snapcraft.io/agaric/listing`) holds a copy of them that a change to the yaml should repeat. The category, screenshots, banner and video exist only on that page; `just pictures stores` takes the screenshots, the banner and the animated demo. The dashboard's Builds tab, Canonical's build service, stays unlinked: it would build the repository on Launchpad, where the yaml finds no `agaric.deb`. The store page's Security tab takes Build, Commit and the SBOM from Canonical's build records, so they show as unavailable here; the release's SBOMs and provenance are on GitHub, which the description links.
 
-From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 4, then re-run the failed job.
+From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails in its `publish` job and that release is not in the store: repeat step 4, then re-run the failed job, which releases the snap already built.
 
 The workflow only starts the installed snap; the rest has not been tried in one yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
 

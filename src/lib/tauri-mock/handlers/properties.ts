@@ -10,12 +10,14 @@
  */
 
 import type {
+  OpRef,
   PropertyMergeCounts,
   PropertyTypeChangeCounts,
   PropertyUnfitCounts,
   TaggedWriteCounts,
   UnfitMoveCounts,
   UnfitValueReplacement,
+  SortKey,
 } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
 import {
@@ -48,6 +50,7 @@ import {
   assertSelectOption,
   assertValidSetPropertyValue,
   definitionSpaceOf,
+  isKeyList,
   isLiveSpace,
   notFoundRejection,
   onLocalDay,
@@ -59,6 +62,7 @@ import {
   storedPropertyFields,
   validationRejection,
   readActiveSpaceScope,
+  sameText,
   refInclusiveTags,
   tagAndNestedIds,
 } from '@/lib/tauri-mock/handlers/shared'
@@ -183,6 +187,123 @@ export function writePropertyRow(
     key,
     from_value: prior ? typedValueOf(prior) : null,
   })
+}
+
+/** Whether `tag`, or a tag it nests under, lists `key`. */
+function offersKey(tag: Record<string, unknown>, key: string): boolean {
+  const name = foldAsciiUppercase(tag['content'] as string)
+  return [...blocks.values()].some((other) => {
+    const listed = properties.get(other['id'] as string)?.get('tag_properties')?.['value_list']
+    return (
+      Array.isArray(listed) &&
+      listed.includes(key) &&
+      ownerSpaceOf(other) === ownerSpaceOf(tag) &&
+      (other === tag ||
+        (other['block_type'] === 'tag' &&
+          other['deleted_at'] == null &&
+          name.startsWith(`${foldAsciiUppercase(other['content'] as string)}/`)))
+    )
+  })
+}
+
+/** `value` as `serde_json` writes it, the keys of every object in order. */
+const sortedJson = (value: unknown): string =>
+  JSON.stringify(value, (_, part: unknown) =>
+    typeof part === 'object' && part !== null && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => compareUtf8Bytes(a, b)))
+      : part,
+  )
+
+/** `moved_table` (`commands/property_keys.rs`); `null` when `text` does not name `oldKey`. */
+function movedTable(
+  text: unknown,
+  oldKey: string,
+  newKey: string,
+  offersNew: boolean,
+): string | null {
+  if (typeof text !== 'string') return null
+  const table = JSON.parse(text) as Record<string, unknown>
+  let named = false
+  const follow = <T>(part: string, keyOf: (item: T) => unknown, withKey: (item: T) => T): void => {
+    const items = table[part]
+    if (!Array.isArray(items)) return
+    named ||= items.some((item) => keyOf(item) === oldKey)
+    const kept =
+      part === 'filters' || (part === 'sort' && !items.some((item) => keyOf(item) === newKey))
+    const dropped = offersNew ? oldKey : newKey
+    const moved = items
+      .filter((item) => kept || keyOf(item) !== dropped)
+      .map((item) => (keyOf(item) === oldKey ? withKey(item) : item))
+    table[part] = [...new Map(moved.map((item) => [sortedJson(item), item])).values()]
+  }
+  follow<SortKey>(
+    'sort',
+    ({ source }) => (source.type === 'Property' ? source.key : null),
+    (item) => ({ ...item, source: { type: 'Property', key: newKey } }),
+  )
+  for (const part of ['order', 'hidden']) {
+    follow<string>(
+      part,
+      (key) => key,
+      () => newKey,
+    )
+  }
+  follow<{ column: string }>(
+    'filters',
+    ({ column }) => column,
+    (item) => ({ ...item, column: newKey }),
+  )
+  return named ? sortedJson(table) : null
+}
+
+/**
+ * `move_tag_key` (`commands/property_keys.rs`): every tag of `spaceId` that
+ * lists `oldKey`, the Trash's included, lists and gives a default for `newKey`
+ * in its place, keeping what it has under a `newKey` it lists, and shows its
+ * table by it. Appends the ops to `response`'s.
+ */
+function withTagKeyMoved(
+  response: Record<string, unknown>,
+  spaceId: string,
+  oldKey: string,
+  newKey: string,
+): Record<string, unknown> {
+  const refs: OpRef[] = []
+  const write = (tagId: string, key: string, value: Record<string, unknown>): void => {
+    const op = writePropertyRow(tagId, key, value)
+    refs.push({ device_id: op.device_id, seq: op.seq })
+  }
+  // Read before a list changes, as the backend does.
+  const offersNew = new Set([...blocks.values()].filter((tag) => offersKey(tag, newKey)))
+  for (const id of [...properties.keys()].toSorted(compareUtf8Bytes)) {
+    const tag = blocks.get(id)
+    if (tag?.['block_type'] !== 'tag' || ownerSpaceOf(tag) !== spaceId) continue
+    const text = properties.get(id)?.get('tag_defaults')?.['value_text']
+    const keys = properties.get(id)?.get('tag_properties')?.['value_list']
+    const lists = (key: string): boolean => Array.isArray(keys) && keys.includes(key)
+    const given = new Map<string, unknown>(
+      typeof text === 'string' ? Object.entries(JSON.parse(text)) : [],
+    )
+    const leftOver = !lists(newKey) && given.delete(newKey)
+    if (lists(oldKey) && (given.has(oldKey) || leftOver)) {
+      if (given.has(oldKey) && !given.has(newKey)) given.set(newKey, given.get(oldKey))
+      given.delete(oldKey)
+      const sorted = [...given].toSorted(([a], [b]) => compareUtf8Bytes(a, b))
+      write(id, 'tag_defaults', { value_text: JSON.stringify(Object.fromEntries(sorted)) })
+    }
+    for (const list of ['tag_properties', 'tag_referenced_by']) {
+      const listed = properties.get(id)?.get(list)?.['value_list']
+      if (!Array.isArray(listed) || !listed.includes(oldKey)) continue
+      const value_list = listed.includes(newKey)
+        ? listed.filter((key) => key !== oldKey)
+        : listed.map((key) => (key === oldKey ? newKey : key))
+      write(id, list, { value_list })
+    }
+    const table = properties.get(id)?.get('tag_table')?.['value_text']
+    const moved = movedTable(table, oldKey, newKey, offersNew.has(tag))
+    if (moved !== null) write(id, 'tag_table', { value_text: moved })
+  }
+  return { ...response, op_refs: [...(response['op_refs'] as OpRef[]), ...refs] }
 }
 
 /** Stamp `key` with today's date. */
@@ -661,7 +782,7 @@ function checkedListValue(
 ): unknown[] | null {
   const listDef = propertyDefinition(defSpace, key)
   if (valueList === null) {
-    if (valueCount === 1 && (listDef?.['multiple'] === true || key === 'tag_properties')) {
+    if (valueCount === 1 && (listDef?.['multiple'] === true || isKeyList(key))) {
       throw validationRejection(`Property '${key}' holds a list; set it with value_list.`)
     }
     return null
@@ -699,6 +820,17 @@ function writeTypedPropertyRow(
   return b ? { ...b, op_refs: [{ device_id: op.device_id, seq: op.seq }] } : null
 }
 
+/** A live page or content block of `spaceId`, neither under a template page nor a saved view. */
+function isQueriedRow(b: Record<string, unknown>, spaceId: string | null): boolean {
+  return (
+    (b['block_type'] === 'page' || b['block_type'] === 'content') &&
+    b['deleted_at'] == null &&
+    ownerSpaceOf(b) === spaceId &&
+    properties.get(b['page_id'] as string)?.get('template')?.['value_text'] !== 'true' &&
+    !properties.get(b['id'] as string)?.has('saved_view')
+  )
+}
+
 /**
  * The tag page's set (`tagged_rows`, `commands/tag_properties.rs`):
  * live pages and content blocks of the tag's space carrying it (or, with
@@ -709,18 +841,12 @@ function taggedBlockIds(tagId: string, includeNested: boolean): string[] {
   const tag = blocks.get(tagId)
   const tagIds = includeNested ? tagAndNestedIds(tagId) : new Set([tagId])
   return [...blocks.values()]
-    .filter((b) => {
-      const id = b['id'] as string
-      return (
-        (b['block_type'] === 'page' || b['block_type'] === 'content') &&
-        b['deleted_at'] == null &&
+    .filter(
+      (b) =>
         tag !== undefined &&
-        ownerSpaceOf(b) === ownerSpaceOf(tag) &&
-        properties.get(b['page_id'] as string)?.get('template')?.['value_text'] !== 'true' &&
-        !properties.get(id)?.has('saved_view') &&
-        [...refInclusiveTags(id)].some((t) => tagIds.has(t))
-      )
-    })
+        isQueriedRow(b, ownerSpaceOf(tag)) &&
+        [...refInclusiveTags(b['id'] as string)].some((t) => tagIds.has(t)),
+    )
     .map((b) => b['id'] as string)
     .toSorted(compareUtf8Bytes)
 }
@@ -937,8 +1063,11 @@ export const propertiesHandlers = {
       if (!prop) return false
       const text = (prop['value_text'] as string | null | undefined) ?? null
       const date = (prop['value_date'] as string | null | undefined) ?? null
+      const unordered = operator === 'eq' || operator === 'neq'
       return (
-        compare(text, valueText) &&
+        (unordered && text !== null && valueText !== null
+          ? sameText(spaceId, key, text, valueText) === (operator === 'eq')
+          : compare(text, valueText)) &&
         compare(date, valueDate, true) &&
         inSet(text) &&
         inRange(date, true)
@@ -1530,7 +1659,12 @@ export const propertiesHandlers = {
   // which the undo of either op shares.
   rename_property_key: (args) => {
     const a = args as Record<string, unknown>
-    return renamePropertyKey(a['spaceId'] as string, a['oldKey'] as string, a['newKey'] as string)
+    const [spaceId, oldKey, newKey] = [a['spaceId'], a['oldKey'], a['newKey']] as [
+      string,
+      string,
+      string,
+    ]
+    return withTagKeyMoved(renamePropertyKey(spaceId, oldKey, newKey), spaceId, oldKey, newKey)
   },
 
   // `commands/property_options.rs`; the logic is in `property-keys.ts`.
@@ -1555,12 +1689,14 @@ export const propertiesHandlers = {
 
   merge_property_key: (args) => {
     const a = args as Record<string, unknown>
-    return mergePropertyKey(
-      a['spaceId'] as string,
-      a['fromKey'] as string,
-      a['intoKey'] as string,
-      a['acknowledged'] as PropertyMergeCounts,
-    )
+    const [spaceId, fromKey, intoKey] = [a['spaceId'], a['fromKey'], a['intoKey']] as [
+      string,
+      string,
+      string,
+    ]
+    const counts = a['acknowledged'] as PropertyMergeCounts
+    const merged = mergePropertyKey(spaceId, fromKey, intoKey, counts)
+    return withTagKeyMoved(merged, spaceId, fromKey, intoKey)
   },
 
   // `commands/property_types.rs`; the logic is in
@@ -1686,6 +1822,70 @@ export const propertiesHandlers = {
   // `commands/tag_properties.rs`.
   list_suggested_properties: (args) =>
     suggestedProperties((args as Record<string, unknown>)['blockId'] as string),
+
+  // `commands/tag_references.rs`.
+  list_referencing_keys: (args) => {
+    const pageId = (args as { pageId: string }).pageId
+    const page = blocks.get(pageId)
+    const spaceId = page === undefined ? null : ownerSpaceOf(page)
+    const keys = new Set<string>()
+    for (const b of blocks.values()) {
+      if (!isQueriedRow(b, spaceId)) continue
+      for (const [key, row] of properties.get(b['id'] as string) ?? []) {
+        const list = row['value_list']
+        const def = propertyDefinition(spaceId, key)
+        const listed =
+          def?.['value_type'] === 'ref' &&
+          def['multiple'] === true &&
+          Array.isArray(list) &&
+          list.includes(pageId)
+        const held = row['value_ref'] === pageId || listed
+        if (held) keys.add(key)
+      }
+    }
+    const listing = (key: string) =>
+      [...blocks.values()]
+        .filter((tag) => {
+          const listed = properties.get(tag['id'] as string)?.get('tag_properties')?.['value_list']
+          return (
+            tag['block_type'] === 'tag' &&
+            tag['deleted_at'] == null &&
+            ownerSpaceOf(tag) === spaceId &&
+            Array.isArray(listed) &&
+            listed.includes(key)
+          )
+        })
+        .map((tag) => tag['content'] as string)
+        .toSorted((a, b) => compareUtf8Bytes(foldAsciiUppercase(a), foldAsciiUppercase(b)))
+    return [...keys].toSorted(compareUtf8Bytes).map((key) => ({ key, tags: listing(key) }))
+  },
+
+  list_reference_classes: (args) => {
+    const { spaceId, key } = args as { spaceId: string; key: string }
+    return [...blocks.values()]
+      .filter((tag) => {
+        const taken = properties.get(tag['id'] as string)?.get('tag_referenced_by')?.['value_list']
+        return (
+          tag['block_type'] === 'tag' &&
+          tag['deleted_at'] == null &&
+          ownerSpaceOf(tag) === spaceId &&
+          Array.isArray(taken) &&
+          taken.includes(key)
+        )
+      })
+      .map((tag) => ({
+        tag_id: tag['id'] as string,
+        name: tag['content'] as string,
+        page_ids: taggedBlockIds(tag['id'] as string, true).filter(
+          (id) => blocks.get(id)?.['block_type'] === 'page',
+        ),
+      }))
+      .toSorted(
+        (a, b) =>
+          compareUtf8Bytes(foldAsciiUppercase(a.name), foldAsciiUppercase(b.name)) ||
+          compareUtf8Bytes(a.tag_id, b.tag_id),
+      )
+  },
 
   preview_set_property_on_tagged_blocks: (args) =>
     planTaggedWrite((args as Record<string, unknown>)['write'] as Record<string, unknown>).counts,
@@ -1883,6 +2083,8 @@ export const propertiesHandlers = {
   | 'preview_unfit_property_move'
   | 'move_unfit_property_values'
   | 'list_suggested_properties'
+  | 'list_reference_classes'
+  | 'list_referencing_keys'
   | 'preview_set_property_on_tagged_blocks'
   | 'set_property_on_tagged_blocks'
   | 'set_canvas_properties'

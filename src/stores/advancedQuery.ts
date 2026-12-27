@@ -9,6 +9,7 @@
 import { create } from 'zustand'
 
 import type { AggregateSpec, FilterExpr, FilterPrimitive, GroupSpec, SortKey } from '@/lib/bindings'
+import { type ColumnFilter, readColumnFilters } from '@/lib/column-filter'
 import type { PageFilterWithKey } from '@/lib/filters/page-filter-with-key'
 import { isFilterExpr } from '@/lib/inline-query-spec'
 import { LEGACY_SPACE_KEY } from '@/stores/space'
@@ -118,8 +119,12 @@ export interface SavedQuerySpec {
   group_by: GroupSpec | null
   /** Global / grouped aggregates. */
   aggregates: AggregateSpec[]
-  /** Present only for a board, so a list view's payload is what it always was. */
+  /** Absent for a list, so a list view's payload is what it always was. */
   view?: QueryViewMode
+  /** The table's columns after the title, as property keys. Absent: the ones the rows hold. */
+  columns?: string[]
+  /** What the table's headings filter by, beside `filter`. Absent for none. */
+  filters?: ColumnFilter[]
 }
 
 /** The builder tree and controls as a {@link SavedQuerySpec}. */
@@ -133,7 +138,9 @@ export function serializeQuerySpec(
     fulltext: controls.fulltext,
     group_by: controls.groupBy,
     aggregates: controls.aggregates,
-    ...(controls.view === 'board' ? { view: 'board' } : {}),
+    ...(controls.view === 'list' ? {} : { view: controls.view }),
+    ...(controls.columns ? { columns: controls.columns } : {}),
+    ...(controls.columnFilters.length > 0 ? { filters: controls.columnFilters } : {}),
   }
 }
 
@@ -149,18 +156,23 @@ export function parseQuerySpec(parsed: unknown): SavedQuerySpec {
   if (!isFilterExpr(filter)) {
     throw new Error('saved view is missing a valid filter expression')
   }
+  const columnFilters = readColumnFilters(spec.filters)
   return {
     filter,
     sort: Array.isArray(spec.sort) ? spec.sort : [],
     fulltext: typeof spec.fulltext === 'string' ? spec.fulltext : '',
     group_by: spec.group_by ?? null,
     aggregates: Array.isArray(spec.aggregates) ? spec.aggregates : [],
-    ...(spec.view === 'board' ? { view: 'board' } : {}),
+    ...(spec.view === 'board' || spec.view === 'table' ? { view: spec.view } : {}),
+    ...(Array.isArray(spec.columns) && spec.columns.every((key) => typeof key === 'string')
+      ? { columns: spec.columns }
+      : {}),
+    ...(columnFilters.length > 0 ? { filters: columnFilters } : {}),
   }
 }
 
 /** `board` lays the results out as one column per value of the group key. */
-export type QueryViewMode = 'list' | 'board'
+export type QueryViewMode = 'list' | 'table' | 'board'
 
 /** The non-chip controls, per space and not persisted, like the chips. */
 export interface AdvancedQueryControls {
@@ -177,6 +189,10 @@ export interface AdvancedQueryControls {
   aggregates: AggregateSpec[]
   /** The layout asked for; a group key with no board still shows the list. */
   view: QueryViewMode
+  /** The table's columns after the title, as property keys; `null` for the ones the rows hold. */
+  columns: string[] | null
+  /** What the table's headings filter by. They hold in every view, whose chips show them. */
+  columnFilters: ColumnFilter[]
 }
 
 interface AdvancedQueryState {
@@ -216,6 +232,8 @@ interface AdvancedQueryState {
   setAggregates: (spaceKey: string, aggregates: AggregateSpec[]) => void
   /** Set the results layout for the space. A board with no group key takes the task state's. */
   setView: (spaceKey: string, view: QueryViewMode) => void
+  setColumns: (spaceKey: string, columns: string[] | null) => void
+  setColumnFilters: (spaceKey: string, columnFilters: ColumnFilter[]) => void
   /**
    * Replace a space's builder tree and controls from a saved view,
    * minting fresh node ids so they never collide with existing keys.
@@ -229,12 +247,15 @@ const EMPTY_FILTERS: readonly PageFilterWithKey[] = Object.freeze([])
 /** Stable default controls, frozen through, for the same reason. */
 const EMPTY_SORT: readonly SortKey[] = Object.freeze([])
 const EMPTY_AGGREGATES: readonly AggregateSpec[] = Object.freeze([])
+const EMPTY_COLUMN_FILTERS: readonly ColumnFilter[] = Object.freeze([])
 const EMPTY_CONTROLS: Readonly<AdvancedQueryControls> = Object.freeze({
   fulltext: '',
   sort: EMPTY_SORT as SortKey[],
   groupBy: null,
   aggregates: EMPTY_AGGREGATES as AggregateSpec[],
   view: 'list',
+  columns: null,
+  columnFilters: EMPTY_COLUMN_FILTERS as ColumnFilter[],
 })
 
 /**
@@ -511,6 +532,10 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
           : { view }
       return { controlsBySpace: patchControls(state, spaceKey, patch) }
     }),
+  setColumns: (spaceKey, columns) =>
+    set((state) => ({ controlsBySpace: patchControls(state, spaceKey, { columns }) })),
+  setColumnFilters: (spaceKey, columnFilters) =>
+    set((state) => ({ controlsBySpace: patchControls(state, spaceKey, { columnFilters }) })),
   loadView: (spaceKey, spec) =>
     set((state) => {
       // Fresh ids, so the loaded tree's keys collide with no existing node.
@@ -526,6 +551,8 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
         groupBy: spec.group_by,
         aggregates: spec.aggregates,
         view: spec.view ?? 'list',
+        columns: spec.columns ?? null,
+        columnFilters: spec.filters ?? [],
       }
       return {
         nextAddId: id,

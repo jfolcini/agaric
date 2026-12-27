@@ -16,10 +16,12 @@ use super::super::{
     AggOp, AggregateColumn, AggregateSpec, AggregateTarget, DateBucketUnit, DateField, GroupKey,
     SortColumn, SortKey, SortSource,
 };
-use super::model::{DEFINITIONS, Item, Kind, Row, SPACES, Value, Vault, created_ms, id, kind};
+use super::model::{
+    DEFINITIONS, Item, Kind, OPTIONS, Row, SPACES, Value, Vault, created_ms, id, kind,
+};
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
-    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue,
+    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue, Relation,
 };
 
 const DAY_MS: i64 = 86_400_000;
@@ -129,6 +131,12 @@ impl Vault {
             FilterPrimitive::HasParentMatching { matcher } => row
                 .parent
                 .is_some_and(|parent| self.matches(matcher, parent)),
+            FilterPrimitive::Related { by, matcher } => {
+                self.related(slot, by).into_iter().any(|other| {
+                    let page = &self.rows[&other];
+                    page.space == row.space && !page.trashed && self.matches(matcher, other)
+                })
+            }
             FilterPrimitive::Orphan
             | FilterPrimitive::Stub
             | FilterPrimitive::HasNoInboundLinks
@@ -139,6 +147,54 @@ impl Vault {
                 panic!("an advanced query refuses {leaf:?}, so it has no answer")
             }
         }
+    }
+
+    /// The rows `by` leads to from `slot`.
+    fn related(&self, slot: usize, by: &Relation) -> Vec<usize> {
+        let row = &self.rows[&slot];
+        let pages = |slots: &[usize]| -> Vec<usize> {
+            slots
+                .iter()
+                .copied()
+                .filter(|s| kind(*s) == Kind::Page)
+                .collect()
+        };
+        match by {
+            Relation::Page => self.page_of(slot).into_iter().collect(),
+            Relation::LinksTo if row.is_query => Vec::new(),
+            Relation::LinksTo => pages(&row.links),
+            Relation::LinkedFrom => self
+                .rows
+                .iter()
+                .filter(|(_, r)| !r.trashed && !r.is_query && r.links.contains(&slot))
+                .filter_map(|(other, _)| self.page_of(*other))
+                .collect(),
+            Relation::Below => self
+                .rows
+                .keys()
+                .copied()
+                .filter(|other| self.is_under(*other, slot))
+                .collect(),
+            Relation::Property { key } => match row.props.get(key) {
+                Some(Value::Ref(held)) => pages(&[*held]),
+                Some(Value::List(items)) => pages(
+                    &items
+                        .iter()
+                        .filter_map(|item| match item {
+                            Item::Text(text) => self.slot_of(text),
+                            Item::Num(_) => None,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                _ => Vec::new(),
+            },
+        }
+    }
+
+    fn is_under(&self, slot: usize, above: usize) -> bool {
+        self.rows[&slot]
+            .parent
+            .is_some_and(|parent| parent == above || self.is_under(parent, above))
     }
 
     /// Attached, or written in the text of anything but a query block: a query
@@ -318,7 +374,7 @@ impl Vault {
             .find(|(space, name, ..)| *space == 0 && *name == key)
             .map(|(_, _, value_type, _)| *value_type);
         let text = |held: &str| match declared {
-            Some("select") => SortValue::option(&["open", "Shut"], held),
+            Some("select") => SortValue::option(&OPTIONS, held),
             _ => SortValue::text(held),
         };
         let page = |slot: usize| {
@@ -490,8 +546,9 @@ pub(super) fn asks_for_templates(filter: &FilterExpr, wanted: bool) -> bool {
                 );
                 (key == "template" || key == "journal-template") && leaves_out != wanted
             }
-            FilterPrimitive::HasParentMatching { matcher } => asks_for_templates(matcher, wanted),
-            _ => false,
+            _ => primitive
+                .matcher()
+                .is_some_and(|matcher| asks_for_templates(matcher, wanted)),
         },
         FilterExpr::And { children } | FilterExpr::Or { children } => {
             children.iter().any(|c| asks_for_templates(c, wanted))
@@ -660,6 +717,11 @@ fn matches_value(
                 _ => false,
             }
         }
+        // A text is the same in another case of its ASCII letters; an option of
+        // a select is not.
+        (PropertyValue::Text { value }, Value::Text(held)) if equality && key != "status" => {
+            held.eq_ignore_ascii_case(value)
+        }
         (PropertyValue::Text { value }, Value::Text(held)) => test_text(held, test, value),
         // The words `true` and `false` name a checkbox.
         (PropertyValue::Text { value }, Value::Bool(held)) => {
@@ -669,6 +731,9 @@ fn matches_value(
         (PropertyValue::Date { value }, Value::Date(held)) => test_text(held, test, value),
         // A key nobody declared keeps a day as text.
         (PropertyValue::Date { value }, Value::Text(held)) => equality && held == value,
+        (PropertyValue::Text { value }, Value::List(items)) if equality => {
+            any_text(items, |held| held.eq_ignore_ascii_case(value))
+        }
         (
             PropertyValue::Text { value }
             | PropertyValue::Ref { value }

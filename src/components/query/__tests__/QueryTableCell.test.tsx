@@ -15,8 +15,9 @@ import { axe } from 'vitest-axe'
 import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
 import { typeDate } from '@/__tests__/helpers/date-field'
 import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
+import type { TableColumn } from '@/components/query/ColumnHeadings'
 import { QueryResult } from '@/components/query/QueryResult'
-import { QueryResultTable, type TableColumn } from '@/components/query/QueryResultTable'
+import { QueryResultTable } from '@/components/query/QueryResultTable'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { localPartsToDatetime } from '@/lib/datetime-value'
 import { t } from '@/lib/i18n'
@@ -493,9 +494,7 @@ describe('a query table cell and its definition', () => {
         results={[makeBlock({ id: 'B1', content: 'Row one', page_id: 'P1' })]}
         columns={columns}
         pageTitles={new Map()}
-        sortKey={null}
-        sortDir="asc"
-        onColumnSort={vi.fn()}
+        sort={[]}
         customProps={new Map([['B1', new Map([['estimate', 'soon']])]])}
         propertyRows={{ B1: [makePropertyRow({ key: 'estimate', value_text: 'soon' })] }}
       />,

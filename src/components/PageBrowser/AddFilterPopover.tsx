@@ -18,6 +18,7 @@ import { CreatedForm } from '@/components/filters/forms/CreatedForm'
 import { ChoiceRows, ValuesForm } from '@/components/filters/forms/FilterForm'
 import { PathForm } from '@/components/filters/forms/PathForm'
 import { PropertyForm } from '@/components/filters/forms/PropertyForm'
+import { PropertyMatcherForm } from '@/components/filters/forms/PropertyMatcherForm'
 import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { DatePredicateForm, LinkTargetForm } from '@/components/PageBrowser/add-filter/editors'
 import {
@@ -26,7 +27,7 @@ import {
   type PropertyOpKind,
   TODO_STATE_VALUES,
 } from '@/components/PageBrowser/add-filter/vocab'
-import type { FilterExpr, FilterPrimitive } from '@/lib/bindings'
+import type { FilterExpr, FilterPrimitive, Relation } from '@/lib/bindings'
 import { LAST_EDITED_BUCKETS } from '@/lib/last-edited'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { EXCLUDE_JOURNAL_PAGES_FILTER } from '@/stores/pageBrowserFilters'
@@ -49,11 +50,11 @@ export interface AddFilterPopoverProps {
    */
   showAdvancedFacets?: boolean
   /**
-   * Renders the `HasParentMatching` form (the nested mini-builder), handed in
-   * rather than imported: `HasParentMatchingEditor` and `FilterGroup` both
+   * Renders the form of a filter on another block (the nested mini-builder), handed in
+   * rather than imported: `MatcherEditor` and `FilterGroup` both
    * reach back here, which would close an import cycle.
    */
-  renderHasParentEditor?: (props: { onApply: (matcher: FilterExpr) => void }) => React.ReactNode
+  renderMatcherEditor?: (props: { onApply: (matcher: FilterExpr) => void }) => React.ReactNode
 }
 
 /** The `State` value that stands for `is_null` in its form. */
@@ -160,7 +161,7 @@ function sharedItems(t: TFunction, onAddFilter: AddFilter, onBlocks: boolean): A
 function blockItems(
   t: TFunction,
   onAddFilter: AddFilter,
-  renderHasParentEditor: AddFilterPopoverProps['renderHasParentEditor'],
+  renderMatcherEditor: AddFilterPopoverProps['renderMatcherEditor'],
 ): AddFilterItem[] {
   const items: AddFilterItem[] = [
     {
@@ -267,7 +268,55 @@ function blockItems(
       ),
     },
   ]
-  if (renderHasParentEditor) {
+  if (renderMatcherEditor) {
+    const related = (close: () => void, by: Relation): React.ReactNode =>
+      renderMatcherEditor({
+        onApply: (matcher) => adding(onAddFilter, close)({ type: 'Related', by, matcher }),
+      })
+    items.push(
+      {
+        key: 'onPage',
+        icon: FILTER_ICONS.sourcePage,
+        label: t('pageBrowser.filter.facetOnPage'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetOnPageDesc'),
+        form: (close) => related(close, { type: 'Page' }),
+      },
+      {
+        key: 'linksToMatching',
+        icon: FILTER_ICONS.linksTo,
+        label: t('pageBrowser.filter.facetLinksToMatching'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetLinksToMatchingDesc'),
+        form: (close) => related(close, { type: 'LinksTo' }),
+      },
+      {
+        key: 'linkedFromMatching',
+        icon: FILTER_ICONS.linkedFrom,
+        label: t('pageBrowser.filter.facetLinkedFromMatching'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetLinkedFromMatchingDesc'),
+        form: (close) => related(close, { type: 'LinkedFrom' }),
+      },
+      {
+        key: 'below',
+        icon: FILTER_ICONS.below,
+        label: t('pageBrowser.filter.facetBelow'),
+        example: t('filterState.todo'),
+        description: t('pageBrowser.filter.facetBelowDesc'),
+        form: (close) => related(close, { type: 'Below' }),
+      },
+      {
+        key: 'propertyMatching',
+        icon: FILTER_ICONS.property,
+        label: t('pageBrowser.filter.facetPropertyMatching'),
+        example: t('filters.example.tag'),
+        description: t('pageBrowser.filter.facetPropertyMatchingDesc'),
+        form: (close) => (
+          <PropertyMatcherForm renderEditor={(key) => related(close, { type: 'Property', key })} />
+        ),
+      },
+    )
     items.push({
       key: 'hasParent',
       icon: FILTER_ICONS.hasParent,
@@ -275,7 +324,7 @@ function blockItems(
       example: t('filterState.todo'),
       description: t('pageBrowser.filter.facetHasParentMatchingDesc'),
       form: (close) =>
-        renderHasParentEditor({
+        renderMatcherEditor({
           onApply: (matcher) => adding(onAddFilter, close)({ type: 'HasParentMatching', matcher }),
         }),
     })
@@ -319,14 +368,14 @@ export function AddFilterPopover({
   warnManyFilters,
   hidePagesFacets,
   showAdvancedFacets = false,
-  renderHasParentEditor,
+  renderMatcherEditor,
 }: AddFilterPopoverProps): React.ReactElement {
   const { t } = useTranslation()
   return (
     <AddFilterMenu
       items={[
         ...sharedItems(t, onAddFilter, showAdvancedFacets),
-        ...(showAdvancedFacets ? blockItems(t, onAddFilter, renderHasParentEditor) : []),
+        ...(showAdvancedFacets ? blockItems(t, onAddFilter, renderMatcherEditor) : []),
         ...(hidePagesFacets ? [] : pageItems(t, onAddFilter)),
       ]}
       note={warnManyFilters ? t('pageBrowser.filter.manyFiltersWarning') : undefined}

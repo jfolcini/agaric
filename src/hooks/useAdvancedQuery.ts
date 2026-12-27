@@ -26,6 +26,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
+import { useLoadMore } from '@/hooks/useLoadMore'
 import { isValidation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type {
@@ -35,8 +36,10 @@ import type {
   BlockRow,
   FilterExpr,
   FilterPrimitive,
+  GroupKey,
   GroupSpec,
   QueryGroup,
+  QueryResultRow,
   SortKey,
 } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
@@ -100,6 +103,8 @@ interface UseAdvancedQueryResult {
   totalCount: number | null
   /** Map of parent page IDs to their resolved titles. */
   pageTitles: Map<string, string>
+  /** When the rows were last read, which moves on every fetch, not only on one that changed them. */
+  resultsUpdatedAt: number
   handleLoadMore: () => void
   /** Re-run from the first page (e.g. a retry after an error). */
   fetchResults: () => void
@@ -201,6 +206,27 @@ function buildQueryArgs(
   return { request, groupBy: groupBySpec }
 }
 
+/** What a query groups by, from the outside in. */
+export function groupKeys(groupBy: GroupSpec | null | undefined): GroupKey[] {
+  return [groupBy?.key, groupBy?.inner].filter((key) => key != null)
+}
+
+/** The members and the block-id keys in `groups` and in the groups inside them. */
+function titleSources(
+  groups: readonly QueryGroup[],
+  [key, ...inner]: readonly GroupKey[],
+): { members: QueryResultRow[]; ids: string[] } {
+  const nested = groups.map((g) => titleSources(g.groups ?? [], inner))
+  const own =
+    key?.type === 'Tag' || key?.type === 'Page'
+      ? groups.map((g) => g.key).filter((k) => k !== 'none')
+      : []
+  return {
+    members: [...groups.flatMap((g) => g.members), ...nested.flatMap((n) => n.members)],
+    ids: [...own, ...nested.flatMap((n) => n.ids)],
+  }
+}
+
 /** One resolved page of advanced-query results plus its own parent-page titles.
  *  Folding titles INTO each page (rather than a separate merge step) lets
  *  TanStack own the page list — the merged `pageTitles` map, the flat rows /
@@ -242,6 +268,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
 
   const {
     data,
+    dataUpdatedAt,
     error: queryError,
     isFetching,
     isFetchingNextPage,
@@ -296,17 +323,11 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
           // render links.
           if (parsedGroupBy != null) {
             const pageGroups = response.groups ?? []
-            const memberRows = pageGroups.flatMap((g) => g.members as unknown as BlockRow[])
             // For Tag/Page grouping the bucket key is a raw block id (a tag's /
             // page's block id), not a human label — fold those keys into the
             // same `batchResolve` so the header renders the resolved title.
-            // Other dimensions' keys are already display-ready;
-            // `"none"` is the NULL bucket and has no id to resolve.
-            const groupKeyType = parsedGroupBy.key.type
-            const groupKeyIds =
-              groupKeyType === 'Tag' || groupKeyType === 'Page'
-                ? pageGroups.map((g) => g.key).filter((k) => k !== 'none')
-                : []
+            const { members, ids: groupKeyIds } = titleSources(pageGroups, groupKeys(parsedGroupBy))
+            const memberRows = members as unknown as BlockRow[]
             const titles = await resolvePageTitles(memberRows, currentSpaceId, groupKeyIds)
             return {
               rows: [],
@@ -410,9 +431,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         : t('query.failed')
   }
 
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  const handleLoadMore = useLoadMore({ data, fetchNextPage })
 
   const fetchResults = useCallback(() => {
     void refetch()
@@ -433,6 +452,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     loadingMore: isFetchingNextPage,
     totalCount,
     pageTitles,
+    resultsUpdatedAt: dataUpdatedAt,
     handleLoadMore,
     fetchResults,
   }

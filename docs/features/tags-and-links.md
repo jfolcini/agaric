@@ -46,7 +46,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Nothing is written until you fill a row, and the caret then goes to the next one; its × hides it for now.
   A nested tag (`book/novel`) also offers the keys its parents (`book`) list.
   Blocks that only inherit the tag, blocks in the Trash, template pages and saved views are offered nothing.
-  The list and its defaults travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not update it: the tag goes on offering the old key.
+  The list, its defaults and the tag whose pages each key takes travel in a space export ([import-export.md](import-export.md#export-as-zip-settings--data)).
+  Renaming a property or merging it into another changes every tag that lists it, defaults, the tag it takes pages from and how the table shows it included, and the message's Undo takes all of it back; in History the tags are entries of their own. A tag that listed both keeps the default, and the column with its sort, of the one merged into; its filters by either stay.
 - **A default for tagged blocks**: beside each key, set the value a block gets when it gets the tag and has none under the key, for example `stage: draft`.
   It is written as an ordinary value, however the tag is given: typed as `#book`, picked, by a bulk edit, pasted, captured, read back from a mirrored file or by an agent.
   One Undo takes back the tag and the value.
@@ -56,7 +57,12 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Nor by a restore from the Trash, by splitting or joining a block that has the tag, or for text recovered after a crash.
   Restoring an older text from a block's History is an edit: a tag it brings back gives its defaults, and the message's Undo takes both back.
   A default that no longer fits its property, such as a removed option, is left out.
+  A bulk change that would be more changes, defaults included, than one Undo takes back is refused whole: tag fewer blocks at a time.
   When you tag one block on two devices while they are apart, the later write of the key stands, so a default can replace a value typed on the other device.
+- **The pages a property takes**: beside a key that holds pages, pick the tag whose pages it is for, for example *#person* for `author`.
+  Every picker of that property then lists the pages tagged `#person` first, or with a tag nested under it, and every other page below, which can still be chosen.
+  Typing a name no page has offers *Create new page "…" tagged #person*.
+  The choice belongs to the property, so it is the same on each tag that lists it; *Any page* takes it away.
 - **Set on tagged blocks**: the same section sets one of the tag's keys on every block tagged with it.
   Pick the key (not a page reference or a key holding several values) and a value, optionally with *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.
@@ -75,14 +81,16 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   The other tagged blocks stay in a list below it, *Also tagged*: a to-do that only mentions `#book` is not a book.
   A block moves up once it holds a value and down once it holds none, when the cell being edited has closed.
   A title opens the page or the block, a task has its checkbox before the title, a value is edited in its cell as in [a query's table](#inline-query-blocks), and the `+` after the headings adds a property to the tag.
-  The newest come first until a heading sorts, over the rows loaded so far.
-  A page made with **New**, the table's last row, stands right above it until you sort or open the tag again.
+  The newest come first until a heading sorts, which the tag keeps, as [a query's table](#inline-query-blocks) sorts.
+  Its headings also filter by a column, and move and hide columns, as there, and the columns button after the `+` brings a hidden one back; the tag keeps all of it, and still offers a hidden property to its blocks.
+  **Include nested tags**, on a tag that others nest under, also lists what carries `book/novel` on the page of `book`; it is off until you turn it on, and the tag keeps that too.
+  A page made with **New**, the table's last row, stands right above it until you sort, filter or open the tag again.
 - **Nested tags**: `/` in a tag name nests it.
   `projects/website` is under `projects`, as in Obsidian: a tag filter on `projects` (in Search, a query block, the query builder or the Pages view) also matches `projects/website` and deeper, in any case, and there is no way to ask for `projects` alone.
   The Tags view indents a tag under its parent; a parent that is not itself a tag shows as a plain row.
   While you search the list, or sort it by use, it is flat and shows whole names.
   The hierarchy comes from the names alone: renaming a tag moves it, and tagging a block `projects/website` does not attach `projects`.
-  A tag's own page lists and counts only its exact tag.
+  A tag's own page lists only what carries that exact tag, unless its table includes nested tags (above).
 - **Tag colour** is stored on the tag, so it syncs to your other devices, survives a reinstall, and travels in a space export.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, the rows its page lists (template pages are not counted).
 - **Rename**: *Rename tag* in the ⋮ of its row in the Tags view, the title on the tag's page, or its notes page renamed within `Tag/` (`Tag/old` to `Tag/new`).
@@ -200,10 +208,12 @@ To follow a target in another space, **switch space** first.
 
 ## References
 
-Under a page's own content (its blocks, *Add block*, a date page's *Tasks* and *Completed* panels, its child pages), a **References** label heads three collapsible sections.
-Each header gives its count; a section with nothing to show is hidden, and with all three hidden the label goes too.
+Under a page's own content (its blocks, *Add block*, a date page's *Tasks* and *Completed* panels, its child pages), a **References** label heads its collapsible sections.
+Each header gives its count; a section with nothing to show is hidden, and with all of them hidden the label goes too.
 The page's last line, below them, is a muted *words · blocks · created* line.
 
+- **#book · Author**: what holds this page under a property, newest first, a section per property, headed by the tags that list it.
+  A person's page lists the books with that person as `author`, each row opening where it is; one is written by setting the property, there or in the tag's table, never here.
 - **Incoming links**: every block that links to this page.
   Zoom into a block and the section lists what links to *that block* instead.
   In each row, the chip naming the target is outlined, so a block that links several things shows which link earned its place.
@@ -248,23 +258,36 @@ An `{{query …}}` block shows a live, filtered list inside any page.
 `/query`, typing `{{`, or the toolbar's *Insert query* (in *Edit as Markdown* too) opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
 A saved query of the [Advanced Query](views.md#query-advanced-query) view becomes such a block with *Copy as query block* in its menu.
 The query fills an empty block, or replaces the query a block already is; from a block with text, which keeps it, the query goes into a new block below, and a folded heading unfolds to show it.
-Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far, numbers by size and pages by their titles.
+Results load more on demand and stay in the active space.
+A heading of a table sorts the whole result by its column, up, then down, then not at all; `Shift` + click or `Shift` + `Enter` adds a column, which orders the rows the others leave level.
+Numbers go by size, dates by time, options in the order of the property, a page by its title, text without regard to case; a row without a value is last either way.
+A heading dragged with the mouse, or held and dragged on a touch screen, moves its column to where a line shows; the first column stays first.
+A heading's menu sorts, moves its column left or right and hides it, out of the sort too: the arrow in the heading or a right click opens it, and on a touch screen a tap on the heading.
+Its *Filter…* asks what fits the column: a text contains, is or starts with something; a number compares or lies between two; a date is on, before, after or between days, or in a named stretch such as *this week*; a select, a state or a priority is any or none of the options picked; a checkbox is checked or not; a page is or is not the one picked; and any column has a value or is empty.
+A text *is* another, or *is not*, whatever the case of the letters a to z, as *contains* reads them: `dune` finds *Dune*, but `école` does not find *École*; the options of a select are told apart by case.
+*None of*, *is not*, *≠* and *is not checked* also keep the rows with no value, and several values match when one of them does.
+Each filter stands as a chip above the table, where its × takes it away, and a row has to pass them all, over the whole result.
+The sort and the filters are saved in the block, as its columns are.
+An older text query that compares a priority or a state with anything but `=` has headings that do not sort or filter.
 
 The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with the tag picked from the space's list, or one nested under it), **Property** (a property picked from the space's list, compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
-A filter the search syntax cannot express (a condition on the parent block, a value that holds a `"`) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
+A filter the search syntax cannot express (a value that holds a `"`, or two *State* conditions under *All*) is saved in a coded form, and the dialog says so; a block already saved in that form goes on working.
 
 A query can also be typed in the search box's [filter syntax](../SEARCH.md#filter-syntax), with the same tokens, `OR`, `NOT` and parentheses: `{{query state:TODO (tag:#work OR tag:#home)}}`.
-Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`) is read when the query runs.
+A filter can also be on another block: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client` ([Filters on another block](../SEARCH.md#filters-on-another-block)); the *Advanced* tab has it as *On a page that…*, beside the same for a page the block links to, is linked from or names in a property.
+`this-page` is the page the block is on, so one [template](views.md#templates) can serve every client: `state:TODO prop:client=this-page` ([This page](../SEARCH.md#this-page)).
+Other words are searched as text, and a relative date (`due:this-week`, `edited:7d`, `prop:review<=today`) is read when the query runs.
+The dialog opens a query with such a word as text, since its form would save the page or the day it means now.
 A page named in `[[…]]` may show the query block among its incoming links.
 The block keeps the text as typed, so it syncs, exports and shows in *Edit as Markdown* as written.
 `table:true` shows the results as a table; one wider than its column scrolls sideways in its own box.
 While you type, the block shows its text; once you leave it, the query runs.
 A token it cannot read (a misspelt state, a half-typed date, a tag or page the space does not have) shows as an error.
-*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative due or scheduled date, or an `edited:` date); otherwise it is edited as text in the block.
+*Edit query* opens a typed query in the dialog only when the dialog has a control for every part of it (not free text, `under:`, a range of property values, a relative date, `this-page`, or an `edited:` date); otherwise it is edited as text in the block.
 The *Simple* tab's keyed form (`type:tag expr:work`, `property:…`) also still runs; in it `tag:work`, without `#`, lists blocks whose tags start with `work`.
 
-A table takes its columns from what the loaded rows hold, until you pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
+A table takes its columns from what the loaded rows hold, until you move or hide one, or pick them with the columns button beside the edit button: it shows, hides and orders them, and the choice is saved in the block, so it syncs and survives export.
 *Columns from the results* goes back to the automatic columns.
 *State*, *Priority*, *Due date* and *Scheduled* are left out while no loaded row has one, and the button still offers them; a column whose last value you just removed stays until the page is opened again.
 Content comes first and the page last either way, with no page column when every row is a page itself.

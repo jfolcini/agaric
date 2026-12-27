@@ -686,7 +686,7 @@ describe('QueryBuilderModal', () => {
       expect(onSave).toHaveBeenCalledWith(text)
     })
 
-    it('saves a condition on the parent as a v2 payload, and says it is not text', async () => {
+    it('saves an age without a word as a v2 payload, and says it is not text', async () => {
       const user = userEvent.setup()
       const onSave = vi.fn()
       const filter = {
@@ -694,7 +694,10 @@ describe('QueryBuilderModal', () => {
         children: [
           {
             type: 'Leaf' as const,
-            primitive: { type: 'HasParentMatching' as const, matcher: todo },
+            primitive: {
+              type: 'LastEdited' as const,
+              spec: { type: 'OlderThan' as const, days: 45 },
+            },
           },
           tagged,
         ],
@@ -790,8 +793,13 @@ describe('QueryBuilderModal', () => {
       expect(screen.getByRole('button', { name: /update query/i })).toBeDisabled()
     })
 
-    it('does not open a text query it cannot hold, and cannot overwrite it', async () => {
-      render(<QueryBuilderModal {...defaultProps} initialExpression="state:TODO due:today" />)
+    it.each([
+      'state:TODO due:today',
+      'prop:finished=today',
+      'links-to:this-page',
+      'prop:client=this-page',
+    ])('does not open %s, which it cannot hold, and cannot overwrite it', async (text) => {
+      render(<QueryBuilderModal {...defaultProps} initialExpression={text} />)
 
       expect(await screen.findByText(/can only be edited as text/i)).toBeInTheDocument()
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
@@ -807,11 +815,13 @@ describe('QueryBuilderModal', () => {
         <QueryBuilderModal
           {...defaultProps}
           onSave={onSave}
-          initialExpression="type:tag expr:work table:true columns:owner,due_date"
+          initialExpression="type:tag expr:work table:true columns:owner,due_date sort:owner:desc"
         />,
       )
       await user.click(screen.getByRole('button', { name: /update query/i }))
-      expect(onSave).toHaveBeenCalledWith('type:tag expr:work table:true columns:owner,due_date')
+      expect(onSave).toHaveBeenCalledWith(
+        'type:tag expr:work table:true columns:owner,due_date sort:owner:desc',
+      )
     })
 
     it('keeps it when a structured query is saved', async () => {

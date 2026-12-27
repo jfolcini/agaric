@@ -24,7 +24,6 @@ impl Device {
     /// A completed sync session from `from`, and what the app runs after it.
     async fn sync_from(&self, from: &Device) {
         self.pull(from).await;
-        self.receive_op_log(from).await;
         crate::repair::repair_after_sync(&self.pool, &self.pool, self.id, &self.mat).await;
         self.mat.flush_background().await.unwrap();
     }

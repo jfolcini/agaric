@@ -1,22 +1,19 @@
 /**
- * The columns of an inline query table: the ones its query names, in
- * that order, or else the ones the loaded rows hold a value for; and the picker's props,
- * which write the choice into the query.
+ * The columns of a query's table: the ones chosen, in that order, or else the
+ * ones the loaded rows hold a value for; and the picker's props, which make the
+ * choice.
  */
 
 import type { TFunction } from 'i18next'
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { columnKey, type TableColumn } from '@/components/query/ColumnHeadings'
 import type { QueryColumnPickerProps } from '@/components/query/QueryColumnPicker'
-import type { TableColumn } from '@/components/query/QueryResultTable'
 import type { BlockRow } from '@/lib/bindings'
+import type { ColumnFilter } from '@/lib/column-filter'
+import { CUSTOM_COLUMN_PREFIX } from '@/lib/column-sort'
 import { formatPropertyName } from '@/lib/property-utils'
-import {
-  CUSTOM_COLUMN_PREFIX,
-  readQueryColumns,
-  writeQueryColumns,
-} from '@/lib/query-result-columns'
 
 /** The task fields that can be columns, in their order, each with its heading's i18n key. */
 const KNOWN_PROPERTY_KEYS: { key: keyof BlockRow; labelKey: string }[] = [
@@ -52,29 +49,39 @@ export function namedColumn(key: string, t: TFunction): TableColumn {
 }
 
 export function useQueryTableColumns({
-  expression,
+  chosen,
+  filters,
+  matches,
   results,
   customProps,
-  writeExpression,
+  onChange,
 }: {
-  expression: string
+  /** The property keys the query names as its columns, or `null` to derive them. Stable while unchanged. */
+  chosen: string[] | null
+  filters: readonly ColumnFilter[]
+  /** What the query matches, without its table's view of it. */
+  matches: string
   results: BlockRow[]
   customProps: Map<string, Map<string, string>>
-  /** Writes the block's new query; resolves whether it did. */
-  writeExpression: (next: string) => Promise<boolean>
+  /** Told the chosen columns, and the ones that were shown and are not any more. */
+  onChange: (keys: string[] | null, hidden: string[]) => void
 }): { columns: TableColumn[]; picker: QueryColumnPickerProps } {
   // `t` is in every memo below: its identity changes with the language, and the headings follow it.
   const { t } = useTranslation()
-  const chosen = useMemo(() => readQueryColumns(expression), [expression])
   // A derived column stays while the table does, so the one whose last value was just removed
-  // does not vanish under the pointer; a new query starts over.
-  const [seen, setSeen] = useState<{ expression: string; keys: ReadonlySet<string> }>({
-    expression,
+  // does not vanish under the pointer; a query that matches something else starts over.
+  const [seen, setSeen] = useState<{ matches: string; keys: ReadonlySet<string> }>({
+    matches,
     keys: new Set(),
   })
-  const same = seen.expression === expression
-  const next = new Set([...(same ? seen.keys : []), ...heldKeys(results, customProps)])
-  if (!same || next.size > seen.keys.size) setSeen({ expression, keys: next })
+  const same = seen.matches === matches
+  const next = new Set([
+    ...(same ? seen.keys : []),
+    ...heldKeys(results, customProps),
+    // Asked to be empty, it is held by no row, and its heading still offers the rest.
+    ...filters.map(({ column }) => column),
+  ])
+  if (!same || next.size > seen.keys.size) setSeen({ matches, keys: next })
   const columns = useMemo(
     () => [
       { key: 'content', label: t('query.column.content') },
@@ -92,19 +99,23 @@ export function useQueryTableColumns({
       ),
     [seen, t, chosen],
   )
-  const onChange = useCallback(
-    (keys: string[] | null) => {
-      void writeExpression(writeQueryColumns(expression, keys))
-    },
-    [expression, writeExpression],
-  )
+  const change = (keys: string[] | null) => {
+    const shown = keys ?? columns.map(columnKey)
+    onChange(
+      keys,
+      columns
+        .slice(1)
+        .map(columnKey)
+        .filter((key) => !shown.includes(key)),
+    )
+  }
   return {
     columns,
     picker: {
       columns: columns.filter((col) => col.key !== 'content'),
       pickable,
       named: chosen !== null,
-      onChange,
+      onChange: change,
     },
   }
 }

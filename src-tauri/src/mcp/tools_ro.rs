@@ -1311,7 +1311,13 @@ const QUERY_WHERE: &str = "{type: And|Or, children: [...]}, {type: Not, child} o
     {predicate}, Created {after?, before?}, LastEdited {spec}, \
     LinksTo {target}, LinkedFrom {source} (a page: links held \
     by any block on it), ChildOf {parent}, \
-    HasParentMatching {matcher: <where>}, PathGlob {pattern, \
+    HasParentMatching {matcher: <where>}, \
+    Related {by, matcher: <where>} (another block, tied \
+    to this one, passes; by: {type: Page} the page it is on, \
+    {type: LinksTo} a page it links to, {type: LinkedFrom} a \
+    page that links to it, {type: Property, key} a page its \
+    property holds, {type: Below} a block under it at any \
+    depth), PathGlob {pattern, \
     exclude} (blocks on a page whose title matches the glob in \
     any case; one with no wildcard matches anywhere in it). \
     Property predicate: Exists, \
@@ -2360,7 +2366,11 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
             cursor: args.cursor,
             limit,
             fulltext: None,
-            group_by: args.group_by.map(|key| GroupSpec { key }),
+            group_by: args.group_by.map(|key| GroupSpec {
+                key,
+                inner: None,
+                sort: None,
+            }),
             aggregates: args.aggregate,
         },
     )
@@ -2409,7 +2419,7 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
 }
 
 /// The property keys a query reads off its own rows: `HasProperty` leaves
-/// (not those inside `HasParentMatching`, which test the parent), a property
+/// (not those inside `HasParentMatching` or `Related`, which test another block), a property
 /// group key and property aggregate targets.
 fn touched_property_keys(
     filter: &FilterExpr,

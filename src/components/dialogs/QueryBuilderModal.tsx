@@ -45,7 +45,14 @@ import {
   isInlineQueryV2,
 } from '@/lib/inline-query-spec'
 import { logger } from '@/lib/logger'
-import { readQueryColumns, writeQueryColumns } from '@/lib/query-result-columns'
+import {
+  readQueryColumns,
+  readQueryFilters,
+  readQuerySort,
+  writeQueryColumns,
+  writeQueryFilters,
+  writeQuerySort,
+} from '@/lib/query-result-columns'
 import { compileQueryText, filterToQueryText, isLegacyQueryText } from '@/lib/query-text'
 import { parseQueryExpression } from '@/lib/query-utils'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -285,12 +292,16 @@ export function QueryBuilderModal({
     backlinkTarget,
     showAsTable,
   ])
-  // The builder edits the filter; a table's column list rides along.
+  // The builder edits the filter; a table's columns, sort and filters ride along.
   const expression = useMemo(() => {
-    const named = initialExpression ? readQueryColumns(initialExpression) : null
-    return filterExpression && showAsTable
-      ? writeQueryColumns(filterExpression, named)
-      : filterExpression
+    if (!filterExpression || !showAsTable || !initialExpression) return filterExpression
+    return writeQueryFilters(
+      writeQuerySort(
+        writeQueryColumns(filterExpression, readQueryColumns(initialExpression)),
+        readQuerySort(initialExpression),
+      ),
+      readQueryFilters(initialExpression),
+    )
   }, [filterExpression, showAsTable, initialExpression])
 
   // ---- Plain-English readable summary ----

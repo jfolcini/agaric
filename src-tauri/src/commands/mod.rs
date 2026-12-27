@@ -80,6 +80,7 @@ pub mod sync_cmds;
 pub(crate) mod tag_defaults;
 pub mod tag_pages;
 pub mod tag_properties;
+pub mod tag_references;
 pub mod tags;
 pub mod tray;
 
@@ -256,6 +257,10 @@ pub use tag_properties::{
     list_suggested_properties_inner, preview_set_property_on_tagged_blocks,
     preview_set_property_on_tagged_blocks_inner, set_property_on_tagged_blocks,
     set_property_on_tagged_blocks_inner,
+};
+pub use tag_references::{
+    ReferenceClass, ReferencingKey, list_reference_classes, list_reference_classes_inner,
+    list_referencing_keys, list_referencing_keys_inner,
 };
 pub use tags::{
     add_tag, add_tag_inner, add_tags_by_ids, add_tags_by_ids_inner, list_all_tags_in_space,

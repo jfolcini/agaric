@@ -54,6 +54,11 @@ export const references: Record<string, string> = {
   'references.filtersAppliedAriaLabel_one': '{{count}} filter applied',
   'references.filtersAppliedAriaLabel_other': '{{count}} filters applied',
 
+  // Translators: Under a page, first in its references, a section per property that has this page as
+  // its value: on a person's page, the books with that person as author. {{title}} = its heading,
+  // the tag and the property's name, like "#book · Author". Error.
+  'referencing.loadFailed': 'Failed to load {{title}}',
+
   // ── Outgoing links ────────────────────────────────────────
   // Translators: Under a page (PageEditor), beside Incoming links: what this page's blocks link to,
   // grouped by target page. Collapsible header (also the list's screen-reader name; the number of
@@ -339,6 +344,9 @@ export const references: Record<string, string> = {
   // title), the one line shown when nothing at all carries the tag ({{tag}} = the tag as
   // it is typed in a note, like "#book"), error.
   'taggedItems.title': 'Title',
+  // Translators: Switch above a tag's table: it then also lists what carries a tag nested under it
+  // ("book/novel" on the page of "book").
+  'taggedItems.includeNested': 'Include nested tags',
   'taggedItems.alsoTagged': 'Also tagged {{n}}',
   'taggedItems.new': 'New',
   'taggedItems.newPage': 'New page with #{{name}}',
@@ -350,6 +358,10 @@ export const references: Record<string, string> = {
   'taggedItems.blocksIn': 'Blocks in {{title}}',
   'taggedItems.nothing': 'Nothing has this tag yet. Write {{tag}} in a note to use it.',
   'taggedItems.loadFailed': 'Failed to load what this tag is on.',
+  // Translators: Tag page: a toast when a change to its table (its order) was not saved.
+  'taggedItems.tableSaveFailed': 'Failed to save the table.',
+  // Translators: Table of a tag, columns menu: back to every property the tag lists, in its order.
+  'taggedItems.columnsOfTag': 'Columns as the tag lists them',
 
   // Translators: A tag's own page, an expanded block: shown when it has no child blocks, or when
   // some are hidden ({{count}} = hidden blocks).
@@ -570,6 +582,7 @@ export const references: Record<string, string> = {
   'searchQuery.propKeyValueRequired': '{{prefix}}: key=value required',
   'searchQuery.propExpectedKeyEqualsValue': "{{prefix}}: expected 'key=value'",
   'searchQuery.propKeyEmpty': '{{prefix}}: key cannot be empty',
+  'searchQuery.propKeyParens': 'no property is named {{key}}',
   'searchQuery.tagBesideUnder':
     'tag: and #tag cannot be combined with under:; use under: for every tag',
   'searchQuery.unbalancedParen': 'this parenthesis has no partner',
@@ -578,6 +591,11 @@ export const references: Record<string, string> = {
     'free text cannot be part of an OR of filters or a group of them; put the filters, or all the words, in parentheses of their own',
   'searchQuery.wordGroupNotAlone': 'words in parentheses must be every word of the query',
   'searchQuery.notBeforeWords': 'NOT cannot negate words in parentheses',
+  'searchQuery.relatedNeedsQuery':
+    "write a filter in parentheses after '{{word}}:', as in {{word}}:(tag:#client)",
+  'searchQuery.wordsInRelated': "'{{words}}' is not a filter, and {{word}}:(…) takes filters only",
+  'searchQuery.relatedNotInSearch': '{{word}}:(…) works in a query block, not in the search box',
+  'searchQuery.thisPageNotInSearch': 'this-page works in a query block, not in the search box',
   'searchQuery.unknownBlockType': "unknown block type '{{value}}': use content, page, tag or todo",
   'searchQuery.pageExpected': "expected a page in [[double brackets]] after '{{prefix}}'",
   'searchQuery.orderedValueExpected':

@@ -19,6 +19,7 @@
 //! CI's are, that is the stored day: `TZ=America/New_York` tells them apart.
 
 mod evaluate;
+mod fixture;
 mod generate;
 mod model;
 
@@ -27,7 +28,7 @@ use std::future::Future;
 
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
-use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+use proptest::test_runner::{Config, RngAlgorithm, TestCaseError, TestRng, TestRunner};
 use sqlx::SqlitePool;
 
 use super::*;
@@ -44,6 +45,7 @@ const FILTERS: usize = 30;
 fn assert_summaries(
     got: &[AggregateResult],
     expected: &[Option<f64>],
+    specs: &[AggregateSpec],
 ) -> Result<(), TestCaseError> {
     prop_assert_eq!(got.len(), expected.len());
     for (got, expected) in got.iter().zip(expected) {
@@ -53,7 +55,7 @@ fn assert_summaries(
             (Some(got), Some(expected)) => (got - expected).abs() < 1e-9,
             (got, expected) => got == *expected,
         };
-        prop_assert!(near, "{:?} is not {:?}", got, expected);
+        prop_assert!(near, "{:?} is not {:?} in {:?}", got, expected, specs);
     }
     Ok(())
 }
@@ -157,15 +159,19 @@ fn every_allowed_primitive_is_generated() {
     );
 }
 
+/// The primitive's key, but `Tag` and `TagOrRef` share one.
+fn name(primitive: &FilterPrimitive) -> &'static str {
+    match primitive {
+        FilterPrimitive::TagOrRef { .. } => "tag-or-ref",
+        other => other.allowed_key(),
+    }
+}
+
 fn note_primitives(filter: &FilterExpr, drawn: &mut BTreeSet<&'static str>) {
     match filter {
         FilterExpr::Leaf { primitive } => {
-            // `Tag` and `TagOrRef` share a key.
-            drawn.insert(match primitive {
-                FilterPrimitive::TagOrRef { .. } => "tag-or-ref",
-                other => other.allowed_key(),
-            });
-            if let FilterPrimitive::HasParentMatching { matcher } = primitive {
+            drawn.insert(name(primitive));
+            if let Some(matcher) = primitive.matcher() {
                 note_primitives(matcher, drawn);
             }
         }
@@ -229,12 +235,15 @@ fn groups_and_summaries_are_the_references() {
     let run = (
         generate::filter(),
         generate::group_key(),
+        prop::option::of(generate::group_key()),
+        // 0 is the count, another number a summary where there is one.
+        prop::option::of((0..4_u32, any::<bool>())),
         generate::summaries(),
         1..5_i64,
     );
     let runs = prop::collection::vec(run, 12);
     for_vaults(runs, |vault, pool, runs| async move {
-        for (filter, key, summaries, limit) in runs {
+        for (filter, key, inner, sort, summaries, limit) in runs {
             let slots = vault.answer(&filter);
             let summary = |slots: &[usize]| -> Vec<Option<f64>> {
                 summaries
@@ -245,15 +254,21 @@ fn groups_and_summaries_are_the_references() {
             let mut request = request(filter);
             request.aggregates.clone_from(&summaries);
             let flat = compile_and_run(&pool, request.clone()).await.unwrap();
-            assert_summaries(&flat.aggregates, &summary(&slots))?;
+            assert_summaries(&flat.aggregates, &summary(&slots), &summaries)?;
 
             let expected = vault.grouped(&slots, &key);
-            request.group_by = Some(GroupSpec { key });
+            let sort = sort.map(|(index, desc)| GroupSort {
+                aggregate: index
+                    .checked_sub(1)
+                    .filter(|i| (*i as usize) < summaries.len()),
+                desc,
+            });
+            request.group_by = Some(GroupSpec { key, inner, sort });
             request.limit = Some(limit);
             let first = compile_and_run(&pool, request.clone()).await.unwrap();
             let total = i64::try_from(expected.len()).ok();
             prop_assert_eq!(first.total_count, total, "{:?}", request);
-            assert_summaries(&first.aggregates, &summary(&slots))?;
+            assert_summaries(&first.aggregates, &summary(&slots), &summaries)?;
             let mut groups = first.groups;
             let mut cursor = first.next_cursor;
             while cursor.is_some() {
@@ -263,33 +278,91 @@ fn groups_and_summaries_are_the_references() {
                 groups.extend(next.groups);
                 cursor = next.next_cursor;
             }
-            let labels = |groups: &[QueryGroup]| -> Vec<(String, i64)> {
-                groups.iter().map(|g| (g.key.clone(), g.count)).collect()
-            };
-            let expected_labels: Vec<(String, i64)> = expected
-                .iter()
-                .map(|(label, slots)| (label.clone(), i64::try_from(slots.len()).unwrap()))
-                .collect();
-            prop_assert_eq!(labels(&groups), expected_labels, "{:?}", request);
-            for (group, (label, slots)) in groups.iter().zip(&expected) {
-                let preview = usize::try_from(engine::GROUP_MEMBER_PREVIEW).unwrap();
-                let members: Vec<String> = vault
-                    .sorted(slots.clone(), &[])
-                    .into_iter()
-                    .take(preview)
-                    .map(model::id)
-                    .collect();
-                let got: Vec<String> = group
-                    .members
-                    .iter()
-                    .map(|row| row.block.id.as_str().to_owned())
-                    .collect();
-                prop_assert_eq!(got, members, "group {} of {:?}", label, request);
-                assert_summaries(&group.aggregates, &summary(slots))?;
+            let spec = request.group_by.clone().unwrap();
+            assert_order(&groups, spec.sort.as_ref())?;
+            groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.key.cmp(&b.key)));
+            prop_assert_eq!(labels(&groups), expected_labels(&expected), "{:?}", request);
+            for (group, (_, slots)) in groups.iter().zip(&expected) {
+                assert_summaries(&group.aggregates, &summary(slots), &summaries)?;
+                let Some(inner) = &spec.inner else {
+                    assert_members(&vault, group, slots)?;
+                    prop_assert_eq!(group.group_count, None);
+                    continue;
+                };
+                prop_assert!(group.members.is_empty());
+                let inside = vault.grouped(slots, inner);
+                prop_assert_eq!(group.group_count, i64::try_from(inside.len()).ok());
+                let shown = usize::try_from(engine::SUBGROUP_PREVIEW).unwrap();
+                prop_assert_eq!(group.groups.len(), inside.len().min(shown), "{:?}", request);
+                assert_order(&group.groups, spec.sort.as_ref())?;
+                for subgroup in &group.groups {
+                    let slots = inside.iter().find(|(label, _)| *label == subgroup.key);
+                    let Some((_, slots)) = slots else {
+                        return Err(TestCaseError::fail(format!("{subgroup:?} of {request:?}")));
+                    };
+                    prop_assert_eq!(subgroup.count, i64::try_from(slots.len()).unwrap());
+                    assert_summaries(&subgroup.aggregates, &summary(slots), &summaries)?;
+                    assert_members(&vault, subgroup, slots)?;
+                }
             }
         }
         Ok(())
     });
+}
+
+fn labels(groups: &[QueryGroup]) -> Vec<(String, i64)> {
+    groups.iter().map(|g| (g.key.clone(), g.count)).collect()
+}
+
+fn expected_labels(groups: &[evaluate::Group]) -> Vec<(String, i64)> {
+    groups
+        .iter()
+        .map(|(label, slots)| (label.clone(), i64::try_from(slots.len()).unwrap()))
+        .collect()
+}
+
+fn assert_members(vault: &Vault, group: &QueryGroup, slots: &[usize]) -> Result<(), TestCaseError> {
+    let preview = usize::try_from(engine::GROUP_MEMBER_PREVIEW).unwrap();
+    let members: Vec<String> = vault
+        .sorted(slots.to_vec(), &[])
+        .into_iter()
+        .take(preview)
+        .map(model::id)
+        .collect();
+    let got: Vec<String> = group
+        .members
+        .iter()
+        .map(|row| row.block.id.as_str().to_owned())
+        .collect();
+    prop_assert_eq!(got, members, "group {}", group.key);
+    Ok(())
+}
+
+/// `groups` stand in the order `sort` asks for, by the numbers they show.
+fn assert_order(groups: &[QueryGroup], sort: Option<&GroupSort>) -> Result<(), TestCaseError> {
+    let number = |g: &QueryGroup| -> Option<f64> {
+        match sort.and_then(|sort| sort.aggregate) {
+            None => Some(g.count as f64),
+            Some(i) => {
+                let shown = &g.aggregates[i as usize];
+                shown.count.map(|count| count as f64).or(shown.value)
+            }
+        }
+    };
+    let desc = sort.is_none_or(|sort| sort.desc);
+    for pair in groups.windows(2) {
+        let (a, b) = (&pair[0], &pair[1]);
+        let by_number = match (number(a), number(b)) {
+            (Some(x), Some(y)) if desc => y.total_cmp(&x),
+            (Some(x), Some(y)) => x.total_cmp(&y),
+            (x, y) => x.is_none().cmp(&y.is_none()),
+        };
+        let order = by_number
+            .then_with(|| b.count.cmp(&a.count))
+            .then_with(|| a.key.cmp(&b.key));
+        prop_assert!(order.is_lt(), "{:?} before {:?}", a, b);
+    }
+    Ok(())
 }
 
 // ── Laws that need no reference ─────────────────────────────────────────

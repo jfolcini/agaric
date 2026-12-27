@@ -17,8 +17,9 @@ pub(super) const TAGS: usize = 8;
 pub(super) const CONTENTS: usize = 14;
 pub(super) const SLOTS: usize = PAGES + TAGS + CONTENTS;
 
-/// The space a query runs in, and the one it must not reach into.
-pub(super) const SPACES: [&str; 2] = ["01SPACE00000000000000000AA", "01SPACE00000000000000000BB"];
+/// The space a query runs in, which is the conformance fixtures' own, and the
+/// one it must not reach into.
+pub(super) const SPACES: [&str; 2] = ["01TESTSPACE000000000000001", "01TESTSPACE000000000000002"];
 
 const DAY_MS: i64 = 86_400_000;
 /// 2026-01-01T00:00:00Z.
@@ -132,6 +133,9 @@ pub(super) const DEFINITIONS: [(usize, &str, &str, bool); 13] = [
     (1, "mark", "datetime", false),
 ];
 
+/// What `status`, the one select, offers.
+pub(super) const OPTIONS: [&str; 2] = ["open", "Shut"];
+
 /// One line, naming only what the row has, so that a failing vault can be read.
 impl std::fmt::Debug for Row {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -207,7 +211,7 @@ impl Vault {
             .bind(key)
             .bind(value_type)
             .bind(multiple)
-            .bind((value_type == "select").then_some(r#"["open","Shut"]"#))
+            .bind((value_type == "select").then(|| serde_json::json!(OPTIONS).to_string()))
             .execute(&mut *tx)
             .await
             .unwrap();
@@ -224,6 +228,19 @@ impl Vault {
         cache::rebuild_space_ids(pool).await.unwrap();
         cache::rebuild_block_tag_refs_cache(pool).await.unwrap();
         cache::rederive_block_links(pool).await.unwrap();
+        // A page moved to another space keeps the links to it and from it.
+        for (slot, row) in &self.rows {
+            for link in &row.links {
+                sqlx::query(
+                    "INSERT OR IGNORE INTO block_links (source_id, target_id) VALUES (?, ?)",
+                )
+                .bind(id(*slot))
+                .bind(id(*link))
+                .execute(pool)
+                .await
+                .unwrap();
+            }
+        }
         crate::tag_inheritance::rebuild_all(pool).await.unwrap();
         for slot in self.rows.iter().filter(|(_, r)| r.trashed).map(|(s, _)| s) {
             sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")

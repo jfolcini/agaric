@@ -41,6 +41,7 @@ export const properties: Record<string, string> = {
   // {{name}} = the tag name typed.
   'query.text.problem': '{{token}} (column {{column}}): {{message}}',
   'query.text.unknownTag': "no tag named '{{name}}' in this space",
+  'query.text.noThisPage': 'there is no page for this-page to name here',
   'query.text.unknownPage': "no page titled '{{name}}' in this space",
 
   // Translators: Query block header: number of results. The "Partial" forms are used while more
@@ -53,19 +54,6 @@ export const properties: Record<string, string> = {
   'query.resultCount_other': '{{count}} results',
   'query.resultCountPartial_one': 'first {{count}} loaded',
   'query.resultCountPartial_other': 'first {{count}} loaded',
-
-  // Translators: Query block table: note under the table after a column sort while more rows
-  // remain unloaded. {{count}} = rows loaded; "load more" refers to the Load more button below.
-  // An inline `table:true` query sorts CLIENT-SIDE over the
-  // pages already loaded (`useQuerySorting` has no pagination notion), while
-  // `useQueryExecution` pages at 50 with a Load-more button below the table. So
-  // a column sort answers "what is the top one?" over the loaded prefix only,
-  // not the whole result set. Say so next to the existing partial-count label
-  // rather than letting the affordance imply a full-column sort.
-  'query.sortPartialNotice_one':
-    'Sorted within the {{count}} loaded row only — load more to sort the full result set.',
-  'query.sortPartialNotice_other':
-    'Sorted within the {{count}} loaded rows only — load more to sort the full result set.',
 
   // Translators: Query block header badge for a query made in the advanced builder, whose text
   // cannot be shown. {{count}} = number of filter conditions.
@@ -127,6 +115,12 @@ export const properties: Record<string, string> = {
   // "State" = task state; "Block type" = page, tag or ordinary block. Choosing "Property" shows
   // a drop-down of properties (screen-reader label).
   'advancedQuery.group.label': 'Group by',
+  'advancedQuery.group.thenLabel': 'Then by',
+  'advancedQuery.group.sortLabel': 'Sort groups by',
+  'advancedQuery.group.sortDirLabel': 'Order of the groups',
+  'advancedQuery.group.sortCount': 'Number of blocks',
+  'advancedQuery.group.more_one': '{{count}} more group',
+  'advancedQuery.group.more_other': '{{count}} more groups',
   'advancedQuery.group.none': 'None',
   'advancedQuery.group.tag': 'Tag',
   'advancedQuery.group.page': 'Page',
@@ -150,10 +144,13 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.dateUnit.week': 'Week',
   'advancedQuery.group.dateUnit.month': 'Month',
 
-  // Translators: Advanced Query view, "View" toggle: results as a list or as a board (Kanban
-  // columns of cards). The hint shows under it while Board is unavailable.
+  // Translators: Advanced Query view, "View" toggle: results as a list, a table or a board
+  // (Kanban columns of cards). boardHint shows under it while Board is unavailable, tableHint
+  // while a table is shown and "Group by" is set.
   'advancedQuery.view.label': 'View',
   'advancedQuery.view.list': 'List',
+  'advancedQuery.view.table': 'Table',
+  'advancedQuery.view.tableHint': 'A table shows no groups.',
   'advancedQuery.view.board': 'Board',
   'advancedQuery.view.boardHint': 'Group by State or by a select property to see a board.',
 
@@ -230,6 +227,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.summary.text': 'text “{{text}}”',
   'advancedQuery.summary.sort': 'sorted by {{keys}}',
   'advancedQuery.summary.group': 'grouped by {{key}}',
+  'advancedQuery.summary.groupSort': 'groups sorted by {{key}}',
   'advancedQuery.form.edit': 'Edit query',
 
   // Translators: Advanced Query filter builder (nested AND / OR groups of conditions), also in the
@@ -281,13 +279,14 @@ export const properties: Record<string, string> = {
   'advancedQuery.savedViews.renamePrompt': 'New name for this view:',
 
   // Translators: the same menu's "Copy as query block" row, which puts a view on the clipboard as
-  // a {{query …}} line to paste into a page. copied / copiedPlain are the toasts after it;
-  // {{parts}} = what the view has and the pasted list has not, joined with "and": the part.*
+  // a {{query …}} line to paste into a page. copied / copiedWithout are the toasts after it;
+  // {{parts}} = what the view has and the pasted query has not, joined with "and": the part.*
   // words (order = its sort, summaries = its totals, counts and averages, board = the columns view), lowercase in English.
   // copyUnfit / copyUnfitWords are the second line of the row when it is off; the second for a view whose search words are what cannot be saved.
   'advancedQuery.savedViews.copyAsBlock': 'Copy as query block',
   'advancedQuery.savedViews.copied': 'Copied. Paste it into an empty line.',
-  'advancedQuery.savedViews.copiedPlain': 'Copied as a plain list, without its {{parts}}',
+  'advancedQuery.savedViews.copiedWithout': 'Copied without its {{parts}}',
+  'advancedQuery.savedViews.part.columns': 'columns',
   'advancedQuery.savedViews.part.order': 'order',
   'advancedQuery.savedViews.part.groups': 'groups',
   'advancedQuery.savedViews.part.summaries': 'summaries',
@@ -712,6 +711,10 @@ export const properties: Record<string, string> = {
   'properties.refPickerEmptyTitle': 'No pages found',
   'properties.refPickerEmptyDescription': 'Try a different search term.',
   'properties.createNewPageAction': 'Create new page "{{name}}"',
+  'properties.refPagesTagged': 'Tagged {{tag}}',
+  'properties.refOtherPages': 'Other pages',
+  'properties.createTaggedPageAction': 'Create new page "{{name}}" tagged #{{tag}}',
+  'properties.createdPageUntagged': 'The page is made, but the tag could not be added',
 
   // Translators: BlockPropertyDrawer while loading: screen-reader label of the loading placeholder
   // and the tooltip of the disabled add-property button.
@@ -835,9 +838,57 @@ export const properties: Record<string, string> = {
   // Translators: Query block table: screen-reader label of a column header that sorts by that
   // column. {{column}} = column name.
   'queryResult.sortBy': 'Sort by {{column}}',
-  // Accessible name for the same header when more pages remain
-  // unloaded: the sort is over the loaded rows, not the column.
-  'queryResult.sortByPartial': 'Sort by {{column}} (loaded rows only)',
+  // The same header when several columns sort the table. {{place}} = which of them orders the
+  // rows first, second and so on, {{total}} = how many there are.
+  'queryResult.sortByNth': 'Sort by {{column}}, {{place}} of {{total}}',
+
+  // Translators: Table heading menu: {{column}} = the column's name. "menu" is the screen-reader
+  // label of its button; "sortAlso" adds this column under the ones that sort already; "moved" is
+  // read out after a move ({{place}} = its new position from the left, {{total}} = how many).
+  'queryResult.heading.menu': 'Options for {{column}}',
+  'queryResult.heading.sortAscending': 'Sort ascending',
+  'queryResult.heading.sortDescending': 'Sort descending',
+  'queryResult.heading.sortAlso': 'Also sort by this',
+  'queryResult.heading.sortRemove': 'Remove from the sort',
+  'queryResult.heading.filter': 'Filter…',
+  'queryResult.heading.moveLeft': 'Move left',
+  'queryResult.heading.moveRight': 'Move right',
+  'queryResult.heading.hide': 'Hide',
+  'queryResult.heading.moved': '{{column}} is column {{place}} of {{total}}',
+
+  // Translators: Filter of one column of a table. In the form, "op.*" are the choices of what to
+  // ask, then a value; a chip above the table reads column, op, value: "Rating is between 3 and
+  // 5", "Finished is in this week", "Shelf is any of read, reading". "op.within" is followed by one
+  // of "date.*" only.
+  'queryResult.filter.title': 'Filter by {{column}}',
+  'queryResult.filter.applied': 'Filters of this table',
+  'queryResult.filter.opLabel': 'What to ask',
+  'queryResult.filter.value': 'Value',
+  'queryResult.filter.from': 'From',
+  'queryResult.filter.to': 'To',
+  'queryResult.filter.range': '{{from}} and {{to}}',
+  'queryResult.filter.op.contains': 'contains',
+  'queryResult.filter.op.is': 'is',
+  'queryResult.filter.op.isNot': 'is not',
+  'queryResult.filter.op.starts': 'starts with',
+  'queryResult.filter.op.between': 'is between',
+  'queryResult.filter.op.on': 'is on',
+  'queryResult.filter.op.before': 'is before',
+  'queryResult.filter.op.after': 'is after',
+  'queryResult.filter.op.within': 'is in',
+  'queryResult.filter.op.any': 'is any of',
+  'queryResult.filter.op.none': 'is none of',
+  'queryResult.filter.op.checked': 'is checked',
+  'queryResult.filter.op.unchecked': 'is not checked',
+  'queryResult.filter.op.set': 'has a value',
+  'queryResult.filter.op.empty': 'is empty',
+  'queryResult.filter.date.today': 'today',
+  'queryResult.filter.date.yesterday': 'yesterday',
+  'queryResult.filter.date.thisWeek': 'this week',
+  'queryResult.filter.date.nextWeek': 'next week',
+  'queryResult.filter.date.thisMonth': 'this month',
+  'queryResult.filter.date.overdue': 'the past, before today',
+  'queryResult.filter.date.older': 'the time before the last 30 days',
 
   // Translators: Query block table cells (task state, properties): screen-reader label of an
   // editable cell ({{column}} = column name, {{value}} = its value), and the toast after an edit.
@@ -869,7 +920,9 @@ export const properties: Record<string, string> = {
   // "Properties for tagged blocks" ("fields" are these properties): the keys listed as removable chips, toasts for adding or removing one, and "Set on tagged
   // blocks": pick a key (`{{key}}`, a property name) and a value, two checkboxes, a confirmation
   // counting the blocks that get the value (`{{added}}`) and the values it replaces
-  // (`{{changed}}`), and the toast after the write (`{{n}}` blocks written).
+  // (`{{changed}}`), and the toast after the write (`{{n}}` blocks written). `tagProperties.default*`:
+  // the value beside each key that a block is given when it gets the tag ("Day tagged" is that day).
+  // `tagProperties.pages*`: the tag whose pages a key whose value is a page is chosen from.
   'property.suggestedFrom': 'From #{{tag}}',
   'tagProperties.section': 'Fields and bulk edit',
   'tagProperties.title': 'Properties for tagged blocks',
@@ -879,7 +932,12 @@ export const properties: Record<string, string> = {
   'tagProperties.default': 'Default',
   'tagProperties.defaultLabel': 'Default for {{key}}',
   'tagProperties.defaultToday': 'Day tagged',
-  'tagProperties.noDefault': 'No default: pages and lists take none',
+  'tagProperties.noDefault': 'No default: a list takes none',
+  'tagProperties.pages': 'Pages',
+  'tagProperties.pagesLabel': 'Pages {{key}} takes',
+  'tagProperties.anyPage': 'Any page',
+  'tagProperties.pagesOfTag': '{{key}} now offers pages tagged #{{tag}} first',
+  'tagProperties.pagesOfAny': '{{key}} now offers every page alike',
   'tagProperties.removeDefault': 'Remove the default for {{key}}',
   'tagProperties.defaultSaved': 'Blocks that get this tag now get the default for {{key}}',
   'tagProperties.defaultRemoved': 'Blocks that get this tag no longer get a default for {{key}}',

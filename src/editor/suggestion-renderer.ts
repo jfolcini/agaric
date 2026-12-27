@@ -7,7 +7,7 @@
  */
 
 import { autoUpdate } from '@floating-ui/dom'
-import type { Editor } from '@tiptap/core'
+import type { Editor, Range } from '@tiptap/core'
 import type { PluginKey } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion'
@@ -171,6 +171,8 @@ export function createSuggestionRenderer(
   label?: string,
   pluginKey?: PluginKey,
   triggerChar?: string,
+  /** Sees to a held pick once more is typed after it, which closes the popup; returns its cancel. */
+  holdPick?: (range: Range) => () => void,
 ) {
   let renderer: ReactRenderer<SuggestionListRef> | null = null
   let popup: HTMLDivElement | null = null
@@ -185,7 +187,7 @@ export function createSuggestionRenderer(
   let shownItems: PickerItem[] = []
   // Enter or Tab pressed while they load, and the query it was pressed on: it picks from that
   // query's results, not from the earlier ones still listed.
-  let heldPick: { key: string; query: string } | null = null
+  let heldPick: { key: string; query: string; cancel: (() => void) | undefined } | null = null
   let stopAutoUpdate: (() => void) | null = null
 
   /** Re-place beside the trigger's lines on the side chosen at open; idempotent while they stay put. */
@@ -198,17 +200,21 @@ export function createSuggestionRenderer(
     placePopup(popup, anchor, side)
   }
 
-  /** The results of `props.query` are in: take the first for a pick that waited, or let its key go on. */
-  function settleHeldPick(props: SuggestionProps) {
-    const held = heldPick
+  function dropHeldPick() {
+    heldPick?.cancel?.()
     heldPick = null
-    if (held?.query !== props.query) return
+  }
+
+  /** The results are in: take the first for a pick that waited, or let its key go on. */
+  function settleHeldPick(props: SuggestionProps) {
+    if (!heldPick) return
+    const { key } = heldPick
+    dropHeldPick()
     const [first] = props.items
     if (first) {
       props.command(first)
       return
     }
-    const { key } = held
     props.editor.view.dom.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
     )
@@ -290,7 +296,10 @@ export function createSuggestionRenderer(
    * behaviour where only `onExit()` ever nulled `editorRef`.
    */
   function closePopup({ dispatchExit }: { dispatchExit: boolean }): void {
-    if (dispatchExit) dispatchExitMeta()
+    if (dispatchExit) {
+      dropHeldPick()
+      dispatchExitMeta()
+    }
 
     // Restore combobox semantics while the captured editor is still available.
     teardownCombobox()
@@ -405,6 +414,7 @@ export function createSuggestionRenderer(
         return
       }
       latest = props
+      if (heldPick?.query !== props.query) dropHeldPick()
       // The trigger stays put while the query grows, so this moves the popup
       // only when the query wraps the trigger onto another line without the
       // editor resizing, which `autoUpdate` would miss.
@@ -442,7 +452,7 @@ export function createSuggestionRenderer(
       if (autocompletes || event.key === 'Enter') {
         if (latest?.loading) {
           if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false
-          heldPick = { key: event.key, query: latest.query }
+          heldPick = { key: event.key, query: latest.query, cancel: holdPick?.(latest.range) }
           return true
         }
         // The list is asked only when it has rows: React may not have drawn it empty yet.

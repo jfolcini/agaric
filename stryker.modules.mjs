@@ -52,6 +52,7 @@ export const MODULES = {
     tests: [
       'src/lib/search-query/__tests__/classify.test.ts',
       'src/lib/search-query/__tests__/or-query.test.ts',
+      'src/lib/search-query/__tests__/related.test.ts',
       'src/lib/search-query/__tests__/typed-conditions.test.ts',
     ],
   },
@@ -66,6 +67,7 @@ export const MODULES = {
     src: 'src/lib/search-query/serialize.ts',
     tests: [
       'src/lib/search-query/__tests__/serialize.test.ts',
+      'src/lib/search-query/__tests__/related.test.ts',
       'src/lib/search-query/__tests__/typed-conditions.test.ts',
     ],
   },
@@ -73,6 +75,7 @@ export const MODULES = {
     src: 'src/lib/search-query/to-search-filter.ts',
     tests: [
       'src/lib/search-query/__tests__/to-search-filter.test.ts',
+      'src/lib/search-query/__tests__/related.test.ts',
       'src/lib/search-query/__tests__/typed-conditions.test.ts',
     ],
   },

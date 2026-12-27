@@ -13,9 +13,10 @@ import { axe } from 'vitest-axe'
 
 import { answerInvokeFromMock, mockInvokeCommands, refuseInvoke } from '@/__tests__/helpers/invoke'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
-import type { BlockRow, ResolvedBlock } from '@/lib/bindings'
+import type { BlockRow, PropertyRow, ResolvedBlock, TagCacheRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -73,6 +74,22 @@ const titles = () =>
     .getAllByRole('row')
     .slice(1, -1)
     .map((row) => within(row).getAllByRole('button')[0]?.textContent)
+
+/** The order the table's rows were last asked in. */
+function askedSort(): unknown {
+  const requests = mockedInvoke.mock.calls
+    .filter(([cmd]) => cmd === 'run_advanced_query')
+    .map(([, args]) => (args as { request: { filter: unknown; sort: unknown } }).request)
+  // The list below the table asks too, for what is `Not` in it.
+  return requests.findLast(({ filter }) => !JSON.stringify(filter).includes('"Not"'))?.sort
+}
+
+/** What the tag holds of its table. */
+async function storedTable(): Promise<unknown> {
+  const rows = (await dispatch('get_properties', { blockId: book })) as PropertyRow[]
+  const row = rows.find(({ key }) => key === 'tag_table')
+  return row ? JSON.parse(row.value_text ?? '') : null
+}
 
 const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
 
@@ -179,6 +196,194 @@ describe('a tag with fields', () => {
     await waitFor(() => expect(headings()).toEqual(['Title', 'Project', '']))
   })
 
+  it('lists what carries a nested tag too once its switch is on, and keeps that', async () => {
+    const user = userEvent.setup()
+    await createTag('booking', [])
+    const novel = await createTag('Book/novel', [])
+    const dune = await createPage('Dune')
+    await dispatch('add_tag', { blockId: dune, tagId: novel })
+    const block = async (content: string) => {
+      const { id } = (await dispatch('create_block', {
+        blockType: 'content',
+        content,
+        parentId: dune,
+        index: null,
+        scope: { kind: 'active', space_id: SPACE },
+        blockId: null,
+      })) as BlockRow
+      return id
+    }
+    await dispatch('add_tag', { blockId: await block('Lent to a friend'), tagId: novel })
+    await block('Inherits it')
+    const own = await createPage('Atlas')
+    await dispatch('add_tag', { blockId: own, tagId: book })
+    const toggle = () => screen.findByRole('switch', { name: 'Include nested tags' })
+
+    const { container, unmount } = show()
+    expect(await toggle()).not.toBeChecked()
+    expect(titles()).toEqual(['Atlas'])
+    expect(screen.queryByText('Lent to a friend')).not.toBeInTheDocument()
+
+    await user.click(await toggle())
+    await waitFor(() => expect(titles()).toEqual(expect.arrayContaining(['Atlas', 'Dune'])))
+    expect(titles()).toHaveLength(2)
+    expect(await toggle()).toHaveFocus()
+    expect(await screen.findByText('Lent to a friend')).toBeInTheDocument()
+    expect(screen.queryByText('Inherits it')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    unmount()
+    show()
+    expect(await toggle()).toBeChecked()
+    expect(titles()).toHaveLength(2)
+
+    await user.click(await toggle())
+    await waitFor(() => expect(titles()).toEqual(['Atlas']))
+    expect(await toggle()).not.toBeChecked()
+  })
+
+  it('turned on and straight off again ends off, and shows each press at once', async () => {
+    const user = userEvent.setup()
+    await createTag('book/novel', [])
+    show()
+    const toggle = await screen.findByRole('switch', { name: 'Include nested tags' })
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let releaseOff = () => {}
+    const heldOff = new Promise<void>((resolve) => {
+      releaseOff = resolve
+    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          set_property: async (args) => {
+            await held
+            return (await dispatch('set_property', args)) as never
+          },
+          delete_property: async (args) => {
+            await heldOff
+            return (await dispatch('delete_property', args)) as never
+          },
+        },
+        { fallback: async (cmd, args) => await dispatch(cmd, args) },
+      ),
+    )
+    await user.click(toggle)
+    expect(toggle).toBeChecked()
+    await user.click(toggle)
+    expect(toggle).not.toBeChecked()
+    release()
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_property', {
+        blockId: book,
+        key: 'tag_table',
+      }),
+    )
+    expect(toggle).not.toBeChecked()
+    releaseOff()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    const rows = (await dispatch('get_properties', { blockId: book })) as PropertyRow[]
+    expect(rows.map((row) => row.key)).not.toContain('tag_table')
+    expect(toggle).not.toBeChecked()
+  })
+
+  it('keeps a query block that names the tag when nested tags are included', async () => {
+    const user = userEvent.setup()
+    await createTag('book/novel', [])
+    await dispatch('create_block', {
+      blockType: 'content',
+      content: `{{query tag:#[${book}]}}`,
+      parentId: await createPage('Reading notes'),
+      index: null,
+      scope: { kind: 'active', space_id: SPACE },
+      blockId: null,
+    })
+    show()
+    const toggle = await screen.findByRole('switch', { name: 'Include nested tags' })
+    const also = () => screen.findByRole('heading', { name: /^Also tagged/ })
+    expect(await also()).toHaveTextContent('1')
+    await user.click(toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    expect(await also()).toHaveTextContent('1')
+  })
+
+  it('comes with its switch, not before it', async () => {
+    const id = await createTag('Film', ['project'])
+    await createTag('film/short', [])
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        {
+          list_all_tags_in_space: async (args) => {
+            await held
+            return (await dispatch('list_all_tags_in_space', args)) as TagCacheRow[]
+          },
+        },
+        { fallback: async (cmd, args) => await dispatch(cmd, args) },
+      ),
+    )
+    show(id, 'Film')
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('run_advanced_query', expect.anything()),
+    )
+    await act(async () => {
+      await dispatch('list_all_tags_in_space', { scope: { kind: 'active', space_id: SPACE } })
+    })
+    expect(screen.queryByTestId('tagged-table')).not.toBeInTheDocument()
+    release()
+    await screen.findByTestId('tagged-table')
+    expect(screen.getByRole('switch', { name: 'Include nested tags' })).toBeInTheDocument()
+  })
+
+  it('gets its switch when the first nested tag is made while it is open', async () => {
+    show()
+    await screen.findByTestId('tagged-table')
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    await createTag('book/novel', [])
+    act(() => invalidateNameCaches())
+    expect(await screen.findByRole('switch', { name: 'Include nested tags' })).toBeInTheDocument()
+  })
+
+  it('has no switch when no tag is nested under it', async () => {
+    await createTag('booking', [])
+    show()
+    await screen.findByTestId('tagged-table')
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('list_all_tags_in_space', expect.anything()),
+    )
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('nests by the letters the backend holds as one: Z and z, not Ä and ä', async () => {
+    const parent = await createTag('Ärzte', ['effort'])
+    const nested = await createTag('ärzte/Zahn', ['context'])
+    const tags = render(<TaggedItemsSection tagId={parent} tagName="Ärzte" />)
+    await screen.findByTestId('tagged-table')
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    tags.unmount()
+
+    show(nested, 'ärzte/Zahn')
+    await screen.findByTestId('tagged-table')
+    expect(headings()).toEqual(['Title', 'Context', ''])
+  })
+
+  it('says a switch that could not be kept, and stays as it was', async () => {
+    const user = userEvent.setup()
+    await createTag('book/novel', [])
+    show()
+    const toggle = await screen.findByRole('switch', { name: 'Include nested tags' })
+    refuseInvoke(mockedInvoke, ['set_property'])
+    await user.click(toggle)
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(toggle).not.toBeChecked()
+  })
+
   it('is on nothing, without an error, before there is a space', async () => {
     const id = await createTag('book/novel', [])
     useSpaceStore.setState({ currentSpaceId: null })
@@ -202,17 +407,170 @@ describe('a tag with fields', () => {
 
   it('keeps a made page last until a heading sorts', async () => {
     const user = userEvent.setup()
+    await createPage('Amber')
     await createBook('Dune', '1h')
     await createBook('Zed', '2h')
     show()
 
     await user.type(await findField(), 'Amber{Enter}')
     await waitFor(() => expect(titles()).toEqual(['Dune', 'Zed', 'Amber']))
-    await user.click(screen.getByRole('button', { name: /^Sort by Title/ }))
-    expect(titles()).toEqual(['Amber', 'Dune', 'Zed'])
+    // The mock lists by id whatever the sort, and Amber was made first.
+    await user.click(screen.getByRole('button', { name: 'Sort by Title' }))
+    await waitFor(() => expect(titles()).toEqual(['Amber', 'Dune', 'Zed']))
 
     await user.type(await findField(), 'Beloved{Enter}')
     await waitFor(() => expect(titles()).toEqual(['Amber', 'Dune', 'Zed', 'Beloved']))
+  })
+
+  it('no longer sorts by a property the tag has not, whose heading is gone', async () => {
+    await createBook('Dune', '1h')
+    const by = (key: string) => ({ source: { type: 'Property', key }, desc: true })
+    const table = JSON.stringify({ sort: [by('rating'), by('effort')] })
+    await dispatch('set_property', {
+      blockId: book,
+      key: 'tag_table',
+      value: { value_text: table },
+    })
+    show()
+    await screen.findByRole('button', { name: 'Sort by Effort' })
+    await waitFor(() => expect(askedSort()).toEqual([by('effort')]))
+  })
+
+  it('asks again for "today" when the day turns', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      now: new Date(2026, 11, 24, 23, 59),
+      shouldAdvanceTime: true,
+    })
+    try {
+      const filters = [{ column: 'due_date', op: 'within', values: ['today'] }]
+      await dispatch('set_property', {
+        blockId: book,
+        key: 'tag_table',
+        value: { value_text: JSON.stringify({ filters }) },
+      })
+      show()
+      const asks = (day: string) =>
+        mockedInvoke.mock.calls.some(
+          ([cmd, args]) => cmd === 'run_advanced_query' && JSON.stringify(args).includes(day),
+        )
+      await waitFor(() => expect(asks('2026-12-24')).toBe(true))
+      expect(asks('2026-12-25')).toBe(false)
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000))
+      await waitFor(() => expect(asks('2026-12-25')).toBe(true))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps what a heading filters by on the tag, with its chip in sight', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    await createBook('Zed', '2h')
+    const { unmount } = show()
+    // A page made here stands last whatever the table asks, until it asks anew.
+    await user.type(await findField(), 'Amber{Enter}')
+    await waitFor(() => expect(titles()).toEqual(['Dune', 'Zed', 'Amber']))
+
+    await user.click(screen.getByRole('button', { name: 'Options for Effort' }))
+    await user.click(screen.getByRole('button', { name: 'Filter…' }))
+    await user.click(await screen.findByRole('checkbox', { name: '2h' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(titles()).toEqual(['Zed']))
+    const filters = [{ column: 'effort', op: 'any', values: ['2h'] }]
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ filters }))
+    unmount()
+    queryClient.clear()
+
+    const { container } = show()
+    const remove = await screen.findByRole('button', { name: 'Remove filter Effort is any of 2h' })
+    await waitFor(() => expect(titles()).toEqual(['Zed']))
+    expect(await axe(container)).toHaveNoViolations()
+    await user.click(remove)
+    await waitFor(() => expect(titles()).toHaveLength(3))
+    // Nothing is left to keep, so the property goes too.
+    expect(await storedTable()).toBeNull()
+  })
+
+  it('keeps its sort on the tag, and asks for it when it is opened again', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    const { unmount } = show()
+    const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
+    expect(askedSort()).toEqual([{ source: { type: 'Column', name: 'created' }, desc: true }])
+
+    await user.click(effort)
+    await user.click(effort)
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('button', { name: 'Sort by Title' }))
+    await user.keyboard('{/Shift}')
+    const sort = [
+      { source: { type: 'Property', key: 'effort' }, desc: true },
+      { source: { type: 'Column', name: 'content' }, desc: false },
+    ]
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ sort }))
+    unmount()
+    queryClient.clear()
+    mockedInvoke.mockClear()
+
+    show()
+    const again = await screen.findByRole('button', { name: 'Sort by Effort, 1 of 2' })
+    expect(again.closest('th')).toHaveAttribute('aria-sort', 'descending')
+    await waitFor(() => expect(askedSort()).toEqual(sort))
+  })
+
+  it('keeps its columns on the tag, which goes on offering a hidden one', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    const { unmount } = show()
+    const first = await screen.findAllByRole('columnheader')
+    const names = first.map((th) => th.textContent)
+    expect(names.length).toBeGreaterThan(2)
+    await user.click(screen.getByRole('button', { name: 'Options for Effort' }))
+    await user.click(screen.getByRole('button', { name: 'Hide' }))
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ hidden: ['effort'] }))
+    // A sort leaves the columns as they are.
+    await user.click(screen.getByRole('button', { name: 'Sort by Title' }))
+    await waitFor(async () =>
+      expect(await storedTable()).toMatchObject({ hidden: ['effort'], sort: [{ desc: false }] }),
+    )
+    unmount()
+    queryClient.clear()
+
+    show()
+    await screen.findByRole('table')
+    await waitFor(() => expect(headings()).not.toContain('Effort'))
+    const keys = (await dispatch('get_properties', { blockId: book })) as PropertyRow[]
+    expect(keys.find(({ key }) => key === 'tag_properties')?.value_list).toContain('effort')
+
+    await user.click(screen.getByRole('button', { name: 'Choose columns' }))
+    await user.click(screen.getByRole('button', { name: 'Columns as the tag lists them' }))
+    await waitFor(async () => expect(await storedTable()).toMatchObject({ order: [], hidden: [] }))
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(names)
+  })
+
+  it('holds nothing on the tag once no heading sorts', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    show()
+    const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
+    await user.click(effort)
+    await waitFor(async () => expect(await storedTable()).not.toBeNull())
+    await user.click(effort)
+    await user.click(effort)
+    await waitFor(async () => expect(await storedTable()).toBeNull())
+    expect(effort.closest('th')).toHaveAttribute('aria-sort', 'none')
+  })
+
+  it('says so and shows its old order when the sort cannot be saved', async () => {
+    const user = userEvent.setup()
+    await createBook('Dune', '1h')
+    show()
+    const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
+    refuseInvoke(mockedInvoke, ['set_property'])
+    await user.click(effort)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('taggedItems.tableSaveFailed')))
+    await waitFor(() => expect(effort.closest('th')).toHaveAttribute('aria-sort', 'none'))
   })
 
   it('shows a page that was there already though it is not among the rows loaded', async () => {
@@ -337,18 +695,14 @@ describe('a tag with fields', () => {
     expect(onNavigate).toHaveBeenLastCalledWith(SEED_IDS.PAGE_MEETINGS, 'Meetings', block)
   })
 
-  it('shows and sorts by the values, also of a page made here', async () => {
+  it('shows the values of a page made here', async () => {
     const user = userEvent.setup()
-    await createBook('Dune', '4h')
     const old = await createPage('Old one')
     await dispatch('set_property', { blockId: old, key: 'effort', value: { value_text: '1h' } })
     show()
-    await screen.findByRole('button', { name: 'Edit Effort: 4h' })
 
     await user.type(await findField(), 'Old one{Enter}')
     expect(await screen.findByRole('button', { name: 'Edit Effort: 1h' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Sort by Effort/ }))
-    expect(titles()).toEqual(['Old one', 'Dune'])
   })
 
   it('leaves out a page tagged here once it is in the Trash, and keeps the others', async () => {

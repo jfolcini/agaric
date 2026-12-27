@@ -1,0 +1,81 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT bp.block_id, bp.key, bp.value_text, bp.value_list AS \"value_list: PropertyList\",\n                  listed.value_list AS \"listed?: PropertyList\",\n                  bp.key = 'tag_table' AND EXISTS (\n                      -- By the tag or one it nests under, whose keys are its columns too.\n                      SELECT 1 FROM block_properties op\n                      JOIN blocks o ON o.id = op.block_id\n                      JOIN json_each(op.value_list) j\n                      WHERE op.key = 'tag_properties' AND j.value = ?2 AND o.space_id = ?1\n                        AND (o.id = t.id\n                             OR (o.block_type = 'tag' AND o.deleted_at IS NULL\n                                 AND substr(t.content, 1, length(o.content) + 1)\n                                     = (o.content || '/') COLLATE NOCASE))\n                  ) AS \"offers_new!: bool\"\n           FROM block_properties bp\n           JOIN blocks t ON t.id = bp.block_id\n           LEFT JOIN block_properties listed\n             ON listed.block_id = bp.block_id AND listed.key = 'tag_properties'\n           WHERE bp.key IN ('tag_properties', 'tag_defaults', 'tag_referenced_by', 'tag_table')\n             AND t.block_type = 'tag' AND t.space_id = ?1\n           ORDER BY bp.block_id, bp.key",
+  "describe": {
+    "columns": [
+      {
+        "name": "block_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "block_id"
+          }
+        }
+      },
+      {
+        "name": "key",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "name": "value_text",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_text"
+          }
+        }
+      },
+      {
+        "name": "value_list: PropertyList",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_list"
+          }
+        }
+      },
+      {
+        "name": "listed?: PropertyList",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_list"
+          }
+        }
+      },
+      {
+        "name": "offers_new!: bool",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "6d395395ec7f05e37b4d1f1c66b9fd85335e0e78d85f37a27a2f1f10fd68e002"
+}

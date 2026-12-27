@@ -14,11 +14,12 @@ use super::super::{
     SortColumn, SortKey, SortSource,
 };
 use super::model::{
-    Edited, Item, Kind, PAGES, Row, SLOTS, SPACES, TAGS, Value, Vault, created_ms, id, kind,
+    Edited, Item, Kind, OPTIONS, PAGES, Row, SLOTS, SPACES, TAGS, Value, Vault, created_ms, id,
+    kind,
 };
 use crate::filters::FilterExpr;
 use crate::filters::primitive::{
-    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue,
+    DatePredicate, FilterPrimitive, LastEditedSpec, PropertyPredicate, PropertyValue, Relation,
 };
 
 const STATES: [&str; 4] = ["TODO", "DOING", "DONE", "CANCELLED"];
@@ -73,8 +74,8 @@ const GLOBS: [&str; 15] = [
     "alpha,",
 ];
 const WORDS: [&str; 5] = ["apple", "Banana bread", "cherry", "apple cherry", ""];
-const TEXTS: [&str; 9] = [
-    "open", "Shut", "Ann", "ann", "Bob", "50%", "a_b", "3", "École",
+const TEXTS: [&str; 11] = [
+    "open", "Open", "Shut", "Ann", "ann", "Bob", "50%", "a_b", "3", "École", "école",
 ];
 const NUMBERS: [f64; 6] = [-1.0, 0.0, 0.1, 3.0, 3.5, 10.0];
 /// Stored moments; `MOMENT_OPERANDS` holds one of them from another zone.
@@ -140,6 +141,11 @@ fn scalar() -> BoxedStrategy<Value> {
     .boxed()
 }
 
+/// What a page property or a link names: more often than not a page.
+fn target() -> impl Strategy<Value = usize> {
+    prop_oneof![3 => 0..PAGES, 1 => 0..SLOTS]
+}
+
 fn list(item: impl Strategy<Value = Item> + 'static) -> BoxedStrategy<Value> {
     prop::collection::vec(item, 1..4)
         .prop_map(Value::List)
@@ -151,14 +157,17 @@ fn fitting(key: &str) -> BoxedStrategy<Value> {
     let text = |pool: &'static [&'static str]| string(pool).prop_map(Item::Text);
     match key {
         "rating" | "repeat-count" => select(&NUMBERS[..]).prop_map(Value::Num).boxed(),
-        "author" => (0..SLOTS).prop_map(Value::Ref).boxed(),
+        "author" => target().prop_map(Value::Ref).boxed(),
+        "status" => prop_oneof![3 => string(&OPTIONS), 1 => string(&TEXTS)]
+            .prop_map(Value::Text)
+            .boxed(),
         "finished" => string(&DATES).prop_map(Value::Date).boxed(),
         "done" => any::<bool>().prop_map(Value::Bool).boxed(),
         "starts" => string(&MOMENTS).prop_map(Value::Date).boxed(),
         "names" => list(text(&TEXTS)),
         "scores" => list(select(&NUMBERS[..]).prop_map(Item::Num)),
         "days" => list(text(&DATES)),
-        "people" => list((0..SLOTS).prop_map(|slot| Item::Text(id(slot)))),
+        "people" => list(target().prop_map(|slot| Item::Text(id(slot)))),
         "slots" => list(text(&MOMENTS)),
         _ => prop_oneof![string(&TEXTS), string(&DATES)]
             .prop_map(Value::Text)
@@ -168,7 +177,9 @@ fn fitting(key: &str) -> BoxedStrategy<Value> {
 
 /// Mostly what the key is declared as; now and then what a type change left.
 fn property() -> impl Strategy<Value = (String, Value)> {
-    select(&KEYS[..]).prop_flat_map(|key| {
+    // A filter on the page a property names has few rows to find it on.
+    let key = prop_oneof![4 => select(&KEYS[..]), 1 => select(&["author", "people"][..])];
+    key.prop_flat_map(|key| {
         // Of what may not fit, a text that reads as a number is the one a
         // summary could take for the key's own.
         let number_as_text = Just(Value::Text("3".to_owned()));
@@ -219,7 +230,7 @@ fn row(slot: usize) -> impl Strategy<Value = Row> {
     let uses = (
         prop::collection::vec(tag_slot(), 0..3),
         prop::collection::vec(tag_slot(), 0..2),
-        prop::collection::vec(0..SLOTS, 0..3),
+        prop::collection::vec(target(), 0..3),
     );
     (
         (text, prop::bool::weighted(0.15), prop::bool::weighted(0.12)),
@@ -271,7 +282,8 @@ pub(super) fn vault() -> impl Strategy<Value = Vault> {
 /// Make the rows a vault the app could hold: a block is in its page's space
 /// and in the Trash with what it sits under, only content has a parent or
 /// text to write tags in, only it and the first page link, and no tag, link
-/// or single reference names a missing row, nor a tag or link another space's.
+/// or single reference names a missing row, nor a tag another space's. A link does, as
+/// one to a page since moved.
 fn settle(drawn: impl Iterator<Item = (usize, Row)>) -> Vault {
     let drawn: BTreeMap<usize, Row> = drawn.collect();
     let mut rows: BTreeMap<usize, Row> = BTreeMap::new();
@@ -302,8 +314,9 @@ fn settle(drawn: impl Iterator<Item = (usize, Row)>) -> Vault {
     let spaces: BTreeMap<usize, usize> = rows.iter().map(|(s, r)| (*s, r.space)).collect();
     for row in rows.values_mut() {
         let space = row.space;
+        row.links.retain(|other| spaces.contains_key(other));
         for uses in [&mut row.tags, &mut row.inline_tags, &mut row.links] {
-            uses.retain(|other| spaces.get(other) == Some(&space));
+            uses.retain(|other| kind(*other) != Kind::Tag || spaces.get(other) == Some(&space));
             *uses = std::mem::take(uses)
                 .into_iter()
                 .collect::<BTreeSet<_>>()
@@ -367,13 +380,26 @@ fn last_edited() -> impl Strategy<Value = LastEditedSpec> {
     ]
 }
 
-/// The operands a stored value is asked about with: itself, a part of it, and
-/// what its item would be.
+/// `text` with the case of its ASCII letters swapped.
+fn other_case(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_lowercase() {
+                c.to_ascii_uppercase()
+            } else {
+                c.to_ascii_lowercase()
+            }
+        })
+        .collect()
+}
+
+/// The operands a stored value is asked about with: itself, in the other
+/// case, a part of it, and what its item would be.
 fn operands(value: Value) -> Vec<PropertyValue> {
     let texts = |value: String| {
         let head = value.chars().take(2).collect::<String>().to_uppercase();
         let tail = value.chars().skip(1).collect::<String>();
-        [value, head, tail]
+        [other_case(&value), value, head, tail]
             .into_iter()
             .map(|value| PropertyValue::Text { value })
     };
@@ -392,6 +418,9 @@ fn operands(value: Value) -> Vec<PropertyValue> {
                 Item::Text(value) => vec![
                     PropertyValue::Text {
                         value: value.clone(),
+                    },
+                    PropertyValue::Text {
+                        value: other_case(&value),
                     },
                     PropertyValue::Ref {
                         value: value.clone(),
@@ -481,7 +510,7 @@ fn some_of(pool: &'static [&'static str]) -> impl Strategy<Value = Vec<String>> 
 /// Every primitive an advanced query takes but the one that holds a filter,
 /// which `filter` adds. `every_allowed_primitive_is_generated` fails for one
 /// that is missing.
-fn primitive() -> impl Strategy<Value = FilterPrimitive> {
+pub(super) fn primitive() -> impl Strategy<Value = FilterPrimitive> {
     let slot = || (0..SLOTS).prop_map(id);
     let tag = || tag_slot().prop_map(id);
     let page = || (0..PAGES).prop_map(id);
@@ -513,6 +542,20 @@ fn primitive() -> impl Strategy<Value = FilterPrimitive> {
     ]
 }
 
+pub(super) fn relation() -> impl Strategy<Value = Relation> {
+    prop_oneof![
+        Just(Relation::Page),
+        Just(Relation::LinksTo),
+        Just(Relation::LinkedFrom),
+        Just(Relation::Below),
+        prop::sample::select(vec!["author", "people", "note", "names", "nobody"]).prop_map(|key| {
+            Relation::Property {
+                key: key.to_owned(),
+            }
+        }),
+    ]
+}
+
 /// A tree of up to four levels over every primitive.
 pub(super) fn filter() -> impl Strategy<Value = FilterExpr> {
     primitive()
@@ -527,6 +570,9 @@ pub(super) fn filter() -> impl Strategy<Value = FilterExpr> {
                     FilterExpr::leaf(FilterPrimitive::HasParentMatching {
                         matcher: Box::new(matcher),
                     })
+                }),
+                1 => (relation(), inner.clone()).prop_map(|(by, matcher)| {
+                    FilterExpr::leaf(FilterPrimitive::Related { by, matcher: Box::new(matcher) })
                 }),
             ]
         })

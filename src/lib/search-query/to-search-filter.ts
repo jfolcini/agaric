@@ -30,6 +30,7 @@ import type { LastEditedSpec } from '@/lib/bindings'
 import { splitTopLevelCommas } from '@/lib/search-query/glob-validate'
 import type {
   DateFilterValue,
+  FilterToken,
   SearchPropertyFilter,
   SearchQueryAST,
 } from '@/lib/search-query/types'
@@ -80,6 +81,7 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
   const propertyFilters: SearchPropertyFilter[] = []
   const excludedPropertyFilters: SearchPropertyFilter[] = []
   for (const f of ast.filters) {
+    if (isTreeOnly(f)) continue
     switch (f.kind) {
       case 'under':
       case 'tag': {
@@ -152,14 +154,6 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
         excludedPropertyFilters.push({ key: f.key, value: f.value })
         break
       }
-      case 'created':
-      case 'blockType':
-      case 'notBlockType':
-      case 'linksTo':
-      case 'linkedFrom': {
-        // No flat field holds them: `searchTree` sends the query as a tree.
-        break
-      }
       case 'invalid': {
         // Invalid tokens never reach the backend.
         break
@@ -183,6 +177,21 @@ export function astToFilterProjection(ast: SearchQueryAST): AstFilterProjection 
     excludedPropertyFilters,
   }
 }
+
+const TREE_ONLY = [
+  'created',
+  'blockType',
+  'notBlockType',
+  'linksTo',
+  'linkedFrom',
+  'related',
+] as const
+
+/** Whether no flat field holds `token`: `searchTree` sends the query as a tree. */
+const isTreeOnly = (
+  token: FilterToken,
+): token is Extract<FilterToken, { kind: (typeof TREE_ONLY)[number] }> =>
+  (TREE_ONLY as readonly string[]).includes(token.kind)
 
 function pushNew(values: string[], value: string): void {
   if (!values.includes(value)) values.push(value)

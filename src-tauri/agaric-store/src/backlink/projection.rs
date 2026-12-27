@@ -31,7 +31,7 @@ use std::sync::LazyLock;
 use crate::filters::datetime_operand::LocalDay;
 use crate::filters::primitive::{
     Bind, DatePredicate, Projection, PropertyPredicate, PropertyValue, WhereClause, any_list_item,
-    any_list_item_where, column_text, compile_column_property,
+    any_list_item_where, column_text, compile_column_property, text_is,
 };
 use agaric_core::sql_utils::escape_like;
 
@@ -391,6 +391,24 @@ pub(super) fn list_items_match(numeric: bool, op: &str, operand: &str) -> String
     }
 }
 
+/// A text leaf's `=` or `<>`, over a row of `bp` and its block `b`: the scalar
+/// or an item is the text ([`text_is`]), or the row holds a text and none of
+/// it is. `None` for any other operator. `prop_cmp` (`?`) and the resolver
+/// (`?2`) share it.
+pub(super) fn text_equality(op: &str, operand: &str) -> Option<String> {
+    let is = |held: &str| text_is(held, operand, "b.space_id", "bp.key");
+    let scalar = is("bp.value_text");
+    let item = any_list_item_where("bp.value_list", false, &is("li.value"));
+    match op {
+        "=" => Some(format!("({scalar} OR {item})")),
+        "<>" => Some(format!(
+            "((bp.value_text IS NOT NULL AND NOT {scalar}) OR ({} AND NOT {item}))",
+            any_list_item("bp.value_list", false, "IS NOT NULL")
+        )),
+        _ => None,
+    }
+}
+
 /// The backlink `PropertyText`/`Num`/`Date` leaf body for a single
 /// (value-type, comparison) pair, the SQL the resolver's
 /// `resolve_property_string` / `resolve_property_num` run. The column is
@@ -400,6 +418,19 @@ pub(super) fn list_items_match(numeric: bool, op: &str, operand: &str) -> String
 fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
     if let (PropertyValue::DatetimeDay(day), PropCmp::Op(op)) = (value, cmp) {
         return prop_day(key, day, op);
+    }
+    if let (PropertyValue::Text { value }, PropCmp::Op(op)) = (value, cmp)
+        && let Some(test) = text_equality(op, "?")
+    {
+        let mut binds = vec![Bind::Text(key.to_string())];
+        binds.extend(std::iter::repeat_n(Bind::Text(value.clone()), 4));
+        return WhereClause::new(
+            format!(
+                "EXISTS (SELECT 1 FROM block_properties bp \
+                 WHERE bp.block_id = b.id AND bp.key = ? AND {test})"
+            ),
+            binds,
+        );
     }
     let col = match value {
         PropertyValue::Text { .. } => "value_text",
@@ -518,14 +549,18 @@ mod tests {
             cf.sql,
             "EXISTS (SELECT 1 FROM block_properties bp \
              WHERE bp.block_id = b.id AND bp.key = ? \
-               AND ((bp.value_text IS NOT NULL \
-               AND bp.value_text = ?) OR EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
-               WHERE li.type = 'text' AND li.value = ?)))"
+               AND ((bp.value_text = ? COLLATE NOCASE AND (bp.value_text = ? OR NOT EXISTS \
+               (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select'))) \
+               OR EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
+               WHERE li.type = 'text' AND (li.value = ? COLLATE NOCASE AND (li.value = ? OR NOT EXISTS \
+               (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select'))))))"
         );
         assert_eq!(
             cf.binds,
             vec![
                 FilterBind::Text("status".into()),
+                FilterBind::Text("done".into()),
+                FilterBind::Text("done".into()),
                 FilterBind::Text("done".into()),
                 FilterBind::Text("done".into())
             ]
@@ -547,10 +582,12 @@ mod tests {
             "EXISTS (SELECT 1 FROM block_properties bp \
              WHERE bp.block_id = b.id AND bp.key = ? \
                AND ((bp.value_text IS NOT NULL \
-               AND bp.value_text <> ?) OR (EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
+               AND NOT (bp.value_text = ? COLLATE NOCASE AND (bp.value_text = ? OR NOT EXISTS \
+               (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select')))) OR (EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
                WHERE li.type = 'text' AND li.value IS NOT NULL) \
                AND NOT EXISTS (SELECT 1 FROM json_each(bp.value_list) li \
-               WHERE li.type = 'text' AND li.value = ?))))"
+               WHERE li.type = 'text' AND (li.value = ? COLLATE NOCASE AND (li.value = ? OR NOT EXISTS \
+               (SELECT 1 FROM property_definitions d WHERE d.space_id = b.space_id AND d.key = bp.key AND d.value_type = 'select')))))))"
         );
     }
 

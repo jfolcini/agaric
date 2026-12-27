@@ -42,6 +42,10 @@ const read = (name: string): Fixture =>
 const TOKENS = read('query_text_tokens_match_search')
 const CONDITIONS = read('query_text_conditions_match_search')
 
+const RELATED = read('query_related_blocks')
+const LINKED = read('query_linked_page_blocks')
+const BELOW = read('query_below_blocks')
+
 const SPACE = '0000000000000000000000SPACE'
 const TAGS = [{ tag_id: 'S8', name: 'urgent' }]
 const PAGES = new Map([['Ursula K. Le Guin', '000000000000000000000000S1']])
@@ -167,4 +171,37 @@ describe('a query block and the search box, text by text', () => {
     ['NOT state:TODO prop:stars>=4', 'not', ['B3']],
     ['prop:stars>=4 NOT (state:TODO prop:read=true)', 'not_group', ['B3', 'B4']],
   ])('%s', (text, name, expected) => expectSameRows(CONDITIONS, text, name, expected))
+})
+
+/** `text` compiles to the request of the step `name`, which the backend answers with `expected`. */
+function expectRows(fixture: Fixture, text: string, name: string, expected: string[]): void {
+  const compiled = compileQueryTextWithTags(text, TAGS, TODAY, PAGES)
+  if (!compiled.ok) throw new Error(`"${text}" did not compile`)
+  const { filter } = step(fixture, name).args['request'] as { filter: unknown }
+  expect(compiled.filter).toEqual(filter)
+  expect(rows(fixture, name)).toEqual(expected)
+}
+
+describe('a query block with a filter on another block', () => {
+  it.each([
+    ['on-page:(prop:city=Porto)', 'on_page', ['B1', 'B3', 'B4']],
+    ['state:TODO on-page:(prop:city=Porto)', 'on_page_and', ['B3']],
+    ['NOT on-page:(prop:city=Porto)', 'on_page_not', ['B2', 'B5', 'B6']],
+    ['on-page:(prop:city=Porto OR path:umb)', 'on_page_or', ['B1', 'B2', 'B3', 'B4', 'B5', 'B6']],
+    ['parent:(state:TODO)', 'parent', ['B4']],
+    ['parent:(on-page:(prop:city=Porto) state:TODO)', 'parent_on_page', ['B4']],
+  ])('%s', (text, name, expected) => expectRows(RELATED, text, name, expected))
+
+  it.each([
+    ['links-to:(prop:city=Porto)', 'links_to', ['B3']],
+    ['NOT links-to:(prop:city=Porto)', 'links_to_not', ['B1', 'B2', 'B4', 'B5', 'B6', 'B7', 'B9']],
+    ['linked-from:(prop:city=Porto)', 'linked_from', ['B2']],
+    ['prop:client:(prop:city=Porto)', 'property', ['B6']],
+    ['prop:people:(prop:city=Porto)', 'property_list', ['B7']],
+  ])('%s', (text, name, expected) => expectRows(LINKED, text, name, expected))
+
+  it.each([
+    ['below:(state:TODO)', 'below', ['B1', 'B2']],
+    ['block-type:page NOT below:(state:TODO)', 'pages_with_none', ['B4', 'B6']],
+  ])('%s', (text, name, expected) => expectRows(BELOW, text, name, expected))
 })

@@ -163,6 +163,30 @@ This applies only to a query that holds the word `OR` or has a `NOT` before a fi
 
 A query block reads the same grammar; the query builder's *Advanced* tab writes it for a group set to *Any*.
 
+### Filters on another block
+
+A query block also takes filters that hold a query of their own, which another block has to pass:
+
+| Token | Meaning |
+|---|---|
+| `on-page:(…)` | The page the block is on passes the query: `state:TODO on-page:(tag:#client)` lists the open tasks on pages tagged `#client`. A page is on itself. |
+| `parent:(…)` | The block right above it passes the query. |
+| `below:(…)` | A block under it, at any depth, passes the query: `tag:#project NOT below:(state:TODO OR state:DOING)` lists the projects with no open task. |
+| `links-to:(…)` | The block's text links to a page that passes the query. |
+| `linked-from:(…)` | A page that passes the query links to the block, from anywhere on it. |
+| `prop:KEY:(…)` | The block's property `KEY` holds a page that passes the query, alone or in a list: `prop:author:(prop:country=France)`. |
+
+Only pages of the space you are in count.
+Between the parentheses goes any filter, with `OR`, `NOT` and further such filters, but no free text.
+`NOT on-page:(tag:#client)` keeps the blocks on every other page.
+The search box takes none of these, since they would run on each key you type: the chip turns invalid and says so.
+
+### This page
+
+In a query block, `this-page` is the page the block is on: `links-to:this-page`, `linked-from:this-page` and `prop:client=this-page`, so one template with such a block serves every client's page.
+A page titled *this-page* is named in brackets, `links-to:[[this-page]]`, and `prop:client="this-page"` is that text.
+The search box is on no page: the chip turns invalid and says so.
+
 ### Values with spaces
 
 A value that contains spaces is wrapped in `"..."`:
@@ -222,10 +246,12 @@ Old history is removed after 90 days, so a block with none left counts by the da
 
 `prop:estimate=3` matches the number 3, `prop:review=2026-05-17` that date, a page `prop:author=[[Ursula K. Le Guin]]`, and anything else as text (`prop:status=draft`); an item of a list property counts too.
 Quotes make it text: `prop:edition="3"`.
+The case of the letters a to z does not matter in a text, but it does in the options of a select property.
 `prop:done=true` and `prop:done=false` match a checkbox, ticked and unticked, as well as those words as text.
 On a key declared Date & time, the value is a moment in the device's time zone (`prop:start=2026-11-14T09:30`), and a day alone is that whole day.
 `<`, `<=`, `>` and `>=` need a number or a date after them, and `~=` and `^=` text; capital letters do not count for those two.
 A range takes two numbers (`prop:rating=3..5`) or two dates (`prop:finished=2026-01-01..2026-06-30`), and one value of a list property has to be in it.
+`today` is a date read on the day the query runs, alone (`prop:finished=today`, `prop:review<=today`) or as an end of a range (`prop:review=today..2026-12-31`); `prop:when="today"` is the word, and so is `today` after `~=` or `^=`.
 A page name the space does not have matches nothing in the search box, and is an error in a query block.
 Task state, priority and dates have their own tokens (`state:`, `priority:`, `due:`, `scheduled:`).
 Property keys are case-sensitive: `prop:Foo=x` and `prop:foo=x` differ.

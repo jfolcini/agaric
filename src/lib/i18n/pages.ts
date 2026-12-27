@@ -1225,6 +1225,20 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetLinksToDesc': 'Blocks with an outbound link to a page.',
   'pageBrowser.filter.facetLinkedFrom': 'Linked from',
   'pageBrowser.filter.facetLinkedFromDesc': 'Blocks with an inbound link from a page.',
+  'pageBrowser.filter.facetOnPage': 'On a page that…',
+  'pageBrowser.filter.facetOnPageDesc':
+    'Blocks on a page that passes a filter: every task on pages tagged client.',
+  'pageBrowser.filter.facetLinksToMatching': 'Links to a page that…',
+  'pageBrowser.filter.facetLinksToMatchingDesc':
+    'Blocks with a link to a page that passes a filter.',
+  'pageBrowser.filter.facetLinkedFromMatching': 'Linked from a page that…',
+  'pageBrowser.filter.facetLinkedFromMatchingDesc': 'Blocks that a page passing a filter links to.',
+  'pageBrowser.filter.facetPropertyMatching': 'Property is a page that…',
+  'pageBrowser.filter.facetPropertyMatchingDesc':
+    'Blocks whose property holds a page that passes a filter: every book whose author is French.',
+  'pageBrowser.filter.facetBelow': 'Has a block below that…',
+  'pageBrowser.filter.facetBelowDesc':
+    'Blocks with a block under them, at any depth, that passes a filter. Turned around with NOT: every project with no open task.',
   'pageBrowser.filter.facetHasParentMatching': 'Has parent matching',
   'pageBrowser.filter.facetHasParentMatchingDesc': 'Blocks whose parent satisfies a nested filter.',
 
@@ -1234,14 +1248,19 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.linkPickPage': 'Pick a page…',
   'pageBrowser.filter.linkSearchPages': 'Search pages',
   'pageBrowser.filter.linkNoPages': 'No matching pages',
-  'pageBrowser.filter.hasParentMatchingEmpty': 'Add at least one condition for the parent matcher.',
+  'pageBrowser.filter.matcherEmpty': 'Add at least one condition.',
 
   // Relational chip summaries.
-  // Translators: Filter chip text, lowercase: {{target}} / {{source}} = a page title; "(…)" stands
-  // for a nested filter, keep it.
+  // Translators: Filter chip text, lowercase: {{target}} / {{source}} = a page title; {{matcher}}
+  // = the filter it holds, written out.
   'pageBrowser.filter.summaryLinksTo': 'links to {{target}}',
   'pageBrowser.filter.summaryLinkedFrom': 'linked from {{source}}',
-  'pageBrowser.filter.summaryHasParentMatching': 'has parent matching (…)',
+  'pageBrowser.filter.summaryLinksToMatching': 'links to a page that: {{matcher}}',
+  'pageBrowser.filter.summaryLinkedFromMatching': 'linked from a page that: {{matcher}}',
+  'pageBrowser.filter.summaryPropertyMatching': '{{key}} is a page that: {{matcher}}',
+  'pageBrowser.filter.summaryBelow': 'has below: {{matcher}}',
+  'pageBrowser.filter.summaryHasParentMatching': 'parent: {{matcher}}',
+  'pageBrowser.filter.summaryOnPage': 'on a page that: {{matcher}}',
 
   // Editor field labels.
   // Translators: Advanced filter editors: the State editor (heading of the task-state checkboxes, a

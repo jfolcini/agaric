@@ -1,51 +1,25 @@
-/** The rows a tag is on directly, newest first, a page of them at a time. */
+/** The rows a tag is on, newest first unless its table sorts, a page of them at a time. */
 
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
-
-import { unwrap } from '@/lib/app-error'
-import type {
-  AdvancedQueryResponse,
-  FilterExpr,
-  PropertyRow,
-  QueryResultRow,
-  SortKey,
-} from '@/lib/bindings'
-import { commands } from '@/lib/bindings'
-import { PAGINATION_LIMIT } from '@/lib/constants'
-import { logger } from '@/lib/logger'
-import { queryClient } from '@/lib/query-client'
-import { resolveTitles } from '@/stores/resolve-titles'
-import { useSpaceStore } from '@/stores/space'
+import { ofType, useQueryRows } from '@/components/pages/use-query-rows'
+import type { TagTable } from '@/components/pages/use-tag-table'
+import { useToday } from '@/hooks/useToday'
+import type { FilterExpr } from '@/lib/bindings'
+import { withColumnFilters } from '@/lib/column-filter'
 
 /** Every query about what a tag is on starts with this. */
 export const TAGGED_ITEMS_KEY = ['taggedItems'] as const
 
-const NEWEST_FIRST: SortKey[] = [{ source: { type: 'Column', name: 'created' }, desc: true }]
-const NOTHING: AdvancedQueryResponse = {
-  rows: [],
-  nextCursor: null,
-  hasMore: false,
-  totalCount: null,
-}
-
 /**
  * Which of a tag's rows: its pages, its blocks, or, for a tag with fields
- * (`keys`), its table (the pages, and the blocks with a value in a field) and
- * the blocks that leaves.
+ * (`keys`), its table (the pages, and the blocks with a value in a field), in
+ * its own order when `sort` gives one and only those `filters` keep, and the
+ * blocks with no value in a field. These two also list, with `nested`, what
+ * carries a tag nested under it.
  */
 export type TaggedPart =
   | { kind: 'page' | 'content' }
-  | { kind: 'table' | 'rest'; keys: readonly string[] }
-
-type TaggedPage = AdvancedQueryResponse & {
-  properties: Record<string, PropertyRow[]>
-  titles: Map<string, string>
-}
-
-function ofType(...values: string[]): FilterExpr {
-  return { type: 'Leaf', primitive: { type: 'BlockType', values, exclude: false } }
-}
+  | ({ kind: 'rest'; keys: readonly string[] } & Pick<TagTable, 'nested'>)
+  | ({ kind: 'table'; keys: readonly string[] } & Pick<TagTable, 'sort' | 'filters' | 'nested'>)
 
 function partFilter(part: TaggedPart): FilterExpr[] {
   if (!('keys' in part)) return [ofType(part.kind)]
@@ -58,88 +32,26 @@ function partFilter(part: TaggedPart): FilterExpr[] {
     : [ofType('content'), { type: 'Not', child: { type: 'Or', children: filled } }]
 }
 
-/**
- * The titles of the pages `rows` are on. Read with the rows: a title that comes
- * after them widens the table's Page column and moves the cell being pressed.
- */
-async function rowPageTitles(
-  spaceId: string,
-  rows: readonly QueryResultRow[],
-): Promise<Map<string, string>> {
-  try {
-    return await resolveTitles(
-      spaceId,
-      rows.flatMap((row) => row.page_id ?? []),
-    )
-  } catch (err) {
-    logger.warn('TaggedItemsSection', 'failed to resolve page titles', undefined, err)
-    return new Map()
-  }
+/** What carries `tagId`, or with `nested` a tag nested under it too. */
+function carries(tagId: string, nested: boolean): FilterExpr {
+  const own: FilterExpr = { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } }
+  if (!nested) return own
+  // `Tag` leaves out a query block that names the tag, which `own` lists.
+  return { type: 'Or', children: [own, { type: 'Leaf', primitive: { type: 'Tag', tag: tagId } }] }
 }
 
-/** The rows of `part` that carry `tagId` directly; the table's come with their properties. */
+/** The rows of `part` for `tagId`; the table's come with their properties. */
 export function useTaggedRows(tagId: string, part: TaggedPart) {
-  const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const query = useInfiniteQuery(
-    {
-      queryKey: [...TAGGED_ITEMS_KEY, currentSpaceId, tagId, part],
-      queryFn: async ({ pageParam }): Promise<TaggedPage> => {
-        if (currentSpaceId == null) return { ...NOTHING, properties: {}, titles: new Map() }
-        try {
-          const response = unwrap(
-            await commands.runAdvancedQuery({
-              spaceId: currentSpaceId,
-              filter: {
-                type: 'And',
-                children: [
-                  { type: 'Leaf', primitive: { type: 'TagOrRef', tag: tagId } },
-                  ...partFilter(part),
-                ],
-              },
-              sort: NEWEST_FIRST,
-              cursor: pageParam ?? null,
-              limit: PAGINATION_LIMIT,
-            }),
-          )
-          const [properties, titles] = await Promise.all([
-            part.kind === 'table' && response.rows.length > 0
-              ? commands.getBatchProperties(response.rows.map((row) => row.id)).then(unwrap)
-              : {},
-            rowPageTitles(currentSpaceId, response.rows),
-          ])
-          return { ...response, properties, titles }
-        } catch (err) {
-          logger.error(
-            'TaggedItemsSection',
-            'failed to load tagged items',
-            { tagId, kind: part.kind },
-            err,
-          )
-          throw err
-        }
-      },
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (last) => (last.hasMore ? (last.nextCursor ?? undefined) : undefined),
-      // The client never goes stale on its own; tagging happens on other pages.
-      refetchOnMount: 'always',
-      // A field added or removed asks anew, over the rows that stand there.
-      placeholderData: keepPreviousData,
-    },
-    queryClient,
+  const today = useToday()
+  const carried: FilterExpr = {
+    type: 'And',
+    children: [carries(tagId, 'nested' in part && part.nested), ...partFilter(part)],
+  }
+  return useQueryRows(
+    // The day too: a filter such as *this week* asks for another then.
+    [...TAGGED_ITEMS_KEY, tagId, part, today],
+    withColumnFilters(carried, 'filters' in part ? part.filters : []),
+    part.kind === 'table',
+    'sort' in part ? part.sort : [],
   )
-  const pages = query.data?.pages
-  const rows = useMemo<QueryResultRow[]>(() => pages?.flatMap((p) => p.rows) ?? [], [pages])
-  const properties = useMemo<Record<string, PropertyRow[]>>(
-    () => Object.assign({}, ...(pages ?? []).map((p) => p.properties)),
-    [pages],
-  )
-  const pageTitles = useMemo(
-    () => new Map((pages ?? []).flatMap((p) => Array.from(p.titles))),
-    [pages],
-  )
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
-  const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  return { ...query, rows, properties, pageTitles, total: pages?.[0]?.totalCount ?? null, loadMore }
 }

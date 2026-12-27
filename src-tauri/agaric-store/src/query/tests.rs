@@ -1403,7 +1403,7 @@ async fn invalid_fts_query_is_validation_error() {
 
 // ── Grouping (#1280 grouping fast-follow) ─────────────────────────────────
 
-use crate::query::{DateBucketUnit, DateField, GroupKey, GroupSpec, QueryGroup};
+use crate::query::{DateBucketUnit, DateField, GroupKey, GroupSort, GroupSpec, QueryGroup};
 
 /// Build a grouped request over SPACE with the given filter + group key.
 fn group_req(filter: FilterExpr, key: GroupKey) -> AdvancedQueryRequest {
@@ -1414,7 +1414,11 @@ fn group_req(filter: FilterExpr, key: GroupKey) -> AdvancedQueryRequest {
         cursor: None,
         limit: None,
         fulltext: None,
-        group_by: Some(GroupSpec { key }),
+        group_by: Some(GroupSpec {
+            key,
+            inner: None,
+            sort: None,
+        }),
         aggregates: Vec::new(),
     }
 }
@@ -2629,6 +2633,76 @@ async fn global_aggregate_over_position_column() {
     let resp = compile_and_run(&pool, request).await.unwrap();
     assert!(approx(agg_at(&resp, 0).value.unwrap(), 10.0), "{resp:?}");
     assert!(approx(agg_at(&resp, 1).value.unwrap(), 4.0), "{resp:?}");
+}
+
+/// The keys of every page of `request`'s groups, one group a page.
+async fn paged_group_keys(pool: &SqlitePool, mut request: AdvancedQueryRequest) -> Vec<String> {
+    request.limit = Some(1);
+    let mut keys = Vec::new();
+    loop {
+        let resp = compile_and_run(pool, request.clone()).await.unwrap();
+        keys.extend(resp.groups.into_iter().map(|g| g.key));
+        request.cursor = resp.next_cursor;
+        if request.cursor.is_none() {
+            return keys;
+        }
+    }
+}
+
+#[tokio::test]
+async fn groups_sort_by_a_summary_with_no_value_last_either_way() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    seed_estimates(&pool).await;
+    // Sums as in `per_group_aggregates_correct`: TODO 11, DONE 5, none NULL.
+    let mut request = group_req(default_filter(), GroupKey::State);
+    request.aggregates = vec![agg_prop(AggOp::Sum, "estimate")];
+    for (desc, keys) in [
+        (true, ["TODO", "DONE", "none"]),
+        (false, ["DONE", "TODO", "none"]),
+    ] {
+        request.group_by.as_mut().unwrap().sort = Some(GroupSort {
+            aggregate: Some(0),
+            desc,
+        });
+        assert_eq!(paged_group_keys(&pool, request.clone()).await, keys);
+    }
+}
+
+#[tokio::test]
+async fn a_group_sort_names_a_summary_the_query_has() {
+    let (pool, _d) = test_pool().await;
+    let mut request = group_req(default_filter(), GroupKey::State);
+    request.group_by.as_mut().unwrap().sort = Some(GroupSort {
+        aggregate: Some(0),
+        desc: true,
+    });
+    let err = compile_and_run(&pool, request).await.unwrap_err();
+    assert!(matches!(err, AppError::Validation { .. }), "{err:?}");
+}
+
+#[tokio::test]
+async fn groups_split_by_a_second_property_keep_both_keys_apart() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    seed_estimates(&pool).await;
+    let property = |key: &str| GroupKey::Property { key: key.into() };
+    let mut request = group_req(default_filter(), property("estimate"));
+    request.group_by.as_mut().unwrap().inner = Some(GroupKey::State);
+    request.aggregates = vec![agg_prop(AggOp::Sum, "estimate")];
+    let resp = compile_and_run(&pool, request.clone()).await.unwrap();
+    let three = find_group(&resp, "3");
+    assert!(three.members.is_empty());
+    assert_eq!(three.group_count, Some(1));
+    assert_eq!(three.groups[0].key, "TODO");
+    assert_eq!(three.groups[0].members.len(), 1);
+    assert!(approx(three.groups[0].aggregates[0].value.unwrap(), 3.0));
+
+    // The same join twice, each level with its own key.
+    request.group_by.as_mut().unwrap().inner = Some(property("absent"));
+    let resp = compile_and_run(&pool, request).await.unwrap();
+    let three = find_group(&resp, "3");
+    assert_eq!(three.groups[0].key, "none");
 }
 
 #[tokio::test]
@@ -3950,6 +4024,43 @@ async fn has_property_compares_each_list_item_6741() {
             },
             vec![B2],
         ),
+        // One item in the range; 3 and 7.5 lie on either side of 4 to 6.
+        (
+            "num between",
+            "points",
+            P::Between {
+                from: num(3.0),
+                to: num(7.0),
+            },
+            vec![B1],
+        ),
+        (
+            "num between its items",
+            "points",
+            P::Between {
+                from: num(4.0),
+                to: num(6.0),
+            },
+            vec![],
+        ),
+        (
+            "between, a scalar too",
+            "authors",
+            P::Between {
+                from: text("Ann"),
+                to: text("Ann"),
+            },
+            vec![B1, B3],
+        ),
+        (
+            "between two kinds",
+            "points",
+            P::Between {
+                from: num(0.0),
+                to: text("z"),
+            },
+            vec![],
+        ),
     ];
     for (label, key, predicate, expected) in cases {
         let filter = leaf(FilterPrimitive::HasProperty {
@@ -4253,4 +4364,86 @@ async fn a_property_range_holds_for_one_value() {
         run(between("stars", num(0.0), date("2026-12-31"))).await,
         set(&[])
     );
+}
+
+/// A group shows its first ten groups and says how many it has.
+#[tokio::test]
+async fn a_group_shows_ten_of_its_groups() {
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    for i in 0..12 {
+        let id = format!("01G{i:023}");
+        insert_block(&pool, &id, Some(SPACE), "content", Some("WAIT"), None, None).await;
+        set_property(&pool, &id, "kind", &format!("k{i:02}")).await;
+    }
+    let mut request = req(leaf(FilterPrimitive::State {
+        values: vec!["WAIT".into()],
+        is_null: false,
+        exclude: false,
+    }));
+    request.group_by = Some(super::GroupSpec {
+        key: super::GroupKey::State,
+        inner: Some(super::GroupKey::Property { key: "kind".into() }),
+        sort: None,
+    });
+    let found = compile_and_run(&pool, request).await.unwrap();
+    assert_eq!(found.groups.len(), 1);
+    assert_eq!(found.groups[0].group_count, Some(12));
+    let shown: Vec<&str> = found.groups[0]
+        .groups
+        .iter()
+        .map(|g| g.key.as_str())
+        .collect();
+    let first_ten: Vec<String> = (0..10).map(|i| format!("k{i:02}")).collect();
+    assert_eq!(shown, first_ten);
+}
+
+/// A group cursor from before groups had a sort has no place in the new order.
+#[tokio::test]
+async fn a_group_cursor_of_the_older_shape_is_refused() {
+    use base64::Engine as _;
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    let old = r#"{"version":1,"count":3,"key":"TODO"}"#;
+    let mut request = req(leaf(FilterPrimitive::BlockType {
+        values: vec!["content".into()],
+        exclude: false,
+    }));
+    request.group_by = Some(super::GroupSpec {
+        key: super::GroupKey::State,
+        inner: None,
+        sort: None,
+    });
+    request.cursor = Some(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(old));
+    let refused = compile_and_run(&pool, request).await;
+    assert!(
+        matches!(refused, Err(AppError::Validation { ref message, .. }) if message.contains("version 1")),
+        "got: {refused:?}"
+    );
+}
+
+/// A block left live on a trashed page is on no page that passes a filter.
+#[tokio::test]
+async fn a_trashed_page_passes_no_filter() {
+    use crate::filters::Relation;
+    let (pool, _d) = test_pool().await;
+    seed_with_template_page(&pool).await;
+    let request = || {
+        req(leaf(FilterPrimitive::Related {
+            by: Relation::Page,
+            matcher: Box::new(leaf(FilterPrimitive::BlockType {
+                values: vec!["page".into()],
+                exclude: false,
+            })),
+        }))
+    };
+    let found = ids(&compile_and_run(&pool, request()).await.unwrap());
+    assert_eq!(found, set(&[PLAIN_PAGE, PLAIN_CHILD]));
+    sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+        .bind(PLAIN_PAGE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let found = ids(&compile_and_run(&pool, request()).await.unwrap());
+    assert_eq!(found, set(&[]));
 }

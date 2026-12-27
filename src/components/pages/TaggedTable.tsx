@@ -1,32 +1,41 @@
 /**
  * TaggedTable — what a tag with fields is on, as a table with those fields as
  * columns: the tagged pages, and the tagged blocks that hold a value in one of
- * them. Every cell edits its value in place, as in a query's table.
+ * them. Every cell edits its value in place, as in a query's table. A tag that
+ * others nest under has a switch that lists what carries those too.
  *
- * Newest first until a heading sorts. A page made in the last row stands right
- * above it until then, wherever the rows read from the backend have it.
+ * Newest first until a heading sorts; the tag keeps that, what the headings
+ * filter by, the switch, and the columns' order and which are hidden. A page
+ * made in the last row stands right above it until the next sort or filter,
+ * wherever the rows read from the backend have it, or whether they do.
  */
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type React from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
+import { useHasNestedTags } from '@/components/pages/use-tag-fields'
+import { shownKeys, useTagTable, withColumns } from '@/components/pages/use-tag-table'
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
-import { SortPartialNotice } from '@/components/query/QueryResult'
+import { ColumnFilterChips } from '@/components/query/ColumnFilterChips'
+import { QueryColumnPicker } from '@/components/query/QueryColumnPicker'
 import { QueryResultTable } from '@/components/query/QueryResultTable'
+import { useHeldWhileEditing } from '@/components/query/use-held-while-editing'
 import { namedColumn } from '@/components/query/use-query-table-columns'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
-import { useQuerySorting } from '@/hooks/useQuerySorting'
 import { isNotFound, unwrap } from '@/lib/app-error'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { addColumnFilter, type ColumnFilter } from '@/lib/column-filter'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { buildCustomPropsMap } from '@/lib/query-result-columns'
@@ -90,46 +99,41 @@ export function TaggedTable({
   onNavigateToPage,
 }: TaggedTableProps): React.ReactElement {
   const { t } = useTranslation()
-  const query = useTaggedRows(tagId, { kind: 'table', keys })
+  const [table, setTable] = useTagTable(tagId)
+  const { filters, nested } = table
+  const hasNested = useHasNestedTags(tagName)
+  const switchId = useId()
+  // A property taken off the tag has no heading left to say it sorts.
+  const sort = useMemo(
+    () =>
+      table.sort.filter(({ source }) => source.type !== 'Property' || keys.includes(source.key)),
+    [table.sort, keys],
+  )
+  const query = useTaggedRows(tagId, { kind: 'table', keys, sort, filters, nested })
+  // The ones made since the last sort or filter, which stand last.
   const [madeIds, setMadeIds] = useState<string[]>([])
-  // The ones made since the last sort, which stand last.
-  const [lastIds, setLastIds] = useState<string[]>([])
   const { made, failed: madeFailed, refetch: readMade } = useMadePages(tagId, madeIds)
 
-  const { placed, last, properties } = useMemo(() => {
-    const byId = new Map(query.rows.map((row) => [row.id, row]))
-    for (const row of made.rows) byId.set(row.id, row)
-    const lastRows = lastIds.flatMap((id) => byId.get(id) ?? [])
-    for (const id of lastIds) byId.delete(id)
+  const { rows, properties } = useMemo(() => {
+    const byId = new Map([...query.rows, ...made.rows].map((row) => [row.id, row]))
+    const last = madeIds.flatMap((id) => byId.get(id) ?? [])
     return {
-      // A page among the loaded rows keeps its place there.
-      placed: [...byId.values()],
-      last: lastRows,
+      rows: [...query.rows.filter((row) => !madeIds.includes(row.id)), ...last],
       properties: { ...made.properties, ...query.properties },
     }
-  }, [made, query.rows, query.properties, lastIds])
+  }, [made, madeIds, query.rows, query.properties])
 
-  const { sortedResults, sortKey, sortDir, handleColumnSort } = useQuerySorting({
-    results: placed,
-    propertyRows: properties,
-  })
-  const rows = useMemo(() => [...sortedResults, ...last], [sortedResults, last])
-
-  // A row can leave the table, or move in it, by the write of the cell being
-  // edited, so the rows stand still until its editor is gone. The focus goes
-  // with a row that leaves; the next Tab goes on from its place.
-  const [editing, setEditing] = useState(false)
-  const [held, setHeld] = useState(rows)
-  if (!editing && held !== rows) setHeld(rows)
-
+  const [shown, setEditing] = useHeldWhileEditing(rows)
   const customProps = useMemo(() => buildCustomPropsMap(properties), [properties])
   const columns = useMemo(
-    () => [
-      { key: 'content', label: t('taggedItems.title') },
-      ...keys.map((key) => namedColumn(key, t)),
-    ],
-    [keys, t],
+    () => shownKeys(keys, table).map((key) => namedColumn(key, t)),
+    [keys, table, t],
   )
+  const setFilters = (next: ColumnFilter[]) => {
+    setMadeIds([])
+    setTable({ ...table, filters: next })
+  }
+  const setColumns = (chosen: string[] | null) => setTable(withColumns(table, keys, chosen))
   const untitled = t('common.untitled')
   const { pageTitles } = query
   const { handleBlockClick } = useBlockNavigation({
@@ -138,15 +142,11 @@ export function TaggedTable({
     untitledLabel: untitled,
   })
   const onTagged = useCallback((pageId: string, tagged: boolean) => {
-    const place = (ids: string[]): string[] => [
-      ...ids.filter((id) => id !== pageId),
-      ...(tagged ? [pageId] : []),
-    ]
-    setMadeIds(place)
-    setLastIds(place)
+    setMadeIds((ids) => [...ids.filter((id) => id !== pageId), ...(tagged ? [pageId] : [])])
   }, [])
 
-  if (query.isPending) return <LoadingSkeleton count={3} height="h-10" />
+  // The switch comes with the table, not above it once it is there.
+  if (query.isPending || hasNested === undefined) return <LoadingSkeleton count={3} height="h-10" />
   const failed = query.isError && !query.isFetching
   const error = (failed || madeFailed) && (
     <ListErrorState
@@ -160,37 +160,51 @@ export function TaggedTable({
   if (error && query.data === undefined) return error
   return (
     // Hung by a cell's `px-3`, so the titles start under the page's own.
-    <div className="-mx-3" data-testid="tagged-table">
+    <div className="-mx-3" data-testid="tagged-table" data-filtered-table>
       {error && <div className="mx-3 mb-2">{error}</div>}
+      {hasNested && (
+        <div className="mx-3 mb-2 flex items-center gap-2 coarse:min-h-(--touch-target)">
+          <Switch
+            id={switchId}
+            checked={nested}
+            onCheckedChange={(on) => setTable({ ...table, nested: on })}
+          />
+          <Label htmlFor={switchId}>{t('taggedItems.includeNested')}</Label>
+        </div>
+      )}
+      <ColumnFilterChips filters={filters} onChange={setFilters} className="mx-3 mb-2" />
       <QueryResultTable
         roomy
-        results={editing ? held : rows}
-        columns={columns}
+        results={shown}
+        columns={[{ key: 'content', label: t('taggedItems.title') }, ...columns]}
         pageTitles={pageTitles}
-        sortKey={sortKey}
-        sortDir={sortDir}
-        onColumnSort={(key) => {
-          setLastIds([])
-          handleColumnSort(key)
+        sort={sort}
+        onSort={(next) => {
+          setMadeIds([])
+          setTable({ ...table, sort: next })
         }}
+        onColumns={setColumns}
+        onFilter={(added) => setFilters(addColumnFilter(filters, added))}
         onOpen={(row) => {
           if (row.block_type === 'page') onNavigateToPage?.(row.id, row.content || untitled)
           else handleBlockClick(row)
         }}
         customProps={customProps}
         propertyRows={properties}
-        partial={query.hasNextPage}
         onEditing={setEditing}
-        headEnd={<AddTagField tagId={tagId} iconOnly />}
+        headEnd={
+          <div className="flex items-center">
+            <AddTagField tagId={tagId} iconOnly />
+            <QueryColumnPicker
+              columns={columns}
+              pickable={keys.map((key) => namedColumn(key, t))}
+              named={table.order.length > 0 || table.hidden.length > 0}
+              automaticLabel={t('taggedItems.columnsOfTag')}
+              onChange={setColumns}
+            />
+          </div>
+        }
         lastRow={<NewTaggedPage tagId={tagId} tagName={tagName} onTagged={onTagged} />}
-      />
-      <SortPartialNotice
-        loading={false}
-        error={null}
-        tableMode
-        hasMore={query.hasNextPage}
-        sortKey={sortKey}
-        loadedCount={query.rows.length}
       />
       <LoadMoreButton
         hasMore={query.hasNextPage}

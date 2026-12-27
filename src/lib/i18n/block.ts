@@ -164,9 +164,8 @@ export const block: Record<string, string> = {
   'blockZoom.exitZoom': 'Exit zoom',
 
   // Translators: Page picker for a property whose value is a page (in the block's property
-  // editors): search placeholder, "nothing found" line, and screen-reader name of the picker.
+  // editors): search placeholder and screen-reader name of the picker.
   'block.searchPages': 'Search pages...',
-  'block.noPagesFound': 'No pages found',
   'block.refPickerLabel': 'Select a page',
 
   // Translators: Screen-reader name of the small pop-up for editing one property value of a block.

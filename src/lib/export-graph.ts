@@ -4,6 +4,8 @@ import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { commands, type PropertyRow } from '@/lib/bindings'
+import { TAG_TABLE_KEY } from '@/lib/block-utils'
+import { namesPage, readColumnFilters } from '@/lib/column-filter'
 import { MAX_BATCH_BLOCK_IDS, readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
@@ -395,9 +397,24 @@ async function exportSpacePagesIntoZip(
   return { exportedPages, skippedPageEntries, skippedAttachmentEntries }
 }
 
+/** A tag's table without the filters that name a page: its id is another in the vault that imports it. */
+function withoutPageFilters(table: string): string {
+  try {
+    const held: unknown = JSON.parse(table)
+    if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+    const filters = readColumnFilters(held.filters)
+    if (!filters.some(namesPage)) return table
+    return JSON.stringify({ ...held, filters: filters.filter((filter) => !namesPage(filter)) })
+  } catch {
+    // Text the table's page reads as no choice at all: nothing in it names a page.
+    return table
+  }
+}
+
 /**
- * Each tag of `spaceId` with a colour, offered keys or defaults: a note names a
- * tag only by `#name`, so these would not come back from the notes.
+ * Each tag of `spaceId` with a colour, offered keys, defaults, keys that take
+ * its pages or a table of its own order: a note names a tag only by `#name`, so
+ * these would not come back from the notes.
  */
 async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
   const tags = unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId)))
@@ -409,14 +426,20 @@ async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
   return tags.flatMap(({ tag_id, name }) => {
     const rows = props[tag_id]
     const color = rows?.find((row) => row.key === 'color')?.value_text
-    const properties = rows
-      ?.find((row) => row.key === 'tag_properties')
-      ?.value_list?.filter((key): key is string => typeof key === 'string')
+    const keys = (list: string): string[] =>
+      rows
+        ?.find((row) => row.key === list)
+        ?.value_list?.filter((key): key is string => typeof key === 'string') ?? []
+    const properties = keys('tag_properties')
+    const referencedBy = keys('tag_referenced_by')
     const defaults = rows?.find((row) => row.key === 'tag_defaults')?.value_text
+    const table = rows?.find((row) => row.key === TAG_TABLE_KEY)?.value_text
     const tag: SpaceTag = { name }
     if (typeof color === 'string' && color.length > 0) tag.color = color
-    if (properties !== undefined && properties.length > 0) tag.properties = properties
+    if (properties.length > 0) tag.properties = properties
+    if (referencedBy.length > 0) tag.referencedBy = referencedBy
     if (typeof defaults === 'string') tag.defaults = defaults
+    if (typeof table === 'string') tag.table = withoutPageFilters(table)
     return Object.keys(tag).length === 1 ? [] : [tag]
   })
 }

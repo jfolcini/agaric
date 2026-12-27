@@ -217,6 +217,12 @@ vi.mock('@/components/backlinks/UnlinkedReferences', () => ({
   },
 }))
 
+vi.mock('@/components/pages/ReferencingSections', () => ({
+  ReferencingSections: (props: { pageId: string }) => (
+    <div data-testid="referencing-sections" data-page-id={props.pageId} />
+  ),
+}))
+
 vi.mock('@/components/backlinks/OutgoingLinks', () => ({
   OutgoingLinks: (props: { pageId: string; pageTitle: string; onNavigateToPage?: unknown }) => (
     <div
@@ -503,17 +509,25 @@ describe('PageEditor', () => {
     const group = heading.closest('.page-references') as HTMLElement
     expect(group).not.toBeNull()
     expect(group.querySelector('[data-slot="separator"]')).toBeInTheDocument()
-    // In order: Incoming links, Incoming mentions, Outgoing links.
-    const sections = ['linked-references', 'unlinked-references', 'outgoing-links'].map((id) =>
-      within(group).getByTestId(id),
-    )
+    // In order: what holds the page under a property, Incoming links, Incoming
+    // mentions, Outgoing links.
+    const sections = [
+      'referencing-sections',
+      'linked-references',
+      'unlinked-references',
+      'outgoing-links',
+    ].map((id) => within(group).getByTestId(id))
     expect(sections[0]?.compareDocumentPosition(sections[1] as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
     expect(sections[1]?.compareDocumentPosition(sections[2] as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
+    expect(sections[2]?.compareDocumentPosition(sections[3] as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
     expect(screen.getByTestId('outgoing-links')).toHaveAttribute('data-page-id', 'PAGE_123')
+    expect(screen.getByTestId('referencing-sections')).toHaveAttribute('data-page-id', 'PAGE_123')
     // The page's own content comes first, the metadata line last.
     expect(screen.getByTestId('pages-tree-section').compareDocumentPosition(group)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
