@@ -683,7 +683,7 @@ fn offers_proof(parts: &OpeningParts, expected: &str) -> bool {
 ///
 /// `ResetRequired` is terminal for the FSM and simultaneously where the real work
 /// starts: we told the initiator its Loro version vector is unreachable from ours,
-/// so we stream our per-space snapshots (engine truth) for it to MERGE, preserving
+/// so we send our snapshot (engine truth) for it to MERGE, preserving
 /// its unsynced local content.
 ///
 /// Returns whether this side now OWES THE SHUTDOWN WAIT — not whether it spoke

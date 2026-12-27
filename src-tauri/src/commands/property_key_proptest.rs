@@ -4,7 +4,7 @@
 //! declared text) sets and deletes any name, declared or not, renames a
 //! declared key onto any name the space does not use (one an earlier op may
 //! have used), and merges one declared key into another. After every step
-//! SQL equals the model, and the space's doc equals SQL. Then either:
+//! SQL equals the model, and the document equals SQL. Then either:
 //!
 //! - P1: undoing every op, newest first, brings SQL back to the seed, and
 //!   redoing every undo, newest first, back to where the script ended;
@@ -14,6 +14,7 @@
 //! The model keeps a cell per value slot a write touched, and moves cells as
 //! each rename and merge happens: it never reads the op log.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
@@ -252,13 +253,13 @@ async fn sql_defs(case: &Case) -> BTreeSet<String> {
         .collect()
 }
 
-/// The space's doc's values of the case's pages, and its definitions.
+/// The document's values of the case's pages, and its definitions.
 fn doc_state(case: &Case) -> (Values, BTreeSet<String>) {
     let mut guard = case
         .mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap();
     let engine = guard.engine_mut();
     let mut values = Values::new();
@@ -274,7 +275,7 @@ fn doc_state(case: &Case) -> (Values, BTreeSet<String>) {
         }
     }
     let defs = engine
-        .read_property_defs()
+        .read_property_defs(TEST_SPACE_ID)
         .unwrap()
         .into_iter()
         .map(|(key, _)| key)

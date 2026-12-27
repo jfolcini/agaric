@@ -25,6 +25,7 @@
 //! effort — the same idempotency guarantees that protect normal sync
 //! ingest also cover replay.
 
+use agaric_engine::loro::doc_key::DocKey;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use std::sync::Arc;
@@ -243,9 +244,9 @@ pub(super) async fn compacted_floor_above(
 
 /// Boot-only self-heal for an orphaned / stale apply cursor.
 ///
-/// `loro_doc_state` holds one persisted Loro engine snapshot per space,
-/// rehydrated into the in-memory engines at boot (see `lib.rs`). Two
-/// failure modes leave an engine behind the global apply cursor
+/// `loro_doc_state` holds the persisted Loro engine snapshot,
+/// rehydrated into the in-memory engine at boot (see `lib.rs`). Two
+/// failure modes leave the engine behind the global apply cursor
 /// (`materializer_apply_cursor.materialized_through_seq`), so the
 /// incremental replay walk (`seq > cursor`) replays nothing into it and
 /// every later edit/move apply fails "loro: block not found":
@@ -268,22 +269,13 @@ pub(super) async fn compacted_floor_above(
 ///
 /// # Rewind target
 ///
-/// The reset target is the most-stale watermark across all spaces. What
-/// bounds it is `save_all_engines`: that pass re-encodes only
-/// DIRTY spaces, but it also advances `applied_through_seq` for every space
-/// it did not re-encode (`snapshot::write_pass`), taking
-/// a clean engine to reflect the ops below the pass's head without rewriting
-/// the blob. The exceptions are the late engine writes `snapshot::op_log_head`
-/// lists, each of which re-dirties its engine so the next pass persists it.
-/// Every row therefore tracks the apply cursor to within roughly one snapshot
-/// interval, and so does this `MIN`.
-///
-/// Do NOT "optimise" this to `MAX`, nor narrow it to a per-space subset:
-/// the target must cover the MOST-behind engine, and a rewind that lands
-/// too high leaves that engine short of the cursor — the "loro: block not
-/// found" wedge this heal exists to fix. If clean-space watermarks ever
-/// stop being refreshed, every boot stalls on a frozen `MIN`;
-/// fix that at the source (the persist path), not by narrowing this bound.
+/// The reset target is the lowest `applied_through_seq`: too high a one leaves
+/// the engine short of the cursor, which is the wedge this heal exists to fix.
+/// `save_all_engines` advances it for a clean engine too
+/// (`snapshot::write_pass`), so it tracks the apply cursor to within roughly
+/// one snapshot interval. The exceptions are the late engine writes
+/// `snapshot::op_log_head` lists, each of which re-dirties the engine so the
+/// next pass persists it.
 ///
 /// MUST be called at boot only (after snapshot rehydrate, before the
 /// replay walk).
@@ -640,7 +632,7 @@ async fn replay_unmaterialized_ops_with(
 
     let mut report = ReplayReport::default();
 
-    // The per-space Loro engine state the apply pipeline mutates.
+    // The Loro engine state the apply pipeline mutates.
     // Boot replay drives every op through `apply_op_tx(chunk = None)`, so each
     // replayed create/move would reproject its whole sibling group INLINE
     // (O(N²) across a recovery boot). Instead we SUPPRESS the inline
@@ -677,7 +669,7 @@ async fn replay_unmaterialized_ops_with(
     // interleave with the replayed real ops.
     materializer.flush_foreground().await?;
 
-    // Every replayed op has now applied, so the per-space engines
+    // Every replayed op has now applied, so the engine
     // hold FINAL state. Drain the replay-owned sink and reproject each touched
     // `(space_id, parent)` group ONCE from that final sibling order. No flag to
     // clear: the sink is local to this driver, so any op that applied without it
@@ -763,7 +755,7 @@ async fn ensure_single_device_op_log(pool: &SqlitePool) -> Result<(), AppError> 
 /// reprojection to the single end-of-replay pass.
 ///
 /// Returns the highest seq the walk reached and the device id the
-/// end-of-replay reproject needs to reach the per-space engine.
+/// end-of-replay reproject needs to reach the engine.
 async fn enqueue_ops_for_replay(
     pool: &SqlitePool,
     materializer: &Materializer,
@@ -774,7 +766,7 @@ async fn enqueue_ops_for_replay(
 ) -> Result<(i64, Option<String>), AppError> {
     let mut last_seen: i64 = after;
     // Remember the (single, per the guard above) device id so we
-    // can acquire the right per-space engine for the end-of-replay reproject.
+    // can acquire the engine for the end-of-replay reproject.
     let mut replay_device_id: Option<String> = None;
 
     // Walk the op log in seq-ascending chunks. We re-read each chunk
@@ -889,39 +881,36 @@ fn record_group_error(
     ));
 }
 
-/// Read each dirty group's FINAL ordered child ids from its per-space
+/// Read each dirty group's FINAL ordered child ids from the
 /// engine.
 ///
-/// Synchronous on purpose: the per-space `EngineGuard` is `!Send` and must
+/// Synchronous on purpose: the `EngineGuard` is `!Send` and must
 /// not be held across an `.await`, so every guard is taken and dropped here,
 /// before [`reproject_orderings`] runs the async writes.
 fn read_final_child_orderings<'a>(
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
-    dirty: &'a [(String, Option<String>)],
+    dirty: &'a [(DocKey, Option<String>)],
     report: &mut ReplayReport,
-) -> Vec<(&'a String, &'a Option<String>, Vec<String>)> {
-    use agaric_store::space::SpaceId;
-
-    let mut orderings: Vec<(&String, &Option<String>, Vec<String>)> =
+) -> Vec<(&'a DocKey, &'a Option<String>, Vec<String>)> {
+    let mut orderings: Vec<(&DocKey, &Option<String>, Vec<String>)> =
         Vec::with_capacity(dirty.len());
-    for (space_id, parent) in dirty {
-        let space = SpaceId::from_trusted(space_id);
-        // `for_space` lazily creates an engine for an absent space; a fresh
+    for (doc_key, parent) in dirty {
+        // `for_doc` lazily creates an engine for an absent space; a fresh
         // engine has no such parent node, so `children_ordered_block_ids`
         // returns empty and the reproject below is a no-op — the
         // "skip absent space/engine" behaviour, without a special case.
         let read: Result<Vec<String>, AppError> = (|| {
-            let mut guard = state.registry.for_space(&space, device_id)?;
+            let mut guard = state.registry.for_doc(doc_key, device_id)?;
             guard
                 .engine_mut()
                 .children_ordered_block_ids(parent.as_deref())
         })();
         match read {
-            Ok(ordered) => orderings.push((space_id, parent, ordered)),
+            Ok(ordered) => orderings.push((doc_key, parent, ordered)),
             Err(e) => record_group_error(
                 &mut report.replay_errors,
-                space_id,
+                doc_key.as_str(),
                 parent.as_deref(),
                 "engine read",
                 &e,
@@ -935,20 +924,20 @@ fn read_final_child_orderings<'a>(
 /// out of the engines. Returns how many groups were reprojected.
 async fn reproject_orderings(
     pool: &SqlitePool,
-    orderings: &[(&String, &Option<String>, Vec<String>)],
+    orderings: &[(&DocKey, &Option<String>, Vec<String>)],
     report: &mut ReplayReport,
 ) -> usize {
     let mut parents_reprojected = 0usize;
     match pool.acquire().await {
         Ok(mut conn) => {
-            for (space_id, parent, ordered) in orderings {
+            for (doc_key, parent, ordered) in orderings {
                 match agaric_engine::loro::projection::reproject_dense_positions(&mut conn, ordered)
                     .await
                 {
                     Ok(()) => parents_reprojected += 1,
                     Err(e) => record_group_error(
                         &mut report.replay_errors,
-                        space_id,
+                        doc_key.as_str(),
                         parent.as_deref(),
                         "sql reproject",
                         &e,
@@ -960,10 +949,10 @@ async fn reproject_orderings(
             // No connection at all — every group is degraded, but the
             // replay itself (ops applied, cursor advanced) still stands.
             let e = AppError::from(e);
-            for (space_id, parent, _) in orderings {
+            for (doc_key, parent, _) in orderings {
                 record_group_error(
                     &mut report.replay_errors,
-                    space_id,
+                    doc_key.as_str(),
                     parent.as_deref(),
                     "acquire conn",
                     &e,
@@ -1349,9 +1338,9 @@ mod tests {
     /// find nothing to rewind.
     #[tokio::test]
     async fn heal_rewind_target_is_not_pinned_by_a_quiescent_space_3309() {
+        use agaric_engine::loro::doc_key::DocKey;
         use agaric_engine::loro::registry::LoroEngineRegistry;
         use agaric_engine::loro::snapshot::save_all_engines;
-        use agaric_store::space::SpaceId;
 
         const ACTIVE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
         const QUIESCENT: &str = "01BX5ZZKBKACTAV9WEVGEMMVRZ";
@@ -1394,18 +1383,16 @@ mod tests {
         .unwrap();
 
         let registry = LoroEngineRegistry::new();
-        let active = SpaceId::from_trusted(ACTIVE);
+        let active = DocKey::from_stored(ACTIVE);
         // As at boot: rehydration installs an engine for the quiescent space
         // too (it just never goes dirty again). Only a space whose blob FAILS
         // to import is left without one, and that row must keep pinning MIN.
         registry.install_engine(
-            SpaceId::from_trusted(QUIESCENT),
+            DocKey::from_stored(QUIESCENT),
             agaric_engine::loro::engine::LoroEngine::with_peer_id("test-device").expect("engine"),
         );
         {
-            let mut guard = registry
-                .for_space(&active, "test-device")
-                .expect("for_space");
+            let mut guard = registry.for_doc(&active, "test-device").expect("for_doc");
             guard
                 .engine_mut()
                 .apply_create_block("BLOCKACT", "content", "in active", None, 0)

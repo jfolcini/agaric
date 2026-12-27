@@ -49,6 +49,7 @@ async fn insert_op_at(pool: &SqlitePool, device_id: &str, block_id: &str, ts: i6
         position: Some(0),
         index: None,
         content: "test".to_owned(),
+        space_id: None,
     });
     append_local_op_at(pool, device_id, op, ts).await.unwrap();
 }

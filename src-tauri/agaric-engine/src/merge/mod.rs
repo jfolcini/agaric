@@ -1,4 +1,4 @@
-//! Engine dispatch surface into the per-space `LoroEngine`.
+//! Engine dispatch surface into the `LoroEngine`.
 //!
 //! Public helpers:
 //! - `engine_apply` — engine dispatcher; per-op-type match arms call
@@ -9,19 +9,16 @@
 //! `apply_*_via_loro`), so there is no per-op post-commit re-dispatch
 //! (the old `dispatch_for_record` re-apply ignored the
 //! new-scheme `index`/`new_index` routing and converged engine sibling
-//! order toward ULID order). `engine_apply` remains the shared
-//! dispatcher for the Restore/Delete/Purge descendant-cohort fanout
-//! (`dispatch_restored` / `dispatch_delete_descendants` in
-//! `materializer::handlers`), which runs in the op's transaction too
-//! and synthesises per-descendant payloads the engine applies
-//! one block id at a time.
+//! order toward ULID order). `engine_apply` remains the dispatcher of a purge,
+//! whose transaction purges the root and then each descendant one block id at a
+//! time.
 
 mod apply;
 pub(crate) mod divergence;
 
 // ---------------------------------------------------------------------------
 // engine_apply — the call site that runs every applied op through the
-// per-space Loro `LoroEngine`. Look up the engine, dispatch on
+// `LoroEngine`. Look up the engine, dispatch on
 // op_type, log on failure.
 // ---------------------------------------------------------------------------
 
@@ -30,11 +27,9 @@ pub(crate) mod divergence;
 /// `op_id` is a caller-supplied identity (production passes the
 /// op_log row's `(device_id, seq)` composite formatted as
 /// `"DEV/SEQ"`).  `op` is the typed payload; the dispatcher mirrors
-/// it onto the per-space `LoroEngine`.
+/// it onto the `LoroEngine`.
 ///
-/// `space_id` is the engine partition key — every op carries an
-/// implicit space (its block's owning page resolves to one space)
-/// and the registry holds one engine per space.
+/// `doc_key` names the document the block is in.
 ///
 /// `device_id` is the production UUID-v4 device id.  It's threaded
 /// through to [`LoroEngine::with_peer_id`](crate::loro::engine::LoroEngine::with_peer_id) so the engine's Loro
@@ -59,7 +54,6 @@ pub fn engine_apply(
     op_id: &str,
     op: &agaric_store::op::OpPayload,
     device_id: &str,
-    space_id: &agaric_store::space::SpaceId,
     op_created_at: &str,
     state: &crate::loro::shared::LoroState,
 ) {
@@ -67,14 +61,17 @@ pub fn engine_apply(
     // registry by field access rather than an exhaustive destructure.
     let registry = &state.registry;
 
-    let mut guard = match registry.for_space_recording(space_id, device_id, &state.revert) {
+    let mut guard = match registry.for_doc_recording(
+        &crate::loro::doc_key::DocKey::vault(),
+        device_id,
+        &state.revert,
+    ) {
         Ok(g) => g,
         Err(e) => {
             tracing::warn!(
-                space_id = %space_id,
                 device_id,
                 error = %e,
-                "engine_apply: registry.for_space failed; skipping",
+                "engine_apply: registry.for_doc failed; skipping",
             );
             // Failing to reach the engine here silently diverges the
             // LoroDoc mirror from the SQL source of truth. Emit the dedicated,
@@ -82,7 +79,7 @@ pub fn engine_apply(
             divergence::record(
                 op_id,
                 op.op_type_str(),
-                &format!("registry.for_space failed: {e}"),
+                &format!("registry.for_doc failed: {e}"),
             );
             return;
         }
@@ -96,7 +93,7 @@ pub fn engine_apply(
             error = %e,
             "engine_apply: engine apply failed; skipping",
         );
-        // A swallowed engine apply failure leaves the per-space
+        // A swallowed engine apply failure leaves the
         // LoroDoc diverged from the op-log / SQL source of truth. Emit a
         // durable, machine-detectable signal (counter + stable marker) so
         // a health check can observe the drift, not just a free-text warn.
@@ -149,14 +146,14 @@ fn dispatch_engine_op(
             engine.apply_remove_page_alias(p.page_id.as_str(), &p.alias)
         }
         agaric_store::op::OpPayload::SetPropertyDef(p) => {
-            engine.apply_set_property_def(&p.key, p.def.as_ref())
+            engine.apply_set_property_def(p.space_id.as_str(), &p.key, p.def.as_ref())
         }
         agaric_store::op::OpPayload::RenamePropertyKey(p) => {
-            engine.apply_rename_property_key(&p.old_key, &p.new_key)
+            engine.apply_rename_property_key(p.space_id.as_str(), &p.old_key, &p.new_key)
         }
         agaric_store::op::OpPayload::RewriteProperties(p) => engine.apply_rewrite_properties(p),
         agaric_store::op::OpPayload::RenamePropertyOption(p) => engine
-            .apply_rename_property_option(&p.key, &p.old_option, &p.new_option)
+            .apply_rename_property_option(p.space_id.as_str(), &p.key, &p.old_option, &p.new_option)
             .map(|_| ()),
         agaric_store::op::OpPayload::AddAttachment(p) => engine.apply_add_attachment(
             p.block_id.as_str(),

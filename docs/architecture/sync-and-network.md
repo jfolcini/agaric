@@ -12,7 +12,7 @@ Companion to [`docs/features/sync.md`](../features/sync.md) (user perspective) a
 | Discovery | mDNS via `iroh-mdns-address-lookup` / `swarm-discovery` (pure Rust, no Avahi/Bonjour daemon required), added to the bound endpoint as an iroh address lookup |
 | Pairing | EFF-wordlist 4-word passphrase OR QR code (v2 payload also carries the host's `device_id` + `endpoint_id` + bound `ip:port`, which the joiner dials, #4037); the passphrase proof rides inside the first `HeadExchange` (#855) |
 | Transport | iroh QUIC over **UDP**; peer identity is an ed25519 `EndpointId` authenticated by the TLS 1.3 handshake inside the QUIC handshake |
-| Protocol | `SyncMessage` enum carrying `LoroSyncMessage::{Snapshot, Update}` per space |
+| Protocol | `SyncMessage` enum carrying one `LoroSyncMessage::{Snapshot, Update}` |
 | Scheduler | per-peer exponential backoff with jitter, lifecycle-gated |
 
 ## Discovery
@@ -71,7 +71,7 @@ Everything below lives in `src-tauri/agaric-sync/src/transport/`.
 
 The QUIC transport has costs worth naming.
 
-- **No wire compression (#3512).** Loro payloads travel raw, one wire byte per byte of CRDT state, and a space's offer fails above `MAX_LORO_SYNC_PAYLOAD_SIZE` (256 MB) of Loro state.
+- **No wire compression (#3512).** Loro payloads travel raw, one wire byte per byte of CRDT state, and an offer fails above `MAX_LORO_SYNC_PAYLOAD_SIZE` (256 MB) of Loro state.
 - **Inbound is single-homed (#3513).** `lan_only` takes **one** bind address, so the daemon accepts on a single interface, with the prefix taken from its netmask. Which interface is `lan_interface::decide`'s call (see *Operator notes*). A desktop on both WiFi and Ethernet accepts on whichever `decide` ranks first: same-class candidates are separated by the off-default-route hint before enumeration order is consulted at all, so the picked NIC is usually the one carrying the default route, not the one that happened to enumerate first. Outbound, `EndpointAddr` carries every advertised address at once and iroh races them, so one `CONNECT_TIMEOUT` covers all candidates.
 - **Dead peers cost 10 s (#3515).** UDP gives no response to a closed port, so a dial to a departed peer burns the full `CONNECT_TIMEOUT` (10 s).
 - **The per-peer lock keys on the peer's `EndpointId`** (`sync_daemon::peer_lock_key`) in both roles, because during pairing it is the only identifier both hold unconditionally — the responder from the handshake, the initiator because it cannot dial without one; `device_id` stays the durable identity everywhere else (#3529).
@@ -86,10 +86,10 @@ The QUIC transport has costs worth naming.
 
 ### Loro sync flow
 
-1. **Head exchange.** The initiator sends its per-space frontier (`{device_id → seq}`) **and** its per-space Loro version vectors (`HeadExchange.loro_vvs`, collected by `collect_local_loro_vvs`). The responder uses each advertised vv to pick an incremental `Update` (delta since that vv) over a full `Snapshot`, per space — incremental sync is live, not aspirational.
+1. **Head exchange.** The initiator sends its frontier (`{device_id → seq}`) **and** its Loro version vector (`HeadExchange.loro_vvs`, collected by `collect_local_loro_vvs`). The responder uses the advertised vv to pick an incremental `Update` (delta since that vv) over a full `Snapshot` — incremental sync is live, not aspirational.
 2. **Engine computes delta.** Loro's `oplog_vv()` diff between local and peer-frontier yields the export envelope. No `compute_ops_to_send` — the engine owns it.
-3. **Push.** Sender exports `LoroDoc::export(ExportMode::Snapshot | Updates(peer_vv))`, ships as `LoroSyncMessage`. Before each space's export, `loro_sync::prepare_outgoing` checks that the engine holds no block live that SQL has soft-deleted: exported as it stands, the block would come back on the peer. When it finds one it mirrors SQL's tombstones onto the engine once (`mirror_sql_tombstones_onto_engine`, #6565) and checks again. The mirror runs under the write lock, re-reads `deleted_at` there, and writes nothing while the space has a `loro_sync_inbox` row, or a `loro_sync_quarantine` row whose ops the engine holds, because an unprojected import can leave SQL, not the engine, as the stale side. Boot replay re-admits such a quarantine row and projects it (`readmit_slots_the_engine_holds`); a quarantine row the engine holds nothing of does not hold the mirror back. What it writes is in no op log, so it saves the space before the export. A space it does not settle is skipped for the round and named to the frontend (`sync:export_refused`, #6523); the catch-up offer below does the same.
-4. **Apply.** Receiver imports into per-space `LoroEngine`. Materializer projects engine state into SQL primary state post-import.
+3. **Push.** Sender exports `LoroDoc::export(ExportMode::Snapshot | Updates(peer_vv))`, ships as `LoroSyncMessage`.
+4. **Apply.** Receiver imports into its `LoroEngine`. Materializer projects engine state into SQL primary state post-import.
 5. **`is_last: true`** transitions both sides to `SyncComplete`.
 6. **File-transfer phase** streams attachment blobs on the same QUIC stream after op convergence, copied through one 5 MB buffer (`BULK_COPY_BYTES`).
 
@@ -106,7 +106,7 @@ A barrier that fails fails the dispatch or the offer with its error: nothing is 
 
 When the responder cannot satisfy the initiator's advertised version vectors by delta replay, the session exits the delta loop into `ResetRequired` and hands off to `sync_daemon/snapshot_transfer.rs`.
 
-The catch-up is a **Loro-snapshot merge**, not a wipe-and-replace: the responder exports a per-space `LoroDoc` snapshot, the initiator *merges* it into its own engine and reprojects SQL from the merged state. Loro import is monotonic, so it never rolls the receiver back and the initiator's unsynced local content **survives**.
+The catch-up is a **Loro-snapshot merge**, not a wipe-and-replace: the responder exports its `LoroDoc` snapshot, the initiator *merges* it into its own engine and reprojects SQL from the merged state. Loro import is monotonic, so it never rolls the receiver back and the initiator's unsynced local content **survives**.
 
 The merge cannot take a snapshot that carries the initiator's own `(peer, counter)` ops beyond what its engine holds while that engine holds any op of its own (#792): `apply_remote`'s fork guard turns it away, and `merge_one_snapshot` fails the session. `record_session_failure` reports that failure as `SyncErrorCode::OwnHistoryFork` under a constant text, so it is told once per failure streak, with the cause and the recovery in the frontend's words (#6523). The peer of such a device meets the fork from the other side when it dials: that device's responder asks for the reset and offers its snapshot, which reuses `(peer, counter)` ids the peer holds with other content. Loro refuses the import (`LoroError::UsedOpID`) and leaves the doc as it was; the engine names that refusal (`is_used_op_id`), `apply_remote` drops the blob's write-ahead slot, which no replay could import, `merge_one_snapshot` fails the session, and it is reported the same way as `SyncErrorCode::PeerHistoryFork`, with the recovery to do on the other device (#7065). Booking either failure holds the peer (`SyncScheduler::record_failure_and_take_report`): a retry would meet the same fork after being sent the whole snapshot again, so the daemon dials it only once a press on Sync or a pairing act has dropped its backoff entry, or after a restart. Healing it needs an engine-only reset, which does not exist (#2503).
 
@@ -125,7 +125,7 @@ There is no wipe-and-replace snapshot restore: compaction is a bare op-log purge
 
 A session is a pull: data flows from the device that answers to the device that dialled. So the round a local edit asks for delivers nothing by itself. It shows the peer this device's version vectors, and a responder that served a peer holding ops it lacks (`SyncOrchestrator::peer_holds_news`) asks its own scheduler for a round once that session has ended, and pulls back. The dialling device has just pulled everything the responder holds, so the second session shows the first device nothing new and the exchange ends there. No wire message was added for this.
 
-A gap a pull cannot close (a refused export, an update parked on a missing dependency) would otherwise prompt a pull-back on every session. The responder compares the advertisement with the one this peer made at its last completed session (`peer_refs.loro_vv_bytes`) and pulls back only for a space whose advertisement has moved since. The placement and repairs a device runs after an inbound session (`db::following_a_sync`) do not count as local edits; what they write reaches the peer on its next pull.
+A gap a pull cannot close (an update parked on a missing dependency) would otherwise prompt a pull-back on every session. The responder compares the advertisement with the one this peer made at its last completed session (`peer_refs.loro_vv_bytes`) and pulls back only when it has moved since. The placement and repairs a device runs after an inbound session (`db::following_a_sync`) do not count as local edits; what they write reaches the peer on its next pull.
 
 ### Dormant mode
 

@@ -7,10 +7,10 @@ measurements that ruled two of them out, and the wiring of the one chosen.
 ## The invariant at stake
 
 In the command write path, `op_log` and the SQL `blocks` projection commit
-**atomically** in one `BEGIN IMMEDIATE` transaction. The in-memory per-space
+**atomically** in one `BEGIN IMMEDIATE` transaction. The in-memory
 Loro engine, however, is mutated **outside** that transaction: the
 `apply_*_via_loro` handlers
-(`src-tauri/agaric-engine/src/apply/loro_apply.rs`) take the per-space engine
+(`src-tauri/agaric-engine/src/apply/loro_apply.rs`) take the engine
 guard, apply the op, read back a `BlockSnapshot`, drop the guard, then project
 that snapshot to SQL. The SQL COMMIT happens **afterwards**, in the caller
 (`apply_op` → `tx.commit()`, or the LOCAL command path →
@@ -42,7 +42,7 @@ Two constraints make this non-trivial:
    the authoritative sibling order for the dense-position reprojection). So we
    cannot simply defer the engine apply to after COMMIT.
 2. **The commit decision happens in the caller, after the guard is dropped.**
-   The per-space engine guard is `!Send` and cannot cross an `.await`; the SQL
+   The engine guard is `!Send` and cannot cross an `.await`; the SQL
    projection and COMMIT run after it is dropped.
 
 So the mechanism is necessarily: apply to a **stand-in**, read back from the
@@ -53,7 +53,7 @@ engine only once the caller's SQL tx commits (discard on abort).
 
 ### (A) Full-fork staging — `LoroDoc::fork` per op
 
-Fork the per-space doc, apply the op to the fork, read back from the fork,
+Fork the doc, apply the op to the fork, read back from the fork,
 export the promotable delta; on COMMIT import the delta into the canonical doc,
 on abort drop the fork.
 
@@ -61,7 +61,7 @@ on abort drop the fork.
 building block. Two problems surface immediately:
 
 - **Cost.** `LoroDoc::fork` is documented **O(n) in time and space**. A fork per
-  write op is therefore linear in the per-space doc size — the exact thing the
+  write op is therefore linear in the doc size — the exact thing the
   benchmark below quantifies against the interactive SLO.
 - **Peer identity.** `fork` "duplicates the document
   with a **different** PeerID". An op applied to a foreign-peer fork is credited
@@ -131,7 +131,7 @@ did:
 
 **Verdict:** full-fork staging (A) and per-op snapshot (C) are categorically
 infeasible on the interactive path — both are `O(doc-size)` per op, and the
-per-space doc is exactly the thing that grows. The mechanism MUST be
+doc is exactly the thing that grows. The mechanism MUST be
 `O(op-size)`, not `O(doc-size)`.
 
 ## Decision (chosen mechanism)
@@ -169,12 +169,12 @@ The primitives wire into the tx lifecycle via a per-tx **revert log** on
 `LoroState` and an RAII **`RevertScope`** (`src-tauri/agaric-engine/src/loro/revert.rs`):
 
 - **Checkpoint capture.** The mutation handlers acquire their engine through
-  `LoroEngineRegistry::for_space_recording`, which — when a `RevertScope` is
+  `LoroEngineRegistry::for_doc_recording`, which — when a `RevertScope` is
   armed — captures the touched space's `checkpoint_frontiers()` (first-touch per
   space) into the log alongside the exact engine `Arc`. The `BEGIN IMMEDIATE`
   write lock serialises writers, so at most one tx mutates the engines at a time,
-  making a single un-keyed in-flight log race-free. The log records only through `for_space_recording`; readers go
-  through `for_space` or, on the sync paths, `with_engine`, neither of which
+  making a single un-keyed in-flight log race-free. The log records only through `for_doc_recording`; readers go
+  through `for_doc` or, on the sync paths, `with_engine`, neither of which
   records, so an armed log never records a concurrent reader.
 - **Commit / abort hooks.** The tx owner arms a `RevertScope` after
   `BEGIN IMMEDIATE`; once the apply has run it `detach`es the recorded
@@ -214,7 +214,7 @@ The primitives wire into the tx lifecycle via a per-tx **revert log** on
   `arm_engine_rollback`; a command that turns out not to touch the engine arms an
   empty log (a no-op). The undo/redo/history owners bypass `apply_op_projected`,
   so their one engine mutation — the reverse move in `reverse_move_block` —
-  switched from `for_space` to `for_space_recording` and those owners arm too.
+  switched from `for_doc` to `for_doc_recording` and those owners arm too.
   Tests: `local_command_tx_abort_rewinds_engine_no_divergence_2604` (dropped
   armed `CommandTx` rewinds the in-place apply) and
   `local_command_tx_commit_keeps_engine_and_projects_sql_2604` (commit keeps the

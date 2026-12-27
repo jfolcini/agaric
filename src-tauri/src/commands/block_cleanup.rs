@@ -39,8 +39,8 @@ use agaric_core::error::AppError;
 /// The tables: block_tags → block_tag_inherited → two block_properties
 /// sweeps → block_links → agenda_cache → tags_cache → pages_cache →
 /// attachments → block_drafts → fts_blocks → page_aliases →
-/// projected_agenda_cache → a purged space's loro_doc_state and
-/// loro_doc_delta → blocks. FK checks must already be deferred by
+/// projected_agenda_cache → blocks → a purged space's
+/// property_definitions. FK checks must already be deferred by
 /// the caller (`PRAGMA defer_foreign_keys = ON`) — the chain assumes it.
 ///
 /// Returns a [`PurgeSubtreeCounts`]: how many `attachments` rows the chain
@@ -125,20 +125,6 @@ pub async fn purge_subtree_tables(
     )
     .await?;
 
-    // A purged space's saved engine, its snapshot and deltas, keyed by
-    // the space block's id with no FK, as the applied purge drops them.
-    for table in ["loro_doc_state", "loro_doc_delta"] {
-        exec(
-            conn,
-            bind,
-            &format!(
-                "{cte_prefix}DELETE FROM {table} \
-                 WHERE space_id IN ({member_subquery})"
-            ),
-        )
-        .await?;
-    }
-
     // blocks themselves (keyed on id; deferred FK lets the single DELETE sweep
     // the whole subtree). The engine owns the `blocks`
     // projection, so the final delete lives behind
@@ -149,6 +135,7 @@ pub async fn purge_subtree_tables(
         agaric_engine::block_ops::delete_blocks_in_subtree(conn, cte_prefix, member_subquery, bind)
             .await?;
     agaric_engine::loro::projection::rank_purged_groups(conn).await?;
+    agaric_engine::apply::property_defs::drop_defs_of_no_space(conn).await?;
 
     Ok(PurgeSubtreeCounts {
         attachment_rows,

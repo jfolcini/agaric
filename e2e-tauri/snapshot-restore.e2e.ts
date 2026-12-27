@@ -119,7 +119,7 @@ async function writePage(title: string, marker: string): Promise<void> {
 }
 
 /** Insert one quarantined delta into the database of the app that is not running. */
-function seedQuarantinedDelta(vault: string, spaceId: string): void {
+function seedQuarantinedDelta(vault: string): void {
   const db = new DatabaseSync(path.join(vault, 'notes.db'))
   try {
     const now = Date.now()
@@ -127,8 +127,8 @@ function seedQuarantinedDelta(vault: string, spaceId: string): void {
       `INSERT INTO loro_sync_quarantine
          (inbox_id, space_id, bytes, purged_ids, declared_end_vv, last_reason,
           unresolved_boots, first_seen_at_ms, quarantined_at_ms)
-       VALUES (1, ?, ?, NULL, '[]', ?, 5, ?, ?)`,
-    ).run(spaceId, Buffer.from('agaric e2e: not a loro blob'), SEEDED_REASON, now - 3 * HOUR, now)
+       VALUES (1, 'VAULT', ?, NULL, '[]', ?, 5, ?, ?)`,
+    ).run(Buffer.from('agaric e2e: not a loro blob'), SEEDED_REASON, now - 3 * HOUR, now)
   } finally {
     db.close()
   }
@@ -138,14 +138,14 @@ function seedQuarantinedDelta(vault: string, spaceId: string): void {
  * Insert one inbox slot into the database of the app that is not running, with
  * the quarantine emptied first, so the row Review lands on can only be this one.
  */
-function seedInboxSlotOneBootShort(vault: string, spaceId: string): void {
+function seedInboxSlotOneBootShort(vault: string): void {
   const db = new DatabaseSync(path.join(vault, 'notes.db'))
   try {
     db.exec('DELETE FROM loro_sync_quarantine')
     db.prepare(
       `INSERT INTO loro_sync_inbox (space_id, bytes, created_at, purged_ids, unresolved_boots)
-       VALUES (?, ?, ?, NULL, ?)`,
-    ).run(spaceId, Buffer.from('agaric e2e: not a loro blob'), Date.now(), ONE_BOOT_SHORT)
+       VALUES ('VAULT', ?, ?, NULL, ?)`,
+    ).run(Buffer.from('agaric e2e: not a loro blob'), Date.now(), ONE_BOOT_SHORT)
   } finally {
     db.close()
   }
@@ -186,14 +186,6 @@ async function clickToRestart(button: { click: () => Promise<void> }): Promise<v
   await button.click().catch((err: unknown) => {
     if (!String(err).includes('invalid session id')) throw err
   })
-}
-
-/** The id of the Personal space. */
-async function personalSpaceId(): Promise<string> {
-  const spaces = await invoke<Array<{ id: string; name: string }>>('list_spaces')
-  const personal = spaces.find((space) => space.name === 'Personal')
-  if (!personal) throw new Error(`no Personal space in ${JSON.stringify(spaces)}`)
-  return personal.id
 }
 
 /** The text of every quarantined row, read in one pass. */
@@ -344,14 +336,13 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
   })
 
   it('a quarantined delta leaves the list on Retry, and is back after a start that still cannot apply it (#6057)', async () => {
-    const spaceId = await personalSpaceId()
     const vault = appVaultDir()
 
-    await restartApp('close', () => seedQuarantinedDelta(vault, spaceId))
+    await restartApp('close', () => seedQuarantinedDelta(vault))
     await openSettingsTab('sync')
     expect(await waitForOneRow('after seeding')).toContain(SEEDED_REASON)
 
-    const retry = $('button[aria-label="Retry the sync change for Personal"]')
+    const retry = $('button[aria-label="Retry the sync change first seen 3h ago"]')
     await retry.waitForClickable({ timeout: ACTION_TIMEOUT })
     await retry.click()
     await browser.action('pointer').move({ x: 2, y: 2, origin: 'viewport' }).perform()
@@ -368,7 +359,6 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
     await restartApp()
     await openSettingsTab('sync')
     const row = await waitForOneRow('after the start that retried it')
-    expect(row).toContain('Personal')
     expect(row).toContain('First seen 3h ago')
     expect(row).toContain('replay failed')
     expect(row).not.toContain(SEEDED_REASON)
@@ -379,7 +369,7 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
     await openSettingsTab('sync')
     expect(await waitForOneRow('before the retry')).toContain('replay failed')
 
-    const retry = $('button[aria-label="Retry the sync change for Personal"]')
+    const retry = $('button[aria-label="Retry the sync change first seen 3h ago"]')
     await retry.waitForClickable({ timeout: ACTION_TIMEOUT })
     await retry.click()
     await browser.action('pointer').move({ x: 2, y: 2, origin: 'viewport' }).perform()
@@ -401,10 +391,9 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
   })
 
   it('warns on the start that quarantined a delta, and Review opens the list holding it (#6057)', async () => {
-    const spaceId = await personalSpaceId()
     const vault = appVaultDir()
 
-    await restartApp('close', () => seedInboxSlotOneBootShort(vault, spaceId))
+    await restartApp('close', () => seedInboxSlotOneBootShort(vault))
     await waitForToast(QUARANTINE_TOAST)
 
     const review = $('[data-sonner-toast]').$('button=Review')
@@ -413,7 +402,6 @@ describe('Agaric real-backend restore from a daily snapshot (#6744) @boot @setti
     const row = $(QUARANTINE_ROW)
     await row.waitForDisplayed({ timeout: NAV_TIMEOUT })
     const text = await row.getText()
-    expect(text).toContain('Personal')
     expect(text).toContain('replay failed')
   })
 

@@ -175,6 +175,7 @@ impl SpacePlacementSink {
 
 #[cfg(test)]
 mod tests {
+    use agaric_engine::loro::doc_key::doc_of;
     use std::path::PathBuf;
 
     use agaric_core::ulid::BlockId;
@@ -299,7 +300,7 @@ mod tests {
         let mut work = materializer
             .loro_state()
             .registry
-            .for_space(&SpaceId::from_trusted(SPACE_WORK_ULID), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(SPACE_WORK_ULID)), DEV)
             .unwrap();
         assert!(work.engine_mut().contains_block(&tag_id));
         // The event still reaches the wrapped sink.
@@ -487,7 +488,7 @@ mod tests {
         let mut personal = materializer
             .loro_state()
             .registry
-            .for_space(&SpaceId::from_trusted(SPACE_PERSONAL_ULID), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(SPACE_PERSONAL_ULID)), DEV)
             .unwrap();
         assert!(
             personal.engine_mut().contains_block(&page_id),

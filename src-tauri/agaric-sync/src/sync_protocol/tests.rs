@@ -29,6 +29,7 @@ fn test_create_payload(block_id: &str) -> OpPayload {
         position: Some(0),
         index: None,
         content: "test".into(),
+        space_id: None,
     })
 }
 
@@ -171,8 +172,8 @@ async fn get_local_heads_plan_uses_index_seeks() {
 // ── check_reset_required — VV-based own-lineage loss ───
 
 /// A test space id for the version-vector comparisons below.
-fn crr_space() -> agaric_store::space::SpaceId {
-    agaric_store::space::SpaceId::from_trusted("01HZCRRSPACEXXXXXXXXXXXXXX")
+fn crr_space() -> agaric_engine::loro::doc_key::DocKey {
+    agaric_engine::loro::doc_key::DocKey::vault()
 }
 
 /// Build a per-space `SpaceVersionVector` whose Loro vv carries `ops`
@@ -182,7 +183,7 @@ fn crr_space() -> agaric_store::space::SpaceId {
 fn crafted_space_vv(
     device_id: &str,
     ops: usize,
-    space: &agaric_store::space::SpaceId,
+    space: &agaric_engine::loro::doc_key::DocKey,
 ) -> SpaceVersionVector {
     let mut engine =
         agaric_engine::loro::engine::LoroEngine::with_peer_id(device_id).expect("set peer id");
@@ -246,7 +247,8 @@ fn check_reset_required_detects_own_lineage_loss() {
 #[test]
 fn check_reset_required_satisfied_and_no_own_ops_pass() {
     let space = crr_space();
-    let other_space = agaric_store::space::SpaceId::from_trusted("01HZCRRSPACE2XXXXXXXXXXXXX");
+    let other_space =
+        agaric_engine::loro::doc_key::DocKey::from_stored("01HZCRRSPACE2XXXXXXXXXXXXX");
     let own = agaric_engine::loro::engine::peer_id_from_device_id("local-dev");
 
     // We hold 2 of our ops; the peer advertises exactly 2 of ours (equal, not
@@ -335,7 +337,8 @@ fn peer_advertises_news_for_a_space_we_do_not_hold() {
 #[test]
 fn peer_advertises_news_once_per_advertisement() {
     let space = crr_space();
-    let other_space = agaric_store::space::SpaceId::from_trusted("01HZCRRSPACE2XXXXXXXXXXXXX");
+    let other_space =
+        agaric_engine::loro::doc_key::DocKey::from_stored("01HZCRRSPACE2XXXXXXXXXXXXX");
     let ours = vec![crafted_space_vv("peer-dev", 1, &space)];
     let shown_before = vec![
         crafted_space_vv("peer-dev", 3, &space),
@@ -716,7 +719,7 @@ fn sync_message_serde_roundtrip() {
         SyncMessage::LoroSync {
             msg: crate::sync_protocol::loro_sync_types::LoroSyncMessage::Snapshot {
                 protocol_version: crate::sync_protocol::loro_sync_types::LORO_SYNC_PROTOCOL_VERSION,
-                space_id: agaric_store::space::SpaceId::from_trusted("00000000000000000000000000"),
+                space_id: agaric_engine::loro::doc_key::DocKey::vault(),
                 bytes: vec![1, 2, 3],
             },
             is_last: true,
@@ -1142,7 +1145,7 @@ async fn orchestrator_reports_snapshot_fallback_as_progress_4960() {
     // An Update whose `from_vv` claims ops from a peer this device has never
     // heard of: the import is not attempted, and the gate answers with the
     // fallback signal.
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ4960FALLBACKSPACEXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     let phantom = LoroEngine::with_peer_id("device-PHANTOM").expect("phantom engine");
     let empty_vv = phantom.version_vector();
     let phantom_vv = {
@@ -1223,7 +1226,7 @@ async fn orchestrator_loro_sync_undecodable_snapshot_fails_session() {
 
     let loro_msg = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: agaric_store::space::SpaceId::from_trusted("00000000000000000000000000"),
+        space_id: agaric_engine::loro::doc_key::DocKey::vault(),
         bytes: vec![1, 2, 3],
     };
     let result = orch
@@ -1279,7 +1282,7 @@ async fn orchestrator_rejects_loro_sync_chunked_as_unreachable_protocol_state() 
         .handle_message(SyncMessage::LoroSyncChunked {
             header: LoroSyncChunkedHeader::Snapshot {
                 protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-                space_id: agaric_store::space::SpaceId::from_trusted("00000000000000000000000000"),
+                space_id: agaric_engine::loro::doc_key::DocKey::vault(),
                 size_bytes: 1024,
             },
             is_last: true,
@@ -1567,7 +1570,7 @@ async fn orchestrator_rejects_head_exchange_in_streaming_state() {
     // Driving via HeadExchange is brittle: the empty-registry short-
     // circuit transitions to `Complete` instead, and a sibling test in
     // this binary may have populated the process-global `OnceLock`
-    // registry which would route us through the per-space LoroSync
+    // registry which would route us through the LoroSync
     // path. The state-validation match in `handle_message` reads
     // `self.state` (the source of truth), so setting it directly
     // exercises the same rejection branch deterministically.
@@ -1878,19 +1881,19 @@ async fn orchestrator_rejects_sync_complete_with_empty_peer_id() {
     .unwrap();
 
     // Install Loro state and register a real space so
-    // `head_exchange_outgoing_loro` takes the per-space LoroSync path
+    // `head_exchange_outgoing_loro` takes the LoroSync path
     // (transitioning to `StreamingOps`) instead of the empty-registry
     // short-circuit (which would transition straight to `Complete` and
     // Bypass the SyncComplete handler we are exercising here).
     // The block payload itself is irrelevant — we just need at least
     // one registered space.
     let state = materializer.loro_state();
-    let space = agaric_store::space::SpaceId::from_trusted("01HZBUG27EMPTYPEERIDXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     {
         let mut g = state
             .registry
-            .for_space(&space, "local-dev")
-            .expect("for_space");
+            .for_doc(&space, "local-dev")
+            .expect("for_doc");
         g.engine_mut()
             .apply_create_block("01HZBUG27EMPTYPEERIDBLK000", "content", "seed", None, 0)
             .expect("apply_create_block");
@@ -1925,7 +1928,7 @@ async fn orchestrator_rejects_sync_complete_with_empty_peer_id() {
         .unwrap();
     // HeadExchange emits a `LoroSync`. The empty-registry case
     // short-circuits to `SyncComplete`, but this test installs a real
-    // space (above) to keep the per-space LoroSync path active.
+    // space (above) to keep the LoroSync path active.
     assert!(
         matches!(after_head, Some(SyncMessage::LoroSync { .. })),
         "HeadExchange with only local device_id still proceeds (it only becomes \
@@ -2053,7 +2056,7 @@ async fn issue4096_short_circuit_writes_no_row_when_peer_is_unidentified() {
     assert!(
         matches!(reply, Some(SyncMessage::SyncComplete { .. })),
         "precondition: an empty registry must take the empty-stream short-circuit, \
-         not the per-space LoroSync path — got {reply:?}"
+         not the LoroSync path — got {reply:?}"
     );
     assert_eq!(
         orch.session().state,
@@ -2324,9 +2327,7 @@ fn json_shape_all_variants_have_type_tag() {
             SyncMessage::LoroSync {
                 msg: LoroSyncMessage::Snapshot {
                     protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-                    space_id: agaric_store::space::SpaceId::from_trusted(
-                        "00000000000000000000000000",
-                    ),
+                    space_id: agaric_engine::loro::doc_key::DocKey::vault(),
                     bytes: Vec::new(),
                 },
                 is_last: true,
@@ -2337,9 +2338,7 @@ fn json_shape_all_variants_have_type_tag() {
             SyncMessage::LoroSyncChunked {
                 header: crate::sync_protocol::loro_sync_types::LoroSyncChunkedHeader::Snapshot {
                     protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-                    space_id: agaric_store::space::SpaceId::from_trusted(
-                        "00000000000000000000000000",
-                    ),
+                    space_id: agaric_engine::loro::doc_key::DocKey::vault(),
                     size_bytes: 0,
                 },
                 is_last: true,
@@ -2582,8 +2581,7 @@ async fn orchestrator_errors_on_head_exchange_during_streaming_ops() {
     // Directly set `state = StreamingOps`. Driving via an empty-heads
     // HeadExchange would short-circuit to `Complete`, and a sibling
     // test in this binary may have populated the process-global
-    // `OnceLock` registry which would route us through the per-space
-    // LoroSync path. State validation reads `self.state` directly, so
+    // `OnceLock` registry which would route us through the LoroSync path. State validation reads `self.state` directly, so
     // this scaffolding exercises the same rejection branch
     // deterministically.
     orch.state = SyncState::StreamingOps;
@@ -2827,8 +2825,8 @@ async fn loro_sync_orchestrator_handles_empty_registry_without_panic() {
 async fn loro_sync_e2e_round_trip_block_visible_on_b() {
     use crate::sync_protocol::loro_sync;
     use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     let (pool_b, _dir_b) = test_pool().await;
     let materializer_b = Materializer::new(pool_b.clone());
@@ -2836,16 +2834,14 @@ async fn loro_sync_e2e_round_trip_block_visible_on_b() {
     // Use a unique space + block id pair to avoid collisions with
     // other tests in this binary that may share installed Loro
     // state.
-    let space = SpaceId::from_trusted("01HZPHASE3D5SYNCEEEEEEEEEE");
+    let space = DocKey::vault();
     let block_id_a = "01HZPHASE3D5SYNCBLKAAAAAAAA";
 
     // Engine A — register one block.
-    // The sender's freshness gate reads its own SQL `deleted_at`;
-    // A has no soft-deletions, so a fresh empty pool keeps the gate green.
     let (pool_a, _dir_a) = test_pool().await;
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc");
         g.engine_mut()
             .apply_create_block(block_id_a, "content", "from-A", None, 7)
             .expect("create");
@@ -2853,10 +2849,9 @@ async fn loro_sync_e2e_round_trip_block_visible_on_b() {
 
     // Build outgoing LoroSync via the prepare helper.
     let received_inner: LoroSyncMessage =
-        loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", None)
+        loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", None)
             .await
-            .expect("prepare_outgoing")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
+            .expect("prepare_outgoing");
 
     // Apply on B (fresh registry, fresh DB).
     let registry_b = LoroEngineRegistry::new();
@@ -2874,7 +2869,7 @@ async fn loro_sync_e2e_round_trip_block_visible_on_b() {
 
     // Engine B sees the block.
     {
-        let mut g = registry_b.for_space(&space, "device-B").expect("for_space");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc");
         let snap = g
             .engine_mut()
             .read_block(block_id_a)
@@ -2910,7 +2905,7 @@ async fn loro_sync_e2e_round_trip_block_visible_on_b() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn loro_sync_orchestrator_rejects_loro_sync_before_head_exchange() {
     use crate::sync_protocol::loro_sync_types::{LORO_SYNC_PROTOCOL_VERSION, LoroSyncMessage};
-    use agaric_store::space::SpaceId;
+    use agaric_engine::loro::doc_key::DocKey;
 
     let (pool, _dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
@@ -2925,7 +2920,7 @@ async fn loro_sync_orchestrator_rejects_loro_sync_before_head_exchange() {
         .handle_message(SyncMessage::LoroSync {
             msg: LoroSyncMessage::Snapshot {
                 protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-                space_id: SpaceId::from_trusted("01HZPHASE3D5IDLEEEEEEEEEEE"),
+                space_id: DocKey::vault(),
                 bytes: vec![],
             },
             is_last: true,
@@ -2961,7 +2956,6 @@ async fn loro_sync_orchestrator_rejects_loro_sync_before_head_exchange() {
 //
 // Coverage:
 //
-// * Scenario 1 — multi-block, multi-space initial snapshot.
 // * Scenario 2 — incremental Update against an already-seeded peer.
 // * Scenario 3 — concurrent disjoint creates → CRDT mutual import
 //   convergence (commutativity of `import`).
@@ -2973,176 +2967,6 @@ async fn loro_sync_orchestrator_rejects_loro_sync_before_head_exchange() {
 //   sync wire instead of duplicating the RGA contract.
 // * Scenario 5 (SQL projection happy-path) — the day-5 E2E
 //   `loro_sync_e2e_round_trip_block_visible_on_b` already pins this.
-
-/// Scenario 1 — multi-block, multi-space initial snapshot.
-///
-/// Engine A creates 5 blocks across 2 spaces (3 in `space-X`, 2 in
-/// `space-Y`).  For each space, build a `LoroSyncMessage::Snapshot`
-/// via `prepare_outgoing(None)`, wrap it in `SyncMessage::LoroSync`,
-/// JSON-round-trip the envelope, then apply on B's empty registry +
-/// fresh DB.  Assert engine B reads back every block with the right
-/// content + parent + position, AND that the SQL `blocks` table on
-/// B mirrors the same shape per space.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn loro_sync_e2e_multi_space_snapshot_initial_sync() {
-    use crate::sync_protocol::loro_sync;
-    use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
-    use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
-
-    let (pool_b, _dir_b) = test_pool().await;
-    let materializer_b = Materializer::new(pool_b.clone());
-
-    let space_x = SpaceId::from_trusted("01HZPHASE3D12MULTISPACEXXXX");
-    let space_y = SpaceId::from_trusted("01HZPHASE3D12MULTISPACEYYYY");
-
-    // Distinct ULID-shaped block_ids so SQL inserts don't collide.
-    let blk_x1 = "01HZPHASE3D12BLKXSPACEXAAA1";
-    let blk_x2 = "01HZPHASE3D12BLKXSPACEXBBB2";
-    let blk_x3 = "01HZPHASE3D12BLKXSPACEXCCC3";
-    let blk_y1 = "01HZPHASE3D12BLKYSPACEYDDD4";
-    let blk_y2 = "01HZPHASE3D12BLKYSPACEYEEE5";
-
-    // Engine A — seed 3 blocks in space_x, 2 in space_y.
-    // A's freshness gate reads its own SQL `deleted_at`; A has no
-    // soft-deletions, so a fresh empty pool keeps the gate green.
-    let (pool_a, _dir_a) = test_pool().await;
-    let registry_a = LoroEngineRegistry::new();
-    {
-        let mut g = registry_a
-            .for_space(&space_x, "device-A")
-            .expect("for_space space_x");
-        let e = g.engine_mut();
-        e.apply_create_block(blk_x1, "content", "x-one", None, 0)
-            .expect("create x1");
-        e.apply_create_block(blk_x2, "content", "x-two", Some(blk_x1), 1)
-            .expect("create x2");
-        e.apply_create_block(blk_x3, "page", "x-three", None, 2)
-            .expect("create x3");
-    }
-    {
-        let mut g = registry_a
-            .for_space(&space_y, "device-A")
-            .expect("for_space space_y");
-        let e = g.engine_mut();
-        e.apply_create_block(blk_y1, "content", "y-one", None, 0)
-            .expect("create y1");
-        e.apply_create_block(blk_y2, "content", "y-two", None, 1)
-            .expect("create y2");
-    }
-
-    // Build + apply one snapshot per space.
-    let registry_b = LoroEngineRegistry::new();
-
-    for space in [&space_x, &space_y] {
-        let received_inner: LoroSyncMessage =
-            loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, space, "device-A", None)
-                .await
-                .expect("prepare_outgoing")
-                .expect("#1257 freshness gate must not refuse a consistent engine");
-
-        let returned_space =
-            match loro_sync::apply_remote(&pool_b, &registry_b, "device-B", received_inner)
-                .await
-                .expect("apply_remote")
-            {
-                loro_sync::ApplyOutcome::Imported { space_id: s, .. } => s,
-                loro_sync::ApplyOutcome::SnapshotFallbackRequested { reason, .. } => {
-                    panic!("expected Imported, got SnapshotFallbackRequested: {reason}")
-                }
-            };
-        assert_eq!(&returned_space, space, "apply_remote must echo space");
-    }
-
-    // ── Engine convergence — every seeded block readable on B with
-    // the original (block_type, content, parent_id, position).
-    // Positions are DENSE 1-based ranks among siblings. blk_x1 and blk_x3
-    // are root children (ranks 1, 2); blk_x2 is blk_x1's sole child (rank 1).
-    let expected_x: &[(&str, &str, &str, Option<&str>, i64)] = &[
-        (blk_x1, "content", "x-one", None, 1),
-        (blk_x2, "content", "x-two", Some(blk_x1), 1),
-        (blk_x3, "page", "x-three", None, 2),
-    ];
-    {
-        let mut g = registry_b
-            .for_space(&space_x, "device-B")
-            .expect("for_space space_x B");
-        let e = g.engine_mut();
-        assert_eq!(
-            e.count_alive_blocks().expect("count"),
-            3,
-            "space_x: 3 alive"
-        );
-        for (id, ty, content, parent, pos) in expected_x {
-            let snap = e
-                .read_block(id)
-                .expect("read")
-                .unwrap_or_else(|| panic!("block {id} must be visible on B"));
-            assert_eq!(snap.block_type, *ty, "block_type for {id}");
-            assert_eq!(snap.content, *content, "content for {id}");
-            assert_eq!(snap.parent_id.as_deref(), *parent, "parent_id for {id}");
-            assert_eq!(snap.position, *pos, "position for {id}");
-        }
-    }
-
-    // DENSE 1-based ranks — blk_y1, blk_y2 are root children ⇒ 1, 2.
-    let expected_y: &[(&str, &str, &str, Option<&str>, i64)] = &[
-        (blk_y1, "content", "y-one", None, 1),
-        (blk_y2, "content", "y-two", None, 2),
-    ];
-    {
-        let mut g = registry_b
-            .for_space(&space_y, "device-B")
-            .expect("for_space space_y B");
-        let e = g.engine_mut();
-        assert_eq!(
-            e.count_alive_blocks().expect("count"),
-            2,
-            "space_y: 2 alive"
-        );
-        for (id, ty, content, parent, pos) in expected_y {
-            let snap = e
-                .read_block(id)
-                .expect("read")
-                .unwrap_or_else(|| panic!("block {id} must be visible on B"));
-            assert_eq!(snap.block_type, *ty, "block_type for {id}");
-            assert_eq!(snap.content, *content, "content for {id}");
-            assert_eq!(snap.parent_id.as_deref(), *parent, "parent_id for {id}");
-            assert_eq!(snap.position, *pos, "position for {id}");
-        }
-    }
-
-    // ── SQL projection — every block also lands in the `blocks`
-    // table with matching shape.  Single query joining all 5 ids.
-    let row_count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id IN (?, ?, ?, ?, ?)")
-            .bind(blk_x1)
-            .bind(blk_x2)
-            .bind(blk_x3)
-            .bind(blk_y1)
-            .bind(blk_y2)
-            .fetch_one(&pool_b)
-            .await
-            .expect("count rows");
-    assert_eq!(row_count, 5, "all 5 blocks must be projected to SQL");
-
-    // Spot-check the parented block — parent_id is the most failure-
-    // prone projection field.
-    let x2_row: (String, String, String, Option<String>, i64) = sqlx::query_as(
-        "SELECT id, block_type, content, parent_id, position FROM blocks WHERE id = ?",
-    )
-    .bind(blk_x2)
-    .fetch_one(&pool_b)
-    .await
-    .expect("fetch x2");
-    assert_eq!(x2_row.0, blk_x2);
-    assert_eq!(x2_row.1, "content");
-    assert_eq!(x2_row.2, "x-two");
-    assert_eq!(x2_row.3.as_deref(), Some(blk_x1));
-    assert_eq!(x2_row.4, 1);
-
-    materializer_b.shutdown();
-}
 
 /// Scenario 2 — incremental Update against an already-seeded peer.
 ///
@@ -3159,36 +2983,31 @@ async fn loro_sync_e2e_multi_space_snapshot_initial_sync() {
 async fn loro_sync_e2e_update_against_seeded_peer() {
     use crate::sync_protocol::loro_sync;
     use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     let (pool_b, _dir_b) = test_pool().await;
     let materializer_b = Materializer::new(pool_b.clone());
 
-    let space = SpaceId::from_trusted("01HZPHASE3D12UPDATESCENARIO");
+    let space = DocKey::vault();
     let block_x = "01HZPHASE3D12BLOCKXEEEEEEE1";
     let block_y = "01HZPHASE3D12BLOCKYFFFFFFF2";
 
     // ── Step 1 — A creates X, snapshot to B.
-    // A's freshness gate reads its own SQL `deleted_at`; A has no
-    // soft-deletions, so a fresh empty pool keeps the gate green.
     let (pool_a, _dir_a) = test_pool().await;
     let registry_a = LoroEngineRegistry::new();
     let registry_b = LoroEngineRegistry::new();
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         g.engine_mut()
             .apply_create_block(block_x, "content", "x-content", None, 0)
             .expect("create X");
     }
     {
         let received_inner =
-            loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", None)
+            loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", None)
                 .await
-                .expect("prepare_outgoing snapshot")
-                .expect("#1257 freshness gate must not refuse a consistent engine");
+                .expect("prepare_outgoing snapshot");
         let outcome = loro_sync::apply_remote(&pool_b, &registry_b, "device-B", received_inner)
             .await
             .expect("apply snapshot");
@@ -3200,9 +3019,7 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
 
     // Sanity — B has X but not Y.
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B-1");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B-1");
         let e = g.engine_mut();
         assert!(
             e.read_block(block_x).expect("read X").is_some(),
@@ -3215,8 +3032,8 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
     // against B's vv.
     let b_vv: Vec<u8> = {
         let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B-vv");
+            .for_doc(&space, "device-B")
+            .expect("for_doc B-vv");
         g.engine_mut().version_vector()
     };
     assert!(
@@ -3225,19 +3042,16 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
     );
 
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A-2");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A-2");
         g.engine_mut()
             .apply_create_block(block_y, "content", "y-content", None, 1)
             .expect("create Y");
     }
 
     let update_msg =
-        loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", Some(&b_vv))
+        loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", Some(&b_vv))
             .await
-            .expect("prepare_outgoing update")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
+            .expect("prepare_outgoing update");
     let (echoed_from_vv, update_bytes_len) = match &update_msg {
         LoroSyncMessage::Update { from_vv, bytes, .. } => (from_vv.clone(), bytes.len()),
         other => panic!("expected Update variant, got {other:?}"),
@@ -3260,8 +3074,8 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
     // ── Engine on B sees both X and Y.
     {
         let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B-final");
+            .for_doc(&space, "device-B")
+            .expect("for_doc B-final");
         let e = g.engine_mut();
         let snap_x = e
             .read_block(block_x)
@@ -3297,15 +3111,15 @@ async fn loro_sync_e2e_update_against_seeded_peer() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
     use crate::sync_protocol::loro_sync;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
-    use agaric_store::space::SpaceId;
 
     let (pool_a, _dir_a) = test_pool().await;
     let (pool_b, _dir_b) = test_pool().await;
     let materializer_a = Materializer::new(pool_a.clone());
     let materializer_b = Materializer::new(pool_b.clone());
 
-    let space = SpaceId::from_trusted("01HZPHASE3D12CONVERGENCESPC");
+    let space = DocKey::vault();
     let block_x = "01HZPHASE3D12CONVBLOCKXAAA1";
     let block_y = "01HZPHASE3D12CONVBLOCKYBBB2";
 
@@ -3316,17 +3130,13 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
     let registry_a = LoroEngineRegistry::new();
     let registry_b = LoroEngineRegistry::new();
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         g.engine_mut()
             .apply_create_block(block_x, "content", "from-A", None, 0)
             .expect("create X on A");
     }
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         g.engine_mut()
             .apply_create_block(block_y, "content", "from-B", None, 1)
             .expect("create Y on B");
@@ -3336,16 +3146,12 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
     // writer of its own ops, a Snapshot is what `prepare_outgoing(None)`
     // would produce — and is the safe choice when neither peer has
     // observed the other yet.
-    let inner_a_to_b =
-        loro_sync::prepare_outgoing_for_pool(&pool_a, &registry_a, &space, "device-A", None)
-            .await
-            .expect("A prepare_outgoing")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
-    let inner_b_to_a =
-        loro_sync::prepare_outgoing_for_pool(&pool_b, &registry_b, &space, "device-B", None)
-            .await
-            .expect("B prepare_outgoing")
-            .expect("#1257 freshness gate must not refuse a consistent engine");
+    let inner_a_to_b = loro_sync::prepare_outgoing(&pool_a, &registry_a, &space, "device-A", None)
+        .await
+        .expect("A prepare_outgoing");
+    let inner_b_to_a = loro_sync::prepare_outgoing(&pool_b, &registry_b, &space, "device-B", None)
+        .await
+        .expect("B prepare_outgoing");
 
     // Mutual import: A applies B's snapshot, B applies A's snapshot.
     let outcome_ab = loro_sync::apply_remote(&pool_b, &registry_b, "device-B", inner_a_to_b)
@@ -3370,8 +3176,8 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
         ("B", &registry_b, &pool_b, "device-B"),
     ] {
         let mut g = registry
-            .for_space(&space, dev)
-            .unwrap_or_else(|e| panic!("for_space {label}: {e}"));
+            .for_doc(&space, dev)
+            .unwrap_or_else(|e| panic!("for_doc {label}: {e}"));
         let e = g.engine_mut();
         assert_eq!(
             e.count_alive_blocks().expect("count"),
@@ -3390,10 +3196,10 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
         assert_eq!(snap_y.content, "from-B", "{label}: Y content");
         // Positions are DENSE 1-based ranks. X (created at slot 0 on A)
         // and Y (slot 1 on B) are concurrent disjoint root creates; the CRDT
-        // merge converges to a deterministic sibling order with Y before X on
-        // both peers, so Y is rank 1 and X is rank 2.
-        assert_eq!(snap_y.position, 1, "{label}: Y position");
-        assert_eq!(snap_x.position, 2, "{label}: X position");
+        // merge converges to a deterministic sibling order with X before Y on
+        // both peers, so X is rank 1 and Y is rank 2.
+        assert_eq!(snap_x.position, 1, "{label}: X position");
+        assert_eq!(snap_y.position, 2, "{label}: Y position");
 
         // SQL projection on each side mirrors the engine state.
         let row_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id IN (?, ?)")
@@ -3427,14 +3233,14 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
 async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
     use crate::sync_protocol::loro_sync;
     use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
+    use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::registry::LoroEngineRegistry;
     use agaric_store::op::PurgeBlockPayload;
-    use agaric_store::space::SpaceId;
 
     // ── Identifiers. `page` is the purge seed (subtree root); `c1`/`c2`
     // are its children; `c1` carries a property + a tag (referencing the
     // `tagblk` tag-block, a sibling root that must SURVIVE the purge).
-    let space = SpaceId::from_trusted("01HZ2128INBOUNDPURGEPARITYX");
+    let space = DocKey::vault();
     let page = "01HZ2128PURGEPAGESEEDAAAAA1";
     let c1 = "01HZ2128PURGECHILDONEBBBB2";
     let c2 = "01HZ2128PURGECHILDTWOCCCC3";
@@ -3452,9 +3258,7 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
     // a tag; `tagblk` is a separate root tag-block.
     let registry_a = LoroEngineRegistry::new();
     {
-        let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A");
+        let mut g = registry_a.for_doc(&space, "device-A").expect("for_doc A");
         let e = g.engine_mut();
         e.apply_create_block(page, "page", "Parent Page", None, 0)
             .expect("create page");
@@ -3474,17 +3278,16 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
     async fn sync_a_to_target(
         pool_a: &SqlitePool,
         registry_a: &LoroEngineRegistry,
-        space: &SpaceId,
+        space: &DocKey,
         peer_vv: Option<&[u8]>,
         pool_t: &SqlitePool,
         registry_t: &LoroEngineRegistry,
         device_t: &str,
     ) {
         let received_inner: LoroSyncMessage =
-            loro_sync::prepare_outgoing_for_pool(pool_a, registry_a, space, "device-A", peer_vv)
+            loro_sync::prepare_outgoing(pool_a, registry_a, space, "device-A", peer_vv)
                 .await
-                .expect("prepare_outgoing")
-                .expect("#1257 freshness gate must not refuse a consistent engine");
+                .expect("prepare_outgoing");
         let outcome = loro_sync::apply_remote(pool_t, registry_t, device_t, received_inner)
             .await
             .expect("apply_remote");
@@ -3509,9 +3312,7 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
 
     // B's engine + SQL must hold the full tree.
     {
-        let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B");
+        let mut g = registry_b.for_doc(&space, "device-B").expect("for_doc B");
         let e = g.engine_mut();
         for id in [page, c1, c2, tagblk] {
             assert!(
@@ -3611,18 +3412,18 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
     }
 
     // ── On A: capture B's vv, hard-purge the page subtree in A's engine, then
-    // project that purge into A's SQL so the freshness gate stays green
-    // and A is internally consistent before the second export.
+    // project that purge into A's SQL so A is consistent
+    // before the second export.
     let b_vv: Vec<u8> = {
         let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B-vv");
+            .for_doc(&space, "device-B")
+            .expect("for_doc B-vv");
         g.engine_mut().version_vector()
     };
     {
         let mut g = registry_a
-            .for_space(&space, "device-A")
-            .expect("for_space A-purge");
+            .for_doc(&space, "device-A")
+            .expect("for_doc A-purge");
         g.engine_mut()
             .apply_purge_block(page)
             .expect("purge page on A");
@@ -3642,8 +3443,7 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
         .expect("project purge to A SQL");
     }
 
-    // ── Sync #2 (A → B): the purge, as an incremental Update against B's vv,
-    // in a session that then ends with its sweep.
+    // ── Sync #2 (A → B): the purge, as an incremental Update against B's vv.
     sync_a_to_target(
         &pool_a,
         &registry_a,
@@ -3654,22 +3454,12 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
         "device-B",
     )
     .await;
-    let swept = loro_sync::sweep_deferred_purges(&pool_b, &registry_b)
-        .await
-        .expect("sweep");
-    let mut expected_swept = vec![page, c1, c2];
-    expected_swept.sort_unstable();
-    assert_eq!(
-        swept.iter().map(BlockId::as_str).collect::<Vec<_>>(),
-        expected_swept,
-        "the session's sweep purges exactly the subtree no engine holds"
-    );
 
     // ── ASSERT: B's engine no longer holds the purged subtree; tagblk lives.
     {
         let mut g = registry_b
-            .for_space(&space, "device-B")
-            .expect("for_space B-post");
+            .for_doc(&space, "device-B")
+            .expect("for_doc B-post");
         let e = g.engine_mut();
         for id in [page, c1, c2] {
             assert!(
@@ -4166,6 +3956,7 @@ async fn seed_oversized_op_for_2593(pool: &sqlx::SqlitePool) {
         position: Some(0),
         index: None,
         content: big,
+        space_id: None,
     });
     append_local_op_at(pool, "device-A", payload, FIXED_TS)
         .await
@@ -5220,122 +5011,6 @@ async fn certless_session_still_resolves_the_peer_from_heads_4085() {
 
 // ── A refused export is reported ──────────────────────────────
 
-/// A space whose engine holds a block live that SQL has soft-deleted, with an
-/// unprojected inbound change that keeps the export's repair off it.
-async fn seed_engine_live_sql_deleted_block(
-    pool: &SqlitePool,
-    materializer: &Materializer,
-    space: &agaric_store::space::SpaceId,
-    block_id: &str,
-) {
-    materializer
-        .loro_state()
-        .registry
-        .for_space(space, "local-dev")
-        .expect("for_space")
-        .engine_mut()
-        .apply_create_block(block_id, "content", "kept by the engine", None, 0)
-        .expect("create");
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-         VALUES (?, 'content', 'kept by the engine', NULL, 1, ?)",
-    )
-    .bind(block_id)
-    .bind(FIXED_TS)
-    .execute(pool)
-    .await
-    .expect("insert soft-deleted block");
-    sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, x'00', 0)")
-        .bind(space.as_str())
-        .execute(pool)
-        .await
-        .expect("insert inbox row");
-}
-
-/// One responder session against `materializer`'s engines, returning the
-/// `ExportRefused` reports it emitted.
-async fn export_refusals_of_one_responder_session(
-    pool: &SqlitePool,
-    materializer: &Materializer,
-) -> Vec<Vec<String>> {
-    use crate::sync_events::{RecordingEventSink, SyncEvent};
-    use std::sync::Arc;
-
-    let sink = Arc::new(RecordingEventSink::new());
-    let mut orch = SyncOrchestrator::new(
-        pool.clone(),
-        "local-dev".into(),
-        Arc::new(materializer.clone()),
-    )
-    .with_event_sink(Box::new(sink.clone()));
-    orch.handle_message(SyncMessage::HeadExchange {
-        heads: vec![DeviceHead {
-            device_id: "remote-dev".into(),
-            seq: 1,
-            hash: "abc".into(),
-        }],
-        loro_vvs: vec![],
-        engine_format_version: agaric_engine::loro::engine::ENGINE_FORMAT_VERSION,
-        op_log_replication: false,
-        op_log_batch_chunked: false,
-        pairing_proof: None,
-        device_name: None,
-        sender_device_id: None,
-    })
-    .await
-    .expect("head exchange");
-    sink.events()
-        .into_iter()
-        .filter_map(|e| match e {
-            SyncEvent::ExportRefused { space_ids } => Some(space_ids),
-            _ => None,
-        })
-        .collect()
-}
-
-/// A responder that refuses a space's export names it in an event, says so
-/// again on every round that still refuses it, and reports an empty list
-/// once, on the first round that exports every space.
-///
-/// Reads the process-global `EXPORT_REFUSAL_REPORTED`, so it needs a process
-/// of its own (nextest): another test's export round moves the flag.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_refused_export_names_its_space_until_the_space_exports_again_6523() {
-    let (pool, _dir) = test_pool().await;
-    let materializer = Materializer::new(pool.clone());
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ6523REFUSEDSPACEAAAAAA");
-    let block_id = "01HZ6523REFUSEDBLOCKAAAAAA";
-    seed_engine_live_sql_deleted_block(&pool, &materializer, &space, block_id).await;
-
-    let refused = vec![vec![space.as_str().to_owned()]];
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        refused,
-    );
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        refused,
-        "a round that still refuses the space says so again"
-    );
-
-    sqlx::query("DELETE FROM loro_sync_inbox")
-        .execute(&pool)
-        .await
-        .expect("the inbound change is projected");
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        vec![Vec::<String>::new()],
-        "the first round that exports every space clears the report"
-    );
-    assert_eq!(
-        export_refusals_of_one_responder_session(&pool, &materializer).await,
-        Vec::<Vec<String>>::new(),
-        "a healthy round after the clearing one reports nothing"
-    );
-
-    materializer.shutdown();
-}
-
 // ── Device name on the wire ───────────────────────────────────
 
 /// The name a device advertises survives a JSON round-trip through
@@ -6061,11 +5736,11 @@ async fn responder_with_a_stream_6524(pool: &SqlitePool) -> (SyncOrchestrator, M
         "device-A".into(),
         std::sync::Arc::new(materializer.clone()),
     );
-    let space = agaric_store::space::SpaceId::from_trusted("01HZ6524STREAMSPACEXXXXXXX");
+    let space = agaric_engine::loro::doc_key::DocKey::vault();
     drop(
         orch.loro_state()
             .registry
-            .for_space(&space, "device-A")
+            .for_doc(&space, "device-A")
             .expect("engine for space"),
     );
     (orch, materializer)

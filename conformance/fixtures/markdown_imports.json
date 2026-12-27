@@ -11,7 +11,7 @@
         "id": "B1",
         "page_id": "B1",
         "parent_id": null,
-        "position": 2,
+        "position": 1,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -24,7 +24,7 @@
         "id": "B2",
         "page_id": "B2",
         "parent_id": null,
-        "position": 3,
+        "position": 2,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -50,7 +50,7 @@
         "id": "B4",
         "page_id": "B4",
         "parent_id": null,
-        "position": 1,
+        "position": 3,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -187,7 +187,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 49,
+      "count": 46,
       "ops": [
         {
           "op_type": "create_block"
@@ -221,10 +221,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "key": "season",
@@ -306,10 +302,6 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "key": "citation-key",
           "op_type": "set_property"
         },
@@ -335,10 +327,6 @@
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "key": "citation-key",

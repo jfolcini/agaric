@@ -3,6 +3,7 @@
 //! metadata reaches other devices on an ordinary sync.
 
 use crate::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::EngineAttachment;
 
 /// A page in the test space, made through the commands so its attachments
@@ -17,7 +18,11 @@ async fn page(pool: &SqlitePool, mat: &Materializer) -> BlockId {
 
 fn engine_entries(mat: &Materializer, block_id: &BlockId) -> Vec<EngineAttachment> {
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
-    let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+    let mut guard = mat
+        .loro_state()
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .unwrap();
     guard
         .engine_mut()
         .read_attachments(block_id.as_str())

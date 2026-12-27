@@ -1,7 +1,6 @@
 /**
  * Tauri mock — what a cross-space move drops, mirroring
- * `src-tauri/src/commands/blocks/space_move.rs`, and how it re-ranks the roots
- * it moves, which both `space` writers share.
+ * `src-tauri/src/commands/blocks/space_move.rs`.
  *
  * A move keeps a property when both spaces define its key identically (same
  * `value_type`, `options` and `multiple`) or neither defines it; a built-in is never a
@@ -14,13 +13,10 @@ import type { PropertyLoss } from '@/lib/bindings'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
 import {
   appErrorRejection,
-  comparePositionThenId,
   ownerSpaceOf,
-  spaceRootGroup,
   validationRejection,
 } from '@/lib/tauri-mock/handlers/shared'
 import { listField } from '@/lib/tauri-mock/property-keys'
-import { setPageGroupSpace } from '@/lib/tauri-mock/revert'
 import { blocks, properties, propertyDefs, pushOp } from '@/lib/tauri-mock/seed'
 
 /** `MAX_REVERT_OPS` (`commands/history.rs`): the ops one undo reverts. */
@@ -135,53 +131,4 @@ export function dropAcknowledgedLosses(ids: string[], target: string, rawAck: un
       },
     })
   }
-}
-
-/**
- * The space write `set_property_in_tx` makes for `b`, a live page or top-level
- * tag, on the way to `spaceId`: its page group takes the space. Returns
- * whether it arrives as a root of a space it was not in, which `rankArrivals`
- * must then rank: a move into the space a root already holds leaves every rank
- * as it was.
- *
- * The backend purges a root from the doc of the space it left and
- * reprojects that group's dense ranks PER BLOCK, so a survivor that sat behind
- * it moves up one — and the next arrival from that group departs carrying its
- * shifted rank. Unstamped roots stand in for the conformance harness space,
- * whose snapshot leg never `stampMockSpace`s; spaces are left out of that
- * stand-in because each ranks in its own group, never in another's.
- */
-export function leaveForSpace(b: Record<string, unknown>, spaceId: string): boolean {
-  const fromSpace = (b['space_id'] as string | null | undefined) ?? null
-  setPageGroupSpace(blocks, b['id'] as string, spaceId)
-  if ((b['parent_id'] as string | null) !== null || fromSpace === spaceId) return false
-  const left =
-    fromSpace === null
-      ? [...blocks.values()].filter(
-          (row) =>
-            (row['parent_id'] as string | null) === null &&
-            ((row['space_id'] as string | null | undefined) ?? null) === null &&
-            properties.get(row['id'] as string)?.get('is_space')?.['value_text'] !== 'true',
-        )
-      : spaceRootGroup(fromSpace)
-  left.toSorted(comparePositionThenId).forEach((row, i) => {
-    row['position'] = i + 1
-  })
-  return true
-}
-
-/**
- * Rank the roots in `arrived` after the residents of `spaceId`'s root group,
- * in the order they arrived: the engine appends a top-level block entering a
- * space's doc (`apply_append_root_block`).
- */
-export function rankArrivals(spaceId: string, arrived: ReadonlySet<string>): void {
-  if (arrived.size === 0) return
-  const resident = spaceRootGroup(spaceId)
-    .filter((row) => !arrived.has(row['id'] as string))
-    .toSorted(comparePositionThenId)
-  const arriving = [...arrived].map((id) => blocks.get(id) as Record<string, unknown>)
-  ;[...resident, ...arriving].forEach((row, i) => {
-    row['position'] = i + 1
-  })
 }

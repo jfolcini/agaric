@@ -11,7 +11,7 @@
         "id": "B1",
         "page_id": "B1",
         "parent_id": null,
-        "position": 2,
+        "position": 1,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -24,7 +24,7 @@
         "id": "B2",
         "page_id": "B2",
         "parent_id": null,
-        "position": 1,
+        "position": 2,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -109,7 +109,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 18,
+      "count": 15,
       "ops": [
         {
           "op_type": "create_block"
@@ -144,10 +144,6 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
         },
         {
@@ -157,15 +153,7 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "create_block"

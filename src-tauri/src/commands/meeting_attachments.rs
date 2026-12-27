@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use agaric_core::base64_bytes::Base64Bytes;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
-use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx};
+use agaric_engine::block_ops::{create_block_in_space, create_block_in_tx, set_property_in_tx};
 use agaric_store::pagination::BlockRow;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -563,34 +563,20 @@ async fn create_tagged_page_in_tx(
     day: &str,
 ) -> Result<BlockId, AppError> {
     let state = materializer.loro_state();
-    let (page, page_op) = create_block_in_tx(
+    let (page, page_op) = create_block_in_space(
         tx,
         state,
         device_id,
-        "page".into(),
+        "page",
         page_title.to_owned(),
         None,
         None,
+        space_id,
         None,
     )
     .await?;
     tx.enqueue_background(page_op);
     let id = page.id.as_str().to_owned();
-    // Not dispatched: a fresh block has nothing to re-scope.
-    let (_, space_op) = set_property_in_tx(
-        tx,
-        state,
-        device_id,
-        id.clone(),
-        "space",
-        None,
-        None,
-        None,
-        Some(space_id.to_owned()),
-        None,
-    )
-    .await?;
-    tx.enqueue_without_dispatch(space_op);
     let (_, date_op) = set_property_in_tx(
         tx,
         state,

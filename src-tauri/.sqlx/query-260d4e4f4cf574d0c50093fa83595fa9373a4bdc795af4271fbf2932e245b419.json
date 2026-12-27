@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.id AS \"id!: String\"\n                 FROM blocks b LEFT JOIN blocks parent ON parent.id = b.parent_id\n                WHERE b.page_id IN (SELECT value FROM json_each(?1))\n                  AND b.id NOT IN (SELECT value FROM json_each(?1))\n                  AND (parent.page_id IS NULL\n                       OR parent.page_id NOT IN (SELECT value FROM json_each(?1)))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "260d4e4f4cf574d0c50093fa83595fa9373a4bdc795af4271fbf2932e245b419"
+}

@@ -1,4 +1,4 @@
-//! The definition ops' apply: the space's doc, then its
+//! The definition ops' apply: the document, then its
 //! `property_definitions` rows, then the values they move. `SetPropertyDef`
 //! re-types a key's values when the definition moves them to another column;
 //! `RenamePropertyKey` and `RewriteProperties` move values between keys,
@@ -6,7 +6,17 @@
 //! and `RewriteProperties` changes a key's type.
 
 use super::*;
+use crate::loro::doc_key::doc_of;
 use agaric_store::op::PropertyDefWrite;
+
+/// Delete the definitions of a space that is gone, whichever device purged it:
+/// no FK ties them to it.
+pub async fn drop_defs_of_no_space(conn: &mut sqlx::SqliteConnection) -> Result<(), AppError> {
+    sqlx::query!("DELETE FROM property_definitions WHERE space_id NOT IN (SELECT id FROM spaces)")
+        .execute(conn)
+        .await?;
+    Ok(())
+}
 
 /// Apply `SetPropertyDef` through `p.space_id`'s engine, then project it to
 /// SQL. When the definition moves the key's `Str` values to another column
@@ -32,15 +42,15 @@ pub async fn apply_set_property_def_via_loro(
     let value_type = p.def.as_ref().map(|def| def.value_type.as_str());
     let retyped = retype_moves_str_values(declared.as_deref(), value_type);
     let holders = {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
         let engine = guard.engine_mut();
-        engine.apply_set_property_def(&p.key, p.def.as_ref())?;
+        engine.apply_set_property_def(space_id, &p.key, p.def.as_ref())?;
         if retyped {
-            engine.read_property_holders(&p.key)?
+            engine.read_property_holders(space_id, &p.key)?
         } else {
             Vec::new()
         }
@@ -63,14 +73,14 @@ pub async fn apply_rename_property_key_via_loro(
     let space_id = p.space_id.as_str();
     let shown = crate::loro::projection::visible_holders(conn, space_id, &p.new_key).await?;
     {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
         guard
             .engine_mut()
-            .apply_rename_property_key_shown(&p.old_key, &p.new_key, &shown)?;
+            .apply_rename_property_key_shown(space_id, &p.old_key, &p.new_key, &shown)?;
     }
     crate::loro::projection::project_rename_property_key_to_sql(
         conn, space_id, &p.old_key, &p.new_key,
@@ -91,14 +101,17 @@ pub async fn apply_rename_property_option_via_loro(
     };
     let space_id = p.space_id.as_str();
     let def = {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
-        guard
-            .engine_mut()
-            .apply_rename_property_option(&p.key, &p.old_option, &p.new_option)?
+        guard.engine_mut().apply_rename_property_option(
+            space_id,
+            &p.key,
+            &p.old_option,
+            &p.new_option,
+        )?
     };
     project_property_def_to_sql(conn, space_id, &p.key, def.as_ref()).await?;
     project_rename_property_option_to_sql(conn, space_id, &p.key, &p.old_option, &p.new_option)
@@ -134,8 +147,8 @@ pub async fn apply_rewrite_properties_via_loro(
         .filter(|w| retype_moves_str_values(declared.get(&w.key).map(String::as_str), new_type(w)))
         .collect();
     let holders = {
-        let mut guard = state.registry.for_space_recording(
-            &agaric_store::space::SpaceId::from_trusted(space_id),
+        let mut guard = state.registry.for_doc_recording(
+            &doc_of(&agaric_store::space::SpaceId::from_trusted(space_id)),
             device_id,
             &state.revert,
         )?;
@@ -143,7 +156,7 @@ pub async fn apply_rewrite_properties_via_loro(
         engine.apply_rewrite_properties(p)?;
         retyped
             .iter()
-            .map(|w| engine.read_property_holders(&w.key))
+            .map(|w| engine.read_property_holders(space_id, &w.key))
             .collect::<Result<Vec<_>, _>>()?
     };
     for write in &p.defs {
@@ -200,17 +213,18 @@ mod tests {
         {
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(SPACE), DEV)
+                .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
                 .unwrap();
             let engine = guard.engine_mut();
             engine
                 .apply_create_block(BLOCK, "page", "X", None, 0)
                 .unwrap();
+            engine.place_in_space(BLOCK, SPACE, 1).unwrap();
             engine
                 .apply_set_property(BLOCK, "due2", Some("2026-01-05"))
                 .unwrap();
             engine
-                .apply_set_property_def("due2", Some(&def("text")))
+                .apply_set_property_def(SPACE, "due2", Some(&def("text")))
                 .unwrap();
         }
         let change = RewritePropertiesPayload {
@@ -284,12 +298,13 @@ mod tests {
             }
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(SPACE), DEV)
+                .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
                 .unwrap();
             let engine = guard.engine_mut();
             engine
                 .apply_create_block(block, "page", "X", None, 0)
                 .unwrap();
+            engine.place_in_space(block, SPACE, 1).unwrap();
             engine
                 .apply_set_property(block, "project", Some(project))
                 .unwrap();
@@ -316,11 +331,15 @@ mod tests {
         .unwrap();
         let mut guard = state
             .registry
-            .for_space(&SpaceId::from_trusted(SPACE), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
             .unwrap();
         let mut held = Vec::new();
         for key in ["area", "project"] {
-            for (block, value) in guard.engine_mut().read_property_holders(key).unwrap() {
+            for (block, value) in guard
+                .engine_mut()
+                .read_property_holders(SPACE, key)
+                .unwrap()
+            {
                 held.push((block, key.to_owned(), value.as_legacy_string().unwrap()));
             }
         }
@@ -382,12 +401,13 @@ mod tests {
         {
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(SPACE), DEV)
+                .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
                 .unwrap();
             let engine = guard.engine_mut();
             let options = r#"["draft","review"]"#;
             engine
                 .apply_set_property_def(
+                    SPACE,
                     "stage",
                     Some(&PropertyDefState {
                         value_type: "select".into(),
@@ -441,10 +461,10 @@ mod tests {
         .unwrap();
         let engine_options = state
             .registry
-            .for_space(&SpaceId::from_trusted(SPACE), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(SPACE)), DEV)
             .unwrap()
             .engine_mut()
-            .read_property_def("stage")
+            .read_property_def(SPACE, "stage")
             .unwrap()
             .and_then(|def| def.options);
         assert_eq!(engine_options.as_deref(), Some(r#"["draft","in_review"]"#));

@@ -34,7 +34,7 @@ use agaric_core::error::AppError;
 /// [`remove_inherited_tag`] step 3), which is exactly the property
 /// `tag_inh_subtree_active!` lacks.
 ///
-/// Reached from `apply_add_tag_via_loro` / `apply_add_tag_sql_only`, the
+/// Reached from `apply_add_tag_via_loro`, the
 /// remote/replay shape where the local command path's own liveness guard does
 /// not apply. Materially less severe than #3944 because AddTag keeps its
 /// whole-vault `RebuildTagInheritanceCache` fan-out, so the bad row self-heals
@@ -654,5 +654,24 @@ pub async fn remove_subtree_inherited(
     .execute(&mut *conn)
     .await?;
 
+    Ok(())
+}
+
+/// A block in the Trash inherits no tag. For those of `ids` that are there,
+/// each with all below it: the refresh after an import walks live blocks only.
+pub async fn remove_inherited_of_deleted(
+    conn: &mut sqlx::SqliteConnection,
+    ids: &[String],
+) -> Result<(), AppError> {
+    let ids = serde_json::to_string(ids)?;
+    sqlx::query!(
+        "DELETE FROM block_tag_inherited WHERE block_id IN (
+             SELECT b.id FROM json_each(?) AS je JOIN blocks b ON b.id = je.value
+              WHERE b.deleted_at IS NOT NULL
+         )",
+        ids,
+    )
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }

@@ -5,8 +5,6 @@ use super::bootstrap::SPACE_PERSONAL_ULID;
 use super::two_device_move_tests::{Device, assert_same_notes, met};
 use agaric_core::ulid::BlockId;
 
-const SPACE: [&str; 1] = [SPACE_PERSONAL_ULID];
-
 impl Device {
     /// Write `text` on the day, which is made with its first block.
     async fn note_today(&self, text: &str) -> BlockId {
@@ -25,7 +23,7 @@ impl Device {
 
     /// A completed sync session from `from`, and what the app runs after it.
     async fn sync_from(&self, from: &Device) {
-        self.pull(from, &SPACE).await;
+        self.pull(from).await;
         crate::repair::repair_after_sync(&self.pool, &self.pool, self.id, &self.mat).await;
         self.mat.flush_background().await.unwrap();
     }
@@ -44,7 +42,7 @@ impl Device {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_note_written_on_a_day_merged_away_meanwhile_is_on_the_day_that_is_left() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let first = a.note_today("A's note").await;
     let day = a.page_of(&first).await;
     let second = b.note_today("B's note").await;
@@ -66,7 +64,7 @@ async fn a_note_written_on_a_day_merged_away_meanwhile_is_on_the_day_that_is_lef
         }
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -75,7 +73,7 @@ async fn a_note_written_on_a_day_merged_away_meanwhile_is_on_the_day_that_is_lef
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_day_merged_away_and_deleted_by_hand_stays_deleted() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     a.note_today("A's note").await;
     b.note_today("B's note").await;
     a.sync_from(&b).await;
@@ -92,7 +90,7 @@ async fn a_day_merged_away_and_deleted_by_hand_stays_deleted() {
         assert!(dev.trashed(&day).await, "{}", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }

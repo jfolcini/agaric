@@ -115,6 +115,27 @@ async fn user_rows(
     all
 }
 
+/// `rows` of `blocks` with the position of each top-level block counted within
+/// its space. One document ranks those of all spaces together.
+fn ranked_in_their_space(columns: &[String], rows: &[String]) -> Vec<Vec<serde_json::Value>> {
+    let column = |name: &str| columns.iter().position(|c| c == name).unwrap();
+    let (id, parent) = (column("id"), column("parent_id"));
+    let (position, space) = (column("position"), column("space_id"));
+    let mut rows: Vec<Vec<serde_json::Value>> = rows
+        .iter()
+        .map(|row| serde_json::from_str(row).unwrap())
+        .collect();
+    rows.sort_by_key(|row| (row[position].as_i64(), row[id].to_string()));
+    let mut ranks = BTreeMap::new();
+    for row in rows.iter_mut().filter(|row| row[parent].is_null()) {
+        let rank = ranks.entry(row[space].to_string()).or_insert(0);
+        *rank += 1;
+        row[position] = (*rank).into();
+    }
+    rows.sort_by_key(|row| row[id].to_string());
+    rows
+}
+
 /// Make `dir` the data folder of a vault at schema `level` holding the
 /// released vault's rows.
 async fn released_vault_at(dir: &Path, level: i64) -> OldVault {
@@ -268,7 +289,11 @@ fn upgraded_with_every_row(level: i64, releases: &str) {
         let after = user_rows(&mut conn, &old.columns).await;
         let when = format!("after head upgraded a vault at {level} ({releases})");
         for (table, rows) in &old.rows {
-            if table != "op_log" {
+            let columns = &old.columns[table];
+            if table == "blocks" {
+                let ranked = |rows| ranked_in_their_space(columns, rows);
+                assert_eq!(ranked(&after[table]), ranked(rows), "{table} {when}");
+            } else if table != "op_log" {
                 assert_eq!(&after[table], rows, "{table} {when}");
             }
         }

@@ -201,6 +201,7 @@ pub fn list_daily_snapshots(db_path: &Path) -> Result<Vec<DailySnapshot>, AppErr
 mod tests {
     use super::*;
     use crate::db::init_pool;
+    use agaric_engine::loro::doc_key::doc_of;
     use tempfile::TempDir;
 
     fn day(d: u32) -> NaiveDate {
@@ -413,7 +414,7 @@ mod tests {
             let mut guard = materializer
                 .loro_state()
                 .registry
-                .for_space(&space, "device-6525")
+                .for_doc(&doc_of(&space), "device-6525")
                 .unwrap();
             let (created, delta) = guard
                 .engine_mut()
@@ -425,7 +426,7 @@ mod tests {
             delta.unwrap()
         };
         let mut conn = pool.acquire().await.unwrap();
-        agaric_engine::loro::delta::insert_delta(&mut conn, &space, &delta)
+        agaric_engine::loro::delta::insert_delta(&mut conn, &doc_of(&space), &delta)
             .await
             .unwrap();
         drop(conn);

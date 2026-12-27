@@ -1,5 +1,5 @@
 //! Engine-routed apply handlers (`apply_*_via_loro`) plus the SQL
-//! purge cascade. Each fn applies an op through the per-space Loro
+//! purge cascade. Each fn applies an op through the Loro
 //! engine then projects the result to SQL.
 
 // Re-export of `crate::apply::loro_apply` for the engine-path convergence tests

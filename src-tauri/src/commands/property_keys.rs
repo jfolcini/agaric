@@ -2,6 +2,7 @@
 //! `RenamePropertyKey` or `RewriteProperties` op each, in the space whose
 //! definitions they are, and a `SetProperty` for each tag that lists the key.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -418,7 +419,7 @@ pub(crate) fn shown_value(value: &PropertyValue) -> String {
 }
 
 /// The value writes of merging `from_key` into `into_key`, read from the
-/// space's doc (a ref whose block is gone, which SQL cannot show, moves too),
+/// document (a ref whose block is gone, which SQL cannot show, moves too),
 /// in block order. Every `from_key` value is removed; one whose block is not
 /// in `into_shown` (the blocks whose `into_key` value SQL shows, as the
 /// preview counts them) is written there as well, over any value only the doc
@@ -433,11 +434,11 @@ fn merge_value_writes(
     let (mut from, into) = {
         let mut guard = state
             .registry
-            .for_space(&SpaceId::from_trusted(space_id), device_id)?;
+            .for_doc(&doc_of(&SpaceId::from_trusted(space_id)), device_id)?;
         let engine = guard.engine_mut();
         (
-            engine.read_property_holders(from_key)?,
-            engine.read_property_holders(into_key)?,
+            engine.read_property_holders(space_id, from_key)?,
+            engine.read_property_holders(space_id, into_key)?,
         )
     };
     let mut into_hidden: HashMap<String, PropertyValueFields> = into
