@@ -91,19 +91,28 @@ describe('theme OKLCH contrast (WCAG AA)', () => {
 const CSS_PATH = resolve(process.cwd(), 'src/index.css')
 const CSS_SOURCE = readFileSync(CSS_PATH, 'utf8')
 
+/** `read`, asked once for each argument: thousands of cases read the same few blocks. */
+function once<T>(read: (key: string) => T): (key: string) => T {
+  const known = new Map<string, T>()
+  return (key) => {
+    if (!known.has(key)) known.set(key, read(key))
+    return known.get(key) as T
+  }
+}
+
 /**
  * Slice the declaration body of a top-level theme selector (`:root`, `.dark`,
  * `.theme-solarized-light`, …) from the stylesheet. Brace-counts from the
  * selector's opening `{` so nested at-rules/blocks don't truncate it early.
  */
-function themeBlock(selector: string): string {
+const themeBlock = once((selector) => {
   // Anchor on a selector that begins a line so we don't match it inside a
   // descendant rule like `.dark .bg-popover`.
   const re = new RegExp(`(^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{`)
   const m = re.exec(CSS_SOURCE)
   if (!m) throw new Error(`theme selector not found in index.css: ${selector}`)
   return blockBody(CSS_SOURCE, m.index + m[0].length)
-}
+})
 
 /** The body of the block whose opening `{` ends just before `start`. */
 function blockBody(css: string, start: number): string {
