@@ -7,8 +7,8 @@
 // per line, and a pasted copy lost its task state. Copy is now the backend's
 // render (`get_blocks_source`) and paste its parse (`paste_blocks`), so a TODO
 // parent keeps its state and its child, and a code block stays ONE block. The
-// chords run both clipboard plugin calls, `write_text` and `read_text`, the
-// latter granted by the capability file for the first time here. The
+// chords run both clipboard plugin calls, `write_html` and `read_text`, each
+// granted by the capability file. The
 // Playwright twin (`e2e/block-paste-outline.spec.ts`) runs against the mock.
 //
 // The other plugin and capability paths share this boot:
@@ -63,6 +63,8 @@ const PARENT = runScopedMarker('wdio-clip-parent')
 const CHILD = runScopedMarker('wdio-clip-kid')
 const FIRST = runScopedMarker('wdio-clip-codeone')
 const SECOND = runScopedMarker('wdio-clip-codetwo')
+const OUTER = runScopedMarker('wdio-clip-outer')
+const INNER = runScopedMarker('wdio-clip-inner')
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 
 const RESULT = 'output[aria-label="Integrity check result"]'
@@ -128,6 +130,32 @@ async function waitForEmptyEditorAt(level: string, what: string): Promise<void> 
         .then((seen) => seen === level),
     { timeout: ACTION_TIMEOUT, timeoutMsg: what },
   )
+}
+
+/** The system clipboard's HTML, as a paste into the editor reads it. The paste itself is held back. */
+async function systemClipboardHtml(): Promise<string> {
+  await browser.execute(() => {
+    document.body.dataset['pastedHtml'] = ''
+    window.addEventListener(
+      'paste',
+      (event) => {
+        document.body.dataset['pastedHtml'] = event.clipboardData?.getData('text/html') || 'none'
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      },
+      { capture: true, once: true },
+    )
+  })
+  await browser.keys(['Control', 'v'])
+  let html = ''
+  await browser.waitUntil(
+    async () => {
+      html = await browser.execute(() => document.body.dataset['pastedHtml'] ?? '')
+      return html !== ''
+    },
+    { timeout: ACTION_TIMEOUT, timeoutMsg: 'Ctrl+V never fired a paste event' },
+  )
+  return html
 }
 
 /** Leave the page editor and come back, so the rows are the backend's. */
@@ -330,6 +358,44 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
       expect(row.code).toBe(true)
       expect(row.both).toBe(true)
     }
+  })
+
+  it('puts clean HTML with the blocks in it on the system clipboard, by Ctrl+C and by the web view’s own Copy', async () => {
+    await navigateTo('Journal')
+    await openNewPage()
+    await typeMarkerVerified(OUTER)
+    await enterBlankSibling()
+    await browser.keys(['Control', 'Shift', 'ArrowRight'])
+    await waitForEmptyEditorAt('2', 'the new block never indented under the first')
+    await typeMarkerVerified(INNER)
+    await blockStaticByMarker(OUTER).click()
+    await browser.waitUntil(async () => (await $(EDITOR).getText()).includes(OUTER), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the first block never took the editor',
+    })
+
+    await browser.keys(['Control', 'c'])
+    await browser.waitUntil(async () => (await clipboardText()).includes(INNER), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+C with only the caret in the block never copied what is under it',
+    })
+    expect((await clipboardText()).trimEnd()).toBe(`- ${OUTER}\n  - ${INNER}`)
+    const blocks = await systemClipboardHtml()
+    expect(blocks).toContain('data-agaric-blocks="')
+    expect(blocks).toContain(`<ul><li>${OUTER}<ul><li>${INNER}</li></ul></li></ul>`)
+
+    // What the system's *Copy* runs on text selected in the block.
+    await browser.keys(['Control', 'a'])
+    // oxlint-disable-next-line typescript/no-deprecated -- the one way a script runs the web view's own Copy
+    await browser.execute(() => document.execCommand('copy'))
+    await browser.waitUntil(async () => (await clipboardText()).trimEnd() === OUTER, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the web view’s Copy never copied the selected text',
+    })
+    const text = await systemClipboardHtml()
+    expect(text).toContain(OUTER)
+    expect(text).toContain('data-agaric-blocks="')
+    expect(text).not.toMatch(/ (?:class|style)=/)
   })
 
   it('puts the integrity section in the bug report, copies the body verbatim, and saves the ZIP with the logs (#5741, #5740)', async () => {
