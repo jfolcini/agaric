@@ -813,9 +813,7 @@ impl LoroEngine {
         }
         // Nothing is typed on a copy that was made without a text.
         let made = ID::new(old.peer, old.counter);
-        let erased = text_in(&self.doc, &text).is_empty()
-            && own.contains(&made.peer)
-            && !seen.vv.includes_id(made);
+        let erased = text_in(&self.doc, &text).is_empty() && !seen.vv.includes_id(made);
         let typed = self.typed_last(&text, &seen.vv, own);
         let Some(at) = typed.or(erased.then_some(made)) else {
             return Ok(());

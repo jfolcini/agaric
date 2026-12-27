@@ -1186,6 +1186,51 @@ mod tests {
         }
     }
 
+    /// The page this device moved comes from another one. It was not deleted.
+    #[test]
+    fn a_page_this_device_moved_is_not_in_the_trash_7901() {
+        let (mut a, mut b) = two_devices();
+        a.move_page(HOME, WORK, 5);
+        let home = b.doc(HOME);
+        home.apply_create_block_at(NEW, "page", "so that its removal is the later", None, 1)
+            .unwrap();
+        remove_as_format_10_did(home, PAGE);
+
+        let one = once_met(&b, &a);
+        assert_eq!(text(&one, PAGE), Some("Page".into()));
+        assert_eq!(one.read_deleted_at(PAGE).unwrap(), None);
+    }
+
+    /// Both moved the page, and one tagged a block on the copy of the other,
+    /// which had typed there. The one that tagged has no text to bring.
+    #[test]
+    fn a_tag_on_the_copy_of_another_leaves_the_text_7901() {
+        for (one, other) in [("dev-a", "dev-b"), ("dev-b", "dev-a")] {
+            let (mut a, mut b) = (Old::new(one), Old::new(other));
+            let doc = a.doc(HOME);
+            doc.apply_create_block_at(PAGE, "page", "Page", None, 0)
+                .unwrap();
+            doc.apply_create_block_at(BLOCK, "content", "text", Some(PAGE), 0)
+                .unwrap();
+            b.sync(&a);
+            a.move_page(HOME, WORK, 9);
+            b.move_page(HOME, WORK, 5);
+            type_more(b.doc(WORK), BLOCK, " his");
+            a.sync(&b);
+            let work = a.doc(WORK);
+            let his = work.live_nodes_with_block_id().into_iter();
+            let his = his.filter(|(node, id)| id == BLOCK && work.moved_at(*node) == Some(5));
+            let his: Vec<_> = his.map(|(node, id)| (id, node)).collect();
+            work.index.extend(his);
+            work.apply_add_tag(BLOCK, TAG).unwrap();
+
+            assert_eq!(text(&a.join(), BLOCK), Some("text".into()));
+            let one = once_met(&a, &b);
+            assert_eq!(text(&one, BLOCK), Some("text his".into()));
+            assert_eq!(one.read_tags(BLOCK).unwrap(), [TAG]);
+        }
+    }
+
     /// The device that moved the page got the block another had dragged out of it
     /// and typed on, and kept the copy it had made.
     #[test]
