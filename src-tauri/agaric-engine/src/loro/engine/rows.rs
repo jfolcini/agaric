@@ -235,23 +235,22 @@ impl LoroEngine {
     }
 
     /// Put the blocks of `came` in the Trash that this device had deleted for
-    /// good before the conversion, while another moved them.
-    pub(super) fn carry_own_purges(&mut self, came: &HashSet<&str>) -> Result<bool, AppError> {
+    /// good before the conversion, while another moved them. A new device cannot
+    /// tell whether they were restored since.
+    pub(super) fn carry_own_purges(&mut self, came: &HashSet<&str>) -> Result<(), AppError> {
         let own = filed::own_before(self.doc.peer_id(), self.converted_spaces.values());
         let tree = self.tree();
-        let deleted = self.removed_nodes(came, |node, by| {
+        let deleted = |node, by: ID| {
             own.contains(&by.peer) && tree.parent(node) == Some(TreeParentId::Deleted)
-        });
-        let mut changed = false;
-        for (block_id, node) in deleted {
+        };
+        for (block_id, node) in self.removed_nodes(came, deleted) {
             if let Some(mark) = self.delete_mark(node)?
                 && self.read_deleted_at(&block_id)?.is_none()
             {
                 self.apply_delete_block(&block_id, &mark)?;
-                changed = true;
             }
         }
-        Ok(changed)
+        Ok(())
     }
 
     /// Bring over what this device wrote on the removed nodes of `waiting`,

@@ -1081,9 +1081,20 @@ mod tests {
         home.apply_delete_block(PAGE, "7").unwrap();
         remove_as_format_10_did(home, PAGE);
 
-        let one = once_met(&a, &b);
+        let mut one = once_met(&b, &a);
         assert_eq!(one.read_deleted_at(PAGE).unwrap(), Some("7".into()));
         assert_eq!(one.read_deleted_at(BLOCK).unwrap(), Some("7".into()));
+
+        one.apply_restore_block(PAGE).unwrap();
+        let mut other = LoroEngine::with_peer_id("dev-c").unwrap();
+        pull(&mut other, &one);
+        other
+            .apply_create_block_at(NEW, "page", "", None, 1)
+            .unwrap();
+        pull_and_tell(&mut one, &other);
+        for one in [&one, &other] {
+            assert_eq!(one.read_deleted_at(PAGE).unwrap(), None, "it is restored");
+        }
     }
 
     /// The device that moved the page got the block another had dragged out of it

@@ -542,7 +542,7 @@ impl LoroEngine {
         });
         let came: Vec<String> = came.map(|(id, _)| id.clone()).collect();
         if !came.is_empty() {
-            moved |= self.carry_own_purges(&came.iter().map(String::as_str).collect())?;
+            self.carry_own_purges(&came.iter().map(String::as_str).collect())?;
         }
         let kept = self
             .index
