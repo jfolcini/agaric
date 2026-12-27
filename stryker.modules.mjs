@@ -45,7 +45,10 @@
 export const MODULES = {
   tokenize: {
     src: 'src/lib/search-query/tokenize.ts',
-    tests: ['src/lib/search-query/__tests__/tokenize.test.ts'],
+    tests: [
+      'src/lib/search-query/__tests__/tokenize.test.ts',
+      'src/lib/search-query/__tests__/related.test.ts',
+    ],
   },
   classify: {
     src: 'src/lib/search-query/classify.ts',
@@ -61,6 +64,7 @@ export const MODULES = {
     tests: [
       'src/lib/search-query/__tests__/classify.test.ts',
       'src/lib/search-query/__tests__/or-query.test.ts',
+      'src/lib/search-query/__tests__/related.test.ts',
     ],
   },
   serialize: {
