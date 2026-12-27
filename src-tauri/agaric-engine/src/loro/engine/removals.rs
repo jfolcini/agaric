@@ -824,7 +824,10 @@ impl LoroEngine {
         if typed == base {
             return Ok(());
         }
-        let now = self.read_block_content(block_id)?.unwrap_or_default();
+        // Also when it is gone here for a purge that this may overrule.
+        let now = self.node_in_tree(block_id).and_then(on);
+        let now = now.map(|text| text_in(&self.doc, &text));
+        let now = now.unwrap_or_default();
         // Another device may have brought the first part of it.
         let both = if typed.contains(&now) {
             typed
@@ -835,7 +838,10 @@ impl LoroEngine {
                 .filter(|_| !base.is_empty())
                 .unwrap_or_else(|| keep_both(&typed, &now))
         };
-        self.apply_edit_via_diff_splice(block_id, &both)?;
+        // Else a purged page would be back on this device alone.
+        if both != now {
+            self.apply_edit_via_diff_splice(block_id, &both)?;
+        }
         Ok(())
     }
 

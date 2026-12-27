@@ -1097,6 +1097,30 @@ mod tests {
         }
     }
 
+    /// Both moved the page, and one deleted it for good after its update. The
+    /// text the other has to bring is there already, so it writes nothing.
+    #[test]
+    fn a_page_two_old_versions_moved_and_one_deleted_is_gone_7901() {
+        for (one, other) in [("dev-a", "dev-b"), ("dev-b", "dev-a")] {
+            let (mut a, mut b) = (Old::new(one), Old::new(other));
+            (a.leaves_marks, b.leaves_marks) = (false, false);
+            a.doc(HOME)
+                .apply_create_block_at(PAGE, "page", "Page", None, 0)
+                .unwrap();
+            b.sync(&a);
+            a.move_page(HOME, WORK, 5);
+            b.move_page(HOME, WORK, 6);
+            let (mut one_a, mut one_b) = (a.join(), b.join());
+            one_a.apply_delete_block(PAGE, "7").unwrap();
+            one_a.apply_purge_block(PAGE).unwrap();
+            for _ in 0..2 {
+                pull_and_tell(&mut one_b, &one_a);
+                pull_and_tell(&mut one_a, &one_b);
+            }
+            assert_eq!(shows(&one_a), shows(&one_b), "{one} deleted it");
+        }
+    }
+
     /// One erased the text of a block, and then both moved the page.
     #[test]
     fn text_erased_before_two_moves_stays_away_7901() {
@@ -2117,6 +2141,53 @@ mod tests {
             one
         }
 
+        /// Of the copies of a block in two documents 1.1.0 keeps the one moved
+        /// last, with what is on the other and below it.
+        fn keep_the_latest_copies(&mut self) {
+            let ids = self.docs[0].1.live_blocks_preorder();
+            for id in ids.iter().map(agaric_core::ulid::BlockId::as_str) {
+                let moved = [0, 1].map(|at| {
+                    let doc = &self.docs[at].1;
+                    doc.node_for(id).map(|node| doc.moved_at(node))
+                });
+                let [Some(one), Some(other)] = moved else {
+                    continue;
+                };
+                let (stale, kept, at) = if one > other {
+                    (1, 0, one)
+                } else {
+                    (0, 1, other)
+                };
+                let [stale, kept] = self.docs.get_disjoint_mut([stale, kept]).unwrap();
+                let (stale, kept) = (&mut stale.1, &mut kept.1);
+                for (_, below) in stale.subtree(stale.node_for(id).unwrap()) {
+                    let parent = stale.read_parent(&below).unwrap();
+                    if !kept.contains_block(&below) {
+                        let kind = stale.read_block(&below).unwrap().unwrap().block_type;
+                        kept.apply_create_block_at(&below, &kind, "", parent.as_deref(), 9)
+                            .unwrap();
+                        if let Some(at) = at {
+                            let meta = kept.get_block_map(&below, "stamp").unwrap();
+                            meta.insert(FIELD_MOVED_AT, at).unwrap();
+                        }
+                    }
+                    let mut whole = text(kept, &below).unwrap();
+                    for word in text(stale, &below).unwrap().chars() {
+                        if !whole.contains(word) {
+                            whole.push(word);
+                        }
+                    }
+                    kept.apply_edit_via_diff_splice(&below, &whole).unwrap();
+                    for tag in stale.read_tags(&below).unwrap() {
+                        kept.apply_add_tag(&below, &tag).unwrap();
+                    }
+                }
+                let left = stale.get_block_map(id, "left").unwrap();
+                left.insert(FIELD_LEFT_AT, at.unwrap_or(0)).unwrap();
+                remove_as_format_10_did(stale, id);
+            }
+        }
+
         /// What format 10 does at the end of a sync: what this device wrote on
         /// a page that left a document is written on the one it went to, and a
         /// page that is in none is back in the Trash. Returns what it wrote on a
@@ -2177,6 +2248,9 @@ mod tests {
             }
             for (_, doc) in &mut self.docs {
                 doc.merge_twins().unwrap();
+            }
+            if self.leaves_marks {
+                self.keep_the_latest_copies();
             }
             let held = |id: &str| self.docs.iter().any(|(_, doc)| doc.contains_block(id));
             let gone = rows.iter().filter(|row| !held(&row.id));
@@ -2334,8 +2408,13 @@ mod tests {
     /// of one history.
     fn ends_in_one_vault(steps: &[Step], names: usize) {
         let count = 2 + names % 2;
+        let leaves_marks = names % 5 < 3;
         let mut devices: Vec<Device> = ["a", "b", "c"]
-            .map(|name| Device::Old(Box::new(Old::new(&format!("dev-{name}{names}")))))
+            .map(|name| {
+                let mut old = Old::new(&format!("dev-{name}{names}"));
+                old.leaves_marks = leaves_marks;
+                Device::Old(Box::new(old))
+            })
             .into();
         let mut typed = Vec::new();
         let mut tagged = Vec::new();
@@ -2575,11 +2654,20 @@ mod tests {
                 && (!before.contains(what)
                     || of.any(|row| row.content.contains(what) || row.tags.contains(what)))
         };
+        // 1.0 leaves nothing that tells what two copies had in common.
+        let unknown = |id: &String| {
+            let by = moves.get(id).map_or(&[][..], Vec::as_slice);
+            !leaves_marks && by.iter().any(|device| *device != by[0])
+        };
         for (id, word) in &typed {
             let whole = text(&ones[0], id).unwrap_or_default();
             // Two devices can each bring a word to the copy a third one made.
             assert!(
-                count > 2 || met_since || mazy(id) || whole.matches(word).count() < 2,
+                count > 2
+                    || met_since
+                    || mazy(id)
+                    || unknown(id)
+                    || whole.matches(word).count() < 2,
                 "{id} doubled {word}: {whole}"
             );
             if stays(id, word) {
