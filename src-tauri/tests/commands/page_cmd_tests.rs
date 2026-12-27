@@ -3924,25 +3924,27 @@ async fn apply_page_source_refusals_write_nothing() {
             )
         })
         .collect();
-    let many: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
-        .map(|i| format!("+ n{i}\n"))
-        .collect();
+    let low_cap = 6;
+    let many: String = (0..=low_cap).map(|i| format!("+ n{i}\n")).collect();
     let before = last_seq(&pool).await;
 
     let deepest = 2 + usize::try_from(MAX_BLOCK_DEPTH).unwrap();
-    for (what, source, line) in [
+    for (what, source, cap, line) in [
         (
             "a nesting past the depth limit",
             format!("{base}{deep}"),
+            pagination::MAX_BATCH_BLOCK_IDS,
             deepest,
         ),
         (
             "more ops than one undo",
             format!("{base}{many}"),
-            pagination::MAX_BATCH_BLOCK_IDS + 2,
+            low_cap,
+            low_cap + 2,
         ),
     ] {
-        let result = save_source(&pool, &mat, &page, &source, &base).await;
+        let save = save_source(&pool, &mat, &page, &source, &base);
+        let result = pagination::with_lowered_cap(cap, save).await;
         assert!(
             matches!(&result, Err(AppError::Validation { message, .. })
                 if message.starts_with(&format!("line {line}: "))),
@@ -5785,16 +5787,17 @@ async fn duplicate_block_refusals() {
     );
 }
 
-/// One task more than a third of the cap under one root, each a create, a
-/// `todo_state` write and a `created_at` stamp. Blocks alone, or blocks and
-/// properties, stay under the cap; only the full count is over it.
+/// Two tasks under one root, each a create, a `todo_state` write and a
+/// `created_at` stamp: seven ops with the root's create. Blocks alone, or
+/// blocks and properties, stay under a cap of six; only the full count is over
+/// it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let page = dup_page(&pool, &mat, "Dup").await;
     let original = dup_child(&pool, &mat, &page, "many tasks").await;
-    let specs: Vec<CreateBlockSpec> = (0..=pagination::MAX_BATCH_BLOCK_IDS / 3)
+    let specs: Vec<CreateBlockSpec> = (0..2)
         .map(|i| CreateBlockSpec {
             block_type: "content".into(),
             content: format!("task {i}"),
@@ -5812,7 +5815,8 @@ async fn duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing() {
     settle(&mat).await;
     let before = dup_counts(&pool).await;
 
-    let result = duplicate_block_inner(&pool, DEV, &mat, original).await;
+    let copy = || duplicate_block_inner(&pool, DEV, &mat, original.clone());
+    let result = pagination::with_lowered_cap(6, copy()).await;
 
     assert!(
         matches!(result, Err(AppError::Validation { .. })),
@@ -5823,6 +5827,9 @@ async fn duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing() {
         before,
         "a refused copy writes nothing"
     );
+    pagination::with_lowered_cap(7, copy())
+        .await
+        .expect("the copy is seven ops");
 }
 
 /// Children of `parent` in the test space's engine.
@@ -7793,13 +7800,12 @@ async fn paste_blocks_over_one_undo_of_ops_is_refused_and_writes_nothing() {
     let page = dup_page(&pool, &mat, "Dest").await;
     let anchor = dup_child(&pool, &mat, &page, "anchor").await;
     settle(&mat).await;
-    let text: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
-        .map(|i| format!("- line {i}\n"))
-        .collect();
+    let cap = 6;
+    let text: String = (0..=cap).map(|i| format!("- line {i}\n")).collect();
     let before = dup_counts(&pool).await;
 
-    let result =
-        paste_blocks_inner(&pool, DEV, &mat, anchor.clone(), paste_text(&text), None).await;
+    let paste = paste_blocks_inner(&pool, DEV, &mat, anchor.clone(), paste_text(&text), None);
+    let result = pagination::with_lowered_cap(cap, paste).await;
 
     assert!(
         matches!(result, Err(AppError::Validation { .. })),
@@ -8070,8 +8076,8 @@ async fn append_markdown_op_refs_undo_the_whole_append_with_what_it_created() {
 }
 
 /// An unknown or trashed parent is refused, as is Markdown holding no block
-/// or one bullet past `MAX_BATCH_BLOCK_IDS` (one create each: one more op than
-/// one undo reverts).
+/// or one bullet past the cap (one create each: one more op than one undo
+/// reverts).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn append_markdown_refusals_write_nothing() {
     let (pool, _dir) = test_pool().await;
@@ -8083,9 +8089,8 @@ async fn append_markdown_refusals_write_nothing() {
         .await
         .unwrap();
     settle(&mat).await;
-    let too_many: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
-        .map(|i| format!("- line {i}\n"))
-        .collect();
+    let cap = 6;
+    let too_many: String = (0..=cap).map(|i| format!("- line {i}\n")).collect();
     let before = dup_counts(&pool).await;
 
     let unknown = append_markdown_inner(&pool, DEV, &mat, BlockId::new(), "- x", None).await;
@@ -8103,7 +8108,8 @@ async fn append_markdown_refusals_write_nothing() {
         ("blank", " \n\t\n"),
         ("over the cap", &too_many),
     ] {
-        let result = append_markdown_inner(&pool, DEV, &mat, page.clone(), markdown, None).await;
+        let append = append_markdown_inner(&pool, DEV, &mat, page.clone(), markdown, None);
+        let result = pagination::with_lowered_cap(cap, append).await;
         assert!(
             matches!(result, Err(AppError::Validation { .. })),
             "{what} markdown is refused, got {result:?}"

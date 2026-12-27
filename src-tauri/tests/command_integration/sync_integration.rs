@@ -1,7 +1,19 @@
 use super::common::*;
 use agaric_store::peer_refs;
-use agaric_sync::sync_scheduler::SyncScheduler;
+use agaric_sync::sync_scheduler::{LocalEndpointAdvert, SyncScheduler};
 use std::sync::Mutex;
+
+/// `start_pairing` waits seconds for the sync daemon's endpoint before it
+/// renders the QR, and no daemon runs here to publish one.
+fn scheduler_with_an_endpoint() -> SyncScheduler {
+    let scheduler = SyncScheduler::new();
+    scheduler.publish_local_endpoint(LocalEndpointAdvert {
+        device_id: "dev-host".into(),
+        endpoint_id: "unused".into(),
+        addrs: Vec::new(),
+    });
+    scheduler
+}
 
 // ======================================================================
 // list_peer_refs / update_peer_name / delete_peer_ref — wiring tests
@@ -209,7 +221,7 @@ async fn pairing_lifecycle_arms_pending_window_with_proof() {
 async fn start_pairing_armed_inner_arms_pending_window() {
     let (pool, _dir) = test_pool().await;
     let pairing = PairingState(Mutex::new(None));
-    let scheduler = SyncScheduler::new();
+    let scheduler = scheduler_with_an_endpoint();
 
     assert!(
         !peer_refs::is_pending_pairing(&pool).await.unwrap(),
@@ -340,7 +352,7 @@ async fn full_pair_then_sync_workflow() {
     // Remote device (the host): mints the passphrase and arms its own marker.
     let (pool_remote, _dir_remote) = test_pool().await;
     let pairing_remote = PairingState(Mutex::new(None));
-    let scheduler_remote = SyncScheduler::new();
+    let scheduler_remote = scheduler_with_an_endpoint();
     let host_passphrase = agaric_lib::commands::start_pairing_armed_inner(
         &pool_remote,
         &pairing_remote.0,
@@ -360,7 +372,7 @@ async fn full_pair_then_sync_workflow() {
     // the in-memory slot and therefore skipped the mid-state below entirely.
     let (pool, _dir) = test_pool().await;
     let pairing = PairingState(Mutex::new(None));
-    let scheduler = SyncScheduler::new();
+    let scheduler = scheduler_with_an_endpoint();
     let joiner_own_passphrase =
         agaric_lib::commands::start_pairing_armed_inner(&pool, &pairing.0, &scheduler, "dev-local")
             .await

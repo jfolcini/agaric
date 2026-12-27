@@ -6628,7 +6628,8 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     .await
     .expect("catch-up must succeed end-to-end");
 
-    // Let the server task finish cleanly.
+    // The responder waits for the initiator to hang up.
+    client.conn.close(0u32.into(), b"test done");
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), server_task).await;
 
     init_mat.flush_background().await.unwrap();
@@ -6822,6 +6823,8 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
     .await
     .expect("an empty catch-up is not a sync failure");
 
+    // The responder waits for the initiator to hang up.
+    client.conn.close(0u32.into(), b"test done");
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), server_task).await;
 
     // ── The responder's user is not told its sync failed ─────────────

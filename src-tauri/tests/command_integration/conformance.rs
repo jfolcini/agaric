@@ -1966,12 +1966,49 @@ async fn run_fixture(path: &PathBuf) {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn conformance_fixtures_match_backend() {
-    let paths = fixture_paths();
-    assert!(!paths.is_empty(), "no conformance fixtures found");
-    for path in &paths {
-        run_fixture(path).await;
+/// Every fixture, dealt to as many tests as are named here, which nextest runs
+/// side by side.
+mod conformance_fixtures_match_backend {
+    use super::{fixture_paths, run_fixture};
+
+    macro_rules! parts {
+        ($($name:ident = $part:literal),+ $(,)?) => {
+            const PARTS: &[usize] = &[$($part),+];
+            $(
+                #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+                async fn $name() {
+                    run_part($part).await;
+                }
+            )+
+        };
+    }
+
+    parts!(
+        part_0 = 0,
+        part_1 = 1,
+        part_2 = 2,
+        part_3 = 3,
+        part_4 = 4,
+        part_5 = 5,
+        part_6 = 6,
+        part_7 = 7,
+    );
+
+    // A number left out would leave its fixtures out.
+    const _: () = {
+        let mut i = 0;
+        while i < PARTS.len() {
+            assert!(PARTS[i] == i, "the parts are numbered from 0, in order");
+            i += 1;
+        }
+    };
+
+    async fn run_part(part: usize) {
+        let paths = fixture_paths();
+        assert!(paths.len() > PARTS.len(), "too few conformance fixtures");
+        for path in paths.iter().skip(part).step_by(PARTS.len()) {
+            run_fixture(path).await;
+        }
     }
 }
 
