@@ -28,8 +28,6 @@ struct Removal {
     /// The node it had last seen of the block. A copy that a move made since,
     /// which can be `node`, was made from it.
     made_from: TreeID,
-    /// What the two had in common of it, when it is not `node`.
-    common: Option<VersionVector>,
 }
 
 /// The moves between two documents before the conversion.
@@ -241,7 +239,7 @@ impl LoroEngine {
         let was_in = ours.get_tree(BLOCKS_TREE_ROOT);
         // What a block was below is back before the block.
         removals.sort_by_key(|removal| (above(&was_in, removal.node).count(), removal.node));
-        let (mut changed, mut kept) = (false, Vec::new());
+        let (began, mut kept) = (self.doc.oplog_vv(), Vec::new());
         // The blocks of a page have one answer, and each reads all the document.
         let mut views: Vec<Seen> = Vec::new();
         for removal in &removals {
@@ -259,24 +257,22 @@ impl LoroEngine {
                     };
                     let index = was_in.fractional_index(removal.node);
                     self.take_node_back(removal.node, &removal.block_id, parent, index)?;
-                    changed = true;
                     if unseen_by.any(|peer| own.contains(peer)) {
                         kept.push(removal.node);
                     }
                 }
-                changed |= self.take_over(&below, gone)?;
+                self.take_over(&below, gone)?;
             }
-            changed |= self.carry_own(removal, &below, &ours, &last, &own, &mut views)?;
+            self.carry_own(removal, &below, &ours, &last, &own, &mut views)?;
         }
         for id in cleared {
             if let Some(node) = still_there(self, id) {
-                changed |= self
-                    .carry_filed(node, id, &ours, None, &own)
+                self.carry_filed(node, id, &ours, None, &own)
                     .map_err(failed)?;
             }
         }
         self.doc.commit();
-        Ok(changed.then_some(kept))
+        Ok((self.doc.oplog_vv() != began).then_some(kept))
     }
 
     /// Bring over what this device wrote on the `copies` that
@@ -327,10 +323,9 @@ impl LoroEngine {
 
     /// Put what a removal took under the nodes its parents have now: all of it
     /// when its top is back (`all`), else what the removal had not seen.
-    fn take_over(&mut self, below: &[Below], all: bool) -> Result<bool, AppError> {
+    fn take_over(&mut self, below: &[Below], all: bool) -> Result<(), AppError> {
         let tree = self.tree();
         let failed = |e| AppError::validation(format!("loro: keep a removed block: {e}"));
-        let mut changed = false;
         // Read before one of them leaves the others.
         let before: Vec<Vec<TreeID>> = below
             .iter()
@@ -356,11 +351,10 @@ impl LoroEngine {
                 let target = TreeParentId::Node(parent_now);
                 let slot = slot_after(&tree, target, block.node, before);
                 tree.mov_to(block.node, target, slot).map_err(failed)?;
-                changed = true;
             }
             self.index.insert(block.block_id.clone(), block.node);
         }
-        Ok(changed)
+        Ok(())
     }
 
     /// Write what this device wrote on the old nodes of `below` onto the ones
@@ -373,11 +367,10 @@ impl LoroEngine {
         last: &LastWrites,
         own: &HashSet<PeerID>,
         views: &mut Vec<Seen>,
-    ) -> Result<bool, AppError> {
+    ) -> Result<(), AppError> {
         let failed = |e| AppError::validation(format!("loro: keep a removed block: {e}"));
         let seen = &removal.seen;
         let was_in = ours.get_tree(BLOCKS_TREE_ROOT);
-        let mut changed = false;
         let wrote = |written| {
             let by: Option<&HashMap<PeerID, _>> = last.get(&written);
             by.is_some_and(|by| by.keys().any(|peer| own.contains(peer)))
@@ -409,12 +402,11 @@ impl LoroEngine {
             })
             .collect();
         if copied.is_empty() {
-            return Ok(false);
+            return Ok(());
         }
         // The removal emptied what was filed for the block, so what this device
         // took out shows against what it had in common with the other.
-        let common = removal.common.clone();
-        let common = common.unwrap_or_else(|| ours.oplog_vv().intersection(seen));
+        let common = ours.oplog_vv().intersection(seen);
         let view = self.view_of(removal, common, views)?;
         for Below {
             node: old,
@@ -422,21 +414,20 @@ impl LoroEngine {
             ..
         } in copied
         {
-            changed |= self.carry_text(*old, id, view, own)?;
+            self.carry_text(*old, id, view, own)?;
             if wrote_filed(id) {
-                changed |= self
-                    .carry_filed(*old, id, ours, Some(view), own)
+                self.carry_filed(*old, id, ours, Some(view), own)
                     .map_err(failed)?;
             }
             if marked(self, *old) {
-                changed |= self.carry_mark(*old, id, view)?;
+                self.carry_mark(*old, id, view)?;
             }
             if let Some(by) = placed(*old) {
                 let by_hand = |node| placed(node).is_some();
-                changed |= self.carry_place(*old, id, by, &was_in, view, by_hand)?;
+                self.carry_place(*old, id, by, &was_in, view, by_hand)?;
             }
         }
-        Ok(changed)
+        Ok(())
     }
 
     /// What `removal` had seen and what of it was `common`, read once for all
@@ -471,23 +462,23 @@ impl LoroEngine {
 
     /// Put `block_id` in the Trash or take it out of it as this device did on
     /// `old`, unless the node it has now went another way.
-    fn carry_mark(&mut self, old: TreeID, block_id: &str, seen: &Seen) -> Result<bool, AppError> {
+    fn carry_mark(&mut self, old: TreeID, block_id: &str, seen: &Seen) -> Result<(), AppError> {
         let ours = self.delete_mark(old)?;
         let seen = match seen.base(block_id, old) {
             Some((then, node)) => then.delete_mark(node)?,
             None => None,
         };
         let Some(now) = self.node_in_tree(block_id).filter(|_| ours != seen) else {
-            return Ok(false);
+            return Ok(());
         };
         if self.delete_mark(now)? != seen {
-            return Ok(false);
+            return Ok(());
         }
         let failed = |e| AppError::validation(format!("loro: carry the delete of {block_id}: {e}"));
         let meta = self.tree().get_meta(now).map_err(failed)?;
         let mark = ours.map_or(LoroValue::Null, LoroValue::from);
         meta.insert(FIELD_DELETED_AT, mark).map_err(failed)?;
-        Ok(true)
+        Ok(())
     }
 
     /// Put `block_id` where this device put `old` with the operation `by`:
@@ -502,40 +493,39 @@ impl LoroEngine {
         was_in: &LoroTree,
         seen: &Seen,
         placed: impl Fn(TreeID) -> bool,
-    ) -> Result<bool, AppError> {
+    ) -> Result<(), AppError> {
         let failed = |e| AppError::validation(format!("loro: carry the place of {block_id}: {e}"));
         let id_of = |node| id_of(was_in, node);
         let parent = match was_in.parent(old) {
             Some(TreeParentId::Node(parent)) => id_of(parent),
-            Some(TreeParentId::Root) => None,
-            _ => return Ok(false),
+            _ => None,
         };
         if let Some((then, copy_of)) = seen.base(block_id, old)
             && parent == then.parent_block_id_of(copy_of)?
         {
             let made = by == ID::new(old.peer, old.counter);
             if parent.is_none() || made && !placed(copy_of) {
-                return Ok(false);
+                return Ok(());
             }
         }
         let target = match &parent {
             None => TreeParentId::Root,
             Some(parent) => match self.node_in_tree(parent) {
                 Some(node) => TreeParentId::Node(node),
-                None => return Ok(false),
+                None => return Ok(()),
             },
         };
         let Some(now) = self.node_in_tree(block_id) else {
-            return Ok(false);
+            return Ok(());
         };
         let before = siblings_before(was_in, old).into_iter();
         let before = before.filter_map(|node| self.node_in_tree(&id_of(node)?));
         let tree = self.tree();
         let slot = slot_after(&tree, target, now, before);
         match tree.mov_to(now, target, slot) {
-            Ok(()) => Ok(true),
+            Ok(()) => Ok(()),
             // Another device put that block below this one.
-            Err(e) if is_cyclic_move(&e) => Ok(false),
+            Err(e) if is_cyclic_move(&e) => Ok(()),
             Err(e) => Err(failed(e)),
         }
     }
@@ -576,8 +566,7 @@ impl LoroEngine {
         ours: &LoroDoc,
         seen: Option<&Seen>,
         own: &HashSet<PeerID>,
-    ) -> loro::LoroResult<bool> {
-        let mut changed = false;
+    ) -> loro::LoroResult<()> {
         for base in PER_BLOCK_ROOTS {
             let slots = |doc, node| match filed_in(doc, base, node, block_id)?.get_deep_value() {
                 LoroValue::Map(slots) => Some(slots),
@@ -611,9 +600,8 @@ impl LoroEngine {
                 None => root.ensure_mergeable_map(block_id)?,
             };
             put(&filed, &ours, seen.as_ref())?;
-            changed = true;
         }
-        Ok(changed)
+        Ok(())
     }
 
     /// Put the deleted `node` of `block_id` back under `parent`, at the place
@@ -718,17 +706,17 @@ impl LoroEngine {
     }
 
     /// What `now` holds of what was written on `node`, which is merged into it,
-    /// the node both were made from, and what they had in common of that. When
-    /// none is, one that no move made has what was written in its document. Of
-    /// a move that a version before 1.1.0 made it is not known what it had
-    /// seen: that is taken for all from before the conversion.
+    /// and the node both were made from. When none is, one that no move made
+    /// has what was written in its document. Of a move that a version before
+    /// 1.1.0 made it is not known what it had seen: that is taken for all from
+    /// before the conversion.
     fn merged_into(
         &self,
         now: TreeID,
         node: TreeID,
         block_id: &str,
         moves: &Moves,
-    ) -> (VersionVector, TreeID, Option<VersionVector>) {
+    ) -> (VersionVector, TreeID) {
         let of_now = self.lineage(now, block_id, moves);
         let of_node = self.lineage(node, block_id, moves);
         let both = of_node.iter().find_map(|(from, copied)| {
@@ -736,24 +724,19 @@ impl LoroEngine {
             Some((*from, copied.as_ref(), saw.as_ref()))
         });
         match both {
-            Some((from, Some(copied), Some(saw))) => {
-                (VersionVector::new(), from, Some(saw.intersection(copied)))
-            }
-            Some((from, Some(saw), None)) => (saw.clone(), from, Some(saw.clone())),
-            Some((from, None, Some(saw))) => (saw.clone(), from, None),
-            // The device that moved the page had not heard of `node`: a block
-            // written there since, or a page made anew for one deleted for good.
-            None if self
-                .moved_at(now)
-                .is_some_and(|at| moves.saw.contains_key(&at)) =>
-            {
-                (VersionVector::new(), node, None)
-            }
-            _ if self.moved_at(now).is_none() => (VersionVector::new(), node, None),
+            Some((from, Some(copied), Some(saw))) => (saw.intersection(copied), from),
+            Some((from, Some(saw), None) | (from, None, Some(saw))) => (saw.clone(), from),
             _ => {
-                let mut held = self.doc.oplog_vv();
-                held.retain(|peer, _| converted_from(*peer).is_some());
-                (held, node, None)
+                let mut held = VersionVector::new();
+                // Else the device that moved the page had not heard of `node`: a
+                // block written there since, or a page made anew for one deleted
+                // for good.
+                let at = self.moved_at(now);
+                if at.is_some_and(|at| !moves.saw.contains_key(&at)) {
+                    held = self.doc.oplog_vv();
+                    held.retain(|peer, _| converted_from(*peer).is_some());
+                }
+                (held, node)
             }
         }
     }
@@ -798,15 +781,14 @@ impl LoroEngine {
                     Some(_) => !moved && self.moved_at(*now).is_some(),
                     None => seen.includes_id(ID::new(now.peer, now.counter)),
                 });
-                let (seen, made_from, common) = match merged {
+                let (seen, made_from) = match merged {
                     Some(now) => self.merged_into(now, node, &block_id, &moves),
-                    None => (seen, node, None),
+                    None => (seen, node),
                 };
                 Some(Removal {
                     node,
                     block_id,
                     made_from,
-                    common,
                     seen,
                 })
             })
@@ -822,10 +804,10 @@ impl LoroEngine {
         block_id: &str,
         seen: &Seen,
         own: &HashSet<PeerID>,
-    ) -> Result<bool, AppError> {
+    ) -> Result<(), AppError> {
         let on = |node| text_of(&self.tree().get_meta(node).ok()?).map(|text| text.id());
         let Some(text) = on(old) else {
-            return Ok(false);
+            return Ok(());
         };
         let text_in = |doc: &LoroDoc, text: &ContainerID| {
             let text = doc.try_get_text(text.clone());
@@ -835,10 +817,10 @@ impl LoroEngine {
         let base = base.and_then(|(then, node)| Some(text_in(&then.doc, &on(node)?)));
         let base = base.unwrap_or_default();
         if text_in(&self.doc, &text) == base {
-            return Ok(false);
+            return Ok(());
         }
         let Some(at) = self.typed_last(&text, &seen.vv, own) else {
-            return Ok(false);
+            return Ok(());
         };
         // With what the removal had seen: what is missing was taken out by them.
         let mut typed = self
@@ -848,7 +830,7 @@ impl LoroEngine {
         typed.merge(&seen.vv);
         let typed = text_in(&self.doc_as_of(&self.doc.vv_to_frontiers(&typed))?, &text);
         if typed == base {
-            return Ok(false);
+            return Ok(());
         }
         let now = self.read_block_content(block_id)?.unwrap_or_default();
         // Another device may have brought the first part of it.
@@ -859,7 +841,7 @@ impl LoroEngine {
             rebase_edit(&base, &typed, &now).unwrap_or_else(|| format!("{now} {typed}"))
         };
         self.apply_edit_via_diff_splice(block_id, &both)?;
-        Ok(true)
+        Ok(())
     }
 
     /// The last change that one of `own` made to `text` beyond `seen`, unless

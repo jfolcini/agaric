@@ -975,6 +975,92 @@ mod tests {
 
     /// The reason for the names per space. The write in the old space is later
     /// by Loro's clock than all of the new one's.
+    /// Convert both and let them meet. What each block has below it.
+    fn below_once_met(a: &Old, b: &Old, parent: Option<&str>) -> Vec<String> {
+        let (mut one_a, mut one_b) = (a.join(), b.join());
+        for _ in 0..2 {
+            pull_and_tell(&mut one_a, &one_b);
+            pull_and_tell(&mut one_b, &one_a);
+        }
+        let below = one_a.children_ordered_block_ids(parent).unwrap();
+        assert_eq!(below, one_b.children_ordered_block_ids(parent).unwrap());
+        below
+    }
+
+    /// Both moved the page, and one had dragged a block in it first. A copy that
+    /// a move made is not a place the user chose.
+    #[test]
+    fn a_block_dragged_before_two_moves_stays_there_7901() {
+        for (dragged_by, last) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            let (mut a, mut b) = two_devices();
+            a.doc(HOME)
+                .apply_create_block_at(NEW, "content", "", Some(PAGE), 1)
+                .unwrap();
+            b.sync(&a);
+            let mut both = [a, b];
+            both[dragged_by]
+                .doc(HOME)
+                .apply_move_block(NEW, Some(PAGE), 0)
+                .unwrap();
+            both[1 - last].move_page(HOME, WORK, 5);
+            both[last].move_page(HOME, WORK, 6);
+
+            let order = below_once_met(&both[0], &both[1], Some(PAGE));
+            assert_eq!(order, [NEW, BLOCK], "by {dragged_by}, last {last}");
+        }
+    }
+
+    /// One takes a page out of the page the other moves with it.
+    #[test]
+    fn a_page_taken_out_of_a_moved_page_is_below_none_7901() {
+        let (mut a, mut b) = two_devices();
+        a.doc(HOME)
+            .apply_create_block_at(NEW, "page", "", Some(PAGE), 1)
+            .unwrap();
+        b.sync(&a);
+        a.doc(HOME).apply_move_block(NEW, None, 0).unwrap();
+        b.move_page(HOME, WORK, 5);
+
+        let pages = below_once_met(&a, &b, None);
+        assert!(pages.contains(&NEW.to_owned()));
+        assert_eq!(below_once_met(&a, &b, Some(PAGE)), [BLOCK]);
+    }
+
+    /// Two pages moved one after the other, each with something the other
+    /// device had typed on it: each is measured against what its own move saw.
+    #[test]
+    fn text_on_two_moved_pages_goes_by_the_move_of_each_7901() {
+        for (first, second) in [(PAGE, NEW), (NEW, PAGE)] {
+            let (mut a, mut b) = two_devices();
+            a.doc(HOME)
+                .apply_create_block_at(NEW, "page", "Page", None, 1)
+                .unwrap();
+            b.sync(&a);
+            b.move_the_page(first, HOME, WORK, 5);
+            type_more(&mut a, second, " two");
+            b.sync(&a);
+            b.move_the_page(second, HOME, WORK, 6);
+            type_more(&mut a, first, " mine");
+            type_more(&mut a, second, " three");
+
+            let (mut one_a, mut one_b) = (a.join(), b.join());
+            for _ in 0..2 {
+                pull_and_tell(&mut one_a, &one_b);
+                pull_and_tell(&mut one_b, &one_a);
+            }
+            for one in [&one_a, &one_b] {
+                assert_eq!(text(one, first), Some("Page mine".into()));
+                assert_eq!(text(one, second), Some("Page two three".into()));
+            }
+        }
+    }
+
+    fn type_more(device: &mut Old, id: &str, more: &str) {
+        let doc = device.doc(HOME);
+        let whole = text(doc, id).unwrap() + more;
+        doc.apply_edit_via_diff_splice(id, &whole).unwrap();
+    }
+
     #[test]
     fn what_was_written_in_the_space_left_does_not_come_back_7901() {
         let (mut a, _) = two_devices();
