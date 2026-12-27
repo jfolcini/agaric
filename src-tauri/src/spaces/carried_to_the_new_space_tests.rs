@@ -743,6 +743,49 @@ async fn a_block_another_device_s_delete_takes_along_inherits_no_tag_7901() {
     assert_eq!(inherited().await, 0);
 }
 
+/// A tags a block and C deletes it. B, which has the tag and not the delete,
+/// puts a block under it last. Wherever that block arrives after the delete, or
+/// the delete after it, it is in the Trash and inherits no tag.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_put_last_under_a_tagged_block_another_device_deleted_inherits_no_tag() {
+    let (a, b, _page, [one]) = plan().await;
+    let c = Device::new("device-C").await;
+    let tag = a.tag_block("red", WORK).await;
+    met(&a, &b).await;
+    met(&a, &c).await;
+    let inherited = async |device: &Device| -> i64 {
+        device.mat.flush_background().await.unwrap();
+        sqlx::query_scalar("SELECT COUNT(*) FROM block_tag_inherited")
+            .fetch_one(&device.pool)
+            .await
+            .unwrap()
+    };
+
+    a.add_tag(&one, &tag).await;
+    b.pull(&a).await;
+    c.trash(&one).await;
+    b.block(&one, "2").await;
+    assert_eq!(inherited(&b).await, 1, "2 inherits from 1");
+
+    // The block arrives after the delete, with the tag or after it.
+    a.pull(&c).await;
+    a.pull(&b).await;
+    c.pull(&b).await;
+    // The delete arrives after the block.
+    b.pull(&c).await;
+    for device in [&a, &b, &c] {
+        assert_eq!(device.trash_times().await.len(), 2, "{}", device.id);
+        assert_eq!(inherited(device).await, 0, "{}", device.id);
+    }
+
+    settle_all(&[&a, &b, &c]).await;
+    for device in [&a, &b, &c] {
+        assert_eq!(inherited(device).await, 0, "{}", device.id);
+    }
+    assert_same_notes(&a, &b).await;
+    assert_same_notes(&a, &c).await;
+}
+
 /// Both moved the page. Between two docs B sees what A added to its copy, and
 /// drags one it added to its own under it: no doc has the two yet.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
