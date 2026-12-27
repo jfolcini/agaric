@@ -521,6 +521,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_an_entry_under_a_space_key_places_a_page_7901() {
+        let entry = LoroValue::from(vec![LoroValue::from(GARDEN), LoroValue::from(20_i64)]);
+        assert_eq!(placed_by("space/7", &entry).as_deref(), Some(GARDEN));
+        assert_eq!(placed_by("moved_at", &entry), None);
+        assert_eq!(placed_by("space/7", &LoroValue::from(GARDEN)), None);
+    }
+
     /// C is paired with B alone, so A carries its purge out without C's word.
     /// C puts a page in the space before it hears of either.
     #[test]
