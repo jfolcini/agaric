@@ -461,6 +461,23 @@ pub async fn start_pairing_armed(
     scheduler: &SyncScheduler,
     device_id: &str,
 ) -> Result<PairingInfo, AppError> {
+    start_pairing_armed_within(
+        QR_ENDPOINT_BIND_BUDGET,
+        pool,
+        pairing_state,
+        scheduler,
+        device_id,
+    )
+    .await
+}
+
+async fn start_pairing_armed_within(
+    bind_budget: std::time::Duration,
+    pool: &SqlitePool,
+    pairing_state: &Mutex<Option<PairingSession>>,
+    scheduler: &SyncScheduler,
+    device_id: &str,
+) -> Result<PairingInfo, AppError> {
     let session = PairingSession::new(device_id, "");
     // Store the passphrase proof in the pending-pairing marker so the
     // responder can require the joiner to prove knowledge of the passphrase
@@ -495,9 +512,7 @@ pub async fn start_pairing_armed(
     // A timeout is not a failure: it means this device has no endpoint to
     // advertise, and the QR degrades to the passphrase-only v1 shape that mDNS
     // has always carried on its own.
-    let advert = scheduler
-        .await_local_endpoint(QR_ENDPOINT_BIND_BUDGET)
-        .await;
+    let advert = scheduler.await_local_endpoint(bind_budget).await;
     if advert.is_none() {
         tracing::warn!(
             "no bound sync endpoint to advertise; the pairing QR carries only the \
@@ -1275,8 +1290,7 @@ mod tests {
 
     /// With no endpoint published inside the budget, the QR degrades to the
     /// passphrase-only shape rather than failing or blocking indefinitely.
-    /// Nothing here publishes one, so this waits out the whole
-    /// `QR_ENDPOINT_BIND_BUDGET`.
+    /// Nothing here publishes one, so this waits out the budget it is given.
     #[tokio::test]
     async fn start_pairing_armed_degrades_when_no_endpoint_is_published() {
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
@@ -1286,7 +1300,8 @@ mod tests {
         );
         let slot = Mutex::new(None);
 
-        let info = start_pairing_armed(&pool, &slot, &scheduler, "device-host")
+        let budget = std::time::Duration::from_millis(50);
+        let info = start_pairing_armed_within(budget, &pool, &slot, &scheduler, "device-host")
             .await
             .expect("a device with no bound endpoint can still offer a passphrase");
 

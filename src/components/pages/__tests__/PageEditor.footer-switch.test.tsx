@@ -18,8 +18,13 @@ import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-obser
 import { DayPageEditor } from '@/components/journal/DayPageEditor'
 import { PageEditor } from '@/components/pages/PageEditor'
 import { caret, markdownOf, type } from '@/editor/page-mode/__tests__/page-mode-fixtures'
-import { editorIn, SCOPE, seedPage } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
-import { blockerMessage, PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
+import {
+  editorIn,
+  lowerPageModeCap,
+  SCOPE,
+  seedPage,
+} from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { blockerMessage } from '@/editor/page-mode/page-mode-fit'
 import type { BlockRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
@@ -122,6 +127,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('page mode footer: Edit as Markdown', () => {
@@ -203,6 +209,7 @@ describe('Edit as Markdown link back to page mode', () => {
   })
 
   it('says why the page stays in Blocks when the buffer’s save took it over the cap', async () => {
+    lowerPageModeCap(2)
     writePreference(PREFERENCES.editMode, 'blocks')
     const { pageId } = seedPage(['first'], 'Markdown over the cap')
     const { container } = render(<PageEditor pageId={pageId} title="Markdown over the cap" />)
@@ -212,7 +219,7 @@ describe('Edit as Markdown link back to page mode', () => {
     await screen.findByTestId('page-source-mode')
     // The buffer's save, as `apply_page_source` writes it.
     dispatch('create_blocks_batch', {
-      specs: Array.from({ length: PAGE_MODE_BLOCK_CAP }, (_, i) => ({
+      specs: [0, 1].map((i) => ({
         blockType: 'content',
         content: `block ${i}`,
         parentId: pageId,
@@ -223,7 +230,7 @@ describe('Edit as Markdown link back to page mode', () => {
     await switchToPage(container)
 
     expect(vi.mocked(toast.info)).toHaveBeenCalledWith(
-      blockerMessage({ kind: 'overCap', count: PAGE_MODE_BLOCK_CAP + 1 }),
+      blockerMessage({ kind: 'overCap', count: 3 }),
     )
     expect(screen.getByTestId('block-tree')).toBeInTheDocument()
   })
@@ -241,9 +248,8 @@ describe('Edit as Markdown link back to page mode', () => {
   })
 
   it('carries why page mode cannot show a page over its cap', async () => {
-    const count = PAGE_MODE_BLOCK_CAP + 1
-    const texts = Array.from({ length: count }, (_, i) => `block ${i}`)
-    const { pageId } = seedPage(texts, 'Long Markdown')
+    lowerPageModeCap(2)
+    const { pageId } = seedPage(['a', 'b', 'c'], 'Long Markdown')
     render(<PageEditor pageId={pageId} title="Long Markdown" />)
     await screen.findByTestId('block-tree')
     await waitFor(() => expect(header.onEditSource).toBeDefined())
@@ -252,6 +258,6 @@ describe('Edit as Markdown link back to page mode', () => {
     await screen.findByTestId('page-source-mode')
 
     expect(source?.onSwitchToPage).toBeTypeOf('function')
-    expect(source?.pageModeBlocked).toBe(blockerMessage({ kind: 'overCap', count }))
+    expect(source?.pageModeBlocked).toBe(blockerMessage({ kind: 'overCap', count: 3 }))
   })
 })

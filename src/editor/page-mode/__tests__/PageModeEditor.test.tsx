@@ -26,10 +26,10 @@ import {
   editorIn,
   renderPageMode,
   SCOPE,
+  lowerPageModeCap,
   seedPage,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { hiddenBlocks } from '@/editor/page-mode/page-collapse'
-import { PAGE_MODE_BLOCK_CAP } from '@/editor/page-mode/page-mode-fit'
 import { PageModeEditor, type PageModeEditorHandle } from '@/editor/page-mode/PageModeEditor'
 import { blockIdOf } from '@/editor/token-ids'
 import { invalidateDomains } from '@/hooks/derived-caches'
@@ -176,6 +176,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('PageModeEditor', () => {
@@ -1497,22 +1498,24 @@ describe('PageModeEditor', () => {
   })
 
   it('does not open a page over the block cap, and says how many blocks it holds', async () => {
-    const { pageId } = seedPage(Array.from({ length: PAGE_MODE_BLOCK_CAP + 1 }, (_, i) => `b${i}`))
+    lowerPageModeCap(2)
+    const { pageId } = seedPage(['a', 'b', 'c'])
     const { container, onBlocked } = renderPageMode(pageId)
 
     await waitFor(() => {
-      expect(onBlocked).toHaveBeenCalledWith({ kind: 'overCap', count: PAGE_MODE_BLOCK_CAP + 1 })
+      expect(onBlocked).toHaveBeenCalledWith({ kind: 'overCap', count: 3 })
     })
     expect(container.querySelector('[data-testid="page-mode-editor"]')).toBeNull()
   })
 
   it('leaves page mode when a reload brings the page over the cap', async () => {
+    lowerPageModeCap(2)
     const { pageId } = seedPage(['first'])
     const { container, store, onBlocked } = renderPageMode(pageId)
     await editorIn(container)
 
     dispatch('create_blocks_batch', {
-      specs: Array.from({ length: PAGE_MODE_BLOCK_CAP }, (_, i) => ({
+      specs: [0, 1].map((i) => ({
         blockType: 'content',
         content: `peer ${i}`,
         parentId: pageId,
@@ -1524,7 +1527,7 @@ describe('PageModeEditor', () => {
     })
 
     await waitFor(() => {
-      expect(onBlocked).toHaveBeenCalledWith({ kind: 'overCap', count: PAGE_MODE_BLOCK_CAP + 1 })
+      expect(onBlocked).toHaveBeenCalledWith({ kind: 'overCap', count: 3 })
     })
   })
 

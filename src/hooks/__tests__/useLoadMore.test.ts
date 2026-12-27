@@ -6,6 +6,31 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const { run } = vi.hoisted(() => ({ run: vi.fn() }))
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
+  const { makeProjectedEntry } = await import('@/__tests__/fixtures')
+  /** `run`'s page as `list_backlinks_grouped` and `list_unlinked_references` answer it. */
+  const grouped = async (
+    _page: string,
+    _filters: unknown,
+    _sort: unknown,
+    cursor: string | null,
+  ) => {
+    const { rows, nextCursor, hasMore } = await run({ cursor })
+    return {
+      status: 'ok',
+      data: {
+        groups: rows.map((row: { id: string }) => ({
+          page_id: `PAGE_${row.id}`,
+          page_title: null,
+          blocks: [row],
+        })),
+        next_cursor: nextCursor,
+        has_more: hasMore,
+        total_count: 2,
+        filtered_count: 2,
+        truncated: false,
+      },
+    }
+  }
   return {
     ...actual,
     commands: {
@@ -15,13 +40,32 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
         status: 'ok',
         data: await run(request),
       }),
+      listBacklinksGrouped: grouped,
+      listUnlinkedReferences: grouped,
+      listProjectedAgenda: async (start: string, _end: string, cursor: string | null) => {
+        const { rows, nextCursor, hasMore } = await run({ cursor })
+        const items = rows.map((block: { id: string }) =>
+          makeProjectedEntry({
+            projected_date: start,
+            block: { ...block, due_date: '2000-01-01' },
+          }),
+        )
+        return {
+          status: 'ok',
+          data: { items, next_cursor: nextCursor, has_more: hasMore, total_count: null },
+        }
+      },
     },
   }
 })
 
 import { useTaggedRows } from '@/components/pages/use-tagged-rows'
 import { useAdvancedQuery } from '@/hooks/useAdvancedQuery'
+import { useAgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
+import { useBacklinkGroups } from '@/hooks/useBacklinkGroups'
 import { useQueryExecution } from '@/hooks/useQueryExecution'
+import { useUnlinkedReferences } from '@/hooks/useUnlinkedReferences'
+import type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 import { encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
@@ -45,6 +89,30 @@ function useBlockRows() {
 function useTagRows() {
   const { rows, loadMore } = useTaggedRows('TAG', PAGES)
   return { rows, loadMore }
+}
+
+const REFERENCES = { filters: [], sort: null, spaceId: 'SPACE_A' }
+
+function useBacklinkRows() {
+  const { groups, loadMore } = useBacklinkGroups({
+    ...REFERENCES,
+    targetId: 'PAGE',
+    invalidationKey: 0,
+    kind: null,
+  })
+  return { rows: groups.flatMap((group) => group.blocks), loadMore }
+}
+
+function useUnlinkedRows() {
+  const { groups, loadMore } = useUnlinkedReferences({ ...REFERENCES, pageId: 'PAGE' })
+  return { rows: groups.flatMap((group) => group.blocks), loadMore }
+}
+
+const OPEN_TASKS: AgendaFilter[] = [{ dimension: 'status', values: ['TODO', 'DOING'] }]
+
+function useProjectedRows() {
+  const { entries, loadMore } = useAgendaProjectedEntries(OPEN_TASKS)
+  return { rows: entries.map((entry) => entry.block), loadMore }
 }
 
 beforeEach(() => {
@@ -143,6 +211,9 @@ it.each([
   ['an advanced query', useViewRows],
   ['a query block', useBlockRows],
   ["a tag's rows", useTagRows],
+  ["a page's linked references", useBacklinkRows],
+  ["a page's unlinked references", useUnlinkedRows],
+  ["the agenda's projected occurrences", useProjectedRows],
 ])('%s keeps the edit and the press', async (_name, useList) => {
   let state = 'TODO'
   let reading = Promise.resolve()
@@ -154,7 +225,7 @@ it.each([
   const { result } = renderHook(useList)
   await waitFor(() => expect(result.current.rows).toHaveLength(1))
 
-  state = 'DONE'
+  state = 'DOING'
   let done = () => {}
   reading = new Promise((resolve) => {
     done = resolve
@@ -168,6 +239,6 @@ it.each([
   await act(async () => done())
 
   await waitFor(() => expect(result.current.rows).toHaveLength(2))
-  expect(result.current.rows.map((row) => row.todo_state)).toEqual(['DONE', 'DONE'])
+  expect(result.current.rows.map((row) => row.todo_state)).toEqual(['DOING', 'DOING'])
   expect(run.mock.calls.filter(([{ cursor }]) => cursor === 'SECOND')).toHaveLength(1)
 })

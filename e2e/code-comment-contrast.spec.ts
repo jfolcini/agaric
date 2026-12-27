@@ -75,9 +75,20 @@ for (const theme of THEMES) {
     await expect(page.locator('.hljs-comment')).toHaveCount(3)
     for (const token of HIGHLIGHTED) await expect(page.locator(token).first()).toBeVisible()
 
-    const result = await runAxe(page, 'body', { runOnly: ['color-contrast'] })
+    const colorOf = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((el) => getComputedStyle(el).color)
+    expect(await colorOf('.hljs-variable.language_'), '`this` is painted as a keyword').toBe(
+      await colorOf('.hljs-keyword'),
+    )
 
     // Only the code blocks are under test here.
+    const result = await runAxe(page, '[data-testid="block-tree"]', {
+      runOnly: ['color-contrast'],
+    })
+
     const inCode = (n: { html: string }) => n.html.includes('hljs')
     expect(result.violations.flatMap((v) => v.nodes.filter(inCode).map((n) => n.html))).toEqual([])
     expect(result.incomplete.flatMap((r) => r.nodes.filter(inCode).map((n) => n.html))).toEqual([])
@@ -85,32 +96,6 @@ for (const theme of THEMES) {
     expect(result.passes.flatMap((r) => r.nodes).some((n) => n.html.includes('hljs-comment'))).toBe(
       true,
     )
-  })
-}
-
-for (const theme of [
-  'dark',
-  'spore-dark',
-  'fly-agaric-dark',
-  'foxfire-dark',
-  'solarized-dark',
-  'dracula',
-  'one-dark-pro',
-]) {
-  test(`this is painted as a keyword in the ${theme} theme @editor`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 1200 })
-    await page.addInitScript(storeTheme, theme)
-    await waitForBoot(page)
-    await seedSearchBlocks(page, [{ content: '```js\nconst a = this\n```' }])
-    await navigateToView(page, 'Pages')
-    await page.getByText('Projects', { exact: true }).click()
-    const colorOf = (selector: string) =>
-      page
-        .locator(selector)
-        .first()
-        .evaluate((el) => getComputedStyle(el).color)
-    await expect(page.locator('.hljs-keyword').first()).toBeVisible()
-    expect(await colorOf('.hljs-variable.language_')).toBe(await colorOf('.hljs-keyword'))
   })
 }
 

@@ -83,12 +83,16 @@ async fn sync_delete_peer_ref_removes_existing_peer() {
 
 fn scheduler_bound_at(address: &str) -> SyncScheduler {
     let scheduler = SyncScheduler::new();
+    publish_endpoint(&scheduler, address);
+    scheduler
+}
+
+fn publish_endpoint(scheduler: &SyncScheduler, address: &str) {
     scheduler.publish_local_endpoint(agaric_sync::sync_scheduler::LocalEndpointAdvert {
         device_id: "DEV6526".into(),
         endpoint_id: "unused".into(),
         addrs: vec![address.parse().unwrap()],
     });
-    scheduler
 }
 
 #[test]
@@ -297,6 +301,8 @@ async fn host_offers_pairing(
     scheduler: &SyncScheduler,
     device_id: &str,
 ) -> String {
+    // With no daemon to publish an endpoint, the QR would wait for one.
+    publish_endpoint(scheduler, "192.168.1.20:41234");
     start_pairing_armed_inner(pool, pairing_state, scheduler, device_id)
         .await
         .expect("host start_pairing must succeed")
@@ -667,7 +673,7 @@ async fn sync_cancel_pairing_noop_when_no_session() {
 async fn sync_cancel_pairing_disarms_pending_pairing_row() {
     let (pool, _dir) = test_pool().await;
     let pairing_state = Mutex::new(None);
-    let scheduler = SyncScheduler::new();
+    let scheduler = scheduler_bound_at("192.168.1.20:41234");
 
     let info = start_pairing_armed_inner(&pool, &pairing_state, &scheduler, "device-host")
         .await
@@ -785,7 +791,7 @@ async fn sync_pairing_commands_clear_the_backoff_that_would_swallow_their_wake_3
     // The host half.
     let (pool, _dir) = test_pool().await;
     let pairing_state = Mutex::new(None);
-    let scheduler = SyncScheduler::new();
+    let scheduler = scheduler_bound_at("192.168.1.20:41234");
     scheduler.record_failure("peer-1");
     assert!(
         !scheduler.may_retry("peer-1"),

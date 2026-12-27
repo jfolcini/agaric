@@ -6,8 +6,10 @@
 //! re-encoding is what sends the file through it: the file form (names, a
 //! `^ID` only on an addressed block), each line paired against the shadow,
 //! and the save against the shadow's buffer. The pages are the
-//! `markdown-corpus` documents, imported, and a generated tree whose blocks
-//! repeat their contents, so a line has twins to be paired with.
+//! `markdown-corpus` documents, imported, and generated trees whose blocks
+//! repeat their contents, so a line has twins to be paired with. Importing the
+//! corpus is most of what a vault costs, so each encoding gets one vault
+//! holding several generated pages.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -35,7 +37,7 @@ const CORPUS: &str = concat!(
     "/../agaric-engine/tests/markdown-corpus"
 );
 
-/// A block of the generated page: how far it nests below the block before it
+/// A block of a generated page: how far it nests below the block before it
 /// (clamped to one level deeper at most), and which corpus block's content it
 /// copies, modulo their count.
 type Spec = (usize, usize);
@@ -79,9 +81,9 @@ async fn op_count(pool: &SqlitePool) -> i64 {
         .unwrap()
 }
 
-/// Import every corpus document into the test space, then add a page holding
-/// `specs` as a tree of copies of the imported blocks' contents.
-async fn seed(pool: &SqlitePool, mat: &Materializer, data: &Path, specs: &[Spec]) {
+/// Import every corpus document into the test space, then add `pages`, each a
+/// tree of copies of the imported blocks' contents.
+async fn seed(pool: &SqlitePool, mat: &Materializer, data: &Path, pages: &[Vec<Spec>]) {
     let mut corpus: Vec<_> = std::fs::read_dir(CORPUS)
         .expect("the corpus directory")
         .map(|entry| entry.unwrap().path())
@@ -114,12 +116,25 @@ async fn seed(pool: &SqlitePool, mat: &Materializer, data: &Path, specs: &[Spec]
     .await
     .unwrap();
     assert!(!contents.is_empty(), "the corpus imports blocks");
+    for (n, specs) in pages.iter().enumerate() {
+        add_generated_page(pool, mat, n, specs, &contents).await;
+    }
+    settle(mat).await;
+}
+
+async fn add_generated_page(
+    pool: &SqlitePool,
+    mat: &Materializer,
+    n: usize,
+    specs: &[Spec],
+    contents: &[String],
+) {
     let page = create_page_in_space_inner(
         pool,
         DEV,
         mat,
         None,
-        "Generated".into(),
+        format!("Generated {n}"),
         TEST_SPACE_ID.into(),
     )
     .await
@@ -142,10 +157,9 @@ async fn seed(pool: &SqlitePool, mat: &Materializer, data: &Path, specs: &[Spec]
         .unwrap();
         parents.push(BlockId::from_trusted(row.id.as_str()));
     }
-    settle(mat).await;
 }
 
-async fn round_trip(specs: Vec<Spec>, encoding: (bool, bool)) -> Result<(), TestCaseError> {
+async fn round_trip(pages: Vec<Vec<Spec>>, encoding: (bool, bool)) -> Result<(), TestCaseError> {
     let db = TempDir::new().unwrap();
     let data = TempDir::new().unwrap();
     let folder = TempDir::new().unwrap();
@@ -153,7 +167,7 @@ async fn round_trip(specs: Vec<Spec>, encoding: (bool, bool)) -> Result<(), Test
     let mat = Materializer::new(pool.clone());
     ensure_test_space(&pool).await;
     mark_block_as_space(&pool, TEST_SPACE_ID).await;
-    seed(&pool, &mat, data.path(), &specs).await;
+    seed(&pool, &mat, data.path(), &pages).await;
 
     let state = MirrorState::new(data.path().to_path_buf());
     let root = folder.path().to_path_buf();
@@ -175,7 +189,7 @@ async fn round_trip(specs: Vec<Spec>, encoding: (bool, bool)) -> Result<(), Test
     mirror.tick().await.unwrap();
     settle(&mat).await;
     let all = files(&root);
-    prop_assert!(all.len() > 1, "every page is written: {all:?}");
+    prop_assert!(all.len() > pages.len(), "every page is written: {all:?}");
     let written = all.clone();
     // An empty page's file re-saved blank changes nothing to read in.
     let read_in = written
@@ -233,22 +247,26 @@ async fn round_trip(specs: Vec<Spec>, encoding: (bool, bool)) -> Result<(), Test
     Ok(())
 }
 
-fn arb_specs() -> impl Strategy<Value = Vec<Spec>> {
-    prop::collection::vec((0usize..4, any::<usize>()), 1..24)
-}
-
-fn arb_encoding() -> impl Strategy<Value = (bool, bool)> {
-    prop_oneof![Just((true, false)), Just((false, true)), Just((true, true))]
+fn arb_pages() -> impl Strategy<Value = Vec<Vec<Spec>>> {
+    let specs = prop::collection::vec((0usize..4, any::<usize>()), 1..24);
+    prop::collection::vec(specs, 8)
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(8))]
+    #![proptest_config(ProptestConfig::with_cases(1))]
 
     #[test]
-    fn every_mirrored_file_re_encoded_reads_back_with_no_op(
-        specs in arb_specs(),
-        encoding in arb_encoding(),
-    ) {
-        Runtime::new().unwrap().block_on(round_trip(specs, encoding))?;
+    fn every_mirrored_file_saved_with_crlf_reads_back_with_no_op(pages in arb_pages()) {
+        Runtime::new().unwrap().block_on(round_trip(pages, (true, false)))?;
+    }
+
+    #[test]
+    fn every_mirrored_file_saved_with_a_bom_reads_back_with_no_op(pages in arb_pages()) {
+        Runtime::new().unwrap().block_on(round_trip(pages, (false, true)))?;
+    }
+
+    #[test]
+    fn every_mirrored_file_saved_with_crlf_and_a_bom_reads_back_with_no_op(pages in arb_pages()) {
+        Runtime::new().unwrap().block_on(round_trip(pages, (true, true)))?;
     }
 }

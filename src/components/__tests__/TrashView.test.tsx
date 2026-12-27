@@ -26,7 +26,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { emptyPage, makeBlock } from '@/__tests__/fixtures'
-import { type TypedInvokeHandlers, mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { type TypedInvokeHandlers, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TrashView } from '@/components/TrashView'
 import { invalidateDomains } from '@/hooks/derived-caches'
@@ -561,6 +561,40 @@ describe('TrashView', () => {
     // Both items should now be rendered
     expect(await screen.findByText('item 1')).toBeInTheDocument()
     expect(screen.getByText('item 2')).toBeInTheDocument()
+  })
+
+  it('Load More pressed while the Trash is read again shows the change and the next page', async () => {
+    const user = userEvent.setup()
+    let content = 'item 1'
+    let reading = Promise.resolve()
+    stubInvoke({
+      list_trash: async ({ cursor }) => {
+        const block = cursor
+          ? makeBlock({ id: 'B2', content: 'item 2', deleted_at: 1736812800000 })
+          : makeBlock({ id: 'B1', content, deleted_at: 1736899200000 })
+        await reading
+        return {
+          items: [block],
+          next_cursor: cursor ? null : 'cursor_page2',
+          has_more: !cursor,
+          total_count: null,
+        }
+      },
+      batch_resolve: () => [],
+      trash_descendant_counts: () => ({}),
+    })
+    render(<TrashView />)
+    await screen.findByText('item 1')
+
+    content = 'item 1, edited'
+    const read = deferred<void>()
+    reading = read.promise
+    act(() => invalidateDomains(['structure']))
+    await user.click(screen.getByRole('button', { name: /Load more/i }))
+    await act(async () => read.resolve())
+
+    expect(await screen.findByText('item 2')).toBeInTheDocument()
+    expect(screen.getByText('item 1, edited')).toBeInTheDocument()
   })
 
   it('Load More keeps the cursor on its row', async () => {

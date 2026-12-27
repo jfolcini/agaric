@@ -180,6 +180,9 @@ function makeFlatPage(n: number): BlockRow[] {
 // so a size between them adds mount cost without a regression it alone could catch.
 const SCALES = [1_000, 10_000] as const
 
+// The read counts need the tenfold span between two sizes, not the sizes themselves.
+const COUNTED_SCALES = [100, 1_000] as const
+
 interface ScaleMeasurement {
   n: number
   buildFlatTreeMs: number
@@ -460,19 +463,15 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
    * established: 10 consecutive runs — 5 idle, 5 under a deliberate 48-way CPU
    * load spike on a 16-core box — inflated the 10K MOUNT wall-clock from
    * ~0.78 s to 6.0-7.6 s (~8x) and did not move the asserted ratio by a single
-   * digit. The 5K column was taken with the same instrumentation at the middle
-   * scale; the assertion itself needs only the endpoints.
+   * digit.
    *
-   * So the asserted quantity — reads per block at 10K divided by reads per
-   * block at 1K — measures 1.000. The ceiling is 2, derived: the largest
-   * legitimate growth a comparison sort can add across this 10x span is
-   * log2(10 000) / log2(1 000) = 1.33x (and only 2 of `buildFlatTree`'s 7
-   * reads per block are comparisons, so the realised figure is well under
-   * that), while ANY quadratic term drives the same quantity to ~10x. 2 sits
-   * 1.5x above the worst legitimate value and 5x below the smallest regression
-   * signal. Verified by injecting the filter-per-parent rewrite into
-   * `buildFlatTree`: reads per block became 1 009.996 at 1K and 10 010.000 at
-   * 10K, failing as `expected 9.910929944277006 to be less than 2`.
+   * So the asserted quantity, reads per block at the larger size divided by
+   * reads per block at the smaller, measures 1.0. It needs the tenfold span
+   * alone, so it is taken at `COUNTED_SCALES`. The ceiling is 2, derived: the
+   * largest legitimate growth a comparison sort can add across that span is
+   * log2(1 000) / log2(100) = 1.5x, on only 2 of `buildFlatTree`'s 7 reads per
+   * block, while ANY quadratic term drives the same quantity to ~10x: the
+   * filter-per-parent rewrite of `buildFlatTree` fails here.
    *
    * The splice phase has NO assertion, here or above, deliberately: the test
    * inlines `[...flat]` + `Array.prototype.splice`, so no repository code runs
@@ -480,7 +479,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
    * this codebase can cause. It stays in the printed table as a cost datum.
    */
   it('bounds asymptotic work with load-invariant field-read counts', () => {
-    const work = SCALES.map((n) => {
+    const work = COUNTED_SCALES.map((n) => {
       // 1. buildFlatTree over counting rows.
       const build = countFieldReads(makeFlatPage(n))
       const instrumentedFlat = buildFlatTree(build.rows, null)
