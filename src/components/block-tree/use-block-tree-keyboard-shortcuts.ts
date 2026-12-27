@@ -20,7 +20,7 @@ import { loadCollapsedIds } from '@/components/block-tree/use-block-collapse'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
-import { readText, writeText } from '@/lib/clipboard'
+import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import {
@@ -117,7 +117,7 @@ export interface UseBlockTreeKeyboardShortcutsOptions {
  * block focused, so no draft is pending. Resolves `false` when there was
  * nothing to copy.
  */
-async function copySelection(rootsByPage: string[][]): Promise<boolean> {
+export async function copySelection(rootsByPage: string[][]): Promise<boolean> {
   const texts = await Promise.all(
     rootsByPage.map(async (roots) => unwrap(await commands.getBlocksSource(roots, true))),
   )
@@ -127,7 +127,7 @@ async function copySelection(rootsByPage: string[][]): Promise<boolean> {
   return true
 }
 
-interface PageSelection {
+export interface PageSelection {
   state: PageBlockState
   roots: string[]
 }
@@ -137,7 +137,7 @@ interface PageSelection {
  * in every other mounted page, pages in document order. The journal week and
  * stream views mount one tree per day, and one selection can span them.
  */
-function selectionByPage(
+export function selectionByPage(
   pageStore: StoreApi<PageBlockState>,
   selected: readonly string[],
 ): PageSelection[] {
@@ -417,82 +417,31 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
     return () => document.removeEventListener('keydown', handler)
   }, [pageStore, visibleIds, toggleSelected, moveCursor, setFocused, rovingEditor])
 
-  // ── Keyboard shortcuts: block cut / copy / paste ─────────────
-  // Copy/cut put the SELECTION ROOTS (+ subtrees) on the system clipboard as
-  // the backend renders them (`get_blocks_source`); paste hands the clipboard
-  // text to `paste_blocks`, which parses it back into a block subtree after
-  // the anchor block. These operate on BLOCK SELECTIONS only, so they must NOT
-  // fire (or `preventDefault`) when a roving editor is focused — the browser's
-  // native text copy/cut/paste owns those keystrokes inside an editor.
+  // ── Keyboard shortcut: block copy ─────────────
+  // Copy puts the SELECTION ROOTS (+ subtrees) on the system clipboard as the
+  // backend renders them (`get_blocks_source`). It operates on a BLOCK
+  // SELECTION only, so it must NOT fire (or `preventDefault`) when a roving
+  // editor is focused: the browser's native text copy owns the keystroke
+  // inside an editor. Cut and paste are `use-block-paste.ts`.
   //
   // ownership gate: every mounted tree (journal week and stream) runs this
   // listener over the one GLOBAL selection, so only the tree that owns the
-  // anchor (the last selected id, read at dispatch) acts. Copy and cut
-  // take the whole selection across every mounted page; paste lands once,
-  // after the anchor. Any other tree returns without side effects and without
-  // `preventDefault()`.
+  // anchor (the last selected id, read at dispatch) acts, and takes the whole
+  // selection across every mounted page.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const { focusedBlockId: fid, selectedBlockIds: sel } = useBlockStore.getState()
-      // Only in block-select mode: no block is being edited. A focused block
-      // means the editor is active — leave copy/cut/paste to the browser.
-      if (fid) return
-
-      const isCopy = matchesShortcutBinding(e, 'copyBlocks')
-      const isCut = matchesShortcutBinding(e, 'cutBlocks')
-      const isPaste = matchesShortcutBinding(e, 'pasteBlocks')
-      if (!isCopy && !isCut && !isPaste) return
-
-      const anchorId = sel.at(-1) ?? null
-      if (!storeOwnsBlock(pageStore, anchorId)) return
+      if (fid || !matchesShortcutBinding(e, 'copyBlocks')) return
+      if (!storeOwnsBlock(pageStore, sel.at(-1) ?? null)) return
       e.preventDefault()
-
-      if (isCopy || isCut) {
-        // Only the selection ROOTS: a nested selected descendant travels with
-        // its ancestor, both on the clipboard (`with_children`) and through
-        // cut's cascading delete.
-        const pages = selectionByPage(pageStore, sel)
-        void copySelection(pages.map((p) => p.roots))
-          .then(async (copied) => {
-            // Cut removal is gated on the clipboard write RESOLVING: deleting
-            // the blocks before the content reached the clipboard would be
-            // silent destruction (and a later paste would insert stale data).
-            if (!copied || !isCut) return
-            // `clearSelected` resets the now-stale set.
-            clearSelected()
-            const results = await Promise.all(
-              pages.map(({ state, roots }) => state.removeMany(roots)),
-            )
-            const failCount = results.reduce((n, r) => n + r.failed.length, 0)
-            if (failCount > 0) {
-              const totalCount = pages.reduce((n, p) => n + p.roots.length, 0)
-              notify.error(t('blockTree.deleteFailedMessage', { failCount, totalCount }))
-            }
-          })
-          .catch((err) => {
-            logger.warn('block-clipboard', 'copy failed', undefined, err)
-            notify.error(t('palette.copyFailed'))
-          })
-        return
-      }
-
-      // Paste: insert the clipboard outline after the anchor.
-      const state = pageStore.getState()
-      void readText()
-        .then((text) => {
-          if (text.length === 0) return
-          return state.pasteBlocks(anchorId, { kind: 'text', text })
-        })
-        .catch((err) => {
-          // `pasteBlocks` toasts its own failures; this catch fires only when
-          // the clipboard read itself rejects — surface it, don't swallow.
-          logger.warn('block-clipboard', 'paste readText failed', undefined, err)
-          notify.error(t('error.pasteBlocksFailed'))
-        })
+      void copySelection(selectionByPage(pageStore, sel).map((p) => p.roots)).catch((err) => {
+        logger.warn('block-clipboard', 'copy failed', undefined, err)
+        notify.error(t('palette.copyFailed'))
+      })
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
-  }, [pageStore, clearSelected])
+  }, [pageStore])
 
   // ── Keyboard shortcut: Escape closes unfocused editor ──────
   // The TipTap-level Escape handler (use-block-keyboard.ts) only fires when

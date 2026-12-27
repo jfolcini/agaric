@@ -56,6 +56,7 @@ import { MOUNT_LIMIT_STEP, useBlockMountLimit } from '@/components/block-tree/us
 import { useBlockMultiSelect } from '@/components/block-tree/use-block-multi-select'
 import { useBlockNavigateToLink } from '@/components/block-tree/use-block-navigate-to-link'
 import { useBlockPageHistory } from '@/components/block-tree/use-block-page-history'
+import { useBlockPaste } from '@/components/block-tree/use-block-paste'
 import {
   cyclePriorityOnBlocks,
   useBlockProperties,
@@ -1430,6 +1431,7 @@ export function BlockTree({
     zoomToRoot,
     zoomIn: handleZoomIn,
   })
+  useBlockPaste(pageStore, clearSelected)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(
