@@ -2,7 +2,7 @@
  * useTray — the app shell's half of the tray icon: puts it up at start and
  * renames its menu when the language changes, while *Keep running when I close
  * the window* is on, and answers what the backend reports: about the icon, and
- * that the app is about to end.
+ * that the app or the session is about to end.
  */
 
 import { emit } from '@tauri-apps/api/event'
@@ -22,7 +22,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 
 /** `TRAY_EVENT`'s payloads in `src-tauri/src/tray.rs`. */
-type TrayEvent = 'hide' | 'capture' | 'today' | 'quit'
+type TrayEvent = 'hide' | 'capture' | 'today' | 'quit' | 'save'
 
 /**
  * Write what is being typed, through the handlers that do it when the page goes
@@ -76,10 +76,12 @@ export function useTray(): void {
           void explainHiding()
           break
         }
-        case 'quit': {
-          // The backend ends the app itself when this takes too long.
+        // The app is about to end, or (`save`) a session that may still go on asks
+        // whether it may end. The backend does not wait for this without end.
+        case 'quit':
+        case 'save': {
           saveBeforeExit()
-            .then(() => emit('tray-saved'))
+            .then(() => emit('tray-saved', payload))
             .catch((err: unknown) => {
               logger.warn('useTray', 'saving before the end failed', undefined, err)
             })

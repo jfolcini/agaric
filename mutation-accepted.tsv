@@ -934,6 +934,29 @@ frontend	src/lib/search-query/tokenize.ts	EqualityOperator	20	1	for (let i = ope
 frontend	src/lib/export-graph.ts	ConditionalExpression	33	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 frontend	src/lib/export-graph.ts	LogicalOperator	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+# linux_session: `#[cfg(all(target_os = "linux", not(test)))]`, because a unit test would talk to the developer's own session bus, so no test build sees the mutants. The real binary runs them against a stand-in for the portal in e2e-tauri/keep-running.e2e.ts, which went red with the module left out and with a state not handled
+rust	src/linux_session.rs	replace ask_first with ()	MainContext::default().spawn_local(async move {
+rust	src/linux_session.rs	replace watch -> Result<(), Error> with Ok(())	let bus = bus_get_future(BusType::Session).await?;
+rust	src/linux_session.rs	delete ! in watch	if !save(Box::new(move || answer(&bus, &answered))) {
+rust	src/linux_session.rs	delete - in watch	-1,
+rust	src/linux_session.rs	replace answer with ()	let message =
+# windows_session, and the line of tray.rs that installs it: `#[cfg(windows)]`, so no Linux build sees the mutants. The module's tests run on Windows in the `desktop-boot` lane of scheduled-deep-checks.yml (and under Wine), and that lane's log-off needs ask_first and the line in tray.rs
+rust	src/windows_session.rs	replace ask_first with ()	let save: *mut Save = Box::into_raw(Box::new(Box::new(save)));
+rust	src/windows_session.rs	delete ! in ask_first	if !listening.as_bool() {
+rust	src/windows_session.rs	replace has -> bool with true	lparam.0 & isize::try_from(flag).unwrap_or(0) != 0
+rust	src/windows_session.rs	replace has -> bool with false	lparam.0 & isize::try_from(flag).unwrap_or(0) != 0
+rust	src/windows_session.rs	replace != with == in has	lparam.0 & isize::try_from(flag).unwrap_or(0) != 0
+rust	src/windows_session.rs	replace & with | in has	lparam.0 & isize::try_from(flag).unwrap_or(0) != 0
+rust	src/windows_session.rs	replace & with ^ in has	lparam.0 & isize::try_from(flag).unwrap_or(0) != 0
+rust	src/windows_session.rs	replace ask -> Option<Arc<AtomicBool>> with None	let saved = Arc::new(AtomicBool::new(false));
+rust	src/windows_session.rs	replace ask -> Option<Arc<AtomicBool>> with Some(Arc::new(Default::default()))	let saved = Arc::new(AtomicBool::new(false));
+rust	src/windows_session.rs	replace wait_for with ()	let Some(saved) = saved else {
+rust	src/windows_session.rs	replace && with || in wait_for	while !saved.load(Ordering::Relaxed) && asked.elapsed() < limit {
+rust	src/windows_session.rs	delete ! in wait_for	while !saved.load(Ordering::Relaxed) && asked.elapsed() < limit {
+rust	src/windows_session.rs	replace < with == in wait_for	while !saved.load(Ordering::Relaxed) && asked.elapsed() < limit {
+rust	src/windows_session.rs	replace < with > in wait_for	while !saved.load(Ordering::Relaxed) && asked.elapsed() < limit {
+rust	src/windows_session.rs	replace < with <= in wait_for	while !saved.load(Ordering::Relaxed) && asked.elapsed() < limit {
+rust	src/tray.rs	replace == with != in desktop::plugin	if _window.label() == "main"
 # macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, `||` in ask_first too, which stops at the first method and never adds should_terminate; but not `!` there, which matters only to the warning for a tao that has the method itself, nor `Default`, which that reply type lacks
 rust	src/macos_terminate.rs	replace ask_first with ()	let delegate =
 rust	src/macos_terminate.rs	replace && with || in ask_first	) && add_method(

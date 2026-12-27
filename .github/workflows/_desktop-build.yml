@@ -30,8 +30,9 @@ on:
       deep-checks:
         description: >-
           Also start the Windows and macOS apps and wait until their web view
-          has loaded, on Windows run the tests only Windows compiles, and on
-          macOS quit the app as the Dock and a logout do.
+          has loaded, on Windows run the tests only Windows compiles and end the
+          session as a log-out does, and on macOS quit the app as the Dock and a
+          logout do.
         type: boolean
         default: false
     outputs:
@@ -960,6 +961,142 @@ jobs:
           crashed KILL 1 0 14
           twice   STOP 2 0 7
           CASES
+
+      # Logging out, shutting down and restarting (`windows_session.rs`): the
+      # messages Windows sends every top-level window of an app, sent here from
+      # another process as Windows sends them.
+      - name: End the session as Windows does
+        if: inputs.deep-checks && runner.os == 'Windows'
+        env:
+          APP: src-tauri/target/${{ matrix.target }}/release/agaric.exe
+          AGARIC_E2E_SANDBOX: '1'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:RUNNER_TEMP
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Collections.Generic;
+          using System.Diagnostics;
+          using System.Runtime.InteropServices;
+
+          public static class Session
+          {
+              public const uint Query = 0x11, End = 0x16;
+              public const long CloseApp = 0x1, Critical = 0x40000000, Logoff = 0x80000000;
+
+              delegate bool EachWindow(IntPtr window, IntPtr unused);
+              [DllImport("user32.dll")]
+              static extern bool EnumWindows(EachWindow each, IntPtr unused);
+              [DllImport("user32.dll")]
+              static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+              [DllImport("user32.dll")]
+              static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam, uint flags, uint timeout, out UIntPtr answer);
+              [DllImport("ntdll.dll")]
+              static extern int NtSuspendProcess(IntPtr process);
+
+              // The message goes to every top-level window of the app, one after
+              // the other, and each has five seconds. The milliseconds until all
+              // had said yes, or -1 when one said no or nothing.
+              public static long Send(int app, uint message, bool ends, long flags)
+              {
+                  var windows = new List<IntPtr>();
+                  EachWindow each = (window, unused) =>
+                  {
+                      uint process;
+                      GetWindowThreadProcessId(window, out process);
+                      if (process == app) windows.Add(window);
+                      return true;
+                  };
+                  EnumWindows(each, IntPtr.Zero);
+                  GC.KeepAlive(each);
+                  var asked = Stopwatch.StartNew();
+                  var yes = windows.Count > 0;
+                  foreach (var window in windows)
+                  {
+                      UIntPtr answer;
+                      var answered = SendMessageTimeoutW(window, message, new UIntPtr(ends ? 1u : 0u), new IntPtr(flags), 0, 5000, out answer);
+                      yes = yes && answered != IntPtr.Zero && answer != UIntPtr.Zero;
+                  }
+                  return yes ? asked.ElapsedMilliseconds : -1;
+              }
+
+              public static void Suspend(int process)
+              {
+                  using (var found = Process.GetProcessById(process))
+                  {
+                      var status = NtSuspendProcess(found.Handle);
+                      if (status != 0) throw new InvalidOperationException("NtSuspendProcess: " + status);
+                  }
+              }
+          }
+          '@
+          $logoff = [Session]::Logoff
+          function Fail($why) {
+            Write-Host "::error::${name}: $why"
+            if (-not $app.HasExited) { $app.Kill() }
+            Get-Content "$name.out", "$name.err", "$env:AGARIC_DATA_DIR/logs/agaric.log*" -ErrorAction SilentlyContinue | Write-Host
+            exit 1
+          }
+          function Logged($line) {
+            @(Get-ChildItem "$env:AGARIC_DATA_DIR/logs/agaric.log*" -ErrorAction SilentlyContinue | Select-String -Pattern $line).Count
+          }
+          function Start-App($case) {
+            $script:name = $case
+            $env:AGARIC_DATA_DIR = "$env:RUNNER_TEMP/session-$case"
+            # The web view's processes outlive their app and keep its folder: an
+            # app that starts in the same one fails ("The requested resource is in use").
+            $env:WEBVIEW2_USER_DATA_FOLDER = [IO.Path]::GetFullPath("$env:AGARIC_DATA_DIR/webview")
+            $script:app = Start-Process ([IO.Path]::GetFullPath("$env:GITHUB_WORKSPACE/$env:APP")) -PassThru -RedirectStandardOutput "$case.out" -RedirectStandardError "$case.err"
+            # Without its handle, a process that has ended has no exit code.
+            $null = $app.Handle
+            $boot = [Diagnostics.Stopwatch]::StartNew()
+            while ((Logged 'boot resolved.*ready') -eq 0) {
+              if ($boot.Elapsed.TotalSeconds -gt 60) { Fail 'no end of the boot after 60 s' }
+              Start-Sleep 1
+            }
+            Start-Sleep 5
+          }
+          # Windows asks whether the session may end: answered yes, within these
+          # milliseconds, and with these lines in the log.
+          function Ask($flags, $min, $max, $asked, $saved, $unsaved) {
+            $took = [Session]::Send($app.Id, [Session]::Query, $false, $flags)
+            Write-Host "${name}: answered after $took ms"
+            if ($took -lt $min -or $took -gt $max) { Fail "not within $min to $max ms" }
+            Start-Sleep 1
+            $lines = "$(Logged 'the session asks whether it may end","listens":true') $(Logged 'Windows is answered that the session may end","saved":true') $(Logged 'Windows is answered that the session may end","saved":false')"
+            if ($lines -ne "$asked $saved $unsaved") { Fail "the log has $lines questions, saved and unsaved answers, not $asked $saved $unsaved" }
+          }
+          function End-Session {
+            $null = [Session]::Send($app.Id, [Session]::End, $true, $logoff)
+            if (-not $app.WaitForExit(10000)) { Fail 'still runs 10 s after the session ended' }
+            if ($app.ExitCode -ne 0) { Fail "ended with status $($app.ExitCode)" }
+          }
+
+          Start-App 'saved'
+          Ask $logoff 0 3000 1 1 0
+          # The log-out is cancelled: the app goes on, and saves again at the next.
+          $null = [Session]::Send($app.Id, [Session]::End, $false, $logoff)
+          Start-Sleep 3
+          if ($app.HasExited) { Fail 'a cancelled log-out ended the app' }
+          Ask $logoff 0 3000 2 2 0
+          End-Session
+
+          Start-App 'stopped'
+          $web = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'")
+          $browser = @($web | Where-Object ParentProcessId -eq $app.Id).ProcessId
+          # This app's own: another case's may end while they are stopped here.
+          $pages = @($web | Where-Object { $_.CommandLine -match '--type=renderer' -and ($_.ParentProcessId -in $browser -or $_.CommandLine -match 'session-stopped') })
+          if ($pages.Count -eq 0) { Fail 'the page has no process' }
+          $pages | ForEach-Object { [Session]::Suspend($_.ProcessId) }
+          # The answer waits for less than the five seconds Windows allows, for
+          # less than the one second of a forced shutdown, and not at all for the
+          # Restart Manager of an installer.
+          Ask $logoff 3900 4900 1 0 1
+          Ask ($logoff -bor [Session]::Critical) 700 990 2 0 2
+          Ask ([Session]::CloseApp) 0 500 2 0 2
+          End-Session
+          $pages | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
       # Under the names the release has always had: the bundler's own, and for
       # the macOS updater payload, which the bundler leaves a directory, the
