@@ -171,9 +171,6 @@ describe('OutgoingLinks (#6749)', () => {
     )
   })
 
-  // The section stays mounted from page to page, and a change made on another
-  // page invalidates only that page's prefix: returning must read again, not
-  // serve the entry cached before the change.
   it('Load more pressed while a changed link is read again shows the change and the next page', async () => {
     let content = 'see the plan'
     let reading = Promise.resolve()
@@ -206,6 +203,9 @@ describe('OutgoingLinks (#6749)', () => {
     expect(screen.getByText('see the new plan')).toBeInTheDocument()
   })
 
+  // The section stays mounted from page to page, and a change made on another
+  // page invalidates only that page's prefix: returning must read again, not
+  // serve the entry cached before the change.
   it('returning to a page read before reads its links again', async () => {
     let homeLinks = page([row({})])
     const elsewhere = page([
