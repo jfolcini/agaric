@@ -895,6 +895,32 @@ mod tests {
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
+    /// A moved the page there and back and B there, and the two had synced since.
+    /// A's move back emptied what the block of B's copy had, tags included:
+    /// nobody took them off.
+    #[test]
+    fn a_tag_that_a_move_emptied_stays_on_the_block_7901() {
+        let (mut a, mut b) = two_devices();
+        a.doc(HOME).apply_add_tag(BLOCK, TAG).unwrap();
+        b.sync(&a);
+        a.move_page(HOME, WORK, 5);
+        b.move_page(HOME, WORK, 6);
+        a.move_page(WORK, HOME, 7);
+        a.sync(&b);
+        b.sync(&a);
+
+        let (mut one_a, mut one_b) = (a.join(), b.join());
+        for _ in 0..2 {
+            pull(&mut one_a, &one_b);
+            pull(&mut one_b, &one_a);
+        }
+
+        for one in [&one_a, &one_b] {
+            assert_eq!(one.space_of(PAGE).as_deref(), Some(HOME));
+            assert_eq!(one.read_tags(BLOCK).unwrap(), [TAG]);
+        }
+    }
+
     /// The reason for the names per space. The write in the old space is later
     /// by Loro's clock than all of the new one's.
     #[test]
@@ -1935,7 +1961,8 @@ mod tests {
         let mut tagged = Vec::new();
         // What a device saw of what it deleted for good.
         let mut purged = std::collections::HashSet::new();
-        let mut moved_before = false;
+        // Whether format 10 wrote a block anew, in a place where one was.
+        let mut written_anew = false;
         // What was written in format 10, and what each device showed of it as
         // it converted: the rest was lost before.
         let mut before = std::collections::HashSet::new();
@@ -2022,7 +2049,7 @@ mod tests {
                         let to = if space == HOME { WORK } else { HOME };
                         match &mut devices[d % count] {
                             Device::Old(old) => {
-                                moved_before = true;
+                                written_anew = true;
                                 let doc = old.doc(&space);
                                 for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
                                     moves.entry(id).or_default().push(d % count);
@@ -2046,6 +2073,7 @@ mod tests {
                         }
                         doc.apply_delete_block(&page, "1").unwrap();
                         if old {
+                            written_anew = true;
                             remove_as_format_10_did(doc, &page);
                         } else {
                             doc.apply_purge_block(&page).unwrap();
@@ -2149,7 +2177,7 @@ mod tests {
             let whole = text(&ones[0], id).unwrap_or_default();
             // Two devices can each bring a word to the copy a move made.
             assert!(
-                moved_before || whole.matches(word).count() < 2,
+                written_anew || whole.matches(word).count() < 2,
                 "{id} doubled {word}: {whole}"
             );
             if stays(id, word) {
@@ -2196,5 +2224,23 @@ mod tests {
             Sync(569, 3),
         ];
         ends_in_one_vault(&steps, 151);
+    }
+
+    /// A typed on a block C had made, and B moved the page before it had heard
+    /// of the block. C put it on B's page; A's text goes there.
+    #[test]
+    fn a_block_the_moving_device_had_not_heard_of_has_the_text_7901() {
+        use Step::{Block, Move, Page, Sync, Text};
+        let steps = [
+            Page(0),
+            Sync(420, 40),
+            Sync(2, 570),
+            Block(248, 0),
+            Sync(120, 65),
+            Text(189, 140),
+            Move(190, 0),
+            Sync(281, 664),
+        ];
+        ends_in_one_vault(&steps, 761);
     }
 }
