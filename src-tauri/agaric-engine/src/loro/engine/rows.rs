@@ -169,6 +169,7 @@ impl LoroEngine {
                 back.insert(*top);
             }
         }
+        let failed = |e| AppError::validation(format!("loro: put a page back: {e}"));
         let mut was: HashMap<TreeID, LoroEngine> = HashMap::new();
         // In the order of the rows, a page after the one it is below.
         for row in rows {
@@ -187,6 +188,14 @@ impl LoroEngine {
                 was.insert(*top, self.as_of(&had)?);
             }
             self.take_node_back(*top, &block_id, parent, None)?;
+            // The copy that is still to come wins, also when the version that
+            // made it left no time on it.
+            for (node, _) in self.subtree(*top) {
+                if self.moved_at(node).is_none() {
+                    let meta = tree.get_meta(node).map_err(failed)?;
+                    meta.insert(FIELD_MOVED_AT, -1_i64).map_err(failed)?;
+                }
+            }
         }
         Ok(was)
     }
@@ -235,8 +244,9 @@ impl LoroEngine {
     }
 
     /// Put the blocks of `came` in the Trash that this device had deleted for
-    /// good before the conversion, while another moved them. A new device cannot
-    /// tell whether they were restored since.
+    /// good before the conversion, while another moved them. As from today, or
+    /// what that one wrote on them could go with the next clean-up. A new device
+    /// cannot tell whether they were restored since.
     pub(super) fn carry_own_purges(&mut self, came: &HashSet<&str>) -> Result<(), AppError> {
         let own = filed::own_before(self.doc.peer_id(), self.converted_spaces.values());
         let tree = self.tree();
@@ -244,10 +254,8 @@ impl LoroEngine {
             own.contains(&by.peer) && tree.parent(node) == Some(TreeParentId::Deleted)
         };
         for (block_id, node) in self.removed_nodes(came, deleted) {
-            if let Some(mark) = self.delete_mark(node)?
-                && self.read_deleted_at(&block_id)?.is_none()
-            {
-                self.apply_delete_block(&block_id, &mark)?;
+            if self.delete_mark(node)?.is_some() && self.read_deleted_at(&block_id)?.is_none() {
+                self.apply_delete_block(&block_id, &agaric_store::db::now_ms().to_string())?;
             }
         }
         Ok(())

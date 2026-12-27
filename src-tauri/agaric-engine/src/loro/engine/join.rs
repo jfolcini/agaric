@@ -1072,6 +1072,70 @@ mod tests {
         }
     }
 
+    /// The text a block had as an old version moved it is known by the node it
+    /// left.
+    #[test]
+    fn a_word_typed_before_an_old_move_is_there_once_7901() {
+        for (mine, his) in [(" mine", " his"), (" his", " mine")] {
+            for swapped in [false, true] {
+                let (mut a, mut b) = two_devices();
+                let (mover, other) = if swapped {
+                    (&mut b, &mut a)
+                } else {
+                    (&mut a, &mut b)
+                };
+                mover.leaves_marks = false;
+                type_more(mover.doc(HOME), BLOCK, mine);
+                type_more(other.doc(HOME), BLOCK, his);
+                mover.move_page(HOME, WORK, 5);
+
+                let whole = text(&once_met(&a, &b), BLOCK).unwrap();
+                for word in ["text", "mine", "his"] {
+                    assert_eq!(whole.matches(word).count(), 1, "{word} in {whole}");
+                }
+            }
+        }
+    }
+
+    /// One erased the text of a block, and then both moved the page.
+    #[test]
+    fn text_erased_before_two_moves_stays_away_7901() {
+        for (at_a, at_b) in [(5, 6), (6, 5)] {
+            let (mut a, mut b) = two_devices();
+            a.doc(HOME).apply_edit_via_diff_splice(BLOCK, "").unwrap();
+            a.move_page(HOME, WORK, at_a);
+            b.move_page(HOME, WORK, at_b);
+            let one = once_met(&a, &b);
+            assert_eq!(text(&one, BLOCK), Some(String::new()), "{at_a} {at_b}");
+        }
+    }
+
+    /// Both moved the page, each to another space, and one of them had dropped
+    /// the copy of the other.
+    #[test]
+    fn text_on_copies_in_two_spaces_is_there_once_7901() {
+        const THIRD: &str = "01HZ0000000000000000000S03";
+        let (mut a, mut b) = two_devices();
+        for device in [&mut a, &mut b] {
+            let doc = Old::empty(&device.name);
+            device.docs.push((THIRD, doc));
+        }
+        let mine = "mine text";
+        a.doc(HOME).apply_edit_via_diff_splice(BLOCK, mine).unwrap();
+        type_more(b.doc(HOME), BLOCK, " his");
+        a.move_page(HOME, THIRD, 5);
+        b.move_page(HOME, WORK, 6);
+        b.sync(&a);
+        let third = b.doc(THIRD);
+        third.rebuild_index();
+        let left = third.get_block_map(PAGE, "left").unwrap();
+        left.insert(FIELD_LEFT_AT, 6).unwrap();
+        remove_as_format_10_did(third, PAGE);
+
+        let one = once_met(&a, &b);
+        assert_eq!(text(&one, BLOCK), Some("mine text his".into()));
+    }
+
     /// One deleted a page for good that the other moved: it is in the Trash.
     #[test]
     fn a_page_deleted_for_good_and_moved_is_in_the_trash_7901() {
@@ -1082,8 +1146,9 @@ mod tests {
         remove_as_format_10_did(home, PAGE);
 
         let mut one = once_met(&b, &a);
-        assert_eq!(one.read_deleted_at(PAGE).unwrap(), Some("7".into()));
-        assert_eq!(one.read_deleted_at(BLOCK).unwrap(), Some("7".into()));
+        let deleted = one.deleted_at_ms(PAGE).unwrap().unwrap();
+        assert!(deleted > 7, "it stays there as long as any other");
+        assert_eq!(one.deleted_at_ms(BLOCK).unwrap(), Some(deleted));
 
         one.apply_restore_block(PAGE).unwrap();
         let mut other = LoroEngine::with_peer_id("dev-c").unwrap();
@@ -2579,5 +2644,32 @@ mod tests {
             Sync(281, 664),
         ];
         ends_in_one_vault(&steps, 761);
+    }
+
+    /// A converted device dragged a block onto a page and deleted it for good.
+    /// Before the news came, another typed on the block and moved the page.
+    #[test]
+    fn text_on_a_block_dragged_and_deleted_for_good_is_in_the_trash_7901() {
+        const OTHER: &str = "01HZ0000000000000000000P02";
+        let (mut a, mut b) = two_devices();
+        a.doc(HOME)
+            .apply_create_block_at(OTHER, "page", "", None, 1)
+            .unwrap();
+        b.sync(&a);
+        let mut one_b = b.join();
+        one_b.apply_move_block(BLOCK, Some(OTHER), 0).unwrap();
+        one_b.apply_delete_block(BLOCK, "7").unwrap();
+        one_b.apply_purge_block(BLOCK).unwrap();
+        type_more(a.doc(HOME), BLOCK, " mine");
+        a.move_the_page(OTHER, HOME, WORK, 5);
+
+        let mut one_a = a.join();
+        for _ in 0..2 {
+            pull_and_tell(&mut one_a, &one_b);
+            pull_and_tell(&mut one_b, &one_a);
+        }
+        assert_eq!(shows(&one_a), shows(&one_b));
+        assert_eq!(text(&one_a, BLOCK), Some("text mine".into()));
+        assert!(one_a.read_deleted_at(BLOCK).unwrap().is_some());
     }
 }

@@ -147,12 +147,13 @@ async fn join_saved_docs(
             })?;
             joined.folded.push((doc_key.clone(), whole));
         }
-        // Copies of a page within one document, from two devices that each moved
-        // it there. Merged here, or the documents would not compare.
-        engine.merge_twins()?;
         joined
             .engine
             .join_space(doc_key.as_str(), &doc, &loro::VersionVector::default())?;
+        // Copies of a page within one document, from two devices that each moved
+        // it there. Merged here too, or the documents would not compare, but not
+        // before the join: what was written on them goes over there.
+        engine.merge_twins()?;
         joined.spaces.push((doc_key, engine));
     }
     // A space whose first sync broke off has a change and no document yet.
@@ -847,6 +848,11 @@ mod tests {
     #[tokio::test]
     async fn a_page_an_old_version_moved_is_put_back_7901() {
         let (mut own, mut peer) = synced();
+        let mut work = old("device-2");
+        work.apply_create_block(PAGE, "page", "plans", None, 0)
+            .unwrap();
+        work.apply_create_block(LATER, "content", "later", Some(PAGE), 0)
+            .unwrap();
         peer.remove_block(PAGE);
         own.import(&peer.export_snapshot().unwrap()).unwrap();
         let rows = [
@@ -859,7 +865,40 @@ mod tests {
         assert!(convert(&pool).await.unwrap());
 
         let all = texts(&[(PAGE, "plans"), (LATER, "later")]);
-        assert_eq!(shown(&converted(&pool).await), all);
+        let mut engine = converted(&pool).await;
+        assert_eq!(shown(&engine), all);
+        assert_eq!(met(&mut engine, &peer, &work), all, "in its new space");
+    }
+
+    /// Both moved the page there with 1.0, which leaves two copies in the
+    /// document. What was written on either since is on the one that is kept.
+    #[tokio::test]
+    async fn text_on_either_copy_an_old_version_left_stays_7901() {
+        for writer in [0, 1] {
+            let mut copies = ["device-1", "device-2"].map(|name| {
+                let mut work = old(name);
+                work.apply_create_block(PAGE, "page", "plans", None, 0)
+                    .unwrap();
+                work.apply_create_block(LATER, "content", "later", Some(PAGE), 0)
+                    .unwrap();
+                work
+            });
+            copies[writer]
+                .apply_edit_via_diff_splice(LATER, "later, more")
+                .unwrap();
+            let [mut own, peer] = copies;
+            own.import(&peer.export_snapshot().unwrap()).unwrap();
+            let rows = [
+                (PAGE, "page", "plans", None),
+                (LATER, "content", "later, more", Some(PAGE)),
+            ];
+            let (pool, _dir) = cut_off(&[(WORK, &own)], &rows, "{}").await;
+
+            assert!(convert(&pool).await.unwrap());
+
+            let all = texts(&[(PAGE, "plans"), (LATER, "later, more")]);
+            assert_eq!(shown(&converted(&pool).await), all, "by {writer}");
+        }
     }
 
     /// Each document had its own first page. Their rows have the one order of

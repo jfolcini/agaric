@@ -82,10 +82,10 @@ struct Seen {
 impl Seen {
     /// What `block_id`, whose node `old` is on its way out, was before this
     /// device wrote on it. A copy that a move made since is not in [`Self::then`],
-    /// but the node it was made from is.
+    /// but the node it was made from is. One deleted there still has its text.
     /// `None` for one it made itself.
     fn base(&self, block_id: &str, old: TreeID) -> Option<(&LoroEngine, TreeID)> {
-        if self.then.tree().is_node_deleted(&old) == Ok(false) {
+        if self.then.tree().is_node_deleted(&old).is_ok() {
             return Some((&self.then, old));
         }
         Some((&self.common, self.common.node_for(block_id)?))
@@ -287,28 +287,34 @@ impl LoroEngine {
     }
 
     /// The blocks of `removal`, each below the one that held it, with who wrote
-    /// on it what neither the removal nor a purge of it, or of a block above
-    /// it, had seen.
+    /// on it what the removal had not seen. A purge of it, or of a block above
+    /// it, asks for something of its own: that one had not seen.
     fn unseen_below(&self, removal: &Removal, last: &LastWrites) -> Vec<Below> {
         let tree = self.tree();
         let purged = self.seen_by_purges();
-        let mut seen: HashMap<TreeID, VersionVector> = HashMap::new();
+        let mut purges: HashMap<TreeID, VersionVector> = HashMap::new();
         let mut below = Vec::new();
         for (node, block_id) in self.subtree(removal.node) {
             let above = match tree.parent(node) {
-                Some(TreeParentId::Node(parent)) => seen.get(&parent),
+                Some(TreeParentId::Node(parent)) => purges.get(&parent),
                 _ => None,
             };
-            let mut seen_here = above.unwrap_or(&removal.seen).clone();
-            if let Some(purge) = purged.get(&block_id) {
-                seen_here.merge(purge);
+            let mut purge = above.cloned();
+            if let Some(seen) = purged.get(&block_id) {
+                purge.get_or_insert_default().merge(seen);
+            }
+            let mut unseen_by = self.unseen_on(node, &block_id, &removal.seen, last);
+            if let Some(seen) = purge {
+                if !unseen_by.is_empty() {
+                    unseen_by = self.unseen_on(node, &block_id, &seen, last);
+                }
+                purges.insert(node, seen);
             }
             below.push(Below {
-                unseen_by: self.unseen_on(node, &block_id, &seen_here, last),
                 node,
                 block_id,
+                unseen_by,
             });
-            seen.insert(node, seen_here);
         }
         below
     }
@@ -512,7 +518,8 @@ impl LoroEngine {
         }
     }
 
-    /// The last writes on what `removals` took that one of them lacks. Loro
+    /// The last writes on what `removals` took that one of them, or a purge,
+    /// lacks. Loro
     /// does not tell which block a map or a text of a deleted node belongs to;
     /// `ours`, from before the removals, does.
     fn writes_beyond(&self, removals: &[Removal], ours: &LoroDoc) -> Result<LastWrites, AppError> {
@@ -535,7 +542,9 @@ impl LoroEngine {
                 }
             }
         }
-        let seen: Vec<_> = removals.iter().map(|removal| &removal.seen).collect();
+        let purged = self.seen_by_purges();
+        let seen = removals.iter().map(|removal| &removal.seen);
+        let seen: Vec<_> = seen.chain(purged.values()).collect();
         Ok(self.last_writes(&seen, owners))
     }
 
@@ -748,7 +757,15 @@ impl LoroEngine {
                     None => seen.includes_id(ID::new(now.peer, now.counter)),
                 });
                 let seen = match merged {
-                    Some(now) => seen.intersection(&self.merged_into(now, node, &block_id, &moves)),
+                    Some(now) => {
+                        let merged = self.merged_into(now, node, &block_id, &moves);
+                        // A delete from before the conversion knows its own
+                        // document only.
+                        match converted_from(by.peer) {
+                            Some(_) => merged,
+                            None => seen.intersection(&merged),
+                        }
+                    }
                     None => seen,
                 };
                 // What a purge deletes was in the Trash.
@@ -788,7 +805,13 @@ impl LoroEngine {
         if text_in(&self.doc, &text) == base {
             return Ok(());
         }
-        let Some(at) = self.typed_last(&text, &seen.vv, own) else {
+        // Nothing is typed on a copy that was made without a text.
+        let made = ID::new(old.peer, old.counter);
+        let erased = text_in(&self.doc, &text).is_empty()
+            && own.contains(&made.peer)
+            && !seen.vv.includes_id(made);
+        let typed = self.typed_last(&text, &seen.vv, own);
+        let Some(at) = typed.or(erased.then_some(made)) else {
             return Ok(());
         };
         // With what the removal had seen: what is missing was taken out by them.
