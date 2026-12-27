@@ -374,6 +374,11 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
       timeoutMsg: 'the first block never took the editor',
     })
 
+    // Only the plugin may write here: the web view's own clipboard, `writeCopy`'s fallback, would
+    // hide a missing `clipboard-manager:allow-write-html`.
+    await browser.execute(() => {
+      navigator.clipboard.write = () => Promise.reject(new Error('held back by the spec'))
+    })
     await browser.keys(['Control', 'c'])
     await browser.waitUntil(async () => (await clipboardText()).includes(INNER), {
       timeout: ACTION_TIMEOUT,

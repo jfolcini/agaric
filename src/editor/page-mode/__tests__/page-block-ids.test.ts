@@ -18,6 +18,7 @@ import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
 import { RemoveNodeMarkStep } from '@tiptap/pm/transform'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { copiedDocumentText } from '@/editor/block-clipboard'
 import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
   blockId,
@@ -434,6 +435,21 @@ function cut(ed: Editor, from: number, to: number): string {
 }
 
 describe('cut and paste', () => {
+  it('a copy from within one block to within another is what is selected, nested as it is', () => {
+    const ed = build([
+      [A, 0, 'one **bold**'],
+      [B, 1, 'two'],
+      [C, 0, 'three'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 4), to: posIn(ed, 2, 3) })
+    const data = new DataTransfer()
+    ed.view.dom.dispatchEvent(
+      new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
+    )
+    expect(copiedDocumentText(data)).toBe('**bold**\n\n  + two\n\nthr\n')
+    expect(data.getData('text/plain')).toBe('- bold\n  - two\n\nthr\n')
+  })
+
   it('a cut of whole blocks, pasted where a block starts, moves them under their ids', () => {
     const ed = build([
       [A, 0, 'one'],
