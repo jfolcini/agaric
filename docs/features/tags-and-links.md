@@ -67,7 +67,7 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   Pick the key (not a page reference or a key holding several values) and a value, optionally with *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
   The confirmation counts the blocks that will change; if they changed since, it shows new counts and asks again.
   One toast Undo takes every block back.
-  The value must fit the key's type, the Trash, template pages and saved views are left alone, and a change to more blocks than one Undo can take back is refused.
+  The value must fit the key's type, the Trash, template pages, tasks on the journal template and saved views are left alone, and a change to more blocks than one Undo can take back is refused.
 - **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly, attached or written inline; without blocks there is no block panel.
   A block under a tagged page or block only inherits the tag and is not listed.
   Blocks are grouped by page, newest first, and each expands to show its children.

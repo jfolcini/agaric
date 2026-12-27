@@ -917,7 +917,7 @@ frontend	src/lib/search-query/tokenize.ts	EqualityOperator	20	1	for (let i = ope
 frontend	src/lib/export-graph.ts	ConditionalExpression	33	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 frontend	src/lib/export-graph.ts	LogicalOperator	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
-# macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, but for `&&` and `!` in ask_first, which matter only to the warning for a tao that has the method itself, and `Default`, which that reply type lacks
+# macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, `||` in ask_first too, which stops at the first method and never adds should_terminate; but not `!` there, which matters only to the warning for a tao that has the method itself, nor `Default`, which that reply type lacks
 rust	src/macos_terminate.rs	replace ask_first with ()	let delegate =
 rust	src/macos_terminate.rs	replace && with || in ask_first	) && add_method(
 rust	src/macos_terminate.rs	delete ! in ask_first	if !added {

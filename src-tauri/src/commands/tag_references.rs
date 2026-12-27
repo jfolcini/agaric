@@ -108,8 +108,9 @@ pub struct ReferencingKey {
 }
 
 /// The keys under which a page or block of `page_id`'s space holds it, alone or
-/// in a list, by name. A value in the Trash, on a template page or on a saved
-/// view is none: a query leaves those rows out too.
+/// in a list, by name. A value in the Trash, on a saved view, on a template page
+/// or on a journal template's task is none: the query engine
+/// (`build_query_ctx`) leaves those rows out too.
 ///
 /// # Errors
 ///
@@ -137,8 +138,9 @@ pub async fn list_referencing_keys_inner(
                WHERE b.deleted_at IS NULL AND b.block_type IN ('page', 'content')
                  AND b.space_id = (SELECT space_id FROM target)
                  AND NOT EXISTS (SELECT 1 FROM block_properties x
-                                 WHERE x.block_id = b.page_id AND x.key = 'template'
-                                   AND x.value_text = 'true')
+                                 WHERE x.block_id = b.page_id AND x.value_text = 'true'
+                                   AND (x.key = 'template'
+                                        OR x.key = 'journal-template' AND b.todo_state IS NOT NULL))
                  AND b.id NOT IN (SELECT block_id FROM block_properties WHERE key = 'saved_view')
            )
            SELECT k.key AS "key!: String",

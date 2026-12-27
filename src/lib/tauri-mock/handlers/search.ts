@@ -146,7 +146,7 @@ function namesTemplateProperty(expr: Row, positive: boolean): boolean {
 }
 
 /** Is `b` on a template page, or a task on a journal template's? */
-function isTemplateBlock(b: Row): boolean {
+export function isTemplateBlock(b: Row): boolean {
   const page = properties.get(b['page_id'] as string)
   const isOn = (key: string) => page?.get(key)?.['value_text'] === 'true'
   return isOn('template') || (isOn('journal-template') && b['todo_state'] != null)

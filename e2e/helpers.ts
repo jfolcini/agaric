@@ -733,6 +733,15 @@ export function activeSuggestionList(page: Page): Locator {
 }
 
 /**
+ * Enter in the open picker, which waits for the results of the last letter
+ * typed and has the keys till then: what follows starts once it is gone.
+ */
+export async function pickWithEnter(page: Page) {
+  await page.keyboard.press('Enter')
+  await expect(activeSuggestionList(page)).toHaveCount(0)
+}
+
+/**
  * Wait for the app to fully boot (BootGate resolved, app shell painted).
  *
  * The signal differs by viewport. On desktop the sidebar is pinned and its

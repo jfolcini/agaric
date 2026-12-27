@@ -14,6 +14,7 @@ import {
   focusBlock,
   ipc,
   openPage,
+  pickWithEnter,
   saveBlock,
   settleBackend,
   test,
@@ -67,9 +68,7 @@ test('a link typed on another page is in Linked references when it is followed b
   await expect(
     activeSuggestionList(page).locator('[data-testid="suggestion-item"]').first(),
   ).toBeVisible()
-  await page.keyboard.press('Enter')
-  // Picked: the picker waits for the results of the last letter typed, and has the keys till then.
-  await expect(activeSuggestionList(page)).toHaveCount(0)
+  await pickWithEnter(page)
   await saveBlock(page, 'Escape')
   // Let the debounced refresh counters land while this page is open, so they
   // reach only its own entry and leave the target's cached one as it was.
