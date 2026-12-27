@@ -125,7 +125,7 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
-| Select several blocks | Drag the mouse over them, `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
+| Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
 | Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
@@ -153,11 +153,14 @@ A folded bulleted block shows a ring around its bullet instead of a chevron unti
 ## Copying blocks
 
 With only the caret in a block, `Ctrl+C` copies the block and everything under it, what a fold hides included, and `Ctrl+X` cuts it and leaves the caret in the block before it.
-With text selected, both take the text.
+With text selected, both take the text, and so do *Cut* and *Copy* in the block menu.
 In an empty block with nothing under it they do nothing, and the clipboard keeps what it had.
 
-A drag that starts on a block's text and leaves the block selects the blocks it crosses; back inside the first block it selects text again.
-A drag that starts beside the text selects blocks from the start, and near the top or bottom of the view it scrolls on.
+A drag that starts on text highlights the words it crosses, in one block or over many, and `Ctrl+C` or the system's *Copy* takes exactly those, with the nesting between them.
+Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
+Over several blocks the highlight is for copying: no key changes the blocks under it, and `Escape` or a click drops it. In page mode every key acts on it.
+A drag that starts beside the text selects whole blocks.
+Either drag scrolls on near the top or bottom of the view.
 On touch, *Select* in the block menu starts a selection.
 
 A copy pastes into other apps as a nested list with its headings, checkboxes, links and formatting, and as plain text with dashes and indentation where an app shows no formatting.

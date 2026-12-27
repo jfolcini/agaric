@@ -1,7 +1,7 @@
 /**
  * TipTap extension: a copied reference pasted after a typed `((` or `[[`.
  *
- * *Copy block reference* puts `((ULID))` on the clipboard. Pasted alone it
+ * *Copy as* > *Block reference* puts `((ULID))` on the clipboard. Pasted alone it
  * reads as its chip; pasted after an opening bracket, which is how a
  * reference is started by hand, it takes that bracket with it, so the text
  * keeps no stray `((` and the open picker does not search for the id.

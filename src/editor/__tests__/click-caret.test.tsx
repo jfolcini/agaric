@@ -15,7 +15,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { posAtTextPoint, type TextPoint, textPointAt, textPointAtLine } from '@/editor/click-caret'
+import {
+  highlightIn,
+  posAtTextPoint,
+  posOfSpan,
+  type TextPoint,
+  textPointAt,
+  textPointAtLine,
+} from '@/editor/click-caret'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
@@ -229,5 +236,56 @@ describe('Arrow Up / Down read their landing on a line of the static render (#65
     const root = document.createElement('div')
     root.append(document.createElement('span'))
     expect(textPointAtLine(root, '', 40, 'first')).toBeNull()
+  })
+})
+
+describe('a highlight on the static render maps into the editor document (#7964)', () => {
+  const content = 'plain **bold** end'
+
+  /** What is selected in the editor of `content` for the highlight set by `highlight`. */
+  function mapped(highlight: (root: HTMLElement) => void): string | null {
+    const root = staticRender(content)
+    highlight(root)
+    const span = highlightIn(root, content)
+    getSelection()?.removeAllRanges()
+    if (span === null) return null
+    editor = editorWith(content)
+    const { from, to } = posOfSpan(editor.state.doc, span)
+    return editor.state.doc.textBetween(from, to)
+  }
+
+  it('from a plain run into a bold one, dragged either way', () => {
+    const drag = (root: HTMLElement, back: boolean) => {
+      const ends = [inText(root, 'plain ', 2), inText(root, 'bold', 3)] as const
+      const [a, b] = back ? [ends[1], ends[0]] : ends
+      getSelection()?.setBaseAndExtent(a.node, a.offset, b.node, b.offset)
+    }
+    expect(mapped((root) => drag(root, false))).toBe('ain bol')
+    editor?.destroy()
+    expect(mapped((root) => drag(root, true))).toBe('ain bol')
+  })
+
+  it('to the block’s own end where it goes on into another block', () => {
+    expect(
+      mapped((root) => {
+        const { node, offset } = inText(root, 'bold', 1)
+        const next = document.createElement('p')
+        document.body.append(next)
+        next.textContent = 'next'
+        getSelection()?.setBaseAndExtent(node, offset, next.firstChild as Node, 2)
+      }),
+    ).toBe('old end')
+  })
+
+  it('a caret, or a highlight elsewhere, is none', () => {
+    expect(mapped((root) => getSelection()?.collapse(inText(root, 'bold', 1).node, 1))).toBeNull()
+    expect(
+      mapped(() => {
+        const other = document.createElement('p')
+        document.body.append(other)
+        other.textContent = 'other'
+        getSelection()?.selectAllChildren(other)
+      }),
+    ).toBeNull()
   })
 })

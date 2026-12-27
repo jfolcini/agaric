@@ -79,6 +79,44 @@ async function pointIn(page: Page, id: string, x = 20): Promise<{ x: number; y: 
   return { x: box.x + x, y: box.y + box.height / 2 }
 }
 
+/** The point before character `offset` of the text `root` shows. */
+async function pointAt(root: Locator, offset: number): Promise<{ x: number; y: number }> {
+  return root.first().evaluate((el, at) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let left = at
+    for (
+      let node = walker.nextNode() as Text | null;
+      node;
+      node = walker.nextNode() as Text | null
+    ) {
+      if (left < node.length) {
+        const range = document.createRange()
+        range.setStart(node, left)
+        range.setEnd(node, left + 1)
+        const box = range.getBoundingClientRect()
+        return { x: box.left + 1, y: box.top + box.height / 2 }
+      }
+      left -= node.length
+    }
+    throw new Error(`no character ${at}`)
+  }, offset)
+}
+
+/** Press the mouse at `from`, move to `to`, and leave the button down. */
+async function pressAndDrag(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await dragTo(page, to)
+}
+
+/** What is highlighted, its white space made single. */
+const highlighted = (page: Page): Promise<string> =>
+  page.evaluate(() => (getSelection()?.toString() ?? '').replaceAll(/\s+/g, ' ').trim())
+
 async function dragTo(page: Page, to: { x: number; y: number }): Promise<void> {
   await page.mouse.move(to.x, to.y, { steps: 6 })
 }
@@ -202,6 +240,29 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     expect(html).not.toMatch(/ (class|style|id)=/)
   })
 
+  test('page mode: a drag from mid-line to mid-line copies just its words, both ways', async ({
+    page,
+  }) => {
+    await modeSwitch(page, 'Page').click()
+    const line = (id: string) =>
+      page.locator(`${PAGE_EDITOR} [data-page-block-id="${id}"]`).locator('p')
+    const from = await pointAt(line(seeded.ids[0] as string), 4)
+    const to = await pointAt(line(seeded.ids[3] as string), 2)
+    for (const [start, end] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      await page.evaluate(() => navigator.clipboard.writeText(''))
+      await pressAndDrag(page, start, end)
+      await page.mouse.up()
+      await expect.poll(() => highlighted(page)).toContain('eries today')
+      await page.keyboard.press('Control+c')
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe('- eries today\n  - Milk\n    - Oat\n  - Br\n')
+    }
+  })
+
   test('Ctrl+A takes the text of the block, then every block', async ({ page }) => {
     await focusBlockById(page, seeded.ids[4] as string)
     await page.keyboard.press('Control+a')
@@ -224,13 +285,225 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await expect.poll(async () => (await selected(page)).length).toBeGreaterThanOrEqual(ROWS.length)
   })
 
-  test('a drag over blocks selects them live, shrinks going back, and copies them nested', async ({
+  test('a drag over the text of several blocks highlights its words, both ways, and copies just them', async ({
+    page,
+  }) => {
+    const [first, milk, , bread] = seeded.ids as [string, string, string, string]
+    const from = await pointAt(text(page, first), 4)
+    const to = await pointAt(text(page, bread), 2)
+    for (const [start, end] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      await ipc(page, 'plugin:clipboard-manager|write_text', { text: '' })
+      await pressAndDrag(page, start, end)
+      await expect.poll(() => highlighted(page)).toBe('eries today Milk Oat Br')
+      // Live: it follows the pointer back, and on again.
+      await dragTo(page, await pointAt(text(page, milk), 2))
+      await expect
+        .poll(() => highlighted(page))
+        .toBe(start === from ? 'eries today Mi' : 'lk Oat Br')
+      await dragTo(page, end)
+      await page.mouse.up()
+
+      await expect.poll(() => highlighted(page)).toBe('eries today Milk Oat Br')
+      await expect(selectedCheckboxes(page)).toHaveCount(0)
+      await expect(page.locator(EDITOR)).toHaveCount(0)
+      await page.keyboard.press('Control+c')
+      await expect
+        .poll(() => readClipboard(page))
+        .toBe('- eries today\n  - Milk\n    - Oat\n  - Br\n')
+      const html = await copiedHtml(page)
+      expect(markup(html)).toBe(
+        '<div><ul><li>eries <strong>today</strong><ul><li>Milk<ul><li>Oat</li></ul></li>' +
+          '<li>Br</li></ul></li></ul></div>',
+      )
+      expect(documentText(html)).toContain('eries **today**')
+      // A press on the highlight would drag its text, as in any page.
+      await page.keyboard.press('Escape')
+    }
+  })
+
+  test('a highlight over blocks: no key deletes under it, and Escape or a click drops it', async ({
+    page,
+  }) => {
+    const [first, , , , second, third] = seeded.ids as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
+    const drag = async () => {
+      await pressAndDrag(
+        page,
+        await pointAt(text(page, second), 7),
+        await pointAt(text(page, third), 5),
+      )
+      await page.mouse.up()
+      await expect.poll(() => highlighted(page)).toBe('line Third')
+    }
+    await drag()
+    for (const key of ['Delete', 'Backspace', 'Control+x']) await page.keyboard.press(key)
+    await settleBackend(page)
+    expect(await childIds(page, seeded.pageId)).toEqual([first, second, third])
+    expect(await contentOf(page, second)).toBe('Second line')
+    await expect.poll(() => highlighted(page)).toBe('line Third')
+
+    // The web view's own menu, which has a Copy; ours would act on whole blocks.
+    const on = await pointAt(text(page, second), 9)
+    await page.mouse.click(on.x, on.y, { button: 'right' })
+    await expect(page.getByRole('menuitem')).toHaveCount(0)
+    await expect.poll(() => highlighted(page)).toBe('line Third')
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => highlighted(page)).toBe('')
+    await expect(page.locator(EDITOR)).toHaveCount(0)
+
+    await drag()
+    const at = await pointIn(page, first)
+    await page.mouse.click(at.x, at.y)
+    await expect.poll(() => highlighted(page)).toBe('')
+    await expect(page.locator(EDITOR)).toBeFocused()
+  })
+
+  test('words highlighted in a block that is not edited stay highlighted, and the keys act on them', async ({
+    page,
+  }) => {
+    const second = seeded.ids[4] as string
+    const middle = await pointAt(text(page, second), 2)
+    const leave = async () => {
+      await page.keyboard.press('Escape')
+      await expect(page.locator(EDITOR)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await ipc(page, 'plugin:clipboard-manager|write_text', { text: '' })
+    }
+    const copies = async (words: string) => {
+      await expect(page.locator(EDITOR)).toBeFocused()
+      await expect.poll(() => highlighted(page)).toBe(words)
+      await page.keyboard.press('Control+c')
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(words)
+    }
+    // At a hand's pace: the first click opens the editor, and the next press lands in it.
+    await page.mouse.dblclick(middle.x, middle.y, { delay: 60 })
+    await copies('Second')
+    await leave()
+
+    await page.mouse.click(middle.x, middle.y, { clickCount: 3, delay: 60 })
+    await copies('Second line')
+    await leave()
+
+    const end = await pointAt(text(page, second), 9)
+    await pressAndDrag(page, end, middle)
+    await page.mouse.up()
+    await copies('cond li')
+    await page.keyboard.press('Control+b')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => contentOf(page, second)).toBe('Se**cond li**ne')
+  })
+
+  test('Ctrl+X and the menu take the highlighted words, never their block', async ({ page }) => {
+    const [first, , , , second, third] = seeded.ids as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
+    const cuts = async (left: string) => {
+      await page.keyboard.press('Escape')
+      await expect.poll(() => contentOf(page, second)).toBe(left)
+      expect(await childIds(page, seeded.pageId)).toEqual([first, second, third])
+    }
+    await pressAndDrag(
+      page,
+      await pointAt(text(page, second), 6),
+      await pointAt(text(page, second), 9),
+    )
+    await page.mouse.up()
+    await expect(page.locator(EDITOR)).toBeFocused()
+    await page.keyboard.press('Control+x')
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(' li')
+    await cuts('Secondne')
+
+    const word = await pointAt(text(page, second), 2)
+    await page.mouse.dblclick(word.x, word.y, { delay: 60 })
+    await expect.poll(() => highlighted(page)).toBe('Secondne')
+    await page.mouse.click(word.x, word.y, { button: 'right' })
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Copy(?! (as|link))/ })
+      .click()
+    await expect.poll(() => readClipboard(page)).toBe('Secondne')
+
+    await ipc(page, 'plugin:clipboard-manager|write_text', { text: '' })
+    await page.mouse.click(word.x, word.y, { button: 'right' })
+    await activeMenu(page).getByRole('menuitem', { name: /^Cut/ }).click()
+    await expect.poll(() => readClipboard(page)).toBe('Secondne')
+    await expect(page.locator(EDITOR)).toBeFocused()
+    await page.keyboard.type('new')
+    await cuts('new')
+  })
+
+  test('a drag out of the block being edited goes on over the next blocks', async ({ page }) => {
+    const [, , , , second, third] = seeded.ids as [string, string, string, string, string, string]
+    const editor = await focusBlockById(page, second)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' typed')
+    await pressAndDrag(page, await pointAt(editor, 7), await pointAt(editor, 9))
+    await expect.poll(() => highlighted(page)).toBe('li')
+    await dragTo(page, await pointAt(text(page, third), 5))
+    await expect.poll(() => highlighted(page)).toBe('line typed Third')
+    await page.mouse.up()
+    await expect(page.locator(EDITOR)).toHaveCount(0)
+    await expect.poll(() => highlighted(page)).toBe('line typed Third')
+    await page.keyboard.press('Control+c')
+    await expect.poll(() => readClipboard(page)).toBe('line typed\n\nThird\n')
+    await expect.poll(() => contentOf(page, second)).toBe('Second line typed')
+  })
+
+  test('a drag over blocks works while another block is edited', async ({ page }) => {
+    const [first, , , bread, second, third] = seeded.ids as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
+    await focusBlockById(page, third)
+    await pressAndDrag(
+      page,
+      await pointAt(text(page, bread), 2),
+      await pointAt(text(page, second), 6),
+    )
+    await page.mouse.up()
+    await expect.poll(() => highlighted(page)).toBe('ead Second')
+    await expect(page.locator(EDITOR)).toHaveCount(0)
+
+    await focusBlockById(page, third)
+    await pressAndDrag(
+      page,
+      await pointAt(text(page, first), 0),
+      await pointAt(text(page, first), 9),
+    )
+    await page.mouse.up()
+    await expect(row(page, first).locator(EDITOR)).toBeFocused()
+    await expect.poll(() => highlighted(page)).toBe('Groceries')
+  })
+
+  test('a drag from beside the text selects blocks from the start, live, and copies them nested', async ({
     page,
   }) => {
     const [first, milk, oat, bread, second] = seeded.ids as [string, string, string, string, string]
-    const from = await pointIn(page, first)
-    await page.mouse.move(from.x, from.y)
+    const list = await page.getByTestId('block-tree').first().boundingBox()
+    if (list === null) throw new Error('the tree is not on screen')
+    const at = await pointIn(page, first)
+    await page.mouse.move(list.x - 6, at.y)
     await page.mouse.down()
+    await page.mouse.move(list.x - 6, at.y + 6, { steps: 3 })
+    await expect.poll(() => selected(page)).toEqual([first])
     await dragTo(page, await pointIn(page, second))
     await expect.poll(() => selected(page)).toEqual([first, milk, oat, bread, second])
     await dragTo(page, await pointIn(page, bread))
@@ -238,72 +511,28 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await page.mouse.up()
 
     await expect.poll(() => selected(page)).toEqual([first, milk, oat, bread])
-    expect(await page.evaluate(() => getSelection()?.toString())).toBe('')
+    expect(await highlighted(page)).toBe('')
     await page.keyboard.press('Control+c')
     expect(markup(await copiedHtml(page))).toBe(
       '<div><ul><li>Groceries <strong>today</strong><ul><li>Milk<ul><li>Oat</li></ul></li>' +
         '<li>Bread</li></ul></li></ul></div>',
     )
+
+    // The next click is the user's, however short.
+    const next = await pointIn(page, first)
+    await page.mouse.click(next.x, next.y)
+    await expect(row(page, first).locator(EDITOR)).toBeFocused()
+    await expect(selectedCheckboxes(page)).toHaveCount(0)
   })
 
-  test('back inside the first block the drag selects its text again', async ({ page }) => {
-    const [, , , , second, third] = seeded.ids as [string, string, string, string, string, string]
-    const from = await pointIn(page, second, 2)
-    await page.mouse.move(from.x, from.y)
-    await page.mouse.down()
-    await dragTo(page, await pointIn(page, third))
-    await expect.poll(() => selected(page)).toEqual([second, third])
-    await dragTo(page, await pointIn(page, second, 60))
-    await expect.poll(() => selected(page)).toEqual([])
-    await page.mouse.up()
-    const words = await page.evaluate(() => getSelection()?.toString())
-    expect(words?.length).toBeGreaterThan(2)
-    expect('Second line').toContain(words)
-  })
-
-  test('a drag that starts in the block being edited goes on as a block selection', async ({
-    page,
-  }) => {
-    const [, , , , second, third] = seeded.ids as [string, string, string, string, string, string]
-    const editor = await focusBlockById(page, second)
-    await page.keyboard.press('End')
-    await page.keyboard.type(' typed')
-    const box = await editor.boundingBox()
-    if (box === null) throw new Error('the editor is not on screen')
-    await page.mouse.move(box.x + 10, box.y + box.height / 2)
-    await page.mouse.down()
-    await dragTo(page, await pointIn(page, third))
-    await expect.poll(() => selected(page)).toEqual([second, third])
-    await page.mouse.up()
-    await expect.poll(() => selected(page)).toEqual([second, third])
-    await expect(page.locator(EDITOR)).toHaveCount(0)
-    await expect.poll(() => contentOf(page, second)).toBe('Second line typed')
-  })
-
-  test('a drag from beside the text selects blocks from the start', async ({ page }) => {
-    const [, , , , second, third] = seeded.ids as [string, string, string, string, string, string]
-    const at = await pointIn(page, second)
-    const list = await page.getByTestId('block-tree').first().boundingBox()
-    if (list === null) throw new Error('the tree is not on screen')
-    const below = await pointIn(page, third)
-    await page.mouse.move(list.x - 6, at.y)
-    await page.mouse.down()
-    await page.mouse.move(list.x - 6, at.y + 6, { steps: 3 })
-    await expect.poll(() => selected(page)).toEqual([second])
-    await dragTo(page, { x: list.x + 40, y: below.y })
-    await expect.poll(() => selected(page)).toEqual([second, third])
-    await page.mouse.up()
-    await expect.poll(() => selected(page)).toEqual([second, third])
-  })
-
-  test('a drag to the edge scrolls on and takes the blocks it reaches', async ({ page }) => {
+  test('a drag to the edge scrolls on and takes the words it reaches', async ({ page }) => {
     const long = await seedPage(
       page,
       'A long page',
       Array.from({ length: 60 }, (_, i) => [0, `Line ${i}`] as const),
     )
     await openPageByTitle(page, 'A long page')
-    const from = await pointIn(page, long.ids[1] as string)
+    const from = await pointAt(text(page, long.ids[1] as string), 2)
     const pane = await page.locator('#main-content').boundingBox()
     if (pane === null) throw new Error('no pane')
     await page.mouse.move(from.x, from.y)
@@ -313,9 +542,9 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
       timeout: 15_000,
     })
     await page.mouse.up()
-    await expect.poll(async () => (await selected(page)).length).toBeGreaterThan(20)
+    await expect(selectedCheckboxes(page)).toHaveCount(0)
     await page.keyboard.press('Control+c')
-    await expect.poll(() => readClipboard(page)).toMatch(/^Line 1\n\nLine 2\n[\s\S]*Line 40\n/)
+    await expect.poll(() => readClipboard(page)).toMatch(/^ne 1\n\nLine 2\n[\s\S]*Line 40\n/)
   })
 
   test('a copy has a formatted form and a plain one, and pastes back with all it had', async ({
@@ -400,6 +629,25 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
       .poll(() => readClipboard(page))
       .toBe('- Groceries **today**\n  - Milk\n    - Oat\n  - Bread\n')
 
+    // Plain text is what a paste of it brings, though the same words were just copied with formatting.
+    await text(page, first).click({ button: 'right' })
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Copy(?! (as|link))/ })
+      .click()
+    await text(page, first).click({ button: 'right' })
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Copy as/ })
+      .click()
+    await activeMenu(page).getByRole('menuitem', { name: 'Plain text', exact: true }).click()
+    await text(page, third).click({ button: 'right' })
+    await activeMenu(page)
+      .getByRole('menuitem', { name: /^Paste/ })
+      .click()
+    await expect.poll(async () => (await childIds(page, seeded.pageId)).length).toBe(4)
+    const plain = (await childIds(page, seeded.pageId)).at(-1) as string
+    expect(await contentOf(page, plain)).toBe('Groceries today')
+    await ipc(page, 'delete_block', { blockId: plain })
+
     await text(page, second).click({ button: 'right' })
     await activeMenu(page).getByRole('menuitem', { name: /^Cut/ }).click()
     await expect.poll(() => childIds(page, seeded.pageId)).toEqual([first, third])
@@ -471,6 +719,18 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
           (await ipc<{ todo_state: string }>(page, 'get_block', { blockId: milk })).todo_state,
       )
       .toBe('DONE')
+
+    // A link's own drag takes the press over, and a click on a page link opens the page.
+    await ipc(page, 'edit_block', {
+      blockId: second,
+      toText: `[[${SEED_IDS.PAGE_QUICK_NOTES}]] and more`,
+    })
+    await openPageByTitle(page, 'Quick Notes')
+    await openPageByTitle(page, TITLE)
+    const link = text(page, second).getByTestId('block-link-chip')
+    await link.click()
+    await expect(page.getByTestId('block-tree').first()).not.toContainText('and more')
+    await openPageByTitle(page, TITLE)
 
     await row(page, third).hover()
     const handle = await centerOf(row(page, third).getByTestId('drag-handle'), 'the handle')

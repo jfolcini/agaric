@@ -8,14 +8,17 @@
  * `data-pm-slice` does.
  */
 
-import { parse } from '@/editor/markdown-serializer'
+import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
+import { parse, serialize } from '@/editor/markdown-serializer'
 import {
   type DocumentBlock,
+  DocumentLayout,
   parsePastedText,
   pushDocumentLines,
 } from '@/editor/source-buffer-document'
 import type { BlockLevelNode, DocNode, InlineNode, PMMark } from '@/editor/types'
 import { type CopiedForms, plainCopySource } from '@/lib/clipboard'
+import type { ListStyle } from '@/lib/list-style'
 import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -33,6 +36,35 @@ function documentTextIn(html: string): string | null {
   const encoded = new RegExp(`\\s${ATTRIBUTE}="([A-Za-z0-9+/=]*)"`).exec(html)?.[1]
   if (encoded === undefined) return null
   return new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)))
+}
+
+/** A block as the page shows it, or the part of it that is selected. */
+export interface ShownBlock {
+  depth: number
+  style: ListStyle
+  todoState: string | null
+  doc: DocNode
+}
+
+/** The Document text of `blocks`, in the order shown. */
+export function documentTextOf(blocks: readonly ShownBlock[]): string {
+  const layout = new DocumentLayout()
+  const lines: string[] = []
+  /** The depths of the block before and those it is under: the blocks can start deeper than they end. */
+  const open: number[] = []
+  for (const { depth, style, todoState, doc } of blocks) {
+    while ((open.at(-1) ?? -1) >= depth) open.pop()
+    const { blank, indent, marker, taskMarker } = layout.place(
+      open.length,
+      style === 'none' ? '' : style === 'bullet' ? '- ' : '1. ',
+      todoState,
+      false,
+    )
+    open.push(depth)
+    if (blank) lines.push('')
+    pushDocumentLines(lines, indent, marker, taskMarker, serialize(doc, notifyUnknownNodeTypeToast))
+  }
+  return `${lines.join('\n')}\n`
 }
 
 /** The Document text of a paste of our own copy; null for one from elsewhere. */

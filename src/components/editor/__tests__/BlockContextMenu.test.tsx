@@ -689,9 +689,7 @@ describe('BlockContextMenu', () => {
     renderMenu()
 
     const separators = document.querySelectorAll('[data-slot="separator"]')
-    // The link group is now always present ("Copy block reference"),
-    // so the default menu has 5 groups (link · tasks · move/arrange · view ·
-    // delete) → 4 separators.
+    // Five groups (clipboard · tasks · move/arrange · view · delete) → 4 separators.
     expect(separators.length).toBe(4)
   })
 
@@ -2013,10 +2011,10 @@ describe('BlockContextMenu actions bag (#1020)', () => {
     expect(within(menu).queryByText(t('contextMenu.setPriority1'))).not.toBeInTheDocument()
     // hasChildren=true but no onToggleCollapse → no Collapse row.
     expect(within(menu).queryByText(t('contextMenu.collapse'))).not.toBeInTheDocument()
-    // No `pageRefId` passed here → "Copy page reference" stays absent.
+    // No `pageRefId` passed here → "Page reference" stays absent.
     expect(within(menu).queryByText(t('contextMenu.copyPageRef'))).not.toBeInTheDocument()
 
-    // Top-level: Delete, Copy block reference, and the Move & arrange toggle —
+    // Top-level: Delete, Copy link, Copy as and the Move & arrange toggle —
     // no extra dead rows.
     expect(screen.getAllByRole('menuitem')).toHaveLength(4)
 

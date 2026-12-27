@@ -40,6 +40,8 @@ export function plainCopySource(text: string): string | null {
  * toast unchanged.
  */
 export async function writeText(text: string): Promise<void> {
+  // This text may be the last copy's with its formatting left out on purpose.
+  lastCopy = null
   try {
     const { writeText: pluginWriteText } = await import('@tauri-apps/plugin-clipboard-manager')
     await pluginWriteText(text)

@@ -25,7 +25,7 @@ import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { StaticBlockAttachments } from '@/components/editor/StaticBlockAttachments'
 import { StaticQueryBlock } from '@/components/editor/StaticQueryBlock'
 import { useRichContent } from '@/components/editor/useRichContent'
-import { type TextPoint, textPointAtClick } from '@/editor/click-caret'
+import { highlightIn, type TextPoint, textPointAtClick, type TextSpan } from '@/editor/click-caret'
 import { parse } from '@/editor/markdown-serializer'
 import { useBatchAttachments } from '@/hooks/useBatchAttachments'
 import { inlineImageIds } from '@/lib/attachment-ref'
@@ -37,7 +37,7 @@ export interface StaticBlockProps {
   textId?: string | undefined
   content: string
   /** Called on a click that starts editing, with where in the text it landed. */
-  onFocus: (blockId: string, caret?: TextPoint) => void
+  onFocus: (blockId: string, caret?: TextPoint | TextSpan) => void
   /** Called when the user clicks a block-link chip. */
   onNavigate?: ((id: string) => void) | undefined
   /** Resolve a block/page ULID → display title. */
@@ -128,7 +128,10 @@ function StaticBlockInner({
         e.preventDefault()
         onSelect(blockId, 'range')
       } else {
-        const caret = textPointAtClick(e.currentTarget, content, e.clientX, e.clientY)
+        // The release of a drag, or of a double or triple click, keeps what it highlighted.
+        const caret =
+          highlightIn(e.currentTarget, content) ??
+          textPointAtClick(e.currentTarget, content, e.clientX, e.clientY)
         if (caret === null) onFocus(blockId)
         else onFocus(blockId, caret)
       }

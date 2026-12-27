@@ -1,16 +1,18 @@
 /**
- * Selecting blocks by dragging a mouse over them. A drag that starts on a
- * block's text selects that text, and once it leaves the block, the blocks it
- * crosses, growing and shrinking with the pointer and scrolling at the edges;
- * back in the first block it selects text again. One that starts beside the
- * text selects blocks from the start. The page never holds a text selection
- * over several blocks, which a copy would take with the app's own markup.
+ * What dragging a mouse over blocks selects. A drag that starts on text
+ * highlights the words it crosses, over any number of blocks: the browser draws
+ * that itself, but neither out of the block being edited nor from a press that
+ * keeps another block's editor (`keepEditorUntilClick`), so those drags leave
+ * the editor and highlight from here. One that starts beside the text selects
+ * whole blocks, growing and shrinking with the pointer. Both scroll at the
+ * edges. `highlight-copy.ts` copies a highlight.
  *
  * Touch keeps its own gestures. A press on a control, the drag handle or a
  * link the browser drags is theirs.
  */
 
 import { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import type { StoreApi } from 'zustand'
 
 import { caretAt } from '@/editor/click-caret'
@@ -19,7 +21,7 @@ import { shouldReduceMotion } from '@/lib/preferences'
 import { scrollParentY } from '@/lib/scroll-parent'
 import { MOUSE_DRAG_ACTIVATION_DISTANCE } from '@/lib/touch-press'
 import type { MountedIds } from '@/lib/zoom-scope'
-import { useBlockStore } from '@/stores/blocks'
+import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 
@@ -28,7 +30,7 @@ const TEXT = '.block-static, .block-editor'
 const CONTROL =
   'button, input, select, textarea, video, audio, iframe, [role="button"], [role="checkbox"]'
 
-/** On the root element while blocks are being selected: no text is (`index.css`). */
+/** On the root element while whole blocks are being selected: no text is (`index.css`). */
 const SELECTING = 'block-drag-selecting'
 
 const idOf = (row: Element): string => row.getAttribute('data-block-id') ?? ''
@@ -42,7 +44,7 @@ function rowOf(element: Element): HTMLElement | null {
 }
 
 /** Every page's blocks shown in `area`, in order: a drag can cross the journal's days. */
-function rowsIn(area: ParentNode): HTMLElement[] {
+export function rowsIn(area: ParentNode): HTMLElement[] {
   const owned = new Set<string>()
   forEachPageStore((_pageId, store) => {
     for (const { id } of store.getState().blocks) owned.add(id)
@@ -80,106 +82,138 @@ function swallowClick(event: MouseEvent): void {
   event.stopPropagation()
 }
 
-const dropTextSelection = (): void => getSelection()?.removeAllRanges()
+const dropHighlight = (): void => getSelection()?.removeAllRanges()
 
-/** Follow a press on block `id` at `press` until it ends. Returns what ends it early. */
-function followDrag(id: string, press: PointerEvent, area: HTMLElement | null): () => void {
-  const root = document.documentElement
-  const rowOfStart = () => document.querySelector<HTMLElement>(`${ROW}[data-block-id="${id}"]`)
-  const box = rowOfStart()?.getBoundingClientRect()
-  /** Where in its row the drag starts, which scrolls with it. */
-  const from = { x: press.clientX - (box?.left ?? 0), y: press.clientY - (box?.top ?? 0) }
-  const onText = (press.target as Element).closest(TEXT) !== null
+interface Drag {
+  press: PointerEvent
+  /** What scrolls at its edges. */
+  area: HTMLElement | null
+  /** How far the pointer goes before it is a drag. */
+  distance: number
+  /** The pointer is at `x, y`, or the area scrolled under it. Whether the drag is over blocks, not within its first one. */
+  track: (x: number, y: number) => boolean
+  end?: () => void
+}
+
+/** Follow a drag until its press ends. Returns what ends it early. */
+function follow({ press, area, distance, track, end }: Drag): () => void {
   let pointer = { x: press.clientX, y: press.clientY }
-  let selecting = false
-  /** Whether the drag has selected blocks: its first block's text is then its static render's. */
-  let selected = false
+  let dragging = false
+  let overBlocks = false
   let frame: number | null = null
-
-  const select = (rows: readonly HTMLElement[], over: string): void => {
-    if (!selecting) {
-      selecting = true
-      root.classList.add(SELECTING)
-      document.addEventListener('selectionchange', dropTextSelection)
-      dropTextSelection()
-    }
-    if (!selected) {
-      selected = true
-      // The block being edited saves as it does when a press elsewhere leaves it.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-      if (!shouldReduceMotion()) frame = requestAnimationFrame(scroll)
-    }
-    const state = useBlockStore.getState()
-    if (state.selectionAnchorId === id && state.selectionFocusId === over) return
-    if (state.selectionAnchorId !== id) {
-      state.clearSelected()
-      state.rangeSelect(id, [] as unknown as MountedIds)
-    }
-    // The rows shown, which is what `MountedIds` stands for, across every mounted page.
-    if (over !== id) state.rangeSelect(over, rows.map(idOf) as unknown as MountedIds)
-  }
-
-  /** Back in the first block: its text from where the drag started to the pointer. */
-  const selectText = (): void => {
-    if (selecting) {
-      selecting = false
-      root.classList.remove(SELECTING)
-      document.removeEventListener('selectionchange', dropTextSelection)
-      useBlockStore.getState().clearSelected()
-    }
-    const at = rowOfStart()?.getBoundingClientRect()
-    const start = at && caretAt(at.left + from.x, at.top + from.y)
-    const end = caretAt(pointer.x, pointer.y)
-    if (start && end)
-      getSelection()?.setBaseAndExtent(start.node, start.offset, end.node, end.offset)
-  }
-
-  const track = (): void => {
-    const rows = rowsIn(area ?? document)
-    const over = rowAtY(rows, pointer.y)
-    if (over === undefined) return
-    if (!onText || idOf(over) !== id) select(rows, idOf(over))
-    else if (selected) selectText()
-  }
 
   /** Near the scroller's top or bottom edge, scroll it, faster the nearer. */
   const scroll = (): void => {
     frame = requestAnimationFrame(scroll)
-    const speed = area === null ? 0 : edgeSpeedY(area, pointer.y)
-    if (speed === 0 || !selecting) return
+    const speed = area === null || !overBlocks ? 0 : edgeSpeedY(area, pointer.y)
+    if (speed === 0) return
     area?.scrollBy(0, speed)
-    track()
+    overBlocks = track(pointer.x, pointer.y)
   }
 
   const move = (event: PointerEvent): void => {
     pointer = { x: event.clientX, y: event.clientY }
     const travel = Math.hypot(pointer.x - press.clientX, pointer.y - press.clientY)
-    // From the margin a few pixels are a drag: there is no text there to select.
-    if (selected || travel >= (onText ? MOUSE_DRAG_ACTIVATION_DISTANCE : 4)) track()
+    if (!dragging && travel < distance) return
+    dragging = true
+    if (!shouldReduceMotion()) frame ??= requestAnimationFrame(scroll)
+    overBlocks = track(pointer.x, pointer.y)
   }
 
-  const end = (): void => {
+  const stop = (): void => {
     if (frame !== null) cancelAnimationFrame(frame)
-    root.classList.remove(SELECTING)
-    document.removeEventListener('selectionchange', dropTextSelection)
     window.removeEventListener('pointermove', move)
-    window.removeEventListener('pointerup', end)
-    window.removeEventListener('pointercancel', end)
-    window.removeEventListener('blur', end)
-    if (!selected) return
+    window.removeEventListener('pointerup', stop)
+    window.removeEventListener('pointercancel', stop)
+    window.removeEventListener('blur', stop)
+    end?.()
+    if (!overBlocks) return
+    overBlocks = false
     // The click the release makes is the drag's: it would clear the selection, or edit a block.
     window.addEventListener('click', swallowClick, { capture: true, once: true })
     setTimeout(() => window.removeEventListener('click', swallowClick, true))
   }
   window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', end)
+  window.addEventListener('pointerup', stop)
   // The browser took the press over (a link's own drag), or the window lost its release.
-  window.addEventListener('pointercancel', end)
-  window.addEventListener('blur', end)
-  return end
+  window.addEventListener('pointercancel', stop)
+  window.addEventListener('blur', stop)
+  return stop
 }
 
-/** Select blocks by a mouse drag that starts on, or beside, one of `pageStore`'s. */
+/** A drag from text in block `id`: highlight the words from there to the pointer. */
+function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null): () => void {
+  const target = press.target as Element
+  const inEditor = target.closest('.block-editor') !== null
+  const box = target.closest(ROW)?.getBoundingClientRect()
+  /** Where in its row the drag starts. */
+  const from = { x: press.clientX - (box?.left ?? 0), y: press.clientY - (box?.top ?? 0) }
+  /** Whether the highlight is drawn from here, and where it starts. */
+  let drawn = false
+  let start: ReturnType<typeof caretAt> = null
+
+  const track = (x: number, y: number): boolean => {
+    const over = rowAtY(rowsIn(area ?? document), y)
+    if (over === undefined) return false
+    const overBlocks = idOf(over) !== id
+    const state = useBlockStore.getState()
+    if (selectCursorBlockId(state) !== null) state.clearSelected()
+    if (!drawn && state.focusedBlockId !== null && (overBlocks || !inEditor)) {
+      drawn = true
+      // The block being edited saves as it does when a press elsewhere leaves it, and shows its text.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      flushSync(() => state.setFocused(null))
+    }
+    // The browser follows the pointer and the scroll itself. Were its highlight set here too, it
+    // would find the press inside it, and drag the text.
+    if (!drawn) return overBlocks
+    const end = caretAt(x, y)
+    if (end === null) return overBlocks
+    if (start?.node.isConnected !== true) {
+      const at = document.querySelector(`${ROW}[data-block-id="${id}"]`)?.getBoundingClientRect()
+      start = at === undefined ? null : caretAt(at.left + from.x, at.top + from.y)
+    }
+    if (start) getSelection()?.setBaseAndExtent(start.node, start.offset, end.node, end.offset)
+    return overBlocks
+  }
+  return follow({ press, area, distance: MOUSE_DRAG_ACTIVATION_DISTANCE, track })
+}
+
+/** A drag from beside block `id`: select the blocks from it to the pointer. */
+function blocksDrag(id: string, press: PointerEvent, area: HTMLElement | null): () => void {
+  const root = document.documentElement
+  let selecting = false
+  const track = (_x: number, y: number): boolean => {
+    const rows = rowsIn(area ?? document)
+    const over = rowAtY(rows, y)
+    if (over === undefined) return selecting
+    if (!selecting) {
+      selecting = true
+      root.classList.add(SELECTING)
+      document.addEventListener('selectionchange', dropHighlight)
+      dropHighlight()
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    }
+    const state = useBlockStore.getState()
+    const overId = idOf(over)
+    if (state.selectionAnchorId === id && state.selectionFocusId === overId) return true
+    if (state.selectionAnchorId !== id) {
+      state.clearSelected()
+      state.rangeSelect(id, [] as unknown as MountedIds)
+    }
+    // The rows shown, which is what `MountedIds` stands for, across every mounted page.
+    if (overId !== id) state.rangeSelect(overId, rows.map(idOf) as unknown as MountedIds)
+    return true
+  }
+  const end = (): void => {
+    root.classList.remove(SELECTING)
+    document.removeEventListener('selectionchange', dropHighlight)
+  }
+  // There is no text to select there, so a few pixels are a drag.
+  return follow({ press, area, distance: 4, track, end })
+}
+
+/** Highlight text, or select blocks, by a mouse drag that starts on, or beside, one of `pageStore`'s. */
 export function useBlockDragSelect(pageStore: StoreApi<PageBlockState>): void {
   useEffect(() => {
     let end: (() => void) | null = null
@@ -191,7 +225,8 @@ export function useBlockDragSelect(pageStore: StoreApi<PageBlockState>): void {
       const row = pressedRow(target, event.clientY)
       if (row === null || !storeOwnsBlock(pageStore, idOf(row))) return
       end?.()
-      end = followDrag(idOf(row), event, scrollParentY(row))
+      const drag = target.closest(TEXT) === null ? blocksDrag : highlightDrag
+      end = drag(idOf(row), event, scrollParentY(row))
     }
     document.addEventListener('pointerdown', down)
     return () => {

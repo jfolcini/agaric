@@ -209,4 +209,11 @@ describe('writeCopy, and readText of what it wrote', () => {
     plugin.readText.mockResolvedValue('from elsewhere')
     expect(await readText()).toBe('from elsewhere')
   })
+
+  it('the same words written as text alone are no longer our copy', async () => {
+    const { readText, writeCopy, writeText } = await import('@/lib/clipboard')
+    await writeCopy(COPY)
+    await writeText(COPY.text)
+    expect(await readText()).toBe('- one')
+  })
 })

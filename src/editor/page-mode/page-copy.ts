@@ -13,18 +13,15 @@ import { type EditorState, Plugin, Selection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { copyBlocks, reportCopyFailed } from '@/components/block-tree/copy-blocks'
+import { documentTextOf, type ShownBlock } from '@/editor/block-clipboard'
 import { CopyForms, pasteForms } from '@/editor/extensions/copy-forms'
-import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
-import { serialize } from '@/editor/markdown-serializer'
 import { deleteBlocks } from '@/editor/page-mode/page-block-actions'
 import { carriedEnd, hiddenBlocks, withSections } from '@/editor/page-mode/page-collapse'
 import { blockIndex, depthOf, startOf, subtreeEnd } from '@/editor/page-mode/page-document'
 import { pickerOpen, treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
 import type { PageTaskSource } from '@/editor/page-mode/page-tasks'
-import { DocumentLayout, pushDocumentLines } from '@/editor/source-buffer-document'
 import { blockIdOf } from '@/editor/token-ids'
-import type { DocNode } from '@/editor/types'
 import { readText } from '@/lib/clipboard'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { computeSelectionRoots } from '@/lib/tree-utils'
@@ -142,32 +139,17 @@ function blocksText(
 ): string | null {
   const { from, to, $from, $to } = selection
   if ($from.depth > 0 && $from.index(0) === $to.index(0)) return null
-  const layout = new DocumentLayout()
-  const lines: string[] = []
-  /** The depths of the block before and those it is under: the blocks can start deeper than they end. */
-  const open: number[] = []
+  const blocks: ShownBlock[] = []
   doc.cut(from, to).forEach((block) => {
-    while ((open.at(-1) ?? -1) >= depthOf(block)) open.pop()
     const id = blockIdOf(block) ?? ''
-    const style = lists?.lists.styleOf(id) ?? 'none'
-    const { blank, indent, marker, taskMarker } = layout.place(
-      open.length,
-      style === 'none' ? '' : style === 'bullet' ? '- ' : '1. ',
-      tasks?.blockOf(id)?.todo_state ?? null,
-      false,
-    )
-    open.push(depthOf(block))
-    const content = { type: 'doc', content: block.content.toJSON() } as DocNode
-    if (blank) lines.push('')
-    pushDocumentLines(
-      lines,
-      indent,
-      marker,
-      taskMarker,
-      serialize(content, notifyUnknownNodeTypeToast),
-    )
+    blocks.push({
+      depth: depthOf(block),
+      style: lists?.lists.styleOf(id) ?? 'none',
+      todoState: tasks?.blockOf(id)?.todo_state ?? null,
+      doc: { type: 'doc', content: block.content.toJSON() },
+    })
   })
-  return `${lines.join('\n')}\n`
+  return documentTextOf(blocks)
 }
 
 const PageCopyKeys = Extension.create({

@@ -357,8 +357,8 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
   // the backend renders them (`get_blocks_source`); paste hands the clipboard
   // text to `paste_blocks`, which parses it back into a block subtree after
   // the anchor block. These operate on BLOCK SELECTIONS only, so they must NOT
-  // fire (or `preventDefault`) when a roving editor is focused — the browser's
-  // native text copy/cut/paste owns those keystrokes inside an editor.
+  // fire (or `preventDefault`) when a roving editor is focused: there the editor
+  // has the keys, and with only a caret `use-block-keyboard.ts` copies its block.
   //
   // ownership gate: every mounted tree (journal week and stream) runs this
   // listener over the one GLOBAL selection, so only the tree that owns the

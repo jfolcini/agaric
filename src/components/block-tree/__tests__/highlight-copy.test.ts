@@ -1,0 +1,93 @@
+/** Which words of which blocks a highlight takes. Dragging one is `e2e/copy-blocks.spec.ts`'s. */
+
+import { getSchema } from '@tiptap/core'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { makeBlock } from '@/__tests__/fixtures'
+import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
+import { createPageBlockStore } from '@/stores/page-blocks'
+
+type PageStore = ReturnType<typeof createPageBlockStore>
+const mounted = vi.hoisted(() => [] as PageStore[])
+vi.mock('@/stores/page-blocks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/stores/page-blocks')>()),
+  forEachPageStore: (fn: (pageId: string, store: PageStore) => void) =>
+    mounted.forEach((store, i) => fn(`DAY_${i}`, store)),
+}))
+const writeCopy = vi.hoisted(() => vi.fn((_copy: { text: string }) => Promise.resolve()))
+vi.mock('@/lib/clipboard', () => ({ writeCopy, rememberCopy: vi.fn() }))
+
+const schema = getSchema([Document, Paragraph, Text])
+
+/** Rows as the tree draws them; one named after `…` is out of view, so it shows no text. */
+function show(...days: [id: string, depth: number, style?: string][][]): void {
+  for (const [day, rows] of days.entries()) {
+    const store = createPageBlockStore(`DAY_${day}`)
+    store.setState({
+      blocks: rows.map(([id, depth]) => makeBlock({ id, depth, content: `${id} text` })),
+    })
+    mounted.push(store)
+    const list = document.createElement('ul')
+    list.innerHTML = rows
+      .map(
+        ([id, , style = 'none']) =>
+          `<li data-block-id="${id}" data-list="${style}">${
+            id.startsWith('far')
+              ? ''
+              : `<div class="block-static" data-block-id="${id}"><p>${id} text</p></div>`
+          }</li>`,
+      )
+      .join('')
+    document.body.append(list)
+  }
+}
+
+/** Highlight from `offset` in block `from` to `end` in block `to`, and copy it. */
+async function copied(from: string, offset: number, to: string, end: number): Promise<unknown> {
+  const words = (id: string) => document.querySelector(`li[data-block-id="${id}"] p`)?.firstChild
+  getSelection()?.setBaseAndExtent(words(from) as Node, offset, words(to) as Node, end)
+  await copyHighlight(highlightedBlocks(), schema)
+  return writeCopy.mock.calls[0]?.[0].text
+}
+
+beforeEach(() => {
+  mounted.length = 0
+  writeCopy.mockClear()
+})
+
+afterEach(() => {
+  getSelection()?.removeAllRanges()
+  document.body.innerHTML = ''
+})
+
+describe('copyHighlight', () => {
+  it('takes part of the first and last block and all between, over two days and out of view', async () => {
+    show(
+      [
+        ['one', 0],
+        ['far', 1, 'bullet'],
+      ],
+      [['two', 0, 'ordered']],
+    )
+    expect(await copied('one', 2, 'two', 5)).toBe('- e text\n  - far text\n1. two t\n')
+  })
+
+  it('leaves out a block it only touches the edge of', async () => {
+    show([
+      ['one', 0],
+      ['two', 0],
+      ['three', 0],
+    ])
+    expect(await copied('one', 8, 'three', 0)).toBe('two text')
+  })
+
+  it('nothing highlighted is no block, and no copy', async () => {
+    show([['one', 0]])
+    expect(highlightedBlocks()).toEqual([])
+    await copyHighlight([], schema)
+    expect(writeCopy).not.toHaveBeenCalled()
+  })
+})

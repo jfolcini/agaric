@@ -1,6 +1,6 @@
 /** Copying and cutting blocks of one tree: by the keys with only the caret in a block, the menu and the bar. */
 
-import { type RefObject, useCallback } from 'react'
+import { type RefObject, useCallback, useEffect } from 'react'
 import type { StoreApi } from 'zustand'
 
 import {
@@ -10,11 +10,14 @@ import {
   reportCopyFailed,
   selectionByPage,
 } from '@/components/block-tree/copy-blocks'
+import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { isEditableTarget } from '@/lib/keyboard-config'
 import { getDragDescendants } from '@/lib/tree-utils'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
+import { storeOwnsBlock } from '@/stores/page-blocks'
 
 interface BlockCopyParams {
   pageStore: StoreApi<PageBlockState>
@@ -45,6 +48,14 @@ export function useBlockCopy({
 }: BlockCopyParams): BlockCopy {
   const copy = useCallback(
     async (ids: string[], cut: boolean) => {
+      const view = rovingEditorRef.current?.editor?.view
+      const edited = useBlockStore.getState().focusedBlockId
+      // The menu opened on words selected in the block being edited: as with the keys, they go.
+      if (view?.state.selection.empty === false && ids.length === 1 && ids[0] === edited) {
+        const { copySelectedText } = await import('@/editor/extensions/copy-forms')
+        await copySelectedText(view, cut)
+        return true
+      }
       const state = pageStore.getState()
       const { selectedBlockIds } = useBlockStore.getState()
       const pages = ids.every((id) => selectedBlockIds.includes(id))
@@ -83,5 +94,40 @@ export function useBlockCopy({
     },
     [pageStore, rovingEditorRef, copy],
   )
+  // Text highlighted over blocks: `Ctrl+C` or the system's *Copy* takes it, Escape drops it, and a
+  // right-click on it keeps the web view's menu, as the block menu acts on whole blocks. The tree
+  // of its first block answers: a highlight can span the journal's days.
+  useEffect(() => {
+    const highlightFrom = (target: EventTarget | null) => {
+      const blocks = isEditableTarget(target) ? [] : highlightedBlocks()
+      return storeOwnsBlock(pageStore, blocks[0]?.block.id ?? null) ? blocks : []
+    }
+    const onCopy = (e: ClipboardEvent) => {
+      const schema = rovingEditorRef.current?.editor?.schema
+      if (schema === undefined || e.defaultPrevented) return
+      const blocks = highlightFrom(e.target)
+      if (blocks.length === 0) return
+      e.preventDefault()
+      copyHighlight(blocks, schema).catch(reportCopyFailed)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || highlightFrom(e.target).length === 0) return
+      e.preventDefault()
+      getSelection()?.removeAllRanges()
+    }
+    const onContextMenu = (e: MouseEvent) => {
+      if (!(e.target instanceof Element) || e.target.closest('.block-static') === null) return
+      // In one block it is the word a right-click selects on macOS.
+      if (highlightFrom(e.target).length > 1) e.stopPropagation()
+    }
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('contextmenu', onContextMenu, true)
+    return () => {
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('contextmenu', onContextMenu, true)
+    }
+  }, [pageStore, rovingEditorRef])
   return { copy, copyAtCaret }
 }

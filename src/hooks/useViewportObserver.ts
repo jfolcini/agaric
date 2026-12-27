@@ -65,6 +65,13 @@ export const HYDRATION_ROWS_PER_FRAME = 4
  */
 const measuredHeights = new Map<string, number>()
 
+/** Whether the page's text highlight starts or ends in `row`: a placeholder would cut it short. */
+function holdsHighlightEnd(row: Element): boolean {
+  const selection = getSelection()
+  if (selection === null || selection.isCollapsed) return false
+  return row.contains(selection.anchorNode) || row.contains(selection.focusNode)
+}
+
 export interface ViewportObserver {
   /**
    * Returns a memoized ref callback scoped to `id`. Calling
@@ -250,7 +257,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
           } else if (!entry.isIntersecting) {
             // A row scrolled back out before its frame came up stays a placeholder.
             pendingHydration.delete(id)
-            if (!set.has(id)) {
+            if (!set.has(id) && !holdsHighlightEnd(entry.target)) {
               measuredHeights.set(id, entry.boundingClientRect.height)
               set.add(id)
               notify(id)

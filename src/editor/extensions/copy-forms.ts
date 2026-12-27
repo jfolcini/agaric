@@ -15,13 +15,17 @@ import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import { insideListOrTable, PAGE_BLOCK } from '@/editor/page-mode/page-document'
 import type { DocNode } from '@/editor/types'
-import { type CopiedForms, rememberCopy } from '@/lib/clipboard'
+import { type CopiedForms, rememberCopy, writeCopy } from '@/lib/clipboard'
 
 /**
  * The selection's content within one block. Text within one paragraph, heading
  * or code line is text alone, so a few words of a heading paste as words.
  */
-function selectedText({ doc, selection, schema }: EditorState): DocNode {
+export function selectedText({
+  doc,
+  selection,
+  schema,
+}: Pick<EditorState, 'doc' | 'selection' | 'schema'>): DocNode {
   const { $from, $to, from, to } = selection
   const { parent } = $from
   if ($from.sameParent($to) && parent.isTextblock) {
@@ -37,6 +41,18 @@ function selectedText({ doc, selection, schema }: EditorState): DocNode {
     type: 'doc',
     content: (block?.type.name === PAGE_BLOCK ? block.content : content).toJSON(),
   }
+}
+
+const selectedForms = (state: EditorState): CopiedForms => {
+  const doc = selectedText(state)
+  return copiedTextForms(doc, serialize(doc, notifyUnknownNodeTypeToast))
+}
+
+/** Copy the text selected in `view`, for a menu, which has no `copy` event to answer. */
+export async function copySelectedText(view: EditorView, cut: boolean): Promise<void> {
+  await writeCopy(selectedForms(view.state))
+  if (cut) view.dispatch(view.state.tr.deleteSelection())
+  view.focus()
 }
 
 /** Paste `text`, or `html` where there is any, as a key press with it on the clipboard does. */
@@ -73,13 +89,7 @@ export const CopyForms = Extension.create<CopyFormsOptions>({
       if (event.clipboardData === null || state.selection.empty) return false
       if (state.selection.ranges.length > 1) return false
       const blocks = blocksText(state)
-      let forms: CopiedForms
-      if (blocks === null) {
-        const doc = selectedText(state)
-        forms = copiedTextForms(doc, serialize(doc, notifyUnknownNodeTypeToast))
-      } else {
-        forms = copiedForms(blocks)
-      }
+      const forms = blocks === null ? selectedForms(state) : copiedForms(blocks)
       if (forms.documentText === '') return false
       event.preventDefault()
       event.clipboardData.clearData()

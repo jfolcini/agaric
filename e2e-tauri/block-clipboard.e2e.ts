@@ -402,6 +402,86 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     expect(text).not.toMatch(/ (?:class|style)=/)
   })
 
+  it('copies the words highlighted over two blocks, and a word highlighted in one stays so', async () => {
+    // Out of the editor: the highlight is the page's own.
+    await browser.keys(['Escape'])
+    await $(EDITOR).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await browser.keys(['Escape'])
+    /** Where character `at` of the block showing `marker` is on screen. */
+    const pointAt = (marker: string, at: number) =>
+      browser.execute(
+        (words: string, offset: number) => {
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.textContent !== words) continue
+            if (node.parentElement?.closest('.block-static') == null) continue
+            const range = document.createRange()
+            range.setStart(node, offset)
+            range.setEnd(node, offset + 1)
+            const box = range.getBoundingClientRect()
+            return { x: Math.round(box.left), y: Math.round(box.top + box.height / 2) }
+          }
+          throw new Error(`no block shows ${words}`)
+        },
+        marker,
+        at,
+      )
+    const highlighted = () =>
+      browser.execute(() => (getSelection()?.toString() ?? '').split(/\s+/).filter(Boolean))
+    const from = await pointAt(OUTER, 5)
+    const to = await pointAt(INNER, 9)
+    for (const [start, end] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      await browser.keys(['Escape'])
+      await browser
+        .action('pointer')
+        .move({ ...start, origin: 'viewport' })
+        .down()
+        .move({ ...end, origin: 'viewport', duration: 300 })
+        .up()
+        .perform()
+      expect(await highlighted()).toEqual([OUTER.slice(5), INNER.slice(0, 9)])
+      expect(await $(EDITOR).isExisting()).toBe(false)
+      await browser.keys(['Control', 'c'])
+      await browser.waitUntil(
+        async () =>
+          (await clipboardText()).trimEnd() === `- ${OUTER.slice(5)}\n  - ${INNER.slice(0, 9)}`,
+        {
+          timeout: ACTION_TIMEOUT,
+          timeoutMsg: 'Ctrl+C never copied the words highlighted over two blocks',
+        },
+      )
+      await invoke('plugin:clipboard-manager|write_text', { text: '' })
+    }
+
+    await browser.keys(['Escape'])
+    const word = await pointAt(OUTER, 7)
+    await browser
+      .action('pointer')
+      .move({ ...word, origin: 'viewport' })
+      .down()
+      .up()
+      .pause(80)
+      .down()
+      .up()
+      .perform()
+    await $(EDITOR).waitForExist({ timeout: ACTION_TIMEOUT })
+    await browser.waitUntil(async () => (await highlighted()).length === 1, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'a double-click opened the block with nothing highlighted',
+    })
+    const [chosen] = await highlighted()
+    await browser.keys(['Control', 'c'])
+    await browser.waitUntil(async () => (await clipboardText()).trimEnd() === chosen, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+C after a double-click never copied the word',
+    })
+    const pasted = await systemClipboardHtml()
+    expect(pasted).toContain(`>${chosen}<`)
+  })
+
   it('puts the integrity section in the bug report, copies the body verbatim, and saves the ZIP with the logs (#5741, #5740)', async () => {
     await waitForAppReady()
     await navigateTo('Journal')

@@ -27,6 +27,12 @@ export interface TextPoint {
   bias: 'before' | 'after'
 }
 
+/** Text highlighted in a block; a null end is the block's own. */
+export interface TextSpan {
+  from: TextPoint | null
+  to: TextPoint | null
+}
+
 interface DocJson {
   type?: string
   text?: string
@@ -194,4 +200,32 @@ export function posAtTextPoint(doc: PMNode, point: TextPoint): number | null {
     return false
   })
   return found ?? lastEnd
+}
+
+/** What the page's highlight covers of `content`, whose static render is `root`; null where it covers none. */
+export function highlightIn(root: Node, content: string): TextSpan | null {
+  const selection = getSelection()
+  if (selection === null || selection.isCollapsed) return null
+  const range = selection.getRangeAt(0)
+  if (!range.intersectsNode(root)) return null
+  const at = (node: Node, offset: number) =>
+    root.contains(node) ? textPointAt(root, content, { node, offset }) : null
+  return {
+    from: at(range.startContainer, range.startOffset),
+    to: at(range.endContainer, range.endOffset),
+  }
+}
+
+/** The positions of `span` in `doc`. */
+export function posOfSpan(doc: PMNode, { from, to }: TextSpan): { from: number; to: number } {
+  let start: number | null = null
+  doc.descendants((node, pos) => {
+    if (node.isTextblock) start ??= pos + 1
+    return start === null
+  })
+  const end = to ?? { textOffset: Infinity, bias: 'after' }
+  return {
+    from: (from === null ? start : posAtTextPoint(doc, from)) ?? 0,
+    to: posAtTextPoint(doc, end) ?? doc.content.size,
+  }
 }
