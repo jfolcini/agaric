@@ -104,6 +104,36 @@ function sidebarBookmarkRows(scope: Page | Locator) {
   return scope.getByTestId('sidebar-bookmarks').locator('[data-sidebar="menu-button"]')
 }
 
+/** The vertical middle of an element on screen. */
+async function middleOf(el: Locator): Promise<number> {
+  const box = await el.boundingBox()
+  if (box === null) throw new Error('not rendered')
+  return box.y + box.height / 2
+}
+
+/** What ends a sidebar row is in the middle of the row and level with its name. */
+async function expectMiddleOfRow(end: Locator, row: Locator, name: string): Promise<void> {
+  const at = await middleOf(end)
+  expect(Math.abs(at - (await middleOf(row)))).toBeLessThanOrEqual(1)
+  expect(Math.abs(at - (await middleOf(row.getByText(name, { exact: true }))))).toBeLessThanOrEqual(
+    1,
+  )
+}
+
+/** The first bookmark's remove button and the Trash row's count, one block trashed. */
+async function expectRowEndsInTheMiddle(scope: Page | Locator): Promise<void> {
+  await expectMiddleOfRow(
+    scope.getByRole('button', { name: 'Remove Quick Notes from bookmarks', exact: true }),
+    sidebarBookmarkRows(scope).first(),
+    'Quick Notes',
+  )
+  await expectMiddleOfRow(
+    scope.locator('[data-sidebar="menu-badge"]'),
+    scope.getByRole('button', { name: 'Trash, 1 item', exact: true }),
+    'Trash',
+  )
+}
+
 async function openPagesView(page: import('@playwright/test').Page) {
   await page
     .locator('[data-slot="sidebar"]')
@@ -354,6 +384,13 @@ test.describe('Sidebar Bookmarks section @pages', () => {
     await bookmarkSeedPages(page)
   })
 
+  test('the remove button and the Trash count are in the middle of their rows', async ({
+    page,
+  }) => {
+    await ipc(page, 'delete_block', { blockId: SEED_IDS.BLOCK_GS_1 })
+    await expectRowEndsInTheMiddle(page.locator('[data-slot="sidebar"]'))
+  })
+
   test('a row’s remove action unbookmarks the page everywhere', async ({ page }) => {
     const rows = sidebarBookmarkRows(page)
     await expect(rows).toHaveText(['Quick Notes', 'Projects', 'Meetings'])
@@ -452,6 +489,13 @@ test.describe('Sidebar bookmark reorder on touch (iPhone viewport) @pages @mobil
     await bookmarkSeedPages(page)
   })
 
+  test('the remove button and the Trash count are in the middle of their rows', async ({
+    page,
+  }) => {
+    await ipc(page, 'delete_block', { blockId: SEED_IDS.BLOCK_GS_1 })
+    await expectRowEndsInTheMiddle(await openMobileSidebar(page))
+  })
+
   test('a hold-then-drag reorders bookmarks and leaves the drawer open', async ({ page }) => {
     const drawer = await openMobileSidebar(page)
     const rows = sidebarBookmarkRows(drawer)
@@ -468,5 +512,32 @@ test.describe('Sidebar bookmark reorder on touch (iPhone viewport) @pages @mobil
     await expect
       .poll(() => storedBookmarkOrder(page))
       .toEqual(['Meetings', 'Quick Notes', 'Projects'])
+  })
+})
+
+/** A tablet keeps the pinned sidebar: a wide window with no mouse to hover with. */
+test.describe('Sidebar bookmarks on a touch tablet @pages @mobile', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true })
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await bookmarkSeedPages(page)
+  })
+
+  test('the remove button shows at rest and takes a tap beside its icon', async ({ page }) => {
+    const sidebar = page.locator('[data-slot="sidebar"]')
+    const rows = sidebarBookmarkRows(sidebar)
+    const remove = sidebar.getByRole('button', {
+      name: 'Remove Quick Notes from bookmarks',
+      exact: true,
+    })
+    await expect(remove).toHaveCSS('opacity', '1')
+    await expectMiddleOfRow(remove, rows.first(), 'Quick Notes')
+
+    const box = await remove.boundingBox()
+    if (box === null) throw new Error('not rendered')
+    // Left of the 20 px button, inside its 44 px hit area.
+    await page.touchscreen.tap(box.x - 8, box.y + box.height / 2)
+    await expect(rows).toHaveText(['Projects', 'Meetings'])
   })
 })
