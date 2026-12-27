@@ -131,6 +131,62 @@ impl LoroEngine {
         let at = own.map_or(before.at, |own| before.at.max(own.at.saturating_add(1)));
         self.place_in_space(block_id, &before.space, at)
     }
+
+    /// A live page in a space that is in the Trash, or was deleted for good,
+    /// brings the space back. A device deletes a space that holds no live
+    /// page, so the delete and the page did not know of each other. The mark
+    /// is cleared as a restore clears it: a write on the space, which a purge
+    /// of it gives way to like any other.
+    ///
+    /// `touched` is what an import changed or took. Only the spaces among it,
+    /// and those its pages are in, are looked at. Returns whether one came
+    /// back.
+    pub(super) fn bring_back_spaces<'a>(
+        &mut self,
+        touched: impl Iterator<Item = &'a str>,
+    ) -> Result<bool, AppError> {
+        let mut deleted = HashMap::new();
+        for block_id in touched {
+            let node = self.node_in_tree(block_id);
+            let Some(space) = node.and_then(|node| self.space_of_node_itself(node)) else {
+                continue;
+            };
+            if let Some(node) = self.node_in_tree(&space)
+                && (self.gone.contains(&node) || self.delete_mark(node)?.is_some())
+            {
+                deleted.insert(space, node);
+            }
+        }
+        if deleted.is_empty() {
+            return Ok(false);
+        }
+        let tree = self.tree();
+        let mut back = Vec::new();
+        for page in self.children_of(TreeParentId::Root).unwrap_or_default() {
+            let is_page = tree
+                .get_meta(page)
+                .is_ok_and(|meta| read_string(&meta, FIELD_BLOCK_TYPE).is_ok_and(|t| t == "page"));
+            if !is_page || self.delete_mark(page)?.is_some() {
+                continue;
+            }
+            let space = self.own_placement(page).map(|placed| placed.space);
+            if let Some(space) = space.and_then(|space| deleted.remove_entry(&space)) {
+                back.push(space);
+            }
+        }
+        for (space, node) in &back {
+            self.take_back(space);
+            self.clear_delete_mark(*node)?;
+        }
+        self.doc.commit();
+        Ok(!back.is_empty())
+    }
+}
+
+/// The space that the entry `value` under `key` of a page's meta puts it in.
+pub(super) fn placed_by(key: &str, value: &LoroValue) -> Option<String> {
+    let placed = read_placed(&loro::ValueOrContainer::Value(value.clone()))?;
+    key.starts_with(FIELD_SPACE_PREFIX).then_some(placed.space)
 }
 
 /// The placement an entry of a page's meta holds.
@@ -290,6 +346,203 @@ mod tests {
         a.apply_move_block("N", Some("P"), 0).unwrap();
         let node = a.node_for("N").unwrap();
         assert_eq!(a.own_placement(node), None);
+    }
+
+    const GARDEN: &str = "GARDEN";
+
+    /// [`pair`], with the space [`GARDEN`], whose one page `T` is in the Trash.
+    fn pair_with_a_garden() -> (LoroEngine, LoroEngine) {
+        let (mut a, mut b) = pair();
+        a.apply_create_block(GARDEN, "page", "Garden", None, 0)
+            .unwrap();
+        a.apply_set_property(GARDEN, "is_space", Some("true"))
+            .unwrap();
+        a.apply_create_block("T", "page", "T", None, 0).unwrap();
+        a.place_in_space("T", GARDEN, 10).unwrap();
+        a.apply_delete_block("T", "50").unwrap();
+        b.import(&a.export_snapshot().unwrap()).unwrap();
+        (a, b)
+    }
+
+    fn delete_garden(engine: &mut LoroEngine, for_good: bool) {
+        engine.apply_delete_block(GARDEN, "100").unwrap();
+        if for_good {
+            engine.apply_purge_block(GARDEN).unwrap();
+        }
+    }
+
+    fn pull(to: &mut LoroEngine, from: &LoroEngine) -> ImportDelta {
+        let update = from.export_update_since(&to.version_vector()).unwrap();
+        to.import_with_changed_purged_tagscope(&update).unwrap()
+    }
+
+    fn ids(blocks: &[agaric_core::ulid::BlockId]) -> Vec<&str> {
+        let mut ids: Vec<&str> = blocks
+            .iter()
+            .map(agaric_core::ulid::BlockId::as_str)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// What B does, and its name.
+    type Write = (&'static str, fn(&mut LoroEngine));
+
+    fn garden_is_live(engine: &LoroEngine) -> bool {
+        let is_space = engine.space_of(GARDEN).as_deref() == Some(GARDEN);
+        is_space && !engine.read_deleted(GARDEN).unwrap()
+    }
+
+    /// A deletes [`GARDEN`], for good or not, while B does `write`. Each then
+    /// pulls from the other, A first or B first, and a device that had neither
+    /// pulls last. Returns whether the garden is live, on which all agree.
+    fn garden_is_live_after(for_good: bool, write: fn(&mut LoroEngine)) -> bool {
+        let mut answers = Vec::new();
+        for a_first in [true, false] {
+            let (mut a, mut b) = pair_with_a_garden();
+            let mut c = LoroEngine::with_peer_id("DEV-C").unwrap();
+            c.import(&a.export_snapshot().unwrap()).unwrap();
+            delete_garden(&mut a, for_good);
+            write(&mut b);
+            if a_first {
+                pull(&mut a, &b);
+            }
+            pull(&mut b, &a);
+            pull(&mut a, &b);
+            pull(&mut b, &a);
+            pull(&mut c, &a);
+            assert_eq!(c.version_vector(), a.version_vector(), "C wrote nothing");
+            answers.extend([&a, &b, &c].map(garden_is_live));
+        }
+        assert!(
+            answers.iter().all(|live| *live == answers[0]),
+            "{answers:?}"
+        );
+        answers[0]
+    }
+
+    #[test]
+    fn a_live_page_in_a_deleted_space_brings_the_space_back_7901() {
+        let writes: [Write; 3] = [
+            ("a page moved there", |b| {
+                b.place_in_space("P", GARDEN, 20).unwrap();
+            }),
+            ("a page made there", |b| {
+                b.apply_create_block("NEW", "page", "new", None, 0).unwrap();
+                b.place_in_space("NEW", GARDEN, 20).unwrap();
+            }),
+            ("its page restored", |b| b.apply_restore_block("T").unwrap()),
+        ];
+        for (what, write) in writes {
+            for for_good in [false, true] {
+                assert!(garden_is_live_after(for_good, write), "{what}, {for_good}");
+            }
+        }
+    }
+
+    /// A tag stays where it is when its space is deleted, and a page in the
+    /// Trash is no page of the space.
+    #[test]
+    fn a_deleted_space_stays_deleted_without_a_live_page_in_it_7901() {
+        let writes: [Write; 4] = [
+            ("nothing", |_| {}),
+            ("a page moved elsewhere", |b| {
+                b.place_in_space("P", S2, 20).unwrap();
+            }),
+            ("a tag made there", |b| {
+                b.apply_create_block("TAG", "tag", "herb", None, 0).unwrap();
+                b.place_in_space("TAG", GARDEN, 20).unwrap();
+            }),
+            ("a page moved there and deleted", |b| {
+                b.place_in_space("P", GARDEN, 20).unwrap();
+                b.apply_delete_block("P", "100").unwrap();
+            }),
+        ];
+        for (what, write) in writes {
+            for for_good in [false, true] {
+                assert!(!garden_is_live_after(for_good, write), "{what}, {for_good}");
+            }
+        }
+    }
+
+    /// The import that brings the space back takes no row of it, and has all
+    /// projected: the restore it wrote is in no diff.
+    #[test]
+    fn an_import_that_brings_a_space_back_reports_every_block_7901() {
+        let (mut a, mut b) = pair_with_a_garden();
+        delete_garden(&mut a, true);
+        b.apply_restore_block("T").unwrap();
+
+        let delta = pull(&mut b, &a);
+
+        assert_eq!(ids(&delta.purged), Vec::<&str>::new());
+        assert_eq!(ids(&delta.changed), [GARDEN, "O", "P", "T"]);
+        assert_eq!(ids(&delta.rank_only), Vec::<&str>::new());
+        assert_eq!(delta.tag_scope, TagScope::Global);
+        let delta = pull(&mut a, &b);
+        assert_eq!(ids(&delta.changed), [GARDEN, "O", "P", "T"]);
+    }
+
+    /// An import that deletes a space nobody wrote in reports what it changed
+    /// and no more.
+    #[test]
+    fn an_import_that_deletes_a_space_reports_the_space_alone_7901() {
+        let (mut a, mut b) = pair_with_a_garden();
+        delete_garden(&mut a, false);
+        assert_eq!(ids(&pull(&mut b, &a).changed), [GARDEN]);
+        a.apply_purge_block(GARDEN).unwrap();
+        let delta = pull(&mut b, &a);
+        assert_eq!(ids(&delta.purged), [GARDEN]);
+        assert_eq!(ids(&delta.changed), ["O", "P", "T"], "each moved up");
+        assert_eq!(ids(&delta.rank_only), ["O", "P", "T"]);
+    }
+
+    /// The purge of a space that came back is forgotten without the space.
+    #[test]
+    fn a_space_that_came_back_outlives_its_purge_7901() {
+        let (mut a, mut b) = pair_with_a_garden();
+        delete_garden(&mut a, true);
+        b.place_in_space("P", GARDEN, 20).unwrap();
+        pull(&mut a, &b);
+        let delta = pull(&mut b, &a);
+        assert_eq!(
+            delta.kept,
+            [],
+            "B is told nothing: the space is not in the Trash"
+        );
+
+        assert!(a.settle_purges(&[b.version_vector()]).unwrap());
+        pull(&mut b, &a);
+
+        for engine in [&a, &b] {
+            assert!(!engine.has_purges());
+            assert!(garden_is_live(engine));
+            assert_eq!(engine.space_of("P").as_deref(), Some(GARDEN));
+        }
+    }
+
+    /// C is paired with B alone, so A carries its purge out without C's word.
+    /// C puts a page in the space before it hears of either.
+    #[test]
+    fn a_page_put_in_a_space_whose_purge_was_carried_out_brings_it_back_7901() {
+        let (mut a, mut b) = pair_with_a_garden();
+        let mut c = LoroEngine::with_peer_id("DEV-C").unwrap();
+        c.import(&a.export_snapshot().unwrap()).unwrap();
+        delete_garden(&mut a, true);
+        pull(&mut b, &a);
+        assert!(a.settle_purges(&[b.version_vector()]).unwrap());
+        pull(&mut b, &a);
+        assert!(!b.contains_block(GARDEN));
+        c.place_in_space("P", GARDEN, 20).unwrap();
+
+        pull(&mut c, &b);
+        pull(&mut b, &c);
+        pull(&mut a, &b);
+
+        for engine in [&a, &b, &c] {
+            assert!(garden_is_live(engine));
+            assert_eq!(engine.version_vector(), c.version_vector());
+        }
     }
 
     /// A page nested in one that leaves keeps the space it was in, without an

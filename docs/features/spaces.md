@@ -24,6 +24,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   Its saved views are deleted with it and cannot be restored.
   Neither can the items in its Trash, which is only shown for a live space: the confirmation says how many there are of each.
   *Personal* and *Work* are deleted like any other space and stay deleted.
+  A space comes back when another device put a page in it before it heard of the delete ([Sync](sync.md)).
   One exception: after the deleted space has been purged (90 days), a device that has never synced still brings its own empty *Personal* and *Work*; delete it again.
   To empty a space first, use *Move to space* on its pages (or batch-move them from the Pages view).
 - **Move a page between spaces**: page menu (⋮) › *Move to space* › pick the space.

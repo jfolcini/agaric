@@ -1,0 +1,18 @@
+# Session 5405 — a space another device deleted comes back with the page put in it (#7901)
+
+The last open part of #7901, decided on 26 December: when one device deletes a space while another puts a page in it, the space comes back on every device, also when it was deleted for good.
+
+- Before: a page is not below its space in the tree, so nothing tied the two. The space stayed in the Trash or was gone, and the page was live in a space no switcher listed. The red was `a_space_deleted_while_another_device_put_a_page_in_it_comes_back_7901` (`cargo nextest run -p agaric -E 'test(a_space_deleted_while)'`): `left: None, right: Some(("Garden", Some("accent-emerald")))` on the deleting device.
+- The rule is one function, `bring_back_spaces` (`loro/engine/space.rs`), run at the end of every import. A device deletes a space only when no live page is in it, so a live page in a deleted space means the two did not know of each other, and the import clears the space's delete mark as a restore does. It is a plain write on the space's node: the purge of the space gives way to it by the rule it already had, and every device that sees both writes the same value.
+- It was not made a derived state ("a space counts as live while a page is in it"). That would put the space back in the Trash by itself when its last page leaves, and every local command that moves, deletes or restores a page would have to write the space's row too.
+- It looks only at what the import changed or took: the spaces among it and the spaces of its pages. Only when one of those is deleted does it read the top-level pages. An import that brings a space back reports every block as changed, as any import does that wrote something itself.
+- A page put in a space also counts as a write on the space (`last_writes` in `purged.rs`). That is what takes the space back out of a purge that was already carried out (`settle_purges`) when a device that never heard of it placed the page: the existing `take_out_of_removals` does the rest.
+- That second rule made the device that placed the page count as having written on the purged space, and it would have been told "Another device deleted or moved Garden" with *Open Trash*. An import now reports as kept only what is in the Trash.
+- Only pages count. A tag stays live in a deleted space today, so a tag made there brings nothing back.
+- Pages from before the conversion have no placement of their own, only the space of their old document. `own_placement` answers for both, and `a_page_from_before_the_conversion_brings_its_deleted_space_back_7901` holds it.
+- Left as it is: restoring a page whose space is in the Trash on the same device. The page is live in a space that is not listed until the next sync, when the other device brings the space back. The Trash is shown only for a live space, so the app does not offer that restore.
+- Known limit: a device that has the purge of a space, and then gets a page into it without a command (the commands refuse a space that is not live), is not looked at.
+- Known limit: a space deleted for good on a version before format 11 took its node out at once, and a page that another device made in it before the update does not bring it back.
+- A restart that kills a device without a save (`restart(dev, false)`) fails the next pull in this file's two-device setup with or without a deleted space, so the test restarts with a save, as its neighbour does.
+
+Ran: `cargo nextest run -p agaric-engine` (1,623 passed), `just test-be-related`, `just clippy`, the mutants of the diff, and 3,000 random histories of three devices with moves (seeds 1 to 3000). Their results are in the pull request.
