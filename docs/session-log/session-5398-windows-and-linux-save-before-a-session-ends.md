@@ -28,6 +28,8 @@ Which desktop says what, from the portals' sources: the GTK portal (GNOME) and t
 
 **Seen with the real portal** (not committed): xdg-desktop-portal 1.18.4 and xdg-desktop-portal-gtk 1.15.1 on a private bus, with a throwaway `org.gnome.SessionManager` and `org.gnome.ScreenSaver`, and the debug app. `QueryEndSession` reached the app as state 2, and the session manager had its `EndSessionResponse` after 8 ms, not the portal's own second; `CancelEndSession` left the app running; `EndSession` arrived as state 3, the page was asked a third time, and the app ran on. The portal answers the session manager at once there and waits for nobody.
 
+**Seen on a Windows runner** (`desktop-boot` lane, dispatched on the branch). Run 52165016594 failed before it sent a message, on the web view folder above; its four module tests passed. Run 52176849278, on b7f68ea73, is green: the six module tests, and the step that sends the release build what Windows sends. A page that saves was answered after 3 ms, with `saved=true` in the log; a `WM_ENDSESSION` with FALSE left the app running, and the next question was answered after 2 ms; `WM_ENDSESSION` with TRUE ended it with status 0. With the page's processes suspended the answer came after 4015 ms, after 807 ms when forced, and after 0 ms for the Restart Manager.
+
 **Reds.**
 
 - `cargo nextest run -p agaric --lib -E 'test(tray::tests::a_session)'` with `save_and_go_on` answering `false`: *a session that only asks has the page save and the app goes on* failed on `assertion failed: waits`.
@@ -53,6 +55,6 @@ One assertion was edited: `useTray.test.ts` expected `['tray-saved']` after a qu
 
 **Mutants** (`just mutants-diff`, `tray.rs`): five caught, five unviable, one missed, the label check on the Windows-only line that installs the subclass. It and the mutants of the two platform files, which no Linux test build compiles, are in `mutation-accepted.tsv`.
 
-**Keeping the draft sooner** does not replace this. The draft holds the text of the block being typed, two seconds after the last key and five at most (`useDraftAutosave.ts`); a save that waits behind another one, a property or a title is in no draft. It would narrow what a crash, a `systemctl poweroff` or an Xfce log-out loses.
+**Keeping the draft sooner** does not replace this. The draft holds the text of the block being typed, two seconds after the last key and five at most (`useDraftAutosave.ts`); a save that waits behind another one, a property or a title is in no draft. It would narrow what a crash, a `systemctl poweroff` or an Xfce log-out loses, and it is cheap: one draft save is about 0.2 ms in the database (`cargo bench -p agaric --features test-util --bench io_bench -- save_draft`, in the cloud container: 166 to 180 µs alone, 192 to 212 µs beside a thousand other drafts), plus one call from the page. Not changed here.
 
 **Not covered.** A real log-out or shutdown on Windows (#6515) and on a Linux desktop (#7715). On Linux: Xfce, Plasma before 6.9, a bare window manager and `systemctl poweroff` end the app as before. On Windows: the Restart Manager of an installer is not held, and a page that has crashed is waited for like one that is slow, for the four seconds.
