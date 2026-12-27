@@ -16,7 +16,7 @@
  *     `pasteBlocks(focusedBlockId, { kind: 'text', … })`, which the backend
  *     reads as it reads pasted text, list markers as list styles.
  *
- * Whole blocks copied or cut in Agaric (`ownBlocks`) take that route before
+ * Blocks copied or cut in Agaric (`ownCopy`) take that route before
  * anything else is read, as `{ kind: 'blocks', … }`.
  *
  * With no usable HTML, plain text of more than one line, or one list line,
@@ -65,7 +65,7 @@ import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import type { OutlineBlock } from '@/editor/html-to-blocks'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
-import { ownBlocks, parseUsableHtmlBody } from '@/editor/pasted-input'
+import { ownCopy, parseUsableHtmlBody } from '@/editor/pasted-input'
 import type { DocNode } from '@/editor/types'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -464,15 +464,15 @@ export const HtmlPaste = Extension.create({
             if (!clipboard) return false
             const plainText = clipboard.getData('text/plain')
             const html = clipboard.getData('text/html')
-            const own = ownBlocks(html, plainText)
+            const own = ownCopy(html, plainText)
             const inside = inTableOrList($from)
-            const literal = plain || (inside && (own !== null || isBlockPaste(plainText)))
+            const literal = plain || (inside && (own?.kind === 'blocks' || isBlockPaste(plainText)))
             if (literal && plainText.length > 0) {
               insertLiteralLines(view, plainText)
               return true
             }
 
-            if (own !== null) {
+            if (own?.kind === 'blocks') {
               const { focusedBlockId } = useBlockStore.getState()
               dispatchPasteBlocks(view, own, plainText, focusedBlockId)
               return true
@@ -480,7 +480,7 @@ export const HtmlPaste = Extension.create({
 
             // ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks.
-            const body = html ? parseUsableHtmlBody(html) : null
+            const body = html && own === null ? parseUsableHtmlBody(html) : null
 
             // Capture the focused (paste-target) block id SYNCHRONOUSLY: the
             // conversion is async, so by the time multi-block content is routed
@@ -493,11 +493,12 @@ export const HtmlPaste = Extension.create({
               // block-paste path, and one line is read inline at the caret,
               // unless only the block path reads it in full and it is outside
               // a table or a list.
-              if (isTaskPasteLine(plainText, view.state)) return false
-              if (!isBlockPaste(plainText) && (inside || !needsBlockPath(plainText))) {
-                return pasteOneLine(view, plainText)
+              const text = own?.text ?? plainText
+              if (isTaskPasteLine(text, view.state)) return false
+              if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
+                return pasteOneLine(view, text)
               }
-              dispatchPasteBlocks(view, { kind: 'text', text: plainText }, plainText, targetBlockId)
+              dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
               return true
             }
 

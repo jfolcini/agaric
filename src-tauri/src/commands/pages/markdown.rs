@@ -361,9 +361,12 @@ pub async fn paste_blocks_inner(
         PasteInput::Text { .. } => None,
         PasteInput::Blocks { cut, .. } => Some(cut),
     };
+    let whole = cut
+        .as_ref()
+        .is_some_and(|cut| !cut.is_empty() || blocks.len() == 1);
     let landing = splice
         .as_ref()
-        .map_or(Landing::Below, |s| s.landing(&blocks, cut.is_some()));
+        .map_or(Landing::Below, |s| s.landing(&blocks, whole));
     let cut = cut.filter(|cut| !cut.is_empty());
     let mut tx = CommandTx::begin_immediate(pool, "paste_blocks").await?;
     // Rollback-safe engine apply (rewind on tx abort).

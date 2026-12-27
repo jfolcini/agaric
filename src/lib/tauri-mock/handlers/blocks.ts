@@ -1787,7 +1787,8 @@ export const blocksHandlers = {
     const anchor = pasteAnchor(anchorId)
     const { planned: parsed, warnings } = plannedFromText(input.text)
     if (parsed.length === 0) throw validationRejection('nothing to paste')
-    const landing = landingOf(parsed, splice, input.kind === 'blocks')
+    const whole = input.kind === 'blocks' && (input.cut.length > 0 || parsed.length === 1)
+    const landing = landingOf(parsed, splice, whole)
     const planned = splice && landing === 'inText' ? joinSplice(parsed, splice) : parsed
     const parentId = (anchor['parent_id'] as string | null) ?? null
     const liveSiblings = [...blocks.values()]

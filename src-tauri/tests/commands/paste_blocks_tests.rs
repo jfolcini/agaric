@@ -259,7 +259,8 @@ async fn cut(pool: &SqlitePool, mat: &Materializer, blocks: &[&BlockId]) -> Vec<
     cut.op_refs
 }
 
-/// A copy made in Agaric is blocks even when it is one plain line.
+/// A copy of one block made in Agaric is that block even when it is one plain
+/// line; several paragraphs split the line, as from anywhere else.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copied_block_never_joins_a_line() {
     let (pool, _dir) = test_pool().await;
@@ -277,15 +278,32 @@ async fn a_copied_block_never_joins_a_line() {
         &pool,
         DEV,
         &mat,
-        anchor,
+        anchor.clone(),
         cut_input("one line\n", &[]),
-        Some(splice),
+        Some(splice.clone()),
     )
     .await
     .unwrap();
     settle(&mat).await;
 
     assert_eq!(lines(&pool, &page).await, ["Hello world", "one line"]);
+
+    paste_blocks_inner(
+        &pool,
+        DEV,
+        &mat,
+        anchor,
+        cut_input("one\n\ntwo\n", &[]),
+        Some(splice),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    assert_eq!(
+        lines(&pool, &page).await,
+        ["Hello one", "twoworld", "one line"]
+    );
 }
 
 /// Cut blocks come back as themselves on another page, in order, with what is

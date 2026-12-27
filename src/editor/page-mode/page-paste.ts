@@ -33,7 +33,7 @@
  * each. A plain-text paste (Shift) goes in as ProseMirror reads its text, with no
  * paste event for the paste rules either.
  *
- * Blocks cut on another page, or copied or cut in block mode (`ownBlocks`), go
+ * Blocks cut on another page, or copied or cut in block mode (`ownCopy`), go
  * through block mode's block path below, which moves the cut ones. Blocks cut
  * here keep their ids as `page-block-ids.ts` has them; the cut is remembered
  * for a paste on another page.
@@ -82,7 +82,13 @@ import {
   PAGE_BLOCK,
 } from '@/editor/page-mode/page-document'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
-import { htmlToDocument, ownBlocks, parseUsableHtmlBody, rememberCut } from '@/editor/pasted-input'
+import {
+  htmlToDocument,
+  ownCopy,
+  type PastedBlocksInput,
+  parseUsableHtmlBody,
+  rememberCut,
+} from '@/editor/pasted-input'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
 import { blockIdOf, holdsId } from '@/editor/token-ids'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
@@ -456,15 +462,18 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     const pasteOwn = (view: EditorView, html: string): void => {
       if (!view.isDestroyed) view.pasteHTML(html)
     }
+    /** Paste `text`, what `html` holds as Document text. */
+    const pasteDocument = (view: EditorView, html: string, text: string): void => {
+      const { selection } = view.state
+      const blocks = asBlocks(text, selection, true)
+      const line = leavesBlank(selection) ? text : text.replace(LINE_MARKER, '')
+      if (blocks !== null) pasteBlocksAt(view, blocks, setStyle)
+      else if (filledLines(text).length !== 1 || !pasteOneLine(view, line)) pasteOwn(view, html)
+    }
     const pasteConverted = async (view: EditorView, html: string, body: ParentNode) => {
       try {
         const text = await htmlToDocument(body)
-        if (view.isDestroyed) return
-        const { selection } = view.state
-        const blocks = asBlocks(text, selection, true)
-        const line = leavesBlank(selection) ? text : text.replace(LINE_MARKER, '')
-        if (blocks !== null) pasteBlocksAt(view, blocks, setStyle)
-        else if (filledLines(text).length !== 1 || !pasteOneLine(view, line)) pasteOwn(view, html)
+        if (!view.isDestroyed) pasteDocument(view, html, text)
       } catch (err) {
         logger.warn('pagePaste', 'HTML conversion failed; pasting it as it is', undefined, err)
         pasteOwn(view, html)
@@ -498,11 +507,10 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       return new Slice(Fragment.from(nodes), 0, 0)
     }
     /** Blocks of ours from another page or block mode, handed to the block path; false for the rest. */
-    const pasteOwnBlocks = (view: EditorView, html: string, text: string): boolean => {
+    const pasteOwnBlocks = (view: EditorView, html: string, own: PastedBlocksInput): boolean => {
       const { selection } = view.state
       if (blockPath === undefined || !takesBlockPath(selection)) return false
-      const own = ownBlocks(html, text)
-      if (own === null || own.cut === cutHere) return false
+      if (own.cut === cutHere) return false
       // A copy from page mode is text of its document, which ProseMirror pastes.
       if (own.cut.length === 0 && html.includes('data-pm-slice')) return false
       const blockId = blockIdOf(selection.$from.node(1)) as string
@@ -553,7 +561,12 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             if (clipboard === null) return false
             const html = clipboard.getData('text/html')
             const text = clipboard.getData('text/plain')
-            if (!inCode && pasteOwnBlocks(view, html, text)) return true
+            const own = inCode ? null : ownCopy(html, text)
+            if (own?.kind === 'blocks' && pasteOwnBlocks(view, html, own)) return true
+            if (own?.kind === 'text') {
+              pasteDocument(view, html, own.text)
+              return true
+            }
             const body = inCode ? null : outsideHtml(html)
             if (body !== null) {
               void pasteConverted(view, html, body)

@@ -460,8 +460,8 @@ fn expand_or_drop(
 pub enum PasteInput {
     /// Clipboard text, an HTML paste's written as Document text (#6277 E5).
     Text { text: String },
-    /// Whole blocks copied or cut in Agaric, as the Document text of
-    /// `get_blocks_source`: always blocks, never a part of a line. `cut` names
+    /// Blocks copied or cut in Agaric, as the Document text of
+    /// `get_blocks_source`: one alone never joins a line. `cut` names
     /// the blocks a cut took away, in document order: while all of them are in
     /// the Trash the paste brings those very blocks, and copies otherwise.
     Blocks { text: String, cut: Vec<BlockId> },
@@ -551,7 +551,7 @@ impl PasteAt {
 impl PasteSplice {
     /// Where `blocks` go. One plain paragraph goes into the text wherever the
     /// caret is, and several split the line it is in the middle of; anything
-    /// else, and `whole` blocks always, takes the place of an empty block, goes
+    /// else, and blocks pasted `whole`, takes the place of an empty block, goes
     /// above a line at its start and below it otherwise, and the line stays as
     /// it is.
     pub(super) fn landing(&self, blocks: &[import::ParsedBlock], whole: bool) -> Landing {

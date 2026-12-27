@@ -90,7 +90,7 @@ The page copy and ZIP entry are one call: the ZIP drops the `# Title` line (`dro
 
 ### Paste
 
-`paste_blocks` (`src-tauri/src/commands/pages/markdown.rs`) decides where a paste lands: `PasteSplice::landing` takes the text on each side of the caret and the blocks read, and puts them in the text, in an empty block's place, or above or below the block. Page mode's `landingOf` (`src/editor/page-mode/page-paste.ts`) is its twin for the pastes that stay in that editor's document. What the clipboard holds is read the same everywhere, by `src/editor/pasted-input.ts`: the blocks of an Agaric copy first (`data-agaric-blocks`), then other HTML, then text.
+`paste_blocks` (`src-tauri/src/commands/pages/markdown.rs`) decides where a paste lands: `PasteSplice::landing` takes the text on each side of the caret and the blocks read, and puts them in the text, in an empty block's place, or above or below the block. Page mode's `landingOf` (`src/editor/page-mode/page-paste.ts`) is its twin for the pastes that stay in that editor's document. What the clipboard holds is read the same everywhere, by `src/editor/pasted-input.ts`: an Agaric copy's Document text first (`data-agaric-blocks`; without a line end it is words of one block, which paste as text), then other HTML, then text.
 
 A cut is a delete; the frontend remembers the ids it took and the text it put on the clipboard (`rememberCut`), and a paste of that text sends them as `PasteInput::Blocks { cut }`. While all of them are in the Trash, `move_cut_blocks_in_tx` restores them and moves them to the caret in one transaction: a `restore_block` and a `move_block` op each, so another device's edits to a cut block arrive on it wherever it went. Otherwise the text is pasted as copies.
 

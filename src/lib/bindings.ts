@@ -3777,8 +3777,8 @@ export type PasteInput =
 /**  Clipboard text, an HTML paste's written as Document text (#6277 E5). */
 { kind: "text"; text: string } | 
 /**
- *  Whole blocks copied or cut in Agaric, as the Document text of
- *  `get_blocks_source`: always blocks, never a part of a line. `cut` names
+ *  Blocks copied or cut in Agaric, as the Document text of
+ *  `get_blocks_source`: one alone never joins a line. `cut` names
  *  the blocks a cut took away, in document order: while all of them are in
  *  the Trash the paste brings those very blocks, and copies otherwise.
  */

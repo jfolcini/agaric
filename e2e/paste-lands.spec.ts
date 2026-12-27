@@ -208,6 +208,60 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
   })
 })
 
+test.describe('A copy made in Agaric pastes as what it is (#7964) @editor @pages', () => {
+  /** Put `source` on the clipboard as our copy does: blocks end their last line, a piece of a block's text does not. */
+  async function copyOurs(page: Page, source: string, text: string): Promise<void> {
+    const encoded = Buffer.from(source).toString('base64')
+    await copyElsewhere(page, text, `<div data-agaric-blocks="${encoded}">${text}</div>`)
+  }
+
+  for (const mode of ['blocks', 'page'] as const) {
+    test(`words into the line, blocks below it or splitting it, in ${mode} mode`, async ({
+      page,
+    }) => {
+      const title = `Copies of ours in ${mode}`
+      const linked = await seedPage(page, `Linked from ${mode}`, [[0, 'x']])
+      const { pageId, ids } = await seedPage(page, title, [
+        [0, 'Hello world'],
+        [0, 'Hello world'],
+        [0, 'Hello world'],
+      ])
+      if (mode === 'page') await openInPageMode(page, title, 3)
+      else await openPage(page, title)
+      const paste = async (index: number, block: number): Promise<void> => {
+        if (mode === 'page') {
+          await caret(page, block, 'Hello '.length)
+        } else {
+          await focusBlockById(page, ids[index] as string)
+          await selectEditorRange(page, 'Hello '.length, 'Hello '.length)
+        }
+        await page.keyboard.press('Control+v')
+      }
+
+      await copyOurs(page, `**big** [[${linked.pageId}]] `, 'big Linked ')
+      await paste(0, 0)
+      const words = [0, `Hello **big** [[${linked.pageId}]] world`]
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([words, [0, 'Hello world'], [0, 'Hello world']])
+
+      await copyOurs(page, 'one\n\ntwo\n', 'one\ntwo')
+      await paste(1, 1)
+      const split = [
+        [0, 'Hello one'],
+        [0, 'twoworld'],
+      ]
+      await expect.poll(() => stored(page, pageId)).toEqual([words, ...split, [0, 'Hello world']])
+
+      await copyOurs(page, 'whole\n', 'whole')
+      await paste(2, 3)
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([words, ...split, [0, 'Hello world'], [0, 'whole']])
+    })
+  }
+})
+
 test.describe('A paste on a selected block (#7964) @editor', () => {
   test("keeps a web page's formatting and nesting, selects what it brought, and pastes again after it", async ({
     page,

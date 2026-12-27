@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ownBlocks, pastedInput, rememberCut } from '@/editor/pasted-input'
+import { ownCopy, pastedInput, rememberCut } from '@/editor/pasted-input'
 import { logger } from '@/lib/logger'
 
 const SOURCE = '- [ ] tâche\n  - child\n'
@@ -15,26 +15,38 @@ beforeEach(() => rememberCut([], ''))
 
 describe('blocks copied or cut in Agaric', () => {
   it('are read from the HTML that carries them, not from what it shows', () => {
-    expect(ownBlocks(copyOf(SOURCE), 'tâche')).toEqual({ kind: 'blocks', text: SOURCE, cut: [] })
+    expect(ownCopy(copyOf(SOURCE), 'tâche')).toEqual({ kind: 'blocks', text: SOURCE, cut: [] })
   })
 
   it('are none in any other HTML or text, or when nothing was cut', () => {
-    expect(ownBlocks('<p>x</p>', SOURCE)).toBeNull()
-    expect(ownBlocks('', '')).toBeNull()
+    expect(ownCopy('<p>x</p>', SOURCE)).toBeNull()
+    expect(ownCopy('', '')).toBeNull()
   })
 
   it('carry the ids of the last cut in HTML or in text alone, however the clipboard ends its lines', () => {
     rememberCut(['A', 'B'], SOURCE)
-    expect(ownBlocks(copyOf(SOURCE), 'x')?.cut).toEqual(['A', 'B'])
-    expect(ownBlocks('', SOURCE.trimEnd().replaceAll('\n', '\r\n'))?.cut).toEqual(['A', 'B'])
+    expect(ownCopy(copyOf(SOURCE), 'x')).toMatchObject({ kind: 'blocks', cut: ['A', 'B'] })
+    expect(ownCopy('', SOURCE.trimEnd().replaceAll('\n', '\r\n'))).toMatchObject({
+      kind: 'blocks',
+      cut: ['A', 'B'],
+    })
   })
 
   it('carry none once the clipboard holds something else, or another cut was made', () => {
     rememberCut(['A'], SOURCE)
-    expect(ownBlocks(copyOf('- other\n'), 'other')?.cut).toEqual([])
-    expect(ownBlocks('', '- other')).toBeNull()
+    expect(ownCopy(copyOf('- other\n'), 'other')).toMatchObject({ kind: 'blocks', cut: [] })
+    expect(ownCopy('', '- other')).toBeNull()
     rememberCut(['B'], '- other\n')
-    expect(ownBlocks('', SOURCE)).toBeNull()
+    expect(ownCopy('', SOURCE)).toBeNull()
+  })
+
+  it('are text with its links in a copy of words within a block (#7964)', async () => {
+    const words = '**big** [[01AAAAAAAAAAAAAAAAAAAAAAAA]]'
+    rememberCut([], '')
+    await expect(pastedInput(copyOf(words), 'big Page')).resolves.toEqual({
+      kind: 'text',
+      text: words,
+    })
   })
 
   it('that cannot be read fall back to the rest of the clipboard, logged', async () => {

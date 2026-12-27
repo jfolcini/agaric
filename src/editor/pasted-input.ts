@@ -4,8 +4,9 @@
  * (`use-block-paste.ts`).
  *
  * A copy or cut made in Agaric carries its blocks as Document text, base64 of
- * its UTF-8, in a `data-agaric-blocks` attribute of its HTML; those are whole
- * blocks, whatever else the clipboard holds. A cut also leaves the ids of its
+ * its UTF-8, in a `data-agaric-blocks` attribute of its HTML; those are pasted,
+ * whatever else the clipboard holds. A copy of blocks ends its last line, which
+ * tells it from a copy of words within a block (`ownCopy`). A cut also leaves the ids of its
  * blocks here, so that a paste of it moves them (`paste_blocks`).
  */
 
@@ -77,12 +78,17 @@ export function rememberCut(ids: string[], text: string): void {
   lastCut = ids.length === 0 ? null : { ids, text: clipboardForm(text) }
 }
 
-/** The whole blocks of Agaric's the clipboard holds, or null for anything else. */
-export function ownBlocks(html: string, plain: string): PastedBlocksInput | null {
+/**
+ * What a copy made in Agaric holds: blocks, or the Markdown of words within one
+ * as text. Null for a clipboard from elsewhere.
+ */
+export function ownCopy(html: string, plain: string): PasteInput | null {
   const copied = copiedSource(html)
   const isCut = [copied, plain].some((t) => t !== null && clipboardForm(t) === lastCut?.text)
-  if (copied === null && !isCut) return null
-  return { kind: 'blocks', text: copied ?? plain, cut: isCut && lastCut ? lastCut.ids : [] }
+  if (isCut || copied?.endsWith('\n')) {
+    return { kind: 'blocks', text: copied ?? plain, cut: isCut && lastCut ? lastCut.ids : [] }
+  }
+  return copied === null ? null : { kind: 'text', text: copied }
 }
 
 /** `body` as Document text; the converter is loaded on first use. */
@@ -96,7 +102,7 @@ export async function htmlToDocument(body: ParentNode): Promise<string> {
 
 /** What the clipboard holds as blocks; null when it holds no text. */
 export async function pastedInput(html: string, plain: string): Promise<PasteInput | null> {
-  const own = ownBlocks(html, plain)
+  const own = ownCopy(html, plain)
   if (own !== null) return own
   const body = parseUsableHtmlBody(html)
   if (body !== null) {
