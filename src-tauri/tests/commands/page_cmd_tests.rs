@@ -8131,13 +8131,8 @@ async fn append_markdown_refusals_write_nothing() {
 // paste_blocks with a splice — a paste into a block's text
 // ----------------------------------------------------------------------
 
-/// A document with a heading first: `# Title` owns `Intro` and `## Part`
-/// (which owns `item`), and `# Next` owns the last paragraph.
-/// A heading owns what is indented under it, as a paste reads it.
-const SPLICED_DOC: &str = "# Title\n\n  Intro\n\n  ## Part\n\n    - item\n\n# Next\n\n  Last para.";
-
 /// Paste `text` into `anchor`'s text, `before` and `after` the cursor.
-async fn paste_into(
+pub(super) async fn paste_into(
     pool: &SqlitePool,
     mat: &Materializer,
     anchor: &BlockId,
@@ -8147,6 +8142,7 @@ async fn paste_into(
     let splice = PasteSplice {
         before: before.into(),
         after: after.into(),
+        remaining: None,
     };
     let resp = capture_op_refs(async {
         paste_blocks_inner(
@@ -8163,97 +8159,6 @@ async fn paste_into(
     .unwrap();
     settle(mat).await;
     resp
-}
-
-/// Each place the cursor can be: the text before it starts the first block,
-/// which the anchor becomes (keeping its id, place and child); the first
-/// block's children follow the anchor's own; the text after the cursor ends
-/// the last block. A selection is cut out by the caller, so its text is in
-/// neither half and is gone. One undo of the paste's ops puts it all back.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn paste_blocks_splices_the_document_into_the_anchors_text() {
-    for (case, stored, cursor) in [
-        ("mid-block", "Hello world", ("Hello ", "world")),
-        ("at the start", "Hello world", ("", "Hello world")),
-        ("at the end", "Hello world", ("Hello world", "")),
-        ("into an empty block", "", ("", "")),
-        ("over a selection", "Hello big world", ("Hello ", " world")),
-    ] {
-        let (pool, _dir) = test_pool().await;
-        let mat = Materializer::new(pool.clone());
-        let page = dup_page(&pool, &mat, "Dest").await;
-        let anchor = dup_child(&pool, &mat, &page, stored).await;
-        let kid = dup_child(&pool, &mat, &anchor, "kid").await;
-        let next = dup_child(&pool, &mat, &page, "next").await;
-        settle(&mat).await;
-
-        let resp = paste_into(&pool, &mat, &anchor, SPLICED_DOC, cursor).await;
-
-        let (before, after) = cursor;
-        let top = dup_children(&pool, &page).await;
-        assert_eq!(top.len(), 3, "{case}: {top:?}");
-        assert_eq!(
-            top[0],
-            (anchor.to_string(), format!("{before}# Title")),
-            "{case}: the anchor keeps its id and place and becomes the first block"
-        );
-        assert_eq!(
-            top[1].1, "# Next",
-            "{case}: the next top-level block follows it"
-        );
-        assert_eq!(
-            top[2],
-            (next.to_string(), "next".to_owned()),
-            "{case}: the anchor's next sibling comes after the paste"
-        );
-        let under_anchor: Vec<String> = dup_children(&pool, &anchor)
-            .await
-            .into_iter()
-            .map(|(_, content)| content)
-            .collect();
-        assert_eq!(
-            under_anchor,
-            ["kid", "Intro", "## Part"],
-            "{case}: the anchor keeps its child, then the first block's"
-        );
-        let part = BlockId::from(dup_children(&pool, &anchor).await[2].0.as_str());
-        assert_eq!(dup_children(&pool, &part).await[0].1, "item", "{case}");
-        let last = BlockId::from(top[1].0.as_str());
-        assert_eq!(
-            dup_children(&pool, &last).await[0].1,
-            format!("Last para.{after}"),
-            "{case}: the text after the cursor ends the last block"
-        );
-        let returned: Vec<&str> = resp.inner.blocks.iter().map(|b| b.id.as_str()).collect();
-        assert_eq!(
-            returned.len(),
-            6,
-            "{case}: the anchor and the five blocks it did not take"
-        );
-        assert_eq!(
-            returned[0],
-            anchor.as_str(),
-            "{case}: the anchor is returned first"
-        );
-
-        undo_ops_inner(&pool, DEV, &mat, resp.op_refs.clone())
-            .await
-            .unwrap();
-        settle(&mat).await;
-        assert_eq!(
-            dup_children(&pool, &page).await,
-            vec![
-                (anchor.to_string(), stored.to_owned()),
-                (next.to_string(), "next".to_owned())
-            ],
-            "{case}: one undo of the paste restores the anchor's text and drops the blocks"
-        );
-        assert_eq!(
-            dup_children(&pool, &anchor).await,
-            vec![(kid.to_string(), "kid".to_owned())],
-            "{case}: and the blocks it put under the anchor"
-        );
-    }
 }
 
 /// A done task pasted into an empty block makes it that task, its
@@ -8436,192 +8341,6 @@ async fn paste_blocks_splice_writes_the_first_blocks_task_state_on_the_anchor() 
         dup_children(&pool, &page).await,
         vec![(anchor.to_string(), String::new())]
     );
-}
-
-/// With text before the cursor the first pasted block joins it as the text it
-/// was pasted as: the markers and property lines the parse read into
-/// properties are written back into the text, escaped where the text starts a
-/// line as a block's text escapes a list marker or a checkbox, and the anchor
-/// keeps its own task state and properties. A heading's marker is text before
-/// the cursor, so a paste at the start of `## Plan` is one of these: the block
-/// stays a heading and the first line is its text.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn paste_blocks_splice_mid_text_joins_the_first_block_as_text() {
-    for (case, text, cursor, joined) in [
-        (
-            "mid-line",
-            "1. Buy milk\n   note:: soon\n\nEggs",
-            ("Hello ", "world"),
-            "Hello 1. Buy milk\nnote:: soon",
-        ),
-        // A paste reads one marker: `- - x` is a bulleted `- x`.
-        (
-            "at a line start",
-            "- - x\n- [x] y",
-            ("para\n", "world"),
-            "para\n\\- - x",
-        ),
-        // A task has no list style, so its `1. ` is not written back.
-        (
-            "at the start of a heading",
-            "1. [ ] Buy milk\n\nEggs",
-            ("## ", "Plan"),
-            "## [ ] Buy milk",
-        ),
-    ] {
-        let (pool, _dir) = test_pool().await;
-        let mat = Materializer::new(pool.clone());
-        let page = dup_page(&pool, &mat, "Dest").await;
-        let anchor = dup_child(&pool, &mat, &page, "stored").await;
-        set_priority_inner(&pool, DEV, &mat, anchor.as_str().into(), Some("1".into()))
-            .await
-            .unwrap();
-        set_todo_state_inner(
-            &pool,
-            DEV,
-            &mat,
-            anchor.as_str().into(),
-            Some("DONE".into()),
-        )
-        .await
-        .unwrap();
-        settle(&mat).await;
-        let stored = dup_storage(&pool, &anchor).await;
-        let stamps = dup_stamps(&pool, &anchor).await;
-
-        let resp = paste_into(&pool, &mat, &anchor, text, cursor).await;
-
-        let top = dup_children(&pool, &page).await;
-        assert_eq!(top[0], (anchor.to_string(), joined.to_owned()), "{case}");
-        assert_eq!(top.len(), 2, "{case}: {top:?}");
-        assert!(top[1].1.ends_with(cursor.1), "{case}: {top:?}");
-        assert_eq!(
-            dup_storage(&pool, &anchor).await,
-            stored,
-            "{case}: the anchor keeps its task state and properties"
-        );
-        assert_eq!(dup_stamps(&pool, &anchor).await, stamps, "{case}");
-        undo_ops_inner(&pool, DEV, &mat, resp.op_refs.clone())
-            .await
-            .unwrap();
-        settle(&mat).await;
-        assert_eq!(
-            dup_children(&pool, &page).await,
-            vec![(anchor.to_string(), "stored".to_owned())],
-            "{case}: one undo restores the anchor's text and drops the block"
-        );
-    }
-}
-
-/// An HTML paste's task item, sent as the Document text `- [ ] open task`,
-/// joins text before the cursor as a plain-text task line does: its checkbox
-/// stays text and its `- ` goes; at the start of a line the checkbox is
-/// escaped, as there it would open a task. The next item is a task block as
-/// ever.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn paste_blocks_splice_after_text_joins_an_html_task_item_as_a_task_line() {
-    for (before, joined) in [
-        ("Hello ", "Hello [ ] open task"),
-        ("para\n", "para\n\\[ ] open task"),
-    ] {
-        let (pool, _dir) = test_pool().await;
-        let mat = Materializer::new(pool.clone());
-        let page = dup_page(&pool, &mat, "Dest").await;
-        let anchor = dup_child(&pool, &mat, &page, "stored").await;
-        settle(&mat).await;
-        let splice = PasteSplice {
-            before: before.into(),
-            after: String::new(),
-        };
-        let input = paste_text("- [ ] open task\n- [x] done task\n");
-        paste_blocks_inner(&pool, DEV, &mat, anchor.clone(), input, Some(splice))
-            .await
-            .unwrap();
-        settle(&mat).await;
-
-        let top = dup_children(&pool, &page).await;
-        assert_eq!(top[0], (anchor.to_string(), joined.to_owned()));
-        assert_eq!(top[1].1, "done task", "{before:?}: {top:?}");
-        assert_eq!(top.len(), 2, "{before:?}: {top:?}");
-        assert_eq!(
-            dup_storage(&pool, &anchor).await,
-            vec!["columns todo=None priority=None scheduled=None due=None"],
-            "{before:?}: the anchor takes no task state"
-        );
-        let done = BlockId::from(top[1].0.as_str());
-        assert_eq!(
-            dup_storage(&pool, &done).await[0],
-            "columns todo=Some(\"DONE\") priority=None scheduled=None due=None"
-        );
-    }
-}
-
-/// A fence ending the last pasted block keeps its closing line: the text after
-/// the cursor becomes a block of its own right after it, at its depth. With no
-/// text after the cursor, nothing is created for it.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn paste_blocks_splice_puts_the_text_after_a_fence_in_a_block_of_its_own() {
-    let fence = "```\ncode\n```";
-    for (case, text, after, top_level, under_anchor) in [
-        (
-            "at the top level",
-            "First\n\n```\ncode\n```",
-            "world",
-            vec!["Hello First", fence, "world", "next"],
-            vec![],
-        ),
-        (
-            "nested",
-            "- a\n  - ```\n    code\n    ```",
-            "world",
-            // The bulleted first block joins as the text it was pasted as.
-            vec!["Hello - a", "next"],
-            vec![fence, "world"],
-        ),
-        (
-            "with nothing after the cursor",
-            "First\n\n```\ncode\n```",
-            "",
-            vec!["Hello First", fence, "next"],
-            vec![],
-        ),
-        (
-            "with text after the cursor that reads as a task",
-            "First\n\n```\ncode\n```",
-            "- [ ] world",
-            vec!["Hello First", fence, "- [ ] world", "next"],
-            vec![],
-        ),
-    ] {
-        let (pool, _dir) = test_pool().await;
-        let mat = Materializer::new(pool.clone());
-        let page = dup_page(&pool, &mat, "Dest").await;
-        let anchor = dup_child(&pool, &mat, &page, "Hello world").await;
-        dup_child(&pool, &mat, &page, "next").await;
-        settle(&mat).await;
-
-        let resp = paste_into(&pool, &mat, &anchor, text, ("Hello ", after)).await;
-
-        let contents = |rows: Vec<(String, String)>| -> Vec<String> {
-            rows.into_iter().map(|(_, content)| content).collect()
-        };
-        assert_eq!(
-            contents(dup_children(&pool, &page).await),
-            top_level,
-            "{case}"
-        );
-        assert_eq!(
-            contents(dup_children(&pool, &anchor).await),
-            under_anchor,
-            "{case}"
-        );
-        let last = resp.inner.blocks.last().unwrap();
-        assert_eq!(
-            last.content.as_deref(),
-            Some(if after.is_empty() { fence } else { after }),
-            "{case}: the block holding the text after the cursor is returned last"
-        );
-    }
 }
 
 // ======================================================================
@@ -20066,18 +19785,18 @@ async fn a_comment_pasted_into_text_stays_the_comment() {
             vec!["Hello %%aside%%world"],
         ),
         (
-            "first of two blocks",
+            "first of two blocks, at the end of a line",
             "Hello",
             ("Hello ", ""),
             "%%aside%%\n\nnext",
-            vec!["Hello %%aside%%", "next"],
+            vec!["Hello", "> [!comment]\n> aside", "next"],
         ),
         (
-            "last of two blocks",
+            "last of two blocks, at the start of a line",
             "world",
             ("", "world"),
             "next\n\n%%aside%%",
-            vec!["next", "%%aside%%world"],
+            vec!["next", "> [!comment]\n> aside", "world"],
         ),
         (
             "into an empty block",

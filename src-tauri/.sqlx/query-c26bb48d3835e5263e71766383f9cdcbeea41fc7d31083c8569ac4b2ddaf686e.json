@@ -1,0 +1,146 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE moved(id, root, depth, position) AS (\n               SELECT value, key, 0, 0 FROM json_each(?1)\n               UNION ALL\n               SELECT b.id, m.root, m.depth + 1, b.position\n                 FROM blocks b JOIN moved m ON b.parent_id = m.id\n                WHERE b.deleted_at IS NULL AND m.depth < 100\n                ORDER BY 3 DESC, 2, 4, 1\n           )\n           SELECT b.id AS \"id!: BlockId\", b.block_type AS \"block_type!\", b.content,\n                  b.parent_id AS \"parent_id: BlockId\", b.position, b.deleted_at,\n                  b.todo_state, b.priority, b.due_date, b.scheduled_date,\n                  b.page_id AS \"page_id: BlockId\"\n             FROM moved CROSS JOIN blocks b ON b.id = moved.id\n            WHERE b.block_type = 'content'",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: BlockId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "block_type!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "block_type"
+          }
+        }
+      },
+      {
+        "name": "content",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "name": "parent_id: BlockId",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "name": "position",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "name": "deleted_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "deleted_at"
+          }
+        }
+      },
+      {
+        "name": "todo_state",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "todo_state"
+          }
+        }
+      },
+      {
+        "name": "priority",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "priority"
+          }
+        }
+      },
+      {
+        "name": "due_date",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "due_date"
+          }
+        }
+      },
+      {
+        "name": "scheduled_date",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "scheduled_date"
+          }
+        }
+      },
+      {
+        "name": "page_id: BlockId",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "page_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "c26bb48d3835e5263e71766383f9cdcbeea41fc7d31083c8569ac4b2ddaf686e"
+}

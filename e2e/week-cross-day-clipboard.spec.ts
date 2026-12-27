@@ -7,8 +7,8 @@ import { blurEditors, expect, ipc, readClipboard, test, waitForBoot } from './he
  * The week view mounts one BlockTree per day, and every tree registers its own
  * copy / cut / paste chord listener over the one global selection. A
  * selection spanning two days must reach the clipboard whole, in day order;
- * cut must remove only what reached it; paste must land once, after the last
- * selected block.
+ * cut must remove only what reached it; paste must land once, below the last
+ * block of the selection.
  */
 
 // Seed: today's journal page, PAGE03, holds BLOCK06 ("Morning standup notes go here").
@@ -143,15 +143,14 @@ test.describe('Week view: block clipboard across two days @editor @journal', () 
         .not.toContain(TODAY_BLOCK)
     })
 
-    test(`paste lands once, after the last selected block (${order})`, async ({ page }) => {
-      const { first, anchor, otherBlock } = await seedAndOrder(page, laterFirst)
+    test(`paste lands once, below the selection's last block (${order})`, async ({ page }) => {
+      const { first, anchor, otherBlock, otherFirst } = await seedAndOrder(page, laterFirst)
       const otherPage = (
         await ipc<{ parent_id: string }>(page, 'get_block', { blockId: otherBlock })
       ).parent_id
-      const [anchorPage, anchorText, restPage] =
-        anchor === TODAY_BLOCK
-          ? [TODAY_PAGE, TODAY_TEXT, otherPage]
-          : [otherPage, OTHER_TEXT, TODAY_PAGE]
+      const [anchorPage, anchorText, restPage] = otherFirst
+        ? [TODAY_PAGE, TODAY_TEXT, otherPage]
+        : [otherPage, OTHER_TEXT, TODAY_PAGE]
       const afterPaste = await childContents(page, anchorPage)
       afterPaste.splice(afterPaste.indexOf(anchorText) + 1, 0, PASTED)
       await ipc(page, 'plugin:clipboard-manager|write_text', { text: `- ${PASTED}\n` })

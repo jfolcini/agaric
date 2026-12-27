@@ -1279,7 +1279,7 @@ export function createReducers({
           })
         }
         const anchor = splice ? resp.blocks.find((b) => b.id === anchorBlockId) : undefined
-        const content = anchor ? (anchor.content ?? '') : null
+        const content = anchor ? (anchor.content ?? '') : (splice?.remaining ?? null)
         // Before the reload, which keeps a focused block's text as the store holds it.
         if (content !== null) set((state) => withFields(state, anchorBlockId, { content }))
         onPasted?.(content)

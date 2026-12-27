@@ -114,17 +114,16 @@ export interface UseBlockTreeKeyboardShortcutsOptions {
  * backend renders them, one page after another, a blank line between them: in
  * the Document dialect it writes lines with none between are one
  * block. The backend renders one page per call. The chord runs only with no
- * block focused, so no draft is pending. Resolves `false` when there was
- * nothing to copy.
+ * block focused, so no draft is pending. Resolves the text it wrote, empty when
+ * there was nothing to copy.
  */
-export async function copySelection(rootsByPage: string[][]): Promise<boolean> {
+export async function copySelection(rootsByPage: string[][]): Promise<string> {
   const texts = await Promise.all(
     rootsByPage.map(async (roots) => unwrap(await commands.getBlocksSource(roots, true))),
   )
   const text = texts.filter((page) => page !== '').join('\n')
-  if (text.length === 0) return false
-  await writeText(text)
-  return true
+  if (text.length > 0) await writeText(text)
+  return text
 }
 
 export interface PageSelection {

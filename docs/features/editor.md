@@ -215,7 +215,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Blocks stay blocks.**
   Each paragraph is a block at its depth and keeps its id, so references, history and sync follow it.
   Enter splits, Backspace and Delete join, `Tab` / `Shift+Tab` indent and outdent with children, and `Ctrl+Alt+1`–`6` make headings, all as in block mode.
-  Cut and paste within the page moves blocks; pasted Markdown or HTML becomes blocks as block mode's paste makes them ([Pitfalls](#pitfalls-to-know)), and `Ctrl+Shift+V` pastes plain lines.
+  Cut and paste moves blocks, and a paste lands as in block mode ([Pitfalls](#pitfalls-to-know)); `Ctrl+Shift+V` pastes plain lines.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
   A failed save shows a notice and keeps the page in page mode until a save succeeds; [the text is kept](#text-that-could-not-be-saved).
 - **Switching keeps your place** (cursor and scroll).
@@ -391,7 +391,15 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   A visit ends when the page leaves the screen: another page, tab, view or space, a restart, a journal day scrolled far away.
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
-- **Pasting several lines pastes blocks**, read as the *Edit as Markdown* buffer reads them (`-`/`*` bulleted, `1.` numbered, `- [ ]` a task; a web page's HTML by its lists and headings).
-  The first block joins the text before the cursor and the last the text after it; one `Ctrl+Z`, or the toast's *Undo*, takes the paste back, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
-  A single line pastes into the block with its Markdown read; a page link in Logseq's, Obsidian's or Agaric's form links (or creates) that page, and other apps' highlight and math syntax becomes Agaric's ([import-export.md](import-export.md#import-settings--data)).
+- **A paste keeps what it is**: a list, a heading, a table or a web page's structure pastes as blocks, nested as it was, and one line of text pastes into the text.
+  Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+- **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
+  Plain paragraphs pasted inside a line split it there.
+  With blocks selected they go below the selection.
+  The cursor is then at the end of what was pasted, or the pasted blocks are the selection, so pasting again goes on after them.
+  One `Ctrl+Z`, or the toast's *Undo*, takes a paste back, and *Paste as text* (or `Ctrl+Shift+V`) pastes the lines as they are.
+- **Cut and paste moves blocks**: blocks cut and pasted, on the page, on another page or in another space, are the same blocks, with their links, history, properties, dates and attachments.
+  Pasting them a second time makes copies.
+  Until they are pasted they are in the Trash, and after a restart of the app a paste makes copies.
+- **One pasted line reads its Markdown**; a page link in Logseq's, Obsidian's or Agaric's form links (or creates) that page, and other apps' highlight and math syntax becomes Agaric's ([import-export.md](import-export.md#import-settings--data)).
 - **A block stored with several paragraphs stays one block** unless an edit adds paragraphs to it; then the extra paragraphs become blocks of their own when you leave it.

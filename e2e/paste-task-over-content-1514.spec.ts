@@ -59,10 +59,11 @@ test.describe('Paste GFM task line over non-empty block (#1514) @editor', () => 
 
     await pasteText(editor, '- [ ] todo')
 
-    // The pre-existing text MUST survive — the block is not clobbered.
-    await expect(editor).toContainText('keep this text')
-    // The non-empty block is not taken over as a task by the plugin.
-    await expect(editor.locator('p[data-todo-state]')).toHaveCount(0)
+    // The text stays as it was, and the task is a block of its own below it (#7964).
+    const rows = page.getByTestId('sortable-block')
+    await expect(rows.filter({ hasText: 'todo' })).toHaveCount(1)
+    await expect(rows.filter({ hasText: 'keep this text' })).toHaveText('keep this text')
+    await expect(editor).toHaveText('todo')
   })
 
   test('pasting "- [x] done" mid-text preserves the surrounding content', async ({ page }) => {
@@ -79,10 +80,10 @@ test.describe('Paste GFM task line over non-empty block (#1514) @editor', () => 
 
     await pasteText(editor, '- [x] done')
 
-    // Both original words survive — nothing was discarded.
-    await expect(editor).toContainText('hello')
-    await expect(editor).toContainText('world')
-    await expect(editor.locator('p[data-todo-state]')).toHaveCount(0)
+    const rows = page.getByTestId('sortable-block')
+    await expect(rows.filter({ hasText: 'done' })).toHaveCount(1)
+    await expect(rows.filter({ hasText: 'hello world' })).toHaveText('hello world')
+    await expect(editor).toHaveText('done')
   })
 
   test('pasting "- [ ] todo" into a FRESH empty block still creates a task (no regression)', async ({

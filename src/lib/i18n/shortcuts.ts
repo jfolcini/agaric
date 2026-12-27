@@ -151,7 +151,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.clearSelection': 'Clear selection',
   'keyboard.copyBlocks': 'Copy selected blocks (as markdown outline)',
   'keyboard.cutBlocks': 'Cut selected blocks (as markdown outline)',
-  'keyboard.pasteBlocks': 'Paste blocks (from markdown outline)',
+  'keyboard.pasteBlocks': 'Paste below the selected blocks',
 
   // Translators: Undo / redo section: undo and redo of changes to a page's blocks (moves,
   // deletions, edits) made outside the text editor.

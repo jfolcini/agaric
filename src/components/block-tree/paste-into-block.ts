@@ -3,8 +3,8 @@
  * it was made in, and offer to take it back.
  *
  * The editor sends the block's text before and after the selection (the
- * `splice`); `paste_blocks` joins the first pasted block into the anchor and
- * the text after the cursor into the last, as one write and one undo entry.
+ * `splice`); `paste_blocks` puts what is pasted into that text, in the place of
+ * an empty block, or above or below the block, as one write and one undo entry.
  *
  * The roving editor still holds the pre-paste document, and the tree's reload
  * unmounts the focused block, which saves what the editor holds as a draft and
@@ -13,13 +13,13 @@
  * same reason a pending debounced commit is flushed first (`flushActiveDraft`,
  * as the slash commands do), and the toast's actions leave the pasted blocks
  * before they undo. After the reload the caret goes where a text editor leaves
- * it: in the last pasted block, just before the text that followed the cursor.
+ * it: at the end of what was pasted.
  *
- * A paste of several blocks raises a toast: **Undo** reverts the paste,
- * **Paste as text** reverts it and puts the text into the block as literal
- * lines (`asText`, computed by the editor at paste time). Both act only while
- * the paste is still the page's latest undo entry; otherwise they would revert
- * something else.
+ * A paste of several blocks from elsewhere raises a toast: **Undo** reverts the
+ * paste, **Paste as text** reverts it and puts the text into the block as
+ * literal lines (`asText`, computed by the editor at paste time). Both act only
+ * while the paste is still the page's latest undo entry; otherwise they would
+ * revert something else.
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model'
@@ -84,7 +84,7 @@ export function posBeforeTail(doc: PMNode, tail: number): number | null {
 
 /**
  * Put the editor on the last pasted block with the caret just before `after`,
- * the text that followed the cursor, if the editor is still on the target.
+ * the text the paste joined to its end, if the editor is still on the target.
  */
 function caretAtJoin(target: PasteIntoBlockTarget, ids: readonly string[], after: string): void {
   const handle = target.rovingEditor()
@@ -146,8 +146,8 @@ async function landPaste(target: PasteIntoBlockTarget, payload: PastePayload): P
       // Not after the reload, which waits for other writes: their entries land on the paste's.
       if (pageId !== null) pushed = latestUndoEntry(pageId)
     })
-  if (splice) caretAtJoin(target, ids, splice.after)
-  if (ids.length < 2 || pageId == null) return
+  if (splice) caretAtJoin(target, ids, ids.includes(target.blockId) ? splice.after : '')
+  if (ids.length < 2 || pageId == null || input.kind === 'blocks') return
   const entry = pushed
   const message = t('block.pastedBlocks', { count: ids.length })
   // Another write is about to push its entry on the paste's, so neither could take the paste back.

@@ -37,6 +37,7 @@
  * `javascript:`/`data:` image src is dropped rather than emitted.
  */
 
+import { normalizeClipboardHtml } from '@/editor/clipboard-html'
 import { isValidHttpUrl } from '@/editor/extensions/external-link'
 import { tableDelimiterCell } from '@/editor/markdown-common'
 import { DocumentLayout, pushDocumentLines } from '@/editor/source-buffer-document'
@@ -94,6 +95,15 @@ const DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT'])
 /** Collapse runs of whitespace (incl. newlines from the source HTML) to single spaces. */
 function squashWhitespace(s: string): string {
   return s.replace(/\s+/g, ' ').trim()
+}
+
+/** `el`'s inline content, a line for each its line breaks make. */
+function inlineLines(el: Element, inline: InlineToMarkdown): string {
+  return inline(el)
+    .split('\n')
+    .map(squashWhitespace)
+    .filter((line) => line !== '')
+    .join('\n')
 }
 
 /**
@@ -232,7 +242,7 @@ function walkBlockquote(
   // blockquote is a single block here), so all inner lines sit at depth 0.
   const inner: OutlineBlock[] = []
   walkChildren(quote, 0, inline, inner)
-  const lines = inner.map(outlineLine)
+  const lines = inner.flatMap((block) => outlineLine(block).split('\n'))
   if (lines.length === 0) {
     // No block children — fall back to the quote's own inline text.
     const text = squashWhitespace(inline(quote))
@@ -331,7 +341,7 @@ function walkTaskList(
     const clone = el.cloneNode(true) as Element
     for (const nested of Array.from(clone.querySelectorAll('ul, ol'))) nested.remove()
     for (const box of Array.from(clone.querySelectorAll('input'))) box.remove()
-    const text = squashWhitespace(inline(clone))
+    const text = inlineLines(clone, inline)
     out.push({ content: text, depth, listMarker: '- ', todoState: checked ? 'DONE' : 'TODO' })
 
     // Recurse into the NEAREST nested lists inside this `<li>` (including ones
@@ -376,7 +386,7 @@ function walkChildren(
     const [first] = inlineRun
     if (first === undefined) return
     const holder = (first.ownerDocument as Document).createElement('p')
-    const md = squashWhitespace(inline(holding(holder, inlineRun)))
+    const md = inlineLines(holding(holder, inlineRun), inline)
     if (md.length > 0) out.push({ content: md, depth })
     inlineRun = []
   }
@@ -406,7 +416,7 @@ function walkChildren(
 
     if (tag === 'P') {
       flushInline()
-      const text = squashWhitespace(inline(el))
+      const text = inlineLines(el, inline)
       if (text.length > 0) out.push({ content: text, depth })
       continue
     }
@@ -498,7 +508,7 @@ function walkList(
     // drop nested `ul`/`ol`, and Turndown the remainder for the marker line.
     const clone = el.cloneNode(true) as Element
     for (const nested of Array.from(clone.querySelectorAll('ul, ol'))) nested.remove()
-    const text = squashWhitespace(inline(clone))
+    const text = inlineLines(clone, inline)
     const listMarker = ordered ? `${ordinal}. ` : '- '
     // Always emit the item (even when empty) so a nested list keeps a parent.
     out.push({ content: text, depth, listMarker })
@@ -524,6 +534,7 @@ function walkList(
  * treats that as "not usable HTML" and falls back to the normal paste path.
  */
 export function htmlBodyToOutline(body: ParentNode, inline: InlineToMarkdown): OutlineBlock[] {
+  normalizeClipboardHtml(body)
   const out: OutlineBlock[] = []
   walkChildren(body, 0, inline, out)
   return out

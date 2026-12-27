@@ -141,7 +141,7 @@ describe('which pastes go to block mode’s block path', () => {
     ['one list line naming a page, where the block starts', '- see [[Fresh page]]', 0, true],
     ['one plain line', 'see me', 5, false],
     ['plain lines', 'one\n\ntwo', 5, false],
-    ['one list line after text, which stays the text pasted', '- see [[Fresh page]]', 5, false],
+    ['one list line naming a page, after text', '- see [[Fresh page]]', 5, true],
   ])('%s: %s', (_, text, at, expected) => {
     const ed = open([{ id: 'A', depth: 0, content: 'Hello' }])
     ed.commands.setTextSelection(posIn(ed, 0, at))
@@ -177,7 +177,12 @@ describe('which pastes go to block mode’s block path', () => {
     paste(ed, 'see [[Fresh page]]')
 
     expect(routed).toEqual([
-      { blockId: 'A', text: 'see [[Fresh page]]', from: posIn(ed, 0, 6), to: posIn(ed, 0, 11) },
+      {
+        blockId: 'A',
+        input: { kind: 'text', text: 'see [[Fresh page]]' },
+        from: posIn(ed, 0, 6),
+        to: posIn(ed, 0, 11),
+      },
     ])
     expect(rowsOf(ed.state.doc)).toEqual([['A', 0, 'Hello world']])
   })
@@ -200,10 +205,16 @@ describe('the splice of the block pasted into', () => {
       { id: 'A', depth: 0, content: 'Hello **bold** world' },
       { id: 'B', depth: 0, content: 'two' },
     ])
-    const range = { blockId: 'A', text: 'x', from: posIn(ed, 0, 8), to: posIn(ed, 0, 9) }
+    const range: BlockPathPaste = {
+      blockId: 'A',
+      input: { kind: 'text', text: 'x' },
+      from: posIn(ed, 0, 8),
+      to: posIn(ed, 0, 9),
+    }
     expect(pageSplice(ed.state.doc, range)).toEqual({
       before: 'Hello **bo**',
       after: '**d** world',
+      remaining: 'Hello **bod** world',
     })
     expect(pageSplice(ed.state.doc, { ...range, blockId: 'B' })).toBeNull()
   })
@@ -212,7 +223,7 @@ describe('the splice of the block pasted into', () => {
     const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
     const range: BlockPathPaste = {
       blockId: 'A',
-      text: 'x',
+      input: { kind: 'text', text: 'x' },
       from: posIn(ed, 0, 2),
       to: posIn(ed, 0, 8),
     }
@@ -226,7 +237,12 @@ describe('the splice of the block pasted into', () => {
   it('stays on the range pasted over, before text typed at it', () => {
     const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
     const at = posIn(ed, 0, 6)
-    const range: BlockPathPaste = { blockId: 'A', text: 'x', from: at, to: at }
+    const range: BlockPathPaste = {
+      blockId: 'A',
+      input: { kind: 'text', text: 'x' },
+      from: at,
+      to: at,
+    }
     const typed = ed.state.tr.insertText('typed ', at).insertText('>> ', posIn(ed, 0, 0))
 
     mapPaste(range, typed.mapping)
@@ -253,7 +269,7 @@ describe('a paste through paste_blocks', () => {
     expect(contentOf(next)).toBe('next')
   })
 
-  it('several lines: links the pages in the block pasted into and in the new one', async () => {
+  it('several lines after a line: links the pages in the new blocks below it', async () => {
     const { pageId, ids, ed } = openSeeded(['Hello ', 'next'], 'Hello '.length)
     const store = createPageBlockStore(pageId)
     await store.getState().load()
@@ -268,12 +284,14 @@ describe('a paste through paste_blocks', () => {
     const [fresh] = pagesTitled('Fresh page')
     const [other] = pagesTitled('Other page')
     expect(storedTexts(pageId)).toEqual([
-      `Hello see [[${fresh}]]`,
+      'Hello ',
+      `see [[${fresh}]]`,
       `and [[${other}|other]]`,
       'next',
     ])
     expect(landed?.ids).toHaveLength(2)
-    expect(landed?.ids[0]).toBe(ids[0])
+    expect(landed?.ids).not.toContain(ids[0])
+    expect(landed?.after).toBe('')
   })
 
   it.each([
@@ -409,7 +427,7 @@ describe('the splice of a range at its block’s edges', () => {
     const end = start + ed.state.doc.child(0).content.size
     const range = (from: number, to: number): BlockPathPaste => ({
       blockId: 'A',
-      text: 'x',
+      input: { kind: 'text', text: 'x' },
       from,
       to,
     })
@@ -417,12 +435,78 @@ describe('the splice of a range at its block’s edges', () => {
     expect(pageSplice(ed.state.doc, range(start, posIn(ed, 0, 6)))).toEqual({
       before: '',
       after: 'world',
+      remaining: 'world',
     })
     expect(pageSplice(ed.state.doc, range(posIn(ed, 0, 6), end))).toEqual({
       before: 'Hello ',
       after: '',
+      remaining: 'Hello ',
     })
     expect(pageSplice(ed.state.doc, range(0, 0))).toBeNull()
+  })
+})
+
+describe('blocks of ours pasted in page mode (#7964)', () => {
+  const PAGE = [
+    { id: 'A', depth: 0, content: 'task' },
+    { id: 'A1', depth: 1, content: 'its child' },
+    { id: 'B', depth: 0, content: 'other' },
+    { id: 'C', depth: 0, content: 'stays' },
+  ]
+
+  /** Cut `ed`'s selection, or paste, as the keys do, with the clipboard `data`. */
+  function send(ed: Editor, type: 'cut' | 'paste', data: DataTransfer): void {
+    ed.view.dom.dispatchEvent(
+      new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true }),
+    )
+  }
+
+  /** Cut from `from` to `to` in a page, then open another and paste there. */
+  function cutThenPasteElsewhere(from: [number, number], to: [number, number]): DataTransfer {
+    const ed = open(PAGE)
+    ed.commands.setTextSelection({ from: posIn(ed, ...from), to: posIn(ed, ...to) })
+    const data = new DataTransfer()
+    send(ed, 'cut', data)
+    ed.destroy()
+    const other = open([{ id: 'X', depth: 0, content: 'line' }])
+    other.commands.setTextSelection(posIn(other, 0, 4))
+    send(other, 'paste', data)
+    return data
+  }
+
+  it('that were cut whole on another page go to the block path with their ids, a child with its parent', () => {
+    const data = cutThenPasteElsewhere([0, 0], [2, 'other'.length])
+
+    expect(routed).toEqual([
+      expect.objectContaining({
+        blockId: 'X',
+        input: { kind: 'blocks', text: data.getData('text/plain'), cut: ['A', 'B'] },
+      }),
+    ])
+  })
+
+  it('that were cut in part are text of the document pasted into', () => {
+    cutThenPasteElsewhere([0, 1], [0, 3])
+
+    expect(routed).toEqual([])
+    expect(rowsOf((editor as Editor).state.doc)).toEqual([['X', 0, 'lineas']])
+  })
+
+  it('that were cut on this page keep their ids in its document', () => {
+    const ed = open(PAGE)
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, 1, 'its child'.length) })
+    const data = new DataTransfer()
+    send(ed, 'cut', data)
+    ed.commands.setTextSelection(ed.state.doc.content.size - 2)
+    ed.view.someProp('handleKeyDown', (f) =>
+      f(ed.view, new KeyboardEvent('keydown', { key: 'Enter' })),
+    )
+    send(ed, 'paste', data)
+
+    expect(routed).toEqual([])
+    expect(rowsOf(ed.state.doc).map(([id]) => id)).toEqual(
+      expect.arrayContaining(['A', 'A1', 'B', 'C']),
+    )
   })
 })
 
@@ -433,7 +517,7 @@ describe('a paste put in as text', () => {
 
     pasteAsText(ed.view, {
       blockId: 'A',
-      text: 'there',
+      input: { kind: 'text', text: 'there' },
       from: posIn(ed, 0, 6),
       to: posIn(ed, 0, 11),
     })
@@ -444,7 +528,12 @@ describe('a paste put in as text', () => {
   it('goes nowhere once the page closed', () => {
     const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
     const { view } = ed
-    const range = { blockId: 'A', text: 'there', from: posIn(ed, 0, 6), to: posIn(ed, 0, 11) }
+    const range: BlockPathPaste = {
+      blockId: 'A',
+      input: { kind: 'text', text: 'there' },
+      from: posIn(ed, 0, 6),
+      to: posIn(ed, 0, 11),
+    }
     ed.destroy()
     editor = null
 
@@ -486,8 +575,32 @@ describe('a paste whose range left its block', () => {
   })
 })
 
+describe('the caret once moved blocks took the place of the empty block pasted into', () => {
+  it('goes to the end of the last of them', () => {
+    const ed = open([
+      { id: 'M', depth: 0, content: 'moved' },
+      { id: 'B', depth: 0, content: 'next' },
+    ])
+    ed.commands.setTextSelection(posIn(ed, 1, 0))
+
+    caretAtJoin(
+      ed.view,
+      { blockId: 'GONE', input: { kind: 'text', text: 'x' }, from: 0, to: 0 },
+      { ids: ['M'], after: '' },
+    )
+
+    const { $head } = ed.state.selection
+    expect([$head.index(0), $head.parentOffset]).toEqual([0, 'moved'.length])
+  })
+})
+
 describe('the caret once a paste landed, by the document alone', () => {
-  const pasted: BlockPathPaste = { blockId: 'A', text: 'x', from: 0, to: 0 }
+  const pasted: BlockPathPaste = {
+    blockId: 'A',
+    input: { kind: 'text', text: 'x' },
+    from: 0,
+    to: 0,
+  }
 
   it('goes before the text that followed one line, in the block pasted into', () => {
     const ed = open([

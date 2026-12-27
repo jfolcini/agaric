@@ -172,6 +172,7 @@ const REAL_BACKEND_SPECS = [
   'pages-reopen.spec.ts',
   'pages-view.spec.ts',
   'palette-link-insert.spec.ts',
+  'paste-lands.spec.ts',
   'paste-one-line-names-6033.spec.ts',
   'paste-spliced-5160.spec.ts',
   'pdf-annotation-1452.spec.ts',

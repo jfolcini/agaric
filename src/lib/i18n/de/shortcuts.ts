@@ -104,7 +104,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.clearSelection': 'Auswahl aufheben',
   'keyboard.copyBlocks': 'Ausgewählte Blöcke kopieren (als Markdown-Gliederung)',
   'keyboard.cutBlocks': 'Ausgewählte Blöcke ausschneiden (als Markdown-Gliederung)',
-  'keyboard.pasteBlocks': 'Blöcke einfügen (aus Markdown-Gliederung)',
+  'keyboard.pasteBlocks': 'Unter den ausgewählten Blöcken einfügen',
   'keyboard.undoLastPageOp': 'Letzte Seitenoperation rückgängig machen',
   'keyboard.redoLastUndoneOp': 'Zuletzt rückgängig gemachte Operation wiederholen',
   'keyboard.listToggleSelection': 'Auswahl des Eintrags umschalten',

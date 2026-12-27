@@ -10,13 +10,15 @@ import type { StoreApi } from 'zustand'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
-import { useBlockPaste } from '@/components/block-tree/use-block-paste'
+import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
 import { t } from '@/lib/i18n'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
 
 const mockWriteText = vi.fn<(text: string) => Promise<void>>()
 const mockReadText = vi.fn<() => Promise<string>>()
+const mockClipboardRead = vi.fn<() => Promise<ClipboardItem[]>>()
+Object.defineProperty(navigator, 'clipboard', { value: { read: () => mockClipboardRead() } })
 const mockedInvoke = vi.mocked(invoke)
 vi.mock('@/lib/clipboard', () => ({
   writeText: (text: string) => mockWriteText(text),
@@ -53,6 +55,7 @@ function setup(selected: string[]) {
     { id: 'A1', depth: 1, parent_id: 'A' },
     { id: 'B' },
   ])
+  mountedStores.push(pageStore)
   const clearSelected = vi.fn()
   useBlockStore.setState({ selectedBlockIds: selected })
   renderHook(() => useBlockPaste(pageStore, clearSelected))
@@ -60,6 +63,16 @@ function setup(selected: string[]) {
 }
 
 const SOURCE = '- alpha\n  - alpha-child\n- beta\n'
+
+/** The web view's own paste, on a page with no editor focused. */
+function pasteEvent(data: Record<string, string>, target: Element = document.body): Event {
+  const event = new Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'clipboardData', {
+    value: { getData: (type: string) => data[type] ?? '' },
+  })
+  target.dispatchEvent(event)
+  return event
+}
 
 /** `get_blocks_source` answers `text`, recording each request. */
 function stubSource(text: string | Error = SOURCE) {
@@ -78,6 +91,7 @@ beforeEach(() => {
   mockWriteText.mockReset()
   mockWriteText.mockResolvedValue(undefined)
   mockReadText.mockResolvedValue('')
+  mockClipboardRead.mockRejectedValue(new Error('not allowed'))
   useBlockStore.setState({
     focusedBlockId: null,
     selectedBlockIds: [],
@@ -211,20 +225,126 @@ describe('useBlockPaste', () => {
     expect(pageStore.__pasteBlocks).not.toHaveBeenCalled()
   })
 
-  it('Ctrl+V reads the clipboard and pastes its text after the last selected block', async () => {
+  it('Ctrl+V with no paste event reads the clipboard, once, and pastes below the last selected block', async () => {
     mockReadText.mockResolvedValue('- pasted\n  - nested')
     const { pageStore } = setup(['A', 'B'])
 
     fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
 
-    // Anchor = last selected owned block (B).
-    await waitFor(() =>
-      expect(pageStore.__pasteBlocks).toHaveBeenCalledWith('B', {
-        kind: 'text',
-        text: '- pasted\n  - nested',
-      }),
-    )
+    await waitFor(() => expect(pageStore.__pasteBlocks).toHaveBeenCalledTimes(1))
+    expect(pageStore.__pasteBlocks.mock.calls[0]?.slice(0, 2)).toEqual([
+      'B',
+      { kind: 'text', text: '- pasted\n  - nested' },
+    ])
+  })
+
+  it('a paste event brings the HTML, and the clipboard is not read again (#7964)', async () => {
+    const { pageStore } = setup(['A', 'B'])
+
+    fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
+    const event = pasteEvent({
+      'text/html': '<ul><li>one<ol><li><b>two</b></li></ol></li></ul>',
+      'text/plain': 'one\ntwo',
+    })
+
+    expect(event.defaultPrevented).toBe(true)
+    await waitFor(() => expect(pageStore.__pasteBlocks).toHaveBeenCalledTimes(1))
+    expect(pageStore.__pasteBlocks.mock.calls[0]?.slice(0, 2)).toEqual([
+      'B',
+      { kind: 'text', text: '- one\n  1. **two**\n' },
+    ])
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(mockReadText).not.toHaveBeenCalled()
     expect(pageStore.__pasteBlocks).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves a paste into a field to the field', () => {
+    setup(['A'])
+    const field = document.createElement('input')
+    document.body.append(field)
+    onTestFinished(() => field.remove())
+
+    expect(pasteEvent({ 'text/plain': 'x' }, field).defaultPrevented).toBe(false)
+  })
+
+  it('pastes below the outermost block of a selection that ends in its child (#7964)', async () => {
+    const { pageStore } = setup(['A', 'A1'])
+
+    pasteEvent({ 'text/plain': 'x' })
+
+    await waitFor(() => expect(pageStore.__pasteBlocks).toHaveBeenCalledTimes(1))
+    expect(pageStore.__pasteBlocks.mock.calls[0]?.[0]).toBe('A')
+  })
+
+  it('makes what it pasted the selection, and brings it into view (#7964)', async () => {
+    const { pageStore } = setup(['B'])
+    pageStore.__pasteBlocks.mockResolvedValue(['N1', 'N2'])
+    const rows = document.createElement('div')
+    document.body.append(rows)
+    onTestFinished(() => rows.remove())
+    rows.innerHTML = '<div data-block-id="N1"></div><div data-block-id="N2"></div>'
+    const shown: unknown[] = []
+    for (const row of rows.children) {
+      row.scrollIntoView = () => shown.push(row.getAttribute('data-block-id'))
+    }
+
+    pasteEvent({ 'text/plain': '- a\n- b' })
+
+    await waitFor(() => expect(shown).toEqual(['N2', 'N1']))
+    expect(useBlockStore.getState().selectedBlockIds).toEqual(['N1', 'N2'])
+  })
+
+  it('selects nothing over a block the user went on to edit', async () => {
+    const { pageStore } = setup(['B'])
+    pageStore.__pasteBlocks.mockImplementation(async () => {
+      useBlockStore.setState({ focusedBlockId: 'A', selectedBlockIds: [] })
+      return ['N1']
+    })
+
+    pasteEvent({ 'text/plain': '- a' })
+
+    await waitFor(() => expect(pageStore.__pasteBlocks).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(useBlockStore.getState()).toMatchObject({ focusedBlockId: 'A', selectedBlockIds: [] })
+  })
+
+  it('a cut leaves its roots for the paste of it to move, until something else is copied (#7964)', async () => {
+    stubSource()
+    const { pageStore } = setup(['A', 'A1', 'B'])
+    fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
+    await waitFor(() => expect(pageStore.__removeMany).toHaveBeenCalled())
+
+    pasteEvent({ 'text/plain': SOURCE })
+    await waitFor(() => expect(pageStore.__pasteBlocks).toHaveBeenCalledTimes(1))
+    pasteEvent({ 'text/plain': 'other' })
+    await waitFor(() => expect(pageStore.__pasteBlocks).toHaveBeenCalledTimes(2))
+
+    expect(pageStore.__pasteBlocks.mock.calls.map((call) => call[1])).toEqual([
+      { kind: 'blocks', text: SOURCE, cut: ['A', 'B'] },
+      { kind: 'text', text: 'other' },
+    ])
+  })
+
+  it('a paste from a menu reads the HTML, and takes the place of an empty block (#7964)', async () => {
+    const { pageStore } = setup([])
+    const item = {
+      types: ['text/html', 'text/plain'],
+      getType: async (type: string) => ({
+        text: async () => (type === 'text/html' ? '<p>a <i>b</i></p>' : 'a b'),
+      }),
+    }
+    mockClipboardRead.mockResolvedValue([item as unknown as ClipboardItem])
+
+    await pasteFromClipboard('A')
+    pageStore.setState({ blocksById: new Map([['A', makeBlock({ id: 'A', content: '' })]]) })
+    await pasteFromClipboard('A')
+
+    const input = { kind: 'text', text: 'a _b_\n' }
+    expect(pageStore.__pasteBlocks.mock.calls).toEqual([
+      ['A', input, undefined],
+      ['A', input, { before: '', after: '' }],
+    ])
+    expect(mockReadText).not.toHaveBeenCalled()
   })
 
   it('leaves both keys to the editor while a block is being edited', () => {
@@ -300,7 +420,11 @@ describe('useBlockPaste', () => {
       fireEvent.keyDown(document, { key: 'v', ctrlKey: true })
 
       await waitFor(() =>
-        expect(day2.__pasteBlocks).toHaveBeenCalledWith('D2', { kind: 'text', text: '- pasted' }),
+        expect(day2.__pasteBlocks).toHaveBeenCalledWith(
+          'D2',
+          { kind: 'text', text: '- pasted' },
+          undefined,
+        ),
       )
       expect(day2.__pasteBlocks).toHaveBeenCalledTimes(1)
       expect(day1.__pasteBlocks).not.toHaveBeenCalled()

@@ -163,10 +163,10 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
 
     const [fresh] = await pagesTitled(page, 'Fresh page')
     const [other] = await pagesTitled(page, 'Other page')
-    const stored = [`Hello see [[${fresh}]]`, `and [[${other}|other]]!`, 'next']
+    const stored = ['Hello ', `see [[${fresh}]]`, `and [[${other}|other]]!`, 'next']
     await expect.poll(() => storedTexts(page, pageId)).toEqual(stored)
     await openPageByTitle(page, 'Getting Started')
-    await openInPageMode(page, title, 3)
+    await openInPageMode(page, title, 4)
     expect(await storedTexts(page, pageId)).toEqual(stored)
   })
 

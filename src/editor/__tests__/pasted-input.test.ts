@@ -1,0 +1,61 @@
+/** What a paste brings (`pasted-input.ts`): blocks of ours, the blocks a cut took, other HTML, text. */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ownBlocks, pastedInput, rememberCut } from '@/editor/pasted-input'
+import { logger } from '@/lib/logger'
+
+const SOURCE = '- [ ] tâche\n  - child\n'
+const base64 = (text: string): string =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(text)))
+const copyOf = (text: string): string =>
+  `<meta charset="utf-8"><div data-agaric-blocks="${base64(text)}"><p>tâche</p></div>`
+
+beforeEach(() => rememberCut([], ''))
+
+describe('blocks copied or cut in Agaric', () => {
+  it('are read from the HTML that carries them, not from what it shows', () => {
+    expect(ownBlocks(copyOf(SOURCE), 'tâche')).toEqual({ kind: 'blocks', text: SOURCE, cut: [] })
+  })
+
+  it('are none in any other HTML or text, or when nothing was cut', () => {
+    expect(ownBlocks('<p>x</p>', SOURCE)).toBeNull()
+    expect(ownBlocks('', '')).toBeNull()
+  })
+
+  it('carry the ids of the last cut in HTML or in text alone, however the clipboard ends its lines', () => {
+    rememberCut(['A', 'B'], SOURCE)
+    expect(ownBlocks(copyOf(SOURCE), 'x')?.cut).toEqual(['A', 'B'])
+    expect(ownBlocks('', SOURCE.trimEnd().replaceAll('\n', '\r\n'))?.cut).toEqual(['A', 'B'])
+  })
+
+  it('carry none once the clipboard holds something else, or another cut was made', () => {
+    rememberCut(['A'], SOURCE)
+    expect(ownBlocks(copyOf('- other\n'), 'other')?.cut).toEqual([])
+    expect(ownBlocks('', '- other')).toBeNull()
+    rememberCut(['B'], '- other\n')
+    expect(ownBlocks('', SOURCE)).toBeNull()
+  })
+
+  it('that cannot be read fall back to the rest of the clipboard, logged', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const html = '<ul data-agaric-blocks="%%"><li>one</li></ul>'
+    expect(await pastedInput(html, 'one')).toEqual({ kind: 'text', text: '- one\n' })
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+})
+
+describe('anything else', () => {
+  it('is its HTML as Document text, or its text where the HTML says nothing', async () => {
+    expect(await pastedInput('<h1>T</h1><p>a</p>', 'T\na')).toEqual({
+      kind: 'text',
+      text: '# T\n\na\n',
+    })
+    expect(await pastedInput('<meta charset="utf-8">', '- a')).toEqual({
+      kind: 'text',
+      text: '- a',
+    })
+    expect(await pastedInput('', ' \n')).toBeNull()
+  })
+})

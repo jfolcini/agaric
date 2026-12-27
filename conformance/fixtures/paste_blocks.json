@@ -1,5 +1,5 @@
 {
-  "description": "#5140 Phase 3b — `paste_blocks` parses clipboard text and creates the blocks right after the anchor, in one transaction. Covers only what the tauri mock models: an outline whose bullet carries a continuation line and a nested child; two top-level bullets landing in order at the anchor's slot + 1 + k, ahead of the anchor's later siblings; text that does not open with a bullet, read by the same grammar (#5160 Phase 2a: consecutive lines are one paragraph block, a blank line separates blocks, `*` bullets nest by their content column; a heading owning its section is pinned by the mock's own tests, since `#` is a token separator here); an HTML paste's Document text (#6277 E5) whose fenced code stays ONE block and whose indented item nests under it; #5160 D4 splices, a paste into the anchor's text (`splice`): mid-block with the first block's child following the anchor's own and `after` ending the last block, a one-block paste that only edits the anchor, two paragraphs into an empty block, a first block joined after text as the text it was pasted as (marker, checkbox and property line kept as text, an HTML task item's checkbox as a task line's, escaped after a line break as a block's text escapes a list marker or a checkbox, the anchor's own properties untouched), and a last block that is code, after which the text after the cursor is a block of its own; and the refusals. One paste carries page names (#5160 N4): `[[project plan]]` links the seeded `Project Plan` by case, `[[RM]]` links `Roadmap` by its alias, and `[[TWIN]]` ties between `Twin` and `twin` and links the lower id, `Twin` (#6278), and the last paste's `[[über]]` links `Über` (#6052); a created page's fresh ULID would land in the content where the relabel does not reach, and no content carries `#`, which the command-leg row tokens split on, so creation and the tag rules are pinned by the Rust tests and `reference-tokens.vectors.json` instead; a checkbox after the bullet is the block's `todo_state` on both sides (#5160 D6: in text, in an HTML paste's nested task items, and in the whole alphabet), while a property line, and a marker after text, both sides keep as text. Another paste carries link labels (#5160 D9): `[[Project Plan|the plan]]` keeps its label as `[[ULID|label]]`, `[[project plan|Project Plan]]` drops one equal to the target's title, and Logseq's `[see it]([[Roadmap]])` is the same token; its `page_links` rows pin that a labelled link is an edge. The returns pin every created row in document order. Seed: S1 (Home) > S2 (the anchor), S3, S4 > S5 (purged by an op), S6 > S7, S8 (empty), S9, S10, S11 (Project Plan), S12 (Roadmap, alias `rm` set by an op), S13 (Twin), S14 (twin), S15, S16 (Über), S17 (empty). One paste reads each list kind (#6190, #5691 D2, D4): `- ` and `* ` a bulleted block, `1. ` a numbered one and `+ ` a plain child, each style a `properties` row on both sides, and one into an empty block gives the anchor its first block's style. A link's escaped `\\|` stays escaped in a table row and is written bare elsewhere (#6033). Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
+  "description": "#5140 Phase 3b — `paste_blocks` parses clipboard text and creates the blocks right after the anchor, in one transaction. Covers only what the tauri mock models: an outline whose bullet carries a continuation line and a nested child; two top-level bullets landing in order at the anchor's slot + 1 + k, ahead of the anchor's later siblings; text that does not open with a bullet, read by the same grammar (#5160 Phase 2a: consecutive lines are one paragraph block, a blank line separates blocks, `*` bullets nest by their content column; a heading owning its section is pinned by the mock's own tests, since `#` is a token separator here); an HTML paste's Document text (#6277 E5) whose fenced code stays ONE block and whose indented item nests under it; a paste into the anchor's text (`splice`): one plain paragraph is joined into it, two paragraphs into an empty block take its place, and a list, a task or code goes below the line, which keeps its text (#7964); blocks a cut took away, moved by the paste and copied by a second one (#7964); and the refusals. One paste carries page names (#5160 N4): `[[project plan]]` links the seeded `Project Plan` by case, `[[RM]]` links `Roadmap` by its alias, and `[[TWIN]]` ties between `Twin` and `twin` and links the lower id, `Twin` (#6278), and the last paste's `[[über]]` links `Über` (#6052); a created page's fresh ULID would land in the content where the relabel does not reach, and no content carries `#`, which the command-leg row tokens split on, so creation and the tag rules are pinned by the Rust tests and `reference-tokens.vectors.json` instead; a checkbox after the bullet is the block's `todo_state` on both sides (#5160 D6: in text, in an HTML paste's nested task items, and in the whole alphabet), while a property line both sides keep as text. Another paste carries link labels (#5160 D9): `[[Project Plan|the plan]]` keeps its label as `[[ULID|label]]`, `[[project plan|Project Plan]]` drops one equal to the target's title, and Logseq's `[see it]([[Roadmap]])` is the same token; its `page_links` rows pin that a labelled link is an edge. The returns pin every created row in document order. Seed: S1 (Home) > S2 (the anchor), S3, S4 > S5 (purged by an op), S6 > S7, S8 (empty), S9, S10, S11 (Project Plan), S12 (Roadmap, alias `rm` set by an op), S13 (Twin), S14 (twin), S15, S16 (Über), S17 (empty). One paste reads each list kind (#6190, #5691 D2, D4): `- ` and `* ` a bulleted block, `1. ` a numbered one and `+ ` a plain child, each style a `properties` row on both sides, and one into an empty block gives the anchor its first block's style. A link's escaped `\\|` stays escaped in a table row and is written bare elsewhere (#6033). Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -45,7 +45,7 @@
       {
         "block_type": "content",
         "content": "blocks land after this",
-        "deleted_at": null,
+        "deleted_at": "DELETED",
         "due_date": null,
         "id": "B4",
         "page_id": "B1",
@@ -57,8 +57,8 @@
       },
       {
         "block_type": "content",
-        "content": "splice - first",
-        "deleted_at": null,
+        "content": "splice here",
+        "deleted_at": "DELETED",
         "due_date": null,
         "id": "B6",
         "page_id": "B1",
@@ -71,7 +71,7 @@
       {
         "block_type": "content",
         "content": "its child",
-        "deleted_at": null,
+        "deleted_at": "DELETED",
         "due_date": null,
         "id": "B7",
         "page_id": "B1",
@@ -83,39 +83,39 @@
       },
       {
         "block_type": "content",
-        "content": "one [ ] open task",
+        "content": "one",
         "deleted_at": null,
         "due_date": null,
         "id": "B8",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 24,
+        "position": 25,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       },
       {
         "block_type": "content",
-        "content": "Hello [ ] Buy milk\nnote:: soon",
+        "content": "Hello one",
         "deleted_at": null,
         "due_date": null,
         "id": "B9",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 26,
+        "position": 28,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       },
       {
         "block_type": "content",
-        "content": "Hello First",
+        "content": "Hello world",
         "deleted_at": null,
         "due_date": null,
         "id": "B10",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 28,
+        "position": 32,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -174,13 +174,13 @@
       },
       {
         "block_type": "content",
-        "content": "para\n\\[ ] task",
+        "content": "para",
         "deleted_at": null,
         "due_date": null,
         "id": "B15",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 31,
+        "position": 35,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -206,7 +206,7 @@
         "id": "B17",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 35,
+        "position": 42,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -479,30 +479,17 @@
         "id": "B38",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 36,
+        "position": 43,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       },
       {
         "block_type": "content",
-        "content": "under first",
+        "content": "first",
         "deleted_at": null,
         "due_date": null,
         "id": "B39",
-        "page_id": "B1",
-        "parent_id": "B6",
-        "position": 2,
-        "priority": null,
-        "scheduled_date": null,
-        "todo_state": null
-      },
-      {
-        "block_type": "content",
-        "content": "second",
-        "deleted_at": null,
-        "due_date": null,
-        "id": "B40",
         "page_id": "B1",
         "parent_id": "B1",
         "position": 22,
@@ -512,7 +499,20 @@
       },
       {
         "block_type": "content",
-        "content": "Last here",
+        "content": "under first",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B40",
+        "page_id": "B1",
+        "parent_id": "B39",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "second",
         "deleted_at": null,
         "due_date": null,
         "id": "B41",
@@ -525,20 +525,20 @@
       },
       {
         "block_type": "content",
-        "content": "two",
+        "content": "Last",
         "deleted_at": null,
         "due_date": null,
         "id": "B42",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 25,
+        "position": 24,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       },
       {
         "block_type": "content",
-        "content": "Eggsworld",
+        "content": "two",
         "deleted_at": null,
         "due_date": null,
         "id": "B43",
@@ -551,20 +551,20 @@
       },
       {
         "block_type": "content",
-        "content": "```\ncode\n```",
+        "content": "open task",
         "deleted_at": null,
         "due_date": null,
         "id": "B44",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 29,
+        "position": 26,
         "priority": null,
         "scheduled_date": null,
-        "todo_state": null
+        "todo_state": "TODO"
       },
       {
         "block_type": "content",
-        "content": "world",
+        "content": "Buy milk",
         "deleted_at": null,
         "due_date": null,
         "id": "B45",
@@ -573,37 +573,37 @@
         "position": 30,
         "priority": null,
         "scheduled_date": null,
-        "todo_state": null
+        "todo_state": "TODO"
       },
       {
         "block_type": "content",
-        "content": "see [[00000000000000000000000S11]] [[00000000000000000000000S12]] [[00000000000000000000000S13]]",
+        "content": "Eggs",
         "deleted_at": null,
         "due_date": null,
         "id": "B46",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 3,
+        "position": 31,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       },
       {
         "block_type": "content",
-        "content": "[[00000000000000000000000S11|the plan]] [[00000000000000000000000S11]] [[00000000000000000000000S12|see it]]",
+        "content": "First",
         "deleted_at": null,
         "due_date": null,
         "id": "B47",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 2,
+        "position": 33,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       },
       {
         "block_type": "content",
-        "content": "see [[00000000000000000000000S16]]",
+        "content": "```\ncode\n```",
         "deleted_at": null,
         "due_date": null,
         "id": "B48",
@@ -616,13 +616,65 @@
       },
       {
         "block_type": "content",
-        "content": "| [[00000000000000000000000S11\\|the plan]] | x |",
+        "content": "task",
         "deleted_at": null,
         "due_date": null,
         "id": "B49",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 32,
+        "position": 41,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": "TODO"
+      },
+      {
+        "block_type": "content",
+        "content": "see [[00000000000000000000000S11]] [[00000000000000000000000S12]] [[00000000000000000000000S13]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B50",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "[[00000000000000000000000S11|the plan]] [[00000000000000000000000S11]] [[00000000000000000000000S12|see it]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B51",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "see [[00000000000000000000000S16]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B52",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 40,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "| [[00000000000000000000000S11\\|the plan]] | x |",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B53",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 38,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -632,17 +684,56 @@
         "content": "see [[00000000000000000000000S11|the plan]]",
         "deleted_at": null,
         "due_date": null,
-        "id": "B50",
+        "id": "B54",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 33,
+        "position": 39,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "twoworld",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B55",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 29,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "a copy",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B56",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 37,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "a copy",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B57",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 36,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 66,
+      "count": 75,
       "ops": [
         {
           "op_type": "delete_block"
@@ -780,9 +871,6 @@
           "op_type": "set_property"
         },
         {
-          "op_type": "edit_block"
-        },
-        {
           "op_type": "create_block"
         },
         {
@@ -800,22 +888,14 @@
           "op_type": "create_block"
         },
         {
-          "op_type": "edit_block"
-        },
-        {
-          "op_type": "edit_block"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "op_type": "edit_block"
-        },
-        {
-          "op_type": "edit_block"
+          "key": "listStyle",
+          "op_type": "set_property"
         },
         {
           "op_type": "create_block"
+        },
+        {
+          "op_type": "edit_block"
         },
         {
           "op_type": "edit_block"
@@ -827,7 +907,28 @@
           "op_type": "create_block"
         },
         {
-          "op_type": "edit_block"
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
         },
         {
           "op_type": "add_page_alias"
@@ -858,55 +959,73 @@
         },
         {
           "op_type": "create_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "create_block"
         }
       ]
     },
     "page_links": [
       {
         "kind": "page_link",
-        "source_id": "B46",
-        "source_page_id": "B1",
-        "target_id": "B11"
-      },
-      {
-        "kind": "page_link",
-        "source_id": "B46",
-        "source_page_id": "B1",
-        "target_id": "B12"
-      },
-      {
-        "kind": "page_link",
-        "source_id": "B46",
-        "source_page_id": "B1",
-        "target_id": "B13"
-      },
-      {
-        "kind": "page_link",
-        "source_id": "B47",
-        "source_page_id": "B1",
-        "target_id": "B11"
-      },
-      {
-        "kind": "page_link",
-        "source_id": "B47",
-        "source_page_id": "B1",
-        "target_id": "B12"
-      },
-      {
-        "kind": "page_link",
-        "source_id": "B48",
-        "source_page_id": "B1",
-        "target_id": "B16"
-      },
-      {
-        "kind": "page_link",
-        "source_id": "B49",
+        "source_id": "B50",
         "source_page_id": "B1",
         "target_id": "B11"
       },
       {
         "kind": "page_link",
         "source_id": "B50",
+        "source_page_id": "B1",
+        "target_id": "B12"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B50",
+        "source_page_id": "B1",
+        "target_id": "B13"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B51",
+        "source_page_id": "B1",
+        "target_id": "B11"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B51",
+        "source_page_id": "B1",
+        "target_id": "B12"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B52",
+        "source_page_id": "B1",
+        "target_id": "B16"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B53",
+        "source_page_id": "B1",
+        "target_id": "B11"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B54",
         "source_page_id": "B1",
         "target_id": "B11"
       }
@@ -997,19 +1116,25 @@
         "value_type": "Text"
       },
       {
-        "block_id": "B46",
+        "block_id": "B41",
         "key": "listStyle",
         "value": "bullet",
         "value_type": "Text"
       },
       {
-        "block_id": "B47",
+        "block_id": "B50",
         "key": "listStyle",
         "value": "bullet",
         "value_type": "Text"
       },
       {
-        "block_id": "B48",
+        "block_id": "B51",
+        "key": "listStyle",
+        "value": "bullet",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B52",
         "key": "listStyle",
         "value": "bullet",
         "value_type": "Text"
@@ -1098,12 +1223,12 @@
     {
       "code": null,
       "error": null,
-      "name": "paste_into_a_blocks_text_splices_the_blocks_at_the_cursor",
+      "name": "paste_a_list_in_a_line_goes_below_it",
       "returns": [
-        "B6#block_type=content#content=splice - first#parent_id=B1#position=19",
-        "B39#block_type=content#content=under first#parent_id=B6#position=2",
-        "B40#block_type=content#content=second#parent_id=B1#position=20",
-        "B41#block_type=content#content=Last here#parent_id=B1#position=21"
+        "B39#block_type=content#content=first#parent_id=B1#position=20",
+        "B40#block_type=content#content=under first#parent_id=B39#position=1",
+        "B41#block_type=content#content=second#parent_id=B1#position=21",
+        "B42#block_type=content#content=Last#parent_id=B1#position=22"
       ]
     },
     {
@@ -1119,40 +1244,39 @@
       "error": null,
       "name": "paste_blocks_into_an_empty_block_replaces_it",
       "returns": [
-        "B8#block_type=content#content=one#parent_id=B1#position=22",
-        "B42#block_type=content#content=two#parent_id=B1#position=23"
+        "B8#block_type=content#content=one#parent_id=B1#position=23",
+        "B43#block_type=content#content=two#parent_id=B1#position=24"
       ]
     },
     {
       "code": null,
       "error": null,
-      "name": "paste_an_html_task_item_after_text_keeps_its_checkbox_as_text",
-      "returns": ["B8#block_type=content#content=one [ ] open task#parent_id=B1#position=22"]
+      "name": "paste_an_html_task_item_after_text_goes_below_it",
+      "returns": ["B44#block_type=content#content=open task#parent_id=B1#position=24"]
     },
     {
       "code": null,
       "error": null,
-      "name": "paste_after_text_joins_the_first_block_as_the_text_it_was_pasted_as",
+      "name": "paste_a_list_and_a_paragraph_in_a_line_goes_below_it",
       "returns": [
-        "B9#block_type=content#content=Hello [ ] Buy milk\nnote:: soon#parent_id=B1#position=24",
-        "B43#block_type=content#content=Eggsworld#parent_id=B1#position=25"
+        "B45#block_type=content#content=Buy milk#parent_id=B1#position=27",
+        "B46#block_type=content#content=Eggs#parent_id=B1#position=28"
       ]
     },
     {
       "code": null,
       "error": null,
-      "name": "paste_ending_in_code_puts_the_text_after_the_cursor_in_a_block_of_its_own",
+      "name": "paste_ending_in_code_goes_below_the_line",
       "returns": [
-        "B10#block_type=content#content=Hello First#parent_id=B1#position=26",
-        "B44#block_type=content#content=```\ncode\n```#parent_id=B1#position=27",
-        "B45#block_type=content#content=world#parent_id=B1#position=28"
+        "B47#block_type=content#content=First#parent_id=B1#position=30",
+        "B48#block_type=content#content=```\ncode\n```#parent_id=B1#position=31"
       ]
     },
     {
       "code": null,
       "error": null,
-      "name": "paste_an_html_task_item_on_a_new_line_escapes_its_checkbox",
-      "returns": ["B15#block_type=content#content=para\n\\[ ] task#parent_id=B1#position=29"]
+      "name": "paste_a_task_item_after_a_line_break_goes_below_the_block",
+      "returns": ["B49#block_type=content#content=task#parent_id=B1#position=33"]
     },
     {
       "code": null,
@@ -1171,7 +1295,7 @@
       "error": null,
       "name": "paste_resolves_page_names_in_the_anchors_space",
       "returns": [
-        "B46#block_type=content#content=see [[00000000000000000000000S11]] [[00000000000000000000000S12]] [[00000000000000000000000S13]]#parent_id=B1#position=2"
+        "B50#block_type=content#content=see [[00000000000000000000000S11]] [[00000000000000000000000S12]] [[00000000000000000000000S13]]#parent_id=B1#position=2"
       ]
     },
     {
@@ -1179,7 +1303,7 @@
       "error": null,
       "name": "paste_stores_a_links_label_unless_it_is_the_title",
       "returns": [
-        "B47#block_type=content#content=[[00000000000000000000000S11|the plan]] [[00000000000000000000000S11]] [[00000000000000000000000S12|see it]]#parent_id=B1#position=2"
+        "B51#block_type=content#content=[[00000000000000000000000S11|the plan]] [[00000000000000000000000S11]] [[00000000000000000000000S12|see it]]#parent_id=B1#position=2"
       ]
     },
     {
@@ -1199,7 +1323,7 @@
       "error": null,
       "name": "paste_folds_a_page_names_case_beyond_ascii",
       "returns": [
-        "B48#block_type=content#content=see [[00000000000000000000000S16]]#parent_id=B1#position=32"
+        "B52#block_type=content#content=see [[00000000000000000000000S16]]#parent_id=B1#position=35"
       ]
     },
     {
@@ -1207,9 +1331,36 @@
       "error": null,
       "name": "paste_keeps_a_table_cells_escaped_link_pipe",
       "returns": [
-        "B49#block_type=content#content=| [[00000000000000000000000S11\\|the plan]] | x |#parent_id=B1#position=32",
-        "B50#block_type=content#content=see [[00000000000000000000000S11|the plan]]#parent_id=B1#position=33"
+        "B53#block_type=content#content=| [[00000000000000000000000S11\\|the plan]] | x |#parent_id=B1#position=35",
+        "B54#block_type=content#content=see [[00000000000000000000000S11|the plan]]#parent_id=B1#position=36"
       ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "paste_two_paragraphs_in_a_line_splits_it",
+      "returns": [
+        "B9#block_type=content#content=Hello one#parent_id=B1#position=28",
+        "B55#block_type=content#content=twoworld#parent_id=B1#position=29"
+      ]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "cut_two_blocks",
+      "returns": ["delete_blocks_by_ids#deleted_at=DELETED#deleted_count=3"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "paste_of_cut_blocks_moves_them",
+      "returns": ["B56#block_type=content#content=a copy#parent_id=B1#position=36"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "a_second_paste_of_cut_blocks_copies_them",
+      "returns": ["B57#block_type=content#content=a copy#parent_id=B1#position=36"]
     }
   ],
   "name": "paste_blocks",
@@ -1347,8 +1498,8 @@
         }
       },
       "command": "paste_blocks",
-      "comment": "#5160 D4 — a paste into the anchor's text: the anchor keeps its id and becomes `before` + the first block, the first block's child follows the anchor's own child, the next blocks land after the anchor, and `after` ends the last one. The anchor is returned first.",
-      "name": "paste_into_a_blocks_text_splices_the_blocks_at_the_cursor",
+      "comment": "#7964 — a list pasted in the middle of a line: the line keeps its text, id and child, and the blocks go below it as its next siblings, nested as they were. The anchor is not returned.",
+      "name": "paste_a_list_in_a_line_goes_below_it",
       "via": "command"
     },
     {
@@ -1398,8 +1549,8 @@
         }
       },
       "command": "paste_blocks",
-      "comment": "#5160 D4 — after text, an HTML-pasted task item, sent as the Document line `- [ ] open task`, joins as a plain-text task line does: its checkbox stays text and its `- ` goes; the anchor takes no task state.",
-      "name": "paste_an_html_task_item_after_text_keeps_its_checkbox_as_text",
+      "comment": "#7964 — one task item after text is a task of its own below the line, never a marker in it.",
+      "name": "paste_an_html_task_item_after_text_goes_below_it",
       "via": "command"
     },
     {
@@ -1407,7 +1558,7 @@
         "anchorBlockId": "S9",
         "input": {
           "kind": "text",
-          "text": "1. [ ] Buy milk\n   note:: soon\n\nEggs"
+          "text": "1. [ ] Buy milk\n\nEggs"
         },
         "splice": {
           "after": "world",
@@ -1415,8 +1566,8 @@
         }
       },
       "command": "paste_blocks",
-      "comment": "#5160 D4 — after text, the first block joins as the text it was pasted as: its ordered marker, checkbox and property line stay text, and the anchor keeps its own task state and properties.",
-      "name": "paste_after_text_joins_the_first_block_as_the_text_it_was_pasted_as",
+      "comment": "#7964 — a list item is among the blocks, so they do not split the line; the anchor keeps its own task state and properties.",
+      "name": "paste_a_list_and_a_paragraph_in_a_line_goes_below_it",
       "via": "command"
     },
     {
@@ -1432,8 +1583,8 @@
         }
       },
       "command": "paste_blocks",
-      "comment": "#5160 D4 — a last block that is code keeps its closing fence: the text after the cursor is a block of its own right after it.",
-      "name": "paste_ending_in_code_puts_the_text_after_the_cursor_in_a_block_of_its_own",
+      "comment": "#7964 — a fence among the blocks: they go below the line, which keeps the text after the cursor.",
+      "name": "paste_ending_in_code_goes_below_the_line",
       "via": "command"
     },
     {
@@ -1449,8 +1600,8 @@
         }
       },
       "command": "paste_blocks",
-      "comment": "#5160 D4 — after a line break the first block starts a line of the anchor's text, so its checkbox is escaped as a block's text escapes a checkbox, and the line reads back as the text it was pasted as.",
-      "name": "paste_an_html_task_item_on_a_new_line_escapes_its_checkbox",
+      "comment": "#7964 — the same on the second line of a block's text.",
+      "name": "paste_a_task_item_after_a_line_break_goes_below_the_block",
       "via": "command"
     },
     {
@@ -1555,6 +1706,60 @@
       "command": "paste_blocks",
       "comment": "#6033 — a link's `\\|` reads as its label pipe; in a table row the stored link keeps it escaped, as the editor's table writer does, and elsewhere it is written bare, the only pipe the editor reads there.",
       "name": "paste_keeps_a_table_cells_escaped_link_pipe",
+      "via": "command"
+    },
+    {
+      "args": {
+        "anchorBlockId": "S9",
+        "input": {
+          "kind": "text",
+          "text": "one\n\ntwo\n"
+        },
+        "splice": {
+          "after": "world",
+          "before": "Hello "
+        }
+      },
+      "command": "paste_blocks",
+      "comment": "#5160 D4 — plain paragraphs in the middle of a line split it: the first ends the text before the cursor, the last starts the text after it.",
+      "name": "paste_two_paragraphs_in_a_line_splits_it",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S4", "S6"]
+      },
+      "command": "delete_blocks_by_ids",
+      "comment": "The cut.",
+      "name": "cut_two_blocks",
+      "via": "command"
+    },
+    {
+      "args": {
+        "anchorBlockId": "S15",
+        "input": {
+          "cut": ["S4", "S6"],
+          "kind": "blocks",
+          "text": "a copy\n"
+        }
+      },
+      "command": "paste_blocks",
+      "comment": "#7964 — both blocks a cut took away are in the Trash, so the paste brings them, with what is under them, below the anchor.",
+      "name": "paste_of_cut_blocks_moves_them",
+      "via": "command"
+    },
+    {
+      "args": {
+        "anchorBlockId": "S15",
+        "input": {
+          "cut": ["S4", "S6"],
+          "kind": "blocks",
+          "text": "a copy\n"
+        }
+      },
+      "command": "paste_blocks",
+      "comment": "#7964 — they are live by now, so the text is pasted.",
+      "name": "a_second_paste_of_cut_blocks_copies_them",
       "via": "command"
     }
   ],

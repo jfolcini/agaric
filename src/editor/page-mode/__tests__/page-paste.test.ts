@@ -121,8 +121,13 @@ describe('pastedBlocks', () => {
     ])
   })
 
-  it('reads nothing from lines that hold no Markdown', () => {
-    expect(pastedBlocks('from\noutside')).toEqual([])
+  it('reads each line that holds no Markdown as a paragraph', () => {
+    const blocks = pastedBlocks('from\n\n\toutside\nC:\\path\\x')
+    expect(blocks.map((b) => [b.depth, b.plain, b.content[0]?.content?.[0]?.text])).toEqual([
+      [0, true, 'from'],
+      [0, true, '\toutside'],
+      [0, true, 'C:\\path\\x'],
+    ])
   })
 
   it('reads each list kind as block mode does (#6190): `-` and `*` bullets, `1.` numbered, `+` and a task plain', () => {
@@ -194,16 +199,97 @@ describe('pasting Markdown text in page mode', () => {
     ])
   })
 
-  it('joins the first block to the text before the cursor, and the text after it to the last', () => {
-    const ed = open([[A, 0, 'beforeafter']])
+  /** The text of the block the caret is in, up to it. */
+  const beforeCaret = (ed: Editor): string => {
+    const { $head } = ed.state.selection
+    return $head.parent.textBetween(0, $head.parentOffset)
+  }
+
+  it('puts a list pasted in a line below it, after what is under it, and the caret at its end (#7964)', () => {
+    const ed = open([
+      [A, 0, 'beforeafter'],
+      [B, 1, 'under it'],
+    ])
     caret(ed, 0, 6)
+
+    paste(ed, '- a\n  - b')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'beforeafter'],
+      [B, 1, 'under it'],
+      [N1, 0, 'a'],
+      [N2, 1, 'b'],
+    ])
+    expect(beforeCaret(ed)).toBe('b')
+    ed.commands.insertContent('!')
+    expect(rowsOf(ed.state.doc).at(-1)).toEqual([N2, 1, 'b!'])
+  })
+
+  it('puts a list pasted at the start of a line above it, and one undo takes it back (#7964)', () => {
+    const ed = open([[A, 0, 'after']])
+    caret(ed, 0, 0)
 
     paste(ed, '- a\n- b')
 
     expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'beforea'],
-      [N1, 0, 'bafter'],
+      [N1, 0, 'a'],
+      [N2, 0, 'b'],
+      [A, 0, 'after'],
     ])
+    expect(beforeCaret(ed)).toBe('b')
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'after']])
+  })
+
+  it('splits a line at paragraphs pasted in its middle, and puts them below its end (#7964)', () => {
+    const ed = open([
+      [A, 0, 'beforeafter'],
+      [B, 0, 'line'],
+    ])
+    caret(ed, 0, 6)
+    paste(ed, '**a**\n\nb')
+    expect(beforeCaret(ed)).toBe('b')
+    caret(ed, 2, 4)
+    paste(ed, 'one\ntwo')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'before**a**'],
+      [N1, 0, 'bafter'],
+      [B, 0, 'line'],
+      [N2, 0, 'one'],
+      [N3, 0, 'two'],
+    ])
+  })
+
+  it('takes the place of an empty block, what is under it staying under the first (#7964)', () => {
+    const { editor: ed, lists } = openWithLists([
+      [A, 0, ''],
+      [B, 1, 'under it'],
+    ])
+    caret(ed, 0, 0)
+
+    paste(ed, '- a\n1. b')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 1, 'under it'],
+      [N1, 0, 'b'],
+    ])
+    expect([lists.styleOf(A), lists.styleOf(N1)]).toEqual(['bullet', 'ordered'])
+  })
+
+  it('takes the selected text out of a line a list is pasted over, in the one undo (#7964)', () => {
+    const ed = open([[A, 0, 'keep this out']])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 5), to: posIn(ed, 0, 10) })
+
+    paste(ed, '- a')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'keep out'],
+      [N1, 0, 'a'],
+    ])
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'keep this out']])
   })
 
   it('makes a heading and a fence blocks of their own, from an empty block', () => {
@@ -218,32 +304,18 @@ describe('pasting Markdown text in page mode', () => {
     ])
   })
 
-  it('in a block’s text, a heading first joins the text before the cursor as text, and a fence last takes the text after', () => {
+  it('puts a heading or a fence pasted in a line below it, whole (#7964)', () => {
     const ed = open([[A, 0, 'beforeafter']])
     caret(ed, 0, 6)
 
     paste(ed, '# Title\n\n```\nx\n```')
 
     expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'beforeTitle'],
-      [N1, 0, '```\nxafter\n```'],
+      [A, 0, 'beforeafter'],
+      [N1, 0, '# Title'],
+      [N2, 0, '```\nx\n```'],
     ])
-    const { $head } = ed.state.selection
-    expect([$head.index(0), $head.parentOffset]).toEqual([1, 'x'.length])
-  })
-
-  it('in a block’s text, a fence first joins the text before the cursor as text, and a heading last takes the text after', () => {
-    const ed = open([[A, 0, 'beforeafter']])
-    caret(ed, 0, 6)
-
-    paste(ed, '```\nx\n```\n\n# Title')
-
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'beforex'],
-      [N1, 0, '# Titleafter'],
-    ])
-    const { $head } = ed.state.selection
-    expect([$head.index(0), $head.parentOffset]).toEqual([1, 'Title'.length])
+    expect(beforeCaret(ed)).toBe('x')
   })
 
   it('keeps a task item’s checkbox as text, which the block takes as its state once left', () => {
@@ -427,16 +499,20 @@ describe('pasting Markdown text in page mode', () => {
     expect(leadingTask(ed.state.doc.child(1))?.todoState).toBe('TODO')
   })
 
-  it('leaves one list line after text as the text pasted, its marker kept', () => {
-    const ed = open([[A, 0, 'ab']])
+  it('puts one list line after text below it, a blank line after it no more (#7964)', () => {
+    const { editor: ed, lists } = openWithLists([[A, 0, 'ab']])
     caret(ed, 0, 1)
 
-    paste(ed, '3. x')
+    paste(ed, '3. x\n ')
 
-    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a3. xb']])
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'ab'],
+      [N1, 0, 'x'],
+    ])
+    expect(lists.styleOf(N1)).toBe('ordered')
   })
 
-  it('leaves lines with no Markdown to ProseMirror, a block each', () => {
+  it('makes each line with no Markdown a block', () => {
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
 
@@ -500,17 +576,13 @@ describe('pasting Markdown text in page mode', () => {
     expect(lists.styleOf(A)).toBe('ordered')
   })
 
-  it('after text, leaves the block pasted into its own style, and gives the next ones theirs', () => {
-    const { editor: ed, lists } = openWithLists([[A, 0, 'beforeafter']])
+  it('leaves the block a list goes below its own style, and gives the next ones theirs', () => {
+    const { editor: ed, lists } = openWithLists([[A, 0, 'before']])
     caret(ed, 0, 6)
 
     paste(ed, '- a\n1. b')
 
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'beforea'],
-      [N1, 0, 'bafter'],
-    ])
-    expect([lists.styleOf(A), lists.styleOf(N1)]).toEqual(['none', 'ordered'])
+    expect([A, N1, N2].map((id) => lists.styleOf(id))).toEqual(['none', 'bullet', 'ordered'])
   })
 
   it('leaves text pasted into a list in a block’s content to that list', () => {
@@ -549,13 +621,16 @@ describe('pasting a list as HTML in page mode (#6727)', () => {
     ])
   })
 
-  it('leaves one item pasted after text to ProseMirror', async () => {
+  it.each([
+    ['one item', '<ul><li>x <b>y</b></li></ul>', 'ax **y**b'],
+    ['one heading', '<h2>x <b>y</b></h2>', 'ax **y**b'],
+  ])('puts a part of %s in a line as text, no marker with it (#7964)', async (_, html, line) => {
     const ed = open([[A, 0, 'ab']])
     caret(ed, 0, 1)
 
-    pasteHtml(ed, '<ul><li>x</li></ul>', 'x')
+    pasteHtml(ed, html, 'x y')
 
-    await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'axb']]))
+    await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, line]]))
   })
 
   it('leaves a copy from an editor of ours to ProseMirror', () => {
@@ -578,8 +653,7 @@ describe('pasting a list as HTML in page mode (#6727)', () => {
 })
 
 describe('what pastedBlocks reads as Markdown', () => {
-  it('reads lines of text around an empty line as none, and lines with a mark, an image or tasks as blocks', () => {
-    expect(pastedBlocks('a\n\n\n\nb')).toEqual([])
+  it('reads lines with a mark, an image or tasks as blocks', () => {
     expect(pastedBlocks('**a**\nb')).toHaveLength(1)
     expect(pastedBlocks('![i](x.png)\nb')).toHaveLength(1)
     expect(pastedBlocks('- [ ] buy\n- [x] sold').map((b) => b.content[0]?.attrs)).toHaveLength(2)
@@ -593,10 +667,6 @@ describe('what pastedBlocks reads as Markdown', () => {
 
     expect(ed.state.doc.textContent).toBe('*not bold*1. not a list')
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '\\*not bold\\*\n1\\. not a list']])
-  })
-
-  it('reads lines indented by a tab, or holding a backslash that escapes nothing, as none', () => {
-    expect(pastedBlocks('\tindented\nC:\\path\\x')).toEqual([])
   })
 
   it('reads lines holding a bare URL as Markdown, the URL a link', () => {
@@ -629,7 +699,7 @@ describe('what pastedBlocks reads as Markdown', () => {
 })
 
 describe('where a paste in page mode reads its text as blocks', () => {
-  it('reads one list line where it starts a block, its marker indented, numbered past 9 or spaced', () => {
+  it('reads one list line where it starts a block, its marker indented, numbered past 9 or spaced, and one heading', () => {
     const { editor: ed, lists } = openWithLists([
       [A, 0, ''],
       [B, 0, ''],
@@ -645,19 +715,7 @@ describe('where a paste in page mode reads its text as blocks', () => {
       ['x', 'bullet'],
       ['x', 'ordered'],
       [' x', 'bullet'],
-      ['\\# Head - x', 'none'],
-    ])
-  })
-
-  it('leaves one list line and a blank one after text as the text pasted', () => {
-    const ed = open([[A, 0, 'ab']])
-    caret(ed, 0, 1)
-
-    paste(ed, '3. x\n ')
-
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'a3. x'],
-      [N1, 0, ' b'],
+      ['# Head - x', 'none'],
     ])
   })
 
@@ -668,18 +726,22 @@ describe('where a paste in page mode reads its text as blocks', () => {
     paste(ed, '- a\r- b')
 
     expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'beforea'],
-      [N1, 0, 'bafter'],
+      [A, 0, 'beforeafter'],
+      [N1, 0, 'a'],
+      [N2, 0, 'b'],
     ])
   })
 
-  it('leaves one list line at the start of a block’s second paragraph as the text pasted', () => {
+  it('puts one list line pasted at the start of a block’s second paragraph below the block', () => {
     const ed = open([[A, 0, 'top\n\nsecond']])
     ed.commands.setTextSelection(posIn(ed, 0, 'top'.length) + 2)
 
     paste(ed, '- x')
 
-    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'top\n\n\\- xsecond']])
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'top\n\nsecond'],
+      [N1, 0, 'x'],
+    ])
   })
 
   it('over the whole page, makes the blocks pasted the page, a new one after the first with its style', () => {
@@ -698,7 +760,7 @@ describe('where a paste in page mode reads its text as blocks', () => {
     expect(lists.styleOf(N2)).toBe('ordered')
   })
 
-  it('over a rule that starts a block, leaves one list line as text, and gives lines’ new blocks their style', () => {
+  it('over a rule that is a block, reads a list line and lines as the items they are, with their styles', () => {
     const { editor: ed, lists } = openWithLists([
       [A, 0, '---'],
       [B, 0, '---'],
@@ -710,8 +772,8 @@ describe('where a paste in page mode reads its text as blocks', () => {
     paste(ed, '- a\n1. b')
 
     expect(rowsOf(ed.state.doc).map(([id, , markdown]) => [markdown, lists.styleOf(id)])).toEqual([
-      ['\\- x', 'none'],
-      ['a', 'none'],
+      ['x', 'bullet'],
+      ['a', 'bullet'],
       ['b', 'ordered'],
       ['after', 'none'],
     ])

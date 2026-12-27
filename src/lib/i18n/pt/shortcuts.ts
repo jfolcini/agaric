@@ -103,7 +103,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.clearSelection': 'Limpar seleção',
   'keyboard.copyBlocks': 'Copiar blocos selecionados (como esquema em Markdown)',
   'keyboard.cutBlocks': 'Recortar blocos selecionados (como esquema em Markdown)',
-  'keyboard.pasteBlocks': 'Colar blocos (de um esquema em Markdown)',
+  'keyboard.pasteBlocks': 'Colar abaixo dos blocos selecionados',
   'keyboard.undoLastPageOp': 'Desfazer a última operação na página',
   'keyboard.redoLastUndoneOp': 'Refazer a última operação desfeita',
   'keyboard.listToggleSelection': 'Alternar seleção do item',

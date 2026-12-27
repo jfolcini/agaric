@@ -104,7 +104,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.clearSelection': 'Effacer la sélection',
   'keyboard.copyBlocks': 'Copier les blocs sélectionnés (sous forme de plan Markdown)',
   'keyboard.cutBlocks': 'Couper les blocs sélectionnés (sous forme de plan Markdown)',
-  'keyboard.pasteBlocks': 'Coller des blocs (depuis un plan Markdown)',
+  'keyboard.pasteBlocks': 'Coller sous les blocs sélectionnés',
   'keyboard.undoLastPageOp': 'Annuler la dernière opération sur la page',
   'keyboard.redoLastUndoneOp': 'Rétablir la dernière opération annulée',
   'keyboard.listToggleSelection': 'Sélectionner/désélectionner l’élément',

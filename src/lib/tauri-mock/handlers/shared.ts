@@ -859,7 +859,10 @@ export const returnUndefined: Handler = () => undefined
 let mockClipboardText = ''
 export const clipboardWriteText: Handler = (args) => {
   mockClipboardText = ((args as Record<string, unknown>)['text'] as string | undefined) ?? ''
-  return null
+  // The browser's too, which a pressed Ctrl+V pastes: the system has one. A page that may not
+  // write it pastes from this one.
+  const done = () => null
+  return navigator.clipboard?.writeText(mockClipboardText).then(done, done) ?? null
 }
 export const clipboardReadText: Handler = () => mockClipboardText
 // Not annotated `: Handler` — the precise inferred return type (a full page
@@ -2259,6 +2262,9 @@ export function refreshDescendantPageIds(rootBlockId: string): void {
   const root = blocks.get(rootBlockId)
   if (!root) return
   const newPageId = (root['page_id'] as string | null) ?? null
+  // `rederive_page_and_space_ids`: a moved block is of its new page's space.
+  const space = newPageId === null ? null : (blocks.get(newPageId)?.['space_id'] ?? null)
+  if (root['block_type'] === 'content') root['space_id'] = space
   const all = Array.from(blocks.values())
   // BFS over parent_id edges from the moved block down through its subtree.
   const queue: string[] = [rootBlockId]
@@ -2267,6 +2273,7 @@ export function refreshDescendantPageIds(rootBlockId: string): void {
     const children = all.filter((b) => ((b['parent_id'] as string | null) ?? null) === parentId)
     for (const child of children) {
       child['page_id'] = newPageId
+      if (child['block_type'] === 'content') child['space_id'] = space
       queue.push(child['id'] as string)
     }
   }

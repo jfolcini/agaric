@@ -31,8 +31,10 @@ import { common, createLowlight } from 'lowlight'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
+import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { parse } from '@/editor/markdown-serializer'
+import type { PasteSplice } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 
 const dispatchBlockCommand = vi.fn()
@@ -334,7 +336,7 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
 
   // followup-notes-2 item 1 — multi-block HTML over a selection replaced it
   // only on the plain-text branch; both branches splice now.
-  it('replaces a selection: the selected text is in neither half of the splice', async () => {
+  it('replaces a selection: the selected text is in no part of the splice', async () => {
     const { convertAndInsert } = await loadModule()
     editor = await buildEditor(HELLO_BIG_WORLD)
     editor.commands.setTextSelection({ from: 7, to: 11 })
@@ -347,7 +349,9 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
 
     expect(dispatchBlockCommand).toHaveBeenCalledWith(
       'PASTE_BLOCKS',
-      expect.objectContaining({ splice: { before: 'Hello ', after: 'world' } }),
+      expect.objectContaining({
+        splice: { before: 'Hello ', after: 'world', remaining: 'Hello world' },
+      }),
     )
   })
 })
@@ -485,19 +489,62 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     })
   })
 
-  // The block route writes a joined marker back as `- ` or `1. `: `3. foo`
-  // would read `1. foo` and `+ foo` just `foo`.
-  it.each(['3. foo', '2) foo', '* foo', '+ foo', '- foo'])(
-    'leaves the list line %j after text to the inline paste',
+  // The backend puts it below the line: its marker is never text (#7964).
+  it.each(['3. foo', '2) foo', '* foo', '+ foo', '- foo', '- [ ] foo'])(
+    'pastes the list line %j after text as a block',
     async (text) => {
       editor = await buildEditor(HELLO_WORLD)
       editor.commands.setTextSelection(7)
 
-      expect(paste(editor, text)).toBe(false)
+      expect(paste(editor, text)).toBe(true)
 
-      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        expect.objectContaining({
+          input: { kind: 'text', text },
+          splice: { before: 'Hello ', after: 'world' },
+        }),
+      )
+      expect(editor.state.doc.textContent).toBe('Hello world')
     },
   )
+
+  describe('blocks copied or cut in Agaric (#7964)', () => {
+    const htmlOf = (text: string): string => {
+      const bytes = String.fromCharCode(...new TextEncoder().encode(text))
+      return `<meta charset="utf-8"><div data-agaric-blocks="${btoa(bytes)}"><p>tâche</p></div>`
+    }
+    const SOURCE = '- [ ] tâche\n  - child\n'
+
+    it('go in as the blocks they are, whatever else the clipboard holds', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, 'tâche', htmlOf(SOURCE))).toBe(true)
+
+      expect(htmlBodyToOutline).not.toHaveBeenCalled()
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        expect.objectContaining({ input: { kind: 'blocks', text: SOURCE, cut: [] } }),
+      )
+    })
+
+    it('carry the ids of the blocks last cut while the clipboard holds them', async () => {
+      const { rememberCut } = await import('@/editor/pasted-input')
+      rememberCut(['CUT_1', 'CUT_2'], SOURCE)
+      editor = await buildEditor(HELLO_WORLD)
+
+      paste(editor, SOURCE.replaceAll('\n', '\r\n'))
+      paste(editor, 'something else\n- later')
+
+      expect(
+        dispatchBlockCommand.mock.calls.map(([, detail]) => (detail as PasteBlocksDetail).input),
+      ).toEqual([
+        { kind: 'blocks', text: SOURCE.replaceAll('\n', '\r\n'), cut: ['CUT_1', 'CUT_2'] },
+        { kind: 'text', text: 'something else\n- later' },
+      ])
+    })
+  })
 
   it.each([
     ['at the start', 1, { before: '', after: 'Hello world' }],
@@ -556,7 +603,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     )
   })
 
-  it('replaces a selection: the selected text is in neither half of the splice', async () => {
+  it('replaces a selection: the selected text is in no part of the splice', async () => {
     editor = await buildEditor(HELLO_BIG_WORLD)
     editor.commands.setTextSelection({ from: 7, to: 11 })
 
@@ -564,7 +611,9 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
 
     expect(dispatchBlockCommand).toHaveBeenCalledWith(
       'PASTE_BLOCKS',
-      expect.objectContaining({ splice: { before: 'Hello ', after: 'world' } }),
+      expect.objectContaining({
+        splice: { before: 'Hello ', after: 'world', remaining: 'Hello world' },
+      }),
     )
   })
 
@@ -848,11 +897,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     ['a #tag, which the save makes a tag', 'see #fresh'],
     ['a ref by id', '[[01ARZ3NDEKTSV4RRFFQ69G5FAV]]'],
     ['a name in inline code', '`[[Fresh page]]`'],
-    ['a list line after text, which the block path would renumber', '3. see [[Fresh page]]'],
-    ['a list line after a blank line', '\n3. see [[Fresh page]]'],
-    ['a task line, which TaskPaste owns', '- [ ] see [[Fresh page]]'],
     ['a lone caret', 'x^2 and (y)'],
-    ['a foreign form on a list line after text', '3. x ^^y^^'],
   ])('leaves one line holding %s off the block path', async (_name, text) => {
     editor = await buildEditor(HELLO_WORLD)
     editor.commands.setTextSelection(7)
@@ -1005,7 +1050,7 @@ describe('html paste — every path lands the pasted text', () => {
     ed.view.someProp('handleKeyDown', (fn) => fn(ed.view, event))
   }
 
-  function blockText(text: string, splice: { before: string; after: string }) {
+  function blockText(text: string, splice: PasteSplice) {
     return {
       input: { kind: 'text', text },
       targetBlockId: null,
@@ -1071,7 +1116,7 @@ describe('html paste — every path lands the pasted text', () => {
 
     it.each([
       ['a lone nested block', { content: 'nested', depth: 1 }, 'nested\n'],
-      ['a lone h2', { content: '## Sub', depth: 0 }, '## Sub\n'],
+      ['a lone task', { content: 'buy', depth: 0, todoState: 'TODO' }, '- [ ] buy\n'],
       ['a lone item numbered past 9', { content: '12. twelve', depth: 0 }, '\\12. twelve\n'],
       ['a lone `*` task', { content: '* [x] done', depth: 0 }, '\\* [x] done\n'],
       ['a lone two-line block', { content: 'one\ntwo', depth: 0 }, 'one\ntwo\n'],
@@ -1086,6 +1131,33 @@ describe('html paste — every path lands the pasted text', () => {
       expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', blockText(text, AT_CARET))
       expect(editor.state.doc.textContent).toBe('Hello world')
     })
+
+    // Browsers and word processors copy a part of one inside its element.
+    it.each([
+      ['heading', { content: '## Sub', depth: 0 }, '## Sub\n'],
+      ['list item', { content: 'Sub', depth: 0, listMarker: '- ' }, '- Sub\n'],
+    ])(
+      'puts a lone %s in a line as its text, and over a whole line as the block it is (#7964)',
+      async (_name, block, text) => {
+        const { convertAndInsert } = await loadModule()
+        htmlBodyToOutline.mockReturnValue([block])
+        editor = await buildEditor(HELLO_WORLD)
+        editor.commands.setTextSelection(7)
+
+        await convertAndInsert(editor.view, '<p>x</p>', 'x', null)
+
+        expect(editor.state.doc.textContent).toBe('Hello Subworld')
+        expect(dispatchBlockCommand).not.toHaveBeenCalled()
+
+        editor.commands.selectAll()
+        await convertAndInsert(editor.view, '<p>x</p>', 'x', null)
+
+        expect(dispatchBlockCommand).toHaveBeenCalledWith(
+          'PASTE_BLOCKS',
+          blockText(text, { before: '', after: '', remaining: '' }),
+        )
+      },
+    )
 
     it('inlines a lone line with a list marker past its start', async () => {
       const { convertAndInsert } = await loadModule()
@@ -1254,7 +1326,7 @@ describe('html paste — every path lands the pasted text', () => {
 
       expect(dispatchBlockCommand).toHaveBeenCalledWith(
         'PASTE_BLOCKS',
-        blockText('a\nb', { before: '', after: '' }),
+        blockText('a\nb', { before: '', after: '', remaining: '' }),
       )
     })
 

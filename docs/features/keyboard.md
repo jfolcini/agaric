@@ -83,7 +83,7 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+Space` | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+A` (no block being edited) | Select all blocks |
-| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the selected blocks as a markdown outline, keeping their task state, priority, dates, list style and properties |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy or cut the selected blocks, with their task state, priority, dates, list style and properties; paste below them. A cut and pasted block is the same block, moved ([details](editor.md#pitfalls-to-know)) |
 
 ## Edit as Markdown
 
