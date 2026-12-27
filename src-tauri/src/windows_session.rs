@@ -4,7 +4,8 @@
 //! ends the process. The answer to the question is held back here while the
 //! page saves: it needs this thread to go on handling messages, so they are
 //! handled meanwhile. The app itself goes on, because the user or another app
-//! can still keep the session.
+//! can still keep the session: Windows then sends `WM_ENDSESSION` with FALSE,
+//! or nothing more.
 //!
 //! Windows allows five seconds for the answer, and one when the shutdown is
 //! forced (`ENDSESSION_CRITICAL`); after that it ends the app, or shows it as
@@ -16,6 +17,7 @@
 
 #![allow(unsafe_code)]
 
+use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -24,8 +26,8 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, ENDSESSION_CLOSEAPP, ENDSESSION_CRITICAL, MSG, MWMO_INPUTAVAILABLE,
-    MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, PostQuitMessage, QS_ALLINPUT,
-    TranslateMessage, WM_NCDESTROY, WM_QUERYENDSESSION, WM_QUIT,
+    MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, PostMessageW, QS_ALLINPUT,
+    TranslateMessage, WM_NCDESTROY, WM_NULL, WM_QUERYENDSESSION,
 };
 
 /// How long the answer waits for the page: less than Windows allows.
@@ -37,6 +39,12 @@ const FORCED_LIMIT: Duration = Duration::from_millis(800);
 type Save = Box<dyn Fn(Box<dyn FnOnce() + Send>) -> bool>;
 
 const SUBCLASS: usize = 1;
+
+thread_local! {
+    /// An answer is being held back: a question that arrives meanwhile is
+    /// answered at once.
+    static WAITS: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Run `save` when Windows asks `window` whether the session may end, and hold
 /// the answer back until the page has saved. Called on the window's thread.
@@ -63,15 +71,24 @@ unsafe extern "system" fn on_message(
     let save = save as *mut Save;
     match message {
         WM_QUERYENDSESSION if !has(lparam, ENDSESSION_CLOSEAPP) => {
-            let limit = if has(lparam, ENDSESSION_CRITICAL) {
-                FORCED_LIMIT
-            } else {
-                LIMIT
-            };
-            // SAFETY: `ask_first` made the pointer, and only `WM_NCDESTROY`
-            // frees it. That can arrive during the wait, which no longer uses it.
-            let saved = ask(unsafe { &*save });
-            wait_for(saved.as_deref(), limit);
+            if !WAITS.replace(true) {
+                let limit = if has(lparam, ENDSESSION_CRITICAL) {
+                    FORCED_LIMIT
+                } else {
+                    LIMIT
+                };
+                // SAFETY: `ask_first` made the pointer, and only `WM_NCDESTROY`
+                // frees it. That can arrive during the wait, which no longer uses it.
+                let saved = ask(unsafe { &*save });
+                wait_for(saved.as_deref(), limit);
+                WAITS.set(false);
+                // A window destroyed during the wait ends `tao`'s loop, which
+                // looks only after a message of its own.
+                // SAFETY: a message with no pointers in it, to this thread.
+                let _ = unsafe { PostMessageW(None, WM_NULL, WPARAM(0), LPARAM(0)) };
+            }
+            // What the window says by default, and cannot say once destroyed.
+            return LRESULT(1);
         }
         WM_NCDESTROY => {
             // SAFETY: the window's last message, so nothing uses the pointer after.
@@ -110,12 +127,8 @@ fn wait_for(saved: Option<&AtomicBool>, limit: Duration) {
             // Returns for a message, and soon enough to see `saved` change.
             MsgWaitForMultipleObjectsEx(None, 20, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             let mut message = MSG::default();
-            while PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE).as_bool() {
-                if message.message == WM_QUIT {
-                    // The loop this one runs inside is the one to end.
-                    PostQuitMessage(i32::try_from(message.wParam.0).unwrap_or(0));
-                    return;
-                }
+            // One at a time, so that a queue that never empties cannot outlast `limit`.
+            if PeekMessageW(&raw mut message, None, 0, 0, PM_REMOVE).as_bool() {
                 let _ = TranslateMessage(&raw const message);
                 DispatchMessageW(&raw const message);
             }
@@ -130,11 +143,13 @@ fn wait_for(saved: Option<&AtomicBool>, limit: Duration) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::mpsc;
     use std::thread;
 
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, ENDSESSION_LOGOFF, SMTO_NORMAL, SendMessageTimeoutW,
-        WINDOW_EX_STYLE, WINDOW_STYLE, WM_NULL,
+        WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE,
     };
     use windows::core::w;
 
@@ -206,8 +221,8 @@ mod tests {
         while !asking.is_finished() {
             wait_for(Some(&never), Duration::from_millis(20));
         }
-        // SAFETY: this thread made the window.
-        unsafe { DestroyWindow(window.handle()) }.unwrap();
+        // SAFETY: this thread made the window, which a test may have destroyed.
+        let _ = unsafe { DestroyWindow(window.handle()) };
         asking.join().unwrap()
     }
 
@@ -256,5 +271,41 @@ mod tests {
         assert!(!asked.load(Ordering::Relaxed));
         assert_eq!(answer, 1);
         assert!(took < FORCED_LIMIT, "{took:?}");
+    }
+
+    #[test]
+    fn a_window_destroyed_during_the_wait_still_says_that_the_session_may_end() {
+        let (answer, took) = windows_asks(ENDSESSION_CRITICAL, |window, _| {
+            // SAFETY: a message with no pointers in it. The window destroys itself at it.
+            unsafe { PostMessageW(Some(window.handle()), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+            true
+        });
+
+        assert_eq!(answer, 1);
+        assert!((FORCED_LIMIT..LIMIT).contains(&took), "{took:?}");
+    }
+
+    #[test]
+    fn a_question_during_the_wait_is_answered_at_once_and_the_page_is_asked_once() {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let page = Arc::clone(&asked);
+        let (again, second) = mpsc::channel();
+        let (answer, took) = windows_asks(ENDSESSION_CRITICAL, move |window, _| {
+            if page.fetch_add(1, Ordering::Relaxed) == 0 {
+                let again = again.clone();
+                thread::spawn(move || {
+                    let asked = Instant::now();
+                    let (_, answer) = window.send(WM_QUERYENDSESSION, ENDSESSION_CRITICAL);
+                    again.send((answer, asked.elapsed())).unwrap();
+                });
+            }
+            true
+        });
+        let (second_answer, second_took) = second.recv().unwrap();
+
+        assert_eq!(asked.load(Ordering::Relaxed), 1);
+        assert_eq!((answer, second_answer), (1, 1));
+        assert!(second_took < FORCED_LIMIT, "{second_took:?}");
+        assert!((FORCED_LIMIT..LIMIT).contains(&took), "{took:?}");
     }
 }

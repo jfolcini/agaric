@@ -16,9 +16,9 @@
 //! A Windows or Linux session first asks whether it may end, and the user or
 //! another app can still keep it. So the page saves and the app goes on
 //! (`save_and_go_on`): `windows_session` holds the answer back meanwhile, and
-//! `linux_session` gives it once the page has saved. Windows then ends the
-//! process itself (`tao`, at `WM_ENDSESSION`); on Linux the portal says that the
-//! session is ending, which is a *Quit*.
+//! `linux_session` gives it once the page has saved. The session then ends the
+//! app itself: Windows through `tao`, at `WM_ENDSESSION`, and a Linux desktop
+//! with `SIGTERM` or by ending the page's process.
 //!
 //! On Linux the icon speaks StatusNotifierItem over D-Bus (Tauri's `linux-ksni`)
 //! and loads no system library. The default backend panics when libappindicator
@@ -330,11 +330,8 @@ mod desktop {
         // Not in a test: the session bus there is the developer's own.
         #[cfg(all(target_os = "linux", not(test)))]
         {
-            let (asked, ending) = (app.clone(), app.clone());
-            crate::linux_session::ask_first(
-                move |saved| save_and_go_on(&asked, saved),
-                move || quit(&ending),
-            );
+            let app = app.clone();
+            crate::linux_session::ask_first(move |saved| save_and_go_on(&app, saved));
         }
     }
 

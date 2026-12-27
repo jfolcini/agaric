@@ -240,10 +240,10 @@ function storedBlock(marker: string): unknown {
 interface SessionPortal {
   /** Have the portal tell the app that the session is in `state`. */
   report(state: 'query-end' | 'ending'): void
-  /** Whether the app has answered a `query-end`. */
-  answered(): boolean
-  /** Wait until the portal has printed `word`. */
-  heard(word: 'monitor' | 'answered'): Promise<void>
+  /** How many times the app has answered. */
+  answers(): number
+  /** Wait until the app has asked for its monitor. */
+  monitored(): Promise<void>
   stop(): void
 }
 
@@ -264,8 +264,8 @@ async function startSessionPortal(): Promise<SessionPortal> {
   await heard('ready')
   return {
     report: (state) => void child.stdin.write(`${state}\n`),
-    answered: () => printed.includes('answered'),
-    heard,
+    answers: () => printed.filter((line) => line === 'answered').length,
+    monitored: () => heard('monitor'),
     stop: () => void child.kill(),
   }
 }
@@ -536,37 +536,47 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await waitForAppReady()
   })
 
-  it('a session that asks whether it may end is answered once a save that waits is in, and the app goes on', async () => {
-    portal = await startSessionPortal()
-    await restartApp()
-    await portal.heard('monitor')
+  /** The portal says `state`: the app answers once a save that waits is in, and goes on. */
+  async function expectSavedAndAppGoesOn(marker: string, state: 'query-end' | 'ending') {
     const pid = theApp()
-    const page = `${QUEUED_AT_QUERY}-page`
+    const before = portal?.answers() ?? 0
+    const page = `${marker}-page`
     await openNewPage(page)
-    await typeMarkerVerified(QUEUED_AT_QUERY)
-    await reopenPageHolding(page, QUEUED_AT_QUERY)
+    await typeMarkerVerified(marker)
+    await reopenPageHolding(page, marker)
     const release = holdWriteLock()
     try {
-      await addToBlock(QUEUED_AT_QUERY, 'a')
-      await addToBlock(`${QUEUED_AT_QUERY}a`, 'b')
-      portal.report('query-end')
+      await addToBlock(marker, 'a')
+      await addToBlock(`${marker}a`, 'b')
+      portal?.report(state)
       // Longer than the second a portal waits for the answer.
       await sleep(1500)
-      expect(portal.answered()).toBe(false)
+      expect(portal?.answers()).toBe(before)
     } finally {
       release()
     }
-    await portal.heard('answered')
-    expect(storedBlock(QUEUED_AT_QUERY)).toBe(`${QUEUED_AT_QUERY}ab`)
+    await browser.waitUntil(() => Promise.resolve(portal?.answers() === before + 1), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the app never answered the portal',
+    })
+    expect(storedBlock(marker)).toBe(`${marker}ab`)
 
     // The user, or another app, kept the session.
     expect(theApp()).toBe(pid)
     await waitForWindow('visible')
-    await addToBlock(`${QUEUED_AT_QUERY}ab`, 'c')
-    await reopenPageHolding(page, `${QUEUED_AT_QUERY}abc`)
+    await addToBlock(`${marker}ab`, 'c')
+    await reopenPageHolding(page, `${marker}abc`)
+  }
+
+  it('a session that asks whether it may end is answered once a save that waits is in, and the app goes on', async () => {
+    portal = await startSessionPortal()
+    await restartApp()
+    await portal.monitored()
+    await expectSavedAndAppGoesOn(QUEUED_AT_QUERY, 'query-end')
   })
 
-  it('the end of a session ends the app and keeps a save that waits behind an unanswered one', async () => {
-    await expectQueuedSaveKept(QUEUED_AT_SESSION_END, () => portal?.report('ending'))
+  // Plasma says so before a log-out that can still be cancelled, and goes on saying it.
+  it('a session that says it is ending has a save that waits put in too, and the app goes on', async () => {
+    await expectSavedAndAppGoesOn(QUEUED_AT_SESSION_END, 'ending')
   })
 })

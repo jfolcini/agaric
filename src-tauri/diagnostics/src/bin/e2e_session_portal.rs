@@ -6,7 +6,7 @@
 //! drives it: a line on stdin, `query-end` or `ending`, is the session state it
 //! reports to the app that asked for a monitor, and it prints `ready` once it
 //! has the name, `monitor` when the app asks for one and `answered` when the
-//! app answers a query. Like the portal, it refuses a monitor without a
+//! app answers. Like the portal, it refuses a monitor without a
 //! `session_handle_token` and an answer for another session than the one it
 //! made of the token. The end of stdin ends it.
 

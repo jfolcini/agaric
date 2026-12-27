@@ -2,7 +2,9 @@
 //! portal's session monitor (`org.freedesktop.portal.Inhibit`): the one way a
 //! snap may hear of it, and the same in the other packages. The portal says
 //! that the session asks whether it may end, and waits a second for the answer;
-//! then that the session is ending, which nothing answers.
+//! then that it is ending. The page saves at both and the app goes on: a
+//! log-out can still be cancelled after either, and Plasma's portal goes on
+//! saying "ending" after one that was. The session ends the app itself.
 //!
 //! GNOME says both, and the portal of Cinnamon and MATE has the same code;
 //! Plasma from 6.9 says only the second. A desktop whose portal has no session
@@ -27,24 +29,18 @@ const INHIBIT: &str = "org.freedesktop.portal.Inhibit";
 const QUERY_END: u32 = 2;
 const ENDING: u32 = 3;
 
-/// When the session asks whether it may end, run `save`, which says whether the
-/// page will save, and answer once the page calls what it was given. When the
-/// session ends, run `end`. Called on the main thread, where both run.
-pub fn ask_first(
-    save: impl Fn(Box<dyn FnOnce() + Send>) -> bool + 'static,
-    end: impl Fn() + 'static,
-) {
+/// When the session asks whether it may end, or says that it is ending, run
+/// `save`, which says whether the page will save, and answer once the page
+/// calls what it was given. Called on the main thread, where `save` runs.
+pub fn ask_first(save: impl Fn(Box<dyn FnOnce() + Send>) -> bool + 'static) {
     MainContext::default().spawn_local(async move {
-        if let Err(e) = watch(save, end).await {
+        if let Err(e) = watch(save).await {
             tracing::info!(error = %e, "this desktop does not say when the session ends");
         }
     });
 }
 
-async fn watch(
-    save: impl Fn(Box<dyn FnOnce() + Send>) -> bool + 'static,
-    end: impl Fn() + 'static,
-) -> Result<(), Error> {
+async fn watch(save: impl Fn(Box<dyn FnOnce() + Send>) -> bool + 'static) -> Result<(), Error> {
     let bus = bus_get_future(BusType::Session).await?;
     let _listening = bus.subscribe_to_signal(
         Some(PORTAL),
@@ -58,15 +54,11 @@ async fn watch(
             else {
                 return;
             };
-            match state.lookup::<u32>("session-state") {
-                Ok(Some(QUERY_END)) => {
-                    let (bus, answered) = (signal.connection.clone(), session.clone());
-                    if !save(Box::new(move || answer(&bus, &answered))) {
-                        answer(signal.connection, &session);
-                    }
+            if let Ok(Some(QUERY_END | ENDING)) = state.lookup::<u32>("session-state") {
+                let (bus, answered) = (signal.connection.clone(), session.clone());
+                if !save(Box::new(move || answer(&bus, &answered))) {
+                    answer(signal.connection, &session);
                 }
-                Ok(Some(ENDING)) => end(),
-                _ => {}
             }
         },
     );
@@ -90,7 +82,7 @@ async fn watch(
 }
 
 /// Tell the portal that the session may end, from any thread. It goes on by
-/// itself a second after it asked.
+/// itself a second after it asked, and does not wait once the session is ending.
 fn answer(bus: &DBusConnection, session: &ObjectPath) {
     let message =
         DBusMessage::new_method_call(Some(PORTAL), PATH, Some(INHIBIT), "QueryEndResponse");

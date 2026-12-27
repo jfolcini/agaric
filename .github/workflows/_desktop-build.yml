@@ -1044,11 +1044,9 @@ jobs:
           function Start-App($case) {
             $script:name = $case
             $env:AGARIC_DATA_DIR = "$env:RUNNER_TEMP/session-$case"
-            # The web view's processes outlive an app for a moment, and the next app would join them as they end.
-            $old = [Diagnostics.Stopwatch]::StartNew()
-            while ((Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object CommandLine -match '--webview-exe-name=agaric\.exe') -and $old.Elapsed.TotalSeconds -lt 30) {
-              Start-Sleep 1
-            }
+            # The web view's processes outlive their app and keep its folder: an
+            # app that starts in the same one fails ("The requested resource is in use").
+            $env:WEBVIEW2_USER_DATA_FOLDER = [IO.Path]::GetFullPath("$env:AGARIC_DATA_DIR/webview")
             $script:app = Start-Process ([IO.Path]::GetFullPath("$env:GITHUB_WORKSPACE/$env:APP")) -PassThru -RedirectStandardOutput "$case.out" -RedirectStandardError "$case.err"
             # Without its handle, a process that has ended has no exit code.
             $null = $app.Handle
