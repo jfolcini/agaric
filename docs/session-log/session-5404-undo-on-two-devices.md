@@ -1,0 +1,59 @@
+# Session 5404 — undo on two devices
+
+Three faults the random histories found after one document for the whole vault (#7961), and four small things, before 1.1.1.
+
+## Words lost after an undo: fixed
+
+- `take_edit_back` read what the other device did to the block as one splice, from its first change to its last. A change before the text an undo takes back and one after it were therefore one change that holds the text, and the undo wrote its own text over both. It now compares piece by piece: what they changed before that text and what they changed after it are two changes, and both stay (`put_back_at`).
+- A change that ends where the text starts, or starts where it ends, keeps the text at that place. Only a change that holds the text is searched, for the place where they left the most of the text around it. Two changes of theirs with none of this device's text between them are not cut apart. `None`, and the undo's own text written whole, is left for a block that no longer holds the text the edit wrote.
+- The browser mock's twin is `takeEditBack`; its table has the same rows.
+- Red on main: `cargo nextest run -p agaric-engine -E 'test(edit_rebase)'` gave `left: None, right: Some("buy milk eggs today")` in `their_changes_on_both_sides_of_the_text_taken_back_are_kept`; `cargo nextest run -p agaric -E 'test(undo_keeps_what_another_device_wrote_on_both_sides_of_the_word)'` gave `left: "milk eggs", right: "buy milk eggs today"`; eight of the new rows of `undo-keeps-their-text.test.ts` gave `expected null`. Seeds 2301418 and 2302899 (three devices, moves on) end with `text lost` on main and pass now.
+- `an_edit_taken_back_keeps_both_texts` asserted that an undo keeps both texts exactly where an edit does. That was the fault, so the property is now one-sided: where an edit keeps both, the undo does too.
+- Both type in one block, sync, both undo: no history on main has the words twice. `two_devices_that_undo_their_words_at_once_leave_the_line_as_it_was` is green on main and stays as the test of it; it goes red (`left: "breand eggs"`) when `rebase_edit` no longer shifts the range past what the other device typed.
+- Cost: the search is the block's length times the length of what they changed. An erase taken back between two changes of theirs, in a release build: 1 ms in a block of 2 KB, 18 ms in 10 KB, 0.5 s in 50 KB, 12 s in 256 KB, the longest a block can be. Left as it is: a block that long, changed at both ends on another device while an erase is taken back on this one, is far from everyday use.
+
+## Erased text returns: left as it is
+
+- Loro has no undelete. An undo of an erase types the words again, as new characters. Three histories follow from that:
+  - A erases a word and takes that back, B erases the same word: the word is there (`deleted text back`, seed 2102156).
+  - B types a word, A erases it and takes that back, B takes its typing back: the word is there (seed 2301085).
+  - A and B both erase a word and both take that back: the word is there twice (`text doubled`, seeds 5000875 and 5002291).
+- In all three the devices agree and nothing is lost. The first two are what one of the two users asked for. The third is wrong, and one keystroke repairs it.
+- How near to everyday use: it needs the page's undo of an erase, not the editor's own undo while typing, and the same word erased on a second device before the two have synced. Of 20,000 random histories, in which an undo follows every fourth step, two ended so, both the third kind.
+- A fix has to tell the merge which characters an undo put back, so that two such undos count once and an erase of the old characters reaches the new ones. That is a record in the document, so a change of its format, or a device acting on the op log of another, which the op log is not for. Repairing after the merge is no way out: two devices that each remove a copy can remove both.
+- `docs/features/sync.md` says what happens.
+
+## Inherited tag left over: no fault
+
+- A tags a block, C deletes it, B adds a child last: `a_block_put_last_under_a_tagged_block_another_device_deleted_inherits_no_tag` is green on main, on the two devices the child reaches after the delete and on the one the delete reaches after the child. Without `remove_inherited_of_deleted` in `project_pass_c` it fails where B takes the delete. Nothing was changed.
+
+## Small things
+
+- `plan_reverse_apply_order` takes `keep_unseen`; the caller no longer overwrites it in the plan.
+- The two everyday-history tests of the pull request CI move pages between spaces. `started` was split out of `check`, so the seed kept for the moves-off history shares the vault of the others. With the move replaced by a panic, 5 of 9 two-device and 7 of 8 three-device histories fail, so these seeds do move pages.
+- The comment above the boot line names `_desktop-build.yml`.
+
+## Does the replay boot lose a user's text? Yes
+
+- A sends a block, B takes it and types in it (a draft), B is killed and starts without the `loro.boots_from_saved_rows` marker. The replay boot deletes the `loro_doc_delta` rows, so B's engine no longer holds the block; the draft is written to the row alone and deleted. The next sync brings the block back as A has it, and the typed text is gone on both.
+- Shown with a test beside `session_save_tests.rs`, not committed: after the boot the engine has no such block and the row reads the typed text; after the next sync both read A's text.
+- A save made in that window, before the next sync, is lost the same way. Keeping the draft while the engine has no block for it covers the draft alone, so nothing was changed here.
+
+## What still ends differently
+
+5,000 random histories each, seeds from 5000000, with the fix:
+
+| devices | moves | histories that fail |
+|---|---|---|
+| 2 | off | 2: seeds 5000875 and 5002291, `text doubled`, both erase and both take it back |
+| 2 | on | 0 |
+| 3 | off | 0 |
+| 3 | on | 0 |
+
+Main fails 5000875 too, in its first 1,000 of each kind.
+
+## What ran
+
+- `cargo nextest run -p agaric-engine -E 'test(edit_rebase)'`, the tests of `src/spaces/` this touches, the vitest files related to the mock's change (`scripts/test-related-ts.sh --range origin/main...HEAD`), `npm run typecheck`, `npm run lint`, `just clippy`.
+- `just mutants-diff`: 44 of the 45 mutants of `edit_rebase.rs` are caught and one does not build; of the five of `history.rs`, two are caught and three do not build. The sixth of the app crate replaces the body of `bootstrap_spaces_and_sweep`, of which only a comment changed, and which nothing below the real binary calls.
+- Running time of the two CI tests, alone on a quiet machine, twice each: two devices 6.0 s and 6.1 s on main, 5.8 s and 6.0 s now; three devices 9.9 s and 9.4 s on main, 9.1 s and 9.2 s now.
