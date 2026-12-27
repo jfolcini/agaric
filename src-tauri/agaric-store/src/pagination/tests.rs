@@ -7337,3 +7337,10 @@ async fn space_filter_pre_and_post_section_5_3_match() {
     assert!(!post.iter().any(|id| id == PAGE_NO_SPACE));
     assert!(!post.iter().any(|id| id == CHILD_OUT));
 }
+
+#[tokio::test]
+async fn a_batch_is_refused_from_one_past_the_cap_in_force() {
+    let fits = |len| ensure_batch_within_cap("ops", len).is_ok();
+    assert!(fits(MAX_BATCH_BLOCK_IDS) && !fits(MAX_BATCH_BLOCK_IDS + 1));
+    assert!(with_lowered_cap(6, async { fits(6) && !fits(7) }).await);
+}
