@@ -100,10 +100,12 @@ export const shortcuts: Record<string, string> = {
   'keyboard.editCursorBlock': 'Block bearbeiten, mit der Einfügemarke am Ende',
   'keyboard.toggleBlockSelectionKbd':
     'Aktuellen Block in der Auswahl umschalten (wählt den Block aus, den du bearbeitest)',
-  'keyboard.selectAllBlocks': 'Alle Blöcke auswählen',
+  'keyboard.selectAllBlocks': 'Text des Blocks auswählen, dann alle Blöcke',
   'keyboard.clearSelection': 'Auswahl aufheben',
-  'keyboard.copyBlocks': 'Ausgewählte Blöcke kopieren (als Markdown-Gliederung)',
-  'keyboard.cutBlocks': 'Ausgewählte Blöcke ausschneiden (als Markdown-Gliederung)',
+  'keyboard.copyBlocks':
+    'Ausgewählte Blöcke kopieren, oder den Block mit der Schreibmarke samt allem darunter',
+  'keyboard.cutBlocks':
+    'Ausgewählte Blöcke ausschneiden, oder den Block mit der Schreibmarke samt allem darunter',
   'keyboard.pasteBlocks': 'Blöcke einfügen (aus Markdown-Gliederung)',
   'keyboard.undoLastPageOp': 'Letzte Seitenoperation rückgängig machen',
   'keyboard.redoLastUndoneOp': 'Zuletzt rückgängig gemachte Operation wiederholen',

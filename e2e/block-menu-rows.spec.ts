@@ -66,16 +66,16 @@ test.describe('block context menu rows @editor', () => {
     await openPage(page, TITLE)
   })
 
-  test('the copy rows put the page link, the block and its subtree on the clipboard', async ({
+  test('the Copy as rows put the page link, the block alone and Markdown on the clipboard', async ({
     page,
   }) => {
     for (const [name, text] of [
-      ['Copy page reference', `[[${seeded.pageId}]]`],
-      ['Copy block content', 'alpha\n'],
-      // Plain blocks in the Document dialect a paste reads back; a child is a `+` item.
-      ['Copy subtree content', 'alpha\n\n  + alpha child\n'],
+      ['Page reference', `[[${seeded.pageId}]]`],
+      ['This block only', 'alpha\n'],
+      ['Markdown', '- alpha\n  - alpha child\n'],
     ] as const) {
       const menu = await openMenu(page, seeded.parent)
+      await menu.getByRole('menuitem', { name: 'Copy as' }).click()
       await menu.getByRole('menuitem', { name, exact: true }).click()
       await expect.poll(() => readClipboard(page)).toBe(text)
     }

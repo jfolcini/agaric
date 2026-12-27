@@ -42,6 +42,7 @@ import {
   moveBlocks,
 } from '@/editor/page-mode/page-block-actions'
 import { type Fold, foldOf, toggleFold } from '@/editor/page-mode/page-collapse'
+import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
 import { indentIds, outdentIds, treeRows } from '@/editor/page-mode/page-keys'
 import { blockText } from '@/editor/page-mode/page-slash-commands'
@@ -264,7 +265,9 @@ export function PageBlockMenu({
   if (open === null || editor === null || bag === null) return null
   // A block the store does not hold is not saved yet: a reference to it would point at nothing.
   const rows: ReadonlySet<BlockMenuActionId> = new Set(
-    BLOCK_MENU_ACTION_IDS.filter((id) => open.row !== undefined || id !== 'copyBlockRef'),
+    BLOCK_MENU_ACTION_IDS.filter(
+      (id) => open.row !== undefined || (id !== 'copyBlockRef' && id !== 'copyLink'),
+    ),
   )
   return (
     <BlockContextMenu
@@ -323,6 +326,8 @@ function menuActions(
     onMoveToPage: (ids) => actions.current.openMoveToPage(ids),
     onDelete: once('delete', () => run(deleteBlocks(roots))),
     onDuplicate: (id) => run(duplicateBlock(id)),
+    onCopy: (ids, cut) => copyPageBlocks(view, ids, cut),
+    onPaste: (id) => pasteAfterBlock(view, id),
     onToggleCollapse: (id) => run(toggleFold(id)),
     onTurnInto: (id, blockType, calloutType) => {
       const itemId = calloutType === undefined ? `turn-${blockType}` : `callout-${calloutType}`

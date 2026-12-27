@@ -21,13 +21,13 @@ import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 
 // Block cut/copy/paste reads/writes the system clipboard via the
-// app's wrapper. Mock it so the tests assert the copied text without touching
-// a real clipboard.
+// app's wrapper. Mock it so the tests assert the Document text a copy carries
+// (`block-clipboard.test.ts` has its forms) without touching a real clipboard.
 const mockWriteText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
 const mockReadText = vi.fn<() => Promise<string>>().mockResolvedValue('')
 const mockedInvoke = vi.mocked(invoke)
 vi.mock('@/lib/clipboard', () => ({
-  writeText: (text: string) => mockWriteText(text),
+  writeCopy: ({ documentText }: { documentText: string }) => mockWriteText(documentText),
   readText: () => mockReadText(),
 }))
 

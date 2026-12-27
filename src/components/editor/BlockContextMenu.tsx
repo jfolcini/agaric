@@ -18,6 +18,7 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  ClipboardPaste,
   Clock,
   Copy,
   CopyCheck,
@@ -25,13 +26,13 @@ import {
   ExternalLink,
   FileOutput,
   Link2,
-  ListTree,
   Merge,
   MoveDown,
   MoveUp,
   MoveVertical,
   PanelRight,
   Replace,
+  Scissors,
   Settings2,
   Signal,
   Smile,
@@ -45,6 +46,12 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
 import {
+  copiedRoots,
+  copyBlockLink,
+  copyBlocks,
+  copyBlocksAs,
+} from '@/components/block-tree/copy-blocks'
+import {
   getPriorityLabel,
   getTodoLabel,
   priorityHint,
@@ -52,7 +59,11 @@ import {
 } from '@/components/editor/block-context-menu/hints'
 import { renderItem as renderMenuItem } from '@/components/editor/block-context-menu/menu-row'
 import { useReadAloudRow } from '@/components/editor/block-context-menu/read-aloud-row'
-import type { BlockContextMenuProps, MenuItem } from '@/components/editor/block-context-menu/types'
+import type {
+  BlockContextMenuProps,
+  BlockMenuActionId,
+  MenuItem,
+} from '@/components/editor/block-context-menu/types'
 import { CALLOUT_CONFIG, CALLOUT_TYPES } from '@/components/RichContentRenderer/context'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Separator } from '@/components/ui/separator'
@@ -62,11 +73,8 @@ import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
-import { flushActiveDraft } from '@/lib/active-draft-flush'
-import { unwrap } from '@/lib/app-error'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
-import { commands } from '@/lib/bindings'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { writeText } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
@@ -75,7 +83,6 @@ import { openUrl } from '@/lib/open-url'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
 import { TASK_STATES } from '@/lib/task-states'
 import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
-import { computeSelectionRoots } from '@/lib/tree-utils'
 import { isAllowedUrl } from '@/lib/url-validation'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
@@ -136,6 +143,7 @@ interface MenuGroupContext {
    * `PageBlockStoreProvider` (isolated tests), which gates those items off.
    */
   blocks: FlatBlock[]
+  rootParentId: string | null
   activeBlockType: BlockTypeToken | undefined
   turnIntoOpen: boolean
   setTurnIntoOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -146,6 +154,9 @@ interface MenuGroupContext {
   moveArrangeOpen: boolean
   setMoveArrangeOpen: React.Dispatch<React.SetStateAction<boolean>>
   moveArrangeGroupId: string
+  copyAsOpen: boolean
+  setCopyAsOpen: React.Dispatch<React.SetStateAction<boolean>>
+  copyAsGroupId: string
   actionIds: BlockContextMenuProps['actionIds']
   /** Whether *Select* is offered: on touch, on a block not selected yet. */
   canSelect: boolean
@@ -453,11 +464,10 @@ function buildHistoryGroup(ctx: MenuGroupContext): MenuItem[] {
 }
 
 /**
- * Link group: Open in new tab / Open in side pane / Open link / Copy URL / Copy block ref /
- * Copy page ref.
+ * Link group: Open in new tab / Open in side pane / Open link / Copy URL.
  */
 function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, onClose, linkUrl, pageLinkId, hasSidePane, pageRefId } = ctx
+  const { t, blockId, onClose, linkUrl, pageLinkId, hasSidePane } = ctx
   const { onOpenLinkInNewTab } = ctx.actions
 
   const openInNewTabItem: MenuItem | null =
@@ -557,141 +567,144 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
       }
     : null
 
-  // "Copy block reference" (`((ULID))`). Always available.
-  const copyBlockRefItem: MenuItem = {
-    id: 'copyBlockRef',
-    label: t('contextMenu.copyBlockRef'),
-    icon: <Copy />,
-    action: async () => {
-      try {
-        await writeText(`((${blockId}))`)
-        notify.success(t('contextMenu.blockRefCopied'))
-      } catch (err) {
-        logger.error('BlockContextMenu', 'Failed to copy block reference', { blockId }, err)
-        notify.error(t('contextMenu.copyRefFailed'))
-      }
-      onClose()
-    },
-  }
-
-  // "Copy page reference" (`[[ULID]]`). Hidden when pageRefId unknown.
-  const copyPageRefItem: MenuItem | null = pageRefId
-    ? {
-        id: 'copyPageRef',
-        label: t('contextMenu.copyPageRef'),
-        icon: <Link2 />,
-        action: async () => {
-          try {
-            await writeText(`[[${pageRefId}]]`)
-            notify.success(t('contextMenu.pageRefCopied'))
-          } catch (err) {
-            logger.error('BlockContextMenu', 'Failed to copy page reference', { pageRefId }, err)
-            notify.error(t('contextMenu.copyRefFailed'))
-          }
-          onClose()
-        },
-      }
-    : null
-
-  return [
-    openInNewTabItem,
-    openInSidePaneItem,
-    openLinkItem,
-    copyUrlItem,
-    copyBlockRefItem,
-    copyPageRefItem,
-  ]
-    .filter((item): item is MenuItem => item !== null)
-    .concat(buildContentCopyItems(ctx))
+  return [openInNewTabItem, openInSidePaneItem, openLinkItem, copyUrlItem].filter(
+    (item): item is MenuItem => item !== null,
+  )
 }
 
 /**
- * Copy `ids` to the system clipboard as the backend renders them
- * (`get_blocks_source`), toasting either way. The backend reads committed
- * rows, so the focused block's pending edit is flushed first. An empty render
- * (nothing left to copy) is reported as a failure rather than silently
- * "succeeding" with an empty clipboard.
+ * Run `copy`, say so and close the menu. A copy has nothing to show for it on
+ * the page; a cut has, so it names no `copied`. `copy` resolves `false` where
+ * there was nothing to copy.
  */
-async function copySource(
-  ids: string[],
-  withChildren: boolean,
-  t: TFn,
-  successKey: string,
-  context: Record<string, unknown>,
-): Promise<void> {
-  try {
-    await flushActiveDraft()
-    const text = unwrap(await commands.getBlocksSource(ids, withChildren))
-    if (text.length === 0) {
-      logger.warn('BlockContextMenu', 'Nothing to copy — rendered to empty', context)
-      notify.error(t('contextMenu.copyContentFailed'))
-      return
+function runCopy(
+  ctx: MenuGroupContext,
+  copy: () => Promise<boolean | void>,
+  copied?: string,
+): void {
+  const { t, blockId, onClose } = ctx
+  void (async () => {
+    try {
+      const done = await copy()
+      if (copied !== undefined && done !== false) notify.success(t(copied))
+    } catch (err) {
+      logger.error('BlockContextMenu', 'copy failed', { blockId }, err)
+      notify.error(t('palette.copyFailed'))
     }
-    await writeText(text)
-    notify.success(t(successKey))
-  } catch (err) {
-    logger.error('BlockContextMenu', 'Failed to copy content to clipboard', context, err)
-    notify.error(t('contextMenu.copyContentFailed'))
-  }
+    onClose()
+  })()
 }
 
 /**
- * The content-copy rows: the block alone, the block with its subtree, or the
- * selection with theirs, as clipboard markdown.
- *
- * Gated on the block being present in `blocks`: with no `PageBlockStoreProvider`
- * above the menu there is nothing on this page to copy, so the rows are
- * omitted rather than offered as no-ops.
+ * *Cut*, *Copy*, *Paste* and *Copy link*, of the block with everything under it
+ * or of the selection the menu was opened on, then *Copy as*. A link names one
+ * block, so a selection has none.
  */
-function buildContentCopyItems(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, blocks, bulkIds, onClose } = ctx
-  if (!blocks.some((b) => b.id === blockId)) return []
-
-  const items: MenuItem[] = [
+function buildClipboardGroup(ctx: MenuGroupContext): MenuItem[] {
+  const { t, blockId, blocks, bulkIds, actions, handleAction } = ctx
+  const { onCopy, onPaste } = actions
+  const ids = bulkIds ?? [blockId]
+  const content = blocks.find((block) => block.id === blockId)?.content ?? ''
+  return [
     {
-      id: 'copyBlockContent',
-      label: t('contextMenu.copyBlockContent'),
-      icon: <Copy />,
-      action: async () => {
-        await copySource([blockId], false, t, 'contextMenu.blockContentCopied', { blockId })
-        onClose()
-      },
+      id: 'cut',
+      label: t('pageHeader.cut'),
+      icon: <Scissors />,
+      action: onCopy && (() => runCopy(ctx, () => onCopy(ids, true))),
+      shortcut: shortcutHint('cutBlocks'),
     },
+    {
+      id: 'copy',
+      label: t('pageHeader.copy'),
+      icon: <Copy />,
+      action: onCopy && (() => runCopy(ctx, () => onCopy(ids, false), 'diagramViewer.copied')),
+      shortcut: shortcutHint('copyBlocks'),
+    },
+    {
+      id: 'paste',
+      label: t('pageHeader.paste'),
+      icon: <ClipboardPaste />,
+      action: onPaste && (() => handleAction(() => onPaste(ids.at(-1) ?? blockId))),
+      shortcut: shortcutHint('pasteBlocks'),
+    },
+    {
+      id: 'copyLink',
+      label: t('pageBrowser.rowMenu.copyLink'),
+      icon: <Link2 />,
+      action:
+        bulkIds === null
+          ? () => runCopy(ctx, () => copyBlockLink(blockId, content), 'palette.copyLinkSuccess')
+          : undefined,
+    },
+    ...buildCopyAsRows(ctx),
   ]
+}
 
-  // Only worth offering when the subtree is actually bigger than the block —
-  // with no children it would duplicate "Copy block content" verbatim.
-  if (blocks.some((b) => b.parent_id === blockId)) {
-    items.push({
-      id: 'copySubtreeContent',
-      label: t('contextMenu.copySubtreeContent'),
-      icon: <ListTree />,
-      action: async () => {
-        await copySource([blockId], true, t, 'contextMenu.subtreeContentCopied', { blockId })
-        onClose()
-      },
-    })
-  }
-
-  // Multi-select only (`bulkIds` — >1 owned selected AND this block among
-  // them), matching the rest of the menu's bulk rows, and sent as the
-  // selection roots: a selected descendant travels with its selected ancestor.
-  if (bulkIds) {
-    items.push({
-      id: 'copySelectionContent',
-      label: t('contextMenu.copySelectionContent'),
+/** *Copy as*: a disclosure with the other forms a copy can take. */
+function buildCopyAsRows(ctx: MenuGroupContext): MenuItem[] {
+  const { t, blockId, blocks, bulkIds, pageRefId, copyAsOpen, setCopyAsOpen, copyAsGroupId } = ctx
+  const label = t('contextMenu.copyAs')
+  const row = (
+    id: BlockMenuActionId,
+    labelKey: string,
+    copy: (() => Promise<boolean | void>) | undefined,
+    copied = 'diagramViewer.copied',
+  ): MenuItem => ({
+    id,
+    label: t(labelKey),
+    icon: <Copy />,
+    action: copy && (() => runCopy(ctx, copy, copied)),
+    indented: true,
+    disclosureId: copyAsGroupId,
+    disclosureLabel: label,
+  })
+  // With no page store above the menu there is no block to read, only its reference.
+  const onPage = blocks.some((block) => block.id === blockId)
+  const hasChildren = blocks.some((block) => block.parent_id === blockId)
+  const roots = () => copiedRoots({ blocks, rootParentId: ctx.rootParentId }, bulkIds ?? [blockId])
+  const rows = [
+    row(
+      'copyBlockRef',
+      'contextMenu.copyBlockRef',
+      bulkIds === null ? () => writeText(`((${blockId}))`) : undefined,
+      'contextMenu.blockRefCopied',
+    ),
+    row(
+      'copyPageRef',
+      'contextMenu.copyPageRef',
+      pageRefId === undefined ? undefined : () => writeText(`[[${pageRefId}]]`),
+      'contextMenu.pageRefCopied',
+    ),
+    // With nothing under it, this is *Copy*.
+    row(
+      'copyBlockContent',
+      'contextMenu.copyBlockContent',
+      onPage && hasChildren && bulkIds === null
+        ? async () => (await copyBlocks([[blockId]], false)) !== ''
+        : undefined,
+    ),
+    row(
+      'copyPlainText',
+      'toolbar.plainText',
+      onPage ? () => copyBlocksAs(roots(), 'plainText') : undefined,
+    ),
+    row(
+      'copyMarkdown',
+      'referenceSheet.markdown.title',
+      onPage ? () => copyBlocksAs(roots(), 'markdown') : undefined,
+    ),
+  ]
+  return [
+    {
+      id: 'copyAs',
+      label,
       icon: <CopyCheck />,
-      action: async () => {
-        const roots = computeSelectionRoots(blocks, bulkIds)
-        await copySource(roots, true, t, 'contextMenu.selectionContentCopied', {
-          count: bulkIds.length,
-        })
-        onClose()
-      },
-    })
-  }
-
-  return items
+      action: () => setCopyAsOpen((open) => !open),
+      expanded: copyAsOpen,
+      disclosureId: copyAsGroupId,
+    },
+    ...(copyAsOpen ? rows : []),
+  ]
 }
 
 /**
@@ -816,11 +829,12 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
 /**
  * Assemble + filter the ordered menu groups. PURE — all reactive inputs arrive
  * via `ctx`. Ordered for calm scannability and mis-click safety:
- * contextual link actions · Tasks · Insert emoji and Turn into · Block ops · View · History ·
+ * clipboard · contextual link actions · Tasks · Insert emoji and Turn into · Block ops · View · History ·
  * Delete LAST.
  */
 function buildMenuGroups(ctx: MenuGroupContext): MenuItem[][] {
   const groups = [
+    buildClipboardGroup(ctx),
     buildSelectGroup(ctx),
     buildLinkGroup(ctx),
     buildTaskGroup(ctx),
@@ -895,6 +909,7 @@ export function BlockContextMenu({
   // isolation by tests, with no `PageBlockStoreProvider` above it: there the
   // fallback store reports an empty page and those rows gate themselves off.
   const blocks = usePageBlockStoreOptional((s) => s.blocks)
+  const rootParentId = usePageBlockStoreOptional((s) => s.rootParentId)
   const menuRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   // The "Turn into" group is collapsed by default; expanding reveals
@@ -919,6 +934,9 @@ export function BlockContextMenu({
   // Stable id linking the "Move & arrange" toggle (`aria-controls`) to
   // its inline-expanded options group, announced to screen readers.
   const moveArrangeGroupId = useId()
+  // *Copy as*, the same way.
+  const [copyAsOpen, setCopyAsOpen] = useState(false)
+  const copyAsGroupId = useId()
 
   const handleCloseWithFocus = useCallback(() => {
     // If the trigger element has been removed from the DOM during the menu's
@@ -1146,6 +1164,7 @@ export function BlockContextMenu({
     hasSidePane,
     pageRefId,
     blocks,
+    rootParentId,
     activeBlockType,
     turnIntoOpen,
     setTurnIntoOpen,
@@ -1156,6 +1175,9 @@ export function BlockContextMenu({
     moveArrangeOpen,
     setMoveArrangeOpen,
     moveArrangeGroupId,
+    copyAsOpen,
+    setCopyAsOpen,
+    copyAsGroupId,
     actionIds,
     canSelect,
     // Menus that name their rows by `actionIds` (page mode's, the buffer's) do not offer it.

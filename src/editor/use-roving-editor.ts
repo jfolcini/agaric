@@ -46,6 +46,7 @@ import { BlockRefPicker, blockRefPickerPluginKey } from '@/editor/extensions/blo
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
+import { CopyForms } from '@/editor/extensions/copy-forms'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import { ExternalLink } from '@/editor/extensions/external-link'
 import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
@@ -983,6 +984,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // paste when there is usable `text/html`, otherwise returns false so those
       // handlers (and the plain-text fallback) run unchanged.
       HtmlPaste,
+      CopyForms,
       ...content.inline,
       PriorityShortcuts,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `placeholderRef` supplies the empty-state placeholder text; see #4406

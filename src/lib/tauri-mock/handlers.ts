@@ -51,6 +51,7 @@ import { propertiesHandlers } from '@/lib/tauri-mock/handlers/properties'
 import { searchHandlers } from '@/lib/tauri-mock/handlers/search'
 import {
   clipboardReadText,
+  clipboardWriteHtml,
   clipboardWriteText,
   type Handler,
   returnNull,
@@ -198,6 +199,7 @@ export const PLUGIN_HANDLERS: Record<string, Handler> = {
   // Clipboard / opener are registered on desktop AND mobile;
   // copy-link and external-link e2e flows rely on the success path.
   'plugin:clipboard-manager|write_text': clipboardWriteText,
+  'plugin:clipboard-manager|write_html': clipboardWriteHtml,
   'plugin:clipboard-manager|read_text': clipboardReadText,
   'plugin:opener|open_url': returnNull,
   // Global-shortcut is desktop-only but the browser harness emulates a

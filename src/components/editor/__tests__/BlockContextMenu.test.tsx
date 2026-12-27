@@ -40,7 +40,7 @@ import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import { openAttachmentLink } from '@/lib/attachment-utils'
 import type { NavigateToPageFn } from '@/lib/block-events'
-import { writeText } from '@/lib/clipboard'
+import { writeCopy, writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -87,8 +87,10 @@ vi.mock('@floating-ui/dom', () => ({
 // does not depend on `@tauri-apps/plugin-clipboard-manager` IPC.
 vi.mock('@/lib/clipboard', () => ({
   writeText: vi.fn().mockResolvedValue(undefined),
+  writeCopy: vi.fn().mockResolvedValue(undefined),
 }))
 const mockedWriteText = vi.mocked(writeText)
+const mockedWriteCopy = vi.mocked(writeCopy)
 
 // Mock the openUrl wrapper used by the "Open link" menu item so the test does
 // not depend on `@tauri-apps/plugin-opener` IPC.
@@ -108,6 +110,7 @@ const mockedOpenAttachmentLink = vi.mocked(openAttachmentLink)
 beforeEach(() => {
   vi.clearAllMocks()
   mockedWriteText.mockResolvedValue(undefined)
+  mockedWriteCopy.mockResolvedValue(undefined)
   mockedOpenUrl.mockResolvedValue(true)
   vi.mocked(useIsTouch).mockReturnValue(false)
   // The menu now reads the global selection from the store when no
@@ -167,6 +170,11 @@ function rowHint(menu: HTMLElement, text: string): HTMLElement | null {
   return within(menu).queryByText(
     (_, el) => el?.parentElement?.getAttribute('role') === 'menuitem' && el.textContent === text,
   )
+}
+
+/** Open *Copy as*, for the rows under it. */
+function openCopyAs(): void {
+  fireEvent.click(screen.getByText(t('contextMenu.copyAs')))
 }
 
 function renderMenu(
@@ -501,15 +509,13 @@ describe('BlockContextMenu', () => {
     const user = userEvent.setup()
     const { props } = renderMenu()
 
-    // The link group (now always present via "Copy block reference")
-    // leads the menu, so the focused first item is "Copy block reference".
-    // Enter activates it: it copies `((BLOCK_01))` and closes.
+    // With no copy wired the menu starts with Copy link.
     await user.keyboard('{Enter}')
 
-    await waitFor(() => {
-      expect(mockedWriteText).toHaveBeenCalledWith('((BLOCK_01))')
-    })
-    expect(props.onClose).toHaveBeenCalled()
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled())
+    expect(mockedWriteCopy).toHaveBeenCalledWith(
+      expect.objectContaining({ documentText: '((BLOCK_01))' }),
+    )
   })
 
   it('#217 A1 — destructive Delete is the last item, never the first', () => {
@@ -826,7 +832,7 @@ describe('BlockContextMenu', () => {
     })
   })
 
-  it('renders only the always-present Copy block reference when no bag actions are wired (#1445)', () => {
+  it('renders only Copy link and Copy as, which need no action, when no bag actions are wired (#1445)', () => {
     renderMenu({
       onDelete: undefined,
       onIndent: undefined,
@@ -839,16 +845,12 @@ describe('BlockContextMenu', () => {
       hasChildren: false,
     })
 
-    // "Copy block reference" is always actionable (it only needs the
-    // BlockId), so the menu is never a dead end here: the short-circuit
-    // (null when zero actionable items) no longer fires once the bag empties.
-    // The menu renders with exactly the Copy block reference row; the old
-    // bag-driven items stay absent.
     const menu = screen.getByRole('menu')
-    expect(within(menu).getByText(t('contextMenu.copyBlockRef'))).toBeInTheDocument()
+    expect(within(menu).getByText(t('pageBrowser.rowMenu.copyLink'))).toBeInTheDocument()
+    expect(within(menu).getByText(t('contextMenu.copyAs'))).toBeInTheDocument()
     expect(within(menu).queryByText(t('contextMenu.delete'))).not.toBeInTheDocument()
     expect(within(menu).queryByText(t('contextMenu.indent'))).not.toBeInTheDocument()
-    expect(screen.getAllByRole('menuitem')).toHaveLength(1)
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2)
   })
 
   it('has no a11y violations', async () => {
@@ -863,12 +865,10 @@ describe('BlockContextMenu', () => {
 
     const items = screen.getAllByRole('menuitem')
     // Indent / Dedent / Move up / Move down live behind the collapsed "Move &
-    // arrange" disclosure. The link group is now always present,
-    // contributing "Copy block reference" ("Copy page reference" is absent here
-    // since no `pageRefId` prop is passed). So the default (collapsed) menu
-    // shows 6 rows: Copy block reference, Set as TODO, Set priority 1, Move &
-    // arrange (toggle), Collapse, Delete.
-    expect(items.length).toBe(6)
+    // arrange" disclosure. So the default (collapsed) menu shows 7 rows: Copy
+    // link, Copy as (toggle), Set as TODO, Set priority 1, Move & arrange
+    // (toggle), Collapse, Delete.
+    expect(items.length).toBe(7)
   })
 
   it('menu has aria-label', () => {
@@ -1022,14 +1022,13 @@ describe('BlockContextMenu', () => {
     const items = screen.getAllByRole('menuitem')
     expect(items[0]).toHaveFocus()
 
-    // Navigate to second item and activate
+    // Past Copy link and Copy as, to the Tasks group's TODO cycle.
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
-    expect(items[1]).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+    expect(items[2]).toHaveFocus()
 
     await user.keyboard('{Enter}')
 
-    // The link group leads (item[0]=Copy block reference), so the
-    // second item is the Tasks group's TODO cycle.
     expect(props.onToggleTodo).toHaveBeenCalledWith('BLOCK_01')
     expect(props.onClose).toHaveBeenCalled()
   })
@@ -1094,11 +1093,12 @@ describe('BlockContextMenu', () => {
     errorSpy.mockRestore()
   })
 
-  it('"Open link" is the first menu item when linkUrl is provided', () => {
+  it('"Open link" follows the clipboard rows when linkUrl is provided', () => {
     renderMenu({ linkUrl: 'https://example.com' })
 
     const items = screen.getAllByRole('menuitem')
-    expect(items[0]).toHaveTextContent(t('contextMenu.openLink'))
+    expect(items[1]).toHaveTextContent(t('contextMenu.copyAs'))
+    expect(items[2]).toHaveTextContent(t('contextMenu.openLink'))
   })
 
   // ── #2960 — disallowed-scheme linkUrl is not offered / not opened ───
@@ -1194,31 +1194,34 @@ describe('BlockContextMenu', () => {
     renderMenu({ linkUrl: 'https://example.com' })
 
     const items = screen.getAllByRole('menuitem')
-    // The link group leads the menu: Open link, then Copy URL.
-    expect(items[0]).toHaveTextContent(t('contextMenu.openLink'))
-    expect(items[1]).toHaveTextContent(t('contextMenu.copyUrl'))
+    const at = items.findIndex((item) => item.textContent === t('contextMenu.openLink'))
+    expect(items[at + 1]).toHaveTextContent(t('contextMenu.copyUrl'))
   })
 
   // ── Copy block / page reference menu items ───────────────
 
-  describe('copy block/page reference (#1445)', () => {
-    it('renders "Copy block reference" even when not on a link', () => {
+  describe('Copy as: block and page reference (#1445)', () => {
+    it('renders "Block reference" even when not on a link', () => {
       renderMenu()
+      openCopyAs()
       expect(screen.getByText(t('contextMenu.copyBlockRef'))).toBeInTheDocument()
     })
 
-    it('renders "Copy page reference" when pageRefId is provided', () => {
+    it('renders "Page reference" when pageRefId is provided', () => {
       renderMenu({ pageRefId: 'PAGE_01' })
+      openCopyAs()
       expect(screen.getByText(t('contextMenu.copyPageRef'))).toBeInTheDocument()
     })
 
-    it('does not render "Copy page reference" when pageRefId is undefined', () => {
+    it('does not render "Page reference" when pageRefId is undefined', () => {
       renderMenu({ pageRefId: undefined })
+      openCopyAs()
       expect(screen.queryByText(t('contextMenu.copyPageRef'))).not.toBeInTheDocument()
     })
 
-    it('clicking "Copy block reference" writes ((ULID)) and shows toast + closes', async () => {
+    it('clicking "Block reference" writes ((ULID)) and shows toast + closes', async () => {
       const { props } = renderMenu({ blockId: 'BLOCK_42' })
+      openCopyAs()
 
       fireEvent.click(screen.getByText(t('contextMenu.copyBlockRef')))
 
@@ -1229,8 +1232,9 @@ describe('BlockContextMenu', () => {
       expect(props.onClose).toHaveBeenCalled()
     })
 
-    it('clicking "Copy page reference" writes [[ULID]] (not a bare ULID) and shows toast + closes', async () => {
+    it('clicking "Page reference" writes [[ULID]] (not a bare ULID) and shows toast + closes', async () => {
       const { props } = renderMenu({ blockId: 'BLOCK_42', pageRefId: 'PAGE_07' })
+      openCopyAs()
 
       fireEvent.click(screen.getByText(t('contextMenu.copyPageRef')))
 
@@ -1248,6 +1252,7 @@ describe('BlockContextMenu', () => {
       // is an ordinary block (block_type !== 'page'); the menu copies exactly
       // that id wrapped in [[…]]. Here blockId is the block, pageRefId its page.
       renderMenu({ blockId: 'CHILD_BLOCK', pageRefId: 'CONTAINING_PAGE' })
+      openCopyAs()
 
       fireEvent.click(screen.getByText(t('contextMenu.copyPageRef')))
 
@@ -1262,11 +1267,12 @@ describe('BlockContextMenu', () => {
       const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
       mockedWriteText.mockRejectedValueOnce(new Error('clipboard boom'))
       const { props } = renderMenu({ blockId: 'BLOCK_42' })
+      openCopyAs()
 
       fireEvent.click(screen.getByText(t('contextMenu.copyBlockRef')))
 
       await waitFor(() => {
-        expect(toast.error).toHaveBeenCalledWith(t('contextMenu.copyRefFailed'))
+        expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed'))
       })
       expect(props.onClose).toHaveBeenCalled()
       errorSpy.mockRestore()
@@ -1274,6 +1280,7 @@ describe('BlockContextMenu', () => {
 
     it('has no a11y violations with both reference items present', async () => {
       const { container } = renderMenu({ pageRefId: 'PAGE_01' })
+      openCopyAs()
       const results = await axe(container)
       expect(results).toHaveNoViolations()
     })
@@ -1520,32 +1527,24 @@ describe('BlockContextMenu', () => {
       expect(updatedItems[0]).toHaveFocus()
     })
 
-    it('refocuses the new first item when linkUrl appears (Open link becomes first)', async () => {
-      // No linkUrl initially → the link group (Open link / Copy URL) is absent
-      // and the Tasks group leads; the first item is some non-link
-      // action with focus.
+    it('refocuses the first item when the rows above it appear (Cut becomes first)', async () => {
       const { rerender, props } = renderMenu()
 
       const initialItems = screen.getAllByRole('menuitem')
-      expect(initialItems[0]).not.toHaveTextContent(t('contextMenu.openLink'))
+      expect(initialItems[0]).toHaveTextContent(t('pageBrowser.rowMenu.copyLink'))
       expect(initialItems[0]).toHaveFocus()
-      const initialCount = initialItems.length
 
-      // Add linkUrl → Open link + Copy URL are prepended; Open link owns focus.
+      const { actions, ...rest } = props as BlockContextMenuProps
       rerender(
-        <BlockContextMenu
-          {...(props as BlockContextMenuProps)}
-          linkUrl="https://example.com/page"
-        />,
+        <BlockContextMenu {...rest} actions={{ ...actions, onCopy: vi.fn(), onPaste: vi.fn() }} />,
       )
 
+      // Cut, Copy and Paste join.
       await waitFor(() => {
-        // Two items join: Open link and Copy URL.
-        expect(screen.getAllByRole('menuitem').length).toBe(initialCount + 2)
+        expect(screen.getAllByRole('menuitem').length).toBe(initialItems.length + 3)
       })
-
       const updatedItems = screen.getAllByRole('menuitem')
-      expect(updatedItems[0]).toHaveTextContent(t('contextMenu.openLink'))
+      expect(updatedItems[0]).toHaveTextContent(t('pageHeader.cut'))
       expect(updatedItems[0]).toHaveFocus()
     })
   })
@@ -2001,9 +2000,8 @@ describe('BlockContextMenu actions bag (#1020)', () => {
     const menu = screen.getByRole('menu')
     // Present:
     expect(within(menu).getByText(t('contextMenu.delete'))).toBeInTheDocument()
-    // "Copy block reference" is independent of the actions bag (it only
-    // needs the blockId), so it is always present.
-    expect(within(menu).getByText(t('contextMenu.copyBlockRef'))).toBeInTheDocument()
+    // Copy link needs only the blockId, so it is always present.
+    expect(within(menu).getByText(t('pageBrowser.rowMenu.copyLink'))).toBeInTheDocument()
     // Indent is wired but nested under the (collapsed) "Move & arrange"
     // disclosure, so the toggle is present while Indent itself is hidden.
     expect(
@@ -2020,7 +2018,7 @@ describe('BlockContextMenu actions bag (#1020)', () => {
 
     // Top-level: Delete, Copy block reference, and the Move & arrange toggle —
     // no extra dead rows.
-    expect(screen.getAllByRole('menuitem')).toHaveLength(3)
+    expect(screen.getAllByRole('menuitem')).toHaveLength(4)
 
     // Expanding the disclosure reveals Indent (the only wired child); Dedent /
     // Move up / Move down stay absent since their bag keys were never provided.
@@ -2033,7 +2031,7 @@ describe('BlockContextMenu actions bag (#1020)', () => {
     expect(within(menu).queryByText(t('contextMenu.moveDown'))).not.toBeInTheDocument()
   })
 
-  it('still renders the Copy block reference row when the actions bag is empty (#1445)', () => {
+  it('still renders Copy link and Copy as when the actions bag is empty (#1445)', () => {
     render(
       <BlockContextMenu
         blockId="BLOCK_01"
@@ -2043,13 +2041,9 @@ describe('BlockContextMenu actions bag (#1020)', () => {
         hasChildren={false}
       />,
     )
-    // Even with an empty bag the menu is not a dead end: "Copy block
-    // reference" is always actionable, so the menu renders with that single row
-    // (the null short-circuit only fired when there were ZERO actionable
-    // items, which can no longer happen).
     const menu = screen.getByRole('menu')
-    expect(within(menu).getByText(t('contextMenu.copyBlockRef'))).toBeInTheDocument()
-    expect(screen.getAllByRole('menuitem')).toHaveLength(1)
+    expect(within(menu).getByText(t('pageBrowser.rowMenu.copyLink'))).toBeInTheDocument()
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2)
   })
 })
 
@@ -2409,7 +2403,7 @@ describe('BlockContextMenu store-driven bulk mode (#1018)', () => {
 // `PageBlockContext`. Without one the menu falls back to the empty page store
 // and the rows are absent (asserted below), which is why the rest of this suite
 // is unaffected.
-describe('BlockContextMenu — copy content', () => {
+describe('BlockContextMenu — clipboard rows', () => {
   // ROOT
   //   └─ BLOCK_01 ("parent")
   //        ├─ CHILD_1 ("child one")
@@ -2445,130 +2439,148 @@ describe('BlockContextMenu — copy content', () => {
     return log
   }
 
-  it('omits the content-copy rows with no page store above the menu', () => {
-    renderMenu()
-    expect(screen.queryByText(t('contextMenu.copyBlockContent'))).not.toBeInTheDocument()
-    expect(screen.queryByText(t('contextMenu.copySubtreeContent'))).not.toBeInTheDocument()
+  /** A click on the row named `key`, for the store's blocks. */
+  async function press(key: string): Promise<void> {
+    await userEvent.setup().click(screen.getByText(t(key)))
+  }
+
+  it('starts with Cut, Copy, Paste and Copy link, each with its key, then Copy as', () => {
+    renderWithBlocks({ actions: { onCopy: vi.fn(), onPaste: vi.fn() } })
+    const group = screen.getAllByRole('group')[0] as HTMLElement
+    expect(
+      within(group)
+        .getAllByRole('menuitem')
+        .map((row) => row.textContent),
+    ).toEqual(['CutCtrl+X', 'CopyCtrl+C', 'PasteCtrl+V', 'Copy link', 'Copy as'])
   })
 
-  it('"Copy block content" flushes the draft, then copies the block WITHOUT its children', async () => {
-    const user = userEvent.setup()
+  it.each([
+    ['pageHeader.cut', true, 0],
+    ['pageHeader.copy', false, 1],
+  ])('%s hands the block over and closes the menu; only a copy says so', async (key, cut, said) => {
+    const onCopy = vi.fn(() => Promise.resolve(true))
+    const { props } = renderWithBlocks({ actions: { onCopy } })
+
+    await press(key)
+
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1))
+    expect(onCopy.mock.calls).toEqual([[['BLOCK_01'], cut]])
+    expect(toast.success).toHaveBeenCalledTimes(said)
+  })
+
+  it('Copy does not say it copied where there was nothing to copy', async () => {
+    const { props } = renderWithBlocks({ actions: { onCopy: () => Promise.resolve(false) } })
+    await press('pageHeader.copy')
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1))
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('on a selection, Copy takes it, Paste goes after it, and there is no Copy link', async () => {
+    const onCopy = vi.fn(() => Promise.resolve(true))
+    const onPaste = vi.fn()
+    renderWithBlocks({
+      actions: { onCopy, onPaste },
+      selectedBlockIds: ['BLOCK_01', 'ELSEWHERE', 'SIBLING'],
+    })
+    expect(screen.queryByText(t('pageBrowser.rowMenu.copyLink'))).not.toBeInTheDocument()
+
+    await press('pageHeader.copy')
+    await press('pageHeader.paste')
+
+    // `ELSEWHERE` is not on this page.
+    expect(onCopy.mock.calls).toEqual([[['BLOCK_01', 'SIBLING'], false]])
+    expect(onPaste.mock.calls).toEqual([['SIBLING']])
+  })
+
+  it('Copy link writes the address for other apps and a reference for Agaric', async () => {
+    renderWithBlocks({ blockId: 'SIBLING', hasChildren: false })
+    await press('pageBrowser.rowMenu.copyLink')
+    await waitFor(() => expect(mockedWriteCopy).toHaveBeenCalledTimes(1))
+    const [copy] = mockedWriteCopy.mock.calls[0] ?? []
+    expect(copy?.text).toBe('agaric://block/SIBLING')
+    expect(copy?.documentText).toBe('((SIBLING))')
+    expect(copy?.html).toContain('<a href="agaric://block/SIBLING">sibling</a>')
+    expect(toast.success).toHaveBeenCalledWith(t('palette.copyLinkSuccess'))
+  })
+
+  it('omits the rows that read a block with no page store above the menu', () => {
+    renderMenu()
+    openCopyAs()
+    expect(screen.queryByText(t('contextMenu.copyBlockContent'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('toolbar.plainText'))).not.toBeInTheDocument()
+  })
+
+  it('This block only flushes the draft, then copies the block WITHOUT its children', async () => {
     const log: unknown[] = []
     const unregister = registerActiveDraftFlush('BLOCK_01', async () => {
       log.push('flush')
     })
     stubSource(SOURCE, log)
     renderWithBlocks()
+    openCopyAs()
 
     try {
-      await user.click(screen.getByText(t('contextMenu.copyBlockContent')))
-      await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(SOURCE))
+      await press('contextMenu.copyBlockContent')
+      await waitFor(() =>
+        expect(mockedWriteCopy).toHaveBeenCalledWith(
+          expect.objectContaining({ documentText: SOURCE }),
+        ),
+      )
     } finally {
       unregister()
     }
-
     expect(log).toEqual(['flush', { blockIds: ['BLOCK_01'], withChildren: false }])
-    expect(toast.success).toHaveBeenCalledWith(t('contextMenu.blockContentCopied'))
   })
 
-  it('"Copy subtree content" copies the block WITH its children', async () => {
-    const user = userEvent.setup()
-    const requests = stubSource()
-    renderWithBlocks()
-
-    await user.click(screen.getByText(t('contextMenu.copySubtreeContent')))
-
-    await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(SOURCE))
-    expect(requests).toEqual([{ blockIds: ['BLOCK_01'], withChildren: true }])
-    expect(toast.success).toHaveBeenCalledWith(t('contextMenu.subtreeContentCopied'))
-  })
-
-  it('hides "Copy subtree content" for a childless block (it would duplicate the shallow row)', () => {
+  it('has no This block only for a block with nothing under it: that is Copy', () => {
     renderWithBlocks({ blockId: 'SIBLING', hasChildren: false })
-
-    expect(screen.getByText(t('contextMenu.copyBlockContent'))).toBeInTheDocument()
-    expect(screen.queryByText(t('contextMenu.copySubtreeContent'))).not.toBeInTheDocument()
+    openCopyAs()
+    expect(screen.getByText(t('toolbar.plainText'))).toBeInTheDocument()
+    expect(screen.queryByText(t('contextMenu.copyBlockContent'))).not.toBeInTheDocument()
   })
 
-  it('hides "Copy selection" without a multi-block selection', () => {
-    renderWithBlocks()
-    expect(screen.queryByText(t('contextMenu.copySelectionContent'))).not.toBeInTheDocument()
-  })
-
-  it('"Copy selection" copies every selected block on this page WITH its children', async () => {
-    const user = userEvent.setup()
-    const requests = stubSource()
-    renderWithBlocks({ selectedBlockIds: ['BLOCK_01', 'ELSEWHERE', 'SIBLING'] })
-
-    await user.click(screen.getByText(t('contextMenu.copySelectionContent')))
-
-    await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(SOURCE))
-    // `ELSEWHERE` is not on this page, so it is not asked for.
-    expect(requests).toEqual([{ blockIds: ['BLOCK_01', 'SIBLING'], withChildren: true }])
-    expect(toast.success).toHaveBeenCalledWith(t('contextMenu.selectionContentCopied'))
-  })
-
-  it('"Copy selection" sends only the selection roots (a selected child travels with its parent)', async () => {
-    const user = userEvent.setup()
-    const requests = stubSource()
+  it.each([
+    ['toolbar.plainText', '- parent\n  - child one'],
+    ['referenceSheet.markdown.title', '- **parent**\n  - child one'],
+  ])('%s copies the selection roots with their subtrees as text', async (key, text) => {
+    const requests = stubSource('- **parent**\n  - child one\n')
     renderWithBlocks({ selectedBlockIds: ['CHILD_1', 'BLOCK_01'] })
+    openCopyAs()
 
-    await user.click(screen.getByText(t('contextMenu.copySelectionContent')))
+    await press(key)
 
-    await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(SOURCE))
+    await waitFor(() => expect(mockedWriteText).toHaveBeenCalledTimes(1))
+    expect(mockedWriteText.mock.calls[0]?.[0].trimEnd()).toBe(text)
     expect(requests).toEqual([{ blockIds: ['BLOCK_01'], withChildren: true }])
+    expect(toast.success).toHaveBeenCalledWith(t('diagramViewer.copied'))
   })
 
-  it('toasts an error when the clipboard write rejects', async () => {
-    const user = userEvent.setup()
-    stubSource()
-    mockedWriteText.mockRejectedValueOnce(new Error('clipboard unavailable'))
-    renderWithBlocks()
-
-    await user.click(screen.getByText(t('contextMenu.copyBlockContent')))
-
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(t('contextMenu.copyContentFailed')),
-    )
-    expect(toast.success).not.toHaveBeenCalled()
-  })
-
-  it('toasts and logs, writing nothing, when the backend render rejects', async () => {
-    const user = userEvent.setup()
+  it('toasts, writing nothing, when the backend render rejects', async () => {
     const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {})
-    const failure = new Error('pool closed')
-    stubSource(failure)
+    stubSource(new Error('pool closed'))
     renderWithBlocks()
+    openCopyAs()
 
     try {
-      await user.click(screen.getByText(t('contextMenu.copySubtreeContent')))
-
-      await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith(t('contextMenu.copyContentFailed')),
-      )
-      expect(errorSpy).toHaveBeenCalledWith(
-        'BlockContextMenu',
-        'Failed to copy content to clipboard',
-        { blockId: 'BLOCK_01' },
-        failure,
-      )
+      await press('referenceSheet.markdown.title')
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
     } finally {
       errorSpy.mockRestore()
     }
+    expect(toast.success).not.toHaveBeenCalled()
     expect(mockedWriteText).not.toHaveBeenCalled()
   })
 
-  it('reports an empty render as a failure instead of clearing the clipboard', async () => {
-    const user = userEvent.setup()
+  it('leaves the clipboard and says nothing when there is nothing to copy', async () => {
     stubSource('')
-    renderWithBlocks()
+    const { props } = renderWithBlocks()
+    openCopyAs()
 
-    await user.click(screen.getByText(t('contextMenu.copyBlockContent')))
+    await press('toolbar.plainText')
 
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(t('contextMenu.copyContentFailed')),
-    )
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1))
     expect(mockedWriteText).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })
 
@@ -2743,6 +2755,8 @@ describe('BlockContextMenu "Open in side pane"', () => {
   it('opens the chip’s page in the pane from the keyboard, not in a tab, and closes the menu', async () => {
     const user = userEvent.setup()
     renderBesideAPane('TARGET_01')
+    // Past Copy link and Copy as.
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(tabRow()).toHaveFocus()
     expect(screen.getByTestId('pane-page')).toHaveTextContent('closed')
 

@@ -873,6 +873,11 @@ export const clipboardWriteText: Handler = (args) => {
   mockClipboardText = ((args as Record<string, unknown>)['text'] as string | undefined) ?? ''
   return null
 }
+/** `write_html`: `read_text` answers with its plain alternative, as the system clipboard does. */
+export const clipboardWriteHtml: Handler = (args) => {
+  mockClipboardText = ((args as Record<string, unknown>)['altText'] as string | undefined) ?? ''
+  return null
+}
 export const clipboardReadText: Handler = () => mockClipboardText
 // Not annotated `: Handler` — the precise inferred return type (a full page
 // envelope) must flow through so the `satisfies TypedHandlers` contract on

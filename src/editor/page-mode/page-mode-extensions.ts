@@ -32,6 +32,7 @@ import { PageBlockKeys } from '@/editor/page-mode/page-block-actions'
 import { PageBlockFocus } from '@/editor/page-mode/page-block-focus'
 import { PageBlockIds } from '@/editor/page-mode/page-block-ids'
 import { PageCollapse } from '@/editor/page-mode/page-collapse'
+import { pageCopy } from '@/editor/page-mode/page-copy'
 import { PageBlock, PageDocument } from '@/editor/page-mode/page-document'
 import { PageDrag } from '@/editor/page-mode/page-drag'
 import { PageKeys } from '@/editor/page-mode/page-keys'
@@ -90,6 +91,7 @@ export function pageModeExtensions(options: PageModeExtensionOptions): Extension
     // Ahead of `PageKeys`' Tab: the hint takes Tab only while it shows.
     QueryHint.extend({ priority: 1001 }),
     PagePaste.configure({ lists: options.lists, blockPath: options.blockPath }),
+    ...pageCopy(options.lists, options.tasks),
     PageBlockIds.configure(options.mintId === undefined ? {} : { mintId: options.mintId }),
     PageKeys.configure({ onNavigate: options.onNavigate }),
     PageBlockKeys,

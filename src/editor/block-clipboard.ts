@@ -1,0 +1,357 @@
+/**
+ * What a copy puts on the clipboard, from the Document text of the blocks
+ * copied (`get_blocks_source`): HTML for apps that show formatting, a nested
+ * list with no classes, styles or ids; plain text for those that do not; and,
+ * on the HTML's outermost element, the Document text itself
+ * (`data-agaric-blocks`, base64 of its UTF-8), so a paste into Agaric loses
+ * nothing. An attribute survives every system clipboard, as ProseMirror's
+ * `data-pm-slice` does.
+ */
+
+import { parse } from '@/editor/markdown-serializer'
+import {
+  type DocumentBlock,
+  parsePastedText,
+  pushDocumentLines,
+} from '@/editor/source-buffer-document'
+import type { BlockLevelNode, DocNode, InlineNode, PMMark } from '@/editor/types'
+import type { CopiedForms } from '@/lib/clipboard'
+import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
+import { useResolveStore } from '@/stores/resolve'
+
+const ATTRIBUTE = 'data-agaric-blocks'
+
+/** `documentText` as the attribute carries it. */
+function encode(documentText: string): string {
+  let bytes = ''
+  for (const byte of new TextEncoder().encode(documentText)) bytes += String.fromCharCode(byte)
+  return btoa(bytes)
+}
+
+/** The Document text a copy of ours carries in `html`; null for HTML from elsewhere. */
+export function documentTextIn(html: string): string | null {
+  const encoded = new RegExp(`\\s${ATTRIBUTE}="([A-Za-z0-9+/=]*)"`).exec(html)?.[1]
+  if (encoded === undefined) return null
+  return new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)))
+}
+
+const escapeHtml = (text: string): string =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
+const titleOf = (id: string): string => useResolveStore.getState().resolveTitle(id)
+
+/** `text` with the names of its page links and tags as they are read: `[[Page|label]]` as its label. */
+const readNames = (text: string): string =>
+  text.replace(/!?\[\[([^\]\n]+)\]\]/g, (_, body: string) => body.split('|').at(-1) ?? body)
+
+/** What an inline node shows, its marks aside. */
+function inlineText(node: InlineNode): string {
+  switch (node.type) {
+    case 'text': {
+      return node.marks?.some((mark) => mark.type === 'code') ? node.text : readNames(node.text)
+    }
+    case 'hardBreak': {
+      return '\n'
+    }
+    case 'tag_ref': {
+      return `#${titleOf(node.attrs.id)}`
+    }
+    case 'block_link': {
+      return node.attrs.label ?? titleOf(node.attrs.id)
+    }
+    case 'block_ref': {
+      return titleOf(node.attrs.id)
+    }
+    case 'math_inline': {
+      return `$${node.attrs.latex}$`
+    }
+    case 'image': {
+      return node.attrs.alt
+    }
+    case 'footnote_ref': {
+      return `[^${node.attrs.label}]`
+    }
+  }
+}
+
+/** A link another app can open: an attachment's or a page's address means nothing there. */
+const opensElsewhere = (href: string): boolean => /^(?:https?|mailto|tel):/i.test(href)
+
+const MARK_TAG = {
+  bold: 'strong',
+  italic: 'em',
+  code: 'code',
+  strike: 's',
+  highlight: 'mark',
+  underline: 'u',
+} as const
+
+function withMark(html: string, mark: PMMark): string {
+  if (mark.type !== 'link') return `<${MARK_TAG[mark.type]}>${html}</${MARK_TAG[mark.type]}>`
+  const { href } = mark.attrs
+  return opensElsewhere(href) ? `<a href="${escapeHtml(href)}">${html}</a>` : html
+}
+
+function inlineHtml(nodes: readonly InlineNode[] | undefined): string {
+  return (nodes ?? [])
+    .map((node) => {
+      const { alt, src } = node.type === 'image' ? node.attrs : { alt: '', src: '' }
+      const html = opensElsewhere(src)
+        ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`
+        : escapeHtml(inlineText(node)).replaceAll('\n', '<br>')
+      const marks = 'marks' in node ? (node.marks ?? []) : []
+      return marks.reduce<string>(withMark, html)
+    })
+    .join('')
+}
+
+const wrap = (tag: string, html: string): string => `<${tag}>${html}</${tag}>`
+
+/** `nodes` as HTML; in a list item (`inItem`) the first paragraph is the item's own text. */
+function nodesHtml(nodes: readonly BlockLevelNode[] | undefined, inItem: boolean): string {
+  return (nodes ?? [])
+    .map((node, i) => {
+      switch (node.type) {
+        case 'paragraph': {
+          const html = inlineHtml(node.content)
+          return inItem && i === 0 ? html : wrap('p', html)
+        }
+        case 'heading': {
+          return wrap(`h${node.attrs.level}`, inlineHtml(node.content))
+        }
+        case 'codeBlock': {
+          return wrap('pre', wrap('code', escapeHtml(node.content?.[0].text ?? '')))
+        }
+        case 'blockquote': {
+          return wrap('blockquote', nodesHtml(node.content, false))
+        }
+        case 'bulletList':
+        case 'orderedList': {
+          const items = (node.content ?? []).map((item) =>
+            wrap('li', nodesHtml(item.content, true)),
+          )
+          return wrap(node.type === 'bulletList' ? 'ul' : 'ol', items.join(''))
+        }
+        case 'table': {
+          const rows = (node.content ?? []).map((row) =>
+            wrap(
+              'tr',
+              (row.content ?? [])
+                .map((cell) =>
+                  wrap(cell.type === 'tableHeader' ? 'th' : 'td', nodesHtml(cell.content, true)),
+                )
+                .join(''),
+            ),
+          )
+          return wrap('table', wrap('tbody', rows.join('')))
+        }
+        case 'horizontalRule': {
+          return '<hr>'
+        }
+        case 'math_block': {
+          return wrap('p', escapeHtml(`$$${node.attrs.latex}$$`))
+        }
+      }
+    })
+    .join('')
+}
+
+/** `nodes` as the lines a reader sees with no formatting: a table's cells apart by tabs. */
+function nodesText(nodes: readonly BlockLevelNode[] | undefined): string {
+  return (nodes ?? [])
+    .map((node) => {
+      switch (node.type) {
+        case 'paragraph':
+        case 'heading': {
+          return (node.content ?? []).map(inlineText).join('')
+        }
+        case 'codeBlock': {
+          return node.content?.[0].text ?? ''
+        }
+        case 'blockquote': {
+          return nodesText(node.content).replace(/^/gm, '> ')
+        }
+        case 'bulletList':
+        case 'orderedList': {
+          return (node.content ?? [])
+            .map((item, i) => {
+              const marker = node.type === 'bulletList' ? '- ' : `${(node.attrs?.start ?? 1) + i}. `
+              return marker + nodesText(item.content).replaceAll('\n', '\n  ')
+            })
+            .join('\n')
+        }
+        case 'table': {
+          return (node.content ?? [])
+            .map((row) => (row.content ?? []).map((cell) => nodesText(cell.content)).join('\t'))
+            .join('\n')
+        }
+        case 'horizontalRule': {
+          return '---'
+        }
+        case 'math_block': {
+          return `$$${node.attrs.latex}$$`
+        }
+      }
+    })
+    .join('\n')
+}
+
+interface CopiedBlock {
+  block: DocumentBlock
+  doc: DocNode
+  /** `1. ` in a numbered list, else `- `; empty for a block shown on its own. */
+  marker: string
+  children: CopiedBlock[]
+}
+
+/**
+ * The blocks of `documentText` as a tree. A block is a list item in a list, as
+ * a task, and under another block; a paragraph with blocks under it is one too,
+ * so what is under it reads as its own. Any other block stands on its own.
+ */
+function copiedBlocks(documentText: string): CopiedBlock[] {
+  const roots: CopiedBlock[] = []
+  const open: CopiedBlock[] = []
+  for (const block of parsePastedText(documentText)) {
+    const copied: CopiedBlock = {
+      block,
+      doc: parse(block.contentAsWritten),
+      marker: '',
+      children: [],
+    }
+    open.length = Math.min(open.length, block.depth)
+    ;(open.at(-1)?.children ?? roots).push(copied)
+    open.push(copied)
+  }
+  const mark = (blocks: CopiedBlock[], nested: boolean): void => {
+    let number = 0
+    for (const copied of blocks) {
+      const { block, doc, children } = copied
+      number = block.listStyle === 'ordered' ? number + 1 : 0
+      const isItem =
+        nested ||
+        block.listStyle !== null ||
+        block.todoState !== null ||
+        (children.length > 0 && doc.content?.[0]?.type === 'paragraph')
+      if (isItem) copied.marker = number > 0 ? `${number}. ` : '- '
+      mark(children, true)
+    }
+  }
+  mark(roots, false)
+  return roots
+}
+
+function blocksHtml(blocks: readonly CopiedBlock[]): string {
+  let html = ''
+  let list = ''
+  for (const { block, doc, marker, children } of blocks) {
+    const tag = marker === '' ? '' : marker === '- ' ? 'ul' : 'ol'
+    if (tag !== list) html += (list && `</${list}>`) + (tag && `<${tag}>`)
+    list = tag
+    const checked = block.todoState === 'DONE' ? ' checked' : ''
+    const box = block.todoState === null ? '' : `<input type="checkbox"${checked} disabled> `
+    const body = box + nodesHtml(doc.content, tag !== '') + blocksHtml(children)
+    html += tag === '' ? body : wrap('li', body)
+  }
+  return html + (list && `</${list}>`)
+}
+
+/**
+ * The lines of `blocks`, `write` giving each block's own from its indent. Items
+ * follow one another; a blank line sets any other block off.
+ */
+function blocksLines(
+  blocks: readonly CopiedBlock[],
+  write: (lines: string[], block: CopiedBlock, indent: string) => void,
+  stepOf: (marker: string) => number,
+): string {
+  const lines: string[] = []
+  let itemBefore = true
+  const walk = (siblings: readonly CopiedBlock[], indent: string): void => {
+    for (const copied of siblings) {
+      const isItem = copied.marker !== ''
+      if (lines.length > 0 && !(itemBefore && isItem)) lines.push('')
+      itemBefore = isItem
+      write(lines, copied, indent)
+      walk(copied.children, indent + ' '.repeat(isItem ? stepOf(copied.marker) : 0))
+    }
+  }
+  walk(blocks, '')
+  return lines.map((line) => `${line}\n`).join('')
+}
+
+const taskMarker = ({ todoState }: DocumentBlock): string =>
+  todoState === null ? '' : `[${TASK_STATE_TO_MARKER[todoState]}] `
+
+/** The blocks of `documentText` as text with no formatting: `- ` items, two spaces a level. */
+export function plainTextOf(documentText: string): string {
+  return blocksLines(
+    copiedBlocks(documentText),
+    (lines, { block, doc, marker }, indent) => {
+      const [first = '', ...rest] = nodesText(doc.content).split('\n')
+      lines.push((indent + marker + taskMarker(block) + first).trimEnd())
+      for (const line of rest) lines.push((indent + ' '.repeat(marker.length) + line).trimEnd())
+    },
+    () => 2,
+  )
+}
+
+/** Markdown with the page links, tags and block refs of ours by name. */
+const namedMarkdown = (markdown: string): string =>
+  markdown
+    .replace(/#\[([0-9A-Z]{26})\]/g, (_, id: string) => `#${titleOf(id)}`)
+    .replace(
+      /\[\[([0-9A-Z]{26})(\|[^\]\n]+)?\]\]/g,
+      (_, id: string, label = '') => `[[${titleOf(id)}${label}]]`,
+    )
+    .replace(/\(\(([0-9A-Z]{26})\)\)/g, (_, id: string) => titleOf(id))
+
+/** The blocks of `documentText` as Markdown other apps read. */
+export function markdownOf(documentText: string): string {
+  return blocksLines(
+    copiedBlocks(documentText),
+    (lines, { block, marker }, indent) => {
+      const text = namedMarkdown(block.contentAsWritten)
+      pushDocumentLines(lines, indent, marker, taskMarker(block), text)
+    },
+    (marker) => marker.length,
+  )
+}
+
+/** Charset first, as browsers write it: without one, some apps misread text past ASCII. */
+const htmlFrom = (documentText: string, body: string): string =>
+  `<meta charset="utf-8"><div ${ATTRIBUTE}="${encode(documentText)}">${body}</div>`
+
+/** The forms a copy of the blocks of `documentText` takes. */
+export function copiedForms(documentText: string): CopiedForms {
+  return {
+    documentText,
+    html: htmlFrom(documentText, blocksHtml(copiedBlocks(documentText))),
+    text: plainTextOf(documentText),
+  }
+}
+
+/** The forms a copy of text inside one block takes, `markdown` being `doc` as Markdown. */
+export function copiedTextForms(doc: DocNode, markdown: string): CopiedForms {
+  return {
+    documentText: markdown,
+    html: htmlFrom(markdown, nodesHtml(doc.content, doc.content?.length === 1)),
+    text: nodesText(doc.content),
+  }
+}
+
+/** The forms a link to block `id` takes: its address for other apps, a block reference in Agaric. */
+export function linkForms(id: string, content: string): CopiedForms {
+  const address = `agaric://block/${id}`
+  const documentText = `((${id}))`
+  const name = nodesText(parse(content).content).split('\n')[0] || address
+  return {
+    documentText,
+    html: htmlFrom(documentText, `<a href="${address}">${escapeHtml(name)}</a>`),
+    text: address,
+  }
+}

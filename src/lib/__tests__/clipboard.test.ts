@@ -144,3 +144,69 @@ describe('readText', () => {
     expect(navigatorReadText).toHaveBeenCalled()
   })
 })
+
+describe('writeCopy, and readText of what it wrote', () => {
+  const COPY = { documentText: '+ one\n', html: '<ul><li>one</li></ul>', text: '- one\n' }
+  const refuse = () => Promise.reject(new Error('Unsupported on this platform'))
+  const plugin = { writeHtml: vi.fn(), writeText: vi.fn(), readText: vi.fn() }
+  const write = vi.fn()
+
+  beforeEach(() => {
+    vi.resetModules()
+    vi.resetAllMocks()
+    plugin.readText.mockResolvedValue('- one')
+    vi.doMock('@tauri-apps/plugin-clipboard-manager', () => plugin)
+    vi.doMock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }))
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        readonly forms: Record<string, Blob>
+        constructor(forms: Record<string, Blob>) {
+          this.forms = forms
+        }
+      },
+    )
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write } })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('desktop: the plugin takes both forms', async () => {
+    const { plainCopySource, writeCopy } = await import('@/lib/clipboard')
+    await writeCopy(COPY)
+    expect(plugin.writeHtml.mock.calls).toEqual([[COPY.html, COPY.text]])
+    expect(write).not.toHaveBeenCalled()
+    expect(plainCopySource('- one')).toBeNull()
+  })
+
+  it('a phone, where the plugin refuses: the web view takes both', async () => {
+    plugin.writeHtml.mockImplementation(refuse)
+    const { writeCopy } = await import('@/lib/clipboard')
+    await writeCopy(COPY)
+    expect(write).toHaveBeenCalledTimes(1)
+    const [[[item]]] = write.mock.calls as [[[{ forms: Record<string, Blob> }]]]
+    expect(await item.forms['text/html']?.text()).toBe(COPY.html)
+    expect(await item.forms['text/plain']?.text()).toBe(COPY.text)
+    expect(plugin.writeText).not.toHaveBeenCalled()
+  })
+
+  it('where nothing takes HTML the text goes alone, and a paste of it is told', async () => {
+    plugin.writeHtml.mockImplementation(refuse)
+    write.mockImplementation(refuse)
+    const { plainCopySource, writeCopy } = await import('@/lib/clipboard')
+    await writeCopy(COPY)
+    expect(plugin.writeText.mock.calls).toEqual([[COPY.text]])
+    expect(plainCopySource('- one\r\n')).toBe(COPY.documentText)
+    expect(plainCopySource('- other')).toBeNull()
+  })
+
+  it('readText gives our last copy as its Document text, and any other text as it is', async () => {
+    const { readPlainText, readText, writeCopy } = await import('@/lib/clipboard')
+    await writeCopy(COPY)
+    expect(await readText()).toBe(COPY.documentText)
+    expect(await readPlainText()).toBe('- one')
+    plugin.readText.mockResolvedValue('from elsewhere')
+    expect(await readText()).toBe('from elsewhere')
+  })
+})

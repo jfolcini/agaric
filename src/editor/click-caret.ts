@@ -40,7 +40,7 @@ function textRuns(node: DocJson, runs: string[] = []): string[] {
 }
 
 /** The DOM point under `x, y`: Chromium and Firefox name it a position, WebKit a range. */
-function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+export function caretAt(x: number, y: number): { node: Node; offset: number } | null {
   const position = document.caretPositionFromPoint?.(x, y)
   if (position) return { node: position.offsetNode, offset: position.offset }
   // oxlint-disable-next-line typescript/no-deprecated -- the fallback for WebKit builds that lack caretPositionFromPoint

@@ -393,29 +393,17 @@ export const common: Record<string, string> = {
   'contextMenu.urlCopied': 'URL copied to clipboard',
   'contextMenu.copyUrlFailed': 'Failed to copy URL',
 
-  // Translators: block context menu items that copy a reference (a link other blocks can embed) to
-  // this block or to its page, and the toasts after copying.
-  // Copy a Roam-style reference to this block (`((ULID))`) or its
-  // containing page (`[[ULID]]`) to the clipboard for pasting elsewhere.
-  'contextMenu.copyBlockRef': 'Copy block reference',
-  'contextMenu.copyPageRef': 'Copy page reference',
+  // Translators: "Copy as" opens the block context menu's other forms of a copy: a reference (a
+  // link other blocks can show) to this block or to its page, the block without its children, and
+  // the "Plain text" and "Markdown" of 'toolbar.plainText' and 'referenceSheet.markdown.title';
+  // then the toasts after copying a reference, and the one when that fails.
+  'contextMenu.copyAs': 'Copy as',
+  'contextMenu.copyBlockRef': 'Block reference',
+  'contextMenu.copyPageRef': 'Page reference',
   'contextMenu.blockRefCopied': 'Block reference copied to clipboard',
   'contextMenu.pageRefCopied': 'Page reference copied to clipboard',
   'contextMenu.copyRefFailed': 'Failed to copy reference',
-
-  // Translators: block context menu items that copy the block's text, the block with all its nested
-  // children ("subtree"), or all selected blocks; and the toasts after copying.
-  // Copy the block's markdown CONTENT (not a reference to it) to the system
-  // clipboard — shallow (this block only), the whole subtree, or the whole
-  // multi-block selection. Same serializer + humanized refs as the
-  // `copyBlocks` keyboard chord.
-  'contextMenu.copyBlockContent': 'Copy block content',
-  'contextMenu.copySubtreeContent': 'Copy subtree content',
-  'contextMenu.copySelectionContent': 'Copy selection',
-  'contextMenu.blockContentCopied': 'Block content copied to clipboard',
-  'contextMenu.subtreeContentCopied': 'Subtree content copied to clipboard',
-  'contextMenu.selectionContentCopied': 'Selection copied to clipboard',
-  'contextMenu.copyContentFailed': 'Failed to copy content',
+  'contextMenu.copyBlockContent': 'This block only',
 
   // Translators: generic error toast when a menu or toolbar action fails.
   'contextMenu.actionFailed': 'Action failed',
