@@ -1541,7 +1541,7 @@ fn bootstrap_spaces_and_sweep(
             "link-graph backfill failed — boot continues; the next boot retries it"
         ),
     }
-    // `release.yml` waits for this line before it signs the AppImage (BOOT_LINE).
+    // `_desktop-build.yml` waits for this line before a build is uploaded or signed (BOOT_LINE).
     tracing::info!(
         elapsed_ms = started.elapsed().as_millis(),
         "boot: space bootstrap, sweep and repairs done"
