@@ -1085,7 +1085,8 @@ jobs:
           Start-App 'stopped'
           $web = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'")
           $browser = @($web | Where-Object ParentProcessId -eq $app.Id).ProcessId
-          $pages = @($web | Where-Object { $_.CommandLine -match '--type=renderer' -and ($_.ParentProcessId -in $browser -or $_.CommandLine -match '--webview-exe-name=agaric\.exe') })
+          # This app's own: another case's may end while they are stopped here.
+          $pages = @($web | Where-Object { $_.CommandLine -match '--type=renderer' -and ($_.ParentProcessId -in $browser -or $_.CommandLine -match 'session-stopped') })
           if ($pages.Count -eq 0) { Fail 'the page has no process' }
           $pages | ForEach-Object { [Session]::Suspend($_.ProcessId) }
           # The answer waits for less than the five seconds Windows allows, for
