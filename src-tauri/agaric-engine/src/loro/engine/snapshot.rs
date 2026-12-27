@@ -537,6 +537,13 @@ impl LoroEngine {
             let copies = self.merge_twins()?;
             self.carry_from_copies(copies)?;
         }
+        let came = self.index.iter().filter(|(id, node)| {
+            filed::converted_from(node.peer).is_some() && !before.contains_key(*id)
+        });
+        let came: Vec<String> = came.map(|(id, _)| id.clone()).collect();
+        if !came.is_empty() {
+            moved |= self.carry_own_purges(&came.iter().map(String::as_str).collect())?;
+        }
         let kept = self
             .index
             .iter()

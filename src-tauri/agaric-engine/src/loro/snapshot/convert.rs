@@ -842,6 +842,26 @@ mod tests {
         serde_json::from_str(&ids.unwrap()).unwrap()
     }
 
+    /// 1.0 leaves nothing on a page it moves, but a page deleted for good was in
+    /// the Trash.
+    #[tokio::test]
+    async fn a_page_an_old_version_moved_is_put_back_7901() {
+        let (mut own, mut peer) = synced();
+        peer.remove_block(PAGE);
+        own.import(&peer.export_snapshot().unwrap()).unwrap();
+        let rows = [
+            (PAGE, "page", "plans", None),
+            (LATER, "content", "later", Some(PAGE)),
+        ];
+        let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[0,0]}}"#);
+        let (pool, _dir) = cut_off(&[(HOME, &own)], &rows, &waiting).await;
+
+        assert!(convert(&pool).await.unwrap());
+
+        let all = texts(&[(PAGE, "plans"), (LATER, "later")]);
+        assert_eq!(shown(&converted(&pool).await), all);
+    }
+
     /// Each document had its own first page. Their rows have the one order of
     /// the joined document, which later writes rank by.
     #[tokio::test]
@@ -1017,6 +1037,33 @@ mod tests {
             let all = texts(&[(PAGE, "plans"), (LATER, there)]);
             assert_eq!(shown(&converted(&pool).await), all, "{row} and {theirs}");
         }
+    }
+
+    /// The page went to another space, back and away again: the last copy is
+    /// put back, and the text was typed on the first.
+    #[tokio::test]
+    async fn text_typed_before_a_page_came_and_went_stays_7901() {
+        let (mut own, mut peer) = synced();
+        own.apply_edit_via_diff_splice(LATER, "later, mine")
+            .unwrap();
+        moved(&mut peer);
+        peer.apply_create_block(PAGE, "page", "plans", None, 0)
+            .unwrap();
+        peer.apply_create_block(LATER, "content", "later", Some(PAGE), 0)
+            .unwrap();
+        moved(&mut peer);
+        own.import(&peer.export_snapshot().unwrap()).unwrap();
+        let rows = [
+            (PAGE, "page", "plans", None),
+            (LATER, "content", "later, mine", Some(PAGE)),
+        ];
+        let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[1,1]}}"#);
+        let (pool, _dir) = cut_off(&[(HOME, &own)], &rows, &waiting).await;
+
+        assert!(convert(&pool).await.unwrap());
+
+        let all = texts(&[(PAGE, "plans"), (LATER, "later, mine")]);
+        assert_eq!(shown(&converted(&pool).await), all);
     }
 
     /// A page below another moved away on its own, and is back where it was.

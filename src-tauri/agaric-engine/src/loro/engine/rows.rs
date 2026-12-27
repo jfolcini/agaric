@@ -163,9 +163,8 @@ impl LoroEngine {
         let tree = self.tree();
         let mut back: HashSet<TreeID> = HashSet::new();
         for (block_id, top) in under {
-            let moved = tree
-                .get_meta(*top)
-                .is_ok_and(|m| m.get(FIELD_LEFT_AT).is_some());
+            // What is deleted for good was in the Trash.
+            let moved = self.delete_mark(*top)?.is_none();
             if moved || edited.contains(block_id) {
                 back.insert(*top);
             }
@@ -179,8 +178,12 @@ impl LoroEngine {
             let block_id = id_of(&tree, *top).unwrap_or_default();
             let row = rows.iter().find(|row| row.id == block_id);
             let parent = row.and_then(|row| self.node_for(row.parent_id.as_deref()?));
-            let had = tree.get_last_move_id(top);
-            if let Some(had) = had.and_then(|removal| self.own_history_before(removal)) {
+            // Of a copy made since it is not known what the text was.
+            let had = tree
+                .get_last_move_id(top)
+                .and_then(|removal| self.own_history_before(removal))
+                .filter(|had| had.includes_id(ID::new(top.peer, top.counter)));
+            if let Some(had) = had {
                 was.insert(*top, self.as_of(&had)?);
             }
             self.take_node_back(*top, &block_id, parent, None)?;
@@ -229,6 +232,26 @@ impl LoroEngine {
         }
         let nodes = removed.into_iter().map(|(id, (_, node))| (id, node));
         nodes.collect()
+    }
+
+    /// Put the blocks of `came` in the Trash that this device had deleted for
+    /// good before the conversion, while another moved them.
+    pub(super) fn carry_own_purges(&mut self, came: &HashSet<&str>) -> Result<bool, AppError> {
+        let own = filed::own_before(self.doc.peer_id(), self.converted_spaces.values());
+        let tree = self.tree();
+        let deleted = self.removed_nodes(came, |node, by| {
+            own.contains(&by.peer) && tree.parent(node) == Some(TreeParentId::Deleted)
+        });
+        let mut changed = false;
+        for (block_id, node) in deleted {
+            if let Some(mark) = self.delete_mark(node)?
+                && self.read_deleted_at(&block_id)?.is_none()
+            {
+                self.apply_delete_block(&block_id, &mark)?;
+                changed = true;
+            }
+        }
+        Ok(changed)
     }
 
     /// Bring over what this device wrote on the removed nodes of `waiting`,

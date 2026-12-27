@@ -294,6 +294,8 @@ mod tests {
     struct Old {
         name: String,
         docs: Vec<(&'static str, LoroEngine)>,
+        /// 1.1.0 leaves the time of a move and what it had seen, 1.0 nothing.
+        leaves_marks: bool,
     }
 
     impl Old {
@@ -301,6 +303,7 @@ mod tests {
             Self {
                 name: name.to_owned(),
                 docs: [HOME, WORK].map(|space| (space, Self::empty(name))).into(),
+                leaves_marks: true,
             }
         }
         /// Half of the old writer ids have the bit that marks a converted one.
@@ -351,9 +354,12 @@ mod tests {
                 .filter(|(b, ..)| b.block_id == page || b.parent_id.as_deref() == Some(page))
                 .collect();
             let saw = self.what_a_move_sees(page);
+            let leaves_marks = self.leaves_marks;
             let source = self.doc(from);
-            let left = source.get_block_map(page, "left").unwrap();
-            left.insert(FIELD_LEFT_AT, at).unwrap();
+            if leaves_marks {
+                let left = source.get_block_map(page, "left").unwrap();
+                left.insert(FIELD_LEFT_AT, at).unwrap();
+            }
             remove_as_format_10_did(source, page);
             // A copy the version had not merged shows from here on.
             source.rebuild_index();
@@ -383,6 +389,10 @@ mod tests {
                 if let Some(at) = mark {
                     target.apply_delete_block(&b.block_id, &at).unwrap();
                 }
+            }
+            if !leaves_marks {
+                target.doc.commit();
+                return;
             }
             for (_, id) in target.subtree(target.node_for(page).unwrap()) {
                 let meta = target.get_block_map(&id, "stamp").unwrap();
@@ -1009,6 +1019,96 @@ mod tests {
             let order = below_once_met(&both[0], &both[1], Some(PAGE));
             assert_eq!(order, [NEW, BLOCK], "by {dragged_by}, last {last}");
         }
+    }
+
+    fn once_met(a: &Old, b: &Old) -> LoroEngine {
+        let (mut one_a, mut one_b) = (a.join(), b.join());
+        for _ in 0..2 {
+            pull_and_tell(&mut one_a, &one_b);
+            pull_and_tell(&mut one_b, &one_a);
+        }
+        assert_eq!(shows(&one_a), shows(&one_b));
+        one_a
+    }
+
+    /// 1.0 leaves nothing on a page it moved. A sync that broke off brought the
+    /// copy it made and not that the old one is gone: whichever of the two is
+    /// kept, there is one.
+    #[test]
+    fn a_page_moved_by_an_old_version_is_there_7901() {
+        for (from, to) in [(HOME, WORK), (WORK, HOME)] {
+            let (mut a, mut b) = (Old::new("dev-a"), Old::new("dev-b"));
+            a.leaves_marks = false;
+            let doc = a.doc(from);
+            doc.apply_create_block_at(PAGE, "page", "Page", None, 0)
+                .unwrap();
+            doc.apply_create_block_at(BLOCK, "content", "text", Some(PAGE), 0)
+                .unwrap();
+            b.sync(&a);
+            a.move_page(from, to, 5);
+            let came = a.doc(to).export_snapshot().unwrap();
+            b.doc(to).import(&came).unwrap();
+
+            let one = once_met(&a, &b);
+            assert_eq!(text(&one, PAGE), Some("Page".into()), "from {from}");
+            assert_eq!(text(&one, BLOCK), Some("text".into()), "from {from}");
+            assert_eq!(one.read_parent(BLOCK).unwrap().as_deref(), Some(PAGE));
+            assert_eq!(one.read_deleted_at(PAGE).unwrap(), None);
+        }
+    }
+
+    /// Nor is it known then what two of its copies had in common.
+    #[test]
+    fn text_on_two_copies_of_an_old_version_is_there_once_7901() {
+        for (a_types, b_types, there) in [("", " more", "text more"), (" more", "", "text more")] {
+            let (mut a, mut b) = two_devices();
+            (a.leaves_marks, b.leaves_marks) = (false, false);
+            type_more(a.doc(HOME), BLOCK, a_types);
+            type_more(b.doc(HOME), BLOCK, b_types);
+            a.move_page(HOME, WORK, 5);
+            b.move_page(HOME, WORK, 6);
+
+            assert_eq!(text(&once_met(&a, &b), BLOCK), Some(there.into()));
+        }
+    }
+
+    /// One deleted a page for good that the other moved: it is in the Trash.
+    #[test]
+    fn a_page_deleted_for_good_and_moved_is_in_the_trash_7901() {
+        let (mut a, mut b) = two_devices();
+        a.move_page(HOME, WORK, 5);
+        let home = b.doc(HOME);
+        home.apply_delete_block(PAGE, "7").unwrap();
+        remove_as_format_10_did(home, PAGE);
+
+        let one = once_met(&a, &b);
+        assert_eq!(one.read_deleted_at(PAGE).unwrap(), Some("7".into()));
+        assert_eq!(one.read_deleted_at(BLOCK).unwrap(), Some("7".into()));
+    }
+
+    /// The device that moved the page got the block another had dragged out of it
+    /// and typed on, and kept the copy it had made.
+    #[test]
+    fn text_on_a_block_dragged_out_of_a_moved_page_is_there_7901() {
+        const OTHER: &str = "01HZ0000000000000000000P02";
+        let (mut a, mut b) = two_devices();
+        a.doc(HOME)
+            .apply_create_block_at(OTHER, "page", "", None, 1)
+            .unwrap();
+        b.sync(&a);
+        a.move_page(HOME, WORK, 5);
+        let home = b.doc(HOME);
+        home.apply_move_block(BLOCK, Some(OTHER), 0).unwrap();
+        type_more(home, BLOCK, " his");
+        a.sync(&b);
+        let home = a.doc(HOME);
+        home.rebuild_index();
+        let left = home.get_block_map(BLOCK, "left").unwrap();
+        left.insert(FIELD_LEFT_AT, 5).unwrap();
+        remove_as_format_10_did(home, BLOCK);
+
+        let one = once_met(&a, &b);
+        assert_eq!(text(&one, BLOCK), Some("text his".into()));
     }
 
     /// Both moved the page, and one had a block in it that the other, which
@@ -2131,6 +2231,7 @@ mod tests {
                     Self::Old(Box::new(Old {
                         name: "copy".to_owned(),
                         docs: docs.collect(),
+                        leaves_marks: true,
                     }))
                 }
                 Self::One(one) => Self::One(Box::new(of(one, LoroEngine::new()))),
@@ -2166,8 +2267,9 @@ mod tests {
         let mut purged = HashSet::new();
         // Who deleted each page for good, and the blocks one of them had in it.
         let mut purges: HashMap<String, (HashSet<usize>, HashSet<String>)> = HashMap::new();
-        // Whether format 10 wrote a block anew, in a place where one was.
-        let mut written_anew = false;
+        // Whether two devices met in format 10 after a move. `sweep` then writes
+        // on the copy what both had typed, where 1.1.0 writes its own only.
+        let mut met_since = false;
         // What was written in format 10, and what each device showed of it as
         // it converted: the rest was lost before.
         let mut before = HashSet::new();
@@ -2256,7 +2358,6 @@ mod tests {
                         let to = if space == HOME { WORK } else { HOME };
                         match &mut devices[d % count] {
                             Device::Old(old) => {
-                                written_anew = true;
                                 let mut of_page = Vec::new();
                                 let doc = old.doc(&space);
                                 for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
@@ -2304,7 +2405,6 @@ mod tests {
                         }
                         doc.apply_delete_block(&page, "1").unwrap();
                         if old {
-                            written_anew = true;
                             remove_as_format_10_did(doc, &page);
                         } else {
                             doc.apply_purge_block(&page).unwrap();
@@ -2314,6 +2414,11 @@ mod tests {
                 Step::Sync(a, b) if a % count != b % count => {
                     let mut from =
                         std::mem::replace(&mut devices[b % count], Device::One(Box::default()));
+                    met_since |= !moves.is_empty()
+                        && matches!(
+                            (&devices[a % count], &from),
+                            (Device::Old(_), Device::Old(_))
+                        );
                     // Neither sends what it made of what it got.
                     let mut before = devices[a % count].copy();
                     purged.extend(devices[a % count].pull(&mut from.copy()));
@@ -2396,9 +2501,9 @@ mod tests {
         };
         for (id, word) in &typed {
             let whole = text(&ones[0], id).unwrap_or_default();
-            // Two devices can each bring a word to the copy a move made.
+            // Two devices can each bring a word to the copy a third one made.
             assert!(
-                written_anew || whole.matches(word).count() < 2,
+                count > 2 || met_since || mazy(id) || whole.matches(word).count() < 2,
                 "{id} doubled {word}: {whole}"
             );
             if stays(id, word) {

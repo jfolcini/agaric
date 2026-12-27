@@ -18,13 +18,16 @@ use loro::{
 use super::filed::{converted_from, converted_peer, filed_root, own_before};
 use super::purged::{LastWrites, Written};
 use super::*;
-use crate::edit_rebase::rebase_edit;
+use crate::edit_rebase::{keep_both, rebase_edit};
 
 /// A deleted node, and what the device that deleted it had seen.
 struct Removal {
     node: TreeID,
     block_id: String,
     seen: VersionVector,
+    /// It was the merge into another copy. When that one is gone too, no device
+    /// wanted this.
+    merge: bool,
 }
 
 /// The moves between two documents before the conversion.
@@ -234,7 +237,7 @@ impl LoroEngine {
         for removal in &removals {
             let below = self.unseen_below(removal, &last);
             let mut unseen_by = below.iter().flat_map(|block| &block.unseen_by).peekable();
-            if unseen_by.peek().is_some() {
+            if removal.merge || unseen_by.peek().is_some() {
                 // Else it moved, or a device that saw this first took it back.
                 let gone = self.node_in_tree(&removal.block_id).is_none();
                 if gone {
@@ -684,9 +687,9 @@ impl LoroEngine {
 
     /// What `now` holds of what was written on `node`, which is merged into it:
     /// what the moves that made them of one node had seen. When none is, one
-    /// that no move made has what was written in its document. Of a move that a
-    /// version before 1.1.0 made it is not known what it had seen: that is taken
-    /// for all from before the conversion.
+    /// that no move made has what was written in its document, and the device
+    /// that moved the page had not heard of `node`: a block written there since,
+    /// or a page made anew for one deleted for good.
     fn merged_into(
         &self,
         now: TreeID,
@@ -703,18 +706,7 @@ impl LoroEngine {
         match both {
             Some((Some(copied), Some(saw))) => saw.intersection(copied),
             Some((Some(saw), None) | (None, Some(saw))) => saw.clone(),
-            _ => {
-                let mut held = VersionVector::new();
-                // Else the device that moved the page had not heard of `node`: a
-                // block written there since, or a page made anew for one deleted
-                // for good.
-                let at = self.moved_at(now);
-                if at.is_some_and(|at| !moves.saw.contains_key(&at)) {
-                    held = self.doc.oplog_vv();
-                    held.retain(|peer, _| converted_from(*peer).is_some());
-                }
-                held
-            }
+            _ => VersionVector::new(),
         }
     }
 
@@ -759,10 +751,14 @@ impl LoroEngine {
                     Some(now) => seen.intersection(&self.merged_into(now, node, &block_id, &moves)),
                     None => seen,
                 };
+                // What a purge deletes was in the Trash.
+                let merge = converted_from(by.peer).is_none()
+                    && self.delete_mark(node).is_ok_and(|mark| mark.is_none());
                 Some(Removal {
                     node,
                     block_id,
                     seen,
+                    merge,
                 })
             })
             .collect()
@@ -811,7 +807,10 @@ impl LoroEngine {
             typed
         } else {
             // Where both changed the same words, both are kept.
-            rebase_edit(&base, &typed, &now).unwrap_or_else(|| format!("{now} {typed}"))
+            // Without a base the words of both may be from one text.
+            rebase_edit(&base, &typed, &now)
+                .filter(|_| !base.is_empty())
+                .unwrap_or_else(|| keep_both(&typed, &now))
         };
         self.apply_edit_via_diff_splice(block_id, &both)?;
         Ok(())
