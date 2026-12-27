@@ -6360,7 +6360,7 @@ async fn lifecycle_default_from_start_is_equivalent_to_always_foreground() {
 ///    responder-authored ops the responder's engine can no longer produce.
 /// 3. Responder's orchestrator returns `ResetRequired`; server.rs then runs
 ///    `try_offer_loro_snapshot_catchup` which streams the responder's
-///    per-space Loro snapshot(s) as `LoroSync { Snapshot }`.
+///    Loro snapshot(s) as `LoroSync { Snapshot }`.
 /// 4. Initiator's catch-up (`try_receive_snapshot_catchup`) MERGES the
 ///    snapshot into its own engine and reprojects SQL — no wipe.
 /// 5. Verify: initiator's DB + engine reflect the responder's block, and the
@@ -6403,7 +6403,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     resp_mat.flush_foreground().await.unwrap();
 
     // Mirror the op into the responder's ENGINE (dispatch_op writes only
-    // the SQL projection) so its per-space Loro vv holds one FEAT6_RESP op —
+    // the SQL projection) so its Loro vv holds one FEAT6_RESP op —
     // the local frontier the own-lineage-loss reset check compares against.
     let resp_space = agaric_engine::loro::doc_key::DocKey::vault();
     let resp_state = resp_mat.loro_state();
@@ -9488,7 +9488,7 @@ async fn issue4096_empty_stream_short_circuit_records_streamed_at() {
 }
 
 /// Incremental sync (#87 §10.5): when the initiator advertises a
-/// per-space Loro version vector in `HeadExchange`, the responder ships a
+/// Loro version vector in `HeadExchange`, the responder ships a
 /// delta `Update` (the ops since that vv) instead of a full `Snapshot`. A
 /// space the initiator did not advertise — or an older peer that sends no
 /// vvs — still gets a full `Snapshot`. This is what ends the
@@ -11700,7 +11700,7 @@ async fn cancel_2537_no_session_cancel_does_not_poison_inbound_session() {
 /// [`super::server::dispatch_with_handshake_timeout`] must abort a dispatch
 /// that outlives `HANDSHAKE_TIMEOUT` with the session loops' long-standing
 /// elapsed error. The responder's FIRST-message dispatch (the heavyweight
-/// `HeadExchange`: per-space Loro exports, a vault-wide soft-deleted read, VV
+/// `HeadExchange`: Loro exports, a vault-wide soft-deleted read, VV
 /// decodes — run while holding a responder permit + the per-peer lock) used
 /// to run bare; it now routes through this exact helper, as do the
 /// responder's message loop (`server.rs`) and the initiator's loop
@@ -11913,7 +11913,7 @@ async fn complete_2539_full_session_emits_single_complete_per_role() {
 ///
 /// Mirrors the scripted-responder harness (real `try_sync_with_peer` against a scripted
 /// loopback responder), but the script ACCEPTS the catch-up: after
-/// `HeadExchange → ResetRequired` it streams one valid per-space Loro
+/// `HeadExchange → ResetRequired` it streams one valid Loro
 /// snapshot frame (`LoroSync { is_last: true }`, the merge flow).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn complete_2539_snapshot_catchup_emits_single_complete() {
@@ -13733,7 +13733,7 @@ async fn a_legitimate_pairing_still_records_its_own_bookkeeping_4230() {
     assert!(
         out.expected_vv_after.is_some(),
         "#2502: the joiner's advertised frontier must be persisted as the export \
-         floor, or the next session re-ships a full snapshot per space"
+         floor, or the next session re-ships a full snapshot"
     );
     assert_eq!(
         row.remote_device_name.as_deref(),

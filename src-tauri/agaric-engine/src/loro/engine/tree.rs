@@ -421,6 +421,10 @@ impl LoroEngine {
             if read_string(&meta, FIELD_BLOCK_TYPE)? == "page" {
                 let block_id = read_string(&meta, FIELD_BLOCK_ID)?;
                 let before = self.placed(&block_id);
+                // In the Trash for what it is below, it stays there without.
+                if let Some(deleted_at) = self.read_deleted_at(&block_id)? {
+                    self.apply_delete_block(&block_id, &deleted_at)?;
+                }
                 tree.mov(node, TreeParentId::Root).map_err(|e| {
                     AppError::validation(format!(
                         "loro: detach nested page {block_id}: tree.mov: {e}"

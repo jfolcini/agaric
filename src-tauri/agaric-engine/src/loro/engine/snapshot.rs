@@ -284,18 +284,15 @@ impl LoroEngine {
     ///
     /// ## Why a separate purged delta
     ///
-    /// `import_with_changed_blocks` enumerates only the LIVE tree, so a remote
-    /// `PurgeBlock` — which `tree.delete`s the seed and prunes the whole
-    /// subtree (seed + descendants) from `self.index` — is INVISIBLE to the
+    /// `import_with_changed_blocks` enumerates only the LIVE tree, so what a
+    /// remote `PurgeBlock` takes out of it is INVISIBLE to the
     /// returned changed-blocks vector. The inbound projection loop therefore
     /// never hard-deletes the purged rows from SQL, leaving the block row and
     /// every descendant + derived-cache row behind → silent divergence.
     ///
     /// The purged set is computed as a pure index delta:
     /// `(block ids in `self.index` BEFORE `doc.import`) − (block ids AFTER the
-    /// rebuild)`. Because `apply_purge_block` removed the entire subtree from
-    /// the index and `rebuild_index()` only re-adds live tree nodes, this
-    /// difference is exactly the seed + all descendants purged by this import.
+    /// rebuild)`, for `rebuild_index()` only re-adds what is in the tree.
     /// A block that merely moved/changed but stayed live is present in both
     /// snapshots and so is NOT in the delta. The caller projects the changed
     /// (live) set with the A/B/C passes and the purged set with a final

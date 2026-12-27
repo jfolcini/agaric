@@ -6549,14 +6549,17 @@ async fn loro_doc_state_0145_is_out_of_reach_of_an_older_build_7901() {
     );
 }
 
-/// 0145 drops `sync_deferred_purges`; a block that waited in it keeps its row.
+/// 0145 drops `sync_deferred_purges`; a block that waited in it keeps its row,
+/// and the conversion gets to know of it.
 #[tokio::test]
 async fn sync_deferred_purges_0145_goes_and_its_block_stays_7901() {
     let (pool, _dir) = unmigrated_pool().await;
     apply_migrations_through(&pool, 0, 144).await;
     for sql in [
         "INSERT INTO blocks (id, block_type, content) VALUES ('BLK', 'content', 'one')",
+        "INSERT INTO blocks (id, block_type, content) VALUES ('TWO', 'content', 'two')",
         "INSERT INTO sync_deferred_purges (block_id, edited) VALUES ('BLK', 1)",
+        "INSERT INTO sync_deferred_purges (block_id, edited, writes) VALUES ('TWO', 0, '[1]')",
     ] {
         sqlx::query(sql).execute(&pool).await.expect("seed");
     }
@@ -6573,5 +6576,21 @@ async fn sync_deferred_purges_0145_goes_and_its_block_stays_7901() {
         .fetch_all(&pool)
         .await
         .unwrap();
-    assert_eq!((tables, blocks), (0, vec!["one".to_owned()]));
+    assert_eq!(
+        (tables, blocks),
+        (0, vec!["one".to_owned(), "two".to_owned()])
+    );
+    let waiting = "SELECT value FROM app_settings WHERE key = 'conversion.waiting_blocks'";
+    let waiting: String = sqlx::query_scalar(waiting).fetch_one(&pool).await.unwrap();
+    assert_eq!(waiting, r#"{"BLK":[1,0],"TWO":[0,1]}"#);
+}
+
+/// Without a sync that broke off there is nothing to say.
+#[tokio::test]
+async fn sync_deferred_purges_0145_leaves_no_note_of_an_empty_table_7901() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 145).await;
+    let noted = "SELECT COUNT(*) FROM app_settings WHERE key = 'conversion.waiting_blocks'";
+    let noted: i64 = sqlx::query_scalar(noted).fetch_one(&pool).await.unwrap();
+    assert_eq!(noted, 0);
 }

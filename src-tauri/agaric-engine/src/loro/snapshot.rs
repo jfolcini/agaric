@@ -184,7 +184,7 @@ pub async fn rehydrate_registry(
     tracing::info!(
         imported_spaces = imported.len(),
         elapsed_ms = started.elapsed().as_millis(),
-        "loro: imported per-space LoroDoc snapshots from loro_doc_state (index rebuild next)",
+        "loro: imported LoroDoc snapshots from loro_doc_state (index rebuild next)",
     );
     let ok = imported.len();
     for ImportedSpace {
@@ -1086,7 +1086,7 @@ mod tests {
         assert_eq!(n, 1);
         let milestones: Vec<&str> = logs
             .lines()
-            .filter(|l| l.contains("loro: imported per-space"))
+            .filter(|l| l.contains("loro: imported LoroDoc"))
             .collect();
         assert_eq!(milestones.len(), 1, "{logs}");
         assert!(milestones[0].contains("imported_spaces=1"), "{logs}");
@@ -1530,7 +1530,7 @@ mod tests {
         assert_eq!(registry.dirty_count(), 1, "and the space stays dirty");
     }
 
-    /// A per-space persist FAILURE leaves that space dirty so the
+    /// A persist FAILURE leaves that document dirty so the
     /// next tick retries it (never silently clears a flag whose state was not
     /// persisted). The INSERT is forced to fail by dropping the target table;
     /// the in-memory export still succeeds, only the write fails.

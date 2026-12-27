@@ -81,7 +81,16 @@ pub async fn convert_saved_docs(
         document: snapshot.clone(),
         gone,
     });
-    save(pool, snapshot, applied_through_seq, unprojected, folded).await?;
+    let roots = joined.children_ordered_block_ids(None)?;
+    save(
+        pool,
+        snapshot,
+        applied_through_seq,
+        &roots,
+        unprojected,
+        folded,
+    )
+    .await?;
     tracing::info!(
         spaces = count,
         bytes,
@@ -273,6 +282,7 @@ async fn save(
     pool: &SqlitePool,
     snapshot: Vec<u8>,
     applied_through_seq: i64,
+    roots: &[String],
     unprojected: Option<Unprojected>,
     folded: Vec<(DocKey, Vec<u8>)>,
 ) -> Result<(), AppError> {
@@ -283,6 +293,8 @@ async fn save(
         write_snapshot_row(&mut tx, &doc_key, whole, applied_through_seq, i64::MAX).await?;
     }
     write_snapshot_row(&mut tx, &key, snapshot, applied_through_seq, 0).await?;
+    // Each space ranked its own.
+    crate::loro::projection::reproject_dense_positions(&mut tx, roots).await?;
     // Joined, or for the peer to send again.
     sqlx::query!("DELETE FROM loro_sync_inbox")
         .execute(&mut **tx)
@@ -831,6 +843,40 @@ mod tests {
             .await
             .unwrap();
         serde_json::from_str(&ids.unwrap()).unwrap()
+    }
+
+    /// Each document had its own first page. Their rows have the one order of
+    /// the joined document, which later writes rank by.
+    #[tokio::test]
+    async fn the_pages_of_all_spaces_are_ranked_in_one_order_7901() {
+        const LAST: &str = "01HZ0000000000000000000P03";
+        let (mut home, mut work) = (old(DEVICE), old(DEVICE));
+        for (id, at) in [(PAGE, 0), (LAST, 1)] {
+            home.apply_create_block_at(id, "page", id, None, at)
+                .unwrap();
+        }
+        work.apply_create_block_at(OTHER, "page", OTHER, None, 0)
+            .unwrap();
+        let rows = [PAGE, LAST, OTHER].map(|id| (id, "page", id, None));
+        let (pool, _dir) = cut_off(&[(HOME, &home), (WORK, &work)], &rows, "{}").await;
+        sqlx::query("UPDATE blocks SET position = 1")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let registry = LoroEngineRegistry::new();
+
+        assert!(convert_saved_docs(&pool, &registry, DEVICE).await.unwrap());
+
+        let ranked: Vec<(String, i64)> =
+            sqlx::query_as("SELECT id, position FROM blocks ORDER BY position")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        let order = converted(&pool)
+            .await
+            .children_ordered_block_ids(None)
+            .unwrap();
+        assert_eq!(ranked, order.into_iter().zip(1..).collect::<Vec<_>>());
     }
 
     /// The other device's documents, joined, and what both devices show once

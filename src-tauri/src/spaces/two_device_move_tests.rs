@@ -277,6 +277,27 @@ pub(super) async fn assert_same_notes(a: &Device, b: &Device) {
     assert_eq!(b.engine_view(), a.engine_view(), "B's doc equals A's");
 }
 
+/// The blocks beside a page that moves to another space close up.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_blocks_beside_a_page_that_moves_away_close_up_7901() {
+    let a = Device::new("device-A").await;
+    let page = a.page("Plan", SPACE_WORK_ULID).await;
+    let block = a.block(&page, "after").await;
+    let below = a.page("Part", SPACE_WORK_ULID).await;
+    a.drag(&below, &page, 0).await;
+    let position = async || {
+        let sql = "SELECT position FROM blocks WHERE id = ?";
+        let position = sqlx::query_scalar::<_, i64>(sql).bind(block.as_str());
+        position.fetch_one(&a.pool).await.unwrap()
+    };
+    assert_eq!(position().await, 2);
+
+    a.move_page(&below, SPACE_PERSONAL_ULID).await;
+
+    assert_eq!(position().await, 1);
+    a.mat.shutdown();
+}
+
 /// What one device wrote under a block counts for the page another device
 /// moved that block to, though the move is the older of the two.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

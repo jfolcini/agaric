@@ -20,7 +20,7 @@ pub struct DocKey(String);
 /// the documents kept per space before it are told apart.
 const VAULT: &str = "VAULT";
 
-/// The document that holds the blocks of `space`, its own block included.
+/// The document that holds the blocks of `space`: the one document.
 pub fn doc_of(_space: &SpaceId) -> DocKey {
     DocKey::vault()
 }

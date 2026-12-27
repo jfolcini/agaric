@@ -1390,7 +1390,7 @@ mod tests {
         );
     }
 
-    /// no registry lock may be held while the per-space
+    /// no registry lock may be held while a
     /// snapshot export runs. `snapshot_all_engines` collects Arc handles
     /// under the map lock, locks each engine only for the O(1) doc-handle
     /// clone, then exports lock-free. This drives a real export pass on a
@@ -1469,7 +1469,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // Per-space lock sharding
+    // Lock sharding by document
     // -----------------------------------------------------------------
 
     /// Engine work on one space must NOT block engine access to
@@ -1552,7 +1552,7 @@ mod tests {
             tokio::task::spawn_blocking(move || {
                 for i in 0..ROUNDS {
                     let id = format!("{prefix}{i:03}");
-                    // Apply + export under ONE per-space guard (the
+                    // Apply + export under ONE guard (the
                     // production export path holds the engine lock across
                     // the encode).
                     let bytes = {
@@ -1830,7 +1830,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // Per-space snapshot dirty tracking
+    // Snapshot dirty tracking
     // -----------------------------------------------------------------
 
     /// `snapshot_dirty_engines` returns ONLY the spaces marked

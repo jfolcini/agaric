@@ -1989,10 +1989,9 @@ async fn repair_restored(pool: &SqlitePool, restored: &[String]) {
 ///
 /// Each input id is treated as the *root* of a soft-delete cascade (the
 /// TrashView sources its selection from `listTrash`, which returns roots).
-/// A root restores only its own delete cohort, the descendants sharing its
-/// `deleted_at` (C3, #345), so a peer replaying the op restores the same rows;
-/// and its tombstoned ancestor chain, so it does not come back live
-/// under an invisible parent.
+/// A root comes back with what its delete took, never with what was deleted on
+/// its own below it. When something above it was deleted too, that comes back
+/// whole, so the root has a place to be.
 ///
 /// A LIVE input id is refused and the whole batch aborts. MISSING ids
 /// are silently dropped: nothing is restored by naming an id that no longer

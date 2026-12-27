@@ -1406,19 +1406,19 @@ fn recover_and_bootstrap(
         device_id,
     ))?;
     let started = std::time::Instant::now();
-    // Boot-fatal, like the epoch load above. Going on without a space's
-    // engine would let the first save overwrite the snapshot this build cannot
+    // Boot-fatal, like the epoch load above. Going on without the vault's
+    // document would let the first save overwrite the snapshot this build cannot
     // read, and the periodic save is spawned only after this returns.
-    let rehydrated_spaces =
+    let rehydrated =
         tauri::async_runtime::block_on(agaric_engine::loro::snapshot::rehydrate_registry(
             &pools.write,
             &loro_state.registry,
             device_id,
         ))?;
     tracing::info!(
-        rehydrated_spaces,
+        rehydrated,
         elapsed_ms = started.elapsed().as_millis(),
-        "loro: rehydrated per-space LoroDoc snapshots from loro_doc_state (pre-recovery)",
+        "loro: rehydrated the document from loro_doc_state (pre-recovery)",
     );
 
     // Run crash recovery before anything else

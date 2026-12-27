@@ -1570,7 +1570,7 @@ async fn orchestrator_rejects_head_exchange_in_streaming_state() {
     // Driving via HeadExchange is brittle: the empty-registry short-
     // circuit transitions to `Complete` instead, and a sibling test in
     // this binary may have populated the process-global `OnceLock`
-    // registry which would route us through the per-space LoroSync
+    // registry which would route us through the LoroSync
     // path. The state-validation match in `handle_message` reads
     // `self.state` (the source of truth), so setting it directly
     // exercises the same rejection branch deterministically.
@@ -1881,7 +1881,7 @@ async fn orchestrator_rejects_sync_complete_with_empty_peer_id() {
     .unwrap();
 
     // Install Loro state and register a real space so
-    // `head_exchange_outgoing_loro` takes the per-space LoroSync path
+    // `head_exchange_outgoing_loro` takes the LoroSync path
     // (transitioning to `StreamingOps`) instead of the empty-registry
     // short-circuit (which would transition straight to `Complete` and
     // Bypass the SyncComplete handler we are exercising here).
@@ -1928,7 +1928,7 @@ async fn orchestrator_rejects_sync_complete_with_empty_peer_id() {
         .unwrap();
     // HeadExchange emits a `LoroSync`. The empty-registry case
     // short-circuits to `SyncComplete`, but this test installs a real
-    // space (above) to keep the per-space LoroSync path active.
+    // space (above) to keep the LoroSync path active.
     assert!(
         matches!(after_head, Some(SyncMessage::LoroSync { .. })),
         "HeadExchange with only local device_id still proceeds (it only becomes \
@@ -2056,7 +2056,7 @@ async fn issue4096_short_circuit_writes_no_row_when_peer_is_unidentified() {
     assert!(
         matches!(reply, Some(SyncMessage::SyncComplete { .. })),
         "precondition: an empty registry must take the empty-stream short-circuit, \
-         not the per-space LoroSync path — got {reply:?}"
+         not the LoroSync path — got {reply:?}"
     );
     assert_eq!(
         orch.session().state,
@@ -2581,8 +2581,7 @@ async fn orchestrator_errors_on_head_exchange_during_streaming_ops() {
     // Directly set `state = StreamingOps`. Driving via an empty-heads
     // HeadExchange would short-circuit to `Complete`, and a sibling
     // test in this binary may have populated the process-global
-    // `OnceLock` registry which would route us through the per-space
-    // LoroSync path. State validation reads `self.state` directly, so
+    // `OnceLock` registry which would route us through the LoroSync path. State validation reads `self.state` directly, so
     // this scaffolding exercises the same rejection branch
     // deterministically.
     orch.state = SyncState::StreamingOps;

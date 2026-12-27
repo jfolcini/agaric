@@ -410,7 +410,7 @@ async fn seed_tag(pool: &SqlitePool) {
 
 /// Drives a prepared op chain through the production engine apply path.
 struct ChainDriver {
-    /// Device id every op is appended under — drives the engine's per-space Loro
+    /// Device id every op is appended under — drives the engine's Loro
     /// peer id (`for_doc(space, device_id)`). Distinct device ids give B4's two
     /// peers distinct Loro op-spaces so their independent edits merge cleanly
     /// (a shared device id would fork — #792 — and request snapshot fallback).
@@ -1775,7 +1775,7 @@ async fn build_base_snapshot(state: &agaric_engine::loro::shared::LoroState) -> 
 /// Apply a peer's chain, then its edit of [`SHARED_ID`] to `shared_edit`, on
 /// top of the shared `base` snapshot through the production engine path
 /// against the GLOBAL engine (cleared, then re-seeded from `base`) + a
-/// throwaway pool, then export the per-space Loro snapshot.
+/// throwaway pool, then export the Loro snapshot.
 /// The snapshot encodes the shared base PLUS this peer's full op history under
 /// its own `device_id` (⇒ its own Loro peer id), which is what makes the two
 /// peers' independent edits merge cleanly on cross-import.

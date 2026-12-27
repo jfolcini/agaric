@@ -657,20 +657,18 @@ pub async fn remove_subtree_inherited(
     Ok(())
 }
 
-/// A block in the Trash inherits no tag and hands none down. For those
-/// of `ids` that are there: the refresh after an import walks live blocks only.
+/// A block in the Trash inherits no tag. For those of `ids` that are there,
+/// each with all below it: the refresh after an import walks live blocks only.
 pub async fn remove_inherited_of_deleted(
     conn: &mut sqlx::SqliteConnection,
     ids: &[String],
 ) -> Result<(), AppError> {
     let ids = serde_json::to_string(ids)?;
     sqlx::query!(
-        "WITH gone AS (
+        "DELETE FROM block_tag_inherited WHERE block_id IN (
              SELECT b.id FROM json_each(?) AS je JOIN blocks b ON b.id = je.value
               WHERE b.deleted_at IS NOT NULL
-         )
-         DELETE FROM block_tag_inherited
-          WHERE block_id IN (SELECT id FROM gone) OR inherited_from IN (SELECT id FROM gone)",
+         )",
         ids,
     )
     .execute(&mut *conn)

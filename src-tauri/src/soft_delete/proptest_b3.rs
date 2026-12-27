@@ -37,7 +37,7 @@
 //! and `delete_block_inner` records a fallback. It still runs the IDENTICAL
 //! `project_delete_block_to_sql` cascade, so every `blocks.deleted_at`
 //! assertion below IS made against the production SQL projection — but the
-//! per-space Loro `apply_delete_block` engine arm is NOT exercised. These
+//! Loro `apply_delete_block` engine arm is NOT exercised. These
 //! are SQL-projection properties, not engine-convergence ones; engine
 //! convergence lives in `materializer::handlers::engine_path_tests` and
 //! `delete_restore_convergence_tests`. (The same is true of the `_r27`

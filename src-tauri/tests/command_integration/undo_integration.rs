@@ -1347,8 +1347,7 @@ async fn undo_property_converges_engine_2655() {
 // Engine-convergence tests for AddTag / RemoveTag / DeleteProperty
 // undo (follow-up to #2655, which covered DeleteBlock / RestoreBlock /
 // EditBlock / SetProperty). The AddTag/RemoveTag/DeleteProperty reverse
-// arms in `apply_reverse_in_tx` (`drive_reverse_engine(..., "add_tag", ...)`
-// / `"remove_tag"` / `"delete_property"`) mirror the forward
+// arms in `apply_reverse_in_tx` mirror the forward
 // `apply_add_tag_via_loro` / `apply_remove_tag_via_loro` /
 // `apply_delete_property_via_loro` engine paths — these tests lock in that
 // undo (and, for AddTag, redo) converges the engine's `block_tags` map /

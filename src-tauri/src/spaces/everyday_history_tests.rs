@@ -820,26 +820,7 @@ impl World {
                 top.entry((&w.block, w.slot)).or_default().insert(&w.value);
             }
         }
-        // A purge takes a block dragged onto the page meanwhile, and what is under it
-        // (`a_block_only_moved_under_the_purged_page_is_purged_6561`).
-        let mut purged: HashSet<&str> = self.purged.iter().map(String::as_str).collect();
-        loop {
-            let before = purged.len();
-            for (&(b, _), under) in top.iter().filter(|((_, slot), _)| *slot == "parent") {
-                let mut gone = under.iter().map(|page| purged.contains(page));
-                let took = if rows.contains_key(b) {
-                    gone.all(|gone| gone)
-                } else {
-                    gone.any(|gone| gone)
-                };
-                if took {
-                    purged.insert(b);
-                }
-            }
-            if purged.len() == before {
-                break;
-            }
-        }
+        let purged: HashSet<&str> = self.purged.iter().map(String::as_str).collect();
         let tag_known = |b: &str| {
             self.purged_tagged.contains(b)
                 || !self.purged.contains(b) && self.on_screen.get(b).is_some_and(|known| known.1)
@@ -901,20 +882,16 @@ impl World {
             }
         }
         for (&(b, slot), ok) in &top {
-            // On a block another device deleted for good, text or a tag it had not seen
-            // keeps the block. Every other value goes with it.
+            // Of what is gone, only a tag is known not to have been seen by the
+            // device that deleted it for good. What is kept has every value.
             let kept_by = slot == "tag" && ok.contains("true") && !tag_known(b);
-            if purged.contains(b) && !kept_by {
+            if purged.contains(b) && !rows.contains_key(b) && !kept_by {
                 continue;
             }
             let Some(r) = rows.get(b) else {
                 bad.insert(format!("{slot} lost to a purge"), self.name(b));
                 continue;
             };
-            // What a purge would have taken is kept under a page of its own in the Trash.
-            if slot == "parent" && ok.iter().any(|v| self.purged.contains(*v)) {
-                continue;
-            }
             let now = match slot {
                 "parent" => r.parent.clone().unwrap_or_default(),
                 "space" => r.space.clone().unwrap_or_default(),
@@ -941,17 +918,10 @@ impl World {
             let mut up = Some(b.clone());
             let mut touched = false;
             while let Some(x) = up {
-                // A page no device made by hand is the one a purge leaves for what it had not seen.
-                let made_by_a_purge = !self.purged.is_empty()
-                    && !self
-                        .pages
-                        .iter()
-                        .chain(self.blocks.iter().flatten())
-                        .any(|k| k.as_str() == x);
                 let deleted = top
                     .get(&(x.as_str(), "in trash"))
                     .is_some_and(|ok| ok.contains("trashed"));
-                touched |= deleted || made_by_a_purge;
+                touched |= deleted;
                 up = rows.get(&x).and_then(|r| r.parent.clone());
             }
             if r.trashed.is_some() && !touched {
@@ -1167,10 +1137,6 @@ async fn finish(mut w: World) -> Faults {
             .await
             .unwrap();
         for s in report.samples.unwrap_or_default() {
-            // Raised by the op of a drag, and these devices exchange no op logs.
-            if s.artefact == "pages_cache.last_edited_ms" {
-                continue;
-            }
             let what = format!(
                 "{}: {} is {}, not {}",
                 d.id,

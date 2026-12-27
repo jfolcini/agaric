@@ -727,9 +727,6 @@ fn seed_nodes_into_engine(
         }) {
             continue;
         }
-        // What another device wrote on a copy that had left this doc is still
-        // in the maps kept by block, and that device carries it itself.
-        engine.apply_purge_block(&n.id)?;
         match (sql_ranks, parent_id) {
             (Some(ranks), _) => engine.apply_seed_block(
                 &n.id,
@@ -1259,16 +1256,10 @@ async fn topmost_live_ancestor(
 
 /// Apply PurgeBlock through the engine then run the SQL cascade.
 ///
-/// Engine apply is per-block-id (deletes the seed's `blocks`,
-/// `block_properties`, `block_tags` entries from the LoroDoc). The
-/// SQL side then runs the full cascade inline — the cascade is much
-/// wider than the engine state (purges agenda_cache, tags_cache,
-/// fts_blocks, etc. that the engine doesn't model) so it stays in
-/// this helper rather than getting absorbed into a projection. The
-/// engine descendant state is handled by `apply_purge_block` itself,
-/// which collects seed + descendants and prunes the whole subtree from
-/// the LoroDoc — so this single seed call keeps the engine in parity with
-/// the SQL cascade. The SQL cascade is the source of truth users observe.
+/// The engine marks the block purged, and it and all below it are out of the
+/// tree. The SQL cascade is wider (agenda_cache, tags_cache, fts_blocks and
+/// what else the engine doesn't model), so it is in this helper rather than in
+/// a projection.
 /// The SQL-only fallback arm is taken only when no engine holds the block.
 pub async fn apply_purge_block_via_loro(
     conn: &mut sqlx::SqliteConnection,

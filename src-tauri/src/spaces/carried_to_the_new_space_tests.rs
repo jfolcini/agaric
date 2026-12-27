@@ -235,7 +235,7 @@ impl Device {
     }
 
     /// When each block in the Trash was put there, by its text.
-    async fn trash_times(&self) -> std::collections::BTreeMap<String, i64> {
+    pub(super) async fn trash_times(&self) -> std::collections::BTreeMap<String, i64> {
         sqlx::query_as("SELECT content, deleted_at FROM blocks WHERE deleted_at IS NOT NULL")
             .fetch_all(&self.pool)
             .await

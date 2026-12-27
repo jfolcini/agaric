@@ -332,6 +332,30 @@ async fn a_page_s_move_undone_in_the_trash_moves_it_back_on_both_devices_7851() 
     n.b.mat.shutdown();
 }
 
+/// A page below the one that moves back stays in the space it is in, and in
+/// the Trash.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_s_move_undone_in_the_trash_leaves_the_page_below_it_there_7901() {
+    let n = Notes::new().await;
+    n.a.move_page(&n.page, SPACE_PERSONAL_ULID).await;
+    let moved = n.a.newest_op().await;
+    let below = n.a.page("Part", SPACE_PERSONAL_ULID).await;
+    n.a.drag(&below, &n.page, 0).await;
+    settle(&n.a, &n.b).await;
+    n.b.delete(&n.page).await;
+    settle(&n.a, &n.b).await;
+
+    n.a.undo(moved).await;
+    settle(&n.a, &n.b).await;
+
+    for dev in [&n.a, &n.b] {
+        assert!(dev.trash_times().await.contains_key("Part"), "{}", dev.id);
+    }
+    assert_same_notes(&n.a, &n.b).await;
+    n.a.mat.shutdown();
+    n.b.mat.shutdown();
+}
+
 /// A space block has no space of its own: its doc is the space's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_space_s_rename_undone_reaches_the_other_device_7851() {

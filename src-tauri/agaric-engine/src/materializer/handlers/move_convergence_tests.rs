@@ -999,7 +999,7 @@ async fn remote_apply_op_move_same_parent_reorder_skips_maintenance_2344() {
 // **Scope of "same state".** These tests compare `(parent_id, deleted_at)` —
 // the columns the merge decides. `position` is excluded for the reason the
 // module header already gives (#1245 / #1257: the dense reproject is an
-// engine-arm-only pass). The per-space ENGINE state is not compared here;
+// engine-arm-only pass). The ENGINE state is not compared here;
 // `a_block_moved_out_of_a_deleted_parent_is_live_in_the_engine_4204_4390` and the two-device tests
 // read it.
 // ---------------------------------------------------------------------------
@@ -2282,7 +2282,7 @@ const FIXTURE_BLOCKS: [&str; 8] = [
     PAGE_ID, P1_ID, P2_ID, C1A_ID, C1B_ID, G1A_ID, C2A_ID, C2B_ID,
 ];
 
-/// Model an import on `dst` of `src`'s per-space engine: the two passes of
+/// Model an import on `dst` of `src`'s engine: the two passes of
 /// `apply_remote` that decide `(parent_id, deleted_at)`, in its order.
 async fn import_snapshot_into(
     dst_pool: &SqlitePool,

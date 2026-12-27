@@ -918,8 +918,8 @@ async fn fit_reverse_to_declared_type(
 ///
 /// But the SQL write alone is not enough: the engine is
 /// what sync exports, so EVERY engine-modeled reverse arm additionally fans its
-/// settled effect onto the engine (via `drive_reverse_engine`, mirroring the
-/// MoveBlock arm's convergence). Without this the engine goes stale after
+/// settled effect onto the engine, as the
+/// MoveBlock arm does. Without this the engine goes stale after
 /// an undo/redo/revert, and no other device hears of it. The engine
 /// drives here:
 ///   * DeleteBlock and RestoreBlock, through the same functions as their
