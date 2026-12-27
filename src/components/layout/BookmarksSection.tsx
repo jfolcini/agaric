@@ -114,7 +114,7 @@ function SortableBookmark({ pageId, title, isOpen, onOpen, onRemove }: SortableB
         showOnHover
         aria-label={t('bookmarks.remove', { title: fullTitle })}
         // `SidebarMenuAction` already grows its hit area by
-        // `after:-inset-2` (36px) on the mobile breakpoint; -inset-3
+        // `after:-inset-2` (36px) on the mobile breakpoint and on touch; -inset-3
         // around the 20px button is the 44px touch target.
         className="coarse:after:-inset-3"
         onClick={() => onRemove(pageId)}

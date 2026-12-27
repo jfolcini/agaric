@@ -264,12 +264,7 @@ function AppSidebarInner({
         <Icon />
         <span>{label}</span>
       </SidebarMenuButton>
-      {badge && (
-        // A coarse pointer's row is taller; the badge stays centred in it.
-        <SidebarMenuBadge className="coarse:peer-data-[size=default]/menu-button:top-3">
-          {badge.count}
-        </SidebarMenuBadge>
-      )}
+      {badge && <SidebarMenuBadge>{badge.count}</SidebarMenuBadge>}
     </SidebarMenuItem>
   )
 
