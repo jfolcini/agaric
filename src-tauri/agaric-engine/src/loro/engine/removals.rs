@@ -738,62 +738,26 @@ impl LoroEngine {
             Some((*from, copied.as_ref(), saw.as_ref()))
         });
         match both {
-            Some((from, Some(copied), Some(saw))) => (
-                self.short_of(saw, node),
-                from,
-                Some(saw.intersection(copied)),
-            ),
+            Some((from, Some(copied), Some(saw))) => {
+                (VersionVector::new(), from, Some(saw.intersection(copied)))
+            }
             Some((from, Some(saw), None)) => (saw.clone(), from, Some(saw.clone())),
             Some((from, None, Some(saw))) => (saw.clone(), from, None),
             // The device that moved the page had not heard of `node`: a block
             // written there since, or a page made anew for one deleted for good.
-            None if let Some(saw) = self.moved_at(now).and_then(|at| moves.saw.get(&at)) => {
-                (self.short_of(saw, node), node, None)
+            None if self
+                .moved_at(now)
+                .is_some_and(|at| moves.saw.contains_key(&at)) =>
+            {
+                (VersionVector::new(), node, None)
             }
+            _ if self.moved_at(now).is_none() => (VersionVector::new(), node, None),
             _ => {
-                let space = converted_from(now.peer).filter(|_| self.moved_at(now).is_none());
                 let mut held = self.doc.oplog_vv();
-                held.retain(|peer, _| {
-                    let from = converted_from(*peer);
-                    from.is_some() && (space.is_none() || from == space)
-                });
-                if space.is_some() {
-                    held = self.short_of(&held, node);
-                }
+                held.retain(|peer, _| converted_from(*peer).is_some());
                 (held, node, None)
             }
         }
-    }
-
-    /// `seen` as far as it goes without `node`.
-    fn short_of(&self, seen: &VersionVector, node: TreeID) -> VersionVector {
-        let made = ID::new(node.peer, node.counter);
-        let knew = |peer, counter| {
-            let vv = self
-                .doc
-                .frontiers_to_vv(&Frontiers::from_id(ID::new(peer, counter)));
-            vv.is_none_or(|vv| vv.includes_id(made))
-        };
-        let mut without = VersionVector::new();
-        for (peer, end) in seen.iter() {
-            // The first of the peer's operations that came after it.
-            let (mut low, mut high) = (0, *end);
-            if converted_from(*peer) != converted_from(node.peer) {
-                low = high;
-            }
-            while low < high {
-                let mid = low + (high - low) / 2;
-                if knew(*peer, mid) {
-                    high = mid;
-                } else {
-                    low = mid + 1;
-                }
-            }
-            if low > 0 {
-                without.insert(*peer, low);
-            }
-        }
-        without
     }
 
     /// The deletes the nodes of `removed` fell to. The merge of a page's
@@ -801,10 +765,22 @@ impl LoroEngine {
     /// is what the other one holds.
     fn removals(&self, removed: &[TreeID]) -> Vec<Removal> {
         let tree = self.tree();
+        let came_at =
+            |node| id_of(&tree, node).and_then(|id| self.moved_at(self.node_in_tree(&id)?));
+        // Two devices moved the page, and one had a block in it that the other
+        // had not: that block came with the move the page did not come with.
+        let came_apart = |node, top| {
+            let at = came_at(node).filter(|at| came_at(top) != Some(*at))?;
+            let path = std::iter::once(node).chain(above(&tree, node));
+            path.filter(|node| came_at(*node) == Some(at)).last()
+        };
         let tops: HashSet<TreeID> = removed
             .iter()
             .filter(|node| tree.is_node_deleted(node).unwrap_or(false))
-            .map(|node| above(&tree, *node).last().unwrap_or(*node))
+            .flat_map(|node| {
+                let top = above(&tree, *node).last().unwrap_or(*node);
+                std::iter::once(top).chain(came_apart(*node, top))
+            })
             .collect();
         let moves = if tops.is_empty() {
             Moves::default()

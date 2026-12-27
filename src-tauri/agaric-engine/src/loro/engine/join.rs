@@ -235,7 +235,7 @@ impl LoroEngine {
                     node.and_then(|node| engine.tree().get_meta(node).ok())
                         .and_then(|meta| read_string(&meta, FIELD_BLOCK_TYPE).ok()),
                     (engine.read_block_content(id)?, engine.read_parent(id)?),
-                    engine.read_deleted_at(id)?,
+                    node.map(|node| engine.delete_mark(node)).transpose()?,
                     engine.read_all_properties_typed(id)?,
                     engine.read_tags(id)?,
                     engine.read_page_aliases(id)?,
@@ -590,6 +590,25 @@ mod tests {
             definition(WORK),
             "each space keeps its own"
         );
+    }
+
+    /// The mark a block has from above it goes with the copy of the page that
+    /// is merged, and is no reason to refuse the vault.
+    #[test]
+    fn a_block_of_a_deleted_copy_of_a_page_is_no_difference_7901() {
+        let (mut a, _) = two_devices();
+        a.doc(HOME).apply_delete_block(PAGE, "7").unwrap();
+        let work = a.doc(WORK);
+        work.apply_create_block_at(PAGE, "page", "Page", None, 1)
+            .unwrap();
+        let meta = work.get_block_map(PAGE, "test").unwrap();
+        meta.insert(FIELD_MOVED_AT, 9).unwrap();
+        work.doc.commit();
+
+        let one = a.joined().0;
+        assert_eq!(a.differences(&one), Vec::<String>::new());
+        assert_eq!(text(&one, BLOCK), Some("text".into()));
+        assert_eq!(one.read_deleted_at(BLOCK).unwrap(), None);
     }
 
     #[test]
@@ -1706,6 +1725,13 @@ mod tests {
     }
 
     impl Old {
+        /// The text of `id` in the document of `space`, and its tags.
+        fn words(&mut self, space: &str, id: &str) -> String {
+            let doc = self.doc(space);
+            let tags = doc.read_tags(id).unwrap();
+            text(doc, id).unwrap_or_default() + &tags.concat()
+        }
+
         /// The rows of all blocks, a parent before its children.
         fn rows(&self) -> Vec<BlockRow> {
             let mut rows = Vec::new();
@@ -1739,13 +1765,21 @@ mod tests {
             for (space, theirs) in &from.docs[..count] {
                 let doc = self.doc(space);
                 let tree = doc.tree();
-                let on = |node| read_text(&tree.get_meta(node).unwrap(), FIELD_CONTENT).ok();
+                let on = |doc: &LoroEngine, id: &str| {
+                    let text = text(doc, id);
+                    let tags = doc.read_tags(id).ok();
+                    (text, tags, prop(doc, id, "stage"))
+                };
                 let live = |node: &TreeID| tree.is_node_deleted(node) == Ok(false);
                 let before: Vec<_> = tree
                     .nodes()
                     .into_iter()
                     .filter(live)
-                    .filter_map(|node| Some((node, removals::id_of(&tree, node)?, on(node))))
+                    .filter_map(|node| {
+                        let id = removals::id_of(&tree, node)?;
+                        let had = on(doc, &id);
+                        Some((node, id, had))
+                    })
                     .collect();
                 doc.import(&theirs.export_snapshot().unwrap()).unwrap();
                 doc.rebuild_index();
@@ -1759,11 +1793,7 @@ mod tests {
                         .doc
                         .frontiers_to_vv(&loro::Frontiers::from_id(by))
                         .unwrap();
-                    let seen = doc.doc_as_of(&doc.doc.vv_to_frontiers(&seen)).unwrap();
-                    let seen = seen.get_tree(BLOCKS_TREE_ROOT).get_meta(node);
-                    let seen = seen
-                        .ok()
-                        .and_then(|meta| read_text(&meta, FIELD_CONTENT).ok());
+                    let seen = on(&doc.as_of(&seen).unwrap(), &id);
                     waiting.insert(id, seen != had);
                 }
             }
@@ -2087,6 +2117,15 @@ mod tests {
                                 written_anew = true;
                                 let doc = old.doc(&space);
                                 for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
+                                    // Format 10 writes it over the one that is there.
+                                    let on =
+                                        typed.iter().chain(&tagged).filter(|(on, _)| *on == id);
+                                    let (from, there) =
+                                        (old.words(&space, &id), old.words(to, &id));
+                                    let over = on.filter(|(_, what)| {
+                                        there.contains(what) && !from.contains(what)
+                                    });
+                                    purged.extend(over.map(|(_, what)| what.clone()));
                                     moves.entry(id).or_default().push(d % count);
                                 }
                                 old.move_the_page(&page, &space, to, at);
