@@ -25,7 +25,6 @@
 # #6108 page-gutter: block is null only while the frame is hidden (display:none), when no press or click reaches it; the chain is for the type
 # #6108 page-gutter: every sender and listener reads the constant, so its text is never compared
 # #6108 page-gutter: index.css matches the attribute's presence, not its value
-# #6108 page-gutter: a lane-press listener left on after destroy() only prevents what the live grip's listener prevents
 # #6108 page-gutter: a leave listener left on after destroy() hides a frame already out of the document
 frontend	src/editor/page-mode/page-block-ids.ts	ConditionalExpression	5	1	if (!holdsPageBlock(slice.content, type)) return false
 frontend	src/editor/page-mode/page-block-ids.ts	StringLiteral	46	1	export const pageBlockIdsKey = new PluginKey('pageBlockIds')
@@ -571,10 +570,7 @@ rust	src/repair.rs	replace Repair::label -> &'static str with "xyzzy"	match self
 # reconciliation_oracle: the first window ends the day before the second starts; one more day repeats occurrences the second window holds, and the result is a set
 rust	src/reconciliation_oracle.rs	replace - with + in fold_projected_agenda_from_base	today - chrono::Duration::days(1),
 # recovery/engine.rs: the count is a log field
-rust	src/db/recovery/engine.rs	replace += with *= in reproject_blocks_from_engine	blocks_reprojected += n - space_skipped;
-rust	src/db/recovery/engine.rs	replace - with + in reproject_blocks_from_engine	blocks_reprojected += n - space_skipped;
 # recovery/engine.rs: no engine write makes property holders or a tag map that does not read, so neither pass reports one; the other two `||` of the line share this key and are killed by the `…_arms_retry_2920` tests
-rust	src/db/recovery/engine.rs	replace || with && in reproject_blocks_from_engine	skipped_spaces > 0 || skipped_blocks_total > 0 || !refs_projected || !tags_projected;
 # projection: an alias another page holds has no row of this page, so the guarded UPDATE changes nothing; the guard only chooses whether to log
 rust	agaric-engine/src/loro/projection.rs	replace match guard holder == page_id with true in project_add_page_alias_to_sql	Some(holder) if holder == page_id => {
 # projection: the condition only decides whether a warning is logged
@@ -908,14 +904,6 @@ frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('
 # #7858 projection: the subquery of a `Related` filter never reads the outer row, so its alias may be the outer one's, or an ancestor's, and only hides it
 rust	agaric-store/src/query/projection.rs	replace + with - in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
 rust	agaric-store/src/query/projection.rs	replace + with * in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
-# #7858 to-search-filter: the arm for what only a tree holds is a bare `break`, there so that the switch names every filter; without it, or with its body empty, the token falls out of the switch and changes nothing
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'created':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'blockType':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'notBlockType':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linksTo':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linkedFrom': {
-frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'linkedFrom': {
-frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	20	1	case 'linkedFrom': {
 # #7901 recovery/engine: `false` says a map of the document does not read, which no engine write makes; the functions' docs say so, and the second `||` joins the two; the first shares its key and is killed by the bad-block test
 rust	src/db/recovery/engine.rs	replace project_engine_dropped_refs -> Result<bool, agaric_core::error::AppError> with Ok(true)	let unread = std::cell::Cell::new(false);
 rust	src/db/recovery/engine.rs	replace project_engine_dropped_tags -> Result<bool, agaric_core::error::AppError> with Ok(true)	match engine.read_tag_edges() {
@@ -926,8 +914,6 @@ rust	src/db/recovery/engine.rs	replace - with + in reproject_blocks_from_engine	
 # #7901 purged: `true` sends an import down the path that works the index out anew, which comes to the same; the shortcut only saves its cost
 rust	agaric-engine/src/loro/engine/purged.rs	replace LoroEngine::purges_fall_otherwise -> bool with true	if purges.is_empty() && !self.wrote_on_what_is_gone(had) {
 rust	agaric-engine/src/loro/engine/purged.rs	replace LoroEngine::wrote_on_what_is_gone -> bool with true	if self.gone.is_empty() {
-# #7901 removals: the node a text is brought over to came with the same import, whose diff names it, so the block is reported either way
-rust	agaric-engine/src/loro/engine/removals.rs	replace |= with &= in LoroEngine::carry_own	changed |= self.carry_text(*old, id, &removal.seen, &seen, own)?;
 # #7901 apply: what takes the block back takes back all above it, so the two are never both true
 rust	agaric-engine/src/loro/engine/apply.rs	replace | with ^ in LoroEngine::create_block_impl	let was_gone = block_was_gone | parent_id.is_some_and(|parent| self.take_back(parent));
 # #7901 filed: the parts of the id share no bit, and the id of the device that is now has the mark's bit clear
@@ -938,6 +924,15 @@ rust	agaric-engine/src/loro/engine/tree.rs	replace < with <= in LoroEngine::rebu
 # #7901 join: how large a piece is changes the memory it takes, not what comes out
 rust	agaric-engine/src/loro/engine/join.rs	replace < with <= in LoroEngine::join_space	while ops < OPS_AT_ONCE
 rust	agaric-engine/src/loro/engine/join.rs	replace += with *= in LoroEngine::join_space	ops += change.ops.len();
+# #7934 to-search-filter: the guard is there so that the switch need not name what only a tree holds; without it such a token matches no case and changes nothing
+frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	5	1	if (isTreeOnly(f)) continue
+frontend	src/lib/search-query/to-search-filter.ts	ArrowFunction	20	1	const isTreeOnly = (
+# #7934 tokenize: `<=` arm: one round past the end reads `undefined`, which is no quote, bracket or parenthesis
+frontend	src/lib/search-query/tokenize.ts	EqualityOperator	20	1	for (let i = open; i < input.length; i++) {
+# #7856 export-graph: what the shape check turns away has no filters or throws into the `catch`, and both give back the text as it is; the check is what `json-parse-cast` asks of parsed text
+frontend	src/lib/export-graph.ts	ConditionalExpression	33	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+frontend	src/lib/export-graph.ts	LogicalOperator	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 # macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, but for `&&` and `!` in ask_first, which matter only to the warning for a tao that has the method itself, and `Default`, which that reply type lacks
 rust	src/macos_terminate.rs	replace ask_first with ()	let delegate =
 rust	src/macos_terminate.rs	replace && with || in ask_first	) && add_method(

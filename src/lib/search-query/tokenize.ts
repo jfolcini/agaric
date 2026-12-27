@@ -25,7 +25,7 @@ export type RawToken =
       span: [number, number]
       unclosedQuote?: true
       /** Where in `text` the parentheses of `on-page:(…)` end, past the last one. */
-      nestedEnd?: number
+      nestedEnd?: number | undefined
     }
   | { kind: 'quoted'; text: string; span: [number, number] }
 
@@ -133,7 +133,7 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
       text,
       span: [start, i],
       ...(unclosedQuote && { unclosedQuote }),
-      ...(nestedEnd !== undefined && { nestedEnd }),
+      nestedEnd,
     })
   }
   return tokens
@@ -152,7 +152,7 @@ function findCloseParen(input: string, open: number): number {
       if (close !== -1) i = close
     } else if (c === '[' && input[i + 1] === '[') {
       const close = input.indexOf(']]', i + 2)
-      if (close !== -1) i = close + 1
+      if (close !== -1) i = close
     } else if (c === '(') {
       depth++
     } else if (c === ')') {

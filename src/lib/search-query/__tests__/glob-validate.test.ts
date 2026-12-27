@@ -5,6 +5,7 @@ import {
   expandBraces,
   globToRegExp,
   MAX_GLOB_LEN,
+  pageGlobFilterMatches,
   prepareGlobs,
   splitTopLevelCommas,
   validateGlob,
@@ -292,5 +293,12 @@ describe('globToRegExp', () => {
     expect(re.test('a.b')).toBe(true)
     expect(re.test('ab')).toBe(false)
     expect(re.test('axb')).toBe(false)
+  })
+})
+
+describe('pageGlobFilterMatches', () => {
+  it.each(['*', 'null'])('%s finds no row that is on no page', (pattern) => {
+    expect(pageGlobFilterMatches(pattern, null, false)).toBe(false)
+    expect(pageGlobFilterMatches(pattern, null, true)).toBe(true)
   })
 })
