@@ -913,8 +913,8 @@ pub async fn hydrate_page_subtree_into_engine(
     //    (`id = ? OR page_id = ?`). depth<100: DESCENDANT_DEPTH_CAP, see
     //    `block_descendants`; the shared macros carry no page stop, so the
     //    CTE is spelled here.
-    //    dynamic-sql: runtime `query_as`, as the shared-macro form it
-    //    replaces was (the site count is unchanged).
+    // dynamic-sql: runtime `query_as`, as the shared-macro form it
+    // replaces was (the site count is unchanged).
     let rows: Vec<SubtreeRow> = sqlx::query_as(
         "WITH RECURSIVE descendants(id, depth) AS ( \
              SELECT id, 0 FROM blocks WHERE id = ?1 \

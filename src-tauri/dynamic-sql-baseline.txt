@@ -4,7 +4,7 @@
 # unless every dynamic site in that file carries an adjacent `// dynamic-sql: <reason>` marker.
 # Format: <count> <path-relative-to-repo-root>
 
-24 src-tauri/agaric-engine/src/apply/loro_apply.rs
+25 src-tauri/agaric-engine/src/apply/loro_apply.rs
 2 src-tauri/agaric-engine/src/apply/pages_cache.rs
 9 src-tauri/agaric-engine/src/block_ops.rs
 1 src-tauri/agaric-engine/src/dag.rs

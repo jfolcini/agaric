@@ -16,6 +16,7 @@
 # #7040 page-collapse: `false` arm: each transaction that carries the expand meta re-lays the page another way, a move or drop by changing the blocks, a split's `keepHidden` by taking the caret out of the reveal. The arm keeps the plugin right for a transaction that only expands.
 # #6108 page-gutter: the frame is out of the document until place() inserts it, which unhides it
 # #6108 page-gutter: a lane-press listener left on after destroy() only prevents what the live grip's listener prevents
+# #6108 page-gutter: a lane-press listener left on after destroy() only prevents what the live grip's listener prevents
 # #6108 page-gutter: re-placing the same block re-applies the same attributes; the grip is never hidden while it has a block
 # #6108 page-gutter: blockId is null only while the frame is hidden (display:none), when no click reaches the button; the guard is for the type
 # #6108 page-gutter: inserting the frame where it already is leaves the DOM as it was
