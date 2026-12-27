@@ -207,9 +207,8 @@ async fn an_oversize_merge_is_refused_by_the_op_cap() {
     let cap = 6;
     let md = nested_bullets(cap + 1);
 
-    let err = pagination::with_lowered_cap(cap, import(&pool, &mat, dir.path(), "Big.md", &md))
-        .await
-        .unwrap_err();
+    let merge = Box::pin(import(&pool, &mat, dir.path(), "Big.md", &md));
+    let err = pagination::with_lowered_cap(cap, merge).await.unwrap_err();
 
     assert!(
         matches!(&err, AppError::Validation { message, .. } if message.contains("exceeds maximum")),
