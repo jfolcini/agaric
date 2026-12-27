@@ -1202,9 +1202,12 @@ async fn take_page_ids_off(
         if roots.is_empty() {
             return Ok(());
         }
-        for root in roots {
-            agaric_store::block_descendants::rederive_page_and_space_ids(tx, &root).await?;
+        for root in &roots {
+            agaric_store::block_descendants::rederive_page_and_space_ids(tx, root).await?;
         }
+        // That rebuild raises "last edited" for the blocks it moves alone.
+        let roots: Vec<&str> = roots.iter().map(String::as_str).collect();
+        agaric_store::cache::raise_last_edited_where_blocks_went(tx, &roots).await?;
     }
 }
 

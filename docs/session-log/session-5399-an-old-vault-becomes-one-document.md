@@ -1,4 +1,4 @@
-# Session 5374 — an old vault becomes one document (#7901)
+# Session 5399 — an old vault becomes one document (#7901)
 
 - At the first start each device joins the documents of its spaces into the vault's document, alone and from their whole history. Every operation is taken over with its time; only names change, each a function of the old name and the space: the writer ids, the roots of the per-block maps, and the keys of the property definitions and of the documents' own marks. So devices that convert weeks apart, each with work the others lack, end with the same operations.
 - Nothing is written, so nothing can win over a change another device has not sent.

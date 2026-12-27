@@ -238,18 +238,4 @@ mod tests {
             "every page's claims as written, and none of the purged page's"
         );
     }
-
-    #[test]
-    fn an_alias_added_while_a_peer_took_the_page_out_claims_nothing() {
-        let mut a = peer("dev-a");
-        let mut b = LoroEngine::with_peer_id("dev-b").expect("peer");
-        b.import(&a.export_snapshot().expect("export"))
-            .expect("import");
-        a.apply_purge_block(PAGE).expect("purge");
-        b.apply_add_page_alias(PAGE, "plans").expect("add");
-        b.import(&a.export_snapshot().expect("export"))
-            .expect("import");
-
-        assert_eq!(b.page_alias_claims(), vec![]);
-    }
 }

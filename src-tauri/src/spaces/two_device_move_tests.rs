@@ -172,8 +172,6 @@ impl Device {
     /// the fan-out a session runs. The integrity check then finds nothing here.
     pub(super) async fn pull(&self, from: &Device) {
         self.pull_past(from, None).await.unwrap();
-        self.receive_op_log(from).await;
-        self.assert_no_divergences().await;
     }
 
     /// [`Device::pull`] of what this device lacks alone, as a session asks for.
@@ -202,6 +200,8 @@ impl Device {
             .unwrap();
         // A write that follows finds the page of each block it brought.
         self.mat.flush_inbound_rebuilds().await.unwrap();
+        self.receive_op_log(from).await;
+        self.assert_no_divergences().await;
         Ok(())
     }
 
@@ -288,6 +288,23 @@ async fn a_page_is_last_edited_when_a_block_a_sync_brought_to_it_was() {
     met(&a, &b).await;
 
     a.move_under(&block, &to).await;
+    b.block(&block, "written under it").await;
+    // The pull ends in the integrity check.
+    b.pull(&a).await;
+}
+
+/// The page a block was moved to counts what was written on that block, though
+/// the page it was on is deleted for good in the same import.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_is_last_edited_when_a_block_kept_from_a_purge_was_7901() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let gone = a.page("Gone", SPACE_WORK_ULID).await;
+    let kept = a.page("Kept", SPACE_WORK_ULID).await;
+    let block = a.block(&gone, "first").await;
+    met(&a, &b).await;
+
+    a.move_under(&block, &kept).await;
+    a.purge(&gone).await;
     b.block(&block, "written under it").await;
     // The pull ends in the integrity check.
     b.pull(&a).await;
