@@ -105,6 +105,14 @@ describe('a filter on another block, typed', () => {
     expect(problemsOf(text)).toEqual([expect.objectContaining({ token, column })])
   })
 
+  it.each([
+    ['on-page:', 'on-page'],
+    ['below:work', 'below'],
+    ['prop:author:()', 'prop:author'],
+  ])('%s asks for a filter in its parentheses', (text, word) => {
+    expect(problemsOf(text)[0]?.message).toContain(`write a filter in parentheses after '${word}:'`)
+  })
+
   it('says which words are no filter', () => {
     expect(problemsOf('on-page:(cats state:TODO)')[0]?.message).toContain("'cats'")
   })

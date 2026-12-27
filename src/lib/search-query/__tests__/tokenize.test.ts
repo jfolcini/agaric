@@ -269,4 +269,18 @@ describe('tokenize', () => {
     expect(tokens[0]).toMatchObject({ kind: 'word', text: 'ab', span: [0, 2] })
     expect(tokens[1]).toMatchObject({ kind: 'quoted', text: '"cd"', span: [3, 7] })
   })
+
+  it.each<[string, string[]]>([
+    // A `(` further on belongs to the word it starts.
+    ['on-page:work (state:TODO)', ['on-page:work', '(state:TODO)']],
+    ['on-page:(prop:note=":) ok") b', ['on-page:(prop:note=":) ok")', 'b']],
+    ['on-page:(say" it) b', ['on-page:(say" it)', 'b']],
+    ['on-page:([[Smile :) twice]]) b', ['on-page:([[Smile :) twice]])', 'b']],
+    ['on-page:(a[b c) d]]', ['on-page:(a[b c)', 'd]]']],
+    ['on-page:([[]] a) [[Acme]]', ['on-page:([[]] a)', '[[Acme]]']],
+    ['on-page:([[a b) c', ['on-page:([[a b)', 'c']],
+    ['on-page:(a]][[b :) c]]) d', ['on-page:(a]][[b :) c]])', 'd']],
+  ])('%s ends the query in parentheses at its own `)`', (input, words) => {
+    expect(tokenize(input).map(({ text }) => text)).toEqual(words)
+  })
 })

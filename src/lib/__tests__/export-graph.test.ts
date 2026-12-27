@@ -1235,6 +1235,17 @@ describe('the space file and the title line (#6277 decision 8)', () => {
     })
   })
 
+  const row = (key: string, value: Partial<PropertyRow>): PropertyRow => ({
+    key,
+    value_text: null,
+    value_num: null,
+    value_date: null,
+    value_ref: null,
+    value_bool: null,
+    value_list: null,
+    ...value,
+  })
+
   // A tag's colour and offered keys are block properties, which no note carries.
   it("writes each tag's colour and offered keys, and no tag that has neither", async () => {
     const tag = (tag_id: string, name: string) => ({
@@ -1242,16 +1253,6 @@ describe('the space file and the title line (#6277 decision 8)', () => {
       name,
       usage_count: 0,
       updated_at: '2026-01-01T00:00:00.000Z',
-    })
-    const row = (key: string, value: Partial<PropertyRow>): PropertyRow => ({
-      key,
-      value_text: null,
-      value_num: null,
-      value_date: null,
-      value_ref: null,
-      value_bool: null,
-      value_list: null,
-      ...value,
     })
     stubExport({
       list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Plain' })],
@@ -1311,6 +1312,36 @@ describe('the space file and the title line (#6277 decision 8)', () => {
         { name: 'mixed-keys', properties: ['owner'] },
       ],
     })
+  })
+
+  // A page filter holds the page's id, which is another in the vault that imports it.
+  it.each([
+    [
+      'drops the filters that name a page and keeps the rest',
+      '{"sort":[],"filters":[{"column":"author","op":"page","values":["P9"]},{"column":"author","op":"not-page","values":["P8"]},{"column":"rating","op":"gte","values":["4"]}]}',
+      '{"sort":[],"filters":[{"column":"rating","op":"gte","values":["4"]}]}',
+    ],
+    [
+      'leaves the text alone when no filter names a page',
+      '{ "filters": [{ "column": "rating", "op": "gte", "values": ["4"] }, 7] }',
+      '{ "filters": [{ "column": "rating", "op": "gte", "values": ["4"] }, 7] }',
+    ],
+    ['keeps text that is no table', 'null', 'null'],
+    ['keeps text that is no JSON', '{"filters":', '{"filters":'],
+  ])("%s in a tag's table", async (_title, table, exported) => {
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Plain' })],
+      export_page_markdown: () => '- body\n',
+      list_all_tags_in_space: () => [
+        { tag_id: 'T1', name: 'work', usage_count: 0, updated_at: '2026-01-01T00:00:00.000Z' },
+      ],
+      get_batch_properties: () => ({ T1: [row('tag_table', { value_text: table })] }),
+    })
+
+    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
+
+    expect(await spaceFile(unzipped)).toMatchObject({ tags: [{ name: 'work', table: exported }] })
   })
 
   // The backend refuses a `get_batch_properties` call over MAX_BATCH_BLOCK_IDS ids.

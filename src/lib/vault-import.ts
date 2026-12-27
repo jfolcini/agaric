@@ -146,7 +146,7 @@ export interface SpaceTag {
   color?: string | undefined
   properties?: string[] | undefined
   defaults?: string | undefined
-  table?: string
+  table?: string | undefined
   referencedBy?: string[] | undefined
 }
 
@@ -176,7 +176,7 @@ function parseSpaceTag(value: unknown): SpaceTag {
     defaults: value['defaults'] as string | undefined,
     properties: value['properties'],
     referencedBy: value['referencedBy'],
-    ...(typeof value['table'] === 'string' ? { table: value['table'] } : {}),
+    table: value['table'] as string | undefined,
   }
 }
 

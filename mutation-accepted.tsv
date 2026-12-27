@@ -908,14 +908,15 @@ frontend	src/components/pages/PageTitleMenu.tsx	ObjectLiteral	50	1	logger.warn('
 # #7858 projection: the subquery of a `Related` filter never reads the outer row, so its alias may be the outer one's, or an ancestor's, and only hides it
 rust	agaric-store/src/query/projection.rs	replace + with - in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
 rust	agaric-store/src/query/projection.rs	replace + with * in compile_expr_on_alias	} => compile_related_at(by, matcher, alias, level + 1),
-# #7858 to-search-filter: the arm for what only a tree holds is a bare `break`, there so that the switch names every filter; without it, or with its body empty, the token falls out of the switch and changes nothing
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'created':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'blockType':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'notBlockType':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linksTo':
-frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linkedFrom': {
-frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'linkedFrom': {
-frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	20	1	case 'linkedFrom': {
+# #7934 to-search-filter: the guard is there so that the switch need not name what only a tree holds; without it such a token matches no case and changes nothing
+frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	5	1	if (isTreeOnly(f)) continue
+frontend	src/lib/search-query/to-search-filter.ts	ArrowFunction	20	1	const isTreeOnly = (
+# #7934 tokenize: `<=` arm: one round past the end reads `undefined`, which is no quote, bracket or parenthesis
+frontend	src/lib/search-query/tokenize.ts	EqualityOperator	20	1	for (let i = open; i < input.length; i++) {
+# #7856 export-graph: what the shape check turns away has no filters or throws into the `catch`, and both give back the text as it is; the check is what `json-parse-cast` asks of parsed text
+frontend	src/lib/export-graph.ts	ConditionalExpression	33	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
+frontend	src/lib/export-graph.ts	LogicalOperator	5	1	if (typeof held !== 'object' || held === null || !('filters' in held)) return table
 # macos_terminate: `#[cfg(target_os = "macos")]`, so no Linux build sees the mutants. On a Mac the `desktop-boot` lane's quits catch them, but for `&&` and `!` in ask_first, which matter only to the warning for a tao that has the method itself, and `Default`, which that reply type lacks
 rust	src/macos_terminate.rs	replace ask_first with ()	let delegate =
 rust	src/macos_terminate.rs	replace && with || in ask_first	) && add_method(
