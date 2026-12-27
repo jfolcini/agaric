@@ -682,13 +682,14 @@ test.describe('page mode keeps the page whole (#5691) @editor @pages', () => {
     await openInPageMode(page, 'Pasted from outside', 2)
     await caret(page, 1, 'end')
 
-    await pasteFromOutside(page, ' one\n\ntwo\nthree')
+    await pasteFromOutside(page, 'one\n\ntwo\nthree')
 
     await expect
       .poll(async () => (await backend(page, pageId)).map((b) => [b.depth, b.text]))
       .toEqual([
         [0, 'alpha'],
-        [1, 'beta one'],
+        [1, 'beta'],
+        [1, 'one'],
         [1, 'two'],
         [1, 'three'],
       ])

@@ -33,6 +33,9 @@ import { useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { forEachPageStore, storeOwnsBlock } from '@/stores/page-blocks'
 
+/** Long enough for a web view that sends the key round by its menu to bring its `paste`. */
+const PASTE_EVENT_WAIT_MS = 100
+
 interface ClipboardContent {
   html: string
   plain: string
@@ -133,7 +136,6 @@ export function useBlockPaste(
     const anchorOf = (selected: readonly string[]): string =>
       selectionByPage(pageStore, selected).at(-1)?.roots.at(-1) ?? (selected.at(-1) as string)
 
-    // The web view's own `paste`, if the key brings one, comes before a timer runs.
     let readInstead: ReturnType<typeof setTimeout> | undefined
     const onKeyDown = (e: KeyboardEvent): void => {
       const isCut = matchesShortcutBinding(e, 'cutBlocks')
@@ -149,7 +151,10 @@ export function useBlockPaste(
         return
       }
       clearTimeout(readInstead)
-      readInstead = setTimeout(() => void pasteFromClipboard(anchorOf(selected)))
+      readInstead = setTimeout(
+        () => void pasteFromClipboard(anchorOf(selected)),
+        PASTE_EVENT_WAIT_MS,
+      )
     }
     const onPaste = (e: ClipboardEvent): void => {
       const selected = ownSelection(e)
