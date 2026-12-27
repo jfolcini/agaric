@@ -83,7 +83,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 21,
+      "count": 16,
       "ops": [
         {
           "op_type": "create_block"
@@ -111,15 +111,7 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         },
         {
           "op_type": "add_page_alias"
@@ -131,28 +123,16 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "edit_block"
         },
         {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "delete_block"
         },
         {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         }
       ]
     },
@@ -415,7 +395,7 @@
         "spaceId": "C1"
       },
       "command": "create_page_in_space",
-      "comment": "O14, O15 — the page whose rename the next undo names.",
+      "comment": "O12 — the page whose rename the next undo names.",
       "name": "the_draft_page",
       "via": "command"
     },
@@ -425,7 +405,7 @@
         "toText": "Final"
       },
       "command": "edit_block",
-      "comment": "O16 — frees `Draft`."
+      "comment": "O13 — frees `Draft`."
     },
     {
       "args": {
@@ -434,13 +414,13 @@
         "spaceId": "C1"
       },
       "command": "create_page_in_space",
-      "comment": "O17, O18 — takes the freed name in another spelling.",
+      "comment": "O14 — takes the freed name in another spelling.",
       "name": "a_page_takes_the_freed_name",
       "via": "command"
     },
     {
       "args": {
-        "opRef": "O16"
+        "opRef": "O13"
       },
       "command": "undo_op",
       "comment": "Refused: C4 back to `Draft` would share a name with C5, so C4 keeps `Final`.",
@@ -454,7 +434,7 @@
         "blockId": "C3"
       },
       "command": "delete_block",
-      "comment": "O19 — C3 goes to the Trash holding its alias `Roadmap`."
+      "comment": "O15 — C3 goes to the Trash holding its alias `Roadmap`."
     },
     {
       "args": {
@@ -463,13 +443,13 @@
         "spaceId": "C1"
       },
       "command": "create_page_in_space",
-      "comment": "O20, O21 — a trashed page's alias names nothing, so this is a new page.",
+      "comment": "O16 — a trashed page's alias names nothing, so this is a new page.",
       "name": "a_page_titled_as_a_trashed_pages_alias",
       "via": "command"
     },
     {
       "args": {
-        "opRef": "O19"
+        "opRef": "O15"
       },
       "command": "undo_op",
       "comment": "Refused: C3 would come back holding `Roadmap`, which C6 is titled. C3 stays in the Trash.",

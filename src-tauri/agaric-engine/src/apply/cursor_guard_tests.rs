@@ -61,6 +61,7 @@ fn create_block_payload(block_id: &str) -> OpPayload {
         position: Some(1),
         index: None,
         content: "cursor guard content".into(),
+        space_id: None,
     })
 }
 

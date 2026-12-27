@@ -914,6 +914,7 @@ async fn restore_page_to_op_skips_non_reversible_and_completes() {
             position: None,
             index: None,
             content: "phantom".into(),
+            space_id: None,
         }),
         1_000_000_000_000,
     )

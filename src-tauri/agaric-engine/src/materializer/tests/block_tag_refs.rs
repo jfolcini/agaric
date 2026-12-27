@@ -507,6 +507,7 @@ async fn dispatch_create_block_with_inline_ref_populates_row() {
             position: Some(1),
             index: None,
             content: format!("fresh with inline ref: #[{tag}]"),
+            space_id: None,
         }),
     )
     .await;

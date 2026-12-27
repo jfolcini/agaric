@@ -2,6 +2,7 @@
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::OpRef;
 
 /// [`TEST_SPACE_ID`] as a registered space with a doc of its own.
@@ -573,10 +574,10 @@ async fn undo_after_later_writes_rereads_them_under_the_old_type_5841() {
     let held = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders("hours")
+        .read_property_holders(TEST_SPACE_ID, "hours")
         .unwrap()
         .into_iter()
         .any(|(id, _)| id == z);

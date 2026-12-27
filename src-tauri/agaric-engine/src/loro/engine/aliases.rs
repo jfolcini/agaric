@@ -29,8 +29,7 @@ impl LoroEngine {
             )));
         }
         let page_map = self
-            .doc
-            .get_map(PAGE_ALIASES_ROOT)
+            .root_to_write(PAGE_ALIASES_ROOT, page_id)
             .ensure_mergeable_map(page_id)
             .map_err(|e| {
                 AppError::validation(format!("loro: add_page_alias page {page_id}: {e}"))
@@ -93,13 +92,12 @@ impl LoroEngine {
     /// that reads this runs inside the user's commit.
     pub fn page_alias_claims(&self) -> Vec<(String, String)> {
         let mut pages = Vec::new();
-        self.doc
-            .get_map(PAGE_ALIASES_ROOT)
-            .for_each(|page_id, _| pages.push(page_id.to_owned()));
+        self.for_each_slot(PAGE_ALIASES_ROOT, |page_id, _| {
+            if self.contains_block(page_id) {
+                pages.push(page_id.to_owned());
+            }
+        });
         let mut claims = Vec::new();
-        // An alias written while another device took the page out of this doc
-        // outlives it here.
-        pages.retain(|page_id| self.contains_block(page_id));
         for page_id in pages {
             match self.read_page_aliases(&page_id) {
                 Ok(aliases) => claims.extend(
@@ -118,7 +116,7 @@ impl LoroEngine {
 
     /// The alias map `page_id` holds, if any.
     fn page_alias_map(&self, page_id: &str) -> Result<Option<LoroMap>, AppError> {
-        let Some(voc) = self.doc.get_map(PAGE_ALIASES_ROOT).get(page_id) else {
+        let Some(voc) = self.root_of(PAGE_ALIASES_ROOT, page_id).get(page_id) else {
             return Ok(None);
         };
         voc.into_container()
@@ -238,55 +236,6 @@ mod tests {
                 (OTHER.to_owned(), "PLANS".to_owned()),
             ],
             "every page's claims as written, and none of the purged page's"
-        );
-    }
-
-    #[test]
-    fn an_alias_added_while_a_peer_took_the_page_out_claims_nothing() {
-        let mut a = peer("dev-a");
-        let mut b = LoroEngine::with_peer_id("dev-b").expect("peer");
-        b.import(&a.export_snapshot().expect("export"))
-            .expect("import");
-        a.apply_purge_block(PAGE).expect("purge");
-        b.apply_add_page_alias(PAGE, "plans").expect("add");
-        b.import(&a.export_snapshot().expect("export"))
-            .expect("import");
-
-        assert_eq!(b.page_alias_claims(), vec![]);
-    }
-
-    #[test]
-    fn purge_drops_the_page_alias_map() {
-        let mut e = peer("dev-a");
-        e.apply_add_page_alias(PAGE, "plans").expect("add");
-        e.apply_purge_block(PAGE).expect("purge");
-        assert_eq!(
-            e.read_page_aliases(PAGE).unwrap(),
-            None,
-            "a purged page keeps no aliases in the doc"
-        );
-    }
-
-    /// A purge hides the page's alias map without deleting its keys, and the
-    /// next write to it brings the map back whole. So the purge removes the
-    /// aliases first (#7586): a page that leaves this doc and returns gets
-    /// back none of them.
-    #[test]
-    fn a_purged_page_that_returns_has_none_of_its_old_aliases_7586() {
-        let mut engine = peer("dev-a");
-        engine.apply_add_page_alias(PAGE, "plan").expect("add");
-        engine.apply_add_page_alias(PAGE, "dropped").expect("add");
-        engine.apply_purge_block(PAGE).expect("purge");
-        engine
-            .apply_create_block(PAGE, "page", "Planning", None, 0)
-            .expect("the page comes back");
-        engine
-            .apply_add_page_alias(PAGE, "plan")
-            .expect("add again");
-
-        assert_eq!(
-            engine.read_page_aliases(PAGE).expect("read"),
-            Some(vec!["plan".to_owned()])
         );
     }
 }

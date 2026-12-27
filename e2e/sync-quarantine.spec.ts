@@ -7,7 +7,6 @@
 
 import type { Page } from '@playwright/test'
 
-import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
 
 interface QuarantineWindow {
@@ -18,15 +17,14 @@ const HOUR = 60 * 60 * 1000
 
 async function seedQuarantinedSlot(page: Page): Promise<void> {
   await page.evaluate(
-    ({ hour, spaceId }) => {
+    ({ hour }) => {
       ;(window as unknown as QuarantineWindow).__addMockQuarantinedSlot({
-        space_id: spaceId,
         byte_len: 2048,
         last_reason: 'replay failed: truncated blob',
         first_seen_at_ms: Date.now() - 2 * hour,
       })
     },
-    { hour: HOUR, spaceId: SEED_IDS.SPACE_PERSONAL },
+    { hour: HOUR },
   )
 }
 
@@ -41,7 +39,6 @@ async function expectQuarantinedRow(page: Page): Promise<void> {
   await expect(card).toBeVisible()
   const row = card.getByRole('listitem')
   await expect(row).toHaveCount(1)
-  await expect(row).toContainText('Personal')
   await expect(row).toContainText('First seen 2h ago · 2.0 KB')
   await expect(row).toContainText('replay failed: truncated blob')
 }
@@ -80,7 +77,7 @@ test.describe('Quarantined sync changes @sync @settings', () => {
     await openSyncSettings(page)
     await expectQuarantinedRow(page)
 
-    await page.getByRole('button', { name: 'Retry the sync change for Personal' }).click()
+    await page.getByRole('button', { name: 'Retry the sync change first seen 2h ago' }).click()
 
     const toast = page.locator('[data-sonner-toast]').filter({
       hasText: 'Will try again the next time Agaric starts',

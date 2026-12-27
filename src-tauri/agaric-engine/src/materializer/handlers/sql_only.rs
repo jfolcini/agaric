@@ -25,6 +25,7 @@ mod tests {
             position: None,
             index: Some(0),
             content: String::new(),
+            space_id: None,
         }
     }
 

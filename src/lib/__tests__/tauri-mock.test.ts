@@ -606,7 +606,6 @@ describe('get_status', () => {
       fg_errors: 0,
       bg_errors: 0,
       sql_only_fallback_count: 0,
-      descendant_fanout_dropped: 0,
     })
   })
 })

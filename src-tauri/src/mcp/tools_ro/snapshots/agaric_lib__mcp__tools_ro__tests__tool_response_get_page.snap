@@ -17,7 +17,7 @@ page:
   content: Root
   id: "[ULID]"
   page_id: "[ULID]"
-  position: 2
+  position: 3
   properties: []
   tags: []
 truncated: false

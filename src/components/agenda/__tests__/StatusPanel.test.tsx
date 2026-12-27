@@ -27,7 +27,6 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { StatusPanel, SyncStatusCard } from '@/components/agenda/StatusPanel'
 import { t } from '@/lib/i18n'
-import { useSpaceStore } from '@/stores/space'
 
 // Mock DeviceManagement to prevent its own IPC calls from interfering
 vi.mock('@/components/peers/DeviceManagement', () => ({
@@ -41,7 +40,6 @@ const { mockSyncStoreState } = vi.hoisted(() => ({
     error: null as string | null,
     peers: [] as Array<{ peer_id?: string; peerId?: string }>,
     lastSyncedAt: null as string | null,
-    exportRefusedSpaces: [] as string[],
   },
 }))
 
@@ -95,7 +93,6 @@ const mockStatus: CommandReturns['get_status'] = {
   retry_persist_cache_global: 0,
   retry_persist_capped: 0,
   sql_only_fallback_count: 0,
-  descendant_fanout_dropped: 0,
   snapshot_fallback_count: 0,
   snapshot_fallback_last: null,
   audit_ingest_deferred: 0,
@@ -111,8 +108,6 @@ beforeEach(() => {
   mockSyncStoreState.error = null
   mockSyncStoreState.peers = []
   mockSyncStoreState.lastSyncedAt = null
-  mockSyncStoreState.exportRefusedSpaces = []
-  useSpaceStore.setState({ availableSpaces: [] })
 })
 
 /** The counters are folded until asked for. */
@@ -133,7 +128,7 @@ describe('StatusPanel', () => {
       ['Working through 1 change.', { retry_queue_pending: 1 }],
       [
         '3 changes may not reach your other devices. Run the check.',
-        { foreground_queue_depth: 9, sql_only_fallback_count: 2, descendant_fanout_dropped: 1 },
+        { foreground_queue_depth: 9, sql_only_fallback_count: 3 },
       ],
     ])('says %j', async (sentence, counters) => {
       stubInvoke({ get_status: () => ({ ...quiet, ...counters }) })
@@ -152,12 +147,8 @@ describe('StatusPanel', () => {
       )
     })
 
-    it.each([
-      ['an error', { fg_errors: 1 }, []],
-      ['a space held back', {}, ['SPACE_HOME']],
-    ])('leaves the word to the alert after %s', async (_what, counters, refused) => {
-      mockSyncStoreState.exportRefusedSpaces = refused
-      stubInvoke({ get_status: () => ({ ...quiet, ...counters }) })
+    it('leaves the word to the alert after an error', async () => {
+      stubInvoke({ get_status: () => ({ ...quiet, fg_errors: 1 }) })
       render(<StatusPanel />)
       await screen.findByRole('button', { name: `Expand ${t('status.details')}` })
       expect(screen.queryByTestId('status-sentence')).not.toBeInTheDocument()
@@ -183,7 +174,7 @@ describe('StatusPanel', () => {
     })
   })
 
-  it('renders all 6 metrics', async () => {
+  it('renders its metrics', async () => {
     stubInvoke({ get_status: () => mockStatus })
 
     render(<StatusPanel />)
@@ -204,14 +195,10 @@ describe('StatusPanel', () => {
   })
 
   // A write that missed the sync engine never reaches the user's other
-  // devices, so its counters sit with the others instead of only in the log.
-  it('shows the two counts of writes the sync engine missed', async () => {
+  // devices, so its counter sits with the others instead of only in the log.
+  it('shows the count of writes the sync engine missed', async () => {
     stubInvoke({
-      get_status: () => ({
-        ...mockStatus,
-        sql_only_fallback_count: 5,
-        descendant_fanout_dropped: 2,
-      }),
+      get_status: () => ({ ...mockStatus, sql_only_fallback_count: 5 }),
     })
 
     render(<StatusPanel />)
@@ -222,7 +209,6 @@ describe('StatusPanel', () => {
     const card = async (label: string) =>
       within((await screen.findByText(label)).closest('.status-metric') as HTMLElement)
     expect((await card('Writes the sync engine missed')).getByText('5')).toBeInTheDocument()
-    expect((await card('Cascades the sync engine missed')).getByText('2')).toBeInTheDocument()
   })
 
   it('leaves sync status to SyncStatusCard (#5629)', async () => {
@@ -638,7 +624,7 @@ describe('StatusPanel', () => {
 
       await screen.findByText('Foreground queue')
       const metricCards = container.querySelectorAll('.status-metric')
-      expect(metricCards).toHaveLength(6)
+      expect(metricCards).toHaveLength(5)
       for (const card of [metricCards[0], metricCards[1]]) {
         expect(card?.className).not.toContain('border-status-')
         expect(card?.className).not.toContain('text-status-')
@@ -744,7 +730,6 @@ describe('StatusPanel', () => {
         'Ops processed',
         'Background dispatched',
         'Writes the sync engine missed',
-        'Cascades the sync engine missed',
       ])
     })
 
@@ -884,61 +869,6 @@ describe('StatusPanel', () => {
 
         const results = await axe(container)
         expect(results).toHaveNoViolations()
-      })
-    })
-
-    // A space whose outbound sync is refused is named, in both cards,
-    // until a report without it arrives.
-    describe('a space whose outbound sync is refused', () => {
-      beforeEach(() => {
-        mockSyncStoreState.peers = [{ peer_id: 'P1' }]
-        useSpaceStore.setState({
-          availableSpaces: [
-            { id: 'SPACE_WORK', name: 'Work', accent_color: null },
-            { id: 'SPACE_HOME', name: 'Home', accent_color: null },
-          ],
-        })
-      })
-
-      it('names the space in the sync card, and clears once it exports again', async () => {
-        mockSyncStoreState.exportRefusedSpaces = ['SPACE_WORK']
-        const { container, rerender } = render(<SyncStatusCard />)
-
-        const notice = screen.getByTestId('export-refused-notice')
-        expect(notice).toHaveAttribute('role', 'status')
-        expect(notice).toHaveTextContent(
-          t('status.exportRefusedMessage', { count: 1, spaces: 'Work' }),
-        )
-        expect(notice).toHaveTextContent(t('status.exportRefusedHint'))
-        expect(await axe(container)).toHaveNoViolations()
-
-        mockSyncStoreState.exportRefusedSpaces = []
-        rerender(<SyncStatusCard />)
-        expect(screen.queryByTestId('export-refused-notice')).toBeNull()
-      })
-
-      it('names every refused space, and one this device cannot name by its id', () => {
-        mockSyncStoreState.exportRefusedSpaces = ['SPACE_WORK', 'SPACE_GONE']
-        render(<SyncStatusCard />)
-        expect(screen.getByTestId('export-refused-notice')).toHaveTextContent(
-          t('status.exportRefusedMessage', { count: 2, spaces: 'Work, SPACE_GONE' }),
-        )
-      })
-
-      it('shows the same notice in App health', async () => {
-        stubInvoke({ get_status: () => mockStatus })
-        mockSyncStoreState.exportRefusedSpaces = ['SPACE_HOME']
-        render(<StatusPanel />)
-        expect(await screen.findByTestId('export-refused-notice')).toHaveTextContent(
-          t('status.exportRefusedMessage', { count: 1, spaces: 'Home' }),
-        )
-      })
-
-      it('shows nothing in App health while every space exports', async () => {
-        stubInvoke({ get_status: () => mockStatus })
-        render(<StatusPanel />)
-        await screen.findByTestId('status-sentence')
-        expect(screen.queryByTestId('export-refused-notice')).toBeNull()
       })
     })
 

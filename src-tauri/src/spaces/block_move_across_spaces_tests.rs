@@ -41,5 +41,8 @@ async fn a_block_is_not_moved_under_a_page_of_another_space() {
         placed,
         (Some(home.to_string()), Some(SPACE_PERSONAL_ULID.to_owned()))
     );
-    assert_eq!(device.holders(&block), [SPACE_PERSONAL_ULID]);
+    assert_eq!(
+        device.space_of(&block).as_deref(),
+        Some(SPACE_PERSONAL_ULID)
+    );
 }

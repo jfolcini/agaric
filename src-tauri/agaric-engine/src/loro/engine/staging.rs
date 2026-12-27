@@ -75,18 +75,31 @@ impl LoroEngine {
         doc.set_peer_id(self.doc.peer_id()).map_err(|e| {
             AppError::validation(format!("loro: fork_staging: re-pin peer id: {e}"))
         })?;
-        let mut staged = LoroEngine {
+        Ok(self.over(doc))
+    }
+
+    /// An engine over `doc`, a copy of this one's document.
+    fn over(&self, doc: LoroDoc) -> LoroEngine {
+        let mut engine = LoroEngine {
             doc,
             index: HashMap::new(),
-            // The fork copies the tree but not this in-memory reconciliation
-            // intent; `rebuild_index` below reconciles it against the forked
+            // The copy has the tree but not this in-memory reconciliation
+            // intent; `rebuild_index` below reconciles it against the copied
             // tree, so start empty rather than cloning stale intent.
             pending_parent: HashMap::new(),
+            one_space: self.one_space,
+            converted_spaces: HashMap::new(),
+            gone: std::collections::HashSet::new(),
+            gone_ids: std::collections::HashMap::new(),
         };
-        // Rebuild the `block_id → TreeID` index from the forked tree — the fork
-        // copied the document but not `self`'s incrementally-maintained index.
-        staged.rebuild_index();
-        Ok(staged)
+        engine.rebuild_index();
+        engine
+    }
+
+    /// This engine as it was with the history `vv` alone.
+    pub(super) fn as_of(&self, vv: &VersionVector) -> Result<LoroEngine, AppError> {
+        let doc = self.doc_as_of(&self.doc.vv_to_frontiers(vv))?;
+        Ok(self.over(doc))
     }
 
     /// Capture a cheap `O(1)` checkpoint of the engine's current op-log position.
@@ -105,19 +118,13 @@ impl LoroEngine {
     /// rollback-safe engine apply: apply in place, then on SQL-tx abort rewind the
     /// one op so the engine never gets ahead of committed SQL).
     ///
-    /// ## Mechanism & cost
-    ///
-    /// `LoroDoc::fork_at(frontier)` yields a doc containing only the history
-    /// *before* `frontier`; we adopt it as the canonical doc. This is `O(n)`, but
-    /// aborts (crash / constraint violation / COMMIT failure) are exceptional, so
-    /// the linear cost is off the hot path — the common commit path pays only the
-    /// `O(1)` [`Self::checkpoint_frontiers`] capture. (The benchmark
-    /// `benches/engine_checkpoint_bench.rs` is why this design pushes the fork
-    /// onto the abort path instead of forking per op.)
+    /// The cost is `O(n)` (`doc_as_of`), but aborts (crash / constraint
+    /// violation / COMMIT failure) are exceptional; the common commit path pays
+    /// only the `O(1)` [`Self::checkpoint_frontiers`] capture.
     ///
     /// ## Peer identity
     ///
-    /// `fork_at`, like `fork`, assigns a fresh random PeerID; we re-pin it to the
+    /// The new doc has a fresh random PeerID; we re-pin it to the
     /// engine's own peer so ops applied AFTER the rewind continue this device's
     /// identity at the right counter (the same `device_id → peer_id` contract
     /// [`Self::fork_staging`] preserves). Rewinding to a checkpoint taken at
@@ -126,10 +133,7 @@ impl LoroEngine {
     /// exactly as if it never happened.
     pub fn revert_to_frontier(&mut self, frontier: &Frontiers) -> Result<(), AppError> {
         let own_peer = self.doc.peer_id();
-        let rewound = self
-            .doc
-            .fork_at(frontier)
-            .map_err(|e| AppError::validation(format!("loro: revert_to_frontier: fork_at: {e}")))?;
+        let rewound = self.doc_as_of(frontier)?;
         rewound.set_peer_id(own_peer).map_err(|e| {
             AppError::validation(format!("loro: revert_to_frontier: re-pin peer id: {e}"))
         })?;
@@ -138,6 +142,22 @@ impl LoroEngine {
         // live tree and drop now-stale pending-parent intent.
         self.rebuild_index();
         Ok(())
+    }
+
+    /// A copy of the doc with the history up to `frontier` alone. Loro's
+    /// `fork_at` makes the same doc several times slower
+    /// (`benches/engine_checkpoint_bench.rs`).
+    pub(super) fn doc_as_of(&self, frontier: &Frontiers) -> Result<LoroDoc, AppError> {
+        let read = |e: &dyn std::fmt::Display| {
+            AppError::validation(format!("loro: read the doc as of {frontier:?}: {e}"))
+        };
+        let history = self
+            .doc
+            .export(ExportMode::snapshot_at(frontier))
+            .map_err(|e| read(&e))?;
+        let doc = LoroDoc::new();
+        doc.import(&history).map_err(|e| read(&e))?;
+        Ok(doc)
     }
 }
 

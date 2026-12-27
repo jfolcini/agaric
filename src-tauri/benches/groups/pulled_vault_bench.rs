@@ -30,6 +30,7 @@
 //! IPC, no UI, no paired peer, and a release build, where #6811's table is a
 //! debug build in the real-backend lane.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::time::{Duration, Instant};
 
 use agaric_engine::loro::engine::LoroEngine;
@@ -134,9 +135,11 @@ fn export_space(vault: &Vault) -> Vec<u8> {
         .mat
         .loro_state()
         .registry
-        .with_engine(&SpaceId::from_trusted(TEST_SPACE_ID), vault.device, |e| {
-            LoroEngine::export_snapshot(e)
-        })
+        .with_engine(
+            &doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)),
+            vault.device,
+            |e| LoroEngine::export_snapshot(e),
+        )
         .expect("engine")
         .expect("export snapshot")
 }
@@ -151,7 +154,7 @@ async fn pulled_vault(snapshot: Vec<u8>, page: &str) -> Vault {
     mark_block_as_space(&pool, TEST_SPACE_ID).await;
     let msg = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: SpaceId::from_trusted(TEST_SPACE_ID),
+        space_id: doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)),
         bytes: snapshot,
     };
     let outcome = apply_remote(&pool, &mat.loro_state().registry, DEVICE_B, msg)

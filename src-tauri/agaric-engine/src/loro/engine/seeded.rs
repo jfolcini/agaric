@@ -1,11 +1,14 @@
-//! The seeded spaces' own blocks in their docs.
+//! The seeded spaces' own blocks in the vault's doc.
 //!
 //! Every device mints Personal and Work under the same ULID, so a device that
 //! created their tree nodes itself would hold a second node for the block
 //! after its first merge. Instead each block comes from a fixed Loro change,
 //! made once under [`SEEDED_GENESIS_PEER`] and committed as bytes: every
 //! device imports the same change, so their docs share one node, and a rename
-//! or recolour after it is an ordinary edit by the device that made it.
+//! or recolour after it is an ordinary edit by the device that made it. The
+//! change is for the document each space had before format 11, and is joined
+//! as that document is ([`super::join`]), so a new vault and a converted one
+//! share the nodes too.
 //!
 //! The bytes never change. Another change under the same peer and counters
 //! would make two devices' docs disagree about one op, so a new default
@@ -44,6 +47,13 @@ pub const SEEDED_GENESES: [SeededGenesis; 2] = [
     },
 ];
 
+#[cfg(test)]
+impl SeededGenesis {
+    pub(super) fn bytes(&self) -> &'static [u8] {
+        self.bytes
+    }
+}
+
 impl LoroEngine {
     /// Import `genesis` unless this doc already holds its block, naming the
     /// block `name`. `true` when it imported.
@@ -61,7 +71,11 @@ impl LoroEngine {
         if self.contains_block(genesis.block_id) {
             return Ok(false);
         }
-        self.import(genesis.bytes)?;
+        let doc = LoroDoc::new();
+        doc.import(genesis.bytes)
+            .map_err(|e| AppError::validation(format!("loro: seed {}: {e}", genesis.name)))?;
+        self.join_space(genesis.block_id, &doc, &VersionVector::default())?;
+        self.finish_join()?;
         if name != genesis.name {
             let meta = self.get_block_map(genesis.block_id, "seed name")?;
             let text: LoroText = meta
@@ -82,7 +96,7 @@ mod tests {
     /// How [`SeededGenesis::bytes`] was made: write this for a new seeded
     /// space's genesis, never for an existing one.
     fn make_genesis(g: &SeededGenesis) -> Vec<u8> {
-        let mut e = LoroEngine::new();
+        let mut e = LoroEngine::new().of_one_space();
         e.doc.set_peer_id(SEEDED_GENESIS_PEER).unwrap();
         e.apply_create_block_at(g.block_id, "page", g.name, None, 0)
             .unwrap();
@@ -152,6 +166,22 @@ mod tests {
                 e.read_block_content(g.block_id).unwrap().as_deref(),
                 Some(g.name)
             );
+        }
+    }
+
+    /// One doc holds both seeded spaces, whichever came first.
+    #[test]
+    fn one_doc_holds_both_seeded_spaces_7901() {
+        let mut e = LoroEngine::with_peer_id("device-A").unwrap();
+        for g in &SEEDED_GENESES {
+            assert!(e.import_seeded_genesis(g, g.name).unwrap(), "{}", g.name);
+        }
+        for g in &SEEDED_GENESES {
+            assert_eq!(
+                e.read_block_content(g.block_id).unwrap().as_deref(),
+                Some(g.name)
+            );
+            assert_eq!(e.space_of(g.block_id).as_deref(), Some(g.block_id));
         }
     }
 

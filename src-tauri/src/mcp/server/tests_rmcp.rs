@@ -806,7 +806,7 @@ async fn an_agents_edit_carries_its_name_and_the_session_reverts_5667() {
         .map(|item| item["origin"].as_str().unwrap_or_default())
         .collect();
     assert_eq!(
-        history_origins, ["agent:Planner"; 3],
+        history_origins, ["agent:Planner"; 2],
         "History shows the agent's name on each op the two calls wrote",
     );
 

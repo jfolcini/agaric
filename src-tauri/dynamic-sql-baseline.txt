@@ -4,14 +4,13 @@
 # unless every dynamic site in that file carries an adjacent `// dynamic-sql: <reason>` marker.
 # Format: <count> <path-relative-to-repo-root>
 
-3 src-tauri/agaric-engine/src/apply/kernel.rs
-26 src-tauri/agaric-engine/src/apply/loro_apply.rs
+25 src-tauri/agaric-engine/src/apply/loro_apply.rs
 2 src-tauri/agaric-engine/src/apply/pages_cache.rs
-11 src-tauri/agaric-engine/src/block_ops.rs
+9 src-tauri/agaric-engine/src/block_ops.rs
 1 src-tauri/agaric-engine/src/dag.rs
 3 src-tauri/agaric-engine/src/draft.rs
 1 src-tauri/agaric-engine/src/loro/peer_epoch.rs
-33 src-tauri/agaric-engine/src/loro/projection.rs
+31 src-tauri/agaric-engine/src/loro/projection.rs
 4 src-tauri/agaric-engine/src/loro/snapshot.rs
 4 src-tauri/agaric-engine/src/materializer/coordinator.rs
 4 src-tauri/agaric-engine/src/materializer/handlers/attachments.rs
@@ -21,7 +20,7 @@
 9 src-tauri/agaric-store/src/backlink/grouped.rs
 9 src-tauri/agaric-store/src/backlink/query.rs
 1 src-tauri/agaric-store/src/backlink/sort.rs
-11 src-tauri/agaric-store/src/block_descendants.rs
+9 src-tauri/agaric-store/src/block_descendants.rs
 6 src-tauri/agaric-store/src/cache/agenda.rs
 4 src-tauri/agaric-store/src/cache/block_links.rs
 2 src-tauri/agaric-store/src/cache/block_tag_refs.rs
@@ -40,7 +39,6 @@
 2 src-tauri/agaric-store/src/op_log/bypass.rs
 1 src-tauri/agaric-store/src/pagination/properties.rs
 7 src-tauri/agaric-store/src/query/engine.rs
-1 src-tauri/agaric-store/src/space.rs
 13 src-tauri/agaric-store/src/tag_inheritance/incremental.rs
 3 src-tauri/agaric-store/src/tag_inheritance/rebuild.rs
 1 src-tauri/agaric-store/src/tag_query/query.rs

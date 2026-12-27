@@ -1,3 +1,4 @@
+use crate::loro::doc_key::{DocKey, doc_of};
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{
     AddTagPayload, CreateBlockPayload, DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload,
@@ -77,6 +78,7 @@ async fn apply_op_tx_create_block_engine_path() {
         position: Some(7),
         index: None,
         content: "loro-path content".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -107,8 +109,8 @@ async fn apply_op_tx_create_block_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine_snap = guard
         .engine_mut()
         .read_block(BLOCK_ID)
@@ -155,6 +157,7 @@ async fn apply_op_tx_edit_block_engine_path() {
         position: Some(0),
         index: None,
         content: "before-edit".into(),
+        space_id: None,
     });
     let create_record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_payload)
         .await
@@ -215,8 +218,8 @@ async fn apply_op_tx_edit_block_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine_snap = guard
         .engine_mut()
         .read_block(BLOCK_ID)
@@ -246,6 +249,7 @@ async fn seed_page_via_loro(pool: &SqlitePool, state: &crate::loro::shared::Loro
         position: Some(0),
         index: None,
         content: "page-content".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, create_page)
         .await
@@ -266,6 +270,7 @@ async fn seed_block_via_loro(pool: &SqlitePool, state: &crate::loro::shared::Lor
         position: Some(0),
         index: None,
         content: "seed".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, create_payload)
         .await
@@ -306,20 +311,17 @@ async fn an_edit_is_diffed_against_the_docs_text_not_the_rows() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     state
         .registry
-        .with_engine(&space, DEVICE_ID, |engine| {
+        .with_engine(&doc_of(&space), DEVICE_ID, |engine| {
             engine.apply_edit_via_diff_splice(BLOCK_ID, "seed, and a peer's words")
         })
         .expect("engine")
         .expect("import");
 
-    let mut conn = pool.acquire().await.expect("conn");
     let text = crate::apply::loro_apply::engine_block_content(
-        &mut conn,
         &state,
         DEVICE_ID,
         &BlockId::from_trusted(BLOCK_ID),
     )
-    .await
     .expect("read");
 
     assert_eq!(text.as_deref(), Some("seed, and a peer's words"));
@@ -370,8 +372,8 @@ async fn apply_op_tx_set_property_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let prop_opt = guard
         .engine_mut()
         .read_property_typed(BLOCK_ID, "effort")
@@ -410,6 +412,7 @@ async fn apply_op_tx_delete_block_engine_path() {
             position: Some(0),
             index: None,
             content: "child".into(),
+            space_id: None,
         });
         let rec = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_child)
             .await
@@ -454,8 +457,8 @@ async fn apply_op_tx_delete_block_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let deleted = guard
         .engine_mut()
         .read_deleted(BLOCK_ID)
@@ -508,8 +511,8 @@ async fn apply_op_tx_move_block_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine_snap = guard
         .engine_mut()
         .read_block(BLOCK_ID)
@@ -529,10 +532,7 @@ async fn apply_op_tx_move_block_engine_path() {
 
 /// RestoreBlock engine-path: seed via engine, soft-delete, then
 /// restore. Verifies SQL `deleted_at` is cleared for the seed AND
-/// that the engine's `read_deleted` returns `false`. The
-/// descendant cohort fan-out lives in
-/// `dispatch_restored` (post-
-/// commit) — we inspect engine state for the seed only here.
+/// that the engine's `read_deleted` returns `false`.
 #[tokio::test]
 async fn apply_op_tx_restore_block_engine_path() {
     let (pool, _dir) = fresh_pool_with_page().await;
@@ -588,8 +588,8 @@ async fn apply_op_tx_restore_block_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let deleted = guard
         .engine_mut()
         .read_deleted(BLOCK_ID)
@@ -645,8 +645,8 @@ async fn apply_op_tx_purge_block_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine_snap = guard.engine_mut().read_block(BLOCK_ID).expect("read_block");
     drop(guard);
     assert!(
@@ -655,23 +655,9 @@ async fn apply_op_tx_purge_block_engine_path() {
     );
 }
 
-/// #2868 regression: a REMOTE-applied `PurgeBlock` (inbound op replayed
-/// through `apply_op_tx`, NOT the local command path) must clear the
-/// per-space Loro engine tombstone — not merely the SQL rows.
-///
-/// The trigger is that a purge ALWAYS targets an already SOFT-DELETED
-/// block (the app requires soft-delete before purge). The canonical
-/// `resolve_block_space` filters `deleted_at IS NULL`, so on the remote
-/// purge path it returned `None` for the soft-deleted seed, the engine
-/// fan-out was skipped, a `sql_only_fallback` was recorded, and the Loro
-/// tombstone was left behind to resurrect the purged block as trash on a
-/// snapshot-syncing peer. The fix resolves the space via the
-/// soft-delete-tolerant reader (`resolve_soft_deleted_block_space`) so the
-/// engine purge runs.
-///
-/// This is the discriminating scenario the sibling
-/// `apply_op_tx_purge_block_engine_path` misses: THAT test purges a LIVE
-/// block, whose space resolves regardless, so it passed even with the bug.
+/// #2868: a `PurgeBlock` replayed through `apply_op_tx` clears the engine's
+/// tombstone, not only the SQL rows. Every purge names a block that is already
+/// soft-deleted, which `apply_op_tx_purge_block_engine_path` does not cover.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_2868() {
     let (pool, _dir) = fresh_pool_with_page().await;
@@ -679,9 +665,7 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
 
     seed_block_via_loro(&pool, &state).await;
 
-    // Soft-delete the seed via the loro path — the required purge
-    // precondition AND exactly what makes `resolve_block_space` return
-    // `None` for it below.
+    // A purge requires the block to be soft-deleted first.
     let delete_payload = OpPayload::DeleteBlock(DeleteBlockPayload {
         block_id: BlockId::from_trusted(BLOCK_ID),
     });
@@ -701,8 +685,8 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
         let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         let pre = guard.engine_mut().read_block(BLOCK_ID).expect("read pre");
         let deleted = guard
             .engine_mut()
@@ -751,13 +735,13 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
     assert_eq!(count.0, 0, "purge must remove the SQL row");
 
     // ENGINE (the fix): the tombstone is CLEARED — the block is fully
-    // gone from the per-space Loro engine, not left soft-deleted to
+    // gone from the engine, not left soft-deleted to
     // resurrect on a snapshot-syncing peer.
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let engine_snap = guard.engine_mut().read_block(BLOCK_ID).expect("read_block");
     let residual_deleted_at = guard
         .engine_mut()
@@ -805,6 +789,7 @@ async fn apply_op_tx_add_tag_engine_path() {
         position: Some(1),
         index: None,
         content: "tag-Y".into(),
+        space_id: None,
     });
     let rec = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_tag)
         .await
@@ -843,8 +828,8 @@ async fn apply_op_tx_add_tag_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let tags = guard.engine_mut().read_tags(BLOCK_ID).expect("read_tags");
     drop(guard);
     assert!(
@@ -872,6 +857,7 @@ async fn apply_op_tx_remove_tag_engine_path() {
         position: Some(1),
         index: None,
         content: "tag-Z".into(),
+        space_id: None,
     });
     let rec = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_tag)
         .await
@@ -923,8 +909,8 @@ async fn apply_op_tx_remove_tag_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let tags = guard.engine_mut().read_tags(BLOCK_ID).expect("read_tags");
     drop(guard);
     assert!(
@@ -1003,8 +989,8 @@ async fn apply_op_tx_delete_property_engine_path() {
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc");
     let prop = guard
         .engine_mut()
         .read_property_typed(BLOCK_ID, "effort")
@@ -1036,12 +1022,11 @@ async fn apply_op_tx_delete_property_engine_path() {
 ///      #1884 fix.
 ///
 /// Before #2017 the upward restore was SQL-only: B1 was alive in SQL but
-/// still tombstoned in the per-space engine. This test drives the restore
-/// through the FULL `apply_op` path (which runs the post-commit ancestor
-/// fan-out) and asserts:
+/// still tombstoned in the engine. This test drives the restore
+/// through the FULL `apply_op` path and asserts:
 ///   (a) B1 is alive IN THE ENGINE (`read_deleted` false),
 ///   (b) feeding the engine's `read_deleted_at(B1)` back through
-///       `reproject_block_deleted_at_from_engine` does NOT re-delete B1 in
+///       `project_deleted_at` does NOT re-delete B1 in
 ///       SQL (the self-perpetuating-divergence guard — the crux of #2017),
 ///   (c) PAGE_ID's `pages_cache.child_block_count` counts B1 + B2 again.
 #[tokio::test]
@@ -1062,6 +1047,7 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
         position: Some(0),
         index: None,
         content: "intermediate".into(),
+        space_id: None,
     });
     let rec_b1 = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_b1)
         .await
@@ -1087,6 +1073,7 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
         position: Some(0),
         index: None,
         content: "grandchild".into(),
+        space_id: None,
     });
     let rec_b2 = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, create_b2)
         .await
@@ -1137,8 +1124,8 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
     {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         assert!(
             guard
                 .engine_mut()
@@ -1174,8 +1161,8 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
     let engine_b1_deleted_at: Option<String> = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc");
         assert!(
             !guard
                 .engine_mut()
@@ -1200,13 +1187,10 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
     // divergence on every reproject.
     {
         let mut tx = pool.begin().await.expect("begin reproject");
-        crate::loro::projection::reproject_block_deleted_at_from_engine(
-            &mut tx,
-            &BlockId::from_trusted(B1),
-            engine_b1_deleted_at.as_deref(),
-        )
-        .await
-        .expect("reproject b1");
+        let engine_b1 = engine_b1_deleted_at.map(|_| b2_ref);
+        crate::loro::projection::project_deleted_at(&mut tx, &[(B1.to_owned(), engine_b1)])
+            .await
+            .expect("reproject b1");
         tx.commit().await.expect("commit reproject");
     }
     let b1_after_reproject: Option<i64> =
@@ -1267,6 +1251,7 @@ async fn apply_op_tx_move_records_into_the_replay_sink_2896() {
         position: Some(1),
         index: None,
         content: "to move".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1305,7 +1290,7 @@ async fn apply_op_tx_move_records_into_the_replay_sink_2896() {
     let recorded = sink.drain();
     assert_eq!(
         recorded,
-        vec![(SPACE_ID.to_string(), Some(PAGE_ID.to_string()))],
+        vec![(DocKey::vault(), Some(PAGE_ID.to_string()))],
         "a replay-suppressed MOVE must record its touched group into the sink"
     );
 }
@@ -1333,6 +1318,7 @@ async fn replay_apply_ops_chunk_records_into_the_replay_sink_5418() {
         position: Some(1),
         index: None,
         content: "chunked".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1347,7 +1333,7 @@ async fn replay_apply_ops_chunk_records_into_the_replay_sink_5418() {
 
     assert_eq!(
         sink.drain(),
-        vec![(SPACE_ID.to_string(), Some(PAGE_ID.to_string()))],
+        vec![(DocKey::vault(), Some(PAGE_ID.to_string()))],
         "a replay chunk's create must record its touched group into the sink"
     );
     let cursor: i64 = sqlx::query_scalar(
@@ -1391,6 +1377,7 @@ async fn failed_replay_chunk_rolls_back_every_op_5418() {
             position: Some(position),
             index: None,
             content: id.into(),
+            space_id: None,
         });
         let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
             .await
@@ -1418,7 +1405,10 @@ async fn failed_replay_chunk_rolls_back_every_op_5418() {
     .expect("cursor");
     assert_eq!(cursor, 0, "the cursor does not move past a failed chunk");
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
-    let mut guard = state.registry.for_space(&space, DEVICE_ID).expect("engine");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("engine");
     assert!(
         !guard.engine_mut().contains_block(GOOD),
         "the engine rewinds with the SQL"
@@ -1451,6 +1441,7 @@ async fn failed_single_apply_op_rewinds_the_engine_6525() {
         position: Some(1),
         index: None,
         content: "rejected".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1468,7 +1459,10 @@ async fn failed_single_apply_op_rewinds_the_engine_6525() {
         .expect("count");
     assert_eq!(rows, 0, "the op's row rolls back");
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
-    let mut guard = state.registry.for_space(&space, DEVICE_ID).expect("engine");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("engine");
     assert!(
         !guard.engine_mut().contains_block(REJECTED),
         "the engine rewinds with the SQL"
@@ -1498,6 +1492,7 @@ async fn successful_replay_chunk_clears_its_ops_retry_rows_5418() {
         position: Some(1),
         index: None,
         content: "chunked".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1565,6 +1560,7 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
             position: Some(pos),
             index: None,
             content: "normal".into(),
+            space_id: None,
         });
         let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
             .await
@@ -1607,6 +1603,7 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
         position: Some(3),
         index: None,
         content: "replayed".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -1625,9 +1622,92 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
     let recorded = sink.drain();
     assert_eq!(
         recorded,
-        vec![(SPACE_ID.to_string(), Some(PAGE_ID.to_string()))],
+        vec![(DocKey::vault(), Some(PAGE_ID.to_string()))],
         "replay-suppressed apply must record its touched group into the explicit sink"
     );
+}
+
+/// SQL holds the restore after a replayed delete, and with it the tags the
+/// restored blocks inherit. The restore's own replay finds its rows live and
+/// would not write them again.
+#[tokio::test]
+async fn a_replayed_delete_leaves_the_inherited_tags_of_a_later_restore_7901() {
+    use crate::apply::kernel::ReplayDirtyParents;
+    use crate::materializer::MaterializeTask;
+    use agaric_store::op::AddTagPayload;
+    use std::sync::Arc;
+
+    const TAG: &str = "01HZ00000000000000000RPLYT";
+    const A: &str = "01HZ00000000000000000RPLYA";
+    const B: &str = "01HZ00000000000000000RPLYB";
+
+    let (pool, _dir) = fresh_pool_with_page().await;
+    let live = crate::loro::shared::LoroState::new();
+    seed_page_via_loro(&pool, &live).await;
+    let apply_at = async |op: OpPayload, at: i64| {
+        let record = agaric_store::op_log::append_local_op_at(&pool, DEVICE_ID, op, at)
+            .await
+            .expect("append");
+        super::apply_op(&pool, &Arc::new(record.clone()), &live)
+            .await
+            .expect("apply");
+        record
+    };
+    for (id, kind, parent) in [
+        (TAG, "tag", None),
+        (A, "content", Some(PAGE_ID)),
+        (B, "content", Some(A)),
+    ] {
+        let create = OpPayload::CreateBlock(CreateBlockPayload {
+            block_id: BlockId::from_trusted(id),
+            block_type: kind.into(),
+            parent_id: parent.map(BlockId::from_trusted),
+            position: Some(0),
+            index: None,
+            content: id.into(),
+            space_id: None,
+        });
+        apply_at(create, 1).await;
+    }
+    let add_tag = OpPayload::AddTag(AddTagPayload {
+        block_id: BlockId::from_trusted(A),
+        tag_id: BlockId::from_trusted(TAG),
+    });
+    apply_at(add_tag, 2).await;
+    let saved = live
+        .registry
+        .with_engine(&DocKey::vault(), DEVICE_ID, |engine| {
+            engine.export_snapshot()
+        })
+        .expect("engine")
+        .expect("export");
+    let delete = OpPayload::DeleteBlock(DeleteBlockPayload {
+        block_id: BlockId::from_trusted(A),
+    });
+    let restore = OpPayload::RestoreBlock(RestoreBlockPayload {
+        block_id: BlockId::from_trusted(A),
+        deleted_at_ref: 10,
+    });
+    let ops = vec![apply_at(delete, 10).await, apply_at(restore, 20).await];
+    let inherited = async || {
+        sqlx::query_scalar::<_, String>("SELECT block_id FROM block_tag_inherited")
+            .fetch_all(&pool)
+            .await
+            .expect("inherited")
+    };
+    assert_eq!(inherited().await, [B]);
+
+    let booted = crate::loro::shared::LoroState::new();
+    booted
+        .registry
+        .with_engine(&DocKey::vault(), DEVICE_ID, |engine| engine.import(&saved))
+        .expect("engine")
+        .expect("import");
+    let task = MaterializeTask::ReplayApplyOps(Arc::new(ops), ReplayDirtyParents::new());
+    super::handle_foreground_task(&pool, &task, &booted)
+        .await
+        .expect("replay");
+    assert_eq!(inherited().await, [B]);
 }
 
 /// Boot replays the ops above the last saved engine over SQL that already
@@ -1669,6 +1749,7 @@ async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached(
             position: Some(0),
             index: None,
             content: id.into(),
+            space_id: None,
         });
         apply_at(create, 1).await;
         sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id = ?")
@@ -1691,14 +1772,18 @@ async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached(
 
     let saved = live
         .registry
-        .with_engine(&space, DEVICE_ID, |engine| engine.export_snapshot())
+        .with_engine(&doc_of(&space), DEVICE_ID, |engine| {
+            engine.export_snapshot()
+        })
         .expect("engine")
         .expect("export");
     let tombstones = |state: &crate::loro::shared::LoroState| {
         [A, B, C, D].map(|id| {
             state
                 .registry
-                .with_engine(&space, DEVICE_ID, |engine| engine.read_deleted_at(id))
+                .with_engine(&doc_of(&space), DEVICE_ID, |engine| {
+                    engine.read_deleted_at(id)
+                })
                 .expect("engine")
                 .expect("read")
         })
@@ -1717,7 +1802,7 @@ async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached(
     let booted = crate::loro::shared::LoroState::new();
     booted
         .registry
-        .with_engine(&space, DEVICE_ID, |engine| engine.import(&saved))
+        .with_engine(&doc_of(&space), DEVICE_ID, |engine| engine.import(&saved))
         .expect("engine")
         .expect("import");
     let replay = async |record| {
@@ -1764,8 +1849,8 @@ async fn a_replayed_delete_and_restore_reach_every_block_the_live_apply_reached(
     let purged = apply_at(purge, 60).await;
     replay(purged).await;
     assert_eq!(
-        [A, B, C, D].map(|id| booted.registry.spaces_containing(id).len()),
-        [0; 4],
-        "no row names a space any more, and the purge still finds the doc"
+        [A, B, C, D].map(|id| booted.registry.holds_block(id)),
+        [false; 4],
+        "no row names a space any more, and the purge still reaches the doc"
     );
 }

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT page_id AS \"page_id!: String\", alias\n           FROM page_aliases ORDER BY page_id, alias",
+  "describe": {
+    "columns": [
+      {
+        "name": "page_id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "page_aliases",
+            "name": "page_id"
+          }
+        }
+      },
+      {
+        "name": "alias",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "page_aliases",
+            "name": "alias"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ebf993e262ad51461386fbb9e618422b902ebb5856d2be813d0dcd8660776dc2"
+}

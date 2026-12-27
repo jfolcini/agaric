@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE loro_sync_inbox SET purged_ids = ? WHERE id IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "3517acd71a8b07a1f90a96e1f3e2fc08406f7441d8cf7f7cedcd3b13613a64fe"
+}

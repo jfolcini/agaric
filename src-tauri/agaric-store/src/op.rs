@@ -177,6 +177,11 @@ pub struct CreateBlockPayload {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<i64>,
     pub content: String,
+    /// The space a top-level page or tag is created in. `None` for a block
+    /// under a parent, a space's own block, and creates written before format
+    /// 11, which a `space` `set_property` follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space_id: Option<BlockId>,
 }
 
 /// Payload for the `edit_block` op — replaces a block's content with `to_text`, tracking the previous edit for conflict detection.
@@ -1191,6 +1196,7 @@ mod tests {
                 position: Some(1),
                 index: None,
                 content: "hello".into(),
+                space_id: None,
             }),
             OpPayload::EditBlock(EditBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),
@@ -1416,6 +1422,7 @@ mod tests {
             position: None,
             index: None,
             content: String::new(),
+            space_id: None,
         });
         let json = serde_json::to_string(&p).unwrap();
         assert!(
@@ -1497,6 +1504,7 @@ mod tests {
             position: None,
             index: Some(2),
             content: "x".into(),
+            space_id: None,
         });
         let cjson = serde_json::to_string(&create).unwrap();
         assert!(
@@ -2127,6 +2135,7 @@ mod tests {
             position: None,
             index: None,
             content: text.into(),
+            space_id: None,
         });
         let json = serde_json::to_string(&payload).unwrap();
         let deser: OpPayload = serde_json::from_str(&json).unwrap();
@@ -2290,6 +2299,7 @@ mod tests {
             position: Some(1),
             index: None,
             content: "test".into(),
+            space_id: None,
         });
         // Already uppercase from construction
         assert_eq!(payload.block_id(), Some(upper));

@@ -496,7 +496,7 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
     );
     let started = std::time::Instant::now();
 
-    // Fill it from the per-space Loro snapshots. The marker also catches a
+    // Fill it from the Loro snapshot. The marker also catches a
     // recovery a crash or a skipped space left unfinished on an earlier boot,
     // when `blocks` is present again.
     if blocks_recovered || engine_reproject_pending(pool).await? {

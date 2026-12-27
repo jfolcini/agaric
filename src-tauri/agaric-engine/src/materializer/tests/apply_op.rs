@@ -14,6 +14,7 @@ async fn apply_op_create() {
             position: Some(1),
             index: None,
             content: "hello from remote".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -42,28 +43,26 @@ async fn apply_op_create() {
         "position should match created block position"
     );
 }
-// Prove the SQL-only fallback instrumentation actually fires. The
-// created block is a bare content block with no `space` ancestor, so the
-// create flows through `apply_create_block_sql_only` (the SpaceUnresolved
-// fallback arm — the only remaining trigger after #2249/#2250 deleted
-// EngineUninit), which calls `sql_only_fallback::record`. The counter is
-// process-global and monotonic, so a `>` assertion is robust under test
-// parallelism.
+// The fallback is counted: the created block hangs under one the engine lacks.
+// The counter is process-global and monotonic, so a `>` assertion is robust
+// under test parallelism.
 #[tokio::test]
 async fn apply_op_create_records_sql_only_fallback() {
     use crate::materializer::handlers::sql_only_fallback;
     let before = sql_only_fallback::count();
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
+    insert_block_direct(&pool, "APPLY_FALLBACK_P", "page", "parent").await;
     let r = make_op_record(
         &pool,
         OpPayload::CreateBlock(CreateBlockPayload {
             block_id: BlockId::test_id("APPLY_FALLBACK_1"),
             block_type: "content".into(),
-            parent_id: None,
+            parent_id: Some(BlockId::test_id("APPLY_FALLBACK_P")),
             position: Some(1),
             index: None,
             content: "fallback instrumentation".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -81,7 +80,7 @@ async fn apply_op_create_records_sql_only_fallback() {
     // ...and the fallback was observed by the instrumentation.
     assert!(
         sql_only_fallback::count() > before,
-        "apply_op create on a space-less block must record a SQL-only fallback"
+        "apply_op create under a block the engine lacks must record a SQL-only fallback"
     );
 }
 #[tokio::test]
@@ -99,6 +98,7 @@ async fn apply_op_create_idempotent() {
             position: Some(1),
             index: None,
             content: "from remote".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -224,14 +224,7 @@ async fn apply_op_purge() {
     );
 }
 
-// `apply_purge_block_via_loro` was the sole engine-routed apply helper
-// that did NOT record a SQL-only fallback on its two early-return arms, so a
-// purge that fell back was invisible to the instrumentation every sibling
-// (create/edit/delete/…) surfaces. `insert_block_direct` below writes the
-// block straight to SQL with no `space_id`, so `resolve_block_space` misses
-// and the purge takes the `SpaceUnresolved` fallback arm; this test asserts
-// the counter moves. The counter is process-global + monotonic, so `>` is
-// robust under nextest parallelism.
+// A purge of a block the engine lacks is counted too.
 #[tokio::test]
 async fn apply_op_purge_records_sql_only_fallback() {
     use crate::materializer::handlers::sql_only_fallback;
@@ -264,7 +257,7 @@ async fn apply_op_purge_records_sql_only_fallback() {
     // ...and the fallback is now observed by the instrumentation.
     assert!(
         sql_only_fallback::count() > before,
-        "apply_op purge on a block with no resolvable space must record a SQL-only fallback"
+        "apply_op purge of a block the engine lacks must record a SQL-only fallback"
     );
 }
 #[tokio::test]
@@ -379,6 +372,7 @@ async fn fg_retry_success() {
             position: Some(0),
             index: None,
             content: "retry test".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -458,6 +452,7 @@ async fn fg_lifecycle() {
             position: Some(0),
             index: None,
             content: "lifecycle".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -505,6 +500,7 @@ async fn batch_partial_failure() {
             position: Some(0),
             index: None,
             content: "batch good".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -533,6 +529,7 @@ async fn apply_op_success() {
             position: Some(0),
             index: None,
             content: "success".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -579,6 +576,7 @@ async fn apply_op_different_device_trips_single_device_cursor_assert() {
             position: Some(0),
             index: None,
             content: "from other device".into(),
+            space_id: None,
         }),
     )
     .await
@@ -594,6 +592,7 @@ async fn apply_op_different_device_trips_single_device_cursor_assert() {
             position: Some(1),
             index: None,
             content: "from this device".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -620,6 +619,7 @@ async fn apply_op_same_device_does_not_trip_single_device_cursor_assert() {
             position: Some(0),
             index: None,
             content: "single device".into(),
+            space_id: None,
         }),
     )
     .await;

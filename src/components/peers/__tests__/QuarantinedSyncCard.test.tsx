@@ -17,7 +17,6 @@ import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { relaunchApp } from '@/lib/relaunch-app'
-import { useSpaceStore } from '@/stores/space'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -33,7 +32,7 @@ function slot(fields: Partial<QuarantinedSlot>): QuarantinedSlot {
   return {
     id: 1,
     inbox_id: 1,
-    space_id: 'SPACE_WORK',
+    space_id: 'VAULT',
     byte_len: 2048,
     declared_end_vv: '[]',
     last_reason: 'replay failed: corrupt blob',
@@ -51,17 +50,19 @@ function serve(list: QuarantinedSlotList) {
 beforeEach(() => {
   vi.clearAllMocks()
   queryClient.clear()
-  useSpaceStore.setState({
-    availableSpaces: [{ id: 'SPACE_WORK', name: 'Work', accent_color: null }],
-  })
 })
 
 describe('QuarantinedSyncCard', () => {
-  it('lists each delta with its space, first-seen time, size and reason', async () => {
+  it('lists each delta with its first-seen time, size and reason', async () => {
     serve({
       slots: [
-        slot({ id: 2, space_id: 'SPACE_WORK' }),
-        slot({ id: 1, space_id: 'SPACE_GONE', byte_len: 512, last_reason: 'shortfall: peer 7' }),
+        slot({ id: 2 }),
+        slot({
+          id: 1,
+          first_seen_at_ms: NOW - 5 * HOUR,
+          byte_len: 512,
+          last_reason: 'shortfall: peer 7',
+        }),
       ],
       total: 2,
     })
@@ -72,12 +73,9 @@ describe('QuarantinedSyncCard', () => {
     })
     const rows = within(card).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent('Work')
     expect(rows[0]).toHaveTextContent('First seen 3h ago · 2.0 KB')
     expect(rows[0]).toHaveTextContent('replay failed: corrupt blob')
-    // A deleted space is no longer in the store: the raw id stands in.
-    expect(rows[1]).toHaveTextContent('SPACE_GONE')
-    expect(rows[1]).toHaveTextContent('First seen 3h ago · 512 B')
+    expect(rows[1]).toHaveTextContent('First seen 5h ago · 512 B')
     expect(rows[1]).toHaveTextContent('shortfall: peer 7')
   })
 
@@ -152,26 +150,23 @@ function serveQuarantine(
   )
 }
 
-function retryButton(space: string) {
-  return screen.getByRole('button', { name: t('sync.quarantineRetryLabel', { space }) })
+function retryButton(when: string) {
+  return screen.getByRole('button', { name: t('sync.quarantineRetryLabel', { when }) })
 }
 
 describe('QuarantinedSyncCard › Retry', () => {
   it('retries the delta, and the row leaves the re-queried list', async () => {
     const user = userEvent.setup()
-    serveQuarantine([
-      slot({ id: 2, space_id: 'SPACE_WORK' }),
-      slot({ id: 1, space_id: 'SPACE_GONE' }),
-    ])
+    serveQuarantine([slot({ id: 2 }), slot({ id: 1, first_seen_at_ms: NOW - 5 * HOUR })])
     render(<QuarantinedSyncCard />)
     await screen.findByRole('region')
 
-    await user.click(retryButton('Work'))
+    await user.click(retryButton('3h ago'))
 
     await waitFor(() => {
       expect(screen.getAllByRole('listitem')).toHaveLength(1)
     })
-    expect(screen.getByRole('listitem')).toHaveTextContent('SPACE_GONE')
+    expect(screen.getByRole('listitem')).toHaveTextContent('5h ago')
     expect(mockedInvoke).toHaveBeenCalledWith('readmit_quarantined_sync_slot', { id: 2 })
   })
 
@@ -181,7 +176,7 @@ describe('QuarantinedSyncCard › Retry', () => {
     render(<QuarantinedSyncCard />)
     await screen.findByRole('region')
 
-    await user.click(retryButton('Work'))
+    await user.click(retryButton('3h ago'))
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledTimes(1)
@@ -207,7 +202,7 @@ describe('QuarantinedSyncCard › Retry', () => {
     const { container } = render(<QuarantinedSyncCard />)
     await screen.findByRole('region')
 
-    await user.click(retryButton('Work'))
+    await user.click(retryButton('3h ago'))
 
     await waitFor(() => {
       expect(container).toBeEmptyDOMElement()
@@ -224,7 +219,7 @@ describe('QuarantinedSyncCard › Retry', () => {
     render(<QuarantinedSyncCard />)
     await screen.findByRole('region')
 
-    await user.click(retryButton('Work'))
+    await user.click(retryButton('3h ago'))
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(t('sync.quarantineRetryFailed'))
@@ -239,25 +234,25 @@ describe('QuarantinedSyncCard › Retry', () => {
     // The row stays, and so does a usable Retry.
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
     await waitFor(() => {
-      expect(retryButton('Work')).toBeEnabled()
+      expect(retryButton('3h ago')).toBeEnabled()
     })
   })
 
   it('disables Retry while a retry is pending, and has no a11y violations then', async () => {
     const user = userEvent.setup()
     serveQuarantine(
-      [slot({ id: 2 }), slot({ id: 1, space_id: 'SPACE_GONE' })],
+      [slot({ id: 2 }), slot({ id: 1, first_seen_at_ms: NOW - 5 * HOUR })],
       () => new Promise(() => {}),
     )
     const { container } = render(<QuarantinedSyncCard />)
     await screen.findByRole('region')
 
-    await user.click(retryButton('Work'))
+    await user.click(retryButton('3h ago'))
 
     await waitFor(() => {
-      expect(retryButton('Work')).toBeDisabled()
+      expect(retryButton('3h ago')).toBeDisabled()
     })
-    expect(retryButton('SPACE_GONE')).toBeDisabled()
+    expect(retryButton('5h ago')).toBeDisabled()
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
     })

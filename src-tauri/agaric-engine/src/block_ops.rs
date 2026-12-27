@@ -171,7 +171,7 @@ pub fn typed_property_args_for_registry_value(
 /// Pure per-block create validation: block_type membership + content-length
 /// cap. Extracted from [`create_block_in_tx`]'s former inline steps 1 / 1c so
 /// `create_blocks_batch_inner` can PRE-validate every spec BEFORE the first
-/// `apply_op_tx` call commits a block into the shared per-space Loro
+/// `apply_op_tx` call commits a block into the shared Loro
 /// engine — a mid-batch shape rejection must not leave earlier specs applied
 /// in the (non-transactional) engine while SQL + op_log roll back.
 pub fn validate_create_block_shape(block_type: &str, content: &str) -> Result<(), AppError> {
@@ -287,7 +287,7 @@ async fn validate_parent_in_tx(
 
     // 2b. Referential cross-space integrity — validated BEFORE the engine
     // apply in `create_block_in_tx`. `apply_op_tx` COMMITS the block
-    // into the shared per-space LoroDoc, and the engine has no rollback:
+    // into the shared LoroDoc, and the engine has no rollback:
     // running this fallible check after it (the old post-INSERT ordering)
     // left a phantom committed node in the CRDT on rejection — op_log + SQL
     // rolled back while the block kept exporting over sync. A non-page
@@ -328,20 +328,12 @@ pub(crate) async fn live_child_count(
     .await?)
 }
 
-/// #1257 engine-absent append position parity. The engine path ranks the whole
-/// sibling group densely, so an append lands at `MAX(live position) + 1`. The
-/// SQL-only fallback (space unresolved) instead writes the payload's
-/// provisional rank: `index + 1`, or the sentinel `i64::MAX` for a top-level
-/// append, which carries no `index`. With tombstoned siblings ahead of the live
-/// tail, `index + 1` (`index` being the live-child count) sorts before a
-/// live sibling, so both shapes — the sentinel, or a rank below the live tail —
-/// are lifted to the concrete rank here. When the engine ran, its rank is
-/// already past every live sibling it knows, so this is a no-op, except in the
-/// #2250 window, where SQL holds live siblings the engine lacks: that rank can
-/// sit below theirs and is lifted, which is harmless, since the block stays
-/// last among its live siblings. A create whose re-rank its transaction defers
-/// ([`create_block_in_chunk`]) takes its engine rank back at the flush. The
-/// op-log payload is untouched, only the projected SQL column.
+/// #1257 engine-absent append position parity. The engine ranks the whole
+/// sibling group densely, so an append lands at `MAX(live position) + 1`. A
+/// create under a parent the engine lacks writes the payload's provisional rank
+/// instead, `index + 1`, which can sort before a live sibling: lift it here. A
+/// create whose re-rank its transaction defers ([`create_block_in_chunk`])
+/// takes its engine rank back at the flush.
 async fn restore_bare_append_position_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     parent_id: Option<&str>,
@@ -357,8 +349,7 @@ async fn restore_bare_append_position_in_tx(
     .fetch_one(&mut **tx)
     .await?;
     sqlx::query!(
-        "UPDATE blocks SET position = ? \
-         WHERE id = ? AND (position = 9223372036854775807 OR position < ?)",
+        "UPDATE blocks SET position = ? WHERE id = ? AND position < ?",
         next_pos,
         block_id_str,
         next_pos,
@@ -411,7 +402,29 @@ pub async fn create_block_in_tx(
     client_id: Option<BlockId>,
 ) -> Result<(BlockRow, op_log::OpRecord), AppError> {
     create_block_in_chunk(
-        tx, state, device_id, block_type, content, parent_id, index, client_id, None,
+        tx, state, device_id, block_type, content, parent_id, index, None, client_id, None,
+    )
+    .await
+}
+
+/// [`create_block_in_tx`] for a page or tag of `space_id`. The create op names
+/// the space, so at no moment is the block in none.
+#[allow(clippy::too_many_arguments)]
+pub async fn create_block_in_space(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    block_type: &str,
+    content: String,
+    parent_id: Option<String>,
+    index: Option<i64>,
+    space_id: &str,
+    client_id: Option<BlockId>,
+) -> Result<(BlockRow, op_log::OpRecord), AppError> {
+    let space = Some(BlockId::from_trusted(space_id));
+    let block_type = block_type.to_owned();
+    create_block_in_chunk(
+        tx, state, device_id, block_type, content, parent_id, index, space, client_id, None,
     )
     .await
 }
@@ -431,6 +444,8 @@ pub async fn create_block_in_chunk(
     content: String,
     parent_id: Option<String>,
     index: Option<i64>,
+    // The space of a page or tag ([`create_block_in_space`]).
+    space_id: Option<BlockId>,
     client_id: Option<BlockId>,
     chunk: Option<&mut crate::apply::kernel::ChunkAccumulator>,
 ) -> Result<(BlockRow, op_log::OpRecord), AppError> {
@@ -457,7 +472,7 @@ pub async fn create_block_in_chunk(
     // `position` has no slot to restore. The block lands at that slot, before
     // any trailing tombstone, as Enter at the end of the last block places one;
     // a slotless append went after them. A top-level append keeps `None`: root
-    // slots are per-space in the engine but global in SQL, and nothing moves a
+    // slots count the space's own blocks in the engine and all of them in SQL, and nothing moves a
     // top-level block.
     let appended = index.is_none();
     let index = match (index, parent_id.as_deref()) {
@@ -479,6 +494,7 @@ pub async fn create_block_in_chunk(
         position: None,
         index,
         content: content.clone(),
+        space_id,
     };
 
     let op_record = op_log::append_local_op_in_tx(
@@ -489,34 +505,11 @@ pub async fn create_block_in_chunk(
     )
     .await?;
 
-    // #2344/#2325 route the just-appended `op_record` through `apply_op_tx`,
-    // what the collapsed apply-projection entry point (`apply_op_projected`)
-    // runs when it does not advance the cursor, IN this transaction, INSTEAD
-    // of the direct `apply_create_block_via_loro` call — the CreateBlock arm
-    // of the apply-path collapse. This is the SAME engine-apply + SQL
-    // projection the boot-replay / sync `ApplyOp` path uses, so the LOCAL and
-    // REMOTE create paths share one entry point. `apply_op_tx` re-derives the
-    // `CreateBlockPayload` from `op_record.payload` and runs the SAME
-    // `apply_create_block_via_loro`
-    // (resolve space → per-space Loro engine apply → `project_create_block_to_sql`
-    // INSERT of the engine's dense rank → `reproject_dense_positions` +
-    // `inherit_parent_tags`), PLUS the in-tx maintenance the Create arm of
-    // `apply_op_tx` runs via `maintain_pages_cache_counts_after_op`: the #2349
-    // non-page `page_id`/`space_id` stamp AND the owning-page `pages_cache`
-    // count recompute + `reindex_block_links`, so LOCAL and REMOTE create
-    // commit identical state (the `..._identical_rows_2250` pin compares
-    // page_id/space_id too). The apply cursor stays put: the
-    // snapshot pass, not the command, moves it past LOCAL ops
-    // (see `apply_op_projected`). If the block's space
-    // can't be resolved (#2250: `SpaceUnresolved` — e.g. a brand-new top-level
-    // page before its `SetProperty(space)`), the helper internally FALLS BACK
-    // to the SQL-only projection, so the row is never skipped and we never
-    // crash. `apply_op_tx` runs neither LOCAL-only step, so they stay outside
-    // it: `validate_parent_in_tx` above, `restore_bare_append_position_in_tx`
-    // below.
-    // `apply_op_tx` borrows `&op_record` here (it is returned to the
-    // caller unmoved, for commit + dispatch). Create has no cascade,
-    // so the returned `ApplyEffects` is empty and discarded.
+    // The same apply boot replay runs, in this transaction, so both commit
+    // identical rows. It leaves the apply cursor alone (the snapshot pass moves
+    // it past local ops) and runs neither local-only step: `validate_parent_in_tx`
+    // above, `restore_bare_append_position_in_tx` below. A create has no
+    // cascade, so the returned effects are empty.
     // With no `chunk` the dense-position reprojection and the count
     // recompute run inline here; with one they wait for its flush.
     crate::apply::kernel::apply_op_tx(&mut *tx, &op_record, chunk, state).await?;
@@ -528,8 +521,9 @@ pub async fn create_block_in_chunk(
     // non-page blocks, shared with the REMOTE `ApplyOp` path.
     let block_id_str = block_id.as_str();
 
-    // #1257 engine-absent append position parity.
-    if appended {
+    // #1257 engine-absent append position parity. A top-level block is always in
+    // the engine.
+    if appended && parent_id.is_some() {
         restore_bare_append_position_in_tx(tx, parent_id.as_deref(), block_id_str).await?;
     }
 
@@ -1149,7 +1143,7 @@ async fn validate_space_target_in_tx(
     // documented membership model; see `move_blocks_to_space_inner`'s
     // doc comment and `cache::page_id::rebuild_space_ids`). Stamping a
     // CONTENT block into a foreign space mis-scopes every space-filtered
-    // read and mis-routes all later per-space engine applies for the
+    // read and mis-routes all later engine applies for the
     // block (reachable via the generic `set_property` IPC/MCP path), so
     // reject loudly at the LOCAL command boundary. The tag
     // adoption/migration paths append their `SetProperty(space)` ops
@@ -1349,18 +1343,15 @@ pub async fn set_property_value_in_tx(
     // 4. #1257 route the property write through the SAME engine-apply +
     // projection the boot-replay / sync `ApplyOp` path uses, IN this CommandTx,
     // INSTEAD of the inline reserved-column / `space` fan-out / `block_properties`
-    // INSERT branches. `apply_set_property_via_loro` resolves the block's space,
-    // applies the typed value to the per-space Loro engine (sync guard, dropped
+    // INSERT branches. `apply_set_property_via_loro` applies the typed
+    // value to the engine (sync guard, dropped
     // before any `.await`), then `project_set_property_to_sql` runs the IDENTICAL
     // per-key SQL (reserved → `blocks` column UPDATE; `space` → the
     // `space_id` page-group fan-out; non-reserved → `INSERT OR REPLACE INTO
     // block_properties`). We do NOT call `apply_op_tx` / `advance_apply_cursor`:
     // the snapshot pass, not the command, moves the apply cursor past LOCAL ops
-    // (see `apply_op_projected`). If the block's space can't be resolved
-    // (#2250: `SpaceUnresolved`, the only remaining sql_only trigger), the
-    // helper internally FALLS BACK
-    // to `apply_set_property_sql_only`, which runs the SAME projection — so the
-    // row is never skipped and we never crash. The up-front `space`-registration
+    // (see `apply_op_projected`).
+    // The up-front `space`-registration
     // Validation above is preserved regardless.
     // Route through the collapsed single-entry-point projection
     // (`advance_cursor = false`). It re-derives the `SetPropertyPayload`
@@ -1450,75 +1441,6 @@ pub async fn delete_blocks_in_subtree(
 // no transaction and run inside the caller's IMMEDIATE tx, preserving the #110
 // raw-write-tx convention.
 // ===========================================================================
-
-/// Which `deleted_at` transition to apply across a JSON id-array cohort.
-///
-/// The three variants preserve the three distinct predicates the former
-/// app-crate cohort UPDATEs used, all sharing one `json_each(?1)` membership
-/// shape.
-pub enum CohortDeletedAt {
-    /// Soft-delete: stamp `deleted_at = <ts>` on LIVE (`deleted_at IS NULL`)
-    /// cohort members. Idempotent under re-run.
-    Stamp(i64),
-    /// Restore a specific delete cohort: clear `deleted_at` on members whose
-    /// `deleted_at` still equals the originating delete's `<ref>` timestamp.
-    ClearWhereRef(i64),
-    /// Bulk restore: clear `deleted_at` on ANY tombstoned
-    /// (`deleted_at IS NOT NULL`) cohort member.
-    ClearAll,
-}
-
-/// Apply a `deleted_at` transition across the cohort whose ids are the values
-/// of the bound JSON array `ids_json` (`SELECT value FROM json_each(?1)`).
-/// Returns the number of `blocks` rows updated.
-///
-/// Migrated call sites: bulk delete / restore cohort UPDATEs in
-/// `commands::blocks::crud` and the undo/revert cascade UPDATEs in
-/// `commands::history`.
-pub async fn write_cohort_deleted_at_json(
-    conn: &mut sqlx::SqliteConnection,
-    ids_json: &str,
-    op: CohortDeletedAt,
-) -> Result<u64, AppError> {
-    // dynamic-sql: one static per-variant literal selected by match (no user
-    // input interpolated); each is byte-identical to the former app-crate
-    // cohort UPDATE. Runtime form because the three predicates share one
-    // json_each membership shape.
-    let sql: &str = match op {
-        CohortDeletedAt::Stamp(_) => {
-            "UPDATE blocks SET deleted_at = ?2 \
-             WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at IS NULL"
-        }
-        CohortDeletedAt::ClearWhereRef(_) => {
-            "UPDATE blocks SET deleted_at = NULL \
-             WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at = ?2"
-        }
-        CohortDeletedAt::ClearAll => {
-            "UPDATE blocks SET deleted_at = NULL \
-             WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at IS NOT NULL"
-        }
-    };
-    // dynamic-sql: per-variant static literal selected at runtime (see match above).
-    let mut q = sqlx::query(sql).bind(ids_json);
-    match op {
-        CohortDeletedAt::Stamp(ts) | CohortDeletedAt::ClearWhereRef(ts) => q = q.bind(ts),
-        CohortDeletedAt::ClearAll => {}
-    }
-    Ok(q.execute(conn).await?.rows_affected())
-}
-
-/// Clear `deleted_at` on EVERY tombstoned row (bulk "restore all"). Returns
-/// the number of rows restored. (`crud::restore_all_deleted_inner`.)
-pub async fn clear_all_deleted_at(conn: &mut sqlx::SqliteConnection) -> Result<u64, AppError> {
-    // dynamic-sql: byte-identical to the former app-crate literal.
-    Ok(
-        // dynamic-sql: byte-identical moved app-crate literal (see fn doc).
-        sqlx::query("UPDATE blocks SET deleted_at = NULL WHERE deleted_at IS NOT NULL")
-            .execute(conn)
-            .await?
-            .rows_affected(),
-    )
-}
 
 /// Rebuild `page_id` for the whole table after a bulk restore: pages
 /// self-reference, then a single recursive walk propagates each page's id

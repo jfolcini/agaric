@@ -21,10 +21,9 @@
 //!   current [`SyncState`] (out-of-order messages transition to
 //!   [`SyncState::Failed`]).
 //! * Computing what to send the remote in response to its
-//!   `HeadExchange` — one [`SyncMessage::LoroSync`] per registered
-//!   space (built from [`agaric_engine::loro::shared`]'s
+//!   `HeadExchange` — one [`SyncMessage::LoroSync`] (built from [`agaric_engine::loro::shared`]'s
 //!   [`agaric_engine::loro::registry::LoroEngineRegistry`]).  When the
-//!   registry exists but is empty (no spaces touched yet) we
+//!   registry exists but is empty (nothing written yet) we
 //!   short-circuit straight to `SyncComplete` — no streaming-phase
 //!   payload — and the remote's state validation accepts
 //!   `SyncComplete` in `ExchangingHeads` to absorb the empty-stream
@@ -125,7 +124,7 @@ fn peer_is_older_from_engine_refusal(message: &str) -> Option<bool> {
 ///   match the peer the daemon connected to, and (2) the
 ///   `SyncComplete` fallback described above.
 ///
-/// * **`pending_loro_messages`** holds the
+/// * **`pending_loro_message`** holds the
 ///   [`LoroSyncMessage`](crate::sync_protocol::loro_sync_types::LoroSyncMessage)s
 ///   we owe the remote.  Populated when entering
 ///   [`SyncState::StreamingOps`] (after processing the remote's
@@ -163,14 +162,11 @@ pub struct SyncOrchestrator {
     host: Arc<dyn ApplyHost>,
     pub state: SyncState,
     session: SyncSession,
-    /// Pending [`LoroSyncMessage`]s queued for streaming. Populated
-    /// when entering [`SyncState::StreamingOps`] from
-    /// [`agaric_engine::loro::shared`] (one message per registered space — a
-    /// [`LoroSyncMessage::Update`] delta when the initiator advertised a
-    /// version vector for that space in its `HeadExchange`, otherwise a
-    /// full [`LoroSyncMessage::Snapshot`]); drained one per call to
+    /// The document's message, queued when [`SyncState::StreamingOps`] is
+    /// entered: a [`LoroSyncMessage::Update`] when the initiator advertised a
+    /// version vector, otherwise a [`LoroSyncMessage::Snapshot`]. Taken by
     /// [`next_message`](Self::next_message).
-    pending_loro_messages: VecDeque<crate::sync_protocol::loro_sync_types::LoroSyncMessage>,
+    pending_loro_message: Option<crate::sync_protocol::loro_sync_types::LoroSyncMessage>,
     remote_device_id: Option<String>,
     /// When set, the orchestrator validates that the remote device_id
     /// received in HeadExchange matches this expected peer identity.
@@ -213,13 +209,13 @@ pub struct SyncOrchestrator {
     /// starves the reverse direction (`peers_due_for_resync` never finds
     /// the initiator overdue under sustained activity).
     streamed_to_peer: bool,
-    /// The peer's per-space Loro version vectors as advertised in this
+    /// The peer's Loro version vectors as advertised in this
     /// session's `HeadExchange`, stashed so the streamer can persist them to
     /// `peer_refs.loro_vv_bytes` **on session completion** (not at handshake —
     /// a session that fails mid-stream must not record a frontier the peer
     /// never actually received). Read back on the next session as the
-    /// incremental-export floor when the initiator advertises no vv for a
-    /// space, retiring the every-tick full-snapshot churn.
+    /// incremental-export floor when the initiator advertises no
+    /// vv, retiring the every-tick full-snapshot churn.
     peer_advertised_loro_vvs: Vec<crate::sync_protocol::types::SpaceVersionVector>,
     /// See [`Self::peer_holds_news`].
     peer_holds_news: bool,
@@ -229,7 +225,7 @@ pub struct SyncOrchestrator {
     /// via [`collect_ops_for_peer`] when building the streaming reply.
     peer_advertised_heads: Vec<DeviceHead>,
     /// audit-only op-log batches queued for the peer, drained
-    /// after [`pending_loro_messages`] by [`next_message`](Self::next_message)
+    /// after [`pending_loro_message`] by [`next_message`](Self::next_message)
     /// so op records ride the tail of the same streaming phase as the
     /// `LoroSync` deltas. Each entry becomes one
     /// [`SyncMessage::OpLogBatch`]; the receiver hands every record to
@@ -248,13 +244,6 @@ pub struct SyncOrchestrator {
     /// that rebuild and flushes the materializer, so the audit write runs
     /// uncontended.
     pending_ingest_records: Vec<OpTransfer>,
-    /// This session's claim on the registry's in-flight inbound syncs,
-    /// taken before its first import and given up by the sweep that ends it
-    /// ([`complete_pull_session`](Self::complete_pull_session)), or by the
-    /// snapshot catch-up it hands off to. Pulls from different peers run at
-    /// once and share the deferred purges, so a sweep waits for the last of
-    /// them.
-    inbound: Option<agaric_engine::loro::registry::InboundSync>,
     event_sink: Option<Box<dyn crate::sync_events::SyncEventSink>>,
 }
 
@@ -277,7 +266,7 @@ impl SyncOrchestrator {
             device_id,
             host,
             state: SyncState::Idle,
-            pending_loro_messages: VecDeque::new(),
+            pending_loro_message: None,
             remote_device_id: None,
             expected_remote_id: None,
             refused_offers: Arc::default(),
@@ -292,7 +281,6 @@ impl SyncOrchestrator {
             peer_advertised_heads: Vec::new(),
             pending_op_batches: VecDeque::new(),
             pending_ingest_records: Vec::new(),
-            inbound: None,
             event_sink: None,
         }
     }
@@ -316,25 +304,20 @@ impl SyncOrchestrator {
         self.host.loro_state()
     }
 
-    /// Incremental sync: collect this device's per-space Loro version
-    /// vectors to advertise in `HeadExchange`. The responder uses them to
-    /// stream an incremental [`LoroSyncMessage::Update`] (the delta since
-    /// our vv) per space instead of a full snapshot. Empty when no Loro
-    /// state is initialised (the responder then falls back to snapshots).
+    /// This device's Loro version vector, to advertise in `HeadExchange`: the
+    /// responder sends the delta since it instead of a full snapshot. Empty
+    /// when no document is loaded, and the responder then sends a snapshot.
     fn collect_local_loro_vvs(&self) -> Vec<crate::sync_protocol::types::SpaceVersionVector> {
-        let state = self.loro_state();
-        let mut out = Vec::new();
-        for sid in state.registry.space_ids() {
-            // Read-only accessor: must NOT bump the registry dirty_count, or
-            // every initiated session would arm a spurious full-disk snapshot
-            // of all spaces — the opposite of this change's goal. `None` only
-            // races a concurrent unregister; the responder then sends a full
-            // snapshot for that space, which is safe.
-            if let Some(vv) = state.registry.loro_vv(&sid) {
-                out.push(crate::sync_protocol::types::SpaceVersionVector { space_id: sid, vv });
-            }
-        }
-        out
+        let vault = agaric_engine::loro::doc_key::DocKey::vault();
+        // Read-only accessor: must NOT bump the registry dirty_count, or every
+        // initiated session would arm a spurious full-disk snapshot.
+        let vv = self.loro_state().registry.loro_vv(&vault);
+        vv.map(|vv| crate::sync_protocol::types::SpaceVersionVector {
+            space_id: vault,
+            vv,
+        })
+        .into_iter()
+        .collect()
     }
 
     /// Set the authoritative remote device_id for this session.
@@ -582,7 +565,7 @@ impl SyncOrchestrator {
     /// Generate the initial `HeadExchange` message to kick off sync.
     pub async fn start(&mut self) -> Result<SyncMessage, AppError> {
         let heads = get_local_heads(&self.pool).await?;
-        // Advertise our per-space Loro version vectors so the responder can
+        // Advertise our Loro version vectors so the responder can
         // Ship deltas (Update) instead of full snapshots (#87 §10.5).
         let loro_vvs = self.collect_local_loro_vvs();
         // If we are mid-pairing (our pending-pairing marker holds the
@@ -702,8 +685,8 @@ impl SyncOrchestrator {
             }
             // SyncComplete valid in StreamingOps (Complete is terminal,
             // already caught above) and in ExchangingHeads (the
-            // empty-stream short-circuit: when the remote has zero
-            // registered spaces, `head_exchange_outgoing_loro` skips
+            // empty-stream short-circuit: when the remote has no
+            // document loaded, `head_exchange_outgoing_loro` skips
             // the streaming phase entirely and replies with
             // `SyncComplete` directly).
             (
@@ -733,8 +716,8 @@ impl SyncOrchestrator {
                 | SyncMessage::FileTransferComplete,
             ) => {}
             // OpLogBatch rides the tail of the streaming
-            // phase: the responder appends it after its LoroSync deltas (or,
-            // for a device with no registered spaces, as the sole stream), so
+            // phase: the responder appends it after its LoroSync (or,
+            // for a device with no document loaded, as the sole stream), so
             // it is valid in the same states as LoroSync — `StreamingOps`
             // (after ≥1 LoroSync) or `ExchangingHeads` (pure-audit stream, the
             // responder's first reply). The dispatch match below ingests each
@@ -854,7 +837,7 @@ impl SyncOrchestrator {
         self.remote_device_id = Some(remote_id.clone());
         self.session.remote_device_id = remote_id;
 
-        // Stash the peer's advertised per-space Loro VVs so the
+        // Stash the peer's advertised Loro VV so the
         // streamer can persist them to `peer_refs.loro_vv_bytes` on
         // session completion (churn-cutting export floor next round).
         self.peer_advertised_loro_vvs = loro_vvs.clone();
@@ -912,14 +895,6 @@ impl SyncOrchestrator {
             self.peer_holds_news = peer_advertises_news(&local_loro_vvs, &loro_vvs, &answered)?;
         }
 
-        // Outgoing streaming-phase payload is one
-        // [`SyncMessage::LoroSync`] per registered space (built
-        // from [`agaric_engine::loro::shared`]). If the registry exists
-        // but is empty the head-exchange short-circuits to
-        // `SyncMessage::SyncComplete` rather than emitting a
-        // zero-byte sentinel `LoroSync`. The initiator's advertised
-        // per-space version vectors select an incremental Update
-        // (delta since their vv) over a full snapshot where present.
         self.head_exchange_outgoing_loro(&loro_vvs).await
     }
 
@@ -927,34 +902,34 @@ impl SyncOrchestrator {
     /// set, then enqueue the derived-cache fan-out the projection did not do.
     async fn absorb_imported_loro(
         &mut self,
-        changed_blocks: &[agaric_core::ulid::BlockId],
+        (changed_blocks, purged_blocks): (
+            &[agaric_core::ulid::BlockId],
+            &[agaric_core::ulid::BlockId],
+        ),
         changed_page_ids: Vec<String>,
         changed_property_defs: usize,
     ) {
         // Accumulate the resolved page ids (deduped) across this session's inbound
         // LoroSync messages so the terminal `SyncEvent::Complete` carries the full
-        // targeted-invalidation set. A space with many touched pages, or a multi-space
-        // session, contributes them all here.
+        // targeted-invalidation set.
         for pid in changed_page_ids {
             if !self.session.changed_page_ids.contains(&pid) {
                 self.session.changed_page_ids.push(pid);
             }
         }
-        // This counts inbound LoroSync *messages* (one per space, each a full CRDT
-        // snapshot/update), not individual CRDT operations. The UI surfaces it as "Ops
+        // This counts inbound LoroSync *messages* (a snapshot or an update each), not individual CRDT operations. The UI surfaces it as "Ops
         // Received"; see the i18n tooltip, which is worded as "sync messages" to match
         // this semantics.
         self.session.ops_received = self.session.ops_received.saturating_add(1);
         // And this is the honest count beside it — the blocks the import actually
         // moved. `ops_received` is incremented once per inbound message even when that
         // message's delta was empty, which is the steady state of a converged pair, so it
-        // can never answer "did anything change". The blocks the session purges are
-        // counted when it sweeps them (`complete_pull_session`). A property definition
+        // can never answer "did anything change". A property definition
         // counts too: the frontend caches them, and reloads nothing on a count of zero.
         self.session.changed_blocks = self
             .session
             .changed_blocks
-            .saturating_add(changed_blocks.len())
+            .saturating_add(changed_blocks.len() + purged_blocks.len())
             .saturating_add(changed_property_defs);
         // #4: `apply_remote` wrote the per-block SQL projection (core columns, properties
         // incl. reserved hot-path columns, direct tag edges) and refreshed
@@ -968,7 +943,7 @@ impl SyncOrchestrator {
         // (mirrors `Materializer::dispatch_commit`).
         if let Err(e) = self
             .host
-            .enqueue_inbound_sync_rebuilds(changed_blocks, &[])
+            .enqueue_inbound_sync_rebuilds(changed_blocks, purged_blocks)
             .await
         {
             tracing::warn!(
@@ -981,11 +956,7 @@ impl SyncOrchestrator {
 
     /// Turn `apply_remote`'s unreachable-`from_vv` signal into the `ResetRequired`
     /// reply that hands the session to the daemon-level snapshot catch-up.
-    fn request_snapshot_fallback(
-        &mut self,
-        space_id: &agaric_store::space::SpaceId,
-        reason: &str,
-    ) -> SyncMessage {
+    fn request_snapshot_fallback(&mut self, reason: &str) -> SyncMessage {
         // The import was NOT
         // attempted because the peer's
         // `from_vv` is not reachable from
@@ -994,11 +965,7 @@ impl SyncOrchestrator {
         // daemon layer drive snapshot
         // catch-up via
         // `sync_daemon::snapshot_transfer`.
-        let full_reason = format!(
-            "loro-sync update from_vv unreachable for space {space_id}: \
-             {reason}",
-            space_id = space_id.as_str(),
-        );
+        let full_reason = format!("loro-sync update from_vv unreachable: {reason}");
         self.state = SyncState::ResetRequired;
         self.session.state = SyncState::ResetRequired;
         // Same side-exit as `on_head_exchange`'s
@@ -1045,8 +1012,6 @@ impl SyncOrchestrator {
         // The registry is always present (there is no
         // process-global `None`), so an
         // unimportable/corrupt payload is the sole failure here.
-        self.inbound
-            .get_or_insert_with(|| loro_state.registry.begin_inbound_sync());
         let outcome =
             match loro_sync::apply_remote(&self.pool, &loro_state.registry, &self.device_id, msg)
                 .await
@@ -1061,6 +1026,7 @@ impl SyncOrchestrator {
         match outcome {
             ApplyOutcome::Imported {
                 changed_blocks,
+                purged_blocks,
                 changed_page_ids,
                 changed_property_defs,
                 kept,
@@ -1069,11 +1035,15 @@ impl SyncOrchestrator {
                 if let Some(report) = loro_sync::local_text_kept_report(&kept) {
                     self.emit(report);
                 }
-                self.absorb_imported_loro(&changed_blocks, changed_page_ids, changed_property_defs)
-                    .await;
+                self.absorb_imported_loro(
+                    (&changed_blocks, &purged_blocks),
+                    changed_page_ids,
+                    changed_property_defs,
+                )
+                .await;
             }
-            ApplyOutcome::SnapshotFallbackRequested { space_id, reason } => {
-                return Ok(Some(self.request_snapshot_fallback(&space_id, &reason)));
+            ApplyOutcome::SnapshotFallbackRequested { reason } => {
+                return Ok(Some(self.request_snapshot_fallback(&reason)));
             }
         }
         // The old "shared state not initialised" failure arm is gone —
@@ -1081,25 +1051,14 @@ impl SyncOrchestrator {
         // so an un-importable LoroSync payload is unrepresentable here.
 
         if !is_last {
-            // A streamer with multiple registered spaces ships
-            // one `LoroSync` per space (only the last `is_last: true`).
-            // We just parked in `ApplyingOps` for the import above; if
-            // we return still in `ApplyingOps`, the NEXT space's
-            // `LoroSync` hits the state-validation match — which only
-            // accepts `LoroSync` in `StreamingOps | ExchangingHeads` —
-            // and the wildcard arm rejects it as "LoroSync received
-            // before HeadExchange", failing an otherwise valid
-            // multi-space session. Restore `StreamingOps` so the
-            // streaming phase continues to accept the remaining
-            // per-space messages.
+            // The op records follow. Back to `StreamingOps`, the state that
+            // accepts them.
             self.state = SyncState::StreamingOps;
             self.session.state = SyncState::StreamingOps;
-            return Ok(None); // wait for more LoroSync messages
+            return Ok(None);
         }
 
-        // Final LoroSync of the batch and no audit records follow
-        // (the responder sets `is_last` on the very last message across
-        // both queues). Transition to Complete and send our
+        // No audit records follow. Transition to Complete and send our
         // SyncComplete. Loro's import has already converged the engine
         // state, so no further merge step is needed.
         self.complete_pull_session().await
@@ -1159,7 +1118,7 @@ impl SyncOrchestrator {
             self.record_pull_in_tx(&peer_id, &last_hash).await?;
         }
 
-        // The streamer persists the peer's advertised per-space
+        // The streamer persists the peer's advertised
         // VVs now that the session has completed (the initiator acked
         // with this SyncComplete), so the next session can ship an
         // incremental Update from that frontier. No-op for the puller
@@ -1177,7 +1136,7 @@ impl SyncOrchestrator {
             changed_page_ids: self.session.changed_page_ids.clone(),
             // The honest change count. `Some(0)` here is a
             // converged no-op session and is what keeps the frontend
-            // silent; `ops_received` beside it is the per-space
+            // silent; `ops_received` beside it is the
             // message count and is a non-zero constant on exactly
             // that session.
             changed_blocks: Some(self.session.changed_blocks),
@@ -1299,8 +1258,8 @@ impl SyncOrchestrator {
 
             // ---- LoroSync ----------------------------
             // Dispatch each `LoroSync` payload to `apply_remote`. The
-            // sender never emits a zero-byte `Snapshot` for the no-
-            // spaces case, so the receiver always has real bytes to
+            // sender never emits a zero-byte `Snapshot` for the empty
+            // case, so the receiver always has real bytes to
             // import.
             //
             // `apply_remote` may return
@@ -1551,7 +1510,7 @@ impl SyncOrchestrator {
         Ok(())
     }
 
-    /// Persist the peer's advertised per-space Loro VVs to
+    /// Persist the peer's advertised Loro VVs to
     /// `peer_refs.loro_vv_bytes` on session completion.
     ///
     /// Only the streamer (responder) populates `peer_advertised_loro_vvs` — it
@@ -1620,123 +1579,67 @@ impl SyncOrchestrator {
         Ok(floor)
     }
 
-    /// Build and queue outgoing [`SyncMessage::LoroSync`] messages,
-    /// one per [`SpaceId`] currently held in the caller-supplied
-    /// `LoroState`'s registry (engine state is threaded in
-    /// explicitly; there is no process-global accessor).
+    /// Build and queue the reply to a `HeadExchange`: one
+    /// [`SyncMessage::LoroSync`] with the document, then the op records.
     ///
-    /// Strategy:
-    /// * Build one message per registered space via
-    ///   [`crate::sync_protocol::loro_sync::prepare_outgoing`]. When the
-    ///   initiator advertised a version vector for the space (looked up
-    ///   from `peer_vvs`), ship an incremental Update (the delta since
-    ///   that vv); otherwise — a space the initiator lacks, or an older
-    ///   peer that sent no vvs — ship a full Snapshot (`peer_vv = None`).
-    /// * Mark the **last** message with `is_last: true`; everything
-    ///   else with `is_last: false`. The receiver transitions to
-    ///   `Merging`/`Complete` when it processes the `is_last: true`
-    ///   message.
-    /// * If the registry has no spaces (Loro state not yet initialised,
-    ///   no spaces touched yet, etc.), short-circuit straight to
-    ///   [`SyncMessage::SyncComplete`] — no streaming-phase payload at
-    ///   all. The receiver's state validation accepts `SyncComplete` in
-    ///   `ExchangingHeads` so the peer advances cleanly without ever
-    ///   entering `StreamingOps`.
+    /// The document goes as an Update (the delta since the vv the initiator
+    /// advertised), or as a full Snapshot to one that advertised none. The last
+    /// message of the stream carries `is_last: true`, which tells the receiver
+    /// to complete.
     ///
-    /// State transition: `ExchangingHeads` → `StreamingOps` (when at
-    /// least one space is registered) or `ExchangingHeads` →
-    /// `Complete` (empty-stream short-circuit).
+    /// With no document loaded and no op record to send, the reply is
+    /// [`SyncMessage::SyncComplete`]: the receiver accepts it in
+    /// `ExchangingHeads` and never enters `StreamingOps`.
+    ///
+    /// State transition: `ExchangingHeads` → `StreamingOps`, or →
+    /// `Complete` when there is nothing to send.
     #[tracing::instrument(skip_all, err)]
     async fn head_exchange_outgoing_loro(
         &mut self,
         peer_vvs: &[crate::sync_protocol::types::SpaceVersionVector],
     ) -> Result<Option<SyncMessage>, AppError> {
         use crate::sync_protocol::loro_sync;
-        use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
 
-        // Snapshot the registry's currently-registered space ids
-        // (engine state is always present — threaded from the
-        // materializer / test override; an empty registry simply means
-        // nothing to ship).
+        // Engine state is always present — threaded from the materializer or a
+        // test override; an empty registry simply means nothing to ship.
         let loro_state = self.loro_state();
-        let space_ids: Vec<agaric_store::space::SpaceId> = loro_state.registry.space_ids();
+        let vault = agaric_engine::loro::doc_key::DocKey::vault();
 
         // Audit-only op records the peer still lacks, batched
         // for the wire. Empty unless we hold op records beyond its advertised
         // per-device frontier.
-        // These stream *after* the LoroSync deltas (see `next_message`), so a
-        // device with no registered spaces but pending audit records still
-        // replicates them.
+        // These stream *after* the LoroSync (see `next_message`), so a device
+        // with no document loaded but pending audit records still replicates
+        // them.
         let op_batches = self.collect_op_batches_for_peer().await?;
 
-        // Enumerate spaces and build one LoroSync per space. When the
-        // initiator advertised a version vector for a space, ship an
-        // incremental Update (the delta since their vv); otherwise — a
-        // space the initiator doesn't have, or an older peer that sent no
-        // Vvs — ship a full Snapshot. The receiver's reachability
-        // gate (`apply_remote`) catches an unreachable `from_vv` and falls
-        // back to a snapshot, so a stale advertised vv is safe. Skipped
-        // entirely when the registry is empty (nothing to ship).
-        let mut messages: VecDeque<LoroSyncMessage> = VecDeque::with_capacity(space_ids.len());
-        let mut refused: Vec<agaric_store::space::SpaceId> = Vec::new();
-        if !space_ids.is_empty() {
-            // Read the vault-wide SQL-soft-deleted id set ONCE for this
-            // whole sync round, then thread it into every per-space
-            // `prepare_outgoing`, rather than each space re-running the identical
-            // full-vault `SELECT id FROM blocks WHERE deleted_at IS NOT NULL` (S
-            // identical reads on every sync tick / debounced change / mDNS
-            // discovery). The set's content does not depend on the space, so
-            // sharing it across spaces is behaviour-preserving.
-            let sql_deleted = loro_sync::read_sql_soft_deleted_ids(&self.pool).await?;
-
+        // When the initiator advertised a version vector, ship an incremental
+        // Update (the delta since it); otherwise a full Snapshot. The receiver's
+        // reachability gate (`apply_remote`) catches an unreachable `from_vv`
+        // and falls back to a snapshot, so a stale advertised vv is safe.
+        let mut message = None;
+        if loro_state.registry.doc_keys().contains(&vault) {
             let persisted_floor = self.persisted_peer_loro_floor().await?;
-
-            for sid in &space_ids {
-                let peer_vv = peer_vvs
-                    .iter()
-                    .find(|v| &v.space_id == sid)
-                    .map(|v| v.vv.as_slice())
-                    // Fallback: the peer's last-session frontier.
-                    .or_else(|| {
-                        persisted_floor
-                            .iter()
-                            .find(|v| &v.space_id == sid)
-                            .map(|v| v.vv.as_slice())
-                    });
-                // Freshness gate: `prepare_outgoing` returns `None` when the
-                // engine is stale vs SQL for this space (it would export a block SQL
-                // has soft-deleted) and its one repair did not settle that. On
-                // refusal, skip the space — emit no payload for it this round, and
-                // name it in the round's report below.
-                match loro_sync::prepare_outgoing(
+            let vv_in = |vvs: &[crate::sync_protocol::types::SpaceVersionVector]| {
+                vvs.iter()
+                    .find(|v| v.space_id == vault)
+                    .map(|v| v.vv.clone())
+            };
+            // Fallback: the peer's last-session frontier.
+            let peer_vv = vv_in(peer_vvs).or_else(|| vv_in(&persisted_floor));
+            message = Some(
+                loro_sync::prepare_outgoing(
                     &self.pool,
                     &loro_state.registry,
-                    sid,
+                    &vault,
                     &self.device_id,
-                    peer_vv,
-                    &sql_deleted,
+                    peer_vv.as_deref(),
                 )
-                .await?
-                {
-                    Some(m) => messages.push_back(m),
-                    None => {
-                        tracing::warn!(
-                            device_id = %self.device_id,
-                            space_id = %sid.as_str(),
-                            "loro: #1257 freshness gate refused export for space; \
-                             skipping it in this push"
-                        );
-                        refused.push(sid.clone());
-                    }
-                }
-            }
-        }
-        if let Some(report) = loro_sync::export_refusal_report(&refused) {
-            self.emit(report);
+                .await?,
+            );
         }
 
-        // Empty-stream short-circuit. Nothing to ship — no registered spaces
-        // (or every space refused by the freshness gate) AND no audit
+        // Empty-stream short-circuit. Nothing to ship — no document loaded AND no audit
         // records to replicate. Reply `SyncComplete` directly so we do not
         // waste a round-trip on an empty `LoroSync`; the remote's state
         // validation accepts `SyncComplete` in `ExchangingHeads` for exactly
@@ -1748,7 +1651,7 @@ impl SyncOrchestrator {
         // bookkeeping this session still owes lives inside `reply_sync_complete`
         // itself, unconditionally, for exactly that reason: a bookkeeping call
         // gated on `if self.streamed_to_peer` would silently skip this path.
-        if messages.is_empty() && op_batches.is_empty() {
+        if message.is_none() && op_batches.is_empty() {
             return self.reply_sync_complete().await;
         }
 
@@ -1758,12 +1661,11 @@ impl SyncOrchestrator {
         // failed barrier sends nothing.
         agaric_store::db::make_commits_durable(&self.pool).await?;
 
-        // This counts outbound LoroSync *messages* (one per registered
-        // space, each a full CRDT snapshot/update), not individual CRDT
-        // operations. audit op batches are metadata, not state deltas,
+        // This counts outbound LoroSync *messages* (the document's, at most
+        // one), not individual CRDT operations. audit op batches are metadata, not state deltas,
         // so they are deliberately not counted here. Surfaced in the UI as
         // "Ops Sent"; the i18n tooltip is worded as "sync messages" to match.
-        self.session.ops_sent = messages.len();
+        self.session.ops_sent = usize::from(message.is_some());
 
         // We are streaming to the peer — this is the responder
         // (pull-from-us) role. Mark it so the post-session bookkeeping does
@@ -1782,22 +1684,21 @@ impl SyncOrchestrator {
             ops_sent: self.session.ops_sent,
         });
 
-        // Queue the whole outgoing stream (LoroSync deltas first, then op
+        // Queue the whole outgoing stream (the LoroSync first, then op
         // batches) and return the first message. `next_message` orders the two
         // queues and sets `is_last` only on the final message across both — so
         // the receiver completes exactly once, after state deltas AND audit
         // records have arrived. Non-empty here: the short-circuit above
         // returned when both queues were empty.
-        self.pending_loro_messages = messages;
+        self.pending_loro_message = message;
         self.pending_op_batches = VecDeque::from(op_batches);
         Ok(Some(self.next_message().expect(
-            "stream is non-empty: the empty messages + empty op_batches short-circuit returned above",
+            "stream is non-empty: the empty message + empty op_batches short-circuit returned above",
         )))
     }
 
     /// Reply to a `HeadExchange` with `SyncComplete` when there is nothing to
-    /// stream (empty registry, every space refused by the freshness
-    /// gate, and no audit records to replicate). Transitions to
+    /// stream (no document and no audit records to replicate). Transitions to
     /// `Complete` and emits the terminal event, mirroring the puller-side
     /// completion but from the streamer's empty-stream short-circuit.
     ///
@@ -1840,15 +1741,6 @@ impl SyncOrchestrator {
     /// unreported; only the second identical toast about a peer we are visibly
     /// still serving is withheld.
     ///
-    /// The one arguable case is the *degraded* reason this branch fires: the
-    /// freshness gate refusing **every** registered space, i.e. we held
-    /// state and declined to export it. Stamping is still the consistent
-    /// answer — a *partial* refusal already streams and already stamps, so
-    /// exempting the total refusal would buy no guarantee while adding a third
-    /// meaning to the column — and the refusal is not silent: `prepare_outgoing`
-    /// `warn!`s per space per round, and the round names the refused spaces to
-    /// the frontend (`loro_sync::export_refusal_report`).
-    ///
     /// The peer's advertised frontier is persisted for the same reason the
     /// normal streaming path persists it: the session completed, so the
     /// frontier the peer advertised is a valid export floor for next time.
@@ -1857,7 +1749,7 @@ impl SyncOrchestrator {
     /// Note what the floor *is*, which is why the degraded case does not make it
     /// unsafe to persist: it is the frontier the **peer** advertised holding, not
     /// a record of what we sent. Failing to satisfy it does not make it false.
-    /// It is consulted only when the peer advertises no vv for a space next time
+    /// It is consulted only when the peer advertises no vv next time
     /// (`head_exchange_outgoing_loro`'s `or_else`), and a stale or ahead floor is
     /// already handled by the receiver's `apply_remote` reachability gate, which
     /// falls back to a snapshot on an unbridgeable `from_vv`.
@@ -2019,37 +1911,6 @@ impl SyncOrchestrator {
     async fn complete_pull_session(&mut self) -> Result<Option<SyncMessage>, AppError> {
         self.ingest_pending_records().await;
 
-        // Every space's doc this session carried has landed, so a block
-        // its imports took out of a doc that no engine holds now was purged,
-        // not moved, unless another pull is still importing: the last one to
-        // end sweeps. Before the bookkeeping, so a failed sweep leaves the peer
-        // due and the next pull retries it.
-        let swept = crate::sync_protocol::loro_sync::sweep_deferred_purges_if_last(
-            &self.pool,
-            &self.loro_state().registry,
-            &self.device_id,
-            self.inbound.take(),
-        )
-        .await?;
-        if let Some(report) = crate::sync_protocol::loro_sync::local_text_kept_report(&swept.kept) {
-            self.emit(report);
-        }
-        self.session.changed_blocks = self
-            .session
-            .changed_blocks
-            .saturating_add(swept.purged.len() + swept.changed.len());
-        if let Err(e) = self
-            .host
-            .enqueue_inbound_sync_rebuilds(&swept.changed, &swept.purged)
-            .await
-        {
-            tracing::warn!(
-                device_id = %self.device_id,
-                error = %e,
-                "failed to enqueue the cache rebuilds for the swept purges"
-            );
-        }
-
         let last_hash = get_local_heads(&self.pool)
             .await?
             .into_iter()
@@ -2077,7 +1938,7 @@ impl SyncOrchestrator {
             // ops (empty when no Imported outcome occurred).
             changed_page_ids: self.session.changed_page_ids.clone(),
             // Blocks this pull actually moved. A pull that imported
-            // only empty per-space deltas reports `Some(0)` and is silent.
+            // only an empty delta reports `Some(0)` and is silent.
             changed_blocks: Some(self.session.changed_blocks),
         });
         Ok(Some(SyncMessage::SyncComplete { last_hash }))
@@ -2134,7 +1995,7 @@ impl SyncOrchestrator {
     /// }
     /// ```
     ///
-    /// The stream is ordered: all per-space [`SyncMessage::LoroSync`] deltas
+    /// The stream is ordered: the document's [`SyncMessage::LoroSync`]
     /// first, then any audit-only [`SyncMessage::OpLogBatch`] messages.
     /// The single final message overall — the last op batch, or the last
     /// `LoroSync` when there are no op batches — carries `is_last: true`, so
@@ -2145,12 +2006,11 @@ impl SyncOrchestrator {
         // fires, both queues stay empty and the session reply is
         // `SyncComplete` (returned directly from `handle_message`) —
         // `next_message` then returns `None` immediately. Otherwise it
-        // drains the LoroSync queue, then the op-batch queue, one message
+        // hands out the LoroSync, then the op batches, one message
         // at a time. `is_last` is only set on the very last message across
         // *both* queues.
-        if let Some(msg) = self.pending_loro_messages.pop_front() {
-            let is_last =
-                self.pending_loro_messages.is_empty() && self.pending_op_batches.is_empty();
+        if let Some(msg) = self.pending_loro_message.take() {
+            let is_last = self.pending_op_batches.is_empty();
             return Some(SyncMessage::LoroSync { msg, is_last });
         }
         if let Some(records) = self.pending_op_batches.pop_front() {
@@ -2235,16 +2095,6 @@ impl SyncOrchestrator {
     /// Whether [`Self::accept_admission`] ended the session.
     pub fn declined_unproven_admission(&self) -> bool {
         self.admitted_by_proof == Some(false) && self.peer_unlisted_at_start
-    }
-
-    /// Hand this session's claim on the in-flight inbound syncs to the
-    /// snapshot catch-up that continues it. The catch-up's sweep ends the
-    /// session, so the claim must not stay behind here and keep it from being
-    /// the last.
-    pub(crate) fn take_inbound_sync(
-        &mut self,
-    ) -> Option<agaric_engine::loro::registry::InboundSync> {
-        self.inbound.take()
     }
 }
 
@@ -2331,57 +2181,33 @@ mod tests {
     // The honest change count
     // -----------------------------------------------------------------------
 
-    /// Two space ids, because two is the number the reporting user had and the
-    /// number their toast said, once a minute, forever.
-    const TWO_SPACES: [&str; 2] = ["01ARZ3NDEKTSV4RRFFQ69G5FA1", "01ARZ3NDEKTSV4RRFFQ69G5FA2"];
+    const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FA1";
 
-    /// Register (and thereby instantiate) every space in `TWO_SPACES` on a
-    /// registry. Instantiating them is load-bearing: an orchestrator with an
+    /// Instantiate the vault's doc on a registry: an orchestrator with an
     /// *empty* registry takes the empty-stream short-circuit and never streams
     /// at all, which is not the case under test.
-    fn seed_spaces(state: &agaric_engine::loro::shared::LoroState, device_id: &str) {
-        for sid in TWO_SPACES {
-            let space = agaric_store::space::SpaceId::from_trusted(sid);
-            drop(
-                state
-                    .registry
-                    .for_space(&space, device_id)
-                    .expect("engine for space"),
-            );
-        }
+    fn seed_doc(state: &agaric_engine::loro::shared::LoroState, device_id: &str) {
+        drop(
+            state
+                .registry
+                .for_doc(&agaric_engine::loro::doc_key::DocKey::vault(), device_id)
+                .expect("the vault's engine"),
+        );
     }
 
-    /// A pull session against a peer engine whose per-space payloads have not
-    /// been delivered yet: a real session over the real state machine. We
-    /// `start()` as the puller, and the peer answers with one `LoroSync` per
-    /// registered space built against the version vectors we just advertised.
-    /// Delivering the last of them completes the session, exactly the wire
-    /// traffic of one resync tick.
+    /// A pull session against a peer engine whose payload has not been
+    /// delivered yet: a real session over the real state machine. We
+    /// `start()` as the puller, and the peer answers with one `LoroSync` built
+    /// against the version vector we just advertised. Delivering it completes the
+    /// session, exactly the wire traffic of one resync tick.
     struct OpenPull {
         orch: SyncOrchestrator,
         sink: Arc<crate::sync_events::RecordingEventSink>,
         host: Arc<crate::apply_host::test_support::RecordingApplyHost>,
-        payloads: VecDeque<crate::sync_protocol::loro_sync_types::LoroSyncMessage>,
+        payload: crate::sync_protocol::loro_sync_types::LoroSyncMessage,
     }
 
     impl OpenPull {
-        /// Import the peer's next per-space payload.
-        async fn deliver_next(&mut self) {
-            let is_last = self.payloads.len() == 1;
-            let msg = self.payloads.pop_front().expect("a payload left");
-            self.orch
-                .handle_message(SyncMessage::LoroSync { msg, is_last })
-                .await
-                .expect("import the peer's per-space payload");
-        }
-
-        /// Import every payload still owed; the session completes.
-        async fn deliver_rest(&mut self) {
-            while !self.payloads.is_empty() {
-                self.deliver_next().await;
-            }
-        }
-
         /// The terminal `Complete` event's `(ops_received, changed_blocks)`.
         fn complete(&self) -> (usize, Option<usize>) {
             use crate::sync_events::SyncEvent;
@@ -2425,33 +2251,20 @@ mod tests {
             panic!("the puller opens with a HeadExchange");
         };
 
-        let sql_deleted = std::collections::HashSet::new();
-        let mut payloads = VecDeque::new();
-        for sid in TWO_SPACES {
-            let space = agaric_store::space::SpaceId::from_trusted(sid);
-            let peer_vv = loro_vvs
-                .iter()
-                .find(|v| v.space_id == space)
-                .map(|v| v.vv.as_slice());
-            payloads.push_back(
-                loro_sync::prepare_outgoing(
-                    pool,
-                    &peer_state.registry,
-                    &space,
-                    "DEV_PEER",
-                    peer_vv,
-                    &sql_deleted,
-                )
+        let doc = agaric_engine::loro::doc_key::DocKey::vault();
+        let peer_vv = loro_vvs
+            .iter()
+            .find(|v| v.space_id == doc)
+            .map(|v| v.vv.as_slice());
+        let payload =
+            loro_sync::prepare_outgoing(pool, &peer_state.registry, &doc, "DEV_PEER", peer_vv)
                 .await
-                .expect("prepare_outgoing")
-                .expect("a registered space always yields a payload"),
-            );
-        }
+                .expect("prepare_outgoing");
         OpenPull {
             orch,
             sink,
             host: recording,
-            payloads,
+            payload,
         }
     }
 
@@ -2476,37 +2289,40 @@ mod tests {
         Vec<crate::apply_host::test_support::InboundRebuild>,
     ) {
         let mut pull = open_pull(pool, local_state, peer_state).await;
-        pull.deliver_rest().await;
+        let msg = pull.payload.clone();
+        pull.orch
+            .handle_message(SyncMessage::LoroSync { msg, is_last: true })
+            .await
+            .expect("import the peer's payload");
         (pull.complete(), pull.host.inbound_rebuilds())
     }
 
-    /// A converged, idle pair still exchanges one `LoroSync` per space
-    /// every resync tick, so `ops_received` is a non-zero constant on a session
+    /// A converged, idle pair still exchanges one `LoroSync` every resync
+    /// tick, so `ops_received` is a non-zero constant on a session
     /// in which nothing whatsoever happened. The event must carry a second,
     /// honest number that says so — otherwise the only count available to a
-    /// toast is the space count, which is what put "Synced 2 changes from
+    /// toast is the message count, which is what put "Synced 2 changes from
     /// device" on the user's screen every sixty seconds on a pair with no
     /// edits on either side.
     ///
     /// The second half of the test is not decoration: without it, hardcoding
     /// `changed_blocks: Some(0)` at the emission site would pass.
     #[tokio::test]
-    async fn a_converged_no_op_pull_reports_zero_changes_while_ops_received_counts_spaces_4305() {
+    async fn a_converged_no_op_pull_reports_zero_changes_while_ops_received_counts_messages_4305() {
         use agaric_engine::loro::shared::LoroState;
 
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
         let local_state = Arc::new(LoroState::new());
         let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
+        seed_doc(&local_state, "DEV_LOCAL");
+        seed_doc(&peer_state, "DEV_PEER");
 
         // ---- Converged: both sides hold the same (empty) state.
         let (ops_received, changed_blocks) = pull_from(&pool, &local_state, &peer_state).await;
         assert_eq!(
-            ops_received, 2,
-            "the protocol counter is the number of SPACES — one LoroSync each, \
-             delta or no delta. This is the number the toast was built from, and \
-             it is 2 on a session that did nothing at all"
+            ops_received, 1,
+            "the protocol counter is the number of LoroSync messages, delta or \
+             no delta, so it is 1 on a session that did nothing at all"
         );
         assert_eq!(
             changed_blocks,
@@ -2518,10 +2334,10 @@ mod tests {
         // ---- Not converged: the peer wrote a block since we last pulled.
         let block = "01HZ00000000000000000CHG01";
         {
-            let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+            let space = agaric_engine::loro::doc_key::DocKey::vault();
             let mut guard = peer_state
                 .registry
-                .for_space(&space, "DEV_PEER")
+                .for_doc(&space, "DEV_PEER")
                 .expect("peer engine");
             guard
                 .engine_mut()
@@ -2531,7 +2347,7 @@ mod tests {
 
         let (ops_received, changed_blocks) = pull_from(&pool, &local_state, &peer_state).await;
         assert_eq!(
-            ops_received, 2,
+            ops_received, 1,
             "the protocol counter is unmoved by the edit — it never was a change \
              count, which is the whole point"
         );
@@ -2552,25 +2368,26 @@ mod tests {
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
         let local_state = Arc::new(LoroState::new());
         let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
+        seed_doc(&local_state, "DEV_LOCAL");
+        seed_doc(&peer_state, "DEV_PEER");
         for sql in [
             "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'A', ?1)",
             "INSERT INTO spaces (id) VALUES (?1)",
         ] {
             sqlx::query(sql)
-                .bind(TWO_SPACES[0])
+                .bind(SPACE)
                 .execute(&pool)
                 .await
                 .expect("register the space");
         }
-        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         peer_state
             .registry
-            .for_space(&space, "DEV_PEER")
+            .for_doc(&space, "DEV_PEER")
             .expect("peer engine")
             .engine_mut()
             .apply_set_property_def(
+                SPACE,
                 "stage",
                 Some(&agaric_store::op::PropertyDefState {
                     value_type: "select".to_owned(),
@@ -2585,7 +2402,7 @@ mod tests {
 
         let defined: Vec<String> =
             sqlx::query_scalar("SELECT key FROM property_definitions WHERE space_id = ?")
-                .bind(TWO_SPACES[0])
+                .bind(SPACE)
                 .fetch_all(&pool)
                 .await
                 .expect("read property_definitions");
@@ -2593,25 +2410,23 @@ mod tests {
         assert_eq!(changed_blocks, Some(1), "and reports it as a change");
     }
 
-    /// A pull that brings a purge records it at the import and purges
-    /// it when the session ends, after every doc has landed: the purged
-    /// blocks count as changed, and the last fan-out hands them to the host
-    /// as purged.
+    /// A pull that brings a purge counts the purged blocks as changed, and hands
+    /// them to the host as purged.
     #[tokio::test]
-    async fn a_pull_purges_what_it_brought_at_its_end_and_fans_it_out_5712() {
+    async fn a_pull_purges_what_it_brought_and_fans_it_out_5712() {
         use agaric_engine::loro::shared::LoroState;
 
         let (pool, _dir) = agaric_store::test_support::test_pool().await;
         let local_state = Arc::new(LoroState::new());
         let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
+        seed_doc(&local_state, "DEV_LOCAL");
+        seed_doc(&peer_state, "DEV_PEER");
         let (page, child) = ("01HZ0000000000000000PAGE57", "01HZ000000000000000CHILD57");
-        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
+        let space = agaric_engine::loro::doc_key::DocKey::vault();
         {
             let mut guard = peer_state
                 .registry
-                .for_space(&space, "DEV_PEER")
+                .for_doc(&space, "DEV_PEER")
                 .expect("peer engine");
             let engine = guard.engine_mut();
             engine
@@ -2624,7 +2439,7 @@ mod tests {
         pull_from(&pool, &local_state, &peer_state).await;
         peer_state
             .registry
-            .for_space(&space, "DEV_PEER")
+            .for_doc(&space, "DEV_PEER")
             .expect("peer engine")
             .engine_mut()
             .apply_purge_block(page)
@@ -2658,263 +2473,5 @@ mod tests {
             .await
             .expect("count rows");
         assert_eq!(rows, 0, "the purge reached SQL by the session's end");
-    }
-
-    /// A block written on a page while its purge waited is kept by the sweep
-    /// that ends the pull. The session counts it with the purged blocks, and
-    /// hands it to the host as changed, so the screen is refreshed for a sweep
-    /// that kept more than it purged.
-    #[tokio::test]
-    async fn a_pull_whose_sweep_keeps_a_block_counts_it_and_fans_it_out() {
-        use agaric_engine::loro::shared::LoroState;
-
-        let (pool, _dir) = agaric_store::test_support::test_pool().await;
-        let local_state = Arc::new(LoroState::new());
-        let peer_state = LoroState::new();
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_state, "DEV_PEER");
-        let (page, written) = ("01HZ0000000000000000PAGE58", "01HZ00000000000000WRITTEN58");
-        let steps = ["01HZ00000000000000STEP0A58", "01HZ00000000000000STEP0B58"];
-        let space = agaric_store::space::SpaceId::from_trusted(TWO_SPACES[0]);
-        // The kept page goes to the space of the page it replaces.
-        for sql in [
-            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?1, 'page', 'space', ?1)",
-            "INSERT INTO spaces (id) VALUES (?1)",
-        ] {
-            sqlx::query(sql)
-                .bind(TWO_SPACES[0])
-                .execute(&pool)
-                .await
-                .expect("register the space");
-        }
-        {
-            let mut guard = peer_state
-                .registry
-                .for_space(&space, "DEV_PEER")
-                .expect("peer engine");
-            let engine = guard.engine_mut();
-            engine
-                .apply_create_block(page, "page", "Plan", None, 0)
-                .expect("page");
-            for step in steps {
-                engine
-                    .apply_create_block(step, "content", "step", Some(page), 0)
-                    .expect("step");
-            }
-        }
-        pull_from(&pool, &local_state, &peer_state).await;
-        peer_state
-            .registry
-            .for_space(&space, "DEV_PEER")
-            .expect("peer engine")
-            .engine_mut()
-            .apply_purge_block(page)
-            .expect("the peer purges the page");
-        let mut pull = open_pull(&pool, &local_state, &peer_state).await;
-        pull.deliver_next().await;
-        // A local create that reached SQL alone, as one under a page no
-        // engine holds does.
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, page_id, position, space_id) \
-             SELECT ?1, 'content', 'written since', id, id, 9, space_id FROM blocks WHERE id = ?2",
-        )
-        .bind(written)
-        .bind(page)
-        .execute(&pool)
-        .await
-        .expect("write under the page awaiting its purge");
-
-        pull.deliver_rest().await;
-
-        let kept_page: String = sqlx::query_scalar(
-            "SELECT parent_id FROM blocks WHERE id = ? AND deleted_at IS NOT NULL",
-        )
-        .bind(written)
-        .fetch_one(&pool)
-        .await
-        .expect("the written block is in the Trash under its kept page");
-        let mut kept = vec![written, kept_page.as_str()];
-        kept.sort_unstable();
-        let rebuilds = pull.host.inbound_rebuilds();
-        let last = rebuilds.last().expect("the sweep fans out");
-        let mut changed: Vec<&str> = last
-            .changed_blocks
-            .iter()
-            .map(agaric_core::ulid::BlockId::as_str)
-            .collect();
-        changed.sort_unstable();
-        let mut purged: Vec<&str> = last
-            .purged_blocks
-            .iter()
-            .map(agaric_core::ulid::BlockId::as_str)
-            .collect();
-        purged.sort_unstable();
-        assert_eq!(
-            (pull.complete().1, changed, purged),
-            (Some(5), kept, vec![page, steps[0], steps[1]]),
-            "three blocks purged, and the written block and its kept page changed"
-        );
-    }
-
-    /// Pulls from two peers run at the same time. The one that ends
-    /// first must not purge what the other deferred and is about to claim,
-    /// and the one that ends last purges whatever nobody claimed.
-    ///
-    /// Peer one moves `moved` from space 0 to space 1 and purges `gone`.
-    /// Local pulls peer one's space 0 doc, the old doc of the move, and is
-    /// still importing when a pull from peer two, which knows of neither,
-    /// completes.
-    #[tokio::test]
-    async fn a_pull_ending_while_another_still_imports_leaves_its_deferred_purges_5712() {
-        use agaric_engine::loro::shared::LoroState;
-        use agaric_store::space::SpaceId;
-
-        let (moved, moved_kid) = ("01HZ0000000000000000MOVED5", "01HZ000000000000MOVEDKID57");
-        let (gone, gone_kid) = ("01HZ00000000000000000GONE5", "01HZ0000000000000GONEKID57");
-        let (pool, _dir) = agaric_store::test_support::test_pool().await;
-        let local_state = Arc::new(LoroState::new());
-        let (peer_one, peer_two) = (LoroState::new(), LoroState::new());
-        seed_spaces(&local_state, "DEV_LOCAL");
-        seed_spaces(&peer_one, "DEV_PEER");
-        seed_spaces(&peer_two, "DEV_PEER2");
-        let (space0, space1) = (
-            SpaceId::from_trusted(TWO_SPACES[0]),
-            SpaceId::from_trusted(TWO_SPACES[1]),
-        );
-        {
-            let mut guard = peer_one
-                .registry
-                .for_space(&space0, "DEV_PEER")
-                .expect("peer engine");
-            for (id, block_type, content, parent) in [
-                (moved, "page", "Plan", None),
-                (moved_kid, "content", "step", Some(moved)),
-                (gone, "page", "Old", None),
-                (gone_kid, "content", "dust", Some(gone)),
-            ] {
-                guard
-                    .engine_mut()
-                    .apply_create_block(id, block_type, content, parent, 0)
-                    .expect("create");
-            }
-        }
-        // Peer two has peer one's history so far, and nothing since.
-        for space in [&space0, &space1] {
-            let snapshot = peer_one
-                .registry
-                .for_space(space, "DEV_PEER")
-                .expect("peer one")
-                .engine_mut()
-                .export_snapshot()
-                .expect("snapshot");
-            peer_two
-                .registry
-                .for_space(space, "DEV_PEER2")
-                .expect("peer two")
-                .engine_mut()
-                .import(&snapshot)
-                .expect("import");
-        }
-        pull_from(&pool, &local_state, &peer_one).await;
-        for sql in [
-            "INSERT INTO block_drafts (block_id, content, updated_at) VALUES ('01HZ000000000000MOVEDKID57', 'unsaved', 1)",
-            "INSERT INTO page_opens (page_id, opened_ms) VALUES ('01HZ0000000000000000MOVED5', 7)",
-        ] {
-            sqlx::query(sqlx::AssertSqlSafe(sql))
-                .execute(&pool)
-                .await
-                .expect("seed a row only local has");
-        }
-
-        // Peer one moves `moved` to space 1 and purges `gone`.
-        {
-            let mut guard = peer_one
-                .registry
-                .for_space(&space0, "DEV_PEER")
-                .expect("peer engine");
-            guard.engine_mut().apply_purge_block(moved).expect("prune");
-            guard.engine_mut().apply_purge_block(gone).expect("purge");
-        }
-        {
-            let mut guard = peer_one
-                .registry
-                .for_space(&space1, "DEV_PEER")
-                .expect("peer engine");
-            let engine = guard.engine_mut();
-            engine
-                .apply_create_block(moved, "page", "Plan", None, 0)
-                .expect("hydrate the page");
-            engine
-                .apply_create_block(moved_kid, "content", "step", Some(moved), 0)
-                .expect("hydrate its block");
-        }
-
-        /// The four blocks' rows, the two device-local rows and the deferred ids.
-        async fn local_rows(pool: &SqlitePool) -> (Vec<String>, i64, i64, Vec<String>) {
-            let blocks = sqlx::query_scalar(
-                "SELECT id FROM blocks WHERE id LIKE '01HZ%MOVED%' OR id LIKE '01HZ%GONE%' \
-                 ORDER BY id",
-            )
-            .fetch_all(pool)
-            .await
-            .expect("read blocks");
-            let drafts = sqlx::query_scalar("SELECT COUNT(*) FROM block_drafts")
-                .fetch_one(pool)
-                .await
-                .expect("count drafts");
-            let opens = sqlx::query_scalar("SELECT COUNT(*) FROM page_opens")
-                .fetch_one(pool)
-                .await
-                .expect("count opens");
-            let deferred =
-                sqlx::query_scalar("SELECT block_id FROM sync_deferred_purges ORDER BY block_id")
-                    .fetch_all(pool)
-                    .await
-                    .expect("read deferred");
-            (blocks, drafts, opens, deferred)
-        }
-        let mut all_four: Vec<String> = [moved, moved_kid, gone, gone_kid]
-            .iter()
-            .map(|id| (*id).to_owned())
-            .collect();
-        all_four.sort_unstable();
-
-        let mut pull_one = open_pull(&pool, &local_state, &peer_one).await;
-        pull_one.deliver_next().await;
-        assert_eq!(
-            local_rows(&pool).await,
-            (all_four.clone(), 1, 1, all_four.clone()),
-            "the old doc's import defers the move and the purge, and deletes nothing"
-        );
-
-        let (_, changed_blocks) = pull_from(&pool, &local_state, &peer_two).await;
-        assert_eq!(
-            (changed_blocks, local_rows(&pool).await),
-            (Some(0), (all_four.clone(), 1, 1, all_four.clone())),
-            "a pull that ends while pull one still imports purges nothing"
-        );
-
-        pull_one.deliver_rest().await;
-        let mut kept = vec![moved.to_owned(), moved_kid.to_owned()];
-        kept.sort_unstable();
-        assert_eq!(
-            local_rows(&pool).await,
-            (kept, 1, 1, Vec::new()),
-            "the new doc claims the move; the last pull to end purges the rest, \
-             and local keeps its own rows on the moved page"
-        );
-        let mut purged = vec![gone.to_owned(), gone_kid.to_owned()];
-        purged.sort_unstable();
-        assert_eq!(
-            pull_one.host.inbound_rebuilds().last().map(|r| (
-                r.changed_blocks.is_empty(),
-                r.purged_blocks
-                    .iter()
-                    .map(|id| id.as_str().to_owned())
-                    .collect::<Vec<_>>()
-            )),
-            Some((true, purged)),
-            "pull one's last fan-out hands the host what it purged"
-        );
     }
 }

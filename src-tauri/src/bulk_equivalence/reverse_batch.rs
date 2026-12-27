@@ -192,6 +192,7 @@ async fn seed_distinguishing_prelude(pool: &SqlitePool, base_ts: i64) {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         base_ts,
     )
@@ -249,6 +250,7 @@ async fn seed_distinguishing_prelude(pool: &SqlitePool, base_ts: i64) {
             position: Some(2),
             index: None,
             content: "PEER-ORIGIN".into(),
+            space_id: None,
         }),
         base_ts + 20,
     )
@@ -394,6 +396,7 @@ mod stamping_tests {
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         })];
         for i in 0..4 {
             chain.push(OpPayload::EditBlock(EditBlockPayload {
@@ -429,6 +432,7 @@ mod stamping_tests {
                 position: Some(1),
                 index: None,
                 content: "v0".into(),
+                space_id: None,
             }),
             OpPayload::EditBlock(EditBlockPayload {
                 block_id: b.clone(),

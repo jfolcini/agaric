@@ -64,6 +64,7 @@ async fn append_replicated_create(
         position: Some(0),
         index: None,
         content: "from a foreign device".into(),
+        space_id: None,
     });
     payload.normalize_block_ids();
     let op_type = payload.op_type_str().to_owned();
@@ -1265,8 +1266,8 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
                AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
                    ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
                    AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1
-                       AND prior.op_type = 'set_property'
-                       AND json_extract(prior.payload, '$.key') = 'space'
+                       AND (json_extract(prior.payload, '$.space_id') IS NOT NULL
+                           OR json_extract(prior.payload, '$.key') = 'space')
                        AND (prior.created_at, prior.seq, prior.device_id)
                            < (ol.created_at, ol.seq, ol.device_id)))))
                AND NOT EXISTS (SELECT 1 FROM op_log r

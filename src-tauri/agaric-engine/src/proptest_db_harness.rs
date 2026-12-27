@@ -486,6 +486,7 @@ impl ChainModel {
                     position: Some(*position),
                     index: None,
                     content: content.clone(),
+                    space_id: None,
                 }))
             }
             OpKind::Edit {

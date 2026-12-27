@@ -937,15 +937,14 @@ async fn a_duplicate_gets_no_default_7857() {
 /// both.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn two_devices_that_tag_one_block_apart_end_with_one_value_7857() {
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    use agaric_engine::loro::doc_key::DocKey;
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing};
 
     async fn ship(from: &Fixture, to: &Fixture) {
         settle(&from.mat).await;
-        let space = SpaceId::from_trusted(&from.space);
         let registry = &from.mat.loro_state().registry;
-        let msg = prepare_outgoing_for_pool(&from.pool, registry, &space, from.dev, None)
+        let msg = prepare_outgoing(&from.pool, registry, &DocKey::vault(), from.dev, None)
             .await
-            .unwrap()
             .unwrap();
         apply_remote(&to.pool, &to.mat.loro_state().registry, to.dev, msg)
             .await

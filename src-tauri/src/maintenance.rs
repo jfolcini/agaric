@@ -207,11 +207,17 @@ pub async fn wal_checkpoint_truncate(write_pool: &SqlitePool) -> Result<(), AppE
 }
 
 /// Issue #157 sub-item C — periodic op-log compaction, 24 h cadence,
-/// idle predicate.
+/// idle predicate. What was deleted for good and every paired device has goes
+/// first.
 pub async fn op_log_compact(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
 ) -> Result<(), AppError> {
+    agaric_sync::sync_protocol::settle_purges::settle_purges(
+        write_pool,
+        &materializer.loro_state().registry,
+    )
+    .await?;
     let result =
         crate::commands::compaction::save_engines_then_compact(write_pool, materializer, 90)
             .await?;
@@ -812,6 +818,7 @@ pub async fn run_tick_at(jobs: &mut [MaintenanceJob], tick: Instant) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agaric_engine::loro::doc_key::doc_of;
     use std::sync::atomic::AtomicUsize;
 
     fn dummy_predicate_true() -> JobPredicate {
@@ -2271,20 +2278,17 @@ mod tests {
         space: &str,
         to: (&SqlitePool, &crate::materializer::Materializer, &str),
     ) {
-        use agaric_sync::sync_protocol::loro_sync::{
-            ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-        };
+        use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
         let space_id = agaric_store::space::SpaceId::from_trusted(space);
-        let msg = prepare_outgoing_for_pool(
+        let msg = prepare_outgoing(
             from.0,
             &from.1.loro_state().registry,
-            &space_id,
+            &doc_of(&space_id),
             from.2,
             None,
         )
         .await
-        .unwrap()
-        .expect("the freshness gate must not refuse a consistent engine");
+        .unwrap();
         let outcome = apply_remote(to.0, &to.1.loro_state().registry, to.2, msg)
             .await
             .unwrap();

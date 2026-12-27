@@ -1,6 +1,6 @@
 //! Loro-to-SQL projection helpers.
 //!
-//! The materializer applies each op to the per-space
+//! The materializer applies each op to the
 //! [`crate::loro::engine::LoroEngine`] FIRST, reads the post-apply
 //! state, and PROJECTS that state into SQL — so the SQL `blocks` /
 //! `block_properties` / `block_tags` rows are derived from the CRDT.
@@ -387,7 +387,7 @@ async fn list_column_text(
 
 /// The type `block_id`'s space declares `key` as, or a built-in gives it;
 /// `None` for a key with no definition. A space's own block is typed by its
-/// space, as a reprojection of that space's doc types it.
+/// space, as a reprojection of the document types it.
 async fn declared_value_type(
     conn: &mut SqliteConnection,
     block_id: &str,
@@ -533,50 +533,53 @@ pub async fn project_set_property_to_sql(
     if is_reserved_property_key(&payload.key) {
         project_reserved_property_to_column(conn, payload).await?;
     } else if payload.key == SPACE_PROPERTY_KEY {
-        // `space` is column-backed ONLY — project the logged
-        // `SetProperty(space)` op to the denormalized `blocks.space_id` for
-        // the whole owning-page group; no block_properties row. Keeps old
-        // op-log entries replaying correctly. Parity with `set_property_in_tx`.
-        //
-        // `blocks.space_id` now REFERENCES `spaces(id)` (migration
-        // 0089). A remote / replayed op whose target is not a registered
-        // space (purged, never synced, or mis-stamped) would trip FK 787 and
-        // wedge the sync apply / undo replay; skip it instead, mirroring the
-        // recovery path's degrade contract. Legitimate targets are registered before they
-        // are referenced (the `is_space` property INSERT fires the 0089
-        // registration trigger, and create-space emits it before any
-        // membership op).
-        let block_id = payload.block_id.as_str();
-        if let Some(target) = &payload.value_ref {
-            let target_str = target.as_str();
-            let registered: i64 = sqlx::query_scalar!(
-                r#"SELECT EXISTS(SELECT 1 FROM spaces WHERE id = ?) AS "e!: i64""#,
-                target_str
-            )
-            .fetch_one(&mut *conn)
-            .await?;
-            if registered == 0 {
-                tracing::warn!(
-                    block_id,
-                    space_id = target_str,
-                    "project_set_property(space): target is not a registered space — \
-                     skipping (dangling or mis-stamped value_ref, #708)"
-                );
-                return Ok(());
-            }
-        }
-        sqlx::query!(
-            "UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?",
-            payload.value_ref,
-            block_id,
-            block_id
-        )
-        .execute(&mut *conn)
-        .await?;
-        agaric_store::cache::sync_pages_cache_space_ids(&mut *conn, &[block_id]).await?;
+        let space = payload
+            .value_ref
+            .as_ref()
+            .map(agaric_core::ulid::BlockId::as_str);
+        project_space_to_sql(conn, payload.block_id.as_str(), space).await?;
     } else {
         project_property_row(conn, payload).await?;
     }
+    Ok(())
+}
+
+/// Write the space of a page or tag, and of the blocks on it. It is a column
+/// only, with no `block_properties` row.
+///
+/// `blocks.space_id` references `spaces(id)`, so a space that is not
+/// registered here (purged, or not synced yet) is skipped: the write would
+/// fail the whole transaction.
+pub async fn project_space_to_sql(
+    conn: &mut SqliteConnection,
+    block_id: &str,
+    space: Option<&str>,
+) -> Result<(), AppError> {
+    if let Some(space) = space {
+        let registered: i64 = sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM spaces WHERE id = ?) AS "e!: i64""#,
+            space
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        if registered == 0 {
+            tracing::warn!(
+                block_id,
+                space_id = space,
+                "the space of a page is not registered here; its row keeps the one it had (#708)"
+            );
+            return Ok(());
+        }
+    }
+    sqlx::query!(
+        "UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?",
+        space,
+        block_id,
+        block_id
+    )
+    .execute(&mut *conn)
+    .await?;
+    agaric_store::cache::sync_pages_cache_space_ids(&mut *conn, &[block_id]).await?;
     Ok(())
 }
 
@@ -725,8 +728,8 @@ async fn delete_purge_ids_derived_rows(conn: &mut SqliteConnection) -> Result<()
 
 /// Record the sibling groups a purge takes blocks from, before its `DELETE
 /// FROM blocks`. `cte_prefix`, `members` and `bind` name the purged ids as in
-/// `delete_blocks_in_subtree`. A group is a parent, or a space for its
-/// top-level pages and tags; one whose parent is purged too is left out.
+/// `delete_blocks_in_subtree`. A group is a parent, NULL for the top level; one
+/// whose parent is purged too is left out.
 pub async fn record_purged_groups(
     conn: &mut SqliteConnection,
     cte_prefix: &str,
@@ -738,13 +741,13 @@ pub async fn record_purged_groups(
         .execute(&mut *conn)
         .await?;
     // dynamic-sql: a TEMP table, which the macros cannot check.
-    sqlx::query("CREATE TEMP TABLE _purged_groups (parent_id TEXT, space_id TEXT)")
+    sqlx::query("CREATE TEMP TABLE _purged_groups (parent_id TEXT)")
         .execute(&mut *conn)
         .await?;
     // dynamic-sql: the callers' runtime membership shapes.
     let mut insert = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "{cte_prefix}INSERT INTO _purged_groups (parent_id, space_id) \
-         SELECT DISTINCT parent_id, space_id FROM blocks \
+        "{cte_prefix}INSERT INTO _purged_groups (parent_id) \
+         SELECT DISTINCT parent_id FROM blocks \
          WHERE id IN ({members}) \
            AND (parent_id IS NULL OR parent_id NOT IN ({members}))"
     )));
@@ -765,14 +768,13 @@ pub async fn rank_purged_groups(conn: &mut SqliteConnection) -> Result<(), AppEr
         "UPDATE blocks SET position = r.rank \
          FROM ( \
              SELECT id, ROW_NUMBER() OVER ( \
-                        PARTITION BY parent_id, \
-                                     CASE WHEN parent_id IS NULL THEN space_id END \
+                        PARTITION BY parent_id \
                         ORDER BY position, id \
                     ) AS rank \
              FROM blocks \
              WHERE parent_id IN (SELECT parent_id FROM _purged_groups) \
-                OR (parent_id IS NULL AND space_id IN ( \
-                       SELECT space_id FROM _purged_groups WHERE parent_id IS NULL)) \
+                OR (parent_id IS NULL AND EXISTS ( \
+                       SELECT 1 FROM _purged_groups WHERE parent_id IS NULL)) \
          ) AS r \
          WHERE blocks.id = r.id AND blocks.position IS NOT r.rank",
     )
@@ -867,37 +869,8 @@ pub async fn project_purge_blocks_to_sql(
     Ok(fts_referrers)
 }
 
-/// Project a `DeleteBlock` engine state into SQL. The engine's
-/// `apply_delete_block` writes a fixed-marker `deleted_at` value (the
-/// CRDT only needs to know "deleted vs not"); the SQL side stamps the
-/// real timestamp from `record.created_at` so `block_lifecycle`
-/// reports / restore-cohort lookups remain accurate. The caller passes
-/// the timestamp string explicitly rather than reading it back from
-/// the engine — see `apply_delete_block_via_loro` for the wiring.
-///
-/// **Cascade scope.** This projection walks the active-descendant set and
-/// soft-deletes every active descendant. The engine's
-/// `apply_delete_block` is per-block-id only, so the engine-side
-/// fan-out for descendants is handled by `dispatch_delete_descendants`
-/// (`dispatch_restored` is the symmetric helper for
-/// restore); SQL state for the cohort is correct as soon as this
-/// projection runs.
-///
-/// **Depth.** The walk is depth-UNBOUNDED: it batches the capped
-/// descendant CTE (invariant #9 — `d.depth < 100` per batch) and
-/// re-anchors at the cap boundary via
-/// [`agaric_store::block_descendants::collect_subtree_ids_unbounded`], so a
-/// merged sync tree deeper than the cap does not truncate its cascade
-/// (which would leave the sub-cap descendants live under a tombstoned
-/// ancestor). Crossing the cap warns loudly in the collector.
-///
-/// **Idempotence.** The `WHERE deleted_at IS NULL` filter on the
-/// UPDATE (and on the walk's recursive arm) makes a re-apply a no-op
-/// for rows already soft-deleted at any earlier timestamp.
-///
-/// Returns the walked cohort (seed + the active descendants stamped by
-/// this call) so the sync-import caller can fan the tombstone out to
-/// the per-space engine (see `import_and_project` Pass C).
+/// `DeleteBlock` by the rows alone: the block and the live blocks below it.
+/// Returns those it deleted.
 pub async fn project_delete_block_to_sql(
     conn: &mut SqliteConnection,
     block_id: &str,
@@ -909,19 +882,17 @@ pub async fn project_delete_block_to_sql(
         agaric_store::block_descendants::DescendantWalkFilter::Active,
     )
     .await?;
-    let payload = serde_json::Value::from(cohort.clone()).to_string();
-    // dynamic-sql: json_each id-list UPDATE over the walked cohort (the id
-    // set is computed at runtime by the batched walk); single bound JSON
-    // parameter, immune to the SQLite variable limit.
-    sqlx::query(
-        "UPDATE blocks SET deleted_at = ?1 \
-         WHERE id IN (SELECT value FROM json_each(?2)) AND deleted_at IS NULL",
+    let payload = serde_json::to_string(&cohort)?;
+    // The walk names the block itself, deleted already or not.
+    Ok(sqlx::query_scalar!(
+        r#"UPDATE blocks SET deleted_at = ?1
+            WHERE id IN (SELECT value FROM json_each(?2)) AND deleted_at IS NULL
+        RETURNING id AS "id!: String""#,
+        deleted_at,
+        payload,
     )
-    .bind(deleted_at)
-    .bind(&payload)
-    .execute(&mut *conn)
-    .await?;
-    Ok(cohort)
+    .fetch_all(&mut *conn)
+    .await?)
 }
 
 /// Project a `MoveBlock` engine state into SQL.  Mirrors the per-block
@@ -955,162 +926,49 @@ pub async fn project_move_block_to_sql(
     Ok(())
 }
 
-/// Project a `RestoreBlock` engine state into SQL. Mirrors the cohort
-/// UPDATE in `apply_restore_block_tx` — clears `deleted_at` for every
-/// block in the seed's *cohort-contiguous* descendant CTE that was
-/// soft-deleted at the same `deleted_at_ref` timestamp.
-///
-/// **Cohort identity is structural, not value-only.** The walk
-/// uses [`descendants_cte_cohort`](agaric_store::descendants_cte_cohort), whose recursive arm only descends
-/// into a child that shares the cohort timestamp. This keeps the restore
-/// set a *connected* chain of same-cohort blocks rooted at the seed, so a
-/// separately-deleted nested subtree sitting below a boundary block of a
-/// different cohort is never reached — even when its `deleted_at` happens
-/// to equal `deleted_at_ref`. The earlier flat form
-/// (`id IN (subtree) AND deleted_at = ?`) keyed cohort membership purely
-/// on timestamp equality and would resurrect such a descendant, leaving
-/// it live under a still-tombstoned parent.
-///
-/// The cohort timestamp is non-monotonic wall-clock ms
-/// (`agaric_store::db::now_ms`), so two independent deletes CAN collide on the
-/// same value; scoping to a contiguous parent-chain from the seed makes
-/// cohort identity robust against that collision for every case except a
-/// fully-contiguous same-ms nested re-delete (seed and the nested
-/// subtree separated only by blocks that all share the colliding ts),
-/// which is structurally indistinguishable without a stored cohort id.
-///
-/// **Engine fan-out trade-off.** The engine's `apply_restore_block` is
-/// per-block-id only, so only the SEED block is applied to the engine
-/// here. The descendant cohort's engine state is reconciled by the
-/// `dispatch_restored` fanout (SQL state for
-/// the full cohort is correct as soon as this projection runs; engine
-/// state for descendants follows).
-///
-/// **Idempotence.** The `WHERE deleted_at = ?` filter makes a re-apply a
-/// no-op for rows that have already been restored (their `deleted_at` is
-/// now NULL and won't match `= ?`, and the recursive arm likewise stops
-/// descending past a restored boundary).
+/// `RestoreBlock` for a block no engine holds, by the rows alone: the block and
+/// what is below it with the same `deleted_at`, down to the first block that
+/// has another, and the same for each deleted block above it. Returns the ids
+/// restored.
 pub async fn project_restore_block_to_sql(
     conn: &mut SqliteConnection,
     block_id: &str,
     deleted_at_ref: i64,
 ) -> Result<Vec<String>, AppError> {
-    let (_, restored_ancestors) = restore_cohort_to_sql(conn, block_id, deleted_at_ref).await?;
-    Ok(restored_ancestors)
-}
-
-/// [`project_restore_block_to_sql`], returning the cohort it cleared beside
-/// the ancestor chain.
-async fn restore_cohort_to_sql(
-    conn: &mut SqliteConnection,
-    block_id: &str,
-    deleted_at_ref: i64,
-) -> Result<(Vec<String>, Vec<String>), AppError> {
-    // The engine fan-out does not read the cleared ids: a `RestoreBlock`'s
-    // cohort is captured PRE-UPDATE by `collect_restore_cohort` and fanned out
-    // by `dispatch_restored`. The page rows below do.
-    let cleared = clear_cohort_deleted_at_downward(&mut *conn, block_id, deleted_at_ref).await?;
-
-    // Also restore UPWARD, mirroring `restore_block_inner`. The cohort
-    // CTE above only clears `deleted_at` downward, but the block's PARENT may
-    // itself be soft-deleted (delete child → later delete parent: the parent's
-    // cascade SKIPS the already-deleted child, so the child becomes a trash
-    // root). Restoring the child alone would leave it LIVE under a
-    // still-tombstoned, invisible parent — absent from both tree and trash.
-    // Restore the contiguous soft-deleted ancestor chain up to the nearest live
-    // ancestor (or root) so the command and op-replay/sql_only paths converge on
-    // identical settled state.
-    //
-    // RETURN the restored ancestor chain so the via-loro caller can fan
-    // it out to the per-space Loro engine. The SQL UPDATE clears `deleted_at`
-    // upward but the engine's `apply_restore_block` is per-block-id, so without
-    // an engine fan-out the ancestors stay tombstoned in the CRDT and a later
-    // `reproject_block_deleted_at` re-deletes them in SQL (self-perpetuating
-    // divergence). The page/space re-derivation from the topmost id runs in the
-    // via-loro arm; this projection owns the `deleted_at` clear and the page
-    // rows it brings back.
-    let restored_ancestors =
-        agaric_store::block_descendants::restore_deleted_ancestor_chain(&mut *conn, block_id)
-            .await?
-            .chain;
-    // The rebuild swept a trashed page's `pages_cache` row, and the
-    // Pages list reads its rows from there.
-    let restored: Vec<&String> = cleared.iter().chain(&restored_ancestors).collect();
+    let mut restored = Vec::new();
+    let mut next = Some((block_id.to_owned(), deleted_at_ref));
+    while let Some((id, deleted_at)) = next {
+        let cohort = agaric_store::block_descendants::collect_subtree_ids_unbounded(
+            &mut *conn,
+            &id,
+            agaric_store::block_descendants::DescendantWalkFilter::Cohort(deleted_at),
+        )
+        .await?;
+        let payload = serde_json::Value::from(cohort).to_string();
+        // The walk admits the block whatever its own `deleted_at`, so the
+        // UPDATE names what it cleared.
+        let cleared = sqlx::query_scalar!(
+            r#"UPDATE blocks SET deleted_at = NULL
+               WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at = ?2
+               RETURNING id AS "id!: String""#,
+            payload,
+            deleted_at,
+        )
+        .fetch_all(&mut *conn)
+        .await?;
+        restored.extend(cleared);
+        next = sqlx::query!(
+            r#"SELECT p.id AS "id!: String", p.deleted_at AS "deleted_at!: i64"
+               FROM blocks b JOIN blocks p ON p.id = b.parent_id
+               WHERE b.id = ? AND p.deleted_at IS NOT NULL"#,
+            id,
+        )
+        .fetch_optional(&mut *conn)
+        .await?
+        .map(|above| (above.id, above.deleted_at));
+    }
     agaric_store::cache::insert_missing_pages_cache_rows(&mut *conn, &restored).await?;
-
-    Ok((cleared, restored_ancestors))
-}
-
-/// Clear `deleted_at` over the cohort-contiguous subtree rooted at `block_id`
-/// — the DOWNWARD half of [`project_restore_block_to_sql`], with none of its
-/// upward `restore_deleted_ancestor_chain` half.
-///
-/// Extracted so the two callers cannot drift on the walk filter or the UPDATE
-/// shape:
-///
-/// * [`project_restore_block_to_sql`] — a genuine `RestoreBlock`, which wants
-///   BOTH halves (restoring a child out of a tombstoned parent must
-///   un-delete the parent chain too, or the child becomes a live invisible
-///   orphan).
-/// * the un-sweep in the `MoveBlock` tail
-///   ([`crate::apply::sql_only::unsweep_inherited_cohort_after_move`]), which
-///   must NOT touch the ancestors. There the block has already been REPARENTED
-///   away from the tombstoned chain, so "up" now points at the block's NEW
-///   ancestors — restoring them would resurrect the *target* subtree, a
-///   different (and unrequested) cohort. The moved subtree does not become an
-///   invisible orphan either: the caller re-derives its tombstone from the new
-///   position immediately afterwards.
-///
-/// # The returned ids
-///
-/// Exactly the rows the UPDATE cleared — `RETURNING id`, so it is the
-/// statement's own answer rather than a second SELECT that could disagree with
-/// it, and it costs no extra round trip.
-///
-/// `project_restore_block_to_sql` gives the pages among them back their cache
-/// rows (its engine fan-out takes the cohort `collect_restore_cohort` captured
-/// pre-UPDATE). The un-sweep caller needs them because its cohort has no other
-/// witness: a `MoveBlock` has no `deleted_at_ref` to walk back from once the
-/// clear has run, so without this list the engine mirror
-/// (`dispatch_unswept_cohort`) would have nothing to mirror. See
-/// [`crate::apply::sql_only::unsweep_inherited_cohort_after_move`].
-pub(crate) async fn clear_cohort_deleted_at_downward(
-    conn: &mut SqliteConnection,
-    block_id: &str,
-    deleted_at_ref: i64,
-) -> Result<Vec<String>, AppError> {
-    // The cohort walk is depth-UNBOUNDED (batched capped CTE,
-    // re-anchored at the depth-100 boundary) so a merged sync tree deeper
-    // than the cap restores its WHOLE contiguous cohort instead of leaving
-    // the sub-cap tail tombstoned. Cohort identity stays structural:
-    // each batch's recursive arm only descends through `deleted_at = ?`
-    // children, and continuation batches re-anchor only at rows that
-    // matched the cohort filter.
-    let cohort = agaric_store::block_descendants::collect_subtree_ids_unbounded(
-        &mut *conn,
-        block_id,
-        agaric_store::block_descendants::DescendantWalkFilter::Cohort(deleted_at_ref),
-    )
-    .await?;
-    let payload = serde_json::Value::from(cohort).to_string();
-    // dynamic-sql: json_each id-list UPDATE over the walked cohort; single
-    // bound JSON parameter, immune to the SQLite variable limit.
-    //
-    // `RETURNING id` names exactly the rows this UPDATE touched. The
-    // walked cohort is a superset in principle (the walker admits the SEED
-    // unconditionally, whatever its own `deleted_at`), so reading the
-    // statement's own answer is what keeps the engine mirror from restoring a
-    // block SQL never restored.
-    let cleared: Vec<String> = sqlx::query_scalar(
-        "UPDATE blocks SET deleted_at = NULL \
-         WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at = ?2 \
-         RETURNING id",
-    )
-    .bind(&payload)
-    .bind(deleted_at_ref)
-    .fetch_all(&mut *conn)
-    .await?;
-    Ok(cleared)
+    Ok(restored)
 }
 
 /// Project a `DeleteProperty` engine state into SQL.  Mirrors the
@@ -1151,8 +1009,7 @@ pub async fn project_delete_property_to_sql(
         }
     } else if key != SPACE_PROPERTY_KEY {
         // `space` stays: only the undo of the first space a page or tag got
-        // logs its delete, and the undo of the create, which comes next, finds
-        // the doc to delete the block from by its space.
+        // logs its delete, and the undo of the create comes next.
         sqlx::query!(
             "DELETE FROM block_properties WHERE block_id = ? AND key = ?",
             block_id,
@@ -1457,20 +1314,14 @@ pub async fn project_unheld_page_alias_claims(
 ///   path with proper semantics via the per-op projection helpers.
 pub async fn project_block_full_to_sql(
     conn: &mut SqliteConnection,
-    space_id: &agaric_store::space::SpaceId,
     block_id: &agaric_core::ulid::BlockId,
     snapshot: Option<&crate::loro::engine::BlockSnapshot>,
 ) -> Result<(), AppError> {
     if let Some(snap) = snapshot {
         let parent_id = snap.parent_id.as_deref();
         // Space membership is the `blocks.space_id` column (never a
-        // `block_properties` row). Every block carried in space S's
-        // per-space Loro doc belongs to S, so stamp `space_id` from the
-        // doc's space on both insert and conflict-update — this is how a
-        // synced block gets its space (the per-op `space` projection only
-        // fires for the page that holds the `SetProperty(space)` op; the
-        // engine-reproject path must set it for EVERY block or synced
-        // blocks land NULL and vanish from space-filtered reads).
+        // `block_properties` row): the engine's answer for the block
+        // (`LoroEngine::space_of`).
         //
         // Stamp conditionally via a subquery so it can never violate the
         // `space_id REFERENCES spaces(id)` FK (migration 0089): if
@@ -1481,7 +1332,7 @@ pub async fn project_block_full_to_sql(
         // the stamp itself (`id <> block`) because a space is not a page OF
         // itself and every space-scoped listing relies on its `space_id`
         // staying NULL.
-        let space_id_str = space_id.as_str();
+        let space_id = snap.space.as_deref();
         // A page block's `page_id` is `id` (the command path stamps
         // it inline; the deferred `SetBlockPageId` materialize task is
         // skipped for pages — see `materializer/dispatch.rs`). This
@@ -1522,10 +1373,10 @@ pub async fn project_block_full_to_sql(
             snap.content,
             parent_id,
             snap.position,
-            space_id_str,
+            space_id,
             snap.block_id,
             page_id,
-            space_id_str,
+            space_id,
             snap.block_id,
         )
         .execute(&mut *conn)
@@ -1537,7 +1388,7 @@ pub async fn project_block_full_to_sql(
                 .is_some_and(|code| code == "787")
             {
                 tracing::error!(
-                    space_id = %space_id.as_str(),
+                    space_id,
                     block_id = %snap.block_id,
                     parent_id = ?parent_id,
                     "#4083: projecting a block's core columns hit a FOREIGN KEY \
@@ -1553,7 +1404,6 @@ pub async fn project_block_full_to_sql(
         Ok(())
     } else {
         tracing::warn!(
-            space_id = %space_id.as_str(),
             block_id = %block_id.as_str(),
             "project_block_full_to_sql: engine has no record; skipping (defer to explicit purge op)"
         );
@@ -1674,7 +1524,7 @@ async fn reproject_property_row_from_engine(
     // that peer/space. Guard the row exactly like the sibling
     // `reproject_block_tags_from_engine`: insert only when
     // `value_ref` is NULL (no FK to satisfy — the value lives in another
-    // column) or its target block exists. A dangling/cross-space ref is
+    // column) or its target block exists. A dangling ref is
     // dropped (row-absent), which is the only valid representation —
     // NULL-ing `value_ref` would leave an all-NULL row that violates the
     // `exactly_one_value` CHECK, and authoritative-replace already removed
@@ -1814,16 +1664,9 @@ pub async fn reproject_block_properties_from_engine(
     // Authoritative replace: clear all existing rows first so remote
     // deletes (absent from `props`) are swept and never re-inserted.
     //
-    // Safe by construction: a non-reserved `block_properties` row can only
-    // exist for a block whose property writes went through the engine. The
-    // SQL-only fallbacks (`apply_set_property_sql_only`, orphan-tag adoption,
-    // undo) either fire only when the block has no resolvable space — in
-    // which case it is in no per-space engine and never reaches this sync
-    // path — or also append the op to the op_log, which drives the engine via
-    // the materializer. So the engine is never *behind* SQL for a synced
-    // block, and this DELETE never sweeps a property the engine doesn't know.
-    // (A future change that lets spaceless blocks into an engine must revisit
-    // this.)
+    // Safe by construction: every property write of a block the engine holds
+    // goes through the engine, so it is never behind SQL for one, and this
+    // DELETE never sweeps a property the engine does not know.
     let block_id_str = block_id.as_str();
     sqlx::query!(
         "DELETE FROM block_properties WHERE block_id = ?",
@@ -1837,7 +1680,7 @@ pub async fn reproject_block_properties_from_engine(
             // Reserved keys map to dedicated `blocks` columns, never
             // `block_properties` (handled by `reproject_reserved_columns_from_engine`).
             // `space` is likewise column-backed (`blocks.space_id`,
-            // stamped from the per-space doc in `project_block_full_to_sql`)
+            // stamped from the document in `project_block_full_to_sql`)
             // — it must NEVER be written back as a `block_properties` row
             // here, or inbound sync would resurrect the rows migration 0087
             // removed.
@@ -1871,6 +1714,59 @@ pub fn str_column_for(value_type: Option<&str>) -> &'static str {
 pub fn retype_moves_str_values(from: Option<&str>, to: Option<&str>) -> bool {
     let datetime = |value_type| value_type == Some("datetime");
     str_column_for(from) != str_column_for(to) || datetime(from) != datetime(to)
+}
+
+/// Take the space of each of `changed_blocks` down to the blocks under it whose
+/// row names another: a page's move changes its own row alone. Returns them, each
+/// with its space.
+///
+/// The walk goes on only below a block it corrects, as every other block already
+/// agreed with its parent.
+pub async fn restamp_spaces_below(
+    conn: &mut SqliteConnection,
+    changed_blocks: &[agaric_core::ulid::BlockId],
+) -> Result<Vec<(agaric_core::ulid::BlockId, String)>, AppError> {
+    let mut followed = Vec::new();
+    let mut from = serde_json::to_string(changed_blocks)?;
+    // depth<100: one batch; a deeper chain goes on from the blocks it corrected.
+    loop {
+        let rows = sqlx::query!(
+            r#"WITH RECURSIVE stale(id, space_id, depth) AS (
+                   SELECT child.id, COALESCE(parent.space_id, s.id), 1
+                     FROM json_each(?1) je
+                     JOIN blocks parent ON parent.id = je.value
+                     LEFT JOIN spaces s ON s.id = parent.id
+                     JOIN blocks child ON child.parent_id = parent.id
+                    WHERE child.space_id IS NOT COALESCE(parent.space_id, s.id)
+                   UNION
+                   SELECT child.id, stale.space_id, stale.depth + 1
+                     FROM stale
+                     JOIN blocks child ON child.parent_id = stale.id
+                    WHERE stale.depth < 100 AND child.space_id IS NOT stale.space_id
+               )
+               UPDATE blocks SET space_id = stale.space_id
+                 FROM stale WHERE stale.id = blocks.id
+               RETURNING blocks.id AS "id!: String", blocks.space_id AS "space_id: String""#,
+            from,
+        )
+        .fetch_all(&mut *conn)
+        .await?;
+        if rows.is_empty() {
+            break;
+        }
+        from = serde_json::to_string(&rows.iter().map(|row| &row.id).collect::<Vec<_>>())?;
+        followed.extend(rows.into_iter().map(|row| {
+            let id = agaric_core::ulid::BlockId::from_trusted(&row.id);
+            (id, row.space_id.unwrap_or_default())
+        }));
+    }
+    let pages: Vec<&str> = changed_blocks
+        .iter()
+        .chain(followed.iter().map(|(id, _)| id))
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
+    agaric_store::cache::sync_pages_cache_space_ids(&mut *conn, &pages).await?;
+    Ok(followed)
 }
 
 /// Project `space_id`'s definition of `key`: upsert `def`, or delete
@@ -1963,10 +1859,10 @@ pub async fn reproject_key_values(
 /// Re-project the refs the FK guard dropped: each value an engine holds
 /// under a key its space declares `ref`, whose holder has no row for the key
 /// while the target has a `blocks` row; and each list there with an item its
-/// row lacks while the item's target has one. The guard drops a ref
-/// whose target has no row yet, as when the target's space is imported after
-/// the holder's, and nothing else revisits the holder. `holders_of(space_id, key)` reads that
-/// space's engine and holds no guard past its return. Returns the blocks it
+/// row lacks while the item's target has one. The guard drops a ref whose
+/// target has no row, as when a purge took the target and another device then
+/// kept it, and nothing else revisits the holder. `holders_of(space_id, key)`
+/// reads the engine and holds no guard past its return. Returns the blocks it
 /// re-projected.
 pub async fn project_dropped_refs(
     conn: &mut SqliteConnection,
@@ -2070,17 +1966,9 @@ async fn project_dropped_list_refs(
 /// Project the tag edges the FK guard in [`reproject_block_tags_from_engine`]
 /// dropped: each `(block, tag)` of `edges` with no `block_tags` row
 /// whose block and tag both have a `blocks` row. The guard drops an edge whose
-/// tag has no row yet, as when the tag's space is imported after the holder's,
-/// and nothing else revisits the holder. It only adds. Returns the blocks it
-/// gave a row, each once.
-///
-/// An edge is not checked against the space SQL places its block in. A block
-/// moved to another space can stay live in its old doc for the rest of a
-/// session. If its tag was removed in the new doc, and the same import brings
-/// a new tag block, the old doc's edge comes back. It stays until the block's
-/// tags are next re-projected. Closing that needs the holder's SQL space
-/// carried with each edge, as [`reproject_key_values`] does. The sequence is
-/// rare and the stray tag is transient, so the trade was not made.
+/// tag has no row yet, as when the tag's block arrives in a later sync, and
+/// nothing else revisits the holder. It only adds. Returns the blocks it gave a
+/// row, each once.
 pub async fn project_dropped_tags(
     conn: &mut SqliteConnection,
     edges: &[(String, String)],
@@ -2312,7 +2200,7 @@ pub async fn project_property_value_writes(
 ///   list (mirroring [`reproject_dense_positions`]) instead of one
 ///   round-trip per tag.
 ///
-/// ## FK safety (dangling / cross-space tag ids)
+/// ## FK safety (dangling tag ids)
 ///
 /// `block_tags.tag_id` has an FK to `blocks(id)` (the tag block).
 /// `apply_remote` upserts every changed block — including tag blocks —
@@ -2320,14 +2208,14 @@ pub async fn project_property_value_writes(
 /// `read_tags` can still return a tag id with **no** `blocks` row: the
 /// engine's `apply_purge_block` removes a purged tag block's own entries
 /// without scrubbing the dangling element it left in *other* blocks' tag
-/// lists, and a cross-space tag block isn't in this space's doc at all.
+/// lists.
 /// `INSERT OR IGNORE` suppresses only UNIQUE conflicts, **not** FK
 /// violations — an unguarded insert of such an id would abort the whole
 /// inbound-sync tx (and keep failing on retry). So the INSERT is gated on
-/// the tag block existing: a dangling/foreign edge is silently dropped,
+/// the tag block existing: a dangling edge is silently dropped,
 /// matching the engine's intent (the tag block is gone) without breaking
-/// the sync. A foreign edge stays dropped only until the tag's space lands:
-/// [`project_dropped_tags`] then gives it its row.
+/// the sync. An edge whose tag block arrives later gets its row from
+/// [`project_dropped_tags`].
 pub async fn reproject_block_tags_from_engine(
     conn: &mut SqliteConnection,
     block_id: &agaric_core::ulid::BlockId,
@@ -2383,224 +2271,35 @@ pub async fn reproject_block_tags_from_engine(
     Ok(())
 }
 
-/// What [`reproject_block_deleted_at_from_engine`] wrote for one block.
-#[derive(Debug, Default)]
-pub struct DeletedAtReprojection {
-    /// The `(block_id, deleted_at)` pairs newly stamped into SQL (cascade or
-    /// sweep), so the caller can fan the tombstones out to the per-space
-    /// engine: a block whose engine meta stays "live" while SQL says
-    /// "deleted" trips the outbound freshness gate.
-    pub stamped: Vec<(String, i64)>,
-    /// The cohort a restore cleared, the block included. A member may carry
-    /// its own delete mark in the engine: a device that restores a block
-    /// under the seed brings the seed back as an ancestor and leaves the rest
-    /// of the seed's cohort in its Trash. The caller re-reads each member's
-    /// mark.
-    pub restored: Vec<String>,
-}
-
-/// Re-project a block's soft-delete state from the engine into SQL
-/// after a sync-pull import.
+/// Write the engine's answer on which blocks are in the Trash
+/// ([`crate::loro::engine::LoroEngine::deleted_at_below`]) to
+/// `blocks.deleted_at`, and return the ids whose value changed.
 ///
-/// [`project_block_full_to_sql`] deliberately preserves `deleted_at`
-/// (re-deriving it per-block would resurrect soft-deleted descendants),
-/// so remote `DeleteBlock` / `RestoreBlock` changes never reach SQL
-/// through it. This helper closes that gap. `apply_remote` calls it per
-/// changed block with the engine's post-import seed timestamp
-/// (`engine_deleted_at`, from
-/// [`crate::loro::engine::LoroEngine::read_deleted_at`]).
-///
-/// # What the register does and does not mean
-///
-/// The IMPORT path writes `deleted_at` on the **delete seed** only — the
-/// descendant cascade is an SQL/app derivation per the engine boundary — which
-/// is why this helper re-derives the cascade in SQL rather than trusting
-/// per-block engine state.
-///
-/// **The register is NOT seed-only in general, though.** The OP path fans
-/// `ApplyEffects::deleted_cohort` — seed *plus* every cascaded descendant —
-/// onto the per-space engine post-commit
-/// (`materializer::handlers::apply::dispatch_delete_descendants`), and the
-/// move sweep mirrors its own cohort inline. So a cascade member's register is
-/// routinely set on the op path and absent on the import path, and a device
-/// that reads `Some(ts)` here cannot conclude "this block is a delete seed".
-/// That asymmetry is deliberate and load-bearing; it is stated here because an
-/// earlier version of this doc claimed the seed-only property outright, and a
-/// reader who believes it will write a bug.
-///
-/// The consequence that matters: **any arm that clears a cascade member's
-/// `deleted_at` in SQL must mirror the clear onto the register too**, or the
-/// next import re-trashes the rows through the `Some(ts)` branch below. There
-/// is exactly one such arm, the un-sweep
-/// (`crate::apply::sql_only::unsweep_inherited_cohort_after_move`), and
-/// it does mirror — not from where it sits (off boot replay, a
-/// move whose subject is tombstoned is routed to the engine-LESS
-/// `apply_move_block_sql_only` by `resolve_block_space`'s
-/// `deleted_at IS NULL` filter) but by threading the
-/// cleared ids out to the post-commit
-/// `materializer::handlers::apply::dispatch_unswept_cohort`, which resolves
-/// the space with `resolve_soft_deleted_block_space`, as the purge path does.
-/// The semantics it propagates — a CRDT-visible resurrection reaching the
-/// DELETING peer — are the maintainer's ruling
-/// (<https://github.com/jfolcini/agaric/issues/4204#issuecomment-5420988056>).
-/// The canonical statement of the mechanism lives on that un-sweep;
-/// `unsweep_reaches_the_engine_register_4204_4390` is the measurement, and it
-/// reddens here if this branch stops agreeing with it.
-///
-/// * `Some(ts)` — the block is deleted on the remote. Cascade-soft-
-///   delete the block + every still-active descendant at `ts` (via
-///   [`project_delete_block_to_sql`]). A block SQL has as deleted at
-///   another time takes `ts`; its descendants bring their own.
-/// * `None` — the block is alive on the remote. Three sub-cases, decided
-///   by the block's SQL soft-delete state and its (depth-unbounded)
-///   nearest tombstoned ancestor:
-///   - **SQL-deleted, no tombstoned ancestor** — a genuine delete seed
-///     the remote restored: clear the cohort by `deleted_at` value (via
-///     [`project_restore_block_to_sql`]) and return it in
-///     [`DeletedAtReprojection::restored`].
-///   - **SQL-deleted, tombstoned ancestor** — a descendant of a live
-///     soft-delete cohort, not a restore target; clearing it would
-///     resurrect a soft-deleted subtree (the exact bug
-///     [`project_block_full_to_sql`] guards against — the engine's
-///     seed-only marking means a descendant reads back `None` here even
-///     though it must stay deleted). No-op.
-///   - **SQL-live, tombstoned ancestor (sweep)** — the concurrent
-///     cross-peer "delete subtree" vs "move block INTO that subtree"
-///     merge: the deleter peer's cascade ran before the move arrived, so
-///     the moved-in block sits LIVE under a tombstoned parent (an
-///     invisible orphan the other peer has already trashed). Sweep it
-///     (and its live descendants) into the nearest tombstoned ancestor's
-///     cohort — mirroring the cascade the mover peer computes when it
-///     imports the delete — so both peers project identical SQL from the
-///     identical converged CRDT state.
-///
-/// ## Ordering within `apply_remote`
-///
-/// Must run AFTER the core-column pass ([`project_block_full_to_sql`])
-/// so every changed block's `parent_id` row exists — the descendant /
-/// ancestor CTE walks rely on it. Order relative to the property / tag
-/// passes does not matter (they touch disjoint columns). The sweep and
-/// the cascade are order-independent WITHIN Pass C: whichever of the
-/// tombstoned ancestor / moved-in block is reprojected first, the other
-/// branch converges on the same cohort.
-///
-/// Returns what it wrote, as a [`DeletedAtReprojection`].
-pub async fn reproject_block_deleted_at_from_engine(
+/// A page that comes back gets its `pages_cache` row here, in the caller's
+/// transaction. Everything else derived from the column is the caller's to
+/// refresh, for the ids returned.
+pub async fn project_deleted_at(
     conn: &mut SqliteConnection,
-    block_id: &agaric_core::ulid::BlockId,
-    engine_deleted_at: Option<&str>,
-) -> Result<DeletedAtReprojection, AppError> {
-    if let Some(ts) = engine_deleted_at {
-        // Cascade soft-delete the seed + active descendants at the
-        // engine's timestamp. Re-uses the local delete projection so
-        // the inbound-sync and local paths share one cascade shape.
-        // The engine seed carries `deleted_at` as a
-        // serialized String slot; parse to i64 epoch-ms for the
-        // INTEGER `blocks.deleted_at` column.
-        //
-        // Defensive fallback: production writes epoch-ms decimal
-        // strings, but an older doc could still hold an RFC-3339
-        // `deleted_at` slot. A strict i64-only parse hard-errors on
-        // such a slot, wedging inbound-sync reprojection on every
-        // retry. Self-heal instead: on i64 failure, try RFC-3339 and
-        // convert to epoch-ms. Only a value that is neither (genuine
-        // garbage) propagates the error.
-        let ts = match ts.parse::<i64>() {
-            Ok(ms) => ms,
-            Err(int_err) => match chrono::DateTime::parse_from_rfc3339(ts) {
-                Ok(dt) => {
-                    let ms = dt.timestamp_millis();
-                    tracing::warn!(
-                        block_id = %block_id.as_str(),
-                        raw = %ts,
-                        epoch_ms = ms,
-                        "reproject_block_deleted_at_from_engine: legacy RFC-3339 \
-                         deleted_at slot; healed to epoch-ms (#668)",
-                    );
-                    ms
-                }
-                Err(rfc_err) => {
-                    return Err(AppError::validation(format!(
-                        "engine deleted_at neither epoch-ms ({int_err}) nor \
-                         RFC-3339 ({rfc_err}): {ts:?}"
-                    )));
-                }
-            },
-        };
-        let cohort = project_delete_block_to_sql(conn, block_id.as_str(), ts).await?;
-        // Deleted already, maybe by an ancestor of the same import: a block
-        // deleted before its parent keeps its own time.
-        let id = block_id.as_str();
-        sqlx::query!(
-            "UPDATE blocks SET deleted_at = ?1 WHERE id = ?2 AND deleted_at != ?1",
-            ts,
-            id,
-        )
-        .execute(&mut *conn)
-        .await?;
-        return Ok(stamped_at(cohort, ts));
-    }
-    // The remote says this block is alive. Read SQL's current
-    // soft-delete state: nothing to do if the row is absent.
-    let block_id_str = block_id.as_str();
-    let current: Option<Option<i64>> =
-        sqlx::query_scalar!("SELECT deleted_at FROM blocks WHERE id = ?", block_id_str)
-            .fetch_optional(&mut *conn)
-            .await?;
-    let Some(sql_deleted_at) = current else {
-        return Ok(DeletedAtReprojection::default());
-    };
-
-    // Nearest tombstoned STRICT ancestor (depth-unbounded): drives
-    // both the resurrection guard (restore direction) and the
-    // live-under-tombstone sweep (delete direction). The engine marks only
-    // the delete seed, so a `None` engine slot under a tombstoned ancestor
-    // means "descendant of a live cohort", never "restore me".
-    let tombstoned_ancestor =
-        agaric_store::block_descendants::nearest_tombstoned_ancestor(&mut *conn, block_id_str)
-            .await?;
-
-    match (sql_deleted_at, tombstoned_ancestor) {
-        // Genuine seed restore: clear the cohort (seed + descendants
-        // soft-deleted at the same timestamp).
-        (Some(deleted_at_ref), None) => {
-            let (restored, _) = restore_cohort_to_sql(conn, block_id_str, deleted_at_ref).await?;
-            Ok(DeletedAtReprojection {
-                restored,
-                ..Default::default()
-            })
-        }
-        // Resurrection guard: a block under a still-deleted ancestor must
-        // stay deleted.
-        (Some(_), Some(_)) => Ok(DeletedAtReprojection::default()),
-        // Sweep: LIVE in both engine and SQL but sitting under a
-        // tombstoned ancestor — the concurrent delete-vs-move-in merge.
-        // Inherit the nearest tombstoned ancestor's cohort (cascading over
-        // the block's own live descendants), exactly what the mover peer's
-        // inbound delete cascade computed. Loud: this is a cross-peer
-        // reconciliation, not a user action.
-        (None, Some((ancestor_id, ancestor_ts))) => {
-            tracing::warn!(
-                block_id = %block_id_str,
-                ancestor_id = %ancestor_id,
-                cohort_ts = ancestor_ts,
-                "reproject_block_deleted_at_from_engine: live block under a \
-                 tombstoned ancestor after import (concurrent delete-vs-move \
-                 merge); sweeping it into the ancestor's trash cohort",
-            );
-            let cohort = project_delete_block_to_sql(conn, block_id_str, ancestor_ts).await?;
-            Ok(stamped_at(cohort, ancestor_ts))
-        }
-        // Healthy live block on a live chain — nothing to do.
-        (None, None) => Ok(DeletedAtReprojection::default()),
-    }
-}
-
-fn stamped_at(cohort: Vec<String>, deleted_at: i64) -> DeletedAtReprojection {
-    DeletedAtReprojection {
-        stamped: cohort.into_iter().map(|id| (id, deleted_at)).collect(),
-        ..Default::default()
-    }
+    states: &[(String, Option<i64>)],
+) -> Result<Vec<String>, AppError> {
+    let states = serde_json::to_string(states)?;
+    let changed = sqlx::query!(
+        r#"UPDATE blocks SET deleted_at = je.value ->> 1
+             FROM json_each(?) AS je
+            WHERE blocks.id = je.value ->> 0
+              AND blocks.deleted_at IS NOT (je.value ->> 1)
+        RETURNING blocks.id AS "id!: String", blocks.deleted_at AS "deleted_at: i64""#,
+        states,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    let live: Vec<&String> = changed
+        .iter()
+        .filter(|row| row.deleted_at.is_none())
+        .map(|row| &row.id)
+        .collect();
+    agaric_store::cache::insert_missing_pages_cache_rows(&mut *conn, &live).await?;
+    Ok(changed.into_iter().map(|row| row.id).collect())
 }
 
 // ---------------------------------------------------------------------------
@@ -2610,6 +2309,7 @@ fn stamped_at(cohort: Vec<String>, deleted_at: i64) -> DeletedAtReprojection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loro::doc_key::doc_of;
     use crate::loro::engine::PropertyValue;
     use agaric_core::ulid::BlockId;
     use agaric_store::op::SetPropertyPayload;
@@ -2653,6 +2353,7 @@ mod tests {
             content: content.to_string(),
             parent_id: parent_id.map(std::string::ToString::to_string),
             position,
+            space: None,
         }
     }
 
@@ -3621,123 +3322,6 @@ mod tests {
         );
     }
 
-    /// A LIVE block sitting under a tombstoned ancestor (the concurrent
-    /// cross-peer "delete subtree" vs "move block INTO that subtree" merge)
-    /// must be swept into the nearest tombstoned ancestor's cohort by the
-    /// deleted_at reproject — mirroring the cascade the other peer already
-    /// ran. Pre-fix the engine-alive/SQL-alive branch returned early and the
-    /// block stayed a live invisible orphan.
-    #[tokio::test]
-    async fn reproject_sweeps_live_block_under_tombstoned_ancestor_into_cohort() {
-        let (pool, _dir) = fresh_pool().await;
-        let cohort_ts: i64 = 1_779_703_200_000;
-
-        // P is tombstoned at T; X (and X's child Y) are LIVE under it —
-        // exactly the state a concurrent remote move-into-deleted-subtree
-        // leaves on the deleting peer after Pass A projected the move.
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-             VALUES (?, 'content', 'p', NULL, 0, ?)",
-        )
-        .bind(BLOCK_A)
-        .bind(cohort_ts)
-        .execute(&pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position) \
-             VALUES (?, 'content', 'x', ?, 0)",
-        )
-        .bind(BLOCK_B)
-        .bind(BLOCK_A)
-        .execute(&pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position) \
-             VALUES (?, 'content', 'y', ?, 0)",
-        )
-        .bind(TAG_C)
-        .bind(BLOCK_B)
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        // The engine says X is alive (no delete op for X exists anywhere).
-        let mut conn = pool.acquire().await.expect("acquire");
-        let bid = BlockId::from_trusted(BLOCK_B);
-        let swept = reproject_block_deleted_at_from_engine(&mut conn, &bid, None)
-            .await
-            .expect("reproject")
-            .stamped;
-        drop(conn);
-
-        assert!(
-            swept
-                .iter()
-                .any(|(id, ts)| id == BLOCK_B && *ts == cohort_ts)
-                && swept.iter().any(|(id, ts)| id == TAG_C && *ts == cohort_ts),
-            "the sweep must report the stamped ids + cohort ts so the caller \
-             can fan the tombstones out to the engine; got {swept:?}"
-        );
-        for id in [BLOCK_B, TAG_C] {
-            let deleted_at: Option<i64> =
-                sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-                    .bind(id)
-                    .fetch_one(&pool)
-                    .await
-                    .expect("fetch deleted_at");
-            assert_eq!(
-                deleted_at,
-                Some(cohort_ts),
-                "block {id} must inherit the nearest tombstoned ancestor's \
-                 cohort timestamp (live-under-tombstone sweep)"
-            );
-        }
-    }
-
-    /// Guard: a live block whose whole ancestor chain is live must NOT be
-    /// touched by the sweep (the engine-alive/SQL-alive fast path stays a
-    /// no-op for healthy trees).
-    #[tokio::test]
-    async fn reproject_leaves_live_block_with_live_ancestors_untouched() {
-        let (pool, _dir) = fresh_pool().await;
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position) \
-             VALUES (?, 'content', 'p', NULL, 0)",
-        )
-        .bind(BLOCK_A)
-        .execute(&pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position) \
-             VALUES (?, 'content', 'x', ?, 0)",
-        )
-        .bind(BLOCK_B)
-        .bind(BLOCK_A)
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        let mut conn = pool.acquire().await.expect("acquire");
-        let bid = BlockId::from_trusted(BLOCK_B);
-        let swept = reproject_block_deleted_at_from_engine(&mut conn, &bid, None)
-            .await
-            .expect("reproject")
-            .stamped;
-        drop(conn);
-
-        assert!(swept.is_empty(), "healthy live block must not be swept");
-        let deleted_at: Option<i64> =
-            sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-                .bind(BLOCK_B)
-                .fetch_one(&pool)
-                .await
-                .expect("fetch deleted_at");
-        assert_eq!(deleted_at, None, "live block must stay live");
-    }
-
     #[tokio::test]
     async fn project_move_block_updates_parent_and_position() {
         let (pool, _dir) = fresh_pool().await;
@@ -4281,11 +3865,10 @@ mod tests {
 
         // Project an engine snapshot that changes the content + position
         // (mirrors a remote edit arriving via apply_remote).
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "content", "edited-by-remote", None, 7);
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project full");
         drop(conn);
@@ -4368,27 +3951,20 @@ mod tests {
         .await
         .unwrap();
 
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let mut conn = pool.acquire().await.expect("acquire");
         // Inbound edit to the parent, then the bulk re-projection of the child.
         let parent_snap = snapshot(BLOCK_A, "content", "parent-edited", None, 0);
         let child_snap = snapshot(CHILD, "content", "child", Some(BLOCK_A), 0);
         project_block_full_to_sql(
             &mut conn,
-            &space,
             &BlockId::from_trusted(BLOCK_A),
             Some(&parent_snap),
         )
         .await
         .expect("project parent");
-        project_block_full_to_sql(
-            &mut conn,
-            &space,
-            &BlockId::from_trusted(CHILD),
-            Some(&child_snap),
-        )
-        .await
-        .expect("project child");
+        project_block_full_to_sql(&mut conn, &BlockId::from_trusted(CHILD), Some(&child_snap))
+            .await
+            .expect("project child");
         drop(conn);
 
         for id in [BLOCK_A, CHILD] {
@@ -4410,12 +3986,11 @@ mod tests {
         // A block not yet present in SQL (created on a remote peer) is
         // inserted via the INSERT side of the upsert.
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "content", "remote-created", None, 4);
 
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project full insert");
         drop(conn);
@@ -4440,12 +4015,11 @@ mod tests {
         // `SetBlockPageId` task is skipped for pages), else the page lands
         // NULL-owned and drops out of every `page_id`-scoped read.
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "page", "Synced Page", None, 0);
 
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project page full");
         drop(conn);
@@ -4485,11 +4059,10 @@ mod tests {
         .await
         .unwrap();
 
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let bid = BlockId::from_trusted(BLOCK_A);
         let snap = snapshot(BLOCK_A, "content", "child-edited", None, 3);
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("reproject child");
         drop(conn);
@@ -4685,13 +4258,13 @@ mod tests {
             .await
             .unwrap();
 
-        let space = agaric_store::space::SpaceId::from_trusted(SPACE);
         let bid = BlockId::from_trusted(BLOCK_A);
 
-        // A — full-block projection stamps space_id from the doc's space.
-        let snap = snapshot(BLOCK_A, "content", "synced", None, 0);
+        // A — full-block projection stamps space_id from the engine's space.
+        let mut snap = snapshot(BLOCK_A, "content", "synced", None, 0);
+        snap.space = Some(SPACE.to_owned());
         let mut conn = pool.acquire().await.expect("acquire");
-        project_block_full_to_sql(&mut conn, &space, &bid, Some(&snap))
+        project_block_full_to_sql(&mut conn, &bid, Some(&snap))
             .await
             .expect("project full");
 
@@ -4712,7 +4285,7 @@ mod tests {
         assert_eq!(
             space_id.as_deref(),
             Some(SPACE),
-            "synced block must get space_id from the doc's space (column)"
+            "synced block must get space_id from the engine's space (column)"
         );
 
         let space_rows: i64 = sqlx::query_scalar(
@@ -5782,7 +5355,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------
-    // reproject_block_deleted_at_from_engine tests
+    // project_deleted_at tests
     // ---------------------------------------------------------------------
 
     /// Helper: insert a minimal `blocks` row (no parent, position 0).
@@ -5798,207 +5371,45 @@ mod tests {
         .unwrap();
     }
 
+    /// Each row takes the engine's state, and only the rows that changed come
+    /// back. A block with no row here is passed over.
     #[tokio::test]
-    async fn reproject_deleted_at_cascade_sets_timestamp() {
-        // A block with `deleted_at` in the engine → DB `deleted_at` is set
-        // to that timestamp (cascade soft-delete via
-        // `project_delete_block_to_sql`).
+    async fn project_deleted_at_writes_the_engines_state_and_names_what_changed() {
         let (pool, _dir) = fresh_pool().await;
+        const SAME: &str = "01HZ00000000000000000000S1";
+        const LATER: &str = "01HZ00000000000000000000S2";
         insert_block(&pool, BLOCK_A, None).await;
-
-        let bid = BlockId::from_trusted(BLOCK_A);
-        let ts_ms: i64 = 1_767_225_600_000;
-        let ts_str = ts_ms.to_string();
+        insert_block(&pool, BLOCK_B, Some(7)).await;
+        insert_block(&pool, SAME, Some(7)).await;
+        insert_block(&pool, LATER, Some(7)).await;
+        let states = [
+            (BLOCK_A, Some(7)),
+            (BLOCK_B, None),
+            (SAME, Some(7)),
+            (LATER, Some(9)),
+            ("01HZ00000000000000000000S3", None),
+        ]
+        .map(|(id, at)| (id.to_owned(), at));
 
         let mut conn = pool.acquire().await.expect("acquire");
-        reproject_block_deleted_at_from_engine(&mut conn, &bid, Some(&ts_str))
+        let mut changed = project_deleted_at(&mut conn, &states)
             .await
-            .expect("reproject deleted_at");
+            .expect("project");
         drop(conn);
 
-        let deleted_at: Option<i64> =
-            sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-                .bind(BLOCK_A)
+        changed.sort();
+        let mut want = [BLOCK_A, BLOCK_B, LATER].map(str::to_owned);
+        want.sort();
+        assert_eq!(changed, want);
+        for (id, want) in &states[..4] {
+            let at: Option<i64> = sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
+                .bind(id)
                 .fetch_one(&pool)
                 .await
                 .expect("fetch deleted_at");
-        assert_eq!(
-            deleted_at,
-            Some(ts_ms),
-            "deleted_at must be set to the engine timestamp"
-        );
+            assert_eq!(at, *want, "{id}");
+        }
     }
-
-    #[tokio::test]
-    async fn reproject_deleted_at_rfc3339_legacy_slot_self_heals_to_ms() {
-        // An older doc could carry an RFC-3339 `deleted_at` slot.
-        // The strict i64 parse fails on it; the defensive fallback parses
-        // RFC-3339 and converts to epoch-ms instead of hard-erroring (which
-        // would wedge inbound-sync reprojection on every retry). The block
-        // must be soft-deleted at the converted timestamp.
-        let (pool, _dir) = fresh_pool().await;
-        insert_block(&pool, BLOCK_A, None).await;
-
-        let bid = BlockId::from_trusted(BLOCK_A);
-        // "2026-05-25T09:30:00Z" == 1_779_701_400_000 epoch-ms.
-        let rfc3339 = "2026-05-25T09:30:00Z";
-        let expected_ms: i64 = 1_779_701_400_000;
-
-        let mut conn = pool.acquire().await.expect("acquire");
-        reproject_block_deleted_at_from_engine(&mut conn, &bid, Some(rfc3339))
-            .await
-            .expect("RFC-3339 legacy slot must self-heal, not hard-error");
-        drop(conn);
-
-        let deleted_at: Option<i64> =
-            sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-                .bind(BLOCK_A)
-                .fetch_one(&pool)
-                .await
-                .expect("fetch deleted_at");
-        assert_eq!(
-            deleted_at,
-            Some(expected_ms),
-            "RFC-3339 deleted_at must be converted to epoch-ms"
-        );
-    }
-
-    #[tokio::test]
-    async fn reproject_deleted_at_epoch_ms_path_still_works() {
-        // The normal (production) epoch-ms decimal-string path must keep
-        // working unchanged beside the RFC-3339 fallback.
-        let (pool, _dir) = fresh_pool().await;
-        insert_block(&pool, BLOCK_A, None).await;
-
-        let bid = BlockId::from_trusted(BLOCK_A);
-        let ts_ms: i64 = 1_779_701_400_000;
-        let ts_str = ts_ms.to_string();
-
-        let mut conn = pool.acquire().await.expect("acquire");
-        reproject_block_deleted_at_from_engine(&mut conn, &bid, Some(&ts_str))
-            .await
-            .expect("epoch-ms path");
-        drop(conn);
-
-        let deleted_at: Option<i64> =
-            sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-                .bind(BLOCK_A)
-                .fetch_one(&pool)
-                .await
-                .expect("fetch deleted_at");
-        assert_eq!(
-            deleted_at,
-            Some(ts_ms),
-            "epoch-ms deleted_at must round-trip unchanged"
-        );
-    }
-
-    #[tokio::test]
-    async fn reproject_deleted_at_none_resurrects_block() {
-        // A block with `deleted_at = None` in the engine (remote restore) →
-        // DB `deleted_at` is cleared (NULL). Block has no deleted ancestor so
-        // the resurrection guard does not block it.
-        let (pool, _dir) = fresh_pool().await;
-        let ts_ms: i64 = 1_767_225_600_000;
-        insert_block(&pool, BLOCK_A, Some(ts_ms)).await;
-
-        let bid = BlockId::from_trusted(BLOCK_A);
-        let mut conn = pool.acquire().await.expect("acquire");
-        let reprojected = reproject_block_deleted_at_from_engine(&mut conn, &bid, None)
-            .await
-            .expect("reproject none");
-        drop(conn);
-
-        assert_eq!(
-            reprojected.restored,
-            [BLOCK_A],
-            "the import re-indexes what came back"
-        );
-        let deleted_at: Option<Option<i64>> =
-            sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-                .bind(BLOCK_A)
-                .fetch_optional(&pool)
-                .await
-                .expect("fetch deleted_at");
-        assert_eq!(
-            deleted_at,
-            Some(None),
-            "deleted_at must be cleared (NULL) after remote restore"
-        );
-    }
-
-    #[tokio::test]
-    async fn reproject_deleted_at_with_deleted_ancestor_stays_deleted() {
-        // A block whose ancestor is still deleted must NOT be resurrected even
-        // when `engine_deleted_at` is `None`. The resurrection guard
-        // (`has_deleted_ancestor`) prevents the restore.
-        let (pool, _dir) = fresh_pool().await;
-        const PARENT: &str = "01HZ00000000000000000000P1";
-        let ts_ms: i64 = 1_767_225_600_000;
-
-        // Parent is deleted.
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-             VALUES (?, 'page', '', NULL, 0, ?)",
-        )
-        .bind(PARENT)
-        .bind(ts_ms)
-        .execute(&pool)
-        .await
-        .unwrap();
-        // Child is also deleted (cascade from parent).
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at) \
-             VALUES (?, 'content', '', ?, 1, ?)",
-        )
-        .bind(BLOCK_A)
-        .bind(PARENT)
-        .bind(ts_ms)
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        // Engine says child is alive (None), but parent is still deleted.
-        let bid = BlockId::from_trusted(BLOCK_A);
-        let mut conn = pool.acquire().await.expect("acquire");
-        reproject_block_deleted_at_from_engine(&mut conn, &bid, None)
-            .await
-            .expect("reproject with deleted ancestor");
-        drop(conn);
-
-        let deleted_at: Option<i64> =
-            sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id = ?")
-                .bind(BLOCK_A)
-                .fetch_one(&pool)
-                .await
-                .expect("fetch deleted_at");
-        assert_eq!(
-            deleted_at,
-            Some(ts_ms),
-            "block under a deleted ancestor must stay deleted"
-        );
-    }
-
-    #[tokio::test]
-    async fn reproject_deleted_at_non_integer_ts_returns_error() {
-        // If the engine `deleted_at` value is genuine garbage — neither an
-        // epoch-ms integer nor an RFC-3339 fallback — the function must
-        // return an `AppError::Validation` rather than panic.
-        let (pool, _dir) = fresh_pool().await;
-        insert_block(&pool, BLOCK_A, None).await;
-
-        let bid = BlockId::from_trusted(BLOCK_A);
-        let mut conn = pool.acquire().await.expect("acquire");
-        let result =
-            reproject_block_deleted_at_from_engine(&mut conn, &bid, Some("not-a-timestamp")).await;
-        drop(conn);
-
-        assert!(
-            result.is_err(),
-            "non-integer deleted_at must return an error, got Ok"
-        );
-    }
-
     /// `reproject_dense_positions` assigns dense 1-based ranks for the
     /// whole ordered sibling group in a single batched UPDATE, including a
     /// soft-deleted tombstone that keeps its slot, correctly ranks a row whose
@@ -6209,21 +5620,16 @@ mod tests {
     #[tokio::test]
     async fn project_block_full_child_before_parent_commits_under_deferred_fk() {
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let parent = snapshot(BLOCK_A, "content", "parent", None, 1);
         let child = snapshot(BLOCK_B, "content", "child", Some(BLOCK_A), 1);
 
         // Control: the same child-first order WITHOUT the pragma aborts on the
         // spot with the FK violation this issue is about.
         let mut plain = pool.begin().await.expect("begin plain");
-        let err = project_block_full_to_sql(
-            &mut plain,
-            &space,
-            &BlockId::from_trusted(BLOCK_B),
-            Some(&child),
-        )
-        .await
-        .expect_err("a dangling parent_id must not be accepted without deferral");
+        let err =
+            project_block_full_to_sql(&mut plain, &BlockId::from_trusted(BLOCK_B), Some(&child))
+                .await
+                .expect_err("a dangling parent_id must not be accepted without deferral");
         assert!(
             format!("{err}").contains("FOREIGN KEY constraint failed"),
             "expected the parent_id self-FK violation, got: {err}"
@@ -6236,22 +5642,12 @@ mod tests {
             .execute(&mut *tx)
             .await
             .expect("defer");
-        project_block_full_to_sql(
-            &mut tx,
-            &space,
-            &BlockId::from_trusted(BLOCK_B),
-            Some(&child),
-        )
-        .await
-        .expect("child projects before its parent exists");
-        project_block_full_to_sql(
-            &mut tx,
-            &space,
-            &BlockId::from_trusted(BLOCK_A),
-            Some(&parent),
-        )
-        .await
-        .expect("parent projects second");
+        project_block_full_to_sql(&mut tx, &BlockId::from_trusted(BLOCK_B), Some(&child))
+            .await
+            .expect("child projects before its parent exists");
+        project_block_full_to_sql(&mut tx, &BlockId::from_trusted(BLOCK_A), Some(&parent))
+            .await
+            .expect("parent projects second");
         tx.commit().await.expect("both rows resolve at commit");
 
         let parent_of_child: Option<String> =
@@ -6279,7 +5675,6 @@ mod tests {
     #[tokio::test]
     async fn deferred_fk_still_aborts_a_dangling_parent_id_and_never_nulls_it() {
         let (pool, _dir) = fresh_pool().await;
-        let space = agaric_store::space::SpaceId::from_trusted("01HZ00000000000000000000S1");
         let orphan = snapshot(BLOCK_B, "content", "child", Some(BLOCK_A), 1);
 
         let mut tx = pool.begin().await.expect("begin");
@@ -6287,14 +5682,9 @@ mod tests {
             .execute(&mut *tx)
             .await
             .expect("defer");
-        project_block_full_to_sql(
-            &mut tx,
-            &space,
-            &BlockId::from_trusted(BLOCK_B),
-            Some(&orphan),
-        )
-        .await
-        .expect("deferral lets the statement through");
+        project_block_full_to_sql(&mut tx, &BlockId::from_trusted(BLOCK_B), Some(&orphan))
+            .await
+            .expect("deferral lets the statement through");
         let err = tx
             .commit()
             .await
@@ -6487,13 +5877,13 @@ mod tests {
             (SPACE_1, BLOCK_A, "kept"),
         ] {
             let mut guard = registry
-                .for_space(&SpaceId::from_trusted(space), "dev-a")
-                .expect("for_space");
+                .for_doc(&doc_of(&SpaceId::from_trusted(space)), "dev-a")
+                .expect("for_doc");
             let engine = guard.engine_mut();
             if !engine.contains_block(page) {
                 engine
-                    .apply_create_block(page, "page", "Page", None, 1)
-                    .expect("page");
+                    .apply_create_block(page, "page", page, None, 0)
+                    .expect("create page");
             }
             engine.apply_add_page_alias(page, alias).expect("claim");
         }

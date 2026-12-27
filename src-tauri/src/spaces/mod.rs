@@ -39,6 +39,8 @@ mod merged_day_tests;
 #[cfg(test)]
 mod move_sync_proptest;
 #[cfg(test)]
+mod one_document_tests;
+#[cfg(test)]
 mod session_save_tests;
 #[cfg(test)]
 mod tests;

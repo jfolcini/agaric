@@ -133,10 +133,10 @@ DeviceHead { device_id: String, seq: i64, hash: String }
 `heads` is the latest `(device_id, seq, hash)` tuple per device known to the
 sender's op log, computed by `operations::get_local_heads`.
 
-`loro_vvs` carries the initiator's per-space Loro version vectors so the
+`loro_vvs` carries the initiator's Loro version vector so the
 responder can stream an incremental `LoroSyncMessage::Update` (the delta
 since the initiator's vv) instead of a full snapshot (#1230). When it is absent the responder falls back to the persisted
-per-peer floor, then to a full `Snapshot` per space.
+per-peer floor, then to a full `Snapshot`.
 
 `engine_format_version` advertises the sender's
 `loro::engine::ENGINE_FORMAT_VERSION` so the responder can reject an
@@ -297,7 +297,7 @@ state-reset decisions are made from Loro VVs:
   [`SnapshotFallbackRequested`](#snapshotfallbackrequested).
 - The streamer-side, handshake-time `operations::check_reset_required`
   detects **own-lineage loss**: it compares the peer's advertised `loro_vvs`
-  against the local engine's per-space VVs for **our own current-epoch Loro
+  against the local engine's VV for **our own current-epoch Loro
   `PeerID`** only. A peer claiming more of *our own* authored ops than our
   engine can produce means we lost our own tail (compaction/history loss,
   older-backup restore) → `ResetRequired`. A power cut does not lose a tail
@@ -321,10 +321,10 @@ remote-device identification.
 
 **Persisted per-peer version vectors (`peer_refs.loro_vv_bytes`, #2502).**
 On session completion the streamer persists the peer's advertised
-per-space `loro_vvs` (a serialized `Vec<SpaceVersionVector>`) to
+`loro_vvs` (a serialized `Vec<SpaceVersionVector>`) to
 `peer_refs.loro_vv_bytes` (migration 0100, a nullable BLOB — never on the
-wire). On the next session, when the initiator advertises *no* vv for a
-space (an older peer, or the every-tick churn case), the streamer falls
+wire). On the next session, when the initiator advertises *no* vv
+(an older peer, or the every-tick churn case), the streamer falls
 back to this persisted frontier as the incremental-`Update` export floor
 instead of shipping a full `Snapshot` (#610). A stale/ahead persisted floor is safe: the
 receiver's reachability gate catches an unbridgeable delta and falls back
@@ -336,20 +336,21 @@ to a snapshot.
 LoroSync { msg: LoroSyncMessage, is_last: bool }
 ```
 
-The sole streaming-phase payload. Carries one `LoroSyncMessage` per
-`SpaceId`, sent zero-or-more times by the **responder only** (the streamer;
+The sole streaming-phase payload. Carries the `LoroSyncMessage` of
+the vault's document, sent at most once by the **responder only** (the streamer;
 see the pull-model note under [Handshake sequence](#handshake-sequence)).
-`is_last: true` marks the final per-space message of a batch and tells the
+`is_last: true` marks the final message of a batch and tells the
 receiver to transition to completion.
 
 `LoroSyncMessage` (in `loro_sync_types.rs`) has two variants:
 
 ```text
-Snapshot { protocol_version: u8, space_id: SpaceId, bytes: Vec<u8> }
-Update   { protocol_version: u8, space_id: SpaceId,
+Snapshot { protocol_version: u8, space_id: DocKey, bytes: Vec<u8> }
+Update   { protocol_version: u8, space_id: DocKey,
            from_vv: LoroVersionVector, bytes: Vec<u8> }
 ```
 
+- `space_id` is the key of the document, always `VAULT` (`loro/doc_key.rs`).
 - `protocol_version` is locked to `LORO_SYNC_PROTOCOL_VERSION` (currently
   `1`) at send time. `apply_remote` rejects any other value with a
   validation error — a version mismatch is a non-retryable failure.
@@ -371,8 +372,8 @@ LoroSyncChunked { header: LoroSyncChunkedHeader, is_last: bool }
 <header.size_bytes raw Loro bytes>
 
 LoroSyncChunkedHeader (serde tag "kind", snake_case):
-  Snapshot { protocol_version: u8, space_id: SpaceId, size_bytes: u64 }
-  Update   { protocol_version: u8, space_id: SpaceId,
+  Snapshot { protocol_version: u8, space_id: DocKey, size_bytes: u64 }
+  Update   { protocol_version: u8, space_id: DocKey,
              from_vv: LoroVersionVector, size_bytes: u64 }
 ```
 
@@ -408,7 +409,7 @@ SyncComplete { last_hash: String }
 
 Terminal of the delta phase, sent once by the **puller** (the initiator)
 after it has applied the responder's final `LoroSync { is_last: true }` —
-or directly by a responder with zero registered spaces (the empty-stream
+or directly by a responder with no document (the empty-stream
 short-circuit). `last_hash` is the sender's new frontier-of-record; the
 puller records `synced_at` + the bookmark in `peer_refs` (#610 — the
 streamer deliberately does *not*, so the reverse-direction session stays
@@ -421,7 +422,7 @@ OpLogBatch { records: Vec<OpTransfer>, is_last: bool }   // streamer → puller
 ```
 
 Audit-only op-log replication (#2481 phase 1). The **streamer** appends these
-to the tail of its streaming reply — *after* the per-space `LoroSync` deltas —
+to the tail of its streaming reply — *after* the `LoroSync` delta —
 carrying the op records the puller lacks (`seq >` the puller's advertised
 per-device frontier from `HeadExchange.heads`, computed by
 `operations::collect_ops_for_peer` and partitioned under
@@ -600,11 +601,10 @@ Initiator (puller)                         Responder (streamer)
    │             expected_remote_id when one is set, and runs
    │             check_reset_required on its own peer id in loro_vvs)
    │                                           │
-   │      LoroSync { msg, is_last:false } ...  │  one per SpaceId:
-   ◄──────────────────────────────────────────┤  incremental Update against
-   │      LoroSync { msg, is_last:false }      │  the initiator's advertised
-   ◄──────────────────────────────────────────┤  vv; full Snapshot for a
-   │ (applies each via apply_remote)           │  space it didn't advertise
+   │      LoroSync { msg, is_last:false }      │  incremental Update against
+   ◄──────────────────────────────────────────┤  the initiator's advertised
+   │ (applies it via apply_remote)             │  vv; full Snapshot when it
+   │                                           │  advertised none
    │                                           │
    │      OpLogBatch { records, is_last:true } │  #2481 audit tail: op records
    ◄──────────────────────────────────────────┤  the puller lacks, when there
@@ -640,11 +640,9 @@ Mechanics worth pinning:
 - A first message that is not a `HeadExchange` is rejected outright before any
   of the above.
 - On receiving the `HeadExchange`, the responder calls
-  `head_exchange_outgoing_loro`, which builds one `LoroSync` per registered
-  space — an incremental `Update` against the initiator's advertised
-  version vector for that space, or a full `Snapshot` for a space the
-  initiator didn't advertise (#1230) — and queues all but the first into
-  `pending_loro_messages`. The driver loop drains the queue via
+  `head_exchange_outgoing_loro`, which builds one `LoroSync`: an
+  incremental `Update` against the initiator's advertised version vector, or
+  a full `Snapshot` when it advertised none (#1230). The driver loop drains the queue via
   `next_message()` after each `handle_message`. Each `LoroSync` travels as a
   `LoroSyncChunked` header frame and its raw bytes (`transport::session`).
 - #2481 audit tail: `head_exchange_outgoing_loro` also queues the op records the puller lacks
@@ -652,11 +650,11 @@ Mechanics worth pinning:
   drained after the `LoroSync` messages by the same `next_message()` loop. The
   `is_last` flag moves to the final message across *both* queues, so the puller
   completes only after state deltas AND audit records have arrived.
-- Empty-stream short-circuit: a responder with zero registered spaces
+- Empty-stream short-circuit: a responder with no document
   replies `SyncComplete` directly from `ExchangingHeads` rather than
   emitting a zero-byte `LoroSync`; the initiator (which never streamed)
   records the pull.
-- `is_last: true` on the final per-space `LoroSync` drives the initiator to
+- `is_last: true` on the final `LoroSync` drives the initiator to
   `Complete` and prompts its `SyncComplete`, which carries the local head
   hash and is recorded into `peer_refs` inside a single `BEGIN IMMEDIATE`
   transaction (`upsert_peer_ref_in_tx` + `complete_sync_in_tx`).
@@ -681,7 +679,7 @@ that reuses the previously bound key and the `peer_refs` bookmark:
 - The session itself is identical to the normal flow above: a fresh
   `HeadExchange` advertises the current frontier, and the delta is whatever
   has accumulated since the last `SyncComplete` bookmark. The protocol is
-  stateless between sessions — the `last_hash` / per-space engine state in
+  stateless between sessions — the `last_hash` / engine state in
   the DB is the only carried-over context.
 
 ### Snapshot-fallback flow
@@ -689,8 +687,8 @@ that reuses the previously bound key and the `peer_refs` bookmark:
 This catch-up is a **Loro-snapshot merge**, not a wipe-and-replace (#2503).
 When the responder cannot satisfy the initiator's version vectors with a delta
 replay, the session exits the delta loop in `ResetRequired` and hands
-off to `snapshot_transfer.rs`. The responder ships its per-space `LoroDoc`
-snapshots (the engine's truth) and the initiator *merges* them into its own
+off to `snapshot_transfer.rs`. The responder ships its `LoroDoc`
+snapshot (the engine's truth) and the initiator *merges* it into its own
 engine, then reprojects SQL from the merged state. The initiator's unsynced
 local content **survives** (#2474).
 
@@ -708,9 +706,9 @@ Initiator                                  Responder
    │                                           │  for each registered space:
    │                                           │    prepare_outgoing(None) →
    │                                           │    LoroSyncMessage::Snapshot
-   │   LoroSync { Snapshot, is_last } × spaces │  send_sync_message (header
+   │   LoroSync { Snapshot, is_last }          │  send_sync_message (header
    ◄──────────────────────────────────────────┤   frame, then raw bytes)
-   │ apply_remote() per space:                 │
+   │ apply_remote():                           │
    │   engine.import(snapshot)  ← MERGE        │
    │   reproject changed blocks → SQL          │
    │ (unsynced local content preserved)        │
@@ -759,12 +757,12 @@ How peers compare and request missing ops:
 - **Sender** (`loro_sync::prepare_outgoing`): with `peer_vv == None` it
   exports a full `Snapshot`; with `peer_vv == Some(vv)` it exports an
   `Update` covering ops since `vv` (`export_update_since`) and stamps
-  `from_vv = vv` onto the message. The orchestrator drives `peer_vv` per space from the initiator's
-  advertised version vectors. The initiator collects its per-space VVs
+  `from_vv = vv` onto the message. The orchestrator drives `peer_vv` from the initiator's
+  advertised version vector. The initiator collects its VV
   (`collect_local_loro_vvs`) and ships them in `HeadExchange.loro_vvs`; the
-  responder looks up each space's advertised vv and passes
-  `peer_vv = Some(vv)` to emit an incremental `Update`. For a space the
-  initiator did not advertise, the responder falls back to the peer's
+  responder looks up the advertised vv and passes
+  `peer_vv = Some(vv)` to emit an incremental `Update`. When the
+  initiator advertised none, the responder falls back to the peer's
   **persisted** frontier from `peer_refs.loro_vv_bytes` (the vv it advertised
   at the last completed session, #2502/#610) as the export floor, and only
   when neither is available does it ship a full `Snapshot` (`peer_vv = None`)
@@ -793,10 +791,10 @@ in `loro_sync_types.rs` pins the constant and the serde round-trip shape.
 `apply_remote`:
 
 ```text
-ApplyOutcome::Imported { space_id: SpaceId, changed_blocks: Vec<BlockId>,
+ApplyOutcome::Imported { space_id: DocKey, changed_blocks: Vec<BlockId>,
                          changed_page_ids: Vec<String>, kept: Vec<KeptLocalText>,
                          changed_property_defs: usize }
-ApplyOutcome::SnapshotFallbackRequested { space_id: SpaceId, reason: String }
+ApplyOutcome::SnapshotFallbackRequested { space_id: DocKey, reason: String }
 ```
 
 **Trigger.** It is returned only for a `LoroSyncMessage::Update` whose

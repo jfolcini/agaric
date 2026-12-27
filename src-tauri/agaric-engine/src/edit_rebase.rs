@@ -32,6 +32,19 @@ fn splice<'a>(old: &str, new: &'a str) -> (usize, usize, &'a str) {
     (start, start + o.as_str().len(), n.as_str())
 }
 
+/// `text` with what `other` has where they differ, that first.
+#[must_use]
+pub fn keep_both(text: &str, other: &str) -> String {
+    let (start, end, theirs) = splice(text, other);
+    let between = if theirs.is_empty() || start == end {
+        ""
+    } else {
+        " "
+    };
+    let (before, own) = text.split_at(start);
+    [before, theirs, between, own].concat()
+}
+
 /// `to_text` as the editor would have written it had it started from
 /// `current` instead of `base`, or `None` when its change and the change
 /// `base → current` touch the same text.
@@ -98,8 +111,21 @@ fn joined(before: &str, after: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{rebase_edit, take_edit_back};
+    use super::{keep_both, rebase_edit, take_edit_back};
     use proptest::prelude::*;
+
+    #[test]
+    fn keep_both_has_what_each_has_once() {
+        for (text, other, both) in [
+            ("ab, mine", "ab, theirs", "ab, theirs mine"),
+            ("ab", "abc", "abc"),
+            ("abc", "ab", "abc"),
+            ("", "x", "x"),
+            ("é1", "é2", "é2 1"),
+        ] {
+            assert_eq!(keep_both(text, other), both);
+        }
+    }
 
     #[test]
     fn an_edit_after_the_peers_keeps_both() {

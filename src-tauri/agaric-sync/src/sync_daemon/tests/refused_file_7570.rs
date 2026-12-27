@@ -8,9 +8,7 @@
 use super::*;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{AddAttachmentPayload, OpPayload};
-use agaric_store::space::SpaceId;
 
-const SPACE: &str = "01HZ7570SPACEXXXXXXXXXXXXX";
 const BLOCK: &str = "01HZ7570BLOCKXXXXXXXXXXXXX";
 const FILE: &str = "01HZ7570FILEXXXXXXXXXXXXXX";
 const ADDED: &[u8] = b"the bytes that were added!";
@@ -26,25 +24,12 @@ fn file_path() -> String {
 /// `holder` adds the attachment and its copy is then damaged; `asker` learns
 /// of the attachment by a pull, in which it asks for the file and refuses it.
 async fn holder_with_a_damaged_copy(holder: &Device2141, asker: &Device2141) {
-    let space = SpaceId::from_trusted(SPACE);
     let ts = 1_736_942_400_000;
-    make_local_edit_602(
-        &holder.pool,
-        &holder.mat,
-        &holder.state,
-        &holder.id,
-        &space,
-        BLOCK,
-        "file",
-        ts,
-    )
-    .await;
+    make_local_edit_602(&holder.pool, &holder.mat, &holder.id, BLOCK, "file", ts).await;
     apply_local_op_602(
         &holder.pool,
         &holder.mat,
-        &holder.state,
         &holder.id,
-        &space,
         OpPayload::AddAttachment(AddAttachmentPayload {
             attachment_id: BlockId::from_trusted(FILE),
             block_id: BlockId::from_trusted(BLOCK),

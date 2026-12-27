@@ -1,6 +1,6 @@
 //! Engine/SQL lockstep regression tests for the block command layer.
 //!
-//! The per-space Loro engine is mutated synchronously inside command
+//! The engine is mutated synchronously inside command
 //! transactions (`apply_op_projected`, and the cohort fan-outs through
 //! `merge::engine_apply`), but it has NO transactional rollback. These
 //! tests pin the invariant that a command NEVER leaves the shared
@@ -17,14 +17,15 @@
 //!   (pages and top-level tags are the only authoritative
 //!   `space_id` holders).
 //!
-//! Every fixture seeds SQL rows AND the per-space engine identically
+//! Every fixture seeds SQL rows AND the engine identically
 //! (mirroring the conformance runner's `seed_block_into_engine`) so the
 //! commands take the production engine path, not the SQL-only fallback.
 
 use crate::prelude::*;
 use agaric_core::ulid::ActiveBlockId;
+use agaric_engine::loro::doc_key::doc_of;
 
-/// Seed one block into the per-space Loro engine, mirroring an
+/// Seed one block into the engine, mirroring an
 /// `insert_block` SQL seed so engine and SQL start in lockstep.
 fn seed_engine_block(
     mat: &Materializer,
@@ -39,8 +40,8 @@ fn seed_engine_block(
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (engine seed)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (engine seed)");
     guard
         .engine_mut()
         .apply_create_block(id, block_type, content, parent, position)
@@ -53,8 +54,8 @@ fn engine_parent(mat: &Materializer, space_id: &str, id: &str) -> Option<String>
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (read)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (read)");
     guard.engine_mut().read_parent(id).expect("read_parent")
 }
 
@@ -65,8 +66,8 @@ fn engine_has_block(mat: &Materializer, space_id: &str, id: &str) -> bool {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (read)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (read)");
     guard
         .engine_mut()
         .read_block(id)
@@ -81,8 +82,8 @@ fn engine_children(mat: &Materializer, space_id: &str, parent: Option<&str>) -> 
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space (read)");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc (read)");
     guard
         .engine_mut()
         .children_ordered_block_ids(parent)
@@ -373,8 +374,8 @@ async fn purge_all_deleted_drops_purged_subtrees_from_loro_engine() {
 }
 
 /// A purge leaves the siblings of what it purged on the engine's dense ranks:
-/// a parent's children, and a space's top-level pages. A gap would collide
-/// with the rank an import writes to one of them.
+/// a parent's children, and the top level, where the space's block ranks too. A
+/// gap would collide with the rank an import writes to one of them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn purge_commands_leave_sibling_ranks_dense() {
     for empty_trash in [false, true] {
@@ -413,7 +414,7 @@ async fn purge_commands_leave_sibling_ranks_dense() {
                 .fetch_all(&pool)
                 .await
                 .unwrap();
-        let want = [("GR_C2", 1), ("GR_C3", 2), ("GR_P2", 1), ("GR_P3", 2)]
+        let want = [("GR_C2", 1), ("GR_C3", 2), ("GR_P2", 2), ("GR_P3", 3)]
             .map(|(id, rank)| (id.to_owned(), rank));
         assert_eq!(ranks, want, "empty_trash = {empty_trash}");
     }
@@ -496,7 +497,7 @@ async fn set_property_space_key_rejected_on_content_block() {
 
     // Reachable via the MCP set_property tool: stamping a CONTENT block
     // into a foreign space mis-scopes reads and mis-routes every later
-    // per-space engine apply for the block. Must reject loudly.
+    // engine apply for the block. Must reject loudly.
     let result = set_property_inner(
         &pool,
         DEV,

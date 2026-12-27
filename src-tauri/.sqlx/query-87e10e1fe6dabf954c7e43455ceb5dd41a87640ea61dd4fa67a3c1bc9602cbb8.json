@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM block_tag_inherited WHERE block_id IN (\n             SELECT b.id FROM json_each(?) AS je JOIN blocks b ON b.id = je.value\n              WHERE b.deleted_at IS NOT NULL\n         )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "87e10e1fe6dabf954c7e43455ceb5dd41a87640ea61dd4fa67a3c1bc9602cbb8"
+}

@@ -7,6 +7,7 @@
 //! one.
 
 use super::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::PropertyValue;
 use agaric_store::op::{
     OpRef, PropertyDefState, PropertyList, PropertyListItem, PropertyValueFields,
@@ -188,7 +189,7 @@ impl Fixture {
             .mat
             .loro_state()
             .registry
-            .for_space(&SpaceId::from_trusted(space), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEV)
             .expect("the space's doc");
         guard
             .engine_mut()
@@ -252,7 +253,7 @@ pub(super) fn assert_refused(result: Result<(), AppError>, message: &str) {
 }
 
 /// A list written through the `set_property` command's list path reads back,
-/// item for item, through each property read, and is what the space's doc
+/// item for item, through each property read, and is what the document
 /// holds. The op carries the list, and what it replaced as its `prior`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_list_reads_back_through_the_reads_and_the_engine_6741() {

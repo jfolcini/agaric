@@ -96,7 +96,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 19,
+      "count": 13,
       "ops": [
         {
           "op_type": "create_block"
@@ -124,43 +124,19 @@
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
+          "op_type": "create_block"
         },
         {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
+          "op_type": "create_block"
         },
         {
           "op_type": "create_block"
         },
         {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "key": "space",
-          "op_type": "set_property"
         }
       ]
     },
