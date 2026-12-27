@@ -73,28 +73,70 @@ pub fn rebase_edit(base: &str, to_text: &str, current: &str) -> Option<String> {
 }
 
 /// The text a block goes to when the edit `found → wrote` is taken back and the
-/// block has come to hold `now`: [`rebase_edit`], but what `now` and the text
-/// put back both hold where they touch is written once. Another device's own
-/// undo writes a text both had erased as new text, so it is there already.
+/// block has come to hold `now`, or `None` when `now` no longer holds the text
+/// the edit wrote. What the other device changed before that text and what it
+/// changed after it are two changes, and both stay. What `now` and the text put
+/// back both hold where they touch is written once: another device's own undo
+/// writes a text both had erased as new text, so it is there already.
 #[must_use]
 pub fn take_edit_back(wrote: &str, found: &str, now: &str) -> Option<String> {
     let (start, end, put_back) = splice(wrote, found);
-    let (their_start, their_end, theirs) = splice(wrote, now);
-    let (before, after) = (their_end == start, end == their_start);
-    let (at, text) = if !before && !after {
-        return rebase_edit(wrote, found, now);
-    } else if put_back.contains(theirs) {
-        (their_start.min(start), put_back.to_owned())
+    let (their_start, their_end, _) = splice(wrote, now);
+    // A splice that ends where the text taken back starts, or starts where it
+    // ends, may share text with the text put back. Any other that merges is apart.
+    let (ends_here, starts_here) = (their_end == start, end == their_start);
+    let holds_it = !ends_here && !starts_here;
+    if holds_it && let apart @ Some(_) = rebase_edit(wrote, found, now) {
+        return apart;
+    }
+    let (before, rest) = wrote.split_at(start);
+    let (taken, after) = rest.split_at(end - start);
+    // Outside their one splice `now` is `wrote`, so the text taken back starts
+    // between these two: at the last if the splice ends there, at the first if
+    // it starts there, and anywhere if it holds that text.
+    let first = their_start.min(start);
+    let last = now
+        .len()
+        .checked_sub((wrote.len() - their_end).min(after.len()) + taken.len())?;
+    (first..=last)
+        .filter(|at| holds_it || (ends_here && *at == last) || (starts_here && *at == first))
+        .filter_map(|at| put_back_at((before, taken, after), put_back, now, at))
+        // Where they left the most of the text around it, then the shortest
+        // text; of two as good, theirs first.
+        .max_by_key(|(left, text)| (*left, std::cmp::Reverse(text.len())))
+        .map(|(_, text)| text)
+}
+
+/// `now` with `put_back` where it holds `taken` at `at`, if it does, and how
+/// much of `before` and `after` the other device left around it.
+fn put_back_at(
+    (before, taken, after): (&str, &str, &str),
+    put_back: &str,
+    now: &str,
+    at: usize,
+) -> Option<(usize, String)> {
+    let (now_before, now_after) = (now.get(..at)?, now.get(at..)?.strip_prefix(taken)?);
+    let (start, end, theirs) = splice(before, now_before);
+    let left = before.len() - (end - start);
+    let ends_here = if end == before.len() { theirs } else { "" };
+    let (start, end, theirs) = splice(after, now_after);
+    let left = left + after.len() - (end - start);
+    let starts_here = if start == 0 { theirs } else { "" };
+    // One text of theirs is not cut in two.
+    if taken.is_empty() && !ends_here.is_empty() && !starts_here.is_empty() {
+        return None;
+    }
+    let mut text = if put_back.contains(ends_here) {
+        put_back.to_owned()
     } else {
-        let (first, second) = (joined(theirs, put_back), joined(put_back, theirs));
-        if before && (!after || first.len() <= second.len()) {
-            (their_start, first)
-        } else {
-            (start, second)
-        }
+        joined(ends_here, put_back)
     };
-    let rest = at + theirs.len() + (end - start);
-    Some([now.get(..at)?, &text, now.get(rest..)?].concat())
+    if !put_back.contains(starts_here) {
+        text = joined(&text, starts_here);
+    }
+    let kept_before = now_before.get(..now_before.len() - ends_here.len())?;
+    let kept_after = now_after.get(starts_here.len()..)?;
+    Some((left, [kept_before, &text, kept_after].concat()))
 }
 
 /// `before` and `after` in a row, the longest text one ends and the other
@@ -261,6 +303,49 @@ mod tests {
             );
         }
         assert_eq!(take_edit_back("a X c", "a b c", "a Y c"), None);
+    }
+
+    /// The other device changed the text on both sides of the text taken back:
+    /// each change is kept, where one splice of the whole text would hold both
+    /// and the text between them.
+    #[test]
+    fn their_changes_on_both_sides_of_the_text_taken_back_are_kept() {
+        for (wrote, found, now, taken_back) in [
+            // Typed, then taken back; erased, then put back.
+            (
+                "milk bread eggs",
+                "milk eggs",
+                "buy milk bread eggs today",
+                "buy milk eggs today",
+            ),
+            (
+                "milk eggs",
+                "milk bread eggs",
+                "buy milk eggs today",
+                "buy milk bread eggs today",
+            ),
+            // Theirs touches it on both sides.
+            ("Xa", "a", "PXQa", "PQa"),
+            ("buy X", "buy red", "buy dry X wine", "buy dry red wine"),
+            // They erased on both sides of the text put back, or wrote there.
+            ("abcd", "abXcd", "ad", "aXd"),
+            ("abcd", "abXcd", "aPbcQd", "aPbXcQd"),
+            // The text taken back is there twice: it is where the text around it stayed.
+            ("a X b", "a b", "X a X b X", "X a b X"),
+            // Theirs and the text put back share text on one side.
+            ("buy X", "buy red wine", "dry redX!", "dry red wine!"),
+            // They took the same text out.
+            ("buy X", "buy ", "buy ", "buy "),
+        ] {
+            assert_eq!(
+                take_edit_back(wrote, found, now).as_deref(),
+                Some(taken_back),
+                "{found} -> {wrote}, then {now}"
+            );
+        }
+        // They changed the text taken back itself.
+        assert_eq!(take_edit_back("one two", "one", "an one twain!"), None);
+        assert_eq!(take_edit_back("aXXb", "ab", ""), None);
     }
 
     /// Chars that share UTF-8 lead bytes, combine with their neighbour, or
@@ -437,8 +522,9 @@ mod tests {
             prop_assert_eq!(rebase_edit(&base_text, &sent, &current), expected);
         }
 
-        /// Taking an edit back leaves out nothing: the text put back and theirs
-        /// are both in the result, and it is never longer than the two merged.
+        /// Where the two changes merge, taking the edit back leaves out
+        /// nothing: the text put back and theirs are both in the result, and
+        /// it is never longer than the two merged.
         #[test]
         fn an_edit_taken_back_keeps_both_texts(
             (wrote, found, now) in text().prop_flat_map(|wrote| {
@@ -446,14 +532,65 @@ mod tests {
                 (Just(wrote), found, now)
             })
         ) {
-            let (merged, taken) =
-                (rebase_edit(&wrote, &found, &now), take_edit_back(&wrote, &found, &now));
-            prop_assert_eq!(merged.is_some(), taken.is_some());
-            if let (Some(merged), Some(taken)) = (merged, taken) {
+            if let Some(merged) = rebase_edit(&wrote, &found, &now) {
+                let taken = take_edit_back(&wrote, &found, &now);
+                prop_assert!(taken.is_some());
+                let taken = taken.unwrap_or_default();
                 prop_assert!(taken.contains(super::splice(&wrote, &found).2));
                 prop_assert!(taken.contains(super::splice(&wrote, &now).2));
                 prop_assert!(taken.len() <= merged.len());
             }
+        }
+
+        /// An edit of a text of distinct chars, and an edit of the other
+        /// device on each side of it: taking the first back gives the text
+        /// with the other two alone.
+        #[test]
+        fn an_edit_between_two_of_theirs_is_taken_back_alone(
+            (base, mine, theirs) in proptest::sample::subsequence(
+                vec!['a', 'b', 'c', 'é', 'ñ', '日', '本', '😀', 'א', 'Ω'],
+                2..=10,
+            )
+            .prop_flat_map(|base| {
+                let len = base.len();
+                (1..len, 1..len).prop_flat_map(move |(a, b)| {
+                    let (start, end) = (a.min(b), a.max(b));
+                    let typed = proptest::collection::vec(
+                        proptest::sample::select(&['X', '🙂', 'ß'][..]),
+                        0..3,
+                    );
+                    (
+                        Just((start, end)),
+                        typed,
+                        edit(start - 1, &['P', '🎉']),
+                        edit(len - end - 1, &['Q', 'ç']),
+                    )
+                })
+                .prop_filter("mine changes something", |((start, end), typed, ..)| {
+                    start < end || !typed.is_empty()
+                })
+                .prop_map(move |((start, end), typed, first, second)| {
+                    let typed: String = typed.into_iter().collect();
+                    let second = (second.0 + end + 1, second.1 + end + 1, second.2);
+                    (base.clone(), (start, end, typed), [first, second])
+                })
+            })
+        ) {
+            // Later edits first, so that the earlier offsets still hold.
+            let all = |edits: &[&(usize, usize, String)]| {
+                let mut text = base.clone();
+                for edit in edits.iter().rev() {
+                    text = apply(&text, edit).chars().collect();
+                }
+                text.into_iter().collect::<String>()
+            };
+            let [first, second] = &theirs;
+            let (found, wrote) = (all(&[]), all(&[&mine]));
+            let now = all(&[first, &mine, second]);
+            prop_assert_eq!(take_edit_back(&wrote, &found, &now), Some(all(&[first, second])));
+            // The undo of an undo: the edit is made again between theirs.
+            let theirs = all(&[first, second]);
+            prop_assert_eq!(take_edit_back(&found, &wrote, &theirs), Some(now));
         }
     }
 }

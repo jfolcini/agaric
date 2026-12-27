@@ -55,6 +55,58 @@ async fn undo_and_redo_of_an_edit_keep_what_another_device_wrote_in_the_line() {
     assert_same_notes(&a, &b).await;
 }
 
+/// B writes a word in a line, and A writes one before it and one after it. B's
+/// undo takes only its own word, and the undo of an erase puts the word back
+/// between A's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_keeps_what_another_device_wrote_on_both_sides_of_the_word() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
+    let (with, without) = ("milk bread eggs", "milk eggs");
+    for (found, wrote) in [(without, with), (with, without)] {
+        let line = a.block(&page, found).await;
+        met(&a, &b).await;
+
+        let ours = b.write(&line, wrote).await;
+        a.edit(&line, &format!("buy {found}")).await;
+        a.edit(&line, &format!("buy {found} today")).await;
+        b.pull(&a).await;
+        assert_eq!(b.text(&line).await, format!("buy {wrote} today"));
+
+        let undone = b.undo(ours).await;
+        assert_eq!(b.text(&line).await, format!("buy {found} today"));
+        b.redo(undone).await;
+        assert_eq!(b.text(&line).await, format!("buy {wrote} today"));
+    }
+
+    settle(&a, &b).await;
+    assert_same_notes(&a, &b).await;
+}
+
+/// Both write a word in a line and sync, and each takes its own back before it
+/// hears of the other's undo: the line is as it was, with no word twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_devices_that_undo_their_words_at_once_leave_the_line_as_it_was() {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
+    let line = a.block(&page, "milk").await;
+    met(&a, &b).await;
+
+    let eggs = a.write(&line, "milk and eggs").await;
+    let bread = b.write(&line, "bread, milk").await;
+    settle(&a, &b).await;
+    assert_eq!(a.text(&line).await, "bread, milk and eggs");
+
+    a.undo(eggs).await;
+    b.undo(bread).await;
+    assert_eq!(a.text(&line).await, "bread, milk");
+    assert_eq!(b.text(&line).await, "milk and eggs");
+
+    settle(&a, &b).await;
+    assert_eq!(a.text(&line).await, "milk");
+    assert_same_notes(&a, &b).await;
+}
+
 /// A revert from the History view puts back the text it shows, without what
 /// another device wrote since.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
