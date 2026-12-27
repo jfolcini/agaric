@@ -26,6 +26,7 @@ use loro_common::{MERGEABLE_NAMESPACE_PREFIX, mergeable_marker, parse_mergeable_
 use super::filed::{converted_peer, filed_root, space_tag};
 
 use super::property_defs::slot as def_slot;
+use super::removals::MergedCopies;
 
 /// How many operations of an old document are taken over at a time.
 const OPS_AT_ONCE: usize = if cfg!(test) { 3 } else { 20_000 };
@@ -150,16 +151,19 @@ impl LoroEngine {
     /// one space and not yet taken out of the other, has a node of each. What
     /// is under a twin goes under the node the index holds, and the twin is
     /// deleted. Every device keeps the same node, so what each writes here is
-    /// the same. Returns whether there were any.
-    pub fn merge_twins(&mut self) -> Result<bool, AppError> {
+    /// the same. What was written on it stays there, for
+    /// [`Self::carry_from_copies`]. Returns those there were.
+    pub fn merge_twins(&mut self) -> Result<MergedCopies, AppError> {
+        let had = self.doc.oplog_vv();
         let twins = self.rebuild_index();
         if twins.is_empty() {
-            return Ok(false);
+            return Ok(MergedCopies::default());
         }
         let tree = self.tree();
         let failed = |e| AppError::validation(format!("loro: merge a page's copies: {e}"));
-        for (twin, block_id) in twins {
-            let Some(kept) = self.node_in_tree(&block_id) else {
+        for (twin, block_id) in &twins {
+            let twin = *twin;
+            let Some(kept) = self.node_in_tree(block_id) else {
                 continue;
             };
             // One device has put a page below the copy that goes, another the
@@ -168,24 +172,33 @@ impl LoroEngine {
                 let place = tree.parent(twin).unwrap_or(TreeParentId::Root);
                 tree.mov(kept, place).map_err(failed)?;
             }
+            let under = TreeParentId::Node(kept);
+            let mut before: Vec<TreeID> = Vec::new();
             for child in tree.children(TreeParentId::Node(twin)).unwrap_or_default() {
-                tree.mov(child, kept).map_err(failed)?;
+                let above = before.iter().rev().copied();
+                let slot = removals::slot_after(&tree, under, child, above);
+                tree.mov_to(child, under, slot).map_err(failed)?;
+                // A block both have is deleted here in its turn.
+                let now = removals::id_of(&tree, child).and_then(|id| self.node_in_tree(&id));
+                before.extend(now);
             }
             tree.delete(twin).map_err(failed)?;
         }
         self.doc.commit();
         self.rebuild_index();
-        Ok(true)
+        Ok(MergedCopies::new(had, twins))
     }
 
-    /// Index the joined document.
-    pub fn finish_join(&mut self) -> Result<(), AppError> {
-        self.merge_twins()?;
+    /// Index the joined document. What was written on a copy of a page that is
+    /// merged into another is not on that one before
+    /// [`Self::carry_from_copies`].
+    pub fn finish_join(&mut self) -> Result<MergedCopies, AppError> {
+        let copies = self.merge_twins()?;
         // Each document had its siblings in the tree's own order already.
         self.mark_sibling_order_current();
         self.stamp_format_version();
         self.doc.commit();
-        Ok(())
+        Ok(copies)
     }
 
     /// The blocks of `old`, the engine of `space`, that this joined one shows
@@ -329,15 +342,22 @@ mod tests {
                     let props = source.read_all_properties_typed(id).unwrap();
                     let tags = source.read_tags(id).unwrap();
                     let files = source.read_attachments(id).unwrap().unwrap_or_default();
-                    (source.read_block(id).unwrap().unwrap(), props, tags, files)
+                    let mark = source.delete_mark(source.node_for(id).unwrap()).unwrap();
+                    let block = source.read_block(id).unwrap().unwrap();
+                    let aliases = source.read_page_aliases(id).unwrap().unwrap_or_default();
+                    (block, props, tags, files, mark, aliases)
                 })
                 .filter(|(b, ..)| b.block_id == page || b.parent_id.as_deref() == Some(page))
                 .collect();
+            let saw = self.what_a_move_sees(page);
+            let source = self.doc(from);
+            let left = source.get_block_map(page, "left").unwrap();
+            left.insert(FIELD_LEFT_AT, at).unwrap();
             remove_as_format_10_did(source, page);
             // A copy the version had not merged shows from here on.
             source.rebuild_index();
             let target = self.doc(to);
-            for (b, props, tags, files) in blocks {
+            for (b, props, tags, files, mark, aliases) in blocks {
                 let parent = b.parent_id.as_deref();
                 target
                     .apply_create_block_at(&b.block_id, &b.block_type, &b.content, parent, 9)
@@ -356,20 +376,48 @@ mod tests {
                         .apply_add_attachment(&b.block_id, id, fields)
                         .unwrap();
                 }
+                for alias in aliases {
+                    target.apply_add_page_alias(&b.block_id, &alias).unwrap();
+                }
+                if let Some(at) = mark {
+                    target.apply_delete_block(&b.block_id, &at).unwrap();
+                }
             }
             for (_, id) in target.subtree(target.node_for(page).unwrap()) {
                 let meta = target.get_block_map(&id, "stamp").unwrap();
                 meta.insert(FIELD_MOVED_AT, at).unwrap();
             }
+            let moved = target.get_block_map(page, "saw").unwrap();
+            moved.insert(FIELD_MOVE_SAW, saw).unwrap();
+            target.doc.commit();
+        }
+        /// The history of each document that has or had the page.
+        fn what_a_move_sees(&self, page: &str) -> LoroValue {
+            let had = |doc: &LoroEngine| {
+                doc.tree().nodes().into_iter().any(|node| {
+                    let meta = doc.tree().get_meta(node).unwrap();
+                    read_string(&meta, FIELD_BLOCK_ID).is_ok_and(|id| id == page)
+                })
+            };
+            let docs = self.docs.iter().filter(|(_, doc)| had(doc));
+            let saw: HashMap<String, LoroValue> = docs
+                .map(|(space, doc)| ((*space).to_owned(), doc.doc.oplog_vv().encode().into()))
+                .collect();
+            saw.into()
         }
         fn join(&self) -> LoroEngine {
+            let (mut one, copies) = self.joined();
+            one.carry_from_copies(copies).unwrap();
+            one
+        }
+        fn joined(&self) -> (LoroEngine, MergedCopies) {
             let mut one = LoroEngine::with_peer_id(&self.name).unwrap();
             for (space, doc) in &self.docs {
                 one.join_space(space, &doc.doc, &VersionVector::default())
                     .unwrap();
             }
-            one.finish_join().unwrap();
-            one
+            let copies = one.finish_join().unwrap();
+            (one, copies)
         }
         fn differences(&self, one: &LoroEngine) -> Vec<String> {
             let of = |(space, doc): &(&str, LoroEngine)| one.join_differences(space, doc).unwrap();
@@ -703,6 +751,148 @@ mod tests {
         let (a, b) = two_devices();
         assert!(a.join().created_here(PAGE));
         assert!(!b.join().created_here(PAGE));
+    }
+
+    const QUEUE: &str = "01HZ0000000000000000000P02";
+    const CLUB: &str = "01HZ0000000000000000000S03";
+
+    /// [`two_devices`] with a second page, with one tag and one state set
+    /// before both had it.
+    fn two_pages() -> (Old, Old) {
+        let (mut a, mut b) = two_devices();
+        for device in [&mut a, &mut b] {
+            device.docs.push((CLUB, Old::empty(&device.name)));
+        }
+        let home = a.doc(HOME);
+        home.apply_create_block_at(QUEUE, "page", "Queue", None, 1)
+            .unwrap();
+        home.apply_create_block_at(NEW, "content", "second", Some(PAGE), 1)
+            .unwrap();
+        home.apply_add_tag(BLOCK, "OLD").unwrap();
+        b.sync(&a);
+        (a, b)
+    }
+
+    /// Everything a device can write on a page, each as one step.
+    type OnThePage = (&'static str, fn(&mut LoroEngine));
+    fn on_the_page() -> Vec<OnThePage> {
+        vec![
+            ("words", |e| {
+                e.apply_edit_via_diff_splice(BLOCK, "text of a").unwrap();
+            }),
+            ("title", |e| {
+                e.apply_edit_via_diff_splice(PAGE, "Page of a").unwrap();
+            }),
+            ("state", |e| {
+                e.apply_set_property(BLOCK, "stage", Some("a's")).unwrap();
+            }),
+            ("tag", |e| e.apply_add_tag(BLOCK, TAG).unwrap()),
+            ("tag off", |e| e.apply_remove_tag(BLOCK, "OLD").unwrap()),
+            ("file", |e| {
+                e.apply_add_attachment(BLOCK, FILE, &a_file()).unwrap();
+            }),
+            ("alias", |e| e.apply_add_page_alias(PAGE, "Plan").unwrap()),
+            ("block deleted", |e| {
+                e.apply_delete_block(BLOCK, "7").unwrap();
+            }),
+            ("page deleted", |e| e.apply_delete_block(PAGE, "7").unwrap()),
+            ("dragged away", |e| {
+                e.apply_move_block_to(BLOCK, Some(QUEUE), 0).unwrap();
+            }),
+            ("dragged down", |e| {
+                e.apply_move_block_to(BLOCK, Some(PAGE), 1).unwrap();
+            }),
+            ("new block", |e| {
+                let id = "01HZ0000000000000000000B09";
+                e.apply_create_block_at(id, "content", "made", Some(PAGE), 0)
+                    .unwrap();
+            }),
+        ]
+    }
+
+    /// What the user sees of the vault, without where the page is.
+    fn seen(one: &LoroEngine) -> Vec<String> {
+        let mut seen = Vec::new();
+        for id in one.live_blocks_preorder() {
+            let id = id.as_str();
+            let block = one.read_block(id).unwrap().unwrap();
+            let mut tags = one.read_tags(id).unwrap();
+            tags.sort();
+            let files = one.read_attachments(id).unwrap().unwrap_or_default();
+            seen.push(format!(
+                "{id} {:?} under {:?} at {} {:?} {tags:?} {:?} {:?} {:?}",
+                block.content,
+                block.parent_id,
+                if block.parent_id.is_some() {
+                    block.position
+                } else {
+                    0
+                },
+                prop(one, id, "stage"),
+                files.iter().map(|f| &f.attachment_id).collect::<Vec<_>>(),
+                one.read_page_aliases(id).unwrap().unwrap_or_default(),
+                one.read_deleted_at(id).unwrap(),
+            ));
+        }
+        seen.sort();
+        seen
+    }
+
+    /// Each kind of write a device made on a page before it converted, which
+    /// the other one moved without it, is there as if nobody had moved the
+    /// page: whether the first device moved it as well, wrote before that or
+    /// after, and whether its last sync brought all of the other one's
+    /// documents, one or none.
+    #[test]
+    fn what_was_written_on_a_page_another_device_moved_is_there_7901() {
+        let mut wrong = Vec::new();
+        for (kind, write) in on_the_page() {
+            let expected = {
+                let (mut a, _) = two_pages();
+                write(a.doc(HOME));
+                seen(&a.join())
+            };
+            for own_move in ["none", "before", "after"] {
+                for brought in [&[][..], &[HOME], &[WORK], &[HOME, WORK]] {
+                    let (mut a, mut b) = two_pages();
+                    b.move_page(HOME, WORK, 9);
+                    if own_move == "before" {
+                        a.move_page(HOME, CLUB, 5);
+                        if kind == "dragged away" {
+                            continue;
+                        }
+                        write(a.doc(CLUB));
+                    } else {
+                        write(a.doc(HOME));
+                    }
+                    if own_move == "after" {
+                        a.move_page(HOME, CLUB, 5);
+                    }
+                    let what = format!("{kind}, own move {own_move}, brought {brought:?}");
+                    // What a sync cut off after a document leaves; a delete that
+                    // reached it alone is the business of the rows.
+                    if own_move == "none" && brought.contains(&HOME) {
+                        continue;
+                    }
+                    for space in brought {
+                        let bytes = b.doc(space).export_snapshot().unwrap();
+                        a.doc(space).import(&bytes).unwrap();
+                    }
+                    let (mut one_a, mut one_b) = (a.join(), b.join());
+                    for _ in 0..2 {
+                        pull(&mut one_a, &one_b);
+                        pull(&mut one_b, &one_a);
+                    }
+                    for one in [&one_a, &one_b] {
+                        if seen(one) != expected {
+                            wrong.push(format!("{what}: {:#?} not {expected:#?}", seen(one)));
+                        }
+                        assert_eq!(one.space_of(PAGE).as_deref(), Some(WORK), "{what}");
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     /// The reason for the names per space. The write in the old space is later
@@ -1454,6 +1644,157 @@ mod tests {
         assert!(e.to_string().contains("future_root"), "{e}");
     }
 
+    impl Old {
+        /// The rows of all blocks, a parent before its children.
+        fn rows(&self) -> Vec<BlockRow> {
+            let mut rows = Vec::new();
+            for (_, doc) in &self.docs {
+                for id in doc.live_blocks_preorder() {
+                    let block = doc.read_block(id.as_str()).unwrap().unwrap();
+                    let node = doc.node_for(id.as_str()).unwrap();
+                    rows.push(BlockRow {
+                        properties: doc.read_all_properties_typed(id.as_str()).unwrap(),
+                        tags: doc.read_tags(id.as_str()).unwrap(),
+                        aliases: Vec::new(),
+                        attachments: Vec::new(),
+                        tombstone: doc.delete_mark(node).unwrap().map(|_| 7),
+                        id: block.block_id,
+                        block_type: block.block_type,
+                        content: block.content,
+                        parent_id: block.parent_id,
+                        position: block.position,
+                    });
+                }
+            }
+            rows
+        }
+
+        /// Take the first `count` documents of a sync. Returns the blocks one
+        /// of them lost, by whether this device had written on them.
+        /// Their rows stay.
+        fn take(&mut self, from: &Self, count: usize) -> (HashMap<String, bool>, Vec<BlockRow>) {
+            let mut rows = self.rows();
+            let mut waiting = HashMap::new();
+            for (space, theirs) in &from.docs[..count] {
+                let doc = self.doc(space);
+                let tree = doc.tree();
+                let on = |node| read_text(&tree.get_meta(node).unwrap(), FIELD_CONTENT).ok();
+                let live = |node: &TreeID| tree.is_node_deleted(node) == Ok(false);
+                let before: Vec<_> = tree
+                    .nodes()
+                    .into_iter()
+                    .filter(live)
+                    .filter_map(|node| Some((node, removals::id_of(&tree, node)?, on(node))))
+                    .collect();
+                doc.import(&theirs.export_snapshot().unwrap()).unwrap();
+                doc.rebuild_index();
+                for (node, id, had) in before {
+                    if doc.node_in_tree(&id) == Some(node) {
+                        continue;
+                    }
+                    let top = removals::above(&tree, node).last().unwrap_or(node);
+                    let by = tree.get_last_move_id(&top).unwrap();
+                    let seen = doc
+                        .doc
+                        .frontiers_to_vv(&loro::Frontiers::from_id(by))
+                        .unwrap();
+                    let seen = doc.doc_as_of(&doc.doc.vv_to_frontiers(&seen)).unwrap();
+                    let seen = seen.get_tree(BLOCKS_TREE_ROOT).get_meta(node);
+                    let seen = seen
+                        .ok()
+                        .and_then(|meta| read_text(&meta, FIELD_CONTENT).ok());
+                    waiting.insert(id, seen != had);
+                }
+            }
+            rows.retain(|row| waiting.contains_key(&row.id));
+            (waiting, rows)
+        }
+
+        /// What the next start makes of a sync that took the blocks of `waiting`
+        /// and came to no end.
+        fn join_after(&self, waiting: &HashMap<String, bool>, rows: &[BlockRow]) -> LoroEngine {
+            let mut one = self.join();
+            let edited = waiting.iter().filter(|(_, wrote)| **wrote);
+            let edited = edited.map(|(id, _)| id.as_str()).collect();
+            let all = waiting.keys().map(String::as_str).collect();
+            one.carry_from_waiting(&all).unwrap();
+            let ranks = rows.iter().map(|r| (r.id.clone(), r.position)).collect();
+            one.put_back(rows, &edited, &edited, &ranks).unwrap();
+            one
+        }
+
+        /// What format 10 does at the end of a sync: what this device wrote on
+        /// a page that left a document is written on the one it went to, and a
+        /// page that is in none is back in the Trash. Returns what it wrote on a
+        /// page deleted for good that another device had made: that goes.
+        fn sweep(&mut self, waiting: &HashMap<String, bool>, rows: &[BlockRow]) -> Vec<String> {
+            let one = self.join_after(waiting, rows);
+            for id in one.live_blocks_preorder() {
+                let id = id.as_str();
+                if !waiting.contains_key(id) {
+                    continue;
+                }
+                let block = one.read_block(id).unwrap().unwrap();
+                let parent = block.parent_id.as_deref();
+                let holds = |id: &str| self.docs.iter().position(|(_, d)| d.contains_block(id));
+                let at = holds(id).or_else(|| holds(parent?));
+                let space = one.space_of(id);
+                let its = self
+                    .docs
+                    .iter()
+                    .position(|(s, _)| Some(*s) == space.as_deref());
+                let at = its
+                    .filter(|at| self.docs[*at].1.contains_block(id))
+                    .or(at)
+                    .or(its);
+                let doc = &mut self.docs[at.unwrap()].1;
+                if !doc.contains_block(id) {
+                    // The device that put it there does that.
+                    let own = filed::own_before(one.peer_id(), one.converted_spaces.values());
+                    let by = one.node_for(id).unwrap().peer;
+                    if !own.contains(&by) && by != one.peer_id() {
+                        continue;
+                    }
+                    let title = if parent.is_none() { "Page" } else { "" };
+                    doc.apply_create_block_at(id, &block.block_type, title, parent, 9)
+                        .unwrap();
+                    if let Some(at) = parent.and_then(|id| doc.moved_at(doc.node_for(id)?)) {
+                        let meta = doc.get_block_map(id, "stamp").unwrap();
+                        meta.insert(FIELD_MOVED_AT, at).unwrap();
+                    }
+                    let node = one.node_for(id).unwrap();
+                    if let Some(at) = one.delete_mark(node).unwrap() {
+                        doc.apply_delete_block(id, &at.to_string()).unwrap();
+                    }
+                }
+                let mut whole = text(doc, id).unwrap();
+                for word in block.content.split_inclusive('>') {
+                    if !whole.contains(word.trim_start_matches("Page")) {
+                        whole += word.trim_start_matches("Page");
+                    }
+                }
+                doc.apply_edit_via_diff_splice(id, &whole).unwrap();
+                for (key, value) in one.read_all_properties_typed(id).unwrap() {
+                    doc.apply_set_property_typed(id, &key, &value).unwrap();
+                }
+                for tag in one.read_tags(id).unwrap() {
+                    doc.apply_add_tag(id, &tag).unwrap();
+                }
+            }
+            for (_, doc) in &mut self.docs {
+                doc.merge_twins().unwrap();
+            }
+            let held = |id: &str| self.docs.iter().any(|(_, doc)| doc.contains_block(id));
+            let gone = rows.iter().filter(|row| !held(&row.id));
+            let words = |row: &BlockRow| {
+                let words = row.content.split_inclusive('>');
+                let words = words.map(|word| word.trim_start_matches("Page").to_owned());
+                words.chain(row.tags.clone()).collect::<Vec<_>>()
+            };
+            gone.flat_map(words).collect()
+        }
+    }
+
     /// One step of a random history. The numbers pick among what is there.
     #[derive(Debug, Clone)]
     enum Step {
@@ -1467,6 +1808,9 @@ mod tests {
         Move(usize, usize),
         Purge(usize, usize),
         Sync(usize, usize),
+        /// A sync that breaks off after one document, and the new version on
+        /// the next start.
+        Cut(usize, usize),
         Convert(usize),
     }
 
@@ -1483,6 +1827,7 @@ mod tests {
             3 => (n.clone(), n.clone()).prop_map(|(d, p)| Step::Move(d, p)),
             1 => (n.clone(), n.clone()).prop_map(|(d, p)| Step::Purge(d, p)),
             4 => (n.clone(), n.clone()).prop_map(|(a, b)| Step::Sync(a, b)),
+            1 => (n.clone(), n.clone()).prop_map(|(a, b)| Step::Cut(a, b)),
             1 => n.prop_map(Step::Convert),
         ]
     }
@@ -1522,25 +1867,44 @@ mod tests {
             }
         }
         fn convert(&mut self) {
+            self.convert_after(&HashMap::new(), &[]);
+        }
+        fn convert_after(&mut self, waiting: &HashMap<String, bool>, rows: &[BlockRow]) {
             if let Self::Old(old) = self {
-                let mut old = old.reopened();
-                for (_, doc) in &mut old.docs {
-                    doc.merge_twins().unwrap();
-                }
-                let one = old.join();
-                assert_eq!(old.differences(&one), Vec::<String>::new());
+                let old = old.reopened();
+                assert_eq!(old.differences(&old.joined().0), Vec::<String>::new());
+                let one = old.join_after(waiting, rows);
                 *self = Self::One(Box::new(one));
             }
         }
-        fn pull(&mut self, from: &mut Self) {
+        /// What it holds, to send: a writer of its own for what a load writes.
+        fn copy(&self) -> Self {
+            let of = |engine: &LoroEngine, mut again: LoroEngine| {
+                let saved = engine.export_snapshot().unwrap();
+                again
+                    .doc
+                    .set_peer_id(xxhash_rust::xxh3::xxh3_64(&saved))
+                    .unwrap();
+                again.import(&saved).unwrap();
+                again
+            };
+            match self {
+                Self::Old(old) => {
+                    let docs = old.docs.iter();
+                    let docs = docs.map(|(s, e)| (*s, of(e, Old::empty("copy"))));
+                    Self::Old(Box::new(Old {
+                        name: "copy".to_owned(),
+                        docs: docs.collect(),
+                    }))
+                }
+                Self::One(one) => Self::One(Box::new(of(one, LoroEngine::new()))),
+            }
+        }
+        fn pull(&mut self, from: &mut Self) -> Vec<String> {
             match (self, from) {
                 (Self::Old(to), Self::Old(from)) => {
-                    for (space, doc) in &from.docs {
-                        // A sync of format 11 keeps more of a purge than one of 10.
-                        let to = to.doc(space);
-                        to.import(&doc.export_snapshot().unwrap()).unwrap();
-                        to.rebuild_index();
-                    }
+                    let (waiting, rows) = to.take(from, from.docs.len());
+                    return to.sweep(&waiting, &rows);
                 }
                 (Self::One(to), Self::One(from)) => {
                     let bytes = from.export_snapshot().unwrap();
@@ -1549,12 +1913,14 @@ mod tests {
                 // The handshake turns the old version away.
                 _ => {}
             }
+            Vec::new()
         }
     }
 
     /// What [`any_history_across_the_conversion_ends_in_one_vault_7901`] asks
     /// of one history.
     fn ends_in_one_vault(steps: &[Step], names: usize) {
+        let count = 2 + names % 2;
         let mut devices: Vec<Device> = ["a", "b", "c"]
             .map(|name| Device::Old(Box::new(Old::new(&format!("dev-{name}{names}")))))
             .into();
@@ -1562,27 +1928,30 @@ mod tests {
         let mut tagged = Vec::new();
         // What a device saw of what it deleted for good.
         let mut purged = std::collections::HashSet::new();
-        let (mut moved_before, mut purged_before) = (false, false);
+        let mut moved_before = false;
+        // Who moved which page before they converted.
+        let mut moves = std::collections::HashSet::new();
+        let (mut moved, mut old_purge) = (0, false);
         for (n, step) in steps.iter().enumerate() {
             let at = i64::try_from(n).unwrap() + 1;
             let new_id = format!("01HZ{n:0>22}");
             match *step {
                 Step::Page(d) => {
                     let space = [HOME, WORK][d / 3 % 2];
-                    let engine = devices[d % 3].at(space);
+                    let engine = devices[d % count].at(space);
                     engine
                         .apply_create_block_at(&new_id, "page", "Page", None, 9)
                         .unwrap();
-                    if matches!(devices[d % 3], Device::One(_)) {
-                        devices[d % 3]
+                    if matches!(devices[d % count], Device::One(_)) {
+                        devices[d % count]
                             .at(space)
                             .place_in_space(&new_id, space, at)
                             .unwrap();
                     }
                 }
                 Step::Block(d, p) => {
-                    if let Some((page, space)) = devices[d % 3].pick(p, true) {
-                        devices[d % 3]
+                    if let Some((page, space)) = devices[d % count].pick(p, true) {
+                        devices[d % count]
                             .at(&space)
                             .apply_create_block_at(&new_id, "content", "", Some(&page), 9)
                             .unwrap();
@@ -1590,35 +1959,38 @@ mod tests {
                 }
                 Step::Text(d, b) => {
                     // One in four is a title.
-                    if let Some((id, space)) = devices[d % 3].pick(b / 4, b % 4 == 3) {
-                        let engine = devices[d % 3].at(&space);
+                    if let Some((id, space)) = devices[d % count].pick(b / 4, b % 4 == 3) {
+                        let engine = devices[d % count].at(&space);
                         let word = format!("<{n}>");
                         let whole = text(engine, &id).unwrap() + &word;
                         engine.apply_edit_via_diff_splice(&id, &whole).unwrap();
-                        typed.push((id, word, matches!(devices[d % 3], Device::One(_))));
+                        typed.push((id, word));
                     }
                 }
                 Step::Set(d, b) => {
-                    if let Some((id, space)) = devices[d % 3].pick(b, false) {
-                        devices[d % 3]
+                    if let Some((id, space)) = devices[d % count].pick(b, false) {
+                        devices[d % count]
                             .at(&space)
                             .apply_set_property(&id, "stage", Some(&n.to_string()))
                             .unwrap();
                         let tag = format!("TAG{n}");
-                        devices[d % 3].at(&space).apply_add_tag(&id, &tag).unwrap();
-                        tagged.push((id, tag, matches!(devices[d % 3], Device::One(_))));
+                        devices[d % count]
+                            .at(&space)
+                            .apply_add_tag(&id, &tag)
+                            .unwrap();
+                        tagged.push((id, tag));
                     }
                 }
                 Step::Trash(d, b) => {
-                    if let Some((id, space)) = devices[d % 3].pick(b, false) {
-                        devices[d % 3]
+                    if let Some((id, space)) = devices[d % count].pick(b, false) {
+                        devices[d % count]
                             .at(&space)
                             .apply_delete_block(&id, "2026-01-01T00:00:00Z")
                             .unwrap();
                     }
                 }
                 Step::Drag(d, b, p) => {
-                    let device = &mut devices[d % 3];
+                    let device = &mut devices[d % count];
                     if let (Some((id, space)), Some((page, to))) =
                         (device.pick(b, false), device.pick(p, true))
                         && space == to
@@ -1630,11 +2002,13 @@ mod tests {
                     }
                 }
                 Step::Move(d, p) => {
-                    if let Some((page, space)) = devices[d % 3].pick(p, true) {
+                    if let Some((page, space)) = devices[d % count].pick(p, true) {
                         let to = if space == HOME { WORK } else { HOME };
-                        match &mut devices[d % 3] {
+                        match &mut devices[d % count] {
                             Device::Old(old) => {
                                 moved_before = true;
+                                moved += 1;
+                                moves.insert((page.clone(), d % count));
                                 old.move_the_page(&page, &space, to, at);
                             }
                             Device::One(one) => one.place_in_space(&page, to, at).unwrap(),
@@ -1642,35 +2016,55 @@ mod tests {
                     }
                 }
                 Step::Purge(d, p) => {
-                    if let Some((page, space)) = devices[d % 3].pick(p / 4, p % 4 != 3) {
-                        let old = matches!(devices[d % 3], Device::Old(_));
-                        let doc = devices[d % 3].at(&space);
+                    if let Some((page, space)) = devices[d % count].pick(p / 4, p % 4 != 3) {
+                        let old = matches!(devices[d % count], Device::Old(_));
+                        let doc = devices[d % count].at(&space);
                         for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
                             let whole = text(doc, &id).unwrap_or_default();
                             let tags = doc.read_tags(&id).unwrap();
-                            let on_it = typed.iter().chain(&tagged).filter(|(on, ..)| *on == id);
-                            let held =
-                                on_it.filter(|(_, w, _)| whole.contains(w) || tags.contains(w));
-                            purged.extend(held.map(|(_, what, _)| what.clone()));
+                            let on_it = typed.iter().chain(&tagged).filter(|(on, _)| *on == id);
+                            let held = on_it.filter(|(_, w)| whole.contains(w) || tags.contains(w));
+                            purged.extend(held.map(|(_, what)| what.clone()));
                         }
                         doc.apply_delete_block(&page, "1").unwrap();
                         if old {
-                            purged_before = true;
+                            old_purge = true;
                             remove_as_format_10_did(doc, &page);
                         } else {
                             doc.apply_purge_block(&page).unwrap();
                         }
                     }
                 }
-                Step::Sync(a, b) if a % 3 != b % 3 => {
+                Step::Sync(a, b) if a % count != b % count => {
                     let mut from =
-                        std::mem::replace(&mut devices[b % 3], Device::One(Box::default()));
-                    devices[a % 3].pull(&mut from);
-                    from.pull(&mut devices[a % 3]);
-                    devices[b % 3] = from;
+                        std::mem::replace(&mut devices[b % count], Device::One(Box::default()));
+                    // Neither sends what it made of what it got.
+                    let mut before = devices[a % count].copy();
+                    purged.extend(devices[a % count].pull(&mut from.copy()));
+                    purged.extend(from.pull(&mut before));
+                    devices[b % count] = from;
                 }
-                Step::Sync(..) => {}
-                Step::Convert(d) => devices[d % 3].convert(),
+                Step::Cut(a, b) if a % count != b % count => {
+                    let mut to =
+                        std::mem::replace(&mut devices[a % count], Device::One(Box::default()));
+                    if let (Device::Old(old), Device::Old(from)) = (&mut to, &devices[b % count]) {
+                        let (mut waiting, mut rows) = old.take(from, 1);
+                        // Two copies in one document it merges as they meet,
+                        // which this leaves to the end of a sync.
+                        if old
+                            .docs
+                            .iter_mut()
+                            .any(|(_, doc)| !doc.rebuild_index().is_empty())
+                        {
+                            purged.extend(old.sweep(&waiting, &rows));
+                            (waiting, rows) = Default::default();
+                        }
+                        to.convert_after(&waiting, &rows);
+                    }
+                    devices[a % count] = to;
+                }
+                Step::Sync(..) | Step::Cut(..) => {}
+                Step::Convert(d) => devices[d % count].convert(),
             }
         }
         let mut ones: Vec<LoroEngine> = devices
@@ -1715,19 +2109,25 @@ mod tests {
         };
         assert_eq!(shown(&ones[0]), shown(&ones[1]));
         assert_eq!(shown(&ones[0]), shown(&ones[2]));
-        for (id, word, since) in &typed {
+        // A page that two devices moved can come out without some of what was
+        // written on it once it moved again or a third one has a hand in it.
+        let twice = |(page, _): &(String, usize)| moves.iter().filter(|(p, _)| p == page).count();
+        let keeps_all = !moves.iter().any(|by| twice(by) > 1) || (count == 2 && moved == 2);
+        for (id, word) in &typed {
             let whole = text(&ones[0], id).unwrap_or_default();
             // Two devices can each bring a word to the copy a move made.
             assert!(
                 moved_before || whole.matches(word).count() < 2,
                 "{id} doubled {word}: {whole}"
             );
-            if (!(moved_before || purged_before) || *since) && !purged.contains(word) {
+            if keeps_all && !purged.contains(word) {
                 assert!(whole.contains(word), "{id} lost {word}: {whole}");
             }
         }
-        for (id, tag, since) in &tagged {
-            if (!(moved_before || purged_before) || *since) && !purged.contains(tag) {
+        for (id, tag) in &tagged {
+            // A purge in format 10 empties what is filed for a block that
+            // another device dragged off the page.
+            if keeps_all && !old_purge && !purged.contains(tag) {
                 assert!(
                     ones[0].read_tags(id).unwrap().contains(tag),
                     "{id} lost {tag}"
@@ -1738,9 +2138,8 @@ mod tests {
 
     proptest::proptest! {
         /// Three devices, each converted when it is: they end with one and the
-        /// same vault, every page is once in it, and no word is lost that was
-        /// typed after the conversion or, when nobody moved a page or deleted
-        /// one for good before it, at any time.
+        /// same vault, every page is once in it, and no word is lost, unless
+        /// it was on a page deleted for good.
         #[test]
         fn any_history_across_the_conversion_ends_in_one_vault_7901(
             steps in proptest::collection::vec(step(), 1..60),

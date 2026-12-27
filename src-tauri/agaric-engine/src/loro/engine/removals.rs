@@ -15,7 +15,7 @@ use loro::{
     ContainerID, ContainerTrait, Counter, Frontiers, ID, IdSpan, JsonOpContent, LoroMapValue,
 };
 
-use super::filed::{converted_from, filed_root, own_before};
+use super::filed::{converted_from, converted_peer, filed_root, own_before};
 use super::purged::{LastWrites, Written};
 use super::*;
 use crate::edit_rebase::rebase_edit;
@@ -25,6 +25,81 @@ struct Removal {
     node: TreeID,
     block_id: String,
     seen: VersionVector,
+    /// The node it had last seen of the block. A copy that a move made since,
+    /// which can be `node`, was made from it.
+    made_from: TreeID,
+    /// What the two had in common of it, when it is not `node`.
+    common: Option<VersionVector>,
+}
+
+/// The moves between two documents before the conversion.
+#[derive(Default)]
+struct Moves {
+    /// What the device had seen of the documents the page was in, as far as
+    /// this one holds it, by the time of the move.
+    saw: HashMap<i64, VersionVector>,
+    /// The nodes of each block, with when a move took one out.
+    nodes: HashMap<String, Vec<(Option<i64>, TreeID)>>,
+}
+
+impl Moves {
+    /// The node of `block_id` that the move at `at` copied, and what the move
+    /// had seen.
+    fn source(&self, block_id: &str, at: i64) -> Option<(&VersionVector, TreeID)> {
+        let saw = self.saw.get(&at)?;
+        let nodes = self.nodes.get(block_id)?.iter();
+        let known = nodes.filter(|(_, node)| saw.includes_id(ID::new(node.peer, node.counter)));
+        // The document it left may not be here yet, and of two moves that took
+        // one node out it has the time of one.
+        let (_, node) = known.max_by_key(|(left_at, node)| {
+            (*left_at == Some(at), left_at.is_none(), *left_at, *node)
+        })?;
+        Some((saw, *node))
+    }
+}
+
+/// The nodes [`LoroEngine::merge_twins`] merged into others of their blocks.
+#[derive(Default)]
+pub struct MergedCopies {
+    /// The history before it did.
+    had: VersionVector,
+    nodes: Vec<(TreeID, String)>,
+}
+
+impl MergedCopies {
+    pub(super) fn new(had: VersionVector, nodes: Vec<(TreeID, String)>) -> Self {
+        Self { had, nodes }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.nodes.is_empty()
+    }
+}
+
+/// What a device had seen of the document.
+struct Seen {
+    vv: VersionVector,
+    then: LoroEngine,
+    /// [`Self::then`] short of what this device had not got yet.
+    common: LoroEngine,
+    common_vv: VersionVector,
+    /// The blocks of the page in it.
+    held: HashMap<String, TreeID>,
+}
+
+impl Seen {
+    /// What `block_id`, whose node `old` is on its way out, was before this
+    /// device wrote on it. A copy that a move made since is not in [`Self::then`],
+    /// but the node it was made from is.
+    /// `None` for one it made itself.
+    fn base(&self, block_id: &str, old: TreeID) -> Option<(&LoroEngine, TreeID)> {
+        if self.then.tree().is_node_deleted(&old) == Ok(false) {
+            return Some((&self.then, old));
+        }
+        let held = self.held.get(block_id).copied();
+        let held = held.or_else(|| self.common.node_for(block_id));
+        Some((&self.common, held?))
+    }
 }
 
 /// A block a removal took.
@@ -42,6 +117,34 @@ pub(super) fn above(tree: &LoroTree, node: TreeID) -> impl Iterator<Item = TreeI
         _ => None,
     })
     .skip(1)
+}
+
+pub(super) fn id_of(tree: &LoroTree, node: TreeID) -> Option<String> {
+    read_string(&tree.get_meta(node).ok()?, FIELD_BLOCK_ID).ok()
+}
+
+/// The siblings of `node` before it, the nearest first.
+pub(super) fn siblings_before(tree: &LoroTree, node: TreeID) -> Vec<TreeID> {
+    let parent = tree.parent(node).unwrap_or(TreeParentId::Root);
+    let mut before = tree.children(parent).unwrap_or_default();
+    before.truncate(before.iter().position(|n| *n == node).unwrap_or(0));
+    before.reverse();
+    before
+}
+
+/// The slot for `node` under `parent` after the first of `before` that is
+/// there, else the first.
+pub(super) fn slot_after(
+    tree: &LoroTree,
+    parent: TreeParentId,
+    node: TreeID,
+    mut before: impl Iterator<Item = TreeID>,
+) -> usize {
+    let mut others = tree.children(parent).unwrap_or_default();
+    others.retain(|other| *other != node);
+    before
+        .find_map(|before| others.iter().position(|other| *other == before))
+        .map_or(0, |at| at + 1)
 }
 
 fn text_of(meta: &LoroMap) -> Option<LoroText> {
@@ -139,6 +242,8 @@ impl LoroEngine {
         // What a block was below is back before the block.
         removals.sort_by_key(|removal| (above(&was_in, removal.node).count(), removal.node));
         let (mut changed, mut kept) = (false, Vec::new());
+        // The blocks of a page have one answer, and each reads all the document.
+        let mut views: Vec<Seen> = Vec::new();
         for removal in &removals {
             let below = self.unseen_below(removal, &last);
             let mut unseen_by = below.iter().flat_map(|block| &block.unseen_by).peekable();
@@ -146,7 +251,14 @@ impl LoroEngine {
                 // Else it moved, or a device that saw this first took it back.
                 let gone = self.node_in_tree(&removal.block_id).is_none();
                 if gone {
-                    self.take_node_back(removal, &was_in)?;
+                    let parent = match was_in.parent(removal.node) {
+                        Some(TreeParentId::Node(parent)) => {
+                            id_of(&was_in, parent).and_then(|parent| self.node_in_tree(&parent))
+                        }
+                        _ => None,
+                    };
+                    let index = was_in.fractional_index(removal.node);
+                    self.take_node_back(removal.node, &removal.block_id, parent, index)?;
                     changed = true;
                     if unseen_by.any(|peer| own.contains(peer)) {
                         kept.push(removal.node);
@@ -154,16 +266,38 @@ impl LoroEngine {
                 }
                 changed |= self.take_over(&below, gone)?;
             }
-            changed |= self.carry_own(removal, &below, &ours, &last, &own)?;
+            changed |= self.carry_own(removal, &below, &ours, &last, &own, &mut views)?;
         }
         for id in cleared {
             if let Some(node) = still_there(self, id) {
-                self.carry_filed(node, id, &ours, None).map_err(failed)?;
-                changed = true;
+                changed |= self
+                    .carry_filed(node, id, &ours, None, &own)
+                    .map_err(failed)?;
             }
         }
         self.doc.commit();
         Ok(changed.then_some(kept))
+    }
+
+    /// Bring over what this device wrote on the `copies` that
+    /// [`Self::merge_twins`] merged into others.
+    pub fn carry_from_copies(&mut self, mut copies: MergedCopies) -> Result<bool, AppError> {
+        let mut changed = false;
+        // A block can have more than one, and this answers for one of each.
+        while !copies.is_empty() {
+            let mut before = HashMap::new();
+            copies.nodes.retain(|(node, block_id)| {
+                let taken = before.contains_key(block_id);
+                before.entry(block_id.clone()).or_insert(*node);
+                taken
+            });
+            let kept = self.take_out_of_removals(&before, &copies.had, &HashSet::new())?;
+            changed |= kept.is_some();
+            if copies.is_empty() && kept.is_some() {
+                copies = self.merge_twins()?;
+            }
+        }
+        Ok(changed)
     }
 
     /// The blocks of `removal`, each below the one that held it, with who wrote
@@ -199,7 +333,12 @@ impl LoroEngine {
         let tree = self.tree();
         let failed = |e| AppError::validation(format!("loro: keep a removed block: {e}"));
         let mut changed = false;
-        for block in below {
+        // Read before one of them leaves the others.
+        let before: Vec<Vec<TreeID>> = below
+            .iter()
+            .map(|block| siblings_before(&tree, block.node))
+            .collect();
+        for (block, before) in below.iter().zip(before) {
             if self.node_in_tree(&block.block_id).is_some() {
                 continue;
             }
@@ -214,7 +353,11 @@ impl LoroEngine {
                 continue;
             }
             if parent_now != parent {
-                tree.mov(block.node, parent_now).map_err(failed)?;
+                let before = before.into_iter();
+                let before = before.filter_map(|node| self.node_in_tree(&id_of(&tree, node)?));
+                let target = TreeParentId::Node(parent_now);
+                let slot = slot_after(&tree, target, block.node, before);
+                tree.mov_to(block.node, target, slot).map_err(failed)?;
                 changed = true;
             }
             self.index.insert(block.block_id.clone(), block.node);
@@ -231,8 +374,11 @@ impl LoroEngine {
         ours: &LoroDoc,
         last: &LastWrites,
         own: &HashSet<PeerID>,
+        views: &mut Vec<Seen>,
     ) -> Result<bool, AppError> {
         let failed = |e| AppError::validation(format!("loro: keep a removed block: {e}"));
+        let seen = &removal.seen;
+        let was_in = ours.get_tree(BLOCKS_TREE_ROOT);
         let mut changed = false;
         let wrote = |written| {
             let by: Option<&HashMap<PeerID, _>> = last.get(&written);
@@ -240,37 +386,160 @@ impl LoroEngine {
         };
         let wrote_filed =
             |id: &String| wrote(Written::Block(id.clone())) || wrote(Written::Off(id.clone()));
+        let marked = |engine: &Self, node: TreeID| {
+            let meta = engine.tree().get_meta(node).ok();
+            let by = meta.and_then(|meta| meta.get_last_editor(FIELD_DELETED_AT));
+            by.is_some_and(|peer| own.contains(&peer))
+        };
+        // The last to place it, unless that was seen.
+        let placed = |node: TreeID| {
+            let by = was_in.get_last_move_id(&node)?;
+            (own.contains(&by.peer) && !seen.includes_id(by)).then_some(by)
+        };
         let elsewhere = |engine: &Self, block: &&Below| {
             let now = engine.node_in_tree(&block.block_id);
             now.is_some_and(|now| now != block.node)
         };
         let copied: Vec<&Below> = below
             .iter()
-            .filter(|b| wrote(Written::Node(b.node)) || wrote_filed(&b.block_id))
             .filter(|b| elsewhere(self, b))
+            .filter(|b| {
+                wrote(Written::Node(b.node))
+                    || wrote_filed(&b.block_id)
+                    || marked(self, b.node)
+                    || placed(b.node).is_some()
+            })
             .collect();
         if copied.is_empty() {
             return Ok(false);
         }
-        let seen = self.doc_as_of(&self.doc.vv_to_frontiers(&removal.seen))?;
         // The removal emptied what was filed for the block, so what this device
         // took out shows against what it had in common with the other.
-        let common = ours.oplog_vv().intersection(&removal.seen);
-        let common = self.doc_as_of(&self.doc.vv_to_frontiers(&common))?;
+        let common = removal.common.clone();
+        let common = common.unwrap_or_else(|| ours.oplog_vv().intersection(seen));
+        let view = self.view_of(removal, common, views)?;
         for Below {
             node: old,
             block_id: id,
             ..
         } in copied
         {
-            changed |= self.carry_text(*old, id, &removal.seen, &seen, own)?;
+            changed |= self.carry_text(*old, id, view, own)?;
             if wrote_filed(id) {
-                self.carry_filed(*old, id, ours, Some(&common))
+                changed |= self
+                    .carry_filed(*old, id, ours, Some(view), own)
                     .map_err(failed)?;
-                changed = true;
+            }
+            if marked(self, *old) {
+                changed |= self.carry_mark(*old, id, view)?;
+            }
+            if let Some(by) = placed(*old) {
+                let by_hand = |node| placed(node).is_some();
+                changed |= self.carry_place(*old, id, by, &was_in, view, by_hand)?;
             }
         }
         Ok(changed)
+    }
+
+    /// What `removal` had seen and what of it was `common`, read once for all
+    /// the blocks of a page.
+    fn view_of<'a>(
+        &self,
+        removal: &Removal,
+        common: VersionVector,
+        views: &'a mut Vec<Seen>,
+    ) -> Result<&'a Seen, AppError> {
+        let is_it = |view: &Seen| {
+            view.vv == removal.seen
+                && view.common_vv == common
+                && view.held.values().any(|node| *node == removal.made_from)
+        };
+        let at = if let Some(at) = views.iter().position(is_it) {
+            at
+        } else {
+            let was = self.as_of(&common)?;
+            let held = was.subtree(removal.made_from);
+            views.push(Seen {
+                vv: removal.seen.clone(),
+                then: self.as_of(&removal.seen)?,
+                common: was,
+                common_vv: common,
+                held: held.into_iter().map(|(node, id)| (id, node)).collect(),
+            });
+            views.len() - 1
+        };
+        Ok(&views[at])
+    }
+
+    /// Put `block_id` in the Trash or take it out of it as this device did on
+    /// `old`, unless the node it has now went another way.
+    fn carry_mark(&mut self, old: TreeID, block_id: &str, seen: &Seen) -> Result<bool, AppError> {
+        let ours = self.delete_mark(old)?;
+        let seen = match seen.base(block_id, old) {
+            Some((then, node)) => then.delete_mark(node)?,
+            None => None,
+        };
+        let Some(now) = self.node_in_tree(block_id).filter(|_| ours != seen) else {
+            return Ok(false);
+        };
+        if self.delete_mark(now)? != seen {
+            return Ok(false);
+        }
+        let failed = |e| AppError::validation(format!("loro: carry the delete of {block_id}: {e}"));
+        let meta = self.tree().get_meta(now).map_err(failed)?;
+        let mark = ours.map_or(LoroValue::Null, LoroValue::from);
+        meta.insert(FIELD_DELETED_AT, mark).map_err(failed)?;
+        Ok(true)
+    }
+
+    /// Put `block_id` where this device put `old` with the operation `by`:
+    /// under the same block, after the first of the siblings before it that is
+    /// there. A copy that a move made was put there by hand (`placed`) only when
+    /// the node it was made from was, or when that is under another block.
+    fn carry_place(
+        &mut self,
+        old: TreeID,
+        block_id: &str,
+        by: ID,
+        was_in: &LoroTree,
+        seen: &Seen,
+        placed: impl Fn(TreeID) -> bool,
+    ) -> Result<bool, AppError> {
+        let failed = |e| AppError::validation(format!("loro: carry the place of {block_id}: {e}"));
+        let id_of = |node| id_of(was_in, node);
+        let parent = match was_in.parent(old) {
+            Some(TreeParentId::Node(parent)) => id_of(parent),
+            Some(TreeParentId::Root) => None,
+            _ => return Ok(false),
+        };
+        if let Some((then, copy_of)) = seen.base(block_id, old)
+            && parent == then.parent_block_id_of(copy_of)?
+        {
+            let made = by == ID::new(old.peer, old.counter);
+            if parent.is_none() || made && !placed(copy_of) {
+                return Ok(false);
+            }
+        }
+        let target = match &parent {
+            None => TreeParentId::Root,
+            Some(parent) => match self.node_in_tree(parent) {
+                Some(node) => TreeParentId::Node(node),
+                None => return Ok(false),
+            },
+        };
+        let Some(now) = self.node_in_tree(block_id) else {
+            return Ok(false);
+        };
+        let before = siblings_before(was_in, old).into_iter();
+        let before = before.filter_map(|node| self.node_in_tree(&id_of(node)?));
+        let tree = self.tree();
+        let slot = slot_after(&tree, target, now, before);
+        match tree.mov_to(now, target, slot) {
+            Ok(()) => Ok(true),
+            // Another device put that block below this one.
+            Err(e) if is_cyclic_move(&e) => Ok(false),
+            Err(e) => Err(failed(e)),
+        }
     }
 
     /// The last writes on what `removals` took that one of them lacks. Loro
@@ -307,15 +576,32 @@ impl LoroEngine {
         old: TreeID,
         block_id: &str,
         ours: &LoroDoc,
-        seen: Option<&LoroDoc>,
-    ) -> loro::LoroResult<()> {
+        seen: Option<&Seen>,
+        own: &HashSet<PeerID>,
+    ) -> loro::LoroResult<bool> {
+        let mut changed = false;
         for base in PER_BLOCK_ROOTS {
-            let slots = |doc| match filed_in(doc, base, old, block_id)?.get_deep_value() {
+            let slots = |doc, node| match filed_in(doc, base, node, block_id)?.get_deep_value() {
                 LoroValue::Map(slots) => Some(slots),
                 _ => None,
             };
-            let ours = slots(ours).unwrap_or_default();
-            let seen = seen.map(|seen| slots(seen).unwrap_or_default());
+            let held = filed_in(ours, base, old, block_id);
+            let mut ours = slots(ours, old).unwrap_or_default();
+            let seen = seen.map(|seen| {
+                let node = seen.common.node_for(block_id).unwrap_or(old);
+                slots(&seen.common.doc, node).unwrap_or_default()
+            });
+            // What another device's delete emptied, this one did not take out,
+            // but what its copy never had it did.
+            let took_out = |key: &String| {
+                let by = held.as_ref().and_then(|held| held.get_last_editor(key));
+                own.contains(&by.unwrap_or(old.peer))
+            };
+            for (key, value) in seen.iter().flat_map(|seen| seen.iter()) {
+                if !ours.contains_key(key) && !took_out(key) {
+                    ours.make_mut().insert(key.clone(), value.clone());
+                }
+            }
             if ours == *seen.as_ref().unwrap_or(&LoroMapValue::default()) {
                 continue;
             }
@@ -325,27 +611,26 @@ impl LoroEngine {
                 None => root.ensure_mergeable_map(block_id)?,
             };
             put(&filed, &ours, seen.as_ref())?;
+            changed = true;
         }
-        Ok(())
+        Ok(changed)
     }
 
-    /// Put the node of `removal` back where it was in `was_in`. A tree of Loro
-    /// takes an operation on a deleted node from a peer but offers no call that
-    /// makes one, so it is imported: a move, later than the delete. It is the
-    /// same node with all it held, so devices that each do this agree.
-    fn take_node_back(&mut self, removal: &Removal, was_in: &LoroTree) -> Result<(), AppError> {
-        let (node, block_id) = (removal.node, &removal.block_id);
+    /// Put the deleted `node` of `block_id` back under `parent`, at the place
+    /// the fractional index `index` names. A tree of Loro takes an operation on
+    /// a deleted node from a peer but offers no call that makes one, so it is
+    /// imported: a move, later than the delete. It is the same node with all it
+    /// held, so devices that each do this agree.
+    pub(super) fn take_node_back(
+        &mut self,
+        node: TreeID,
+        block_id: &str,
+        parent: Option<TreeID>,
+        index: Option<String>,
+    ) -> Result<(), AppError> {
         let failed = |e: String| AppError::validation(format!("loro: take {block_id} back: {e}"));
         self.doc.commit();
         let tree = self.tree();
-        let parent = match was_in.parent(node) {
-            Some(TreeParentId::Node(parent)) => tree
-                .get_meta(parent)
-                .ok()
-                .and_then(|meta| read_string(&meta, FIELD_BLOCK_ID).ok())
-                .and_then(|parent| self.node_in_tree(&parent)),
-            _ => None,
-        };
         let peer = self.doc.peer_id();
         let counter = self.doc.oplog_vv().get(&peer).copied().unwrap_or(0);
         let update = serde_json::json!({
@@ -365,7 +650,7 @@ impl LoroEngine {
                         "type": "move",
                         "target": node.to_string(),
                         "parent": parent.map(|parent| parent.to_string()),
-                        "fractional_index": was_in.fractional_index(node).unwrap_or_else(|| "80".to_owned()),
+                        "fractional_index": index.unwrap_or_else(|| "80".to_owned()),
                     },
                 }],
             }],
@@ -376,35 +661,172 @@ impl LoroEngine {
         if tree.is_node_deleted(&node).unwrap_or(true) {
             return Err(failed("it stays deleted".to_owned()));
         }
-        self.index.insert(block_id.clone(), node);
+        self.index.insert(block_id.to_owned(), node);
         Ok(())
     }
 
+    fn moves_before_the_conversion(&self) -> Moves {
+        let tree = self.tree();
+        let have = self.doc.oplog_vv();
+        let mut moves = Moves::default();
+        for node in tree.nodes() {
+            let Ok(meta) = tree.get_meta(node) else {
+                continue;
+            };
+            if let Ok(id) = read_string(&meta, FIELD_BLOCK_ID) {
+                let top = above(&tree, node).last().unwrap_or(node);
+                let left_at = tree.get_meta(top).ok();
+                let left_at = left_at.and_then(|meta| read_i64(&meta, FIELD_LEFT_AT).ok());
+                moves.nodes.entry(id).or_default().push((left_at, node));
+            }
+            let saw = meta.get(FIELD_MOVE_SAW).and_then(|v| v.into_value().ok());
+            let (Some(LoroValue::Map(docs)), Some(at)) = (saw, self.moved_at(node)) else {
+                continue;
+            };
+            let saw = moves.saw.entry(at).or_default();
+            for (space, vv) in docs.iter() {
+                let LoroValue::Binary(vv) = vv else { continue };
+                for (peer, end) in VersionVector::decode(vv).unwrap_or_default().iter() {
+                    let peer = converted_peer(*peer, space);
+                    let end = have.get(&peer).map_or(0, |have| (*have).min(*end));
+                    if end > saw.get(&peer).copied().unwrap_or(0) {
+                        saw.insert(peer, end);
+                    }
+                }
+            }
+        }
+        moves
+    }
+
+    /// `node` and those that moves before the conversion made it from, the last
+    /// first, each with what the move that copied it had seen.
+    fn lineage(
+        &self,
+        node: TreeID,
+        block_id: &str,
+        moves: &Moves,
+    ) -> Vec<(TreeID, Option<VersionVector>)> {
+        let mut nodes = vec![(node, None)];
+        while let Some((saw, from)) = self
+            .moved_at(nodes[nodes.len() - 1].0)
+            .and_then(|at| moves.source(block_id, at))
+            .filter(|(_, from)| nodes.iter().all(|(node, _)| node != from))
+        {
+            nodes.push((from, Some(saw.clone())));
+        }
+        nodes
+    }
+
+    /// What `now` holds of what was written on `node`, which is merged into it,
+    /// the node both were made from, and what they had in common of that. When
+    /// none is, one that no move made has what was written in its document. Of
+    /// a move that a version before 1.1.0 made it is not known what it had
+    /// seen: that is taken for all from before the conversion.
+    fn merged_into(
+        &self,
+        now: TreeID,
+        node: TreeID,
+        block_id: &str,
+        moves: &Moves,
+    ) -> (VersionVector, TreeID, Option<VersionVector>) {
+        let of_now = self.lineage(now, block_id, moves);
+        let of_node = self.lineage(node, block_id, moves);
+        let both = of_node.iter().find_map(|(from, copied)| {
+            let (_, saw) = of_now.iter().find(|(other, _)| other == from)?;
+            Some((*from, copied.as_ref(), saw.as_ref()))
+        });
+        match both {
+            Some((from, Some(copied), Some(saw))) => (
+                self.short_of(saw, node),
+                from,
+                Some(saw.intersection(copied)),
+            ),
+            Some((from, Some(saw), None)) => (saw.clone(), from, Some(saw.clone())),
+            Some((from, None, Some(saw))) => (saw.clone(), from, None),
+            _ => {
+                let space = converted_from(now.peer).filter(|_| self.moved_at(now).is_none());
+                let mut held = self.doc.oplog_vv();
+                held.retain(|peer, _| {
+                    let from = converted_from(*peer);
+                    from.is_some() && (space.is_none() || from == space)
+                });
+                if space.is_some() {
+                    held = self.short_of(&held, node);
+                }
+                (held, node, None)
+            }
+        }
+    }
+
+    /// `seen` as far as it goes without `node`.
+    fn short_of(&self, seen: &VersionVector, node: TreeID) -> VersionVector {
+        let made = ID::new(node.peer, node.counter);
+        let knew = |peer, counter| {
+            let vv = self
+                .doc
+                .frontiers_to_vv(&Frontiers::from_id(ID::new(peer, counter)));
+            vv.is_none_or(|vv| vv.includes_id(made))
+        };
+        let mut without = VersionVector::new();
+        for (peer, end) in seen.iter() {
+            // The first of the peer's operations that came after it.
+            let (mut low, mut high) = (0, *end);
+            if converted_from(*peer) != converted_from(node.peer) {
+                low = high;
+            }
+            while low < high {
+                let mid = low + (high - low) / 2;
+                if knew(*peer, mid) {
+                    high = mid;
+                } else {
+                    low = mid + 1;
+                }
+            }
+            if low > 0 {
+                without.insert(*peer, low);
+            }
+        }
+        without
+    }
+
     /// The deletes the nodes of `removed` fell to. The merge of a page's
-    /// copies sees what is on the one it deletes and leaves it there, so to it
-    /// all that was written since the conversion is unseen.
+    /// copies leaves what is on the one it deletes there, so what it has seen
+    /// is what the other one holds.
     fn removals(&self, removed: &[TreeID]) -> Vec<Removal> {
         let tree = self.tree();
-        let mut converted = self.doc.oplog_vv();
-        converted.retain(|peer, _| converted_from(*peer).is_some());
         let tops: HashSet<TreeID> = removed
             .iter()
             .filter(|node| tree.is_node_deleted(node).unwrap_or(false))
             .map(|node| above(&tree, *node).last().unwrap_or(*node))
             .collect();
+        let moves = if tops.is_empty() {
+            Moves::default()
+        } else {
+            self.moves_before_the_conversion()
+        };
         tops.into_iter()
             .filter_map(|node| {
                 let block_id = read_string(&tree.get_meta(node).ok()?, FIELD_BLOCK_ID).ok()?;
                 let by = tree.get_last_move_id(&node)?;
                 let seen = self.doc.frontiers_to_vv(&Frontiers::from_id(by))?;
-                let merged = converted_from(by.peer).is_none()
-                    && self
-                        .node_in_tree(&block_id)
-                        .is_some_and(|now| seen.includes_id(ID::new(now.peer, now.counter)));
+                let now = self.node_in_tree(&block_id);
+                let moved = tree
+                    .get_meta(node)
+                    .is_ok_and(|m| m.get(FIELD_LEFT_AT).is_some());
+                let merged = now.filter(|now| match converted_from(by.peer) {
+                    Some(_) => !moved && self.moved_at(*now).is_some(),
+                    None => seen.includes_id(ID::new(now.peer, now.counter)),
+                });
+                let (seen, made_from, common) = match merged {
+                    Some(now) => self.merged_into(now, node, &block_id, &moves),
+                    None => (seen, node, None),
+                };
                 Some(Removal {
                     node,
                     block_id,
-                    seen: if merged { converted.clone() } else { seen },
+                    made_from,
+                    common,
+                    seen,
                 })
             })
             .collect()
@@ -417,29 +839,36 @@ impl LoroEngine {
         &mut self,
         old: TreeID,
         block_id: &str,
-        seen: &VersionVector,
-        then: &LoroDoc,
+        seen: &Seen,
         own: &HashSet<PeerID>,
     ) -> Result<bool, AppError> {
-        let meta = self.tree().get_meta(old).ok();
-        let Some(text) = meta.as_ref().and_then(text_of).map(|text| text.id()) else {
+        let on = |node| text_of(&self.tree().get_meta(node).ok()?).map(|text| text.id());
+        let Some(text) = on(old) else {
             return Ok(false);
         };
-        let Some(at) = self.typed_last(&text, seen, own) else {
-            return Ok(false);
-        };
-        let text_in = |doc: &LoroDoc| {
+        let text_in = |doc: &LoroDoc, text: &ContainerID| {
             let text = doc.try_get_text(text.clone());
             text.map(|text| text.to_string()).unwrap_or_default()
         };
-        let base = text_in(then);
+        let base = seen.base(block_id, old);
+        let base = base.and_then(|(then, node)| Some(text_in(&then.doc, &on(node)?)));
+        let base = base.unwrap_or_default();
+        if text_in(&self.doc, &text) == base {
+            return Ok(false);
+        }
+        let Some(at) = self.typed_last(&text, &seen.vv, own) else {
+            return Ok(false);
+        };
         // With what the removal had seen: what is missing was taken out by them.
         let mut typed = self
             .doc
             .frontiers_to_vv(&Frontiers::from_id(at))
             .unwrap_or_default();
-        typed.merge(seen);
-        let typed = text_in(&self.doc_as_of(&self.doc.vv_to_frontiers(&typed))?);
+        typed.merge(&seen.vv);
+        let typed = text_in(&self.doc_as_of(&self.doc.vv_to_frontiers(&typed))?, &text);
+        if typed == base {
+            return Ok(false);
+        }
         let now = self.read_block_content(block_id)?.unwrap_or_default();
         // Another device may have brought the first part of it.
         let both = if typed.contains(&now) {

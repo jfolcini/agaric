@@ -257,6 +257,12 @@ const FIELD_CONTENT: &str = "content";
 /// On a node a space move put in a document of format 10: when, in ms. Read,
 /// never written.
 const FIELD_MOVED_AT: &str = "moved_at";
+/// On the top block of such a move: the version vector the moving device had
+/// of each document the block was in, by space. Read, never written.
+const FIELD_MOVE_SAW: &str = "move_saw";
+/// On a node such a move took out of a document: when. A purge left none.
+/// Read, never written.
+const FIELD_LEFT_AT: &str = "left_at";
 /// Legacy sibling-order sort key. Retired as the *ordering source* in
 /// favour of Loro's native fractional index, but still written by the legacy
 /// position-based apply path so historical op-log replay can convert a sparse
@@ -668,7 +674,11 @@ pub use space::Placed;
 mod purged;
 
 mod removals;
+pub use removals::MergedCopies;
+
+mod rows;
 pub use purged::KeptLocalText;
+pub use rows::BlockRow;
 
 /// The seeded spaces' blocks, imported from one fixed change on every device.
 mod seeded;

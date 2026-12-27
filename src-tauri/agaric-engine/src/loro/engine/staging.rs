@@ -75,11 +75,16 @@ impl LoroEngine {
         doc.set_peer_id(self.doc.peer_id()).map_err(|e| {
             AppError::validation(format!("loro: fork_staging: re-pin peer id: {e}"))
         })?;
-        let mut staged = LoroEngine {
+        Ok(self.over(doc))
+    }
+
+    /// An engine over `doc`, a copy of this one's document.
+    fn over(&self, doc: LoroDoc) -> LoroEngine {
+        let mut engine = LoroEngine {
             doc,
             index: HashMap::new(),
-            // The fork copies the tree but not this in-memory reconciliation
-            // intent; `rebuild_index` below reconciles it against the forked
+            // The copy has the tree but not this in-memory reconciliation
+            // intent; `rebuild_index` below reconciles it against the copied
             // tree, so start empty rather than cloning stale intent.
             pending_parent: HashMap::new(),
             one_space: self.one_space,
@@ -87,10 +92,14 @@ impl LoroEngine {
             gone: std::collections::HashSet::new(),
             gone_ids: std::collections::HashMap::new(),
         };
-        // Rebuild the `block_id → TreeID` index from the forked tree — the fork
-        // copied the document but not `self`'s incrementally-maintained index.
-        staged.rebuild_index();
-        Ok(staged)
+        engine.rebuild_index();
+        engine
+    }
+
+    /// This engine as it was with the history `vv` alone.
+    pub(super) fn as_of(&self, vv: &VersionVector) -> Result<LoroEngine, AppError> {
+        let doc = self.doc_as_of(&self.doc.vv_to_frontiers(vv))?;
+        Ok(self.over(doc))
     }
 
     /// Capture a cheap `O(1)` checkpoint of the engine's current op-log position.

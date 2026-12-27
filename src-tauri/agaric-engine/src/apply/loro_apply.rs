@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::loro::doc_key::{DocKey, doc_of};
-use crate::loro::engine::LoroEngine;
+use crate::loro::engine::{BlockRow, LoroEngine};
 use crate::loro::shared::LoroState;
 
 /// Run `write` on the engine when it holds `block_id`. `None`, counted under
@@ -528,29 +528,13 @@ struct SubtreeRow {
     tombstone: Option<i64>,
 }
 
-/// A [`SubtreeRow`] with its properties, tags and page aliases read, ready for
-/// the engine seed in [`hydrate_page_subtree_into_engine`].
-struct SeedNode {
-    id: String,
-    block_type: String,
-    content: String,
-    parent_id: Option<String>,
-    position: i64,
-    tombstone: Option<i64>,
-    properties: Vec<(String, crate::loro::engine::PropertyValue)>,
-    tags: Vec<String>,
-    aliases: Vec<String>,
-    /// `(attachment_id, fields)` of the block's `attachments` rows.
-    attachments: Vec<(String, crate::loro::engine::AttachmentFields)>,
-}
-
 /// [`hydrate_page_subtree_into_engine`]'s per-row read: the node's
 /// `block_properties`, `block_tags` and `attachments` rows plus the four
 /// reserved keys from its `blocks` columns, and a page's `page_aliases` rows.
-async fn read_seed_node(
+async fn read_block_row(
     conn: &mut sqlx::SqliteConnection,
     row: SubtreeRow,
-) -> Result<SeedNode, AppError> {
+) -> Result<BlockRow, AppError> {
     use crate::loro::engine::PropertyValue;
 
     let SubtreeRow {
@@ -593,7 +577,7 @@ async fn read_seed_node(
         Vec::new()
     };
     let attachments = read_seed_attachments(conn, &id).await?;
-    Ok(SeedNode {
+    Ok(BlockRow {
         id,
         block_type,
         content,
@@ -724,7 +708,7 @@ fn seed_nodes_into_engine(
     (registry, revert): EngineWrite<'_>,
     device_id: &str,
     doc_key: &DocKey,
-    nodes: &[SeedNode],
+    nodes: &[BlockRow],
     sql_ranks: Option<&std::collections::HashMap<String, i64>>,
     only: Option<&std::collections::HashSet<String>>,
 ) -> Result<Vec<NewInGroup>, AppError> {
@@ -767,22 +751,7 @@ fn seed_nodes_into_engine(
                 n.position,
             )?,
         }
-        for (key, value) in &n.properties {
-            engine.apply_set_property_typed(&n.id, key, value)?;
-        }
-        for tag_id in &n.tags {
-            engine.apply_add_tag(&n.id, tag_id)?;
-        }
-        for alias in &n.aliases {
-            engine.apply_add_page_alias(&n.id, alias)?;
-        }
-        seed_attachments(engine, n)?;
-        // A doc holds no mark for what is deleted for lying below a deleted
-        // block; SQL has the same time on both.
-        let above = engine.deleted_at_ms(&n.id)?;
-        if let Some(deleted_at) = n.tombstone.filter(|at| Some(*at) != above) {
-            engine.apply_delete_block(&n.id, &deleted_at.to_string())?;
-        }
+        engine.put_row(n)?;
         seeded.insert(&n.id);
         if !touched_parents.contains(&n.parent_id) {
             touched_parents.push(n.parent_id.clone());
@@ -873,32 +842,6 @@ fn whole_group_order<'a>(
             .engine_mut()
             .children_ordered_block_ids(group.parent.as_deref())?,
     ))
-}
-
-/// Seed `n`'s attachment rows into its block's map. A map the block
-/// held when it last left this doc comes back with its old entries; any of
-/// them live with no row now was deleted while the block was away, so it is
-/// tombstoned rather than brought back.
-fn seed_attachments(
-    engine: &mut crate::loro::engine::LoroEngine,
-    n: &SeedNode,
-) -> Result<(), AppError> {
-    for (attachment_id, fields) in &n.attachments {
-        engine.apply_add_attachment(&n.id, attachment_id, fields)?;
-    }
-    let stale: Vec<String> = engine
-        .read_attachments(&n.id)?
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|e| e.deleted_at.is_none())
-        .map(|e| e.attachment_id)
-        .filter(|id| !n.attachments.iter().any(|(held, _)| held == id))
-        .collect();
-    let now = agaric_store::db::now_ms();
-    for attachment_id in stale {
-        engine.apply_delete_attachment(&n.id, &attachment_id, now)?;
-    }
-    Ok(())
 }
 
 /// Seed into the engine the blocks of a page that SQL alone holds, with
@@ -999,9 +942,9 @@ pub async fn hydrate_page_subtree_into_engine(
     // 2. Read each node's properties + tags now (async), while we still hold no
     //    engine guard — the guard is `!Send` and cannot cross an
     //    `.await`, so all SQL reads must complete before the sync seed scope.
-    let mut nodes: Vec<SeedNode> = Vec::with_capacity(rows.len());
+    let mut nodes: Vec<BlockRow> = Vec::with_capacity(rows.len());
     for row in rows {
-        nodes.push(read_seed_node(conn, row).await?);
+        nodes.push(read_block_row(conn, row).await?);
     }
     let (sql_ranks, only) = match rank {
         SeedRank::Stamp => (None, None),
@@ -1039,12 +982,47 @@ pub async fn hydrate_page_subtree_into_engine(
     Ok(())
 }
 
+/// The rows of `ids`, a parent before its children, and the ranks of them and
+/// their siblings.
+pub(crate) async fn read_rows_to_put_back(
+    conn: &mut sqlx::SqliteConnection,
+    ids: &[&str],
+) -> Result<(Vec<BlockRow>, std::collections::HashMap<String, i64>), AppError> {
+    let ids = serde_json::to_string(ids)?;
+    // dynamic-sql: `query_as` onto the struct the walk below fills.
+    let rows: Vec<SubtreeRow> = sqlx::query_as(
+        "WITH RECURSIVE below(id, depth) AS ( \
+             SELECT id, 0 FROM blocks \
+              WHERE id IN (SELECT value FROM json_each(?1)) \
+                AND COALESCE(parent_id, '') NOT IN (SELECT value FROM json_each(?1)) \
+             UNION ALL \
+             SELECT b.id, d.depth + 1 FROM blocks b \
+             INNER JOIN below d ON b.parent_id = d.id \
+             WHERE d.depth < 100 AND b.id IN (SELECT value FROM json_each(?1)) \
+         ) \
+         SELECT b.id, b.block_type, b.content, b.parent_id, b.position, \
+                b.todo_state, b.priority, b.due_date, b.scheduled_date, \
+                b.deleted_at AS tombstone \
+           FROM below d JOIN blocks b ON b.id = d.id \
+          ORDER BY d.depth ASC, b.position ASC",
+    )
+    .bind(ids)
+    .fetch_all(&mut *conn)
+    .await?;
+    let mut read = Vec::with_capacity(rows.len());
+    for row in rows {
+        read.push(read_block_row(conn, row).await?);
+    }
+    let ranks = sql_sibling_ranks(conn, &read).await?;
+    Ok((read, ranks))
+}
+
 /// [`SeedRank::Sql`]'s ranks: the SQL `position` of every child of `nodes`'
 /// parents, deleted rows and nested pages included. NULL maps to `i64::MAX`
-/// as in `read_seed_node`.
+/// as in `read_block_row`.
 async fn sql_sibling_ranks(
     conn: &mut sqlx::SqliteConnection,
-    nodes: &[SeedNode],
+    nodes: &[BlockRow],
 ) -> Result<std::collections::HashMap<String, i64>, AppError> {
     let mut parents: Vec<&str> = nodes
         .iter()

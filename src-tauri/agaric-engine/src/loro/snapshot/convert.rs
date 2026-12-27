@@ -9,11 +9,13 @@
 //! under their old keys, each folded into its snapshot, and nothing reads them
 //! again.
 
+use std::collections::{BTreeMap, HashSet};
+
 use sqlx::SqlitePool;
 
 use super::{ImportedSpace, SavedDocs, import_saved, load_snapshot, write_snapshot_row};
 use crate::loro::doc_key::DocKey;
-use crate::loro::engine::{LoroEngine, ReplayBlobGate};
+use crate::loro::engine::{LoroEngine, MergedCopies, ReplayBlobGate};
 use crate::loro::registry::LoroEngineRegistry;
 use agaric_core::error::AppError;
 
@@ -33,14 +35,18 @@ pub async fn convert_saved_docs(
     let applied_through_seq = lowest_stamp(pool).await?;
     let Some(Joined {
         engine: mut joined,
+        copies,
         spaces,
         folded,
-        unprojected,
+        mut unprojected,
     }) = join_saved_docs(pool, registry, device_id).await?
     else {
         return Ok(false);
     };
     refuse_differences(&joined, &spaces)?;
+    unprojected |= joined.carry_from_copies(copies)?;
+    let (put_back, mut gone) = put_back_waiting(pool, &mut joined).await?;
+    unprojected |= put_back;
     let count = spaces.len();
     // The other documents are let go before the save takes its memory.
     let mut held = Vec::new();
@@ -50,20 +56,32 @@ pub async fn convert_saved_docs(
             held.push((doc_key, engine, blobs));
         }
     }
+    if !held.is_empty() {
+        // Imported, for what this device wrote on something it takes.
+        let mut with = joined.fork_staging()?;
+        for (doc_key, engine, blobs) in &mut held {
+            join_inbound(&mut with, engine, doc_key.as_str(), blobs)?;
+        }
+        let brought = with.export_update_since(&joined.version_vector())?;
+        drop(with);
+        let delta = joined.import_with_changed_purged_tagscope(&brought)?;
+        gone.extend(
+            delta
+                .purged
+                .into_iter()
+                .map(agaric_core::ulid::BlockId::into_string),
+        );
+        unprojected = true;
+    }
     let snapshot = joined.export_snapshot()?;
     let bytes = snapshot.len();
-    // After the snapshot: boot projects what an import adds to the document.
-    let (joining, inbound) = joined.capturing_delta(|joined| {
-        for (doc_key, engine, blobs) in &mut held {
-            join_inbound(joined, engine, doc_key.as_str(), blobs)?;
-        }
-        Ok::<_, AppError>(())
-    })?;
-    joining?;
-    // The rows of a change that the document already held are written by a boot
-    // that finds the whole document in the inbox: an import that adds nothing.
-    let inbound = inbound.or_else(|| unprojected.then(|| snapshot.clone()));
-    save(pool, snapshot, applied_through_seq, inbound, folded).await?;
+    // Boot writes the rows of a document that it finds whole in the inbox: an
+    // import that adds nothing.
+    let unprojected = unprojected.then(|| Unprojected {
+        document: snapshot.clone(),
+        gone,
+    });
+    save(pool, snapshot, applied_through_seq, unprojected, folded).await?;
     tracing::info!(
         spaces = count,
         bytes,
@@ -73,9 +91,16 @@ pub async fn convert_saved_docs(
     Ok(true)
 }
 
+/// What the rows lack of a document, and the blocks they have too many.
+struct Unprojected {
+    document: Vec<u8>,
+    gone: Vec<String>,
+}
+
 /// The documents of the spaces and what they make together.
 struct Joined {
     engine: LoroEngine,
+    copies: MergedCopies,
     spaces: Vec<(DocKey, LoroEngine)>,
     /// The documents that had more than their snapshot, whole.
     folded: Vec<(DocKey, Vec<u8>)>,
@@ -92,6 +117,7 @@ async fn join_saved_docs(
     let imported = import_saved(pool, registry, device_id, SavedDocs::Spaces).await?;
     let mut joined = Joined {
         engine: LoroEngine::with_peer_id_epoch(device_id, registry.peer_epoch())?,
+        copies: MergedCopies::default(),
         spaces: Vec::with_capacity(imported.len()),
         folded: Vec::new(),
         unprojected: false,
@@ -142,7 +168,7 @@ async fn join_saved_docs(
     if joined.spaces.is_empty() {
         return Ok(None);
     }
-    joined.engine.finish_join()?;
+    joined.copies = joined.engine.finish_join()?;
     Ok(Some(joined))
 }
 
@@ -151,6 +177,39 @@ async fn join_saved_docs(
 pub async fn joined_for_recovery(pool: &SqlitePool) -> Result<Option<LoroEngine>, AppError> {
     let joined = join_saved_docs(pool, &LoroEngineRegistry::new(), "recovery").await?;
     Ok(joined.map(|joined| joined.engine))
+}
+
+/// Where migration 0145 left the blocks that waited for the end of a sync: of
+/// each, whether it is to be kept, and whether something this device wrote on
+/// it was still to go to the document that has it now.
+const WAITING_KEY: &str = "conversion.waiting_blocks";
+
+/// Put the blocks that waited for the end of a sync back in the document, as
+/// their rows have them ([`LoroEngine::put_back`]). Returns whether there were
+/// any, and those that are gone.
+async fn put_back_waiting(
+    pool: &SqlitePool,
+    joined: &mut LoroEngine,
+) -> Result<(bool, Vec<String>), AppError> {
+    let waiting = sqlx::query_scalar!("SELECT value FROM app_settings WHERE key = ?", WAITING_KEY)
+        .fetch_optional(pool)
+        .await?;
+    let Some(waiting) = waiting else {
+        return Ok((false, Vec::new()));
+    };
+    let waiting: BTreeMap<String, (i64, i64)> = serde_json::from_str(&waiting)?;
+    let of = |which: fn(&(i64, i64)) -> i64| {
+        let those = waiting.iter().filter(move |(_, is)| which(is) != 0);
+        those.map(|(id, _)| id.as_str())
+    };
+    let written = of(|(_, written)| *written).collect::<HashSet<_>>();
+    joined.carry_from_waiting(&written)?;
+    let edited = of(|(edited, _)| *edited).collect();
+    let written = &written | &edited;
+    let ids: Vec<&str> = waiting.keys().map(String::as_str).collect();
+    let mut conn = pool.acquire().await?;
+    let (rows, ranks) = crate::apply::loro_apply::read_rows_to_put_back(&mut conn, &ids).await?;
+    Ok((true, joined.put_back(&rows, &edited, &written, &ranks)?))
 }
 
 /// An error when `joined` shows anything else than the documents of `spaces`.
@@ -214,7 +273,7 @@ async fn save(
     pool: &SqlitePool,
     snapshot: Vec<u8>,
     applied_through_seq: i64,
-    inbound: Option<Vec<u8>>,
+    unprojected: Option<Unprojected>,
     folded: Vec<(DocKey, Vec<u8>)>,
 ) -> Result<(), AppError> {
     let key = DocKey::vault();
@@ -232,11 +291,17 @@ async fn save(
         .execute(&mut **tx)
         .await?;
     let (space, now) = (key.as_str(), agaric_store::db::now_ms());
-    if let Some(bytes) = inbound {
+    sqlx::query!("DELETE FROM app_settings WHERE key = ?", WAITING_KEY)
+        .execute(&mut **tx)
+        .await?;
+    if let Some(Unprojected { document, gone }) = unprojected {
+        let gone = serde_json::to_string(&gone)?;
         sqlx::query!(
-            "INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, ?)",
+            "INSERT INTO loro_sync_inbox (space_id, bytes, purged_ids, created_at) \
+             VALUES (?, ?, ?, ?)",
             space,
-            bytes,
+            document,
+            gone,
             now,
         )
         .execute(&mut **tx)
@@ -454,14 +519,13 @@ mod tests {
             "joined once"
         );
         let mut engine = converted(&pool).await;
-        assert_eq!(shown(&engine), everything(), "the rows do not hold it yet");
+        let mut all = everything();
+        all.insert(1, (FAR.to_owned(), "far".to_owned()));
+        assert_eq!(shown(&engine), all);
+        // What adds nothing has boot write the rows of all of the document.
         let changed = engine.import_with_changed_blocks(&joined[0].2).unwrap();
-        let changed: Vec<_> = changed.iter().map(ToString::to_string).collect();
-        assert_eq!(
-            changed,
-            [LATER, FAR],
-            "the block, and the one that made way"
-        );
+        assert!(changed.is_empty(), "{changed:?}");
+        assert_eq!(purged_at_boot(&pool).await, Vec::<String>::new());
     }
 
     /// The user wrote below such a change before the kill, so the document is
@@ -666,5 +730,287 @@ mod tests {
         assert_eq!(shown.len(), 2, "without the unmarked row: {shown:?}");
         let set = crate::loro::delta::boots_from_saved_rows(&pool).await;
         assert!(!set.unwrap(), "boot replays the ops past the snapshots");
+    }
+
+    const NEW: &str = "01HZ0000000000000000000B04";
+
+    fn old(device: &str) -> LoroEngine {
+        LoroEngine::with_peer_id(device).unwrap().of_one_space()
+    }
+
+    /// The page and the block below it, in Personal on this device and on the
+    /// other one, whose document it is.
+    fn synced() -> (LoroEngine, LoroEngine) {
+        let (mut own, mut peer) = (old(DEVICE), old("device-2"));
+        own.apply_create_block(PAGE, "page", "plans", None, 0)
+            .unwrap();
+        own.apply_create_block(LATER, "content", "later", Some(PAGE), 0)
+            .unwrap();
+        own.apply_set_property(LATER, "stage", Some("first"))
+            .unwrap();
+        peer.import(&own.export_snapshot().unwrap()).unwrap();
+        (own, peer)
+    }
+
+    fn note(engine: &LoroEngine, block: &str, key: &str, value: impl Into<loro::LoroValue>) {
+        let doc = engine.doc_handle();
+        let tree = doc.get_tree("blocks_tree");
+        let page = |node: &loro::TreeID| {
+            let id = tree.get_meta(*node).unwrap().get("block_id");
+            let id = id.and_then(|id| id.into_value().ok());
+            id == Some(block.into()) && tree.is_node_deleted(node) == Ok(false)
+        };
+        let node = tree.nodes().into_iter().find(page).unwrap();
+        tree.get_meta(node).unwrap().insert(key, value).unwrap();
+        doc.commit();
+    }
+
+    /// `home`'s device moves the page to Work, as format 10 did. Returns the
+    /// document of Work.
+    fn moved(home: &mut LoroEngine) -> LoroEngine {
+        let mut work = old("device-2");
+        work.apply_create_block(PAGE, "page", "plans", None, 0)
+            .unwrap();
+        work.apply_create_block(LATER, "content", "later", Some(PAGE), 0)
+            .unwrap();
+        work.apply_set_property(LATER, "stage", Some("first"))
+            .unwrap();
+        let saw = loro::LoroValue::from(home.version_vector());
+        let saw = std::collections::HashMap::from([(HOME.to_owned(), saw)]);
+        note(&work, PAGE, "moved_at", 9);
+        note(&work, LATER, "moved_at", 9);
+        note(&work, PAGE, "move_saw", saw);
+        note(home, PAGE, "left_at", 9);
+        home.remove_block(PAGE);
+        work
+    }
+
+    /// A vault of this device with these documents and rows, whose last sync
+    /// broke off while `waiting` waited for the end of it.
+    async fn cut_off(
+        docs: &[(&str, &LoroEngine)],
+        rows: &[(&str, &str, &str, Option<&str>)],
+        waiting: &str,
+    ) -> (SqlitePool, tempfile::TempDir) {
+        let (pool, dir) = agaric_store::test_support::test_pool().await;
+        set_boots_from_saved_rows(&pool, true).await.unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        for (space, engine) in docs {
+            let bytes = engine.export_snapshot().unwrap();
+            write_snapshot_row(&mut conn, &doc(space), bytes, 1, 0)
+                .await
+                .unwrap();
+        }
+        for (n, (id, kind, text, parent)) in rows.iter().enumerate() {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, position) \
+                 VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(kind)
+            .bind(text)
+            .bind(parent)
+            .bind(i64::try_from(n).unwrap() + 1)
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        }
+        sqlx::query("INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, 0)")
+            .bind(WAITING_KEY)
+            .bind(waiting)
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        drop(conn);
+        (pool, dir)
+    }
+
+    async fn purged_at_boot(pool: &SqlitePool) -> Vec<String> {
+        let ids: Option<String> = sqlx::query_scalar("SELECT purged_ids FROM loro_sync_inbox")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        serde_json::from_str(&ids.unwrap()).unwrap()
+    }
+
+    /// The other device's documents, joined, and what both devices show once
+    /// they have met.
+    fn met(own: &mut LoroEngine, home: &LoroEngine, work: &LoroEngine) -> Vec<(String, String)> {
+        let mut peer = LoroEngine::with_peer_id("device-2").unwrap();
+        for (space, engine) in [(HOME, home), (WORK, work)] {
+            let since = loro::VersionVector::default();
+            peer.join_space(space, &engine.doc_handle(), &since)
+                .unwrap();
+        }
+        peer.finish_join().unwrap();
+        for _ in 0..2 {
+            let bytes = peer.export_snapshot().unwrap();
+            own.import_with_changed_blocks(&bytes).unwrap();
+            let bytes = own.export_snapshot().unwrap();
+            peer.import_with_changed_blocks(&bytes).unwrap();
+        }
+        assert_eq!(shown(own), shown(&peer));
+        assert_eq!(own.space_of(PAGE).as_deref(), Some(WORK));
+        shown(own)
+    }
+
+    fn texts(blocks: &[(&str, &str)]) -> Vec<(String, String)> {
+        let mut texts: Vec<_> = blocks
+            .iter()
+            .map(|(id, text)| ((*id).to_owned(), (*text).to_owned()))
+            .collect();
+        texts.sort();
+        texts
+    }
+
+    /// The page left its document, and the sync broke off before the one it
+    /// went to. The user wrote on it before that and after it.
+    #[tokio::test]
+    async fn a_page_between_two_documents_is_there_with_all_that_was_written_7901() {
+        let (mut own, mut peer) = synced();
+        let work = moved(&mut peer);
+        own.apply_edit_via_diff_splice(LATER, "later, before")
+            .unwrap();
+        own.import(&peer.export_snapshot().unwrap()).unwrap();
+        assert!(!own.contains_block(PAGE), "it is in no document");
+        let rows = [
+            (PAGE, "page", "plans", None),
+            (LATER, "content", "later, before and after", Some(PAGE)),
+            (NEW, "content", "new", Some(LATER)),
+        ];
+        let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[1,1],"{NEW}":[1,1]}}"#);
+        let (pool, _dir) = cut_off(&[(HOME, &own)], &rows, &waiting).await;
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'k', 'v')",
+        )
+        .bind(LATER)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert!(convert(&pool).await.unwrap());
+
+        let mut engine = converted(&pool).await;
+        let all = texts(&[
+            (PAGE, "plans"),
+            (LATER, "later, before and after"),
+            (NEW, "new"),
+        ]);
+        assert_eq!(shown(&engine), all);
+        assert_eq!(engine.space_of(NEW).as_deref(), Some(HOME));
+        assert_eq!(purged_at_boot(&pool).await, Vec::<String>::new());
+        let keys: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM app_settings WHERE key = ?")
+            .bind(WAITING_KEY)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(keys, 0, "nothing waits any more");
+
+        assert_eq!(met(&mut engine, &peer, &work), all);
+        assert_eq!(engine.read_parent(NEW).unwrap().as_deref(), Some(LATER));
+        let k = engine.read_property_typed(LATER, "k").unwrap();
+        assert_eq!(k.and_then(|v| v.as_legacy_string()).as_deref(), Some("v"));
+    }
+
+    /// The same on a device that never wrote in a document, where the other one
+    /// had typed on the page before it moved it: what the user wrote after the
+    /// sync broke off goes next to that, not in its place.
+    #[tokio::test]
+    async fn text_typed_before_the_move_stays_on_a_page_put_back_7901() {
+        for (row, written, there) in [
+            ("later", 0, "later, theirs"),
+            ("later", 1, "later, theirs"),
+            ("later, mine", 1, "later, theirs mine"),
+        ] {
+            let (mut peer, _) = synced();
+            let mut own = old("device-3");
+            own.import(&peer.export_snapshot().unwrap()).unwrap();
+            peer.apply_edit_via_diff_splice(LATER, "later, theirs")
+                .unwrap();
+            moved(&mut peer);
+            own.import(&peer.export_snapshot().unwrap()).unwrap();
+            let rows = [
+                (PAGE, "page", "plans", None),
+                (LATER, "content", row, Some(PAGE)),
+            ];
+            let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[{written},{written}]}}"#);
+            let (pool, _dir) = cut_off(&[(HOME, &own)], &rows, &waiting).await;
+            let registry = LoroEngineRegistry::new();
+
+            assert!(
+                convert_saved_docs(&pool, &registry, "device-3")
+                    .await
+                    .unwrap()
+            );
+
+            let all = texts(&[(PAGE, "plans"), (LATER, there)]);
+            assert_eq!(shown(&converted(&pool).await), all);
+        }
+    }
+
+    /// Both documents came, and the sync broke off before it carried over what
+    /// the user had written.
+    #[tokio::test]
+    async fn what_a_broken_off_sync_had_not_carried_over_is_7901() {
+        let (mut own, mut peer) = synced();
+        let mut work = moved(&mut peer);
+        work.apply_edit_via_diff_splice(LATER, "much later")
+            .unwrap();
+        own.apply_edit_via_diff_splice(LATER, "later, mine")
+            .unwrap();
+        own.apply_set_property(LATER, "stage", Some("mine"))
+            .unwrap();
+        own.import(&peer.export_snapshot().unwrap()).unwrap();
+        let rows = [
+            (PAGE, "page", "plans", None),
+            (LATER, "content", "much later", Some(PAGE)),
+        ];
+        let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[0,1]}}"#);
+        let docs = [(HOME, &own), (WORK, &work)];
+        let (pool, _dir) = cut_off(&docs, &rows, &waiting).await;
+
+        assert!(convert(&pool).await.unwrap());
+
+        let mut engine = converted(&pool).await;
+        let all = texts(&[(PAGE, "plans"), (LATER, "much later, mine")]);
+        assert_eq!(shown(&engine), all);
+        assert_eq!(met(&mut engine, &peer, &work), all);
+        let stage = engine.read_property_typed(LATER, "stage").unwrap();
+        let stage = stage.and_then(|v| v.as_legacy_string());
+        assert_eq!(stage.as_deref(), Some("mine"));
+    }
+
+    /// A page the other device deleted for good, in the same state: gone, or in
+    /// the Trash when this one had written on it.
+    #[tokio::test]
+    async fn a_page_deleted_for_good_before_the_sync_broke_off_is_gone_7901() {
+        for edited in [false, true] {
+            let (mut own, mut peer) = synced();
+            peer.apply_delete_block(PAGE, "7").unwrap();
+            peer.remove_block(PAGE);
+            own.import(&peer.export_snapshot().unwrap()).unwrap();
+            let rows = [
+                (PAGE, "page", "plans", None),
+                (LATER, "content", "later, mine", Some(PAGE)),
+            ];
+            let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[{},0]}}"#, i64::from(edited));
+            let (pool, _dir) = cut_off(&[(HOME, &own)], &rows, &waiting).await;
+
+            assert!(convert(&pool).await.unwrap());
+
+            let engine = converted(&pool).await;
+            let mut gone = purged_at_boot(&pool).await;
+            gone.sort();
+            if edited {
+                assert_eq!(shown(&engine), Vec::new(), "it is in the Trash");
+                let later = engine.read_block(LATER).unwrap().unwrap();
+                assert_eq!(later.content, "later, mine");
+                assert_eq!(engine.read_deleted_at(LATER).unwrap(), Some("7".into()));
+                assert_eq!(gone, Vec::<String>::new());
+            } else {
+                assert!(!engine.contains_block(PAGE));
+                assert_eq!(gone, [LATER, PAGE]);
+            }
+        }
     }
 }

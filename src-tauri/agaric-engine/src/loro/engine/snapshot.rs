@@ -530,14 +530,15 @@ impl LoroEngine {
         cleared: &std::collections::HashSet<String>,
     ) -> Result<ReindexedAfterImport, AppError> {
         let before = self.index.clone();
-        let mut moved = self.merge_twins()?;
+        let mut moved = !self.merge_twins()?.is_empty();
         let mut kept = Vec::new();
         if let Some(back) = self.take_out_of_removals(&before, had, cleared)? {
             moved = true;
             kept = back;
             // What comes back can be, or have below it, a copy of a page that
             // has another one.
-            self.merge_twins()?;
+            let copies = self.merge_twins()?;
+            self.carry_from_copies(copies)?;
         }
         let kept = self
             .index

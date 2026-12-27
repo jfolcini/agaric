@@ -1,0 +1,294 @@
+//! The way back from the rows of `blocks` to the document.
+//!
+//! The rows follow the document, so they are asked only where the document has
+//! no block: SQL alone holds it, or a version before format 11 took it out of
+//! one document and stopped before the next one brought it
+//! ([`LoroEngine::put_back`]).
+
+use std::collections::HashSet;
+
+use loro::{Frontiers, ID};
+
+use super::removals::{above, id_of};
+use super::*;
+use crate::edit_rebase::keep_both;
+
+/// A block as its rows have it.
+pub struct BlockRow {
+    pub id: String,
+    pub block_type: String,
+    pub content: String,
+    pub parent_id: Option<String>,
+    pub position: i64,
+    /// When it went to the Trash.
+    pub tombstone: Option<i64>,
+    pub properties: Vec<(String, PropertyValue)>,
+    pub tags: Vec<String>,
+    pub aliases: Vec<String>,
+    /// `(attachment_id, fields)`.
+    pub attachments: Vec<(String, AttachmentFields)>,
+}
+
+impl LoroEngine {
+    /// Give the block of `row`, new here or just back, what its rows have.
+    pub fn put_row(&mut self, row: &BlockRow) -> Result<(), AppError> {
+        for (key, value) in &row.properties {
+            self.apply_set_property_typed(&row.id, key, value)?;
+        }
+        for tag_id in &row.tags {
+            self.apply_add_tag(&row.id, tag_id)?;
+        }
+        for alias in &row.aliases {
+            self.apply_add_page_alias(&row.id, alias)?;
+        }
+        for (attachment_id, fields) in &row.attachments {
+            self.apply_add_attachment(&row.id, attachment_id, fields)?;
+        }
+        // A map the block held when it was last here can be back with its old
+        // entries. One that is live with no row was deleted meanwhile.
+        let stale: Vec<String> = self
+            .read_attachments(&row.id)?
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| e.deleted_at.is_none())
+            .map(|e| e.attachment_id)
+            .filter(|id| !row.attachments.iter().any(|(held, _)| held == id))
+            .collect();
+        let now = agaric_store::db::now_ms();
+        for attachment_id in stale {
+            self.apply_delete_attachment(&row.id, &attachment_id, now)?;
+        }
+        // A doc holds no mark for what is deleted for lying below a deleted
+        // block; SQL has the same time on both.
+        let above = self.deleted_at_ms(&row.id)?;
+        if let Some(deleted_at) = row.tombstone.filter(|at| Some(*at) != above) {
+            self.apply_delete_block(&row.id, &deleted_at.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// Put the blocks of `rows` back that a removal in a document of format 10
+    /// took: the page went to another space, whose document this device has
+    /// not got. It gets the page's other node with a later sync, and what this
+    /// device wrote goes over to that one. A page that was deleted for good
+    /// comes back in the Trash when `edited` has a block of it, else it is
+    /// gone. On the blocks of `written` this device wrote after the removal,
+    /// which only the rows have.
+    ///
+    /// `rows` has a parent before its children, and `ranks` the rank of each
+    /// sibling. Returns the blocks that are gone.
+    pub fn put_back(
+        &mut self,
+        rows: &[BlockRow],
+        edited: &HashSet<&str>,
+        written: &HashSet<&str>,
+        ranks: &HashMap<String, i64>,
+    ) -> Result<Vec<String>, AppError> {
+        let tree = self.tree();
+        let missing: Vec<&BlockRow> = rows
+            .iter()
+            .filter(|row| !self.contains_block(&row.id))
+            .collect();
+        let nodes = self.removed_nodes(
+            &missing.iter().map(|row| row.id.as_str()).collect(),
+            |_, _| true,
+        );
+        // The deleted node each block is under. One that never was in the
+        // document was made below one that was.
+        let mut under: HashMap<&str, TreeID> = HashMap::new();
+        for row in &missing {
+            let top = match nodes.get(&row.id) {
+                Some(node) => above(&tree, *node).last().unwrap_or(*node),
+                None => match row.parent_id.as_deref().and_then(|p| under.get(p)) {
+                    Some(top) => *top,
+                    None => continue,
+                },
+            };
+            under.insert(&row.id, top);
+        }
+        let was = self.take_pages_back(rows, &under, edited)?;
+        // Below a page that is back can be a copy of a block another has.
+        let copies = self.merge_twins()?;
+        self.carry_from_copies(copies)?;
+        for row in rows {
+            let was_missing = under.contains_key(row.id.as_str());
+            let parent = row.parent_id.as_deref();
+            let wrote = written.contains(row.id.as_str());
+            if parent.is_some_and(|parent| !self.contains_block(parent)) {
+                continue;
+            }
+            if !self.contains_block(&row.id) {
+                // Without a parent it is a page of its own, and gone.
+                if !was_missing || nodes.contains_key(&row.id) || parent.is_none() {
+                    continue;
+                }
+                let (id, kind, text) = (&row.id, &row.block_type, &row.content);
+                self.apply_seed_block(id, kind, text, parent, row.position, ranks)?;
+            } else {
+                if wrote && self.read_parent(&row.id)?.as_deref() != parent {
+                    let target = self.tree_parent_readonly(parent);
+                    let node = self.node_for(&row.id);
+                    let rank = |id: &str| ranks.get(id).copied();
+                    let slot = self.ranked_slot(target, row.position, &row.id, node, rank);
+                    if let Some(node) = node {
+                        self.move_block_impl(&row.id, node, Some(target), slot)?;
+                    }
+                }
+                if wrote && was_missing {
+                    let was = under.get(row.id.as_str()).and_then(|top| was.get(top));
+                    let was = was.map(|was| was.read_block_content(&row.id));
+                    self.put_text(row, was.transpose()?.flatten())?;
+                }
+            }
+            if was_missing {
+                self.put_row(row)?;
+            }
+        }
+        self.doc.commit();
+        let gone = missing
+            .iter()
+            .filter(|row| under.contains_key(row.id.as_str()));
+        let gone = gone.filter(|row| !self.contains_block(&row.id));
+        Ok(gone.map(|row| row.id.clone()).collect())
+    }
+
+    /// Take the pages in `under`, the removed node each block is below, back
+    /// that [`Self::put_back`] says come back, each with the engine as this
+    /// device last wrote in its document.
+    fn take_pages_back(
+        &mut self,
+        rows: &[BlockRow],
+        under: &HashMap<&str, TreeID>,
+        edited: &HashSet<&str>,
+    ) -> Result<HashMap<TreeID, LoroEngine>, AppError> {
+        let tree = self.tree();
+        let mut back: HashSet<TreeID> = HashSet::new();
+        for (block_id, top) in under {
+            let moved = tree
+                .get_meta(*top)
+                .is_ok_and(|m| m.get(FIELD_LEFT_AT).is_some());
+            if moved || edited.contains(block_id) {
+                back.insert(*top);
+            }
+        }
+        let mut was: HashMap<TreeID, LoroEngine> = HashMap::new();
+        // In the order of the rows, a page after the one it is below.
+        for row in rows {
+            let Some(top) = under.get(row.id.as_str()).filter(|top| back.remove(top)) else {
+                continue;
+            };
+            let block_id = id_of(&tree, *top).unwrap_or_default();
+            let row = rows.iter().find(|row| row.id == block_id);
+            let parent = row.and_then(|row| self.node_for(row.parent_id.as_deref()?));
+            let had = tree.get_last_move_id(top);
+            if let Some(had) = had.and_then(|removal| self.own_history_before(removal)) {
+                was.insert(*top, self.as_of(&had)?);
+            }
+            self.take_node_back(*top, &block_id, parent, None)?;
+        }
+        Ok(was)
+    }
+
+    /// Write the text of `row` on its block, which had `was` when this device
+    /// last wrote in a document: with what another device had typed there
+    /// before it moved the page.
+    fn put_text(&mut self, row: &BlockRow, was: Option<String>) -> Result<(), AppError> {
+        let now = self.read_block_content(&row.id)?.unwrap_or_default();
+        // Neither of them changed it, or it is not known what is whose.
+        let text = match was {
+            Some(was) if was == now => row.content.clone(),
+            Some(was) if was == row.content => return Ok(()),
+            _ => keep_both(&row.content, &now),
+        };
+        self.apply_edit_via_diff_splice(&row.id, &text)
+    }
+
+    /// Of the deleted nodes of each of `block_ids`, the last to go that is
+    /// `wanted`, which gets it with the delete.
+    fn removed_nodes(
+        &self,
+        block_ids: &HashSet<&str>,
+        wanted: impl Fn(TreeID, ID) -> bool,
+    ) -> HashMap<String, TreeID> {
+        let tree = self.tree();
+        let mut removed: HashMap<String, (loro::Lamport, TreeID)> = HashMap::new();
+        for node in tree.nodes() {
+            if tree.is_node_deleted(&node) != Ok(true) {
+                continue;
+            }
+            let Some(id) = id_of(&tree, node).filter(|id| block_ids.contains(id.as_str())) else {
+                continue;
+            };
+            let top = above(&tree, node).last().unwrap_or(node);
+            let Some(by) = tree.get_last_move_id(&top).filter(|by| wanted(node, *by)) else {
+                continue;
+            };
+            let at = self.lamport_of(by).unwrap_or(0);
+            let last = removed.entry(id).or_insert((at, node));
+            *last = (*last).max((at, node));
+        }
+        let nodes = removed.into_iter().map(|(id, (_, node))| (id, node));
+        nodes.collect()
+    }
+
+    fn lamport_of(&self, op: ID) -> Option<loro::Lamport> {
+        let change = self.doc.get_change(op)?;
+        let after = loro::Lamport::try_from(op.counter - change.id.counter).ok()?;
+        Some(change.lamport + after)
+    }
+
+    /// Bring over what this device wrote on the removed nodes of `waiting`,
+    /// blocks that another document brought back before the sync broke off.
+    pub fn carry_from_waiting(&mut self, waiting: &HashSet<&str>) -> Result<bool, AppError> {
+        let held = waiting.iter().filter(|id| self.contains_block(id));
+        // The page can have gone on from where this device had it.
+        let had_it = |node: TreeID, removal| {
+            let had = self.own_history_before(removal);
+            had.is_some_and(|had| had.includes_id(ID::new(node.peer, node.counter)))
+        };
+        let nodes = self.removed_nodes(&held.copied().collect(), had_it);
+        let tree = self.tree();
+        // The blocks of a page fell to one removal, and are asked for at once.
+        let mut pages: HashMap<TreeID, HashMap<String, TreeID>> = HashMap::new();
+        for (block_id, node) in nodes {
+            let top = above(&tree, node).last().unwrap_or(node);
+            pages.entry(top).or_default().insert(block_id, node);
+        }
+        let mut changed = false;
+        for (top, before) in pages {
+            let Some(had) = tree
+                .get_last_move_id(&top)
+                .and_then(|removal| self.own_history_before(removal))
+            else {
+                continue;
+            };
+            changed |= self
+                .take_out_of_removals(&before, &had, &HashSet::new())?
+                .is_some();
+        }
+        Ok(changed)
+    }
+
+    /// This device's history at the last thing it wrote in the document of
+    /// `removal` before it had that one.
+    fn own_history_before(&self, removal: ID) -> Option<VersionVector> {
+        let vv = self.doc.oplog_vv();
+        let own = filed::own_before(self.doc.peer_id(), self.converted_spaces.values());
+        let own = own.into_iter().find(|peer| {
+            filed::converted_from(*peer) == filed::converted_from(removal.peer)
+                && vv.get(peer).is_some()
+        })?;
+        let mut until = *vv.get(&own)?;
+        while until > 0 {
+            let change = self.doc.get_change(ID::new(own, until - 1))?;
+            let had = self
+                .doc
+                .frontiers_to_vv(&Frontiers::from_id(ID::new(own, until - 1)))?;
+            if !had.includes_id(removal) {
+                return Some(had);
+            }
+            until = change.id.counter;
+        }
+        None
+    }
+}
