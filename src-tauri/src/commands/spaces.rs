@@ -8,9 +8,7 @@
 //!   space block as a lightweight `{ id, name }` shape for the sidebar
 //!   `SpaceSwitcher`. Ordering is alphabetical by name.
 //! * [`create_page_in_space`] — atomic page-create-and-assign-to-space.
-//!   Emits a `CreateBlock` op plus a `SetProperty(key = "space",
-//!   value_ref = <space_id>)` op inside a single `BEGIN IMMEDIATE`
-//!   transaction so a page never exists without a space property.
+//!   Emits one `CreateBlock` op that names the space.
 //! * [`resolve_page_title`] — read-only — what a create of one title comes
 //!   to: the page that already holds it, or the title a new page takes.
 //! * [`create_space`] — atomic create-new-space. Emits a `CreateBlock`
@@ -27,12 +25,11 @@ use tauri::State;
 use tracing::instrument;
 
 use crate::commands::tag_defaults::commit_with_tag_defaults;
-use crate::commands::{create_block_in_tx, set_property_in_tx};
+use crate::commands::{create_block_in_space, create_block_in_tx, set_property_in_tx};
 use crate::db::{CommandTx, ReadPool, WriteCtx};
 use crate::materializer::Materializer;
 use agaric_core::error::{AppError, ValidationCode};
 use agaric_core::ulid::BlockId;
-use agaric_engine::apply::loro_apply::hydrate_space_block_into_own_engine;
 use agaric_store::space::{SpaceId, SpaceScope};
 
 use super::sanitize_internal_error;
@@ -212,7 +209,7 @@ pub(crate) async fn require_live_space_in_tx(
 ///   another page of the space holds `content` as an alias.
 /// - [`AppError::NotFound`] — `parent_id` does not refer to a live block.
 /// - Other [`AppError`] variants propagated from
-///   [`create_block_in_tx`] / [`set_property_in_tx`].
+///   [`create_block_in_space`].
 #[instrument(skip(pool, materializer, content), err(level = "info"))]
 pub async fn create_page_in_space_inner(
     pool: &SqlitePool,
@@ -236,7 +233,7 @@ pub async fn create_page_in_space_inner(
 
 /// [`create_page_in_space_inner`] with an optional client-chosen id for the
 /// page, as a tag takes one. `None` mints one. An id a block already
-/// holds is refused by [`create_block_in_tx`]; a title the space already
+/// holds is refused by [`create_block_in_space`]; a title the space already
 /// holds answers with that page and leaves `client_id` unused.
 ///
 /// A new page under `Tag/` is refused with
@@ -382,43 +379,20 @@ pub(crate) async fn create_page_in_space_in_tx(
         .is_ok()
         .then(|| content.clone());
 
-    // 2. Create the page block. `create_block_in_tx` generates the ULID,
-    //    appends a `CreateBlock` op, and inserts the materialized row.
-    let (block, page_op_record) = create_block_in_tx(
+    let (block, page_op_record) = create_block_in_space(
         &mut *tx,
         materializer.loro_state(),
         device_id,
-        "page".to_string(),
+        "page",
         content,
         parent_id,
-        // `None` means "append after last sibling" — matches the
-        // existing `create_block` behaviour for top-level pages.
         None,
+        space_id,
         client_id,
     )
     .await?;
     let new_page_id = block.id.clone();
     tx.enqueue_background(page_op_record);
-
-    // 3. Stamp the `space` ref property. Ops are emitted in the order
-    //    (create → set) so a sync peer materializes them in the same
-    //    order and never observes a page without its space property in
-    //    steady state. Not dispatched: a fresh block has nothing to
-    //    re-scope (the `space` arm of `push_property_op_invalidations`).
-    let (_block, space_op_record) = set_property_in_tx(
-        &mut *tx,
-        materializer.loro_state(),
-        device_id,
-        block.id.clone().into_string(),
-        "space",
-        None,
-        None,
-        None,
-        Some(space_id.to_owned()),
-        None,
-    )
-    .await?;
-    tx.enqueue_without_dispatch(space_op_record);
 
     if let Some(date) = journal_day {
         // Boxed: inline, the template's future makes `create_block`'s too
@@ -819,16 +793,6 @@ pub async fn create_space_inner(
     .await?;
     tx.enqueue_background(is_space_op);
 
-    // The block now registers a space; seed it into that space's own
-    // doc so it reaches peers (and so the accent below takes the doc path).
-    hydrate_space_block_into_own_engine(
-        &mut tx,
-        materializer.loro_state(),
-        device_id,
-        &SpaceId::from_trusted(new_space_id.as_str()),
-    )
-    .await?;
-
     // 3. Optional accent color (consumer). Stored as
     //    `value_text` so the palette token (`accent-violet`,
     //    `accent-blue`, …) survives serialisation as-is.
@@ -1104,20 +1068,6 @@ mod tests {
             .unwrap()
     }
 
-    /// Count `op_log` rows whose extracted `block_id` column matches
-    /// `id`. `block_id` is populated on insert for every op type (see
-    /// `op_log::extract_block_id`), so both `CreateBlock` and
-    /// `SetProperty` rows are captured.
-    async fn count_ops_for_block(pool: &SqlitePool, id: &str) -> i64 {
-        sqlx::query_scalar!(
-            r#"SELECT COUNT(*) as "n!: i64" FROM op_log WHERE block_id = ?"#,
-            id
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap()
-    }
-
     /// Return `(block_type, content, parent_id)` for the block with
     /// `id`, or `None` if no such row exists.
     async fn get_block_fields(
@@ -1187,7 +1137,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_page_in_space_emits_two_ops_atomically() {
+    async fn create_page_in_space_is_one_op_that_names_the_space_7901() {
         let (pool, _dir) = test_pool().await;
         let materializer = Materializer::new(pool.clone());
         bootstrap_spaces(&pool, DEV).await.unwrap();
@@ -1207,17 +1157,16 @@ mod tests {
         let id = new_id.as_str();
 
         let after = count_op_log(&pool).await;
-        assert_eq!(
-            after - before,
-            2,
-            "exactly two ops must be appended (create_block + set_property(space))"
-        );
+        assert_eq!(after - before, 1, "the create is the only op");
 
-        let per_block = count_ops_for_block(&pool, id).await;
-        assert_eq!(
-            per_block, 2,
-            "both appended ops must reference the new page id (got {per_block})"
-        );
+        let named: Option<String> = sqlx::query_scalar(
+            "SELECT json_extract(payload, '$.space_id') FROM op_log WHERE block_id = ?",
+        )
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(named.as_deref(), Some(SPACE_PERSONAL_ULID));
     }
 
     /// A live page already titled `content` in the target space is
@@ -1741,10 +1690,9 @@ mod space_command_tests {
         .expect("freshly created space must satisfy the blocks.space_id FK (#708)");
     }
 
-    /// A new page or tag is two ops, its create and its space. The caller's
-    /// cap on what one undo reverts has to count both.
+    /// A new page or tag is one op, which names its space.
     #[tokio::test]
-    async fn a_new_page_and_a_new_tag_each_count_as_the_two_ops_they_write() {
+    async fn a_new_page_and_a_new_tag_are_one_op_each_7901() {
         use crate::commands::blocks::crud::create_tag_in_space_in_tx;
         use crate::spaces::SPACE_PERSONAL_ULID as SPACE;
         let (pool, _dir) = test_pool().await;
@@ -1756,11 +1704,11 @@ mod space_command_tests {
         create_page_in_space_in_tx(&mut tx, DEV, &mat, None, "Page".into(), SPACE, None)
             .await
             .unwrap();
-        assert_eq!(tx.pending_len(), 2, "a page");
+        assert_eq!(tx.pending_len(), 1, "a page");
         create_tag_in_space_in_tx(&mut tx, DEV, &mat, "tag".into(), None, None, SPACE, None)
             .await
             .unwrap();
-        assert_eq!(tx.pending_len(), 4, "a tag after it");
+        assert_eq!(tx.pending_len(), 2, "a tag after it");
 
         tx.rollback().await.unwrap();
         mat.shutdown();

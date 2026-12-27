@@ -350,6 +350,7 @@ async fn latest_block_edit_before_latest_holding_names_the_newest_holder_6046() 
             position: Some(1),
             index: None,
             content: "v0".into(),
+            space_id: None,
         }),
         FIXED_TS,
     )

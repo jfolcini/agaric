@@ -275,7 +275,7 @@ async fn run(
     }
     tx.commit_and_dispatch(materializer).await?;
     // As a restore from the Trash does after its commit.
-    crate::materializer::reindex_restored_cohort_links(pool, &restored, &[]).await;
+    crate::materializer::reindex_restored_cohort_links(pool, &restored).await;
     crate::materializer::reindex_restored_cohort_fts(pool, &restored).await;
 
     tracing::info!(repair = repair.label(), %summary, "content repair complete");
@@ -292,8 +292,8 @@ fn backfilled(ops: Vec<RepairOp>) -> (Vec<RepairOp>, String) {
 /// runs it once more on a vault that ran `v1`.
 const ENGINE_MISSING_BLOCKS_MARKER: &str = "repair.engine_missing_live_blocks.v2";
 
-/// Hydrate the live blocks this device created and their
-/// space's engine does not hold, once. Returns how many it hydrated, or `None`
+/// Hydrate the live blocks this device created and the engine does not hold,
+/// once. Returns how many it hydrated, or `None`
 /// when the marker says it already ran.
 ///
 /// One-shot because it repairs what older builds left: their replays, and
@@ -332,7 +332,7 @@ async fn hydrate_engine_missing_blocks_once(
 /// `app_settings` key retiring [`rank_siblings_once`].
 const SIBLING_ORDER_MARKER: &str = "repair.sibling_order.v1";
 
-/// Give siblings the order of their space's engine, once
+/// Give siblings the order of the engine, once
 /// ([`agaric_engine::repair::sibling_order`]). Returns how many blocks changed
 /// rank, or `None` when the marker says it already ran.
 ///
@@ -388,6 +388,7 @@ mod tests {
     use crate::commands::history::undo_page_group_inner;
     use crate::db::init_pool;
     use crate::spaces::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID, bootstrap_spaces_for_test};
+    use agaric_engine::loro::doc_key::doc_of;
     use agaric_engine::repair::UNREACHABLE_PAGE_TITLE;
     use tempfile::TempDir;
 
@@ -732,6 +733,10 @@ mod tests {
             sqlx::query(sql).bind(&page).execute(&pool).await.unwrap();
         }
         let mat = Materializer::new(pool.clone());
+        engine_of(&mat, SPACE_WORK_ULID)
+            .engine_mut()
+            .apply_create_block(&page, "page", "Photos", None, 1)
+            .unwrap();
 
         run(&pool, DEV, &mat, Repair::PageAliases).await.unwrap();
 
@@ -769,7 +774,11 @@ mod tests {
         repair_unreachable_content_at_boot(&pool, &pool, DEV, &mat).await;
         let held = {
             let space = agaric_store::space::SpaceId::from_trusted(SPACE_WORK_ULID);
-            let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+            let mut guard = mat
+                .loro_state()
+                .registry
+                .for_doc(&doc_of(&space), DEV)
+                .unwrap();
             guard.engine_mut().read_attachments(&page).unwrap()
         };
         mat.shutdown();
@@ -1020,16 +1029,16 @@ mod tests {
 
     fn engine_of(mat: &Materializer, space: &str) -> agaric_engine::loro::registry::EngineGuard {
         let space = agaric_store::space::SpaceId::from_trusted(space);
-        mat.loro_state().registry.for_space(&space, DEV).unwrap()
+        mat.loro_state()
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .unwrap()
     }
 
-    /// Drop `block` from its space's engine and nowhere else: a purge of the
+    /// Drop `block` from the engine and nowhere else: a purge of the
     /// parent the engine still had it under, as in #5670's vault.
     fn lose_from_engine(mat: &Materializer, space: &str, block: &str) {
-        engine_of(mat, space)
-            .engine_mut()
-            .apply_purge_block(block)
-            .unwrap();
+        engine_of(mat, space).engine_mut().remove_block(block);
     }
 
     fn engine_children(mat: &Materializer, space: &str, parent: &str) -> Vec<String> {
@@ -1039,16 +1048,10 @@ mod tests {
             .unwrap()
     }
 
-    /// The live nodes carrying `block`'s id in its space's doc, read the way a
+    /// The live nodes carrying `block`'s id in the doc, read the way a
     /// peer or the next boot imports it.
     fn nodes_in_export(mat: &Materializer, space: &str, block: &str) -> usize {
-        let (_, bytes) = mat
-            .loro_state()
-            .registry
-            .snapshot_all_engines()
-            .into_iter()
-            .find(|(s, _)| s.as_str() == space)
-            .unwrap();
+        let bytes = engine_of(mat, space).engine_mut().export_snapshot();
         let mut engine = agaric_engine::loro::engine::LoroEngine::new();
         engine.import(&bytes.unwrap()).unwrap();
         engine
@@ -1088,7 +1091,7 @@ mod tests {
             .unwrap()
     }
 
-    /// A live block its space's engine lost comes back under its SQL
+    /// A live block the engine lost comes back under its SQL
     /// parent at its SQL place, as the doc's one live node for that id, and
     /// persisted before the marker is. SQL is left as it was, and the
     /// integrity check then finds the engine and SQL agree.
@@ -1134,13 +1137,56 @@ mod tests {
         let space_id = agaric_store::space::SpaceId::from_trusted(&space);
         assert!(
             rebooted
-                .for_space(&space_id, DEV)
+                .for_doc(&doc_of(&space_id), DEV)
                 .unwrap()
                 .engine_mut()
                 .contains_block(lost),
             "the hydrated engine was persisted"
         );
         assert_eq!(marker(&pool).await.as_deref(), Some("1"));
+        mat.shutdown();
+    }
+
+    /// A page the engine lost comes back in its space, as put there before any
+    /// move another device knows of. One whose parent is lost with it stays
+    /// out, and keeps nothing else out.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_lost_page_comes_back_in_its_space_beside_one_that_cannot_7901() {
+        let (pool, _tmp) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let (space, _, children) = vault_in_a_space(&pool, &mat).await;
+        let mut pages = Vec::new();
+        for title in ["Inner", "Outer"] {
+            let page = crate::commands::spaces::create_page_in_space_inner(
+                &pool,
+                DEV,
+                &mat,
+                None,
+                title.to_owned(),
+                space.clone(),
+            );
+            pages.push(page.await.unwrap());
+        }
+        let (inner, outer) = (pages[0].clone(), pages[1].clone());
+        crate::commands::move_block_inner(&pool, DEV, &mat, inner.clone(), Some(outer.clone()), 0)
+            .await
+            .unwrap();
+        lose_from_engine(&mat, &space, outer.as_str());
+        lose_from_engine(&mat, &space, &children[1]);
+
+        let missing = hydrate_engine_missing_blocks_once(&pool, DEV, &mat)
+            .await
+            .unwrap();
+
+        assert_eq!(missing, Some(2), "the outer page and the block");
+        {
+            let mut guard = engine_of(&mat, &space);
+            let engine = guard.engine_mut();
+            assert!(engine.contains_block(&children[1]));
+            assert!(!engine.contains_block(inner.as_str()));
+            let placed = engine.placed(outer.as_str()).unwrap();
+            assert_eq!((placed.space, placed.at), (space, 0));
+        }
         mat.shutdown();
     }
 
@@ -1192,7 +1238,7 @@ mod tests {
             op_log_rows(&pool).await,
             sql_blocks(&pool).await,
             snapshots().await,
-            mat.loro_state().registry.loro_vv(&space_id),
+            mat.loro_state().registry.loro_vv(&doc_of(&space_id)),
         );
 
         let missing = hydrate_engine_missing_blocks_once(&pool, DEV, &mat)
@@ -1205,7 +1251,7 @@ mod tests {
                 op_log_rows(&pool).await,
                 sql_blocks(&pool).await,
                 snapshots().await,
-                mat.loro_state().registry.loro_vv(&space_id),
+                mat.loro_state().registry.loro_vv(&doc_of(&space_id)),
             ),
             before,
             "no op, no block row, no snapshot, no engine change"

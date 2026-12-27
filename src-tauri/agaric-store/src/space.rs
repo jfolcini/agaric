@@ -307,56 +307,6 @@ where
         .map(|s| SpaceId::from_trusted(&s)))
 }
 
-/// Resolve a block's owning space **without** the `deleted_at IS NULL`
-/// filter that [`resolve_block_space`] applies.
-///
-/// A **purge** targets an already soft-deleted block, so
-/// [`resolve_block_space`] — which excludes tombstones per AGENTS.md
-/// invariant #9 — returns `None` for it. On the REMOTE materializer purge
-/// path that `None` would drop the engine fan-out and clear only SQL,
-/// leaving the per-space Loro tombstone behind to resurrect the purged
-/// block on a snapshot-syncing peer. The purge cohort is being
-/// physically removed, so tombstone-participation concerns do not apply
-/// here; read the block's denormalized `blocks.space_id` column directly —
-/// it survives a soft-delete — mirroring the LOCAL purge path's
-/// `capture_purge_engine_fanout` (`commands/blocks/crud.rs`).
-///
-/// Returns `Ok(None)` in THREE cases, not two — this reads `blocks.space_id`
-/// ALONE, with none of [`resolve_block_space`]'s `COALESCE(b.space_id,
-/// p.space_id)` fallback to the owning page:
-///
-/// 1. the `blocks` row is absent entirely (`fetch_optional` misses);
-/// 2. the row genuinely carries a NULL `space_id` — pre-spaces data;
-/// 3. the row's own `space_id` column has NOT been propagated yet **while its
-///    page IS spaced**. On the COALESCE axis alone `resolve_block_space` would
-///    answer for such a block and this resolver does not — but that is not a
-///    reason to reach for it here: it also filters `deleted_at IS NULL`, and
-///    every caller of THIS resolver targets an already-tombstoned block, which
-///    is the whole reason this function exists.
-///
-/// Case 3 is neither absence nor pre-spaces data, and stating only the first
-/// two has already misled readers at both call sites. In every case the
-/// caller legitimately falls back to the SQL-only cascade, and the skip is
-/// metered so it stays observable rather than silent.
-///
-/// A runtime query (not the `query!` macro) is used deliberately so this
-/// addition needs no `.sqlx` cache regeneration — matching the SQL cascade
-/// helpers in the engine's `loro_apply` module.
-pub async fn resolve_soft_deleted_block_space<'e, E>(
-    executor: E,
-    block_id: &BlockId,
-) -> Result<Option<SpaceId>, AppError>
-where
-    E: sqlx::SqliteExecutor<'e>,
-{
-    let space: Option<Option<String>> =
-        sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?1 LIMIT 1")
-            .bind(block_id.as_str())
-            .fetch_optional(executor)
-            .await?;
-    Ok(space.flatten().map(|s| SpaceId::from_trusted(&s)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH RECURSIVE stale(id, space_id, depth) AS (\n                   SELECT child.id, COALESCE(parent.space_id, s.id), 1\n                     FROM json_each(?1) je\n                     JOIN blocks parent ON parent.id = je.value\n                     LEFT JOIN spaces s ON s.id = parent.id\n                     JOIN blocks child ON child.parent_id = parent.id\n                    WHERE child.space_id IS NOT COALESCE(parent.space_id, s.id)\n                   UNION\n                   SELECT child.id, stale.space_id, stale.depth + 1\n                     FROM stale\n                     JOIN blocks child ON child.parent_id = stale.id\n                    WHERE stale.depth < 100 AND child.space_id IS NOT stale.space_id\n               )\n               UPDATE blocks SET space_id = stale.space_id\n                 FROM stale WHERE stale.id = blocks.id\n               RETURNING blocks.id AS \"id!: String\", blocks.space_id AS \"space_id: String\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "space_id: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "space_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "144072cbac01efd82fe442add99166c2fc584bdc5ba6d49abd64101a08d8c9c3"
+}

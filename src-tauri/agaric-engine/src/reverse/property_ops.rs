@@ -341,7 +341,7 @@ async fn find_prior_property(
     // so honouring one here would resurrect a property value this device never
     // held. Mirrors `block_ops::find_prior_text` / `find_prior_position`.
     // `space` is the one key whose replicated rows count. A peer's
-    // `space` assignment is what placed the page in the space doc this device
+    // `space` assignment is what placed the page in the document this device
     // received it through, so this device DID hold that value; barring it made
     // the reverse of a peer-born page's first local move `DeleteProperty(space)`,
     // which moves nothing, instead of the move back.

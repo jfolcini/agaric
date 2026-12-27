@@ -1,43 +1,16 @@
 /**
- * A mock restore walks the UPWARD ancestor chain, not just the
- * downward cohort.
+ * A mock restore takes back the delete of every block above, not just the one
+ * that took the block (`LoroEngine::apply_restore_from`).
  *
- * #3692 made the mock's downward walk agree with the backend for all three
- * lifecycle reversals. This file covers the other half of the same semantics:
- * `agaric_store::block_descendants::restore_deleted_ancestor_chain`
- * (`src-tauri/agaric-store/src/block_descendants.rs`), which
- * `restore_block_inner` (`src-tauri/src/commands/blocks/crud.rs`), the
- * `OpPayload::RestoreBlock` apply arm (`src-tauri/src/commands/history.rs`)
- * and `project_restore_block_to_sql` all run immediately after the cohort
- * UPDATE.
- *
- * The hole it closes only opens when the two tombstones are INDEPENDENT:
- * delete a child, then later delete its parent. The parent's cascade walks
- * `DescendantWalkFilter::Active` and therefore SKIPS the already-deleted
- * child, so the child keeps its own, older `deleted_at` marker and the
- * downward cohort walk from the child can never reach the parent. Restoring
- * the child alone leaves it LIVE under a tombstoned parent — invisible in the
- * tree (`list_children` filters `deleted_at IS NULL`) and absent from trash,
- * and hard-deleted by a later purge of the parent. The backend cannot produce
- * that state; before this fix the mock could, and any frontend test written
- * against it was asserting on a tree shape production never returns.
- *
- * The chain walk is deliberately NOT cohort-filtered (the CTE's only filter is
- * `deleted_at IS NOT NULL`), so these tests pin the cross-cohort behaviour
- * specifically — a same-cohort assertion would pass against the downward walk
- * alone and prove nothing.
- *
- * ## Verification note
- * Per #3693, the reversal path cannot be cross-checked by a Rust conformance
- * fixture: the conformance runner's `apply_op` replays raw `OpPayload`s and
- * panics on unknown commands, so no fixture can drive an undo/revert. The
- * coverage here is a mock-side test plus a read of the Rust implementation,
- * NOT a cross-language fixture.
+ * The case needs two deletes: a child, and later its parent. The parent's
+ * leaves the child its own, older `deleted_at`, so the walk down from the child
+ * never reaches the parent; restoring the child alone would leave it live under
+ * a deleted parent, in neither the tree nor the Trash.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { restoreDeletedAncestorChain } from '@/lib/tauri-mock/cohort'
+import { restoreCohort } from '@/lib/tauri-mock/cohort'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import {
   blockTags,
@@ -104,7 +77,7 @@ function deleteChildThenAncestors(): void {
   dispatch('delete_block', { blockId: GP })
 }
 
-describe('#3693 — restore walks the upward ancestor chain', () => {
+describe('#3693 — restore takes back the deletes above', () => {
   beforeEach(seedSubtree)
 
   it('sets up two independent cohorts (precondition for every case below)', () => {
@@ -117,7 +90,7 @@ describe('#3693 — restore walks the upward ancestor chain', () => {
     expect(deletedAt(C)).not.toBe(deletedAt(GP))
   })
 
-  it('restore_block of a block under a deleted parent revives the ancestor chain', () => {
+  it('restore_block of a block under a deleted parent revives all that delete took', () => {
     deleteChildThenAncestors()
 
     const res = dispatch('restore_block', { blockId: C }) as Record<string, unknown>
@@ -125,25 +98,15 @@ describe('#3693 — restore walks the upward ancestor chain', () => {
     // C's own cohort (C + GC) is back…
     expect(deletedAt(C)).toBeFalsy()
     expect(deletedAt(GC)).toBeFalsy()
-    // …AND so is the contiguous tombstoned chain reconnecting it to the live
-    // tree. Before #3693 P and GP stayed tombstoned and C was a live orphan.
-    expect(deletedAt(P)).toBeFalsy()
-    expect(deletedAt(GP)).toBeFalsy()
-    // The walk restores the CHAIN only — SIB shares GP's marker but is not an
-    // ancestor of C, so it stays in trash.
-    expect(deletedAt(SIB)).toBeTruthy()
-    expect(liveIds().toSorted()).toEqual([C, GC, GP, P, PAGE].toSorted())
+    // …AND so is all that the delete of the block above took. Before #3693 P
+    // and GP stayed deleted and C was a live orphan.
+    expect(liveIds().toSorted()).toEqual([C, GC, GP, P, PAGE, SIB].toSorted())
 
-    // `restored_count` is the DOWNWARD cohort only (C + GC), mirroring
-    // `RestoreResponse::restored_count`, which the backend reads off the
-    // cohort UPDATE's `rows_affected()` — the ancestor chain is cleared by a
-    // separate UPDATE whose count is not reported.
+    // `restored_count` is what was asked for (C + GC), not what is above it.
     expect(res['restored_count']).toBe(2)
   })
 
-  it('stops at the nearest LIVE ancestor and never touches it', () => {
-    // Only P is deleted (its cascade takes C, GC and SIB with it); GP stays
-    // live, so the walk from C must stop at P.
+  it('stops at the nearest live block above', () => {
     dispatch('delete_block', { blockId: C })
     dispatch('delete_block', { blockId: P })
     expect(deletedAt(GP)).toBeFalsy()
@@ -152,7 +115,7 @@ describe('#3693 — restore walks the upward ancestor chain', () => {
 
     expect(deletedAt(P)).toBeFalsy()
     expect(deletedAt(GP)).toBeFalsy()
-    expect(deletedAt(SIB)).toBeTruthy()
+    expect(deletedAt(SIB)).toBeFalsy()
   })
 
   it('restores nothing upward when the parent chain is already live', () => {
@@ -179,7 +142,7 @@ describe('#3693 — restore walks the upward ancestor chain', () => {
     expect(deletedAt(GC)).toBeFalsy()
     expect(deletedAt(P)).toBeFalsy()
     expect(deletedAt(GP)).toBeFalsy()
-    expect(deletedAt(SIB)).toBeTruthy()
+    expect(deletedAt(SIB)).toBeFalsy()
   })
 
   it('undo_page_group of the delete also walks the chain', () => {
@@ -194,43 +157,28 @@ describe('#3693 — restore walks the upward ancestor chain', () => {
     expect(deletedAt(C)).toBeFalsy()
     expect(deletedAt(P)).toBeFalsy()
     expect(deletedAt(GP)).toBeFalsy()
-    expect(deletedAt(SIB)).toBeTruthy()
+    expect(deletedAt(SIB)).toBeFalsy()
   })
-})
 
-describe('#3693 — restoreDeletedAncestorChain unit behaviour', () => {
-  beforeEach(seedSubtree)
-
-  it('returns the chain depth-ascending, so the last id is the backend topmost', () => {
+  it('leaves what was deleted on its own below a restored block', () => {
+    dispatch('delete_block', { blockId: SIB })
     deleteChildThenAncestors()
 
-    expect(restoreDeletedAncestorChain(blocks, C)).toEqual([P, GP])
+    dispatch('restore_block', { blockId: C })
+
+    expect(liveIds().toSorted()).toEqual([C, GC, GP, P, PAGE].toSorted())
   })
 
-  it('is idempotent — a re-run over a live chain restores nothing', () => {
-    deleteChildThenAncestors()
-    restoreDeletedAncestorChain(blocks, C)
-
-    expect(restoreDeletedAncestorChain(blocks, C)).toEqual([])
-  })
-
-  it('no-ops on a missing block (no parent_id to seed the CTE from)', () => {
-    deleteChildThenAncestors()
-
-    expect(restoreDeletedAncestorChain(blocks, 'NOPE')).toEqual([])
-    expect(deletedAt(P)).toBeTruthy()
-  })
-
-  it('bounds a cyclic parent_id chain instead of looping forever', () => {
-    // Corrupted data (AGENTS.md invariant #9): P ⇄ GP, both tombstoned.
-    const marker = '2020-01-01T00:00:00.000Z#000001'
+  it('ends on a cyclic parent_id chain', () => {
     for (const id of [GP, P, C]) {
       const row = blocks.get(id)
-      if (row) row['deleted_at'] = marker
+      if (row) row['deleted_at'] = '2020-01-01T00:00:00.000Z#000001'
     }
     const gp = blocks.get(GP)
     if (gp) gp['parent_id'] = P
 
-    expect(restoreDeletedAncestorChain(blocks, C).toSorted()).toEqual([GP, P].toSorted())
+    restoreCohort(blocks, C)
+
+    expect([C, P, GP].map(deletedAt)).toEqual([null, null, null])
   })
 })

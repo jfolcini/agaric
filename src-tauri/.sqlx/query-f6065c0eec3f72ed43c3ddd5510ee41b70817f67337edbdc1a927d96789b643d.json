@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id, bytes, purged_ids FROM loro_sync_inbox WHERE id > ? AND space_id = ? ORDER BY id ASC LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "loro_sync_inbox",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "bytes",
+        "ordinal": 1,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "loro_sync_inbox",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "name": "purged_ids",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loro_sync_inbox",
+            "name": "purged_ids"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "f6065c0eec3f72ed43c3ddd5510ee41b70817f67337edbdc1a927d96789b643d"
+}

@@ -401,7 +401,7 @@ impl CommandTx {
     /// path). Call once, right after opening the tx and BEFORE the first engine
     /// mutation, on any command that applies ops in place via
     /// `apply_op_projected(.., advance_cursor=false)` or a direct
-    /// `for_space_recording`.
+    /// `for_doc_recording`.
     ///
     /// Arms `state`'s [`RevertLog`](agaric_engine::loro::revert::RevertLog) so the
     /// mutation handlers capture each touched space's pre-op checkpoint, and
@@ -433,6 +433,8 @@ impl CommandTx {
         content: String,
         parent_id: Option<String>,
         index: Option<i64>,
+        // The space of a top-level page or tag.
+        space_id: Option<&str>,
         client_id: Option<agaric_core::ulid::BlockId>,
     ) -> Result<
         (
@@ -456,6 +458,7 @@ impl CommandTx {
             content,
             parent_id,
             index,
+            space_id.map(agaric_core::ulid::BlockId::from_trusted),
             client_id,
             Some(creates),
         )
@@ -881,7 +884,7 @@ impl Drop for CommandTx {
         // finalizer. The inner `sqlx::Transaction`'s own `Drop` (below) rolls the
         // SQL back; here we rewind the in-place engine apply to match, so the
         // engine never stays ahead of the rolled-back SQL. `detach().revert()` is
-        // sync and re-locks only already-released per-space engine guards, so it
+        // sync and re-locks only already-released engine guards, so it
         // is safe from `Drop`, including during a panic unwind.
         if let Some(state) = self.revert.take() {
             state.revert.detach().revert();

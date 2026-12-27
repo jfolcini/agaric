@@ -446,8 +446,7 @@ pub(super) async fn create_import_page(
     })))
 }
 
-/// Create the page `title` in `space_id` inside `tx` and stamp its `space`
-/// ref, returning its id.
+/// Create the page `title` in `space_id` inside `tx`, returning its id.
 async fn create_space_page(
     tx: &mut CommandTx,
     materializer: &Materializer,
@@ -455,22 +454,21 @@ async fn create_space_page(
     title: &str,
     space_id: &str,
 ) -> Result<String, AppError> {
-    let (page, page_op) = create_block_in_tx(
+    let (page, page_op) = create_block_in_space(
         &mut *tx,
         materializer.loro_state(),
         device_id,
-        "page".into(),
+        "page",
         title.to_owned(),
         None,
         None,
+        space_id,
         // Server-generated id.
         None,
     )
     .await?;
     tx.enqueue_background(page_op);
-    let page_id = page.id.into_string();
-    stamp_space_property(tx, materializer, device_id, page_id.clone(), space_id).await?;
-    Ok(page_id)
+    Ok(page.id.into_string())
 }
 
 /// How `file`'s property lines read against the space's definitions, their
@@ -708,40 +706,6 @@ pub(super) struct ImportCounters {
     blocks_created: u64,
     pub(super) properties_set: u64,
     chunks_committed: u64,
-}
-
-/// Stamp the reserved `space` ref property on a block the import just created.
-///
-/// Every block an import mints — the page itself, a create-if-missing wiki-link
-/// page, a resolve-or-create tag — must carry it: a tag with no space resolves
-/// to NO space and the cross-space gate in `reindex_block_tag_refs` then drops
-/// the inline `#[ULID]` ref, and a page without it is not a member of the
-/// import's space.
-///
-/// The op is not dispatched: a fresh block has nothing to re-scope (the
-/// `space` arm of `push_property_op_invalidations`).
-pub(super) async fn stamp_space_property(
-    tx: &mut CommandTx,
-    materializer: &Materializer,
-    device_id: &str,
-    block_id: String,
-    space_id: &str,
-) -> Result<(), AppError> {
-    let (_block, space_op) = set_property_in_tx(
-        &mut *tx,
-        materializer.loro_state(),
-        device_id,
-        block_id,
-        "space",
-        None,
-        None,
-        None,
-        Some(space_id.to_string()),
-        None,
-    )
-    .await?;
-    tx.enqueue_without_dispatch(space_op);
-    Ok(())
 }
 
 /// Commit the open import chunk (draining its op queue in FIFO order,
@@ -998,6 +962,7 @@ async fn create_import_block(
             "content".into(),
             content,
             Some(parent_id),
+            None,
             None,
             // Server-generated id.
             None,

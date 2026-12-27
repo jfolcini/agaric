@@ -4,10 +4,9 @@
 use super::bootstrap::SPACE_PERSONAL_ULID;
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::OpRef;
 use agaric_store::space::SpaceId;
-
-const SPACE: [&str; 1] = [SPACE_PERSONAL_ULID];
 
 impl Device {
     /// Drag `block` under `parent`, after the blocks it holds.
@@ -73,7 +72,7 @@ impl Device {
     }
 
     /// The live blocks under `parent`, in order, as the rows have them, after
-    /// checking that the space's doc has the same.
+    /// checking that the document has the same.
     async fn children(&self, parent: &BlockId) -> Vec<String> {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT id FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \
@@ -87,12 +86,16 @@ impl Device {
             .mat
             .loro_state()
             .registry
-            .with_engine(&SpaceId::from_trusted(SPACE_PERSONAL_ULID), self.id, |e| {
-                let live = e.live_block_ids().unwrap();
-                let mut under = e.children_ordered_block_ids(Some(parent.as_str())).unwrap();
-                under.retain(|id| live.contains(id));
-                under
-            })
+            .with_engine(
+                &doc_of(&SpaceId::from_trusted(SPACE_PERSONAL_ULID)),
+                self.id,
+                |e| {
+                    let live = e.live_block_ids().unwrap();
+                    let mut under = e.children_ordered_block_ids(Some(parent.as_str())).unwrap();
+                    under.retain(|id| live.contains(id));
+                    under
+                },
+            )
             .unwrap();
         assert_eq!(
             doc, rows,
@@ -154,7 +157,7 @@ impl Device {
 
 /// A few sync sessions between the two.
 async fn sync(a: &Device, b: &Device) {
-    settle(a, b, &SPACE).await;
+    settle(a, b).await;
 }
 
 fn ids(blocks: &[&BlockId]) -> Vec<String> {
@@ -169,7 +172,7 @@ async fn undo_of_a_create_leaves_what_another_device_put_under_the_block_7586() 
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
     let first = a.block(&page, "first").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let moved = b.block(&page, "B's block").await;
     let new = a.block(&page, "A's new block").await;
     let own = a.block(&new, "A's own, under the new block").await;
@@ -194,7 +197,7 @@ async fn undo_of_a_create_leaves_what_another_device_put_under_the_block_7586() 
         assert!(dev.trashed(&own).await, "{}: with what A put in it", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
 
     a.redo(undo).await;
     sync(&a, &b).await;
@@ -209,7 +212,7 @@ async fn undo_of_a_create_leaves_what_another_device_put_under_the_block_7586() 
         assert_eq!(dev.children(&new).await, ids(&[&own]), "{}", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -220,7 +223,7 @@ async fn undo_of_a_create_leaves_what_another_device_put_under_the_block_7586() 
 async fn undo_of_a_redone_create_leaves_what_another_device_put_under_the_block_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let moved = b.block(&page, "B's block").await;
     let new = a.block(&page, "A's new block").await;
     let undo = a.undo(a.create_of(&new).await).await;
@@ -237,7 +240,7 @@ async fn undo_of_a_redone_create_leaves_what_another_device_put_under_the_block_
         assert!(dev.trashed(&new).await, "{}: A's block is undone", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -253,7 +256,7 @@ async fn undo_of_a_create_takes_what_this_device_put_under_the_block_7586() {
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
     let dragged_by_a = a.block(&page, "A's, dragged by A").await;
     let dragged_by_b = a.block(&page, "A's, dragged by B").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let theirs = b.block(&page, "B's").await;
     let under_theirs = b.block(&theirs, "B's, under B's").await;
     sync(&a, &b).await;
@@ -293,7 +296,7 @@ async fn undo_of_a_create_takes_what_this_device_put_under_the_block_7586() {
         }
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -306,7 +309,7 @@ async fn undo_of_a_restore_takes_the_whole_block_back_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
     let block = a.block(&page, "A's block").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let moved = b.block(&page, "B's block").await;
     b.move_under(&moved, &block).await;
     sync(&a, &b).await;
@@ -326,7 +329,7 @@ async fn undo_of_a_restore_takes_the_whole_block_back_7586() {
         assert!(dev.trashed(&block).await, "{}", dev.id);
         assert!(dev.trashed(&moved).await, "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -338,7 +341,7 @@ async fn undo_of_a_restore_takes_the_whole_block_back_7586() {
 async fn undo_of_a_page_s_create_takes_its_blocks_to_the_trash_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let written = b.block(&page, "written on B").await;
     sync(&a, &b).await;
 
@@ -361,7 +364,7 @@ async fn undo_of_a_page_s_create_takes_its_blocks_to_the_trash_7586() {
             dev.id
         );
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -374,7 +377,7 @@ async fn the_next_ctrl_z_passes_over_the_moves_the_undo_made_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
     let first = a.block(&page, "first").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let moved = b.block(&page, "B's block").await;
     let new = a.block(&page, "A's new block").await;
     sync(&a, &b).await;
@@ -396,7 +399,7 @@ async fn the_next_ctrl_z_passes_over_the_moves_the_undo_made_7586() {
         assert!(dev.trashed(&first).await, "{}", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
@@ -408,7 +411,7 @@ async fn a_block_one_undo_moved_out_is_moved_out_by_the_next_7586() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
     let outer = a.block(&page, "A's outer block").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let moved = b.block(&page, "B's block").await;
     let new = a.block(&outer, "A's new block").await;
     sync(&a, &b).await;
@@ -426,29 +429,25 @@ async fn a_block_one_undo_moved_out_is_moved_out_by_the_next_7586() {
         assert!(dev.trashed(&outer).await, "{}", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }
 
-/// The undo of a new page, or tag, takes back its space and then its create.
-/// It stays undone after a sync, on both devices, and the redo brings it back.
+/// A new page that is undone stays undone after a sync, on both devices, and the redo brings it back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_new_page_undone_with_its_space_stays_undone() {
+async fn a_new_page_undone_stays_undone() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
     let page = a.page("Plan", SPACE_PERSONAL_ULID).await;
-    let ops = vec![
-        a.op_on(&page, "set_property").await,
-        a.create_of(&page).await,
-    ];
+    let ops = vec![a.create_of(&page).await];
 
     let undone = crate::commands::undo_ops_inner(&a.pool, a.id, &a.mat, ops)
         .await
         .unwrap();
     a.mat.flush_background().await.unwrap();
     b.page("B's page", SPACE_PERSONAL_ULID).await;
-    a.pull(&b, &SPACE).await;
+    a.pull(&b).await;
     assert!(a.trashed(&page).await, "a pull leaves the page undone");
     sync(&a, &b).await;
 
@@ -456,7 +455,7 @@ async fn a_new_page_undone_with_its_space_stays_undone() {
         assert!(dev.trashed(&page).await, "{}: the page is undone", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
 
     for undo in undone.into_iter().rev() {
         a.redo(undo.new_op_ref).await;
@@ -467,7 +466,7 @@ async fn a_new_page_undone_with_its_space_stays_undone() {
         assert!(!dev.trashed(&page).await, "{}: and redone", dev.id);
         assert_eq!(dev.divergences().await, Vec::<String>::new(), "{}", dev.id);
     }
-    assert_same_notes(&a, &b, &SPACE).await;
+    assert_same_notes(&a, &b).await;
     a.mat.shutdown();
     b.mat.shutdown();
 }

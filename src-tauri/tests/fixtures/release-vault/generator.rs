@@ -501,7 +501,7 @@ async fn main() {
     std::fs::write(out.join("export-projects.txt"), export).unwrap();
 
     // A clean exit, as the app's `RunEvent::Exit` handler makes it: nothing
-    // queued, every space's engine snapshot saved, the WAL folded into
+    // queued, the engine snapshot saved, the WAL folded into
     // `notes.db`.
     v.mat.flush().await.unwrap();
     let saved =

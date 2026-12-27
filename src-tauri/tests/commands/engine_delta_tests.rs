@@ -6,6 +6,7 @@
 //! each test here ends on it.
 
 use crate::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_lib::materializer::{MaterializeTask, handle_foreground_task};
 use agaric_store::op::{DeleteBlockPayload, MoveBlockPayload, RestoreBlockPayload};
 
@@ -26,9 +27,11 @@ async fn op_rows(pool: &SqlitePool) -> i64 {
 fn engine_blocks(mat: &Materializer) -> usize {
     mat.loro_state()
         .registry
-        .with_engine(&SpaceId::from_trusted(TEST_SPACE_ID), DEV, |engine| {
-            engine.live_block_ids()
-        })
+        .with_engine(
+            &doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)),
+            DEV,
+            |engine| engine.live_block_ids(),
+        )
         .unwrap()
         .unwrap()
         .len()
@@ -154,12 +157,16 @@ fn engine_tombstone(mat: &Materializer, block: &BlockId) -> Option<bool> {
     let id = block.as_str();
     mat.loro_state()
         .registry
-        .with_engine(&SpaceId::from_trusted(TEST_SPACE_ID), DEV, |engine| {
-            engine
-                .read_block(id)
-                .unwrap()
-                .map(|_| engine.read_deleted_at(id).unwrap().is_some())
-        })
+        .with_engine(
+            &doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)),
+            DEV,
+            |engine| {
+                engine
+                    .read_block(id)
+                    .unwrap()
+                    .map(|_| engine.read_deleted_at(id).unwrap().is_some())
+            },
+        )
         .unwrap()
 }
 
@@ -459,49 +466,44 @@ async fn a_move_applied_in_a_batch_whose_cascade_cannot_be_saved_moves_nothing_6
     an_applied_move_whose_cascade_cannot_be_saved_moves_nothing(Applied::InABatch).await;
 }
 
-/// `space`'s rows in `table`, which keys them by `space_id`.
-async fn space_rows(pool: &SqlitePool, table: &str, space: &str) -> i64 {
-    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {table} WHERE space_id = ?"
-    )))
-    .bind(space)
-    .fetch_one(pool)
-    .await
-    .unwrap()
-}
-
-/// A space purged through `command` drops its engine and its saved
-/// rows, as an applied purge does: left behind, the rows rebuild the dead
-/// space's engine at every boot.
-async fn a_purged_space_leaves_no_engine_and_no_rows(command: &str) {
+/// A space purged through `command` leaves the engine, and its property
+/// definitions leave SQL: the next start would write a row left behind to the
+/// document again.
+async fn a_purged_space_leaves_the_engine(command: &str) {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let space = create_space_inner(&pool, DEV, &mat, "Doomed".into(), None)
         .await
         .unwrap();
-    let page = create_page_in_space_inner(
+    create_property_def_inner(
         &pool,
         DEV,
         &mat,
+        space.as_str(),
+        "mood".into(),
+        "text".into(),
         None,
-        "page".into(),
-        space.as_str().to_owned(),
     )
     .await
     .unwrap();
     settle(&mat).await;
-    agaric_engine::loro::snapshot::save_all_engines(&pool, &mat.loro_state().registry).await;
-    // A write after the snapshot, so the space has a delta row as well.
-    append_child(&pool, &mat, &page, "child").await;
-    let space_id = SpaceId::from_trusted(space.as_str());
-    let saved = (
-        space_rows(&pool, "loro_doc_state", space.as_str()).await,
-        space_rows(&pool, "loro_doc_delta", space.as_str()).await,
-    );
-    assert_eq!(saved, (1, 1), "the space has a snapshot and a delta");
-    assert!(mat.loro_state().registry.space_ids().contains(&space_id));
+    let held = async || {
+        let mut guard = mat
+            .loro_state()
+            .registry
+            .for_doc(&doc_of(&SpaceId::from_trusted(space.as_str())), DEV)
+            .expect("for_doc");
+        let in_engine = guard.engine_mut().contains_block(space.as_str());
+        drop(guard);
+        let defined: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM property_definitions WHERE key = 'mood'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        (in_engine, defined)
+    };
+    assert_eq!(held().await, (true, 1), "the space and its definition");
 
-    delete_block_inner(&pool, DEV, &mat, page).await.unwrap();
     delete_block_inner(&pool, DEV, &mat, space.clone())
         .await
         .unwrap();
@@ -516,27 +518,14 @@ async fn a_purged_space_leaves_no_engine_and_no_rows(command: &str) {
     }
     .unwrap();
 
-    assert_eq!(
-        (
-            space_rows(&pool, "loro_doc_state", space.as_str()).await,
-            space_rows(&pool, "loro_doc_delta", space.as_str()).await,
-        ),
-        (0, 0),
-        "{command} deletes the space's snapshot and deltas"
-    );
-    assert!(
-        !mat.loro_state().registry.space_ids().contains(&space_id),
-        "{command} evicts the space's engine"
-    );
+    assert_eq!(held().await, (false, 0), "{command}");
     settle(&mat).await;
 }
 
-/// A purge evicts a space's engine before it commits. When the commit fails,
-/// here on the delta of the other space the purge wrote, the space's blocks
-/// and saved rows are back, and so is its engine: with none, the next write to
-/// the space would start an empty one.
+/// A purge writes the engine before it commits. When the commit fails, here on
+/// the saved change, the engine is as it was.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_purge_that_cannot_commit_keeps_the_space_engine_6525() {
+async fn a_purge_that_cannot_commit_leaves_the_engine_as_it_was_6525() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let doomed = create_space_inner(&pool, DEV, &mat, "Doomed".into(), None)
@@ -565,8 +554,8 @@ async fn a_purge_that_cannot_commit_keeps_the_space_engine_6525() {
     }
     let doomed_id = SpaceId::from_trusted(doomed.as_str());
     let registry = &mat.loro_state().registry;
-    let before = registry.loro_vv(&doomed_id);
-    assert!(before.is_some(), "the fixture: the space has an engine");
+    let before = registry.loro_vv(&doc_of(&doomed_id));
+    assert!(before.is_some(), "the fixture: there is an engine");
     // dynamic-sql: static SQL, test-only fixture.
     sqlx::query(
         "CREATE TRIGGER refuse_deltas BEFORE INSERT ON loro_doc_delta \
@@ -578,12 +567,12 @@ async fn a_purge_that_cannot_commit_keeps_the_space_engine_6525() {
 
     purge_all_deleted_inner(&pool, DEV, &mat)
         .await
-        .expect_err("the kept space's purge cannot save its delta");
+        .expect_err("the purge cannot save its delta");
 
     assert_eq!(
-        registry.loro_vv(&doomed_id),
+        registry.loro_vv(&doc_of(&doomed_id)),
         before,
-        "the space's engine is back, as it was before the purge"
+        "the engine is as it was before the purge"
     );
     sqlx::query("DROP TRIGGER refuse_deltas")
         .execute(&pool)
@@ -593,16 +582,16 @@ async fn a_purge_that_cannot_commit_keeps_the_space_engine_6525() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn purge_block_on_a_space_leaves_no_engine_and_no_rows_6521() {
-    a_purged_space_leaves_no_engine_and_no_rows("purge_block").await;
+async fn purge_block_on_a_space_leaves_the_engine_6521() {
+    a_purged_space_leaves_the_engine("purge_block").await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn purge_blocks_by_ids_on_a_space_leaves_no_engine_and_no_rows_6521() {
-    a_purged_space_leaves_no_engine_and_no_rows("purge_blocks_by_ids").await;
+async fn purge_blocks_by_ids_on_a_space_leaves_the_engine_6521() {
+    a_purged_space_leaves_the_engine("purge_blocks_by_ids").await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn purge_all_deleted_on_a_space_leaves_no_engine_and_no_rows_6521() {
-    a_purged_space_leaves_no_engine_and_no_rows("purge_all_deleted").await;
+async fn purge_all_deleted_on_a_space_leaves_the_engine_6521() {
+    a_purged_space_leaves_the_engine("purge_all_deleted").await;
 }

@@ -2,6 +2,7 @@
 //! ops the single commands append.
 
 use super::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::OpRef;
 
 fn split(block: &BlockId, before: &str, after: &str, new_id: &str) -> SplitBlockRequest {
@@ -71,8 +72,8 @@ fn engine_text(mat: &Materializer, id: &str) -> Option<String> {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     let engine = guard.engine_mut();
     if !engine.contains_block(id) {
         return None;

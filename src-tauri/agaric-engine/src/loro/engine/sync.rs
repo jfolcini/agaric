@@ -56,6 +56,11 @@ impl LoroEngine {
             *peer != own && *counter > since.get(peer).copied().unwrap_or(0)
         }))
     }
+    /// How many operations this device wrote under its own id.
+    pub fn own_op_count(&self) -> i32 {
+        let own = self.doc.peer_id();
+        self.doc.oplog_vv().get(&own).copied().unwrap_or(0)
+    }
     /// Run `write` and return, with its output, the Loro update it added to
     /// the op log: the `loro_doc_delta` row for an engine write made outside a
     /// rollback-armed transaction. `None` when it added nothing. A

@@ -197,42 +197,19 @@ pub(crate) async fn resolve_or_create_journal_page_in_tx(
     // race will block on `BEGIN IMMEDIATE`; once we commit, their
     // SELECT will observe this new page and they will return it
     // instead of inserting a duplicate.
-    //
-    // Emit the same `CreateBlock` + `SetProperty(space=<sid>)`
-    // op pair as `create_page_in_space_inner` so a sync peer materializes
-    // the new daily page with its space property in one step. We inline
-    // the two helpers (rather than calling `create_page_in_space_inner`)
-    // because that helper opens its own `BEGIN IMMEDIATE` and we must
-    // keep the SELECT + INSERT pair atomic in *this* transaction.
-    let (block, page_op_record) = create_block_in_tx(
+    let (block, page_op_record) = create_block_in_space(
         tx,
         materializer.loro_state(),
         device_id,
-        "page".into(),
+        "page",
         date.to_string(),
         None,
         None,
+        space_id,
         // Server-generated id (no optimistic client id).
         None,
     )
     .await?;
-
-    // The space op is not dispatched: a fresh block has nothing to re-scope
-    // (the `space` arm of `push_property_op_invalidations`).
-    let (_block_after_prop, space_op_record) = set_property_in_tx(
-        tx,
-        materializer.loro_state(),
-        device_id,
-        block.id.clone().into_string(),
-        "space",
-        None,
-        None,
-        None,
-        Some(space_id.to_string()),
-        None,
-    )
-    .await?;
-    tx.enqueue_without_dispatch(space_op_record);
 
     // Dispatched on commit (mirrors the post-commit dispatch in
     // `create_page_in_space`).
@@ -1730,20 +1707,18 @@ mod tests {
             "`{{{{date}}}}` is the day and `{{{{cursor}}}}` goes"
         );
 
-        // One transaction: the page's own two ops and the three copies are
+        // One transaction: the page's create and the three copies are
         // one contiguous seq range, so one undo group holds them all.
         let seqs: Vec<i64> = sqlx::query_scalar!(
             r#"SELECT seq as "seq!: i64" FROM op_log
                WHERE json_extract(payload, '$.content') LIKE '%2031-01-02%'
-                  OR (op_type = 'set_property' AND block_id = ?1)
                ORDER BY seq"#,
-            page_id,
         )
         .fetch_all(&pool)
         .await
         .unwrap();
-        assert_eq!(seqs.len(), 5, "page create, space, three copies: {seqs:?}");
-        assert_eq!(seqs[4] - seqs[0], 4, "contiguous: {seqs:?}");
+        assert_eq!(seqs.len(), 4, "page create, three copies: {seqs:?}");
+        assert_eq!(seqs[3] - seqs[0], 3, "contiguous: {seqs:?}");
 
         mat.shutdown();
     }
@@ -2221,9 +2196,8 @@ mod tests {
             }
         };
         let cap = agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
-        // The day itself is two ops, its create and its space, and the seeded
-        // template three blocks.
-        let room = cap - 2 - 3;
+        // The day itself is one op, and the seeded template three blocks.
+        let room = cap - 1 - 3;
 
         add_lines(1..=room).await;
         let day = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();

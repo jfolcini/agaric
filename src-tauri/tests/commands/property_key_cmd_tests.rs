@@ -2,6 +2,7 @@
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::{OpRef, PropertyList, PropertyListItem, PropertyValueFields};
 use agaric_store::space::SpaceId;
 
@@ -92,10 +93,10 @@ fn doc_holders(mat: &Materializer, key: &str) -> Vec<String> {
     let mut holders: Vec<String> = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders(key)
+        .read_property_holders(TEST_SPACE_ID, key)
         .unwrap()
         .into_iter()
         .map(|(id, _)| id)
@@ -776,7 +777,7 @@ async fn merge_moves_a_value_only_the_doc_holds_and_keeps_it_as_text_6206() {
     let x = page(&pool, &mat, "X").await;
     mat.loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
         .apply_set_property(&x, "hours", Some("about two"))
@@ -812,10 +813,10 @@ async fn ref_props(pool: &SqlitePool, block: &str) -> Vec<(String, Option<String
 fn doc_value(mat: &Materializer, block: &str, key: &str) -> Option<String> {
     mat.loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders(key)
+        .read_property_holders(TEST_SPACE_ID, key)
         .unwrap()
         .into_iter()
         .find(|(id, _)| id == block)

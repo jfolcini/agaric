@@ -3,6 +3,7 @@
 //! Every test spins up a fresh SQLite pool via `test_pool()` so there is
 //! no cross-test state.
 
+use agaric_engine::loro::doc_key::DocKey;
 use std::path::PathBuf;
 use std::str::FromStr;
 
@@ -1123,8 +1124,7 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
         move_blocks_to_space_inner,
     };
     use crate::materializer::Materializer;
-    use agaric_store::space::SpaceId;
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing};
 
     const DEV_A: &str = "device-A";
     const DEV_B: &str = "device-B";
@@ -1178,19 +1178,17 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
     .unwrap();
     mat_a.flush_background().await.unwrap();
 
-    // The catch-up export of the new space's doc, exactly as
+    // The catch-up export of the doc, exactly as
     // `snapshot_transfer::try_offer_loro_snapshot_catchup` builds it.
-    let space_id = SpaceId::from_trusted(space.as_str());
-    let msg = prepare_outgoing_for_pool(
+    let msg = prepare_outgoing(
         &pool_a,
         &mat_a.loro_state().registry,
-        &space_id,
+        &DocKey::vault(),
         DEV_A,
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     mat_a.shutdown();
 
     // Device B: a freshly bootstrapped vault that has never seen the space.
@@ -1259,27 +1257,22 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
 /// Ship `space`'s doc from A to B the way the catch-up does: one full
 /// snapshot, merged into B's engine and projected. Returns the blocks the
 /// import reported changed.
-async fn sync_space_a_to_b(
+async fn sync_a_to_b(
     pool_a: &SqlitePool,
     mat_a: &crate::materializer::Materializer,
-    space: &str,
     pool_b: &SqlitePool,
     mat_b: &crate::materializer::Materializer,
 ) -> Vec<BlockId> {
-    use agaric_sync::sync_protocol::loro_sync::{
-        ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-    };
-    let space_id = agaric_store::space::SpaceId::from_trusted(space);
-    let msg = prepare_outgoing_for_pool(
+    use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
+    let msg = prepare_outgoing(
         pool_a,
         &mat_a.loro_state().registry,
-        &space_id,
+        &DocKey::vault(),
         "device-A",
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     let outcome = apply_remote(pool_b, &mat_b.loro_state().registry, "device-B", msg)
         .await
         .unwrap();
@@ -1289,21 +1282,14 @@ async fn sync_space_a_to_b(
     changed_blocks
 }
 
-/// [`sync_space_a_to_b`], then B's inbound rebuilds, settled before the next
-/// import, the way each sync session's own post-import pass runs.
-async fn sync_space_a_to_b_settled(
+/// B pulls A's doc in one session, its rebuilds settled.
+async fn sync_a_to_b_settled(
     pool_a: &SqlitePool,
     mat_a: &crate::materializer::Materializer,
-    space: &str,
     pool_b: &SqlitePool,
     mat_b: &crate::materializer::Materializer,
 ) {
-    let changed = sync_space_a_to_b(pool_a, mat_a, space, pool_b, mat_b).await;
-    mat_b
-        .enqueue_inbound_sync_rebuilds(&changed, &[])
-        .await
-        .unwrap();
-    mat_b.flush_inbound_rebuilds().await.unwrap();
+    import_from((pool_a, mat_a, "device-A"), (pool_b, mat_b, "device-B")).await;
 }
 
 async fn deleted_at_of(pool: &SqlitePool, block_id: &str) -> Option<i64> {
@@ -1314,7 +1300,7 @@ async fn deleted_at_of(pool: &SqlitePool, block_id: &str) -> Option<i64> {
         .unwrap()
 }
 
-/// The space block's later ops route through the space's own doc, so
+/// The space block's later ops route through the document, so
 /// a rename and a delete on A reach B. The re-projection of the renamed block
 /// must leave its `space_id` NULL (a space is not a page of itself), and the
 /// engine-side delete keeps A's engine and SQL agreeing, so the freshness
@@ -1351,14 +1337,14 @@ async fn renaming_and_deleting_a_space_reach_its_peer_4775() {
         .await
         .unwrap();
     mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b(&pool_a, &mat_a, space.as_str(), &pool_b, &mat_b).await;
+    sync_a_to_b(&pool_a, &mat_a, &pool_b, &mat_b).await;
 
     // Rename on A, sync, and B's picker shows the new name.
     edit_block_inner(&pool_a, "device-A", &mat_a, space.clone(), "Lab".into())
         .await
         .unwrap();
     mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b(&pool_a, &mat_a, space.as_str(), &pool_b, &mat_b).await;
+    sync_a_to_b(&pool_a, &mat_a, &pool_b, &mat_b).await;
     let names: Vec<String> = list_spaces_inner(&pool_b)
         .await
         .unwrap()
@@ -1381,7 +1367,7 @@ async fn renaming_and_deleting_a_space_reach_its_peer_4775() {
         .await
         .unwrap();
     mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b(&pool_a, &mat_a, space.as_str(), &pool_b, &mat_b).await;
+    sync_a_to_b(&pool_a, &mat_a, &pool_b, &mat_b).await;
     assert!(
         deleted_at_of(&pool_b, space.as_str()).await.is_some(),
         "the space's deletion must reach B"
@@ -1448,7 +1434,7 @@ async fn a_space_created_before_it_had_a_doc_reaches_its_peer_4775() {
     super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-    sync_space_a_to_b(&pool_a, &mat_a, SPACE, &pool_b, &mat_b).await;
+    sync_a_to_b(&pool_a, &mat_a, &pool_b, &mat_b).await;
 
     let registered: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spaces WHERE id = ?")
         .bind(SPACE)
@@ -1550,51 +1536,43 @@ async fn a_ref_into_another_space_lands_whichever_space_arrives_first_6236() {
     .unwrap();
     mat_a.flush_background().await.unwrap();
 
-    for (label, order) in [
-        ("target's space first", [target_space, holder_space]),
-        ("holder's space first", [holder_space, target_space]),
-    ] {
-        let (pool_b, _dir_b) = test_pool().await;
-        let mat_b = Materializer::new(pool_b.clone());
-        super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
-            .await
-            .unwrap();
-        let mut last_import = Vec::new();
-        for space in order {
-            last_import = sync_space_a_to_b(&pool_a, &mat_a, space, &pool_b, &mat_b).await;
-        }
-        let project: Option<Option<String>> = sqlx::query_scalar(
-            "SELECT value_ref FROM block_properties WHERE block_id = ? AND key = 'project'",
-        )
-        .bind(holder.as_str())
-        .fetch_optional(&pool_b)
+    let (pool_b, _dir_b) = test_pool().await;
+    let mat_b = Materializer::new(pool_b.clone());
+    super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-        assert_eq!(
-            project,
-            Some(Some(target.as_str().to_owned())),
-            "{label}: B holds the holder's ref to the target"
-        );
-        assert!(
-            last_import.contains(holder),
-            "{label}: the last import reports the holder as changed, so its page refreshes"
-        );
-        let today = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).expect("valid date");
-        let drift: Vec<String> =
-            crate::reconciliation_oracle::reconcile_all(&pool_b, mat_b.loro_state(), None, today)
-                .await
-                .unwrap()
-                .into_iter()
-                .filter(|d| d.artefact == "engine.block_properties.row")
-                .map(|d| d.key)
-                .collect();
-        assert_eq!(
-            drift,
-            Vec::<String>::new(),
-            "{label}: B's property rows agree with its engines"
-        );
-        mat_b.shutdown();
-    }
+    let last_import = sync_a_to_b(&pool_a, &mat_a, &pool_b, &mat_b).await;
+    let project: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT value_ref FROM block_properties WHERE block_id = ? AND key = 'project'",
+    )
+    .bind(holder.as_str())
+    .fetch_optional(&pool_b)
+    .await
+    .unwrap();
+    assert_eq!(
+        project,
+        Some(Some(target.as_str().to_owned())),
+        "B holds the holder's ref to the target"
+    );
+    assert!(
+        last_import.contains(holder),
+        "the last import reports the holder as changed, so its page refreshes"
+    );
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).expect("valid date");
+    let drift: Vec<String> =
+        crate::reconciliation_oracle::reconcile_all(&pool_b, mat_b.loro_state(), None, today)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|d| d.artefact == "engine.block_properties.row")
+            .map(|d| d.key)
+            .collect();
+    assert_eq!(
+        drift,
+        Vec::<String>::new(),
+        "B's property rows agree with its engines"
+    );
+    mat_b.shutdown();
     mat_a.shutdown();
 }
 
@@ -1693,59 +1671,50 @@ async fn a_tag_into_another_space_lands_whichever_space_arrives_first_6236() {
         "precondition: A's holder keeps its tag in the other space"
     );
 
-    for (label, order) in [
-        ("tag's space first", [tag_space, holder_space]),
-        ("holder's space first", [holder_space, tag_space]),
-    ] {
-        let (pool_b, _dir_b) = test_pool().await;
-        let mat_b = Materializer::new(pool_b.clone());
-        super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
-            .await
-            .unwrap();
-        let mut last_import = Vec::new();
-        for space in order {
-            last_import = sync_space_a_to_b(&pool_a, &mat_a, space, &pool_b, &mat_b).await;
-        }
-        assert_eq!(
-            tags_of(&pool_b, &holder).await,
-            a_tags,
-            "{label}: B holds the holder's tag as A does"
-        );
-        let inherited: Vec<(String, String)> = sqlx::query_as(
-            "SELECT tag_id, inherited_from FROM block_tag_inherited WHERE block_id = ?",
-        )
-        .bind(child.as_str())
-        .fetch_all(&pool_b)
+    let (pool_b, _dir_b) = test_pool().await;
+    let mat_b = Materializer::new(pool_b.clone());
+    super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-        assert_eq!(
-            inherited,
-            vec![(tag.as_str().to_owned(), holder.as_str().to_owned())],
-            "{label}: the holder's child inherits its tag"
-        );
-        assert!(
-            last_import.contains(&holder),
-            "{label}: the last import reports the holder as changed, so its page refreshes"
-        );
-        let today = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).expect("valid date");
-        let drift: Vec<String> =
-            crate::reconciliation_oracle::reconcile_all(&pool_b, mat_b.loro_state(), None, today)
-                .await
-                .unwrap()
-                .into_iter()
-                .filter(|d| {
-                    d.artefact == "engine.block_tags.row"
-                        || d.artefact.starts_with("block_tag_inherited.")
-                })
-                .map(|d| format!("{}: {}", d.artefact, d.key))
-                .collect();
-        assert_eq!(
-            drift,
-            Vec::<String>::new(),
-            "{label}: B's tag rows agree with its engines, and its inheritance with its tags"
-        );
-        mat_b.shutdown();
-    }
+    let last_import = sync_a_to_b(&pool_a, &mat_a, &pool_b, &mat_b).await;
+    assert_eq!(
+        tags_of(&pool_b, &holder).await,
+        a_tags,
+        "B holds the holder's tag as A does"
+    );
+    let inherited: Vec<(String, String)> =
+        sqlx::query_as("SELECT tag_id, inherited_from FROM block_tag_inherited WHERE block_id = ?")
+            .bind(child.as_str())
+            .fetch_all(&pool_b)
+            .await
+            .unwrap();
+    assert_eq!(
+        inherited,
+        vec![(tag.as_str().to_owned(), holder.as_str().to_owned())],
+        "the holder's child inherits its tag"
+    );
+    assert!(
+        last_import.contains(&holder),
+        "the last import reports the holder as changed, so its page refreshes"
+    );
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).expect("valid date");
+    let drift: Vec<String> =
+        crate::reconciliation_oracle::reconcile_all(&pool_b, mat_b.loro_state(), None, today)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|d| {
+                d.artefact == "engine.block_tags.row"
+                    || d.artefact.starts_with("block_tag_inherited.")
+            })
+            .map(|d| format!("{}: {}", d.artefact, d.key))
+            .collect();
+    assert_eq!(
+        drift,
+        Vec::<String>::new(),
+        "B's tag rows agree with its engines, and its inheritance with its tags"
+    );
+    mat_b.shutdown();
     mat_a.shutdown();
 }
 
@@ -1827,7 +1796,7 @@ async fn a_moved_page_keeps_its_task_dates_on_its_peer_4801() {
     super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-    sync_space_a_to_b(&pool_a, &mat_a, space.as_str(), &pool_b, &mat_b).await;
+    sync_a_to_b(&pool_a, &mat_a, &pool_b, &mat_b).await;
     mat_b.flush_background().await.unwrap();
 
     let (todo_state, due_date): (Option<String>, Option<String>) =
@@ -2016,25 +1985,49 @@ async fn b_only_rows(pool: &SqlitePool, page: &BlockId) -> BOnlyRows {
     }
 }
 
-/// The ids B's `sync_deferred_purges` holds, sorted.
-pub(super) async fn deferred_purges(pool: &SqlitePool) -> Vec<String> {
-    sqlx::query_scalar("SELECT block_id FROM sync_deferred_purges ORDER BY block_id")
-        .fetch_all(pool)
+/// A device: its pool, its materializer and its id.
+type SyncedDevice<'a> = (
+    &'a SqlitePool,
+    &'a crate::materializer::Materializer,
+    &'static str,
+);
+
+/// `to` pulls `from`'s doc, with the fan-out a session runs. Returns the titles
+/// the import kept local text under.
+async fn import_from(from: SyncedDevice<'_>, to: SyncedDevice<'_>) -> Vec<String> {
+    use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
+    let registry = &from.1.loro_state().registry;
+    let msg = prepare_outgoing(from.0, registry, &DocKey::vault(), from.2, None)
         .await
-        .unwrap()
+        .unwrap();
+    let outcome = apply_remote(to.0, &to.1.loro_state().registry, to.2, msg)
+        .await
+        .unwrap();
+    let ApplyOutcome::Imported {
+        changed_blocks,
+        purged_blocks,
+        kept,
+        ..
+    } = outcome
+    else {
+        panic!("a snapshot imports, got {outcome:?}");
+    };
+    to.1.enqueue_inbound_sync_rebuilds(&changed_blocks, &purged_blocks)
+        .await
+        .unwrap();
+    to.1.flush_inbound_rebuilds().await.unwrap();
+    kept.into_iter().map(|page| page.title).collect()
 }
 
-/// Each live block of `space`'s engine, sorted by id.
+/// Each live block of the engine, sorted by id.
 fn engine_view(
     mat: &crate::materializer::Materializer,
     device: &str,
-    space: &BlockId,
 ) -> Vec<Option<agaric_engine::loro::engine::BlockSnapshot>> {
-    let space_id = agaric_store::space::SpaceId::from_trusted(space.as_str());
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space_id, device)
+        .for_doc(&DocKey::vault(), device)
         .unwrap();
     let engine = guard.engine_mut();
     let mut live = engine.live_block_ids().unwrap();
@@ -2042,15 +2035,6 @@ fn engine_view(
     live.iter()
         .map(|id| engine.read_block(id).unwrap())
         .collect()
-}
-
-/// How a pull session ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SessionEnd {
-    /// Every doc landed and the session swept, as `complete_pull_session` does.
-    Completed,
-    /// The session stopped before its end: nothing is swept.
-    Interrupted,
 }
 
 async fn move_fixture() -> MoveFixture {
@@ -2199,8 +2183,7 @@ async fn move_fixture() -> MoveFixture {
         _dir_a: dir_a,
         _dir_b: dir_b,
     };
-    let (old, new) = (fx.old.clone(), fx.new.clone());
-    fx.pull(&[&old, &new], SessionEnd::Completed).await;
+    fx.pull().await;
     assert_eq!(
         shared_rows(&fx.pool_b).await,
         shared_rows(&fx.pool_a).await,
@@ -2243,102 +2226,24 @@ async fn move_fixture() -> MoveFixture {
 }
 
 impl MoveFixture {
-    /// B pulls `spaces`' docs from A in that order, with the cache fan-out
-    /// the session runs after each import, then ends the session. Returns the
-    /// titles of the Trash pages the imports kept local text under.
-    async fn pull(&self, spaces: &[&BlockId], end: SessionEnd) -> Vec<String> {
-        use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote};
-        let mut kept_titles = Vec::new();
-        for space in spaces {
-            let msg = agaric_sync::sync_protocol::loro_sync::prepare_outgoing_for_pool(
-                &self.pool_a,
-                &self.mat_a.loro_state().registry,
-                &agaric_store::space::SpaceId::from_trusted(space.as_str()),
-                "device-A",
-                None,
-            )
-            .await
-            .unwrap()
-            .expect("#1257 freshness gate must not refuse a consistent engine");
-            let outcome = apply_remote(
-                &self.pool_b,
-                &self.mat_b.loro_state().registry,
-                "device-B",
-                msg,
-            )
-            .await
-            .unwrap();
-            let ApplyOutcome::Imported {
-                changed_blocks,
-                kept,
-                ..
-            } = outcome
-            else {
-                panic!("a snapshot imports, got {outcome:?}");
-            };
-            kept_titles.extend(kept.into_iter().map(|page| page.title));
-            self.mat_b
-                .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
-                .await
-                .unwrap();
-        }
-        if end == SessionEnd::Completed {
-            let swept = agaric_sync::sync_protocol::loro_sync::sweep_deferred_purges(
-                &self.pool_b,
-                &self.mat_b.loro_state().registry,
-            )
-            .await
-            .unwrap();
-            self.mat_b
-                .enqueue_inbound_sync_rebuilds(&[], &swept)
-                .await
-                .unwrap();
-        }
-        self.mat_b.flush_inbound_rebuilds().await.unwrap();
-        kept_titles
+    /// B pulls A's doc in one session. Returns the titles the import kept
+    /// local text under.
+    async fn pull(&self) -> Vec<String> {
+        let (a, b) = self.devices();
+        import_from(a, b).await
     }
 
-    /// [`Self::pull`] the other way: A pulls `space`'s doc from B and ends the
-    /// session. Returns the titles A's import kept local text under.
-    async fn push(&self, space: &BlockId) -> Vec<String> {
-        use agaric_sync::sync_protocol::loro_sync::{
-            ApplyOutcome, apply_remote, prepare_outgoing_for_pool, sweep_deferred_purges,
-        };
-        let registry_a = &self.mat_a.loro_state().registry;
-        let msg = prepare_outgoing_for_pool(
-            &self.pool_b,
-            &self.mat_b.loro_state().registry,
-            &agaric_store::space::SpaceId::from_trusted(space.as_str()),
-            "device-B",
-            None,
+    /// [`Self::pull`] the other way.
+    async fn push(&self) -> Vec<String> {
+        let (a, b) = self.devices();
+        import_from(b, a).await
+    }
+
+    fn devices(&self) -> (SyncedDevice<'_>, SyncedDevice<'_>) {
+        (
+            (&self.pool_a, &self.mat_a, "device-A"),
+            (&self.pool_b, &self.mat_b, "device-B"),
         )
-        .await
-        .unwrap()
-        .expect("#1257 freshness gate must not refuse a consistent engine");
-        let outcome = apply_remote(&self.pool_a, registry_a, "device-A", msg)
-            .await
-            .unwrap();
-        let ApplyOutcome::Imported {
-            changed_blocks,
-            kept,
-            ..
-        } = outcome
-        else {
-            panic!("a snapshot imports, got {outcome:?}");
-        };
-        self.mat_a
-            .enqueue_inbound_sync_rebuilds(&changed_blocks, &[])
-            .await
-            .unwrap();
-        let swept = sweep_deferred_purges(&self.pool_a, registry_a)
-            .await
-            .unwrap();
-        self.mat_a
-            .enqueue_inbound_sync_rebuilds(&[], &swept)
-            .await
-            .unwrap();
-        self.mat_a.flush_inbound_rebuilds().await.unwrap();
-        kept.into_iter().map(|page| page.title).collect()
     }
 
     /// A moves `blocks` to `space`.
@@ -2367,34 +2272,17 @@ impl MoveFixture {
         self.mat_a.flush_background().await.unwrap();
     }
 
-    /// The fixture's two spaces, `first` first.
-    fn spaces_with_first<'a>(&'a self, first: &'a BlockId) -> [&'a BlockId; 2] {
-        if *first == self.old {
-            [&self.old, &self.new]
-        } else {
-            [&self.new, &self.old]
-        }
-    }
-
-    /// B's rows equal A's, its engines match A's, and nothing waits to be
-    /// swept.
+    /// B's rows equal A's, and its engine matches A's.
     async fn assert_b_matches_a(&self, label: &str) {
         assert_eq!(
             shared_rows(&self.pool_b).await,
             shared_rows(&self.pool_a).await,
             "{label}: B's rows must equal A's"
         );
-        for space in [&self.old, &self.new] {
-            assert_eq!(
-                engine_view(&self.mat_b, "device-B", space),
-                engine_view(&self.mat_a, "device-A", space),
-                "{label}: B's engine for space {space} must match A's"
-            );
-        }
         assert_eq!(
-            deferred_purges(&self.pool_b).await,
-            Vec::<String>::new(),
-            "{label}: nothing waits to be swept"
+            engine_view(&self.mat_b, "device-B"),
+            engine_view(&self.mat_a, "device-A"),
+            "{label}: B's engine must match A's"
         );
     }
 
@@ -2404,15 +2292,13 @@ impl MoveFixture {
     }
 }
 
-/// A moves the page and the tag from `old` to `new`; B pulls both
-/// docs in one session, in the given order. Whichever lands first, B ends
-/// with A's rows and keeps its own.
-async fn a_move_reaches_b_whole(old_space_first: bool) {
+/// A moves the page and the tag from `old` to `new`. B ends with A's rows and
+/// keeps its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_moved_page_survives_on_its_peer_5712() {
     let fx = move_fixture().await;
     fx.move_on_a(&[&fx.page, &fx.tag], &fx.new).await;
-    let first = if old_space_first { &fx.old } else { &fx.new };
-    fx.pull(&fx.spaces_with_first(first), SessionEnd::Completed)
-        .await;
+    fx.pull().await;
     fx.assert_b_matches_a("move").await;
     assert_eq!(
         b_only_rows(&fx.pool_b, &fx.page).await,
@@ -2420,16 +2306,6 @@ async fn a_move_reaches_b_whole(old_space_first: bool) {
         "B keeps its own rows on the moved page"
     );
     fx.shutdown();
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_moved_page_survives_on_its_peer_when_the_new_space_arrives_first_5712() {
-    a_move_reaches_b_whole(false).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_moved_page_survives_on_its_peer_when_the_old_space_arrives_first_5712() {
-    a_move_reaches_b_whole(true).await;
 }
 
 /// B writes a block under the fixture's page, unseen by A.
@@ -2476,9 +2352,8 @@ async fn title_of(pool: &SqlitePool, page: &BlockId) -> String {
 }
 
 /// A deletes the page and empties its Trash while B, out of contact,
-/// writes a block under that page. After B pulls, the page is gone on B and
-/// the block B wrote is in B's Trash under a page of the same title, from
-/// which *Restore* brings it back.
+/// writes a block under that page. After B pulls, the page is in B's Trash
+/// with all that was on it, from which *Restore* brings it back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561() {
     let fx = move_fixture().await;
@@ -2486,36 +2361,30 @@ async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561(
     let written = write_on_b(&fx, "written on B, never synced").await;
 
     fx.purge_on_a(&fx.page).await;
-    let kept = fx.pull(&[&fx.old], SessionEnd::Completed).await;
+    let kept = fx.pull().await;
 
     assert_eq!(
         kept,
         vec![title.clone()],
         "the import reports the kept page"
     );
-    let saved = agaric_engine::loro::snapshot::load_snapshot(
-        &fx.pool_b,
-        &agaric_store::space::SpaceId::from_trusted(fx.old.as_str()),
-    )
-    .await
-    .unwrap()
-    .expect("B saved the space");
+    let saved: Vec<Vec<u8>> = sqlx::query_scalar("SELECT bytes FROM loro_doc_delta ORDER BY id")
+        .fetch_all(&fx.pool_b)
+        .await
+        .unwrap();
     let mut reloaded = agaric_engine::loro::engine::LoroEngine::with_peer_id("reader").unwrap();
-    reloaded.import(&saved).unwrap();
+    for row in &saved {
+        reloaded.import(row).unwrap();
+    }
     assert!(
         reloaded.contains_block(written.as_str()),
         "the import saved the kept block before anything could export it"
     );
-    assert_eq!(
-        trash_row(&fx.pool_b, fx.page.as_str()).await,
-        None,
-        "the purged page is gone on B"
-    );
-    assert_eq!(deferred_purges(&fx.pool_b).await, Vec::<String>::new());
     let trash = trash_of_old_space(&fx, &fx.pool_b).await;
     let [(kept_page, kind, kept_title)] = trash.as_slice() else {
         panic!("B's Trash holds exactly the kept page, got {trash:?}");
     };
+    assert_eq!(kept_page, fx.page.as_str(), "the page as itself");
     assert_eq!((kind.as_str(), kept_title), ("page", &title));
     let (parent, space, deleted_at) = trash_row(&fx.pool_b, written.as_str())
         .await
@@ -2556,22 +2425,19 @@ async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561(
 }
 
 /// The kept page reaches A as ordinary changes. A's Trash shows it,
-/// both devices hold the same rows and docs, and further rounds in either
-/// direction keep nothing more. A purging it then purges it on B for good.
+/// further rounds in either direction keep nothing more, and once it is
+/// restored both devices hold the same rows and docs, the links to it
+/// included. A purging it then purges it on B for good.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_kept_block_converges_on_both_devices_and_a_later_purge_is_final_6561() {
     let fx = move_fixture().await;
     let title = title_of(&fx.pool_a, &fx.page).await;
     let written = write_on_b(&fx, "written on B, never synced").await;
     fx.purge_on_a(&fx.page).await;
-    fx.pull(&[&fx.old], SessionEnd::Completed).await;
+    fx.pull().await;
     let trash_b = trash_of_old_space(&fx, &fx.pool_b).await;
 
-    assert_eq!(
-        fx.push(&fx.old).await,
-        Vec::<String>::new(),
-        "A keeps nothing"
-    );
+    assert_eq!(fx.push().await, Vec::<String>::new(), "A keeps nothing");
     assert_eq!(
         trash_of_old_space(&fx, &fx.pool_a).await,
         trash_b,
@@ -2585,22 +2451,31 @@ async fn a_kept_block_converges_on_both_devices_and_a_later_purge_is_final_6561(
     );
     for round in ["second", "third"] {
         assert_eq!(
-            fx.pull(&[&fx.old], SessionEnd::Completed).await,
+            fx.pull().await,
             Vec::<String>::new(),
             "{round} pull keeps nothing"
         );
-        assert_eq!(fx.push(&fx.old).await, Vec::<String>::new());
+        assert_eq!(fx.push().await, Vec::<String>::new());
         assert_eq!(trash_of_old_space(&fx, &fx.pool_b).await, trash_b);
-        fx.assert_b_matches_a(round).await;
     }
 
-    let kept_page = BlockId::from_trusted(&trash_b[0].0);
-    crate::commands::purge_block_inner(&fx.pool_a, "device-A", &fx.mat_a, kept_page)
-        .await
-        .unwrap();
+    let (.., deleted_at) = trash_row(&fx.pool_a, fx.page.as_str()).await.unwrap();
+    crate::commands::restore_block_inner(
+        &fx.pool_a,
+        "device-A",
+        &fx.mat_a,
+        fx.page.clone(),
+        deleted_at.expect("in the Trash"),
+    )
+    .await
+    .unwrap();
     fx.mat_a.flush_background().await.unwrap();
+    fx.pull().await;
+    fx.assert_b_matches_a("restored").await;
+
+    fx.purge_on_a(&fx.page).await;
     assert_eq!(
-        fx.pull(&[&fx.old], SessionEnd::Completed).await,
+        fx.pull().await,
         Vec::<String>::new(),
         "A had received the block: its purge is final"
     );
@@ -2615,10 +2490,10 @@ async fn a_kept_block_converges_on_both_devices_and_a_later_purge_is_final_6561(
 async fn a_synced_purge_still_takes_a_block_the_purging_device_had_received_6561() {
     let fx = move_fixture().await;
     let written = write_on_b(&fx, "written on B, then synced").await;
-    fx.push(&fx.old).await;
+    fx.push().await;
 
     fx.purge_on_a(&fx.page).await;
-    let kept = fx.pull(&[&fx.old], SessionEnd::Completed).await;
+    let kept = fx.pull().await;
 
     assert_eq!(kept, Vec::<String>::new());
     assert_eq!(trash_row(&fx.pool_b, written.as_str()).await, None);
@@ -2639,19 +2514,17 @@ async fn trash_row(
         .unwrap()
 }
 
-/// The `deleted_at` `mat`'s doc for `space` holds on `id`: `None` when the
-/// doc has no node for it, `Some(None)` when the node is live.
+/// The `deleted_at` `mat`'s doc holds on `id`: `None` when the doc has no node
+/// for it, `Some(None)` when the node is live.
 fn doc_deleted_at(
     mat: &crate::materializer::Materializer,
     device: &str,
-    space: &BlockId,
     id: &str,
 ) -> Option<Option<String>> {
-    let space_id = agaric_store::space::SpaceId::from_trusted(space.as_str());
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space_id, device)
+        .for_doc(&DocKey::vault(), device)
         .unwrap();
     let engine = guard.engine_mut();
     engine
@@ -2660,16 +2533,16 @@ fn doc_deleted_at(
 }
 
 /// A trashes `first`, which takes `nested` with it, and B pulls; then
-/// A moves the page to `new` and B pulls both docs, the old one first or not.
+/// A moves the page to `new` and B pulls again.
 /// Returns `first` and `nested`, and the trash's `deleted_at`.
-async fn trash_then_move(fx: &MoveFixture, old_space_first: bool) -> ([String; 2], i64) {
+async fn trash_then_move(fx: &MoveFixture) -> ([String; 2], i64) {
     let deleted_at =
         crate::commands::delete_block_inner(&fx.pool_a, "device-A", &fx.mat_a, fx.first.clone())
             .await
             .unwrap()
             .deleted_at;
     fx.mat_a.flush_background().await.unwrap();
-    fx.pull(&[&fx.old, &fx.new], SessionEnd::Completed).await;
+    fx.pull().await;
     let nested: String = sqlx::query_scalar("SELECT id FROM blocks WHERE parent_id = ?")
         .bind(fx.first.as_str())
         .fetch_one(&fx.pool_a)
@@ -2678,63 +2551,46 @@ async fn trash_then_move(fx: &MoveFixture, old_space_first: bool) -> ([String; 2
     fx.move_on_a(&[&fx.page], &fx.new).await;
     for id in [fx.first.as_str(), nested.as_str()] {
         assert_eq!(
-            doc_deleted_at(&fx.mat_a, "device-A", &fx.new, id),
+            doc_deleted_at(&fx.mat_a, "device-A", id),
             Some(Some(deleted_at.to_string())),
-            "A's new doc holds {id} tombstoned at its delete"
+            "A's doc holds {id} tombstoned at its delete"
         );
     }
-    let first = if old_space_first { &fx.old } else { &fx.new };
-    fx.pull(&fx.spaces_with_first(first), SessionEnd::Completed)
-        .await;
+    fx.pull().await;
     ([fx.first.as_str().to_owned(), nested], deleted_at)
 }
 
 /// Blocks in the Trash move with their page. On both devices they stay
-/// in the Trash at the same `deleted_at`, and the new doc holds them
-/// tombstoned, so no sync purges them.
+/// in the Trash at the same `deleted_at`, and the doc holds them tombstoned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_trashed_block_moves_with_its_page_and_stays_in_the_trash_on_both_devices_6080() {
-    for old_space_first in [true, false] {
-        let fx = move_fixture().await;
-        let (trashed, deleted_at) = trash_then_move(&fx, old_space_first).await;
-        let devices = [
-            (&fx.pool_a, &fx.mat_a, "device-A"),
-            (&fx.pool_b, &fx.mat_b, "device-B"),
-        ];
-        for (pool, _, device) in devices {
-            for id in &trashed {
-                assert_eq!(
-                    trash_row(pool, id).await.map(|row| (row.1, row.2)),
-                    Some((Some(fx.new.as_str().to_owned()), Some(deleted_at))),
-                    "old space first {old_space_first}, {device}: {id} is in the Trash in `new`"
-                );
-            }
+    let fx = move_fixture().await;
+    let (trashed, deleted_at) = trash_then_move(&fx).await;
+    let (a, b) = fx.devices();
+    for (pool, mat, device) in [a, b] {
+        for id in &trashed {
+            assert_eq!(
+                trash_row(pool, id).await.map(|row| (row.1, row.2)),
+                Some((Some(fx.new.as_str().to_owned()), Some(deleted_at))),
+                "{device}: {id} is in the Trash in `new`"
+            );
+            assert_eq!(
+                doc_deleted_at(mat, device, id),
+                Some(Some(deleted_at.to_string())),
+                "{device}: the doc holds {id} tombstoned"
+            );
         }
-        for (_, mat, device) in devices {
-            for id in &trashed {
-                assert_eq!(
-                    (
-                        doc_deleted_at(mat, device, &fx.new, id),
-                        doc_deleted_at(mat, device, &fx.old, id)
-                    ),
-                    (Some(Some(deleted_at.to_string())), None),
-                    "old space first {old_space_first}, {device}: only the new doc holds {id}, \
-                     tombstoned"
-                );
-            }
-        }
-        fx.assert_b_matches_a(&format!("old space first {old_space_first}"))
-            .await;
-        fx.shutdown();
     }
+    fx.assert_b_matches_a("a trashed block moved").await;
+    fx.shutdown();
 }
 
 /// Restoring the block after the move reaches the peer. Both devices
-/// hold it and its child live, under the same parents, in the new doc.
+/// hold it and its child live, under the same parents, in the new space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restoring_a_block_trashed_before_a_move_reaches_the_peer_6080() {
     let fx = move_fixture().await;
-    let ([first, nested], deleted_at) = trash_then_move(&fx, true).await;
+    let ([first, nested], deleted_at) = trash_then_move(&fx).await;
     let restored = crate::commands::restore_block_inner(
         &fx.pool_a,
         "device-A",
@@ -2749,8 +2605,7 @@ async fn restoring_a_block_trashed_before_a_move_reaches_the_peer_6080() {
         "the restore takes `first` and `nested`"
     );
     fx.mat_a.flush_background().await.unwrap();
-    fx.pull(&fx.spaces_with_first(&fx.new), SessionEnd::Completed)
-        .await;
+    fx.pull().await;
     let new = Some(fx.new.as_str().to_owned());
     for (pool, mat, device) in [
         (&fx.pool_a, &fx.mat_a, "device-A"),
@@ -2763,9 +2618,9 @@ async fn restoring_a_block_trashed_before_a_move_reaches_the_peer_6080() {
                 "{device}: {id} is live under {parent} in `new`"
             );
             assert_eq!(
-                doc_deleted_at(mat, device, &fx.new, id),
+                doc_deleted_at(mat, device, id),
                 Some(None),
-                "{device}: the new doc holds {id} live"
+                "{device}: the doc holds {id} live"
             );
         }
     }
@@ -2781,17 +2636,15 @@ async fn property_rows(pool: &SqlitePool) -> Vec<(String, String, Option<String>
         .unwrap()
 }
 
-/// The keys `mat`'s doc for `space` holds on each live block, by id.
+/// The keys `mat`'s doc holds on each live block, by id.
 fn doc_property_keys(
     mat: &crate::materializer::Materializer,
     device: &str,
-    space: &BlockId,
 ) -> Vec<(String, Vec<String>)> {
-    let space_id = agaric_store::space::SpaceId::from_trusted(space.as_str());
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space_id, device)
+        .for_doc(&DocKey::vault(), device)
         .unwrap();
     let engine = guard.engine_mut();
     let mut live = engine.live_block_ids().unwrap();
@@ -2812,9 +2665,10 @@ fn doc_property_keys(
 
 /// #5841 S0.6: `onlyold`, declared in `old` alone, is held by the page and
 /// one of its blocks on both devices. A moves the page to `new`, which drops
-/// both values once A acknowledges them; B pulls both docs in the given order
-/// and ends with A's rows and docs, without the values.
-async fn a_lossy_move_reaches_b_without_the_dropped_values(old_space_first: bool) {
+/// both values once A acknowledges them; B pulls and ends with A's rows and
+/// doc, without the values.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lossy_move_reaches_its_peer_without_the_dropped_values_5841() {
     use crate::commands::{
         PropertyLoss, create_property_def_inner, move_blocks_to_space_inner,
         preview_space_move_inner, set_property_inner,
@@ -2854,7 +2708,7 @@ async fn a_lossy_move_reaches_b_without_the_dropped_values(old_space_first: bool
         .unwrap();
     }
     fx.mat_a.flush_background().await.unwrap();
-    fx.pull(&[&fx.old, &fx.new], SessionEnd::Completed).await;
+    fx.pull().await;
     let onlyold_values = |rows: Vec<(String, String, Option<String>)>| {
         rows.into_iter().filter(|row| row.1 == "onlyold").count()
     };
@@ -2896,9 +2750,7 @@ async fn a_lossy_move_reaches_b_without_the_dropped_values(old_space_first: bool
         "A dropped them"
     );
 
-    let first = if old_space_first { &fx.old } else { &fx.new };
-    fx.pull(&fx.spaces_with_first(first), SessionEnd::Completed)
-        .await;
+    fx.pull().await;
     fx.assert_b_matches_a("lossy move").await;
     assert_eq!(
         onlyold_values(property_rows(&fx.pool_b).await),
@@ -2910,147 +2762,60 @@ async fn a_lossy_move_reaches_b_without_the_dropped_values(old_space_first: bool
         property_rows(&fx.pool_a).await,
         "B's property rows equal A's"
     );
-    for space in [&fx.old, &fx.new] {
-        assert_eq!(
-            doc_property_keys(&fx.mat_b, "device-B", space),
-            doc_property_keys(&fx.mat_a, "device-A", space),
-            "B's doc for space {space} holds A's properties"
-        );
-    }
+    assert_eq!(
+        doc_property_keys(&fx.mat_b, "device-B"),
+        doc_property_keys(&fx.mat_a, "device-A"),
+        "B's doc holds A's properties"
+    );
     fx.shutdown();
 }
 
+/// A moves the page to `new` and back. B pulls in between or not; it ends with
+/// A's rows and its own.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_lossy_move_reaches_its_peer_without_the_dropped_values_when_the_new_space_arrives_first_5841()
- {
-    a_lossy_move_reaches_b_without_the_dropped_values(false).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_lossy_move_reaches_its_peer_without_the_dropped_values_when_the_old_space_arrives_first_5841()
- {
-    a_lossy_move_reaches_b_without_the_dropped_values(true).await;
-}
-
-/// A moves the page to `new` and back. B pulls in between or not,
-/// and in either order each time; it ends with A's rows and its own.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_moved_there_and_back_survives_on_its_peer_in_every_order_5712() {
-    for between in [None, Some(true), Some(false)] {
-        for back_departed_first in [true, false] {
-            let label = format!("between {between:?}, back departed-first {back_departed_first}");
-            let fx = move_fixture().await;
-            fx.move_on_a(&[&fx.page], &fx.new).await;
-            if let Some(departed_first) = between {
-                let order = if departed_first {
-                    fx.spaces_with_first(&fx.old)
-                } else {
-                    fx.spaces_with_first(&fx.new)
-                };
-                fx.pull(&order, SessionEnd::Completed).await;
-            }
-            fx.move_on_a(&[&fx.page], &fx.old).await;
-            let order = if back_departed_first {
-                fx.spaces_with_first(&fx.new)
-            } else {
-                fx.spaces_with_first(&fx.old)
-            };
-            fx.pull(&order, SessionEnd::Completed).await;
-            fx.assert_b_matches_a(&label).await;
-            assert_eq!(
-                b_only_rows(&fx.pool_b, &fx.page).await,
-                fx.b_only,
-                "{label}: B keeps its own rows on the page"
-            );
-            fx.shutdown();
+async fn a_page_moved_there_and_back_survives_on_its_peer_5712() {
+    for between in [false, true] {
+        let label = format!("pulled in between: {between}");
+        let fx = move_fixture().await;
+        fx.move_on_a(&[&fx.page], &fx.new).await;
+        if between {
+            fx.pull().await;
         }
+        fx.move_on_a(&[&fx.page], &fx.old).await;
+        fx.pull().await;
+        fx.assert_b_matches_a(&label).await;
+        assert_eq!(
+            b_only_rows(&fx.pool_b, &fx.page).await,
+            fx.b_only,
+            "{label}: B keeps its own rows on the page"
+        );
+        fx.shutdown();
     }
 }
 
 /// A moves the page and then purges it, or purges it where it is.
-/// Either way the session that brings B the docs purges it there too, with
-/// B's own rows on it, in both orders. The tag stays put: A's purge rebuilds
+/// Either way the session that brings B the doc purges it there too, with
+/// B's own rows on it. The tag stays put: A's purge rebuilds
 /// A's `block_tag_refs` whole, which drops a tag ref across spaces, while an
 /// inbound import never rebuilds that cache whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_purge_reaches_the_peer_after_a_move_or_without_one_5712() {
     for move_first in [true, false] {
-        for old_space_first in [true, false] {
-            let label = format!("move first {move_first}, old space first {old_space_first}");
-            let fx = move_fixture().await;
-            if move_first {
-                fx.move_on_a(&[&fx.page], &fx.new).await;
-            }
-            fx.purge_on_a(&fx.page).await;
-            let first = if old_space_first { &fx.old } else { &fx.new };
-            fx.pull(&fx.spaces_with_first(first), SessionEnd::Completed)
-                .await;
-            fx.assert_b_matches_a(&label).await;
-            assert_eq!(
-                b_only_rows(&fx.pool_b, &fx.page).await,
-                BOnlyRows::NONE,
-                "{label}: B's own rows go with the purged page"
-            );
-            fx.shutdown();
+        let label = format!("move first {move_first}");
+        let fx = move_fixture().await;
+        if move_first {
+            fx.move_on_a(&[&fx.page], &fx.new).await;
         }
+        fx.purge_on_a(&fx.page).await;
+        fx.pull().await;
+        fx.assert_b_matches_a(&label).await;
+        assert_eq!(
+            b_only_rows(&fx.pool_b, &fx.page).await,
+            BOnlyRows::NONE,
+            "{label}: B's own rows go with the purged page"
+        );
+        fx.shutdown();
     }
-}
-
-/// A session that brings only the old space's doc and stops before
-/// its end deletes nothing; the next one brings the new doc, which claims
-/// every deferred block.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_interrupted_session_keeps_the_rows_for_the_next_one_5712() {
-    let fx = move_fixture().await;
-    let before = shared_rows(&fx.pool_b).await;
-    fx.move_on_a(&[&fx.page, &fx.tag], &fx.new).await;
-    fx.pull(&[&fx.old], SessionEnd::Interrupted).await;
-    assert_eq!(
-        (
-            shared_rows(&fx.pool_b).await,
-            b_only_rows(&fx.pool_b, &fx.page).await
-        ),
-        (before, fx.b_only.clone()),
-        "the interrupted session deletes nothing"
-    );
-    assert_eq!(
-        deferred_purges(&fx.pool_b).await.len(),
-        5,
-        "the page, its three blocks and the tag wait for the session's end"
-    );
-    fx.pull(&[&fx.new, &fx.old], SessionEnd::Completed).await;
-    fx.assert_b_matches_a("next session").await;
-    assert_eq!(
-        b_only_rows(&fx.pool_b, &fx.page).await,
-        fx.b_only,
-        "B keeps its own rows on the moved page"
-    );
-    fx.shutdown();
-}
-
-/// A session that completes with the old space's doc but not the new one
-/// deletes nothing either: the old doc says the page moved, so it waits for
-/// the session that brings the new doc.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_session_without_the_new_doc_keeps_the_moved_page_5712_7775() {
-    let fx = move_fixture().await;
-    let before = shared_rows(&fx.pool_b).await;
-    fx.move_on_a(&[&fx.page, &fx.tag], &fx.new).await;
-    fx.pull(&[&fx.old], SessionEnd::Completed).await;
-    assert_eq!(
-        (
-            shared_rows(&fx.pool_b).await,
-            b_only_rows(&fx.pool_b, &fx.page).await
-        ),
-        (before, fx.b_only.clone()),
-        "the sweep leaves the page to the next session"
-    );
-
-    fx.pull(&[&fx.new], SessionEnd::Completed).await;
-    fx.assert_b_matches_a("next session").await;
-    assert_eq!(b_only_rows(&fx.pool_b, &fx.page).await, fx.b_only);
-    assert_eq!(deferred_purges(&fx.pool_b).await, [""; 0]);
-    fx.shutdown();
 }
 
 /// [`pull_over_quic_recording`], for a caller that reads only B's terminal
@@ -3211,99 +2976,8 @@ async fn a_pull_that_carries_local_text_to_a_moved_page_reports_nothing_kept_758
     fx.shutdown();
 }
 
-/// A purged the page, and the pull that brought the purge to B never ended, so
-/// the page is still on B's screen. B writes a block on it and edits another.
-/// B's next completed pull purges the page, keeps both blocks in B's Trash
-/// under a page of the same title, and says so. The kept page then reaches A.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn what_b_writes_on_a_page_awaiting_its_purge_is_kept_in_bs_trash_over_quic() {
-    use agaric_sync::sync_events::SyncEvent;
-
-    let fx = move_fixture().await;
-    let title = title_of(&fx.pool_a, &fx.page).await;
-    fx.purge_on_a(&fx.page).await;
-    fx.pull(&[&fx.old], SessionEnd::Interrupted).await;
-    assert!(
-        deferred_purges(&fx.pool_b)
-            .await
-            .iter()
-            .any(|id| id == fx.page.as_str()),
-        "precondition: the page waits for a sweep on B"
-    );
-    let written = write_on_b(&fx, "written on B").await;
-    crate::commands::edit_block_inner(
-        &fx.pool_b,
-        "device-B",
-        &fx.mat_b,
-        fx.first.clone(),
-        "first, edited on B".into(),
-    )
-    .await
-    .unwrap();
-    fx.mat_b.flush_background().await.unwrap();
-
-    let (state, events) =
-        pull_over_quic_recording(&fx.pool_a, &fx.mat_a, &fx.pool_b, &fx.mat_b).await;
-
-    assert_eq!(state, agaric_sync::sync_protocol::SyncState::Complete);
-    let kept: Vec<Vec<String>> = events
-        .into_iter()
-        .filter_map(|event| match event {
-            SyncEvent::LocalTextKept { page_titles } => Some(page_titles),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(kept, vec![vec![title.clone()]]);
-    fx.mat_b.flush_inbound_rebuilds().await.unwrap();
-    assert_eq!(deferred_purges(&fx.pool_b).await, Vec::<String>::new());
-    let trash = trash_of_old_space(&fx, &fx.pool_b).await;
-    let [(kept_page, kind, kept_title)] = trash.as_slice() else {
-        panic!("B's Trash holds exactly the kept page, got {trash:?}");
-    };
-    assert_eq!((kind.as_str(), kept_title), ("page", &title));
-    let under_kept_page: Vec<(String, String)> = sqlx::query_as(
-        "SELECT id, content FROM blocks \
-         WHERE parent_id = ? AND page_id = ? AND deleted_at IS NOT NULL ORDER BY content",
-    )
-    .bind(kept_page)
-    .bind(kept_page)
-    .fetch_all(&fx.pool_b)
-    .await
-    .unwrap();
-    assert_eq!(
-        under_kept_page,
-        [
-            (
-                fx.first.as_str().to_owned(),
-                "first, edited on B".to_owned()
-            ),
-            (written.as_str().to_owned(), "written on B".to_owned()),
-        ],
-        "B's Trash page holds the edited block and the written one"
-    );
-    let page_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE page_id = ?")
-        .bind(fx.page.as_str())
-        .fetch_one(&fx.pool_b)
-        .await
-        .unwrap();
-    assert_eq!(
-        page_rows, 0,
-        "the purged page and the rest of it are gone on B"
-    );
-
-    assert_eq!(
-        fx.push(&fx.old).await,
-        Vec::<String>::new(),
-        "A keeps nothing"
-    );
-    fx.assert_b_matches_a("the kept page reached A").await;
-    fx.shutdown();
-}
-
 /// #5712 over a real QUIC session: A moves `page` from `old` to `new` and
-/// `away` from `new` to `old`, and B pulls both moves in one session. A sends
-/// its spaces in `HashMap` order, and whichever comes first is one page's old
-/// doc, so each run puts an old-doc-first import under test.
+/// `away` from `new` to `old`, and B pulls both moves in one session.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn crossing_moves_reach_the_peer_whole_over_quic_5712() {
     use crate::commands::pages::record_page_open_inner;
@@ -3333,7 +3007,7 @@ async fn crossing_moves_reach_the_peer_whole_over_quic_5712() {
     .unwrap()
     .id;
     fx.mat_a.flush_background().await.unwrap();
-    fx.pull(&[&fx.new], SessionEnd::Completed).await;
+    fx.pull().await;
     agaric_engine::draft::save_draft(
         &fx.pool_b,
         "device-B",
@@ -3845,26 +3519,18 @@ async fn rename_targets(
 
 /// Counter-delta shape: none. Every `Materializer` has its own `LoroState`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_cross_space_mention_is_searchable_whichever_space_arrives_first_6242() {
+async fn a_cross_space_mention_is_searchable_on_the_peer_6242() {
     use crate::materializer::Materializer;
 
     let fx = mention_fixture(true).await;
-    let [holder_space, target_space] = [&fx.spaces[0], &fx.spaces[1]];
-    for (label, order) in [
-        ("target's space first", [target_space, holder_space]),
-        ("holder's space first", [holder_space, target_space]),
-    ] {
-        let (pool_b, _dir_b) = test_pool().await;
-        let mat_b = Materializer::new(pool_b.clone());
-        super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
-            .await
-            .unwrap();
-        for space in order {
-            sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, space, &pool_b, &mat_b).await;
-        }
-        assert_notes_indexed(label, &pool_b, &mat_b, &fx, ["Target", "urgent"], None).await;
-        mat_b.shutdown();
-    }
+    let (pool_b, _dir_b) = test_pool().await;
+    let mat_b = Materializer::new(pool_b.clone());
+    super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
+        .await
+        .unwrap();
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
+    assert_notes_indexed("synced", &pool_b, &mat_b, &fx, ["Target", "urgent"], None).await;
+    mat_b.shutdown();
     fx.mat_a.shutdown();
 }
 
@@ -3874,18 +3540,15 @@ async fn a_cross_space_mention_follows_its_targets_rename_6242() {
     use crate::materializer::Materializer;
 
     let fx = mention_fixture(true).await;
-    let [holder_space, target_space] = [&fx.spaces[0], &fx.spaces[1]];
     let (pool_b, _dir_b) = test_pool().await;
     let mat_b = Materializer::new(pool_b.clone());
     super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-    for space in [target_space, holder_space] {
-        sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, space, &pool_b, &mat_b).await;
-    }
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
 
     rename_targets(&fx.pool_a, "device-A", &fx.mat_a, &fx, "Goal", "critical").await;
-    sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, target_space, &pool_b, &mat_b).await;
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
     assert_notes_indexed(
         "renamed on A",
         &pool_b,
@@ -3984,8 +3647,7 @@ async fn a_synced_edit_of_a_block_ref_target_re_strips_the_ref_6277() {
     super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-    let space = &fx.spaces[0];
-    sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, space, &pool_b, &mat_b).await;
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
     let note_id = note.as_str().to_owned();
     assert!(
         fts_hits(&pool_b, "see Plan first").await.contains(&note_id),
@@ -4002,7 +3664,7 @@ async fn a_synced_edit_of_a_block_ref_target_re_strips_the_ref_6277() {
     .await
     .unwrap();
     fx.mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, space, &pool_b, &mat_b).await;
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
     for (label, pool, mat) in [("B", &pool_b, &mat_b), ("A", &fx.pool_a, &fx.mat_a)] {
         assert!(
             fts_hits(pool, "see Goal first").await.contains(&note_id),
@@ -4021,12 +3683,11 @@ async fn a_synced_edit_of_a_block_ref_target_re_strips_the_ref_6277() {
 
     // A deleted target keeps its first line, as its chip does, so the note
     // keeps its text and owes no reindex.
-    let target_id = target.clone();
     crate::commands::delete_block_inner(&fx.pool_a, "device-A", &fx.mat_a, target.clone())
         .await
         .unwrap();
     fx.mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, space, &pool_b, &mat_b).await;
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
     for (label, pool, mat) in [("B", &pool_b, &mat_b), ("A", &fx.pool_a, &fx.mat_a)] {
         assert!(
             fts_hits(pool, "see Goal first").await.contains(&note_id),
@@ -4040,24 +3701,12 @@ async fn a_synced_edit_of_a_block_ref_target_re_strips_the_ref_6277() {
     }
 
     // A purged target has no first line, so the note loses it: on A
-    // through the purge command, on B through the sweep that ends a pull.
+    // through the purge command, on B through the import.
     crate::commands::purge_block_inner(&fx.pool_a, "device-A", &fx.mat_a, target)
         .await
         .unwrap();
     fx.mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, space, &pool_b, &mat_b).await;
-    let swept = agaric_sync::sync_protocol::loro_sync::sweep_deferred_purges(
-        &pool_b,
-        &mat_b.loro_state().registry,
-    )
-    .await
-    .unwrap();
-    assert_eq!(swept, vec![target_id], "B sweeps the purged target");
-    mat_b
-        .enqueue_inbound_sync_rebuilds(&[], &swept)
-        .await
-        .unwrap();
-    mat_b.flush_inbound_rebuilds().await.unwrap();
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
     for (label, pool, mat) in [("B", &pool_b, &mat_b), ("A", &fx.pool_a, &fx.mat_a)] {
         assert!(
             !fts_hits(pool, "Goal first").await.contains(&note_id),
@@ -4082,15 +3731,12 @@ async fn a_deleted_and_restored_target_leaves_no_stale_mention_on_either_device_
     use crate::materializer::Materializer;
 
     let fx = mention_fixture(true).await;
-    let [holder_space, target_space] = [&fx.spaces[0], &fx.spaces[1]];
     let (pool_b, _dir_b) = test_pool().await;
     let mat_b = Materializer::new(pool_b.clone());
     super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-    for space in [target_space, holder_space] {
-        sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, space, &pool_b, &mat_b).await;
-    }
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
 
     let mut stamps = Vec::new();
     for id in [&fx.page, &fx.tag] {
@@ -4100,7 +3746,7 @@ async fn a_deleted_and_restored_target_leaves_no_stale_mention_on_either_device_
         stamps.push(resp.deleted_at);
     }
     fx.mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, target_space, &pool_b, &mat_b).await;
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
     for (label, pool, mat) in [("B", &pool_b, &mat_b), ("A", &fx.pool_a, &fx.mat_a)] {
         for (note, name) in [(&fx.page_note, "Target"), (&fx.tag_note, "urgent")] {
             assert!(
@@ -4123,7 +3769,7 @@ async fn a_deleted_and_restored_target_leaves_no_stale_mention_on_either_device_
             .unwrap();
     }
     fx.mat_a.flush_background().await.unwrap();
-    sync_space_a_to_b_settled(&fx.pool_a, &fx.mat_a, target_space, &pool_b, &mat_b).await;
+    sync_a_to_b_settled(&fx.pool_a, &fx.mat_a, &pool_b, &mat_b).await;
     for (label, pool, mat) in [
         ("restored, on B", &pool_b, &mat_b),
         ("restored, on A", &fx.pool_a, &fx.mat_a),
@@ -4134,41 +3780,16 @@ async fn a_deleted_and_restored_target_leaves_no_stale_mention_on_either_device_
     fx.mat_a.shutdown();
 }
 
-/// Ship `space`'s doc from one device to another, as [`sync_space_a_to_b`]
-/// does, in either direction.
-async fn sync_space(
-    from: (&SqlitePool, &crate::materializer::Materializer, &str),
-    space: &str,
-    to: (&SqlitePool, &crate::materializer::Materializer, &str),
-) {
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
-    let space_id = agaric_store::space::SpaceId::from_trusted(space);
-    let msg = prepare_outgoing_for_pool(
-        from.0,
-        &from.1.loro_state().registry,
-        &space_id,
-        from.2,
-        None,
-    )
-    .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
-    apply_remote(to.0, &to.1.loro_state().registry, to.2, msg)
-        .await
-        .unwrap();
+/// `to` pulls `from`'s doc.
+async fn sync(from: SyncedDevice<'_>, to: SyncedDevice<'_>) {
+    import_from(from, to).await;
 }
 
-/// How many live nodes of `space`'s doc carry `block_id`.
-fn nodes_for(
-    mat: &crate::materializer::Materializer,
-    dev: &str,
-    space: &str,
-    block_id: &str,
-) -> usize {
-    let space_id = agaric_store::space::SpaceId::from_trusted(space);
+/// How many live nodes of the doc carry `block_id`.
+fn nodes_for(mat: &crate::materializer::Materializer, dev: &str, block_id: &str) -> usize {
     mat.loro_state()
         .registry
-        .with_engine(&space_id, dev, |e| {
+        .with_engine(&DocKey::vault(), dev, |e| {
             e.live_blocks_preorder()
                 .iter()
                 .filter(|b| b.as_str() == block_id)
@@ -4242,8 +3863,8 @@ async fn renaming_and_recolouring_a_seeded_space_reach_the_peer_7457() {
 
     let a = (&pool_a, &mat_a, "device-A");
     let b = (&pool_b, &mat_b, "device-B");
-    sync_space(a, SPACE_PERSONAL_ULID, b).await;
-    sync_space(b, SPACE_PERSONAL_ULID, a).await;
+    sync(a, b).await;
+    sync(b, a).await;
 
     for (label, pool, mat, dev) in [
         ("A", &pool_a, &mat_a, "device-A"),
@@ -4255,7 +3876,7 @@ async fn renaming_and_recolouring_a_seeded_space_reach_the_peer_7457() {
             "{label}: the rename and the recolour must both reach every device"
         );
         assert_eq!(
-            nodes_for(mat, dev, SPACE_PERSONAL_ULID, SPACE_PERSONAL_ULID),
+            nodes_for(mat, dev, SPACE_PERSONAL_ULID),
             1,
             "{label}: the two devices' Personal must merge into one block"
         );
@@ -4298,12 +3919,7 @@ async fn a_seeded_space_renamed_before_it_had_a_doc_keeps_its_name_7457() {
     super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
-    sync_space(
-        (&pool_a, &mat_a, "device-A"),
-        SPACE_WORK_ULID,
-        (&pool_b, &mat_b, "device-B"),
-    )
-    .await;
+    sync((&pool_a, &mat_a, "device-A"), (&pool_b, &mat_b, "device-B")).await;
 
     for (label, pool) in [("A", &pool_a), ("B", &pool_b)] {
         assert_eq!(
@@ -4372,7 +3988,7 @@ async fn a_deleted_seeded_space_stays_deleted_at_the_next_launch() {
     );
     assert!(
         matches!(
-            doc_deleted_at(&mat, DEV, &personal(), SPACE_PERSONAL_ULID),
+            doc_deleted_at(&mat, DEV, SPACE_PERSONAL_ULID),
             Some(Some(_))
         ),
         "it stays deleted in its doc too"
@@ -4509,7 +4125,7 @@ async fn a_seeded_space_an_older_build_brought_back_is_restored_in_its_doc() {
             .await
             .unwrap();
         assert_eq!(
-            doc_deleted_at(&mat_a, "device-A", &personal(), SPACE_PERSONAL_ULID),
+            doc_deleted_at(&mat_a, "device-A", SPACE_PERSONAL_ULID),
             Some(None),
             "launch {launch}: Personal is live in its doc"
         );
@@ -4523,12 +4139,7 @@ async fn a_seeded_space_an_older_build_brought_back_is_restored_in_its_doc() {
     mat_a.flush_background().await.unwrap();
 
     let (pool_b, mat_b, _dir_b) = launched("device-B").await;
-    sync_space(
-        (&pool_a, &mat_a, "device-A"),
-        SPACE_PERSONAL_ULID,
-        (&pool_b, &mat_b, "device-B"),
-    )
-    .await;
+    sync((&pool_a, &mat_a, "device-A"), (&pool_b, &mat_b, "device-B")).await;
     assert_eq!(deleted_at_of(&pool_b, SPACE_PERSONAL_ULID).await, None);
     assert_eq!(
         space_property(&pool_b, page.as_str()).await.as_deref(),
@@ -4554,7 +4165,7 @@ async fn a_deleted_seeded_space_stays_deleted_on_a_fresh_device_that_syncs_with_
     let (pool_b, mat_b, _dir_b) = launched("device-B").await;
     let b = (&pool_b, &mat_b, "device-B");
     assert_eq!(live_space_names(&pool_b).await, ["Personal", "Work"]);
-    sync_space(a, SPACE_PERSONAL_ULID, b).await;
+    sync(a, b).await;
     super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
         .await
         .unwrap();
@@ -4565,7 +4176,7 @@ async fn a_deleted_seeded_space_stays_deleted_on_a_fresh_device_that_syncs_with_
     );
 
     mat_b.flush_background().await.unwrap();
-    sync_space(b, SPACE_PERSONAL_ULID, a).await;
+    sync(b, a).await;
     super::bootstrap::bootstrap_spaces(&pool_a, "device-A", &mat_a)
         .await
         .unwrap();
@@ -4573,7 +4184,7 @@ async fn a_deleted_seeded_space_stays_deleted_on_a_fresh_device_that_syncs_with_
     for (mat, device) in [(&mat_a, "device-A"), (&mat_b, "device-B")] {
         assert!(
             matches!(
-                doc_deleted_at(mat, device, &personal(), SPACE_PERSONAL_ULID),
+                doc_deleted_at(mat, device, SPACE_PERSONAL_ULID),
                 Some(Some(_))
             ),
             "{device}: Personal is deleted in its doc"
@@ -4642,17 +4253,12 @@ async fn a_seeded_space_deleted_before_it_had_a_doc_gets_no_live_block() {
         .unwrap();
 
     assert_eq!(
-        doc_deleted_at(&mat, DEV, &personal(), SPACE_PERSONAL_ULID),
+        doc_deleted_at(&mat, DEV, SPACE_PERSONAL_ULID),
         None,
         "the deleted space's doc gets no block"
     );
     assert_eq!(
-        doc_deleted_at(
-            &mat,
-            DEV,
-            &BlockId::from_trusted(SPACE_WORK_ULID),
-            SPACE_WORK_ULID
-        ),
+        doc_deleted_at(&mat, DEV, SPACE_WORK_ULID),
         Some(None),
         "the live one's does"
     );

@@ -9,10 +9,10 @@
 
 use agaric_sync::sync_events::{
     BindExposureStatus, BindExposureStatusState, EVENT_SYNC_COMPLETE, EVENT_SYNC_ENDPOINT_BINDING,
-    EVENT_SYNC_ERROR, EVENT_SYNC_EXPORT_REFUSED, EVENT_SYNC_INTERNET_FACING_BIND,
-    EVENT_SYNC_LOCAL_TEXT_KEPT, EVENT_SYNC_MDNS_DISABLED, EVENT_SYNC_NETWORK_BLOCKED,
-    EVENT_SYNC_PAIRED, EVENT_SYNC_PROGRESS, InternetFacingBind, MdnsStatus, MdnsStatusState,
-    SyncErrorCode, SyncEvent, SyncEventSink, SyncProgressUpdate,
+    EVENT_SYNC_ERROR, EVENT_SYNC_INTERNET_FACING_BIND, EVENT_SYNC_LOCAL_TEXT_KEPT,
+    EVENT_SYNC_MDNS_DISABLED, EVENT_SYNC_NETWORK_BLOCKED, EVENT_SYNC_PAIRED, EVENT_SYNC_PROGRESS,
+    InternetFacingBind, MdnsStatus, MdnsStatusState, SyncErrorCode, SyncEvent, SyncEventSink,
+    SyncProgressUpdate,
 };
 
 // ---------------------------------------------------------------------------
@@ -38,7 +38,6 @@ impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
             // not working" events: its audience is the pairing dialog and the
             // device-management surface, not an active sync's progress stream.
             SyncEvent::NetworkBlockedByOs { .. } => EVENT_SYNC_NETWORK_BLOCKED,
-            SyncEvent::ExportRefused { .. } => EVENT_SYNC_EXPORT_REFUSED,
             SyncEvent::LocalTextKept { .. } => EVENT_SYNC_LOCAL_TEXT_KEPT,
             SyncEvent::Paired { .. } => EVENT_SYNC_PAIRED,
             // File-transfer progress was never on the

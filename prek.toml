@@ -895,8 +895,7 @@ stages = ["manual"]
 # `<name>: Atomic…` field of `QueueMetrics`, plus every module that
 # pairs a `static NAME: Atomic…` with a `fn count()` (the repo's
 # process-global counter idiom — `sql_only_fallback`, `divergence`,
-# `cycle_rejected_metrics`, `snapshot_fallback_metrics`,
-# `descendant_fanout_dropped`). Three rules:
+# `cycle_rejected_metrics`, `snapshot_fallback_metrics`). Three rules:
 #   - `no-firing-test` — no test asserts the metric ABOVE ITS SEED. A test
 #     that asserts it IS zero is not a proof; it is what `fg_panics`,
 #     `fg_full_waits` and `bg_full_waits` have today, and it would pass

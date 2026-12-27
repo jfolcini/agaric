@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO loro_sync_inbox (space_id, bytes, purged_ids, created_at) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "d7098ee55267f2f059d4df25327eb1dd926b1e3ba803d92501e895b354efbf89"
+}

@@ -108,6 +108,7 @@ async fn apply_op_tag_inheritance_dispatches_create_block() {
         position: Some(1),
         index: None,
         content: "hi".into(),
+        space_id: None,
     });
     let mut conn = pool.acquire().await.unwrap();
     apply_op_tag_inheritance(&mut conn, &payload).await.unwrap();
@@ -2496,7 +2497,7 @@ async fn propagate_tag_rooted_at_soft_deleted_block_matches_rebuild_4121() {
     );
 
     // Exactly what the AddTag apply path runs after the `block_tags` insert
-    // (`apply_add_tag_via_loro` / `apply_add_tag_sql_only`).
+    // (`apply_add_tag_via_loro`).
     let mut conn = pool.acquire().await.unwrap();
     propagate_tag_to_descendants(&mut conn, "RT4121", "TG4121")
         .await

@@ -3,7 +3,7 @@
 //!
 //! ## What this pins
 //!
-//! In the materializer apply pipeline the per-space Loro engine is mutated
+//! In the materializer apply pipeline the engine is mutated
 //! (`apply_*_via_loro` → `engine.apply`) BEFORE the SQL projection + apply-cursor
 //! advance are committed in the same transaction. The engine mutation is an
 //! in-memory `LoroDoc` write and is NOT part of the SQL transaction, so a crash /
@@ -43,6 +43,7 @@
 
 use crate::db::init_pool;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::{CreateBlockPayload, OpPayload};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -59,7 +60,7 @@ const REMOTE_DEVICE_ID: &str = "device-remote-author";
 const REMOTE_CONTENT: &str = "authored on a remote peer";
 
 /// Seed the `space` tag block + its `spaces` registry row and a `page` into BOTH
-/// SQL and the per-space engine tree. The page must exist in SQL (with its
+/// SQL and the engine tree. The page must exist in SQL (with its
 /// denormalized `space_id`) so `resolve_block_space` resolves a space for the
 /// child create, and in the engine tree so the child create resolves its parent
 /// there rather than cascading into the parent-absent SQL-only fallback.
@@ -103,14 +104,14 @@ async fn seed_space_and_page() -> (SqlitePool, TempDir, agaric_engine::loro::sha
 
     let state = agaric_engine::loro::shared::LoroState::new();
 
-    // Seed the page directly into the per-space engine tree (bypassing the
+    // Seed the page directly into the engine tree (bypassing the
     // create pipeline, which would SQL-only-fallback for a brand-new page with no
     // space at create time). Now the child create takes the engine path.
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
-        .for_space(&space, DEVICE_ID)
-        .expect("for_space (seed page)");
+        .for_doc(&doc_of(&space), DEVICE_ID)
+        .expect("for_doc (seed page)");
     guard
         .engine_mut()
         .apply_create_block(PAGE_ID, "page", "page-content", None, 0)
@@ -149,6 +150,7 @@ fn remote_create_record() -> agaric_store::op_log::OpRecord {
         position: Some(0),
         index: None,
         content: REMOTE_CONTENT.into(),
+        space_id: None,
     });
     // `apply_op_tx` deserializes the INNER `CreateBlockPayload` from
     // `record.payload` (op_type is the separate discriminator), so serialize the
@@ -227,8 +229,8 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     let engine_content_after_crash = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (post-crash read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (post-crash read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -274,8 +276,8 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     let snapshot = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (export)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (export)");
         let snap = guard
             .engine_mut()
             .export_snapshot()
@@ -286,7 +288,7 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     sqlx::query(
         "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count) VALUES (?, ?, 0, 1)",
     )
-    .bind(SPACE_ID)
+    .bind(doc_of(&space).as_str())
     .bind(snapshot)
     .execute(&pool)
     .await
@@ -321,8 +323,8 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     let engine_final = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (final read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (final read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -371,7 +373,7 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
     // ── Crash injection UNDER an armed #2604 revert scope ────────────────────
     // Same shape as the injection (apply in place, then roll back before
     // commit), except an armed `RevertScope` is held across it. The mutation
-    // handler's `for_space_recording` captured the space's pre-op checkpoint
+    // handler's `for_doc_recording` captured the space's pre-op checkpoint
     // into the armed log; dropping the scope on the abort path rewinds the
     // engine to it — mirroring exactly what production `apply_op` does when its
     // `commit()` fails.
@@ -393,8 +395,8 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
     let engine_has_block = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (post-abort read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (post-abort read)");
         let present = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -434,8 +436,8 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
     let engine_final = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (final read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (final read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -481,7 +483,7 @@ async fn local_command_tx_abort_rewinds_engine_no_divergence_2604() {
             .expect("begin CommandTx");
         // Arm rollback for this tx (what every engine-driving LOCAL command does).
         tx.arm_engine_rollback(&state);
-        // LOCAL apply path: `advance_cursor = false`. Mutates the per-space engine
+        // LOCAL apply path: `advance_cursor = false`. Mutates the engine
         // in place and stages the SQL projection in the tx.
         crate::materializer::apply_op_projected(
             &mut tx, &record, &state, /* advance_cursor */ false,
@@ -492,8 +494,8 @@ async fn local_command_tx_abort_rewinds_engine_no_divergence_2604() {
         {
             let mut guard = state
                 .registry
-                .for_space(&space, DEVICE_ID)
-                .expect("for_space (pre-abort read)");
+                .for_doc(&doc_of(&space), DEVICE_ID)
+                .expect("for_doc (pre-abort read)");
             assert!(
                 guard
                     .engine_mut()
@@ -511,8 +513,8 @@ async fn local_command_tx_abort_rewinds_engine_no_divergence_2604() {
     let engine_has_block = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (post-abort read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (post-abort read)");
         let present = guard
             .engine_mut()
             .read_block(REMOTE_B)
@@ -563,8 +565,8 @@ async fn local_command_tx_commit_keeps_engine_and_projects_sql_2604() {
     let engine_final = {
         let mut guard = state
             .registry
-            .for_space(&space, DEVICE_ID)
-            .expect("for_space (final read)");
+            .for_doc(&doc_of(&space), DEVICE_ID)
+            .expect("for_doc (final read)");
         let snap = guard
             .engine_mut()
             .read_block(REMOTE_B)

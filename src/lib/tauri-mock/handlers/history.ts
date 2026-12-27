@@ -150,36 +150,43 @@ function opBlockId(entry: MockOpLogEntry): string | null {
   }
 }
 
-function opPropertyKey(entry: MockOpLogEntry): string | null {
+function opString(entry: MockOpLogEntry, field: 'key' | 'space_id'): string | null {
   try {
-    const key = (JSON.parse(entry.payload) as Record<string, unknown>)['key']
-    return typeof key === 'string' ? key : null
+    const value = (JSON.parse(entry.payload) as Record<string, unknown>)[field]
+    return typeof value === 'string' ? value : null
   } catch {
     return null
   }
 }
 
+/** Whether the op put its block in a space: a create in one, or a move. */
+function putsInSpace(entry: MockOpLogEntry): boolean {
+  return (
+    opString(entry, 'space_id') !== null ||
+    (entry.op_type === 'set_property' && opString(entry, 'key') === 'space')
+  )
+}
+
 /**
  * A page's BIRTH ops are not positional-undo targets: the root's own
- * `create_block` and its first `set_property(space)` (`create_page_in_space`
- * appends both). Mirrors the `NOT (...)` pair on `enumerate_undo_group_in_tx`
+ * `create_block` and, when that named no space, its first `set_property(space)`.
+ * Mirrors the `NOT (...)` pair on `enumerate_undo_group_in_tx`
  * (history.rs): page creation pushes no undo entry, so a Ctrl+Z past the page's
  * content fell through to the positional walk and reversed the birth — a trashed
- * root left open. "First" means no earlier
- * `set_property(space)` on the root in `(created_at, seq)` order, `is_undo` and
+ * root left open. "First" means no earlier op that put
+ * the root in a space in `(created_at, seq)` order, `is_undo` and
  * replicated rows included (a peer's assignment is the space this device
  * received the page in), exactly as the backend's `prior` probe counts them.
  */
 function isPageBirthOp(entry: MockOpLogEntry, pageId: string): boolean {
   if (opBlockId(entry) !== pageId) return false
   if (entry.op_type === 'create_block') return true
-  if (entry.op_type !== 'set_property' || opPropertyKey(entry) !== 'space') return false
+  if (!putsInSpace(entry)) return false
   return !opLog.some(
     (prior) =>
       prior !== entry &&
-      prior.op_type === 'set_property' &&
       opBlockId(prior) === pageId &&
-      opPropertyKey(prior) === 'space' &&
+      putsInSpace(prior) &&
       (prior.created_at < entry.created_at ||
         (prior.created_at === entry.created_at && prior.seq < entry.seq)),
   )

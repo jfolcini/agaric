@@ -97,6 +97,7 @@ async fn high_water_fg() {
             position: None,
             index: None,
             content: "hw".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -141,6 +142,7 @@ async fn status_info() {
             position: None,
             index: None,
             content: "status".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -171,10 +173,7 @@ async fn status_surfaces_sql_only_fallback_count() {
         "StatusInfo must report the live process-global fallback count"
     );
 
-    sql_only_fallback::record(
-        "test_op",
-        sql_only_fallback::SqlOnlyFallbackReason::SpaceUnresolved,
-    );
+    sql_only_fallback::record("test_op");
 
     let after = mat.status().await.sql_only_fallback_count;
     assert_eq!(

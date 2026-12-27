@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use agaric_engine::draft;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_lib::soft_delete;
 
 /// Exercise the production bytes-ingest path while allowing older domain
@@ -492,14 +493,9 @@ async fn create_block_negative_index_clamps_to_first() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn create_block_huge_index_clamps_below_sentinel() {
-    // #400 supersedes #383: `index` is now a 0-based slot, not a verbatim
-    // position, so an explicit create can no longer be *rejected* for targeting
-    // the reserved NULL_POSITION_SENTINEL (i64::MAX). Instead an absurdly large
-    // slot must clamp gracefully: no overflow panic / negative-wrap, and the
-    // provisional position must stay strictly below the sentinel so it never
-    // collides with the keyset tail bucket (the materializer reprojects the
-    // dense rank shortly after regardless).
+async fn create_block_huge_index_lands_at_the_end() {
+    // #400: `index` is a slot, so an absurdly large one is the end, not an
+    // overflow or a refusal.
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -515,14 +511,7 @@ async fn create_block_huge_index_clamps_below_sentinel() {
     .await
     .expect("a huge slot index clamps to the end, it is not rejected (#400)");
 
-    let pos = resp
-        .position
-        .expect("created block has a provisional position");
-    assert_eq!(
-        pos,
-        agaric_store::pagination::NULL_POSITION_SENTINEL - 1,
-        "provisional position must be clamped to exactly NULL_POSITION_SENTINEL - 1, got {pos}"
-    );
+    assert_eq!(resp.position, Some(1), "the only block");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -575,7 +564,7 @@ async fn move_block_huge_index_clamps_below_sentinel() {
 // callsite) cannot leak unscoped pages into the materialized state.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn create_block_with_page_and_space_id_emits_two_ops_atomically() {
+async fn create_block_with_page_and_space_id_is_one_op_7901() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     agaric_lib::spaces::bootstrap_spaces_for_test(&pool, DEV)
@@ -619,26 +608,8 @@ async fn create_block_with_page_and_space_id_emits_two_ops_atomically() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(
-        after_ops - before_ops,
-        2,
-        "exactly two ops must be appended (CreateBlock + SetProperty(space))"
-    );
+    assert_eq!(after_ops - before_ops, 1, "the create names the space");
 
-    let per_block: i64 =
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM op_log WHERE block_id = ?")
-            .bind(&block.id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(
-        per_block, 2,
-        "both appended ops must reference the new page id"
-    );
-
-    // Phase 2: space membership is materialized inline onto
-    // `blocks.space_id` by `set_property_in_tx` (the sole source of truth;
-    // the `block_properties(key='space')` row was retired in migration 0087).
     let space_ref: Option<String> =
         sqlx::query_scalar::<_, Option<String>>("SELECT space_id FROM blocks WHERE id = ?")
             .bind(&block.id)
@@ -2260,10 +2231,7 @@ async fn delete_block_normalises_lowercase_block_id() {
 /// `delete_blocks_by_ids_reports_cascaded_nested_pages_4480` further down this
 /// file), so this command must hand back the page ids it swept too.
 ///
-/// `collect_delete_cohort` walks `parent_id` via
-/// `collect_subtree_ids_unbounded(.., Active)`, whose recursive arm filters
-/// only on `deleted_at IS NULL` and depth — there is no `block_type != 'page'`
-/// stop. A deleted page's nested PAGE children are therefore tombstoned along
+/// A deleted page's nested PAGE children are therefore tombstoned along
 /// with it, and until #4523 the reply carried only a COUNT, so
 /// `usePageDeleteAction` could evict nothing but the one id it had sent. The
 /// `[[` picker went on offering the cascaded nested pages — rows now sitting
@@ -3367,6 +3335,61 @@ async fn purge_block_cascades_all_satellite_tables() {
     }
 }
 
+/// Ids that drifted in the Trash are right after the restore, also below a page
+/// in the page, and the restore touches nothing beside what came back (#7901).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_restore_rederives_the_ids_of_what_came_back_alone_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    for (id, kind, parent) in [
+        ("TOP79", "page", None),
+        ("A79", "content", Some("TOP79")),
+        ("NEST79", "page", Some("A79")),
+        ("B79", "content", Some("NEST79")),
+        ("SIDE79", "content", Some("TOP79")),
+    ] {
+        insert_block(&pool, id, kind, id, parent, Some(1)).await;
+    }
+    let drift = async || {
+        sqlx::query("UPDATE blocks SET page_id = 'SIDE79' WHERE block_type != 'page'")
+            .execute(&pool)
+            .await
+            .unwrap();
+    };
+    let page_ids = async || {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT page_id FROM blocks WHERE id IN ('A79', 'B79', 'SIDE79') ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Option::unwrap_or_default)
+        .collect::<Vec<_>>()
+    };
+    let restore_after_delete = async |id: &str| {
+        let deleted = delete_block_inner(&pool, DEV, &mat, id.into())
+            .await
+            .unwrap();
+        mat.flush_background().await.unwrap();
+        drift().await;
+        restore_block_inner(&pool, DEV, &mat, id.into(), deleted.deleted_at)
+            .await
+            .unwrap();
+        page_ids().await
+    };
+
+    assert_eq!(
+        restore_after_delete("A79").await,
+        ["TOP79", "NEST79", "SIDE79"],
+        "the block beside it is not the restore's to repair"
+    );
+    assert_eq!(
+        restore_after_delete("TOP79").await,
+        ["TOP79", "NEST79", "TOP79"]
+    );
+}
+
 /// A move re-parents a multi-level subtree to another page; the shared
 /// `rederive_page_and_space_ids` helper must refresh BOTH `page_id` and
 /// `space_id` for the whole subtree SYNCHRONOUSLY (before the async
@@ -4327,7 +4350,7 @@ async fn purge_blocks_by_ids_empty_input_returns_validation_error() {
 // `op_log` row and no `deleted_at` write has happened yet for ANY root,
 // deletable or not. There is no inducible point where one root's soft-delete
 // is committed to the tx and a LATER root then aborts the same tx (the only
-// post-`begin_immediate` per-root steps — `collect_delete_cohort`,
+// post-`begin_immediate` per-root steps —
 // `resolve_block_space`, the cascade CTE, the tag/pages-cache recompute — are
 // all read-only or bounded SQL that cannot fail for valid rows). Engineering a
 // "written-then-reverted" delete would require reordering the guard, i.e. a
@@ -8183,10 +8206,7 @@ async fn delete_blocks_by_ids_cascades_descendants() {
 /// `move_blocks_to_space`, pinned not to further up this file), so the command
 /// must hand back the page ids it swept.
 ///
-/// `collect_delete_cohort` walks `parent_id` via
-/// `collect_subtree_ids_unbounded(.., Active)`, whose recursive arm filters
-/// only on `deleted_at IS NULL` and depth — there is no `block_type != 'page'`
-/// stop. A selected page's nested PAGE children are therefore tombstoned along
+/// A selected page's nested PAGE children are therefore tombstoned along
 /// with it, and until #4480 the reply was a bare COUNT, so
 /// `PageBrowserBatchToolbar.handleTrash` could only evict the roots it had
 /// sent. The `[[` picker went on offering the cascaded nested pages — rows now
@@ -8988,25 +9008,26 @@ async fn move_blocks_to_space_propagates_space_id_to_descendants_533() {
     );
 }
 
-/// Whether `space`'s per-space doc holds `id` (#5239 doc-membership probe).
+/// Whether the engine holds `id`, in `space`.
 fn doc_holds(mat: &Materializer, space: &str, id: &str) -> bool {
     let space = agaric_store::space::SpaceId::from_trusted(space);
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
-    guard.engine_mut().contains_block(id)
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
+    let engine = guard.engine_mut();
+    engine.contains_block(id) && engine.space_of(id).as_deref() == Some(space.as_str())
 }
 
-/// `id`'s parent in `space`'s per-space doc; `id` must be in it.
+/// `id`'s parent in the engine, which must hold it.
 fn doc_parent(mat: &Materializer, space: &str, id: &str) -> Option<String> {
     let space = agaric_store::space::SpaceId::from_trusted(space);
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&space, DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     guard.engine_mut().read_parent(id).expect("read_parent")
 }
 
@@ -9183,37 +9204,27 @@ async fn move_blocks_to_space_leaves_nested_pages_in_the_origin_space_4480() {
          moved (got {after_b:?})"
     );
 
-    // The per-space docs agree with the columns above. Before the fix
-    // the old-doc prune deleted the whole LoroTree subtree, nested page
-    // included, and the hydration seeded it into B's doc: the nested page's
-    // edits then fell back to SQL-only and peers showed it in B.
-    for id in ["MBS7_KID", "MBS7_KIDCONTENT", "MBS7_SIB"] {
-        assert!(
-            doc_holds(&mat, "MBS7_SPACE_A", id),
-            "{id} stays in space A's doc"
-        );
-        assert!(
-            !doc_holds(&mat, "MBS7_SPACE_B", id),
-            "{id} never enters space B's doc"
-        );
+    // The engine agrees with the columns above.
+    for (space, ids) in [
+        (
+            "MBS7_SPACE_A",
+            ["MBS7_KID", "MBS7_KIDCONTENT", "MBS7_SIB"].as_slice(),
+        ),
+        ("MBS7_SPACE_B", ["MBS7_PAGE", "MBS7_CONTENT"].as_slice()),
+    ] {
+        for id in ids {
+            assert!(
+                doc_holds(&mat, space, id),
+                "{id} is in {space} in the engine"
+            );
+        }
     }
-    for id in ["MBS7_PAGE", "MBS7_CONTENT"] {
-        assert!(
-            doc_holds(&mat, "MBS7_SPACE_B", id),
-            "{id} moves to space B's doc"
-        );
-        assert!(
-            !doc_holds(&mat, "MBS7_SPACE_A", id),
-            "{id} leaves space A's doc"
-        );
-    }
-    // Its parent left the doc, so the nested page is a root of A's doc now,
-    // its own subtree intact — and SQL says the same, a page cannot hang
-    // under a block of another space's doc.
+    // Its parent left the space, so the nested page is a root of A now, its
+    // own subtree intact: a page takes the space of the page it is under.
     assert_eq!(
         doc_parent(&mat, "MBS7_SPACE_A", "MBS7_KID"),
         None,
-        "the nested page is re-rooted in A's doc"
+        "the nested page is a root in the engine"
     );
     assert_eq!(
         doc_parent(&mat, "MBS7_SPACE_A", "MBS7_KIDCONTENT").as_deref(),
@@ -9226,10 +9237,7 @@ async fn move_blocks_to_space_leaves_nested_pages_in_the_origin_space_4480() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(
-        kid_parent, None,
-        "SQL re-roots the nested page with the doc"
-    );
+    assert_eq!(kid_parent, None, "the nested page is a root in SQL");
 }
 
 /// The Pages-view link counts and the Tags-view usage counts stop
@@ -11778,25 +11786,24 @@ async fn append_records_live_child_count_and_lands_before_trailing_tombstone() {
     );
 }
 
-/// The SQL-only fallback (a page in no space) writes the payload's provisional
-/// `index + 1`; with tombstones ahead of the live tail that would sort the
-/// append before a live sibling, so the append fixup lifts it to the tail.
+/// The SQL-only fallback (a parent the engine lacks) writes the payload's
+/// provisional `index + 1`; with tombstones ahead of the live tail that would
+/// sort the append before a live sibling, so the append fixup lifts it to the
+/// tail.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn append_on_sql_only_fallback_lands_after_live_tail_past_tombstones() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    let page = create_block_inner(
+    let page = BlockId::new();
+    insert_block(
         &pool,
-        DEV,
-        &mat,
-        "page".into(),
-        "No space".into(),
+        page.as_str(),
+        "page",
+        "Not in the doc",
         None,
-        None,
+        Some(1),
     )
-    .await
-    .unwrap()
-    .id;
+    .await;
     let a = append_child(&pool, &mat, &page, "A").await;
     let b = append_child(&pool, &mat, &page, "B").await;
     let c = append_child(&pool, &mat, &page, "C").await;
@@ -11824,6 +11831,41 @@ async fn append_on_sql_only_fallback_lands_after_live_tail_past_tombstones() {
         rank, 4,
         "D's rank is one past the live tail, not the live-child count + 1"
     );
+}
+
+/// A page made under another one without a space of its own is in the space of
+/// the page above it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_made_under_a_page_is_in_its_space_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    agaric_lib::spaces::bootstrap_spaces_for_test(&pool, DEV)
+        .await
+        .unwrap();
+    let personal = agaric_lib::spaces::bootstrap::SPACE_PERSONAL_ULID;
+    let outer = create_page_in_space_inner(&pool, DEV, &mat, None, "Outer".into(), personal.into())
+        .await
+        .unwrap();
+
+    let inner = create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "page".into(),
+        "Inner".into(),
+        Some(outer),
+        None,
+    )
+    .await
+    .unwrap()
+    .id;
+
+    let space: Option<String> = sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
+        .bind(inner.as_str())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(space.as_deref(), Some(personal));
 }
 
 // ======================================================================

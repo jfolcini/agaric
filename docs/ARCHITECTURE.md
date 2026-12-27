@@ -25,7 +25,7 @@ How the system is built. Companion to:
 | Canvas pages (data model, engine, write path, undo) | [`architecture/canvas.md`](architecture/canvas.md) |
 | Filters (compound grooming + agenda filter model) | [`architecture/filters.md`](architecture/filters.md) |
 | CRDT convergence + snapshots + crash recovery | [`architecture/crdt-and-recovery.md`](architecture/crdt-and-recovery.md) |
-| ↳ Converging the `sql_only` apply fallback with the projection helpers | [`architecture/sql-only-convergence.md`](architecture/sql-only-convergence.md) |
+| ↳ The `sql_only` apply fallback | [`architecture/sql-only-convergence.md`](architecture/sql-only-convergence.md) |
 | ↳ Rollback-safe engine apply | [`architecture/rollback-safe-engine-apply.md`](architecture/rollback-safe-engine-apply.md) |
 | Sync transport + protocol + Android constraints | [`architecture/sync-and-network.md`](architecture/sync-and-network.md) |
 | ↳ Sync protocol specification (message framing, handshake) | [`architecture/sync-protocol-spec.md`](architecture/sync-protocol-spec.md) |
@@ -42,7 +42,7 @@ How the system is built. Companion to:
 
 1. **Local-first.** SQLite on disk; no cloud, no accounts.
 2. **Event-sourced, in three layers.** Every state change is an append-only op log entry: the typed history. The Loro engine is the merge truth, and the SQLite tables are the view derived from it (`AGENTS.md` invariant 2).
-3. **CRDT convergence.** The Loro engine fans out every op into per-space CRDT state. Concurrent edits converge automatically; no merge dialog, no conflict UI. One honest boundary: character-level merge applies to edits *committed as ops*, and in-progress typing stays frontend-local until it commits (principle 4). See [`architecture/editor-and-content.md`](architecture/editor-and-content.md) § FE / BE authority boundary.
+3. **CRDT convergence.** The Loro engine fans out every op into one CRDT document for the vault. Concurrent edits converge automatically; no merge dialog, no conflict UI. One honest boundary: character-level merge applies to edits *committed as ops*, and in-progress typing stays frontend-local until it commits (principle 4). See [`architecture/editor-and-content.md`](architecture/editor-and-content.md) § FE / BE authority boundary.
 4. **Roving editor, one per mounted tree** (`AGENTS.md` invariant 4). Exactly one block hosts a mounted TipTap editor surface at a time and everything else renders static; app-level code reaches the live editor through `src/editor/active-editor.ts`. See [`architecture/editor-and-content.md`](architecture/editor-and-content.md) § Roving-editor invariant.
 5. **Type-safe IPC.** Every Tauri command flows through specta-generated TypeScript. The `agaric_commands!` macro is the single source of truth — handler and bindings cannot drift.
 6. **Per-space partitioning.** The native, indexed `blocks.space_id` column (migration 0086) is the sole source of truth for space membership — with a `spaces` registry FK (0089), and `space` forbidden as a `block_properties` key (0088 `key_not_reserved` CHECK). An `is_space = 'true'` property still marks a space's own page. Lists, search, agenda, backlinks, history, journals all scope to the active space via the `b.space_id = ?N` filter.

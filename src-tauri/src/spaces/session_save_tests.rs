@@ -12,6 +12,7 @@
 //! One test reads the process-global `sql_only_fallback_count()` before and
 //! after its writes; nextest runs each test in its own process.
 
+use agaric_engine::loro::doc_key::doc_of;
 use std::sync::Arc;
 
 use sqlx::SqlitePool;
@@ -21,9 +22,7 @@ use agaric_core::ulid::BlockId;
 use agaric_engine::loro::engine::{LoroEngine, PropertyValue};
 use agaric_store::space::SpaceId;
 use agaric_sync::sync_events::{RecordingEventSink, SyncEvent, SyncEventSink};
-use agaric_sync::sync_protocol::loro_sync::{
-    ApplyOutcome, apply_remote, prepare_outgoing_for_pool,
-};
+use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote, prepare_outgoing};
 use agaric_sync::sync_protocol::{collect_ops_for_peer, get_local_heads, insert_replicated_op};
 
 use super::SpacePlacementSink;
@@ -130,17 +129,16 @@ impl Device {
     /// with the fan-out a session runs. Returns how many blocks it changed.
     async fn pull(&self, from: &Device, space: &SpaceId) -> usize {
         from.mat.flush_background().await.unwrap();
-        let vv = self.mat.loro_state().registry.loro_vv(space);
-        let msg = prepare_outgoing_for_pool(
+        let vv = self.mat.loro_state().registry.loro_vv(&doc_of(space));
+        let msg = prepare_outgoing(
             &from.pool,
             &from.mat.loro_state().registry,
-            space,
+            &doc_of(space),
             from.id,
             vv.as_deref(),
         )
         .await
-        .unwrap()
-        .expect("the freshness gate passes a consistent engine");
+        .unwrap();
         let outcome = apply_remote(&self.pool, &self.mat.loro_state().registry, self.id, msg)
             .await
             .unwrap();
@@ -165,12 +163,14 @@ impl Device {
             .registry
             .snapshot_all_engines()
             .into_iter()
-            .find(|(s, _)| s == space)
+            .find(|(doc_key, _)| *doc_key == doc_of(space))
             .unwrap();
         self.mat
             .loro_state()
             .registry
-            .with_engine(space, self.id, |engine| engine.import(&export.unwrap()))
+            .with_engine(&doc_of(space), self.id, |engine| {
+                engine.import(&export.unwrap())
+            })
             .unwrap()
             .unwrap();
     }
@@ -271,7 +271,7 @@ impl Device {
     fn engine_state(&self) -> EngineState {
         let registry = &self.mat.loro_state().registry;
         registry
-            .space_ids()
+            .doc_keys()
             .into_iter()
             .map(|space| {
                 let blocks = registry
@@ -326,7 +326,7 @@ impl Device {
             .mat
             .loro_state()
             .registry
-            .for_space(space, self.id)
+            .for_doc(&doc_of(space), self.id)
             .unwrap();
         guard
             .engine_mut()
@@ -369,7 +369,7 @@ impl Device {
             .registry
             .snapshot_all_engines()
             .into_iter()
-            .find(|(s, _)| s == space)
+            .find(|(doc_key, _)| *doc_key == doc_of(space))
             .unwrap();
         let mut exported = LoroEngine::new();
         exported.import(&export.unwrap()).unwrap();
@@ -588,7 +588,7 @@ async fn a_tick_on_an_imported_task_survives_a_kill_and_the_next_pull_6525(boot:
         .registry
         .snapshot_all_engines()
         .into_iter()
-        .find(|(s, _)| *s == space)
+        .find(|(s, _)| *s == doc_of(&space))
         .unwrap();
     let mut exported = LoroEngine::new();
     exported.import(&export.unwrap()).unwrap();
@@ -618,7 +618,7 @@ async fn a_session_that_fails_after_an_import_still_saves_it_6525(boot: Boot) {
     b.pull(&a, &space).await;
     let unreadable = LoroSyncMessage::Snapshot {
         protocol_version: LORO_SYNC_PROTOCOL_VERSION,
-        space_id: SpaceId::from_trusted(super::SPACE_WORK_ULID),
+        space_id: doc_of(&SpaceId::from_trusted(super::SPACE_WORK_ULID)),
         bytes: b"not a doc".to_vec(),
     };
     apply_remote(&b.pool, &b.mat.loro_state().registry, DEV_B, unreadable)
@@ -724,10 +724,10 @@ async fn a_session_that_imports_only_a_property_definition_saves_it_6525(boot: B
         .mat
         .loro_state()
         .registry
-        .for_space(&space, DEV_B)
+        .for_doc(&doc_of(&space), DEV_B)
         .unwrap()
         .engine_mut()
-        .read_property_def("effort_6525")
+        .read_property_def(space.as_str(), "effort_6525")
         .unwrap();
     assert!(
         def.is_some(),
@@ -1356,14 +1356,11 @@ async fn a_restart_keeps_a_peers_property_write_made_after_this_devices_last_op_
 }
 under_both_boots!(a_restart_keeps_a_peers_property_write_made_after_this_devices_last_op_6521);
 
-/// A trashes D, then its parent X, which takes X's other child Y along. A
-/// then restores D: X comes back as D's ancestor and Y stays in the Trash. B,
-/// which imported the deletes before the restore, must leave Y there too. Its
-/// import of X's restore clears X's whole cohort, and Y, whose own delete mark
-/// the restore did not touch, is not among the blocks the import reports: it
-/// came back live on B with no `fts_blocks` or `block_links` row.
+/// A trashes D, then Y beside it, then their parent X. A then restores D: X
+/// comes back with it, and Y, which was deleted on its own, stays in the
+/// Trash, on B as well, which imported the deletes before the restore.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_imported_restore_leaves_a_sibling_the_restoring_device_kept_in_the_trash() {
+async fn an_imported_restore_leaves_a_sibling_deleted_on_its_own_in_the_trash() {
     let (a, b, space, _page, x) = paired(Boot::SavedRows).await;
     let pull = async || {
         b.pull(&a, &space).await;
@@ -1397,6 +1394,9 @@ async fn an_imported_restore_leaves_a_sibling_the_restoring_device_kept_in_the_t
         .await
         .unwrap();
     let d_deleted_at = deleted_at(&a, &d).await.unwrap();
+    delete_block_inner(&a.pool, DEV_A, &a.mat, y.clone())
+        .await
+        .unwrap();
     delete_block_inner(&a.pool, DEV_A, &a.mat, x.clone())
         .await
         .unwrap();
@@ -1953,10 +1953,10 @@ async fn a_compaction_between_an_import_and_its_projection_is_healed_by_the_inbo
         .registry
         .snapshot_all_engines()
         .into_iter()
-        .find(|(s, _)| *s == space)
+        .find(|(s, _)| *s == doc_of(&space))
         .unwrap();
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, ?, 0)")
-        .bind(space.as_str())
+        .bind(doc_of(&space).as_str())
         .bind(export.unwrap())
         .execute(&b.pool)
         .await

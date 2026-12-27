@@ -6,6 +6,7 @@ use super::property_unfit_cmd_tests::{
     Row, V, change, declare, engine_holders, narrow, op, op_count, rows, set, space, trash, unfit,
 };
 use agaric_core::error::ValidationCode;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_engine::loro::engine::PropertyValue;
 use agaric_store::op::{PropertyValueFields, SetPropertyPayload};
 use serde_json::{Value, json};
@@ -68,16 +69,16 @@ pub(super) async fn peer_bool(
     peer_set(pool, mat, block, key, value).await;
 }
 
-/// What the space's doc holds under `key`, by block: the form it stores each
+/// What the document holds under `key`, by block: the form it stores each
 /// value in, which SQL does not show.
 pub(super) fn engine_values(mat: &Materializer, key: &str) -> Vec<(String, PropertyValue)> {
     let mut held = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
         .unwrap()
         .engine_mut()
-        .read_property_holders(key)
+        .read_property_holders(TEST_SPACE_ID, key)
         .unwrap();
     held.sort_by(|a, b| a.0.cmp(&b.0));
     held

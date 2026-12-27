@@ -74,21 +74,24 @@ use agaric_store::op::{PropertyList, PropertyListItem};
 ///
 /// # Collision math
 ///
-/// Birthday-bound for `n` independent draws over a 2^64 space:
-/// collision probability ≈ `n² / 2^65`.  For `n = 10_000` devices
-/// that's ≈ 2.7e-12; for `n = 1_000_000` devices ≈ 2.7e-8 — well
+/// Birthday-bound for `n` independent draws over a 2^63 space:
+/// collision probability ≈ `n² / 2^64`.  For `n = 10_000` devices
+/// that's ≈ 5.4e-12; for `n = 1_000_000` devices ≈ 5.4e-8 — well
 /// below "ever happens in practice" thresholds.  Loro's documented
 /// requirement is "Never reuse the same PeerID across concurrent
 /// writers"; the birthday bound is the quantitative case that we won't.
+///
+/// The top bit is clear: it marks what the conversion of an older vault renamed
+/// ([`filed`]).
 pub fn peer_id_from_device_id(device_id: &str) -> PeerID {
-    xxhash_rust::xxh3::xxh3_64(device_id.as_bytes())
+    filed::native_peer(xxhash_rust::xxh3::xxh3_64(device_id.as_bytes()))
 }
 
 /// Map `(device_id, peer_id_epoch)` into a `loro::PeerID`.
 ///
 /// ## Why an epoch exists
 ///
-/// A snapshot RESET wiped `loro_doc_state` and reloaded the per-space
+/// A snapshot RESET wiped `loro_doc_state` and reloaded the
 /// engines EMPTY. The RESET is gone from the app, but a vault that went
 /// through one keeps its bumped epoch. A
 /// fresh doc restarts Loro op counters at 0 — if it kept the same
@@ -111,8 +114,7 @@ pub fn peer_id_from_device_id(device_id: &str) -> PeerID {
 ///
 /// - `epoch == 0` (the lifetime value for any vault that never went
 ///   through a snapshot RESET) MUST return exactly
-///   `peer_id_from_device_id(device_id)` — existing vaults keep their
-///   wire-visible `PeerID` with no migration.
+///   `peer_id_from_device_id(device_id)`.
 /// - For `epoch > 0` the salted byte layout below
 ///   (`device_id ‖ 0x00 ‖ "loro-peer-epoch" ‖ 0x00 ‖ epoch_le_u64`)
 ///   is a pinned wire-format contract: a device that re-derives its
@@ -135,7 +137,7 @@ pub fn peer_id_for_epoch(device_id: &str, epoch: u64) -> PeerID {
     buf.extend_from_slice(b"loro-peer-epoch");
     buf.push(0);
     buf.extend_from_slice(&epoch.to_le_bytes());
-    xxhash_rust::xxh3::xxh3_64(&buf)
+    filed::native_peer(xxhash_rust::xxh3::xxh3_64(&buf))
 }
 
 /// **Legacy** top-level LoroMap key holding the per-block sub-maps of
@@ -183,8 +185,8 @@ const BLOCK_PROPERTIES_ROOT: &str = "block_properties";
 /// ([`agaric_core::tag_norm::normalize_tag_name`] over the tag block's
 /// `content` at apply time), whose entry value is the `tag_id` ULID
 /// string (what SQL `block_tags.tag_id` needs). When the tag block is
-/// not present in this doc (cross-space
-/// tag, purged tag block, out-of-order replay) or its normalized name
+/// not present in this doc (purged tag
+/// block, out-of-order replay) or its normalized name
 /// is empty, the key degrades to the raw `tag_id` — keys can't collide
 /// across the two namespaces because normalized names carry no ASCII
 /// uppercase while ULIDs minted by `agaric_core::ulid` are uppercase
@@ -239,11 +241,28 @@ const PROPERTY_DEFINITIONS_ROOT: &str = "property_definitions";
 /// field maps. See [`attachments`](self::attachments).
 const BLOCK_ATTACHMENTS_ROOT: &str = "block_attachments";
 
+/// The roots that hold one map per block. See [`filed`] for their names.
+const PER_BLOCK_ROOTS: [&str; 4] = [
+    BLOCK_PROPERTIES_ROOT,
+    BLOCK_TAGS_ROOT,
+    PAGE_ALIASES_ROOT,
+    BLOCK_ATTACHMENTS_ROOT,
+];
+
 // Field keys inside a tree node's meta map.  Kept as &'static str constants
 // so the round-trip read path uses the same key strings the writer used.
 const FIELD_BLOCK_ID: &str = "block_id";
 const FIELD_BLOCK_TYPE: &str = "block_type";
 const FIELD_CONTENT: &str = "content";
+/// On a node a space move put in a document of format 10: when, in ms. Read,
+/// never written.
+const FIELD_MOVED_AT: &str = "moved_at";
+/// On the top block of such a move: the version vector the moving device had
+/// of each document the block was in, by space. Read, never written.
+const FIELD_MOVE_SAW: &str = "move_saw";
+/// On a node such a move took out of a document: when. A purge left none.
+/// Read, never written.
+const FIELD_LEFT_AT: &str = "left_at";
 /// Legacy sibling-order sort key. Retired as the *ordering source* in
 /// favour of Loro's native fractional index, but still written by the legacy
 /// position-based apply path so historical op-log replay can convert a sparse
@@ -252,22 +271,6 @@ const FIELD_CONTENT: &str = "content";
 /// is the dense 1-based rank derived from [`LoroTree::children`].
 const FIELD_POSITION: &str = "position";
 const FIELD_DELETED_AT: &str = "deleted_at";
-/// When a space move put the block in this doc, in ms: see
-/// [`LoroEngine::stamp_moved_at`]. Optional, and a build that does not know
-/// the key reads the node without it.
-const FIELD_MOVED_AT: &str = "moved_at";
-/// On a node purged because its page moved to another space: the
-/// [`FIELD_MOVED_AT`] it has there. See [`LoroEngine::mark_left_at`].
-const FIELD_LEFT_AT: &str = "left_at";
-/// On the block a space move took along, where it went: what the moving device
-/// had of each doc the block was in. See [`LoroEngine::note_what_the_move_saw`].
-const FIELD_MOVE_SAW: &str = "move_saw";
-/// On a node purged as the older of two copies of its block: the
-/// [`FIELD_MOVE_SAW`] of the copy kept. See [`LoroEngine::mark_left_at`].
-const FIELD_LEFT_SAW: &str = "left_saw";
-/// On a node merged into another one of its block and then deleted. See
-/// [`LoroEngine::merge_twin_nodes`].
-const FIELD_MERGED: &str = "merged";
 
 /// Top-level LoroMap root holding engine-wide scalar metadata (not per-block).
 const ENGINE_META_ROOT: &str = "engine_meta";
@@ -287,13 +290,12 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// `6` = adds the per-space `property_definitions` root; `7` = a
 /// property slot may hold a list value and a definition may be `multiple`;
 /// `8` = a property definition may be `datetime`; `9` = a
-/// property definition may carry a `description`; `10` = the doc is
-/// unchanged, but a space move stamps `FIELD_MOVED_AT` and the copy moved
-/// last is the one kept (#7586): the move of a build that stamps nothing
-/// would lose to an older copy that carries a stamp, and the page be purged
-/// everywhere. A block's property and tag maps are mergeable from `10` on
+/// property definition may carry a `description`; `10` = a space
+/// move stamps the time on the page, and the later one wins (#7586). A
+/// block's property and tag maps are mergeable from `10` on
 /// too (#7838): an older build's purge hides one without emptying it, so
-/// what it held would come back with the block.
+/// what it held would come back with the block; `11` = one document holds
+/// every space, and a page's tree node names its own (#7901).
 /// Each bump makes the sync handshake turn away a peer that would carry state
 /// it cannot project, or bytes it cannot read. [`LoroEngine::import`]
 /// rejects a stray v1 snapshot loudly via
@@ -305,12 +307,11 @@ const SIBLING_ORDER_VERSION: i64 = 1;
 /// than trusted and left to fail downstream on the projection path. See
 /// `LoroEngine::stamp_format_version` / `LoroEngine::reject_unknown_format_version`.
 ///
-/// A bump ships with a migration in the same commit: an older build skips a
-/// snapshot it cannot read and its next save overwrites it, so the migration
-/// makes such a build refuse the vault at the migration check instead of
-/// opening it. `10` added none: the release before it ends at migration 0139
+/// A bump ships with a migration in the same commit: it makes an older build,
+/// which cannot read the snapshot, refuse the vault at the migration check
+/// instead of opening it. `10` added none: the release before it ends at migration 0139
 /// and three later ones were already in.
-pub const ENGINE_FORMAT_VERSION: u32 = 10;
+pub const ENGINE_FORMAT_VERSION: u32 = 11;
 /// Key under [`ENGINE_META_ROOT`] recording the engine format version a doc was
 /// written under. Stored as a Loro `I64`. Absent ⇒ an unstamped export;
 /// such docs are *accepted* — see
@@ -332,6 +333,8 @@ pub struct BlockSnapshot {
     /// projected into the SQL `position` column — not the legacy
     /// `FIELD_POSITION` meta value.
     pub position: i64,
+    /// [`LoroEngine::space_of`]; `None` in a snapshot no engine made.
+    pub space: Option<String>,
 }
 
 /// A property value as the engine stores it natively.
@@ -544,6 +547,15 @@ pub struct LoroEngine {
     /// Essentially never populated in practice (op-log replay is seq-ordered
     /// and the UI creates parents first) — a correctness safety net.
     pending_parent: HashMap<String, String>,
+    /// [`Self::of_one_space`]
+    one_space: bool,
+    /// [`Self::find_converted_spaces`]
+    converted_spaces: HashMap<u32, String>,
+    /// The top node of each subtree that is deleted for good and still in the
+    /// tree ([`purged`]). Neither it nor what is below it is in `index`.
+    gone: std::collections::HashSet<TreeID>,
+    /// The ids of those blocks and of all below them.
+    gone_ids: HashMap<String, TreeID>,
 }
 
 impl LoroEngine {
@@ -551,10 +563,17 @@ impl LoroEngine {
     /// first commit; for any path that needs a stable peer id (sync,
     /// op-log replay) use [`LoroEngine::with_peer_id`].
     pub fn new() -> Self {
+        let doc = LoroDoc::new();
+        doc.set_peer_id(filed::native_peer(doc.peer_id()))
+            .expect("a document with no operations takes any writer id");
         Self {
-            doc: LoroDoc::new(),
+            doc,
             index: HashMap::new(),
             pending_parent: HashMap::new(),
+            one_space: false,
+            converted_spaces: HashMap::new(),
+            gone: std::collections::HashSet::new(),
+            gone_ids: HashMap::new(),
         }
     }
 
@@ -574,12 +593,12 @@ impl LoroEngine {
 
     /// [`Self::with_peer_id`] with an explicit peer-id epoch.
     ///
-    /// `epoch == 0` is byte-for-byte the legacy [`Self::with_peer_id`]
+    /// `epoch == 0` is the [`Self::with_peer_id`]
     /// mapping; `epoch > 0` derives a fresh `PeerID` via
     /// [`peer_id_for_epoch`] so a post-snapshot-RESET engine never
     /// re-mints `(peer, counter)` ids that collide with the device's
     /// pre-reset op history still held by peers. Production callers
-    /// (`LoroEngineRegistry::for_space`, `rehydrate_registry`) pass the
+    /// (`LoroEngineRegistry::for_doc`, `rehydrate_registry`) pass the
     /// registry's current epoch, loaded from `app_settings` at boot and
     /// bumped inside the RESET transaction.
     pub fn with_peer_id_epoch(device_id: &str, epoch: u64) -> Result<Self, AppError> {
@@ -594,6 +613,10 @@ impl LoroEngine {
             doc,
             index: HashMap::new(),
             pending_parent: HashMap::new(),
+            one_space: false,
+            converted_spaces: HashMap::new(),
+            gone: std::collections::HashSet::new(),
+            gone_ids: HashMap::new(),
         })
     }
 
@@ -616,6 +639,12 @@ impl LoroEngine {
 /// pending-parent reconciler.
 mod tree;
 
+/// Which root maps hold a block's properties, tags, aliases and files.
+pub mod filed;
+
+/// The documents of all spaces, joined into one.
+pub mod join;
+
 /// One-time migration of a position-scheme doc to fractional sibling order.
 mod migration;
 
@@ -628,6 +657,7 @@ pub use aliases::page_alias_key;
 
 /// Property definitions: apply and read.
 mod property_defs;
+pub use property_defs::def_slot_parts;
 
 /// Attachment metadata: apply and read.
 mod attachments;
@@ -637,12 +667,18 @@ pub use attachments::{AttachmentFields, EngineAttachment};
 /// `count_alive_blocks`).
 mod reads;
 
-/// What a remote purge must not take.
-mod keep;
-pub use keep::KeptLocalText;
+/// The space of a page, on its tree node.
+mod space;
+pub use space::Placed;
 
-mod unseen;
-pub use unseen::{BlockWrite, DroppedCopy, MoveSaw, NodeTrace, UnseenWrites};
+mod purged;
+
+mod removals;
+pub use removals::MergedCopies;
+
+mod rows;
+pub use purged::KeptLocalText;
+pub use rows::BlockRow;
 
 /// The seeded spaces' blocks, imported from one fixed change on every device.
 mod seeded;
@@ -728,6 +764,16 @@ fn read_text(map: &LoroMap, key: &str) -> Result<String, AppError> {
         ))
     })?;
     Ok(text.to_string())
+}
+
+/// The epoch-ms a `deleted_at` slot holds. It is written in decimal; an old doc
+/// can hold an RFC-3339 text.
+pub fn deleted_at_ms(slot: &str) -> Result<i64, AppError> {
+    slot.parse().or_else(|_| {
+        chrono::DateTime::parse_from_rfc3339(slot)
+            .map(|at| at.timestamp_millis())
+            .map_err(|e| AppError::validation(format!("loro: deleted_at {slot:?} is no time: {e}")))
+    })
 }
 
 /// Read a node-meta `deleted_at` slot: `None` for an absent slot or an
@@ -904,6 +950,8 @@ pub(crate) mod test_log_capture {
     }
 }
 
+#[cfg(test)]
+mod trash_tests;
 #[cfg(test)]
 mod tests {
     use super::peer_id_from_device_id;
@@ -1100,7 +1148,7 @@ mod tests {
         use super::peer_id_for_epoch;
         assert_eq!(
             peer_id_for_epoch("01ARZ3NDEKTSV4RRFFQ69G5FAV", 1),
-            0xd95d_315c_0529_08ad_u64,
+            0x595d_315c_0529_08ad_u64,
         );
         assert_eq!(
             peer_id_for_epoch("01ARZ3NDEKTSV4RRFFQ69G5FAV", 2),
@@ -2121,7 +2169,7 @@ mod tests {
             .doc
             .export(ExportMode::Snapshot)
             .expect("equal export");
-        other.apply_restore_block("X").expect("one meta op");
+        other.apply_delete_block("X", "1").expect("one meta op");
         let beyond = other
             .doc
             .export(ExportMode::Snapshot)
@@ -2826,40 +2874,37 @@ mod op_coverage_tests {
     }
 
     /// A tag map kept for a block the doc no longer holds gives no
-    /// edge. A tag added on one device while another moves the block to a new
-    /// space leaves that map in the old doc, since the move's prune found none
-    /// to delete; the doc that holds the block has its tags.
+    /// edge. A tag added on one device while another deletes the block for good
+    /// leaves that map.
     #[test]
     fn read_tag_edges_skips_a_block_the_doc_no_longer_holds_6236() {
-        let mut old_doc = LoroEngine::with_peer_id("DEV-OLD").expect("old doc");
+        let mut purger = LoroEngine::with_peer_id("DEV-PURGER").expect("purger");
         for (block, position) in [(BLOCK_A, 0), (BLOCK_B, 1)] {
-            old_doc
+            purger
                 .apply_create_block(block, "content", "", None, position)
                 .expect("create");
         }
-        old_doc.apply_add_tag(BLOCK_B, TAG_Y).expect("tag B");
+        purger.apply_add_tag(BLOCK_B, TAG_Y).expect("tag B");
         let mut tagger = LoroEngine::with_peer_id("DEV-TAGGER").expect("tagger");
         tagger
-            .import(&old_doc.export_snapshot().expect("export"))
+            .import(&purger.export_snapshot().expect("export"))
             .expect("the tagger sees both blocks");
-        old_doc
-            .apply_purge_block(BLOCK_A)
-            .expect("the move prunes A");
+        purger.remove_block(BLOCK_A);
         tagger.apply_add_tag(BLOCK_A, TAG_X).expect("tag A");
-        old_doc
+        purger
             .import(&tagger.export_snapshot().expect("export"))
             .expect("the docs merge");
 
         assert_eq!(
             (
-                old_doc.contains_block(BLOCK_A),
-                old_doc.read_tags(BLOCK_A).expect("read A's tags"),
+                purger.contains_block(BLOCK_A),
+                purger.read_tags(BLOCK_A).expect("read A's tags"),
             ),
             (false, vec![TAG_X.to_owned()]),
             "precondition: the merge leaves a tag map for a block the doc no longer holds"
         );
         assert_eq!(
-            old_doc.read_tag_edges().expect("read edges"),
+            purger.read_tag_edges().expect("read edges"),
             vec![(BLOCK_B.to_owned(), TAG_Y.to_owned())],
             "B's edge, and none from A's map"
         );
@@ -3024,10 +3069,6 @@ mod op_coverage_tests {
     #[test]
     fn apply_purge_block_removes_block() {
         let mut engine = engine_with_block(BLOCK_A);
-        // Seed properties + tag so we can assert purge cascades.
-        engine
-            .apply_set_property(BLOCK_A, "k", Some("v"))
-            .expect("set prop");
         engine.apply_add_tag(BLOCK_A, TAG_X).expect("add tag");
 
         engine.apply_purge_block(BLOCK_A).expect("purge");
@@ -3036,14 +3077,7 @@ mod op_coverage_tests {
             engine.read_block(BLOCK_A).unwrap().is_none(),
             "purged block must be absent"
         );
-        assert!(
-            engine.read_property_typed(BLOCK_A, "k").unwrap().is_none(),
-            "purged block's properties must be wiped"
-        );
-        assert!(
-            engine.read_tags(BLOCK_A).unwrap().is_empty(),
-            "purged block's tags must be wiped"
-        );
+        assert_eq!(engine.read_tag_edges().unwrap(), []);
     }
 
     #[test]
@@ -3068,43 +3102,6 @@ mod op_coverage_tests {
         // BLOCK_B must survive untouched.
         let snap_b = engine.read_block(BLOCK_B).unwrap().expect("B present");
         assert_eq!(snap_b.content, "world");
-    }
-
-    /// Out-of-order replay can leave `block_properties` / `block_tags`
-    /// entries for a block that has no tree node (its ops arrived before its
-    /// create, or after a concurrent purge). Purging that id must still sweep
-    /// those entries — the idempotent-cleanup half of `apply_purge_block`.
-    #[test]
-    fn apply_purge_block_sweeps_entries_of_a_block_with_no_tree_node() {
-        let mut engine = LoroEngine::new();
-        engine
-            .apply_set_property(BLOCK_A, "k", Some("v"))
-            .expect("set prop");
-        engine.apply_add_tag(BLOCK_A, TAG_X).expect("add tag");
-        assert!(
-            engine.read_block(BLOCK_A).unwrap().is_none(),
-            "precondition: no tree node"
-        );
-        assert!(
-            engine.read_property_typed(BLOCK_A, "k").unwrap().is_some(),
-            "precondition: the property entry exists without a node"
-        );
-        assert_eq!(
-            engine.read_tags(BLOCK_A).unwrap(),
-            vec![TAG_X.to_string()],
-            "precondition: the tag entry exists without a node"
-        );
-
-        engine.apply_purge_block(BLOCK_A).expect("purge");
-
-        assert!(
-            engine.read_property_typed(BLOCK_A, "k").unwrap().is_none(),
-            "purge must sweep the node-less block's property entry"
-        );
-        assert!(
-            engine.read_tags(BLOCK_A).unwrap().is_empty(),
-            "purge must sweep the node-less block's tag entry"
-        );
     }
 
     // ── DeleteProperty ────────────────────────────────────────────────
@@ -3732,62 +3729,6 @@ mod tree_tests {
         assert!(b.read_block("c").unwrap().is_none());
         assert!(b.read_block("g").unwrap().is_none());
         assert_eq!(b.count_alive_blocks().unwrap(), 0);
-    }
-
-    /// Purging the seed must also wipe every DESCENDANT's
-    /// `block_properties` and `block_tags` entries from the LoroDoc, not
-    /// just the seed's. The purge command emits a single seed `PurgeBlock`
-    /// and SQL-cascades descendants; the engine has no per-descendant
-    /// fan-out, so `apply_purge_block` must prune the whole subtree's map
-    /// entries locally or they leak into the doc/snapshot forever (and are
-    /// exported to peers), breaking engine/SQL parity. Fails pre-fix: the
-    /// child's property/tag entries linger after the parent is purged.
-    #[test]
-    fn purge_parent_wipes_descendant_property_and_tag_entries() {
-        // A tag id (raw ULID, as `apply_add_tag` expects).
-        const TAG: &str = "01HZ00000000000000000000T1";
-
-        let mut a = LoroEngine::with_peer_id("DEV-2694").unwrap();
-        a.apply_create_block("p", "page", "P", None, 0).unwrap();
-        a.apply_create_block("c", "content", "C", Some("p"), 0)
-            .unwrap();
-        // Property AND tag live on the CHILD, not the seed.
-        a.apply_set_property("c", "k", Some("v")).unwrap();
-        a.apply_add_tag("c", TAG).unwrap();
-
-        // Precondition: the child's raw map entries exist before the purge.
-        assert!(
-            a.doc.get_map(BLOCK_PROPERTIES_ROOT).get("c").is_some(),
-            "precondition: child must have a block_properties entry"
-        );
-        assert!(
-            a.doc.get_map(BLOCK_TAGS_ROOT).get("c").is_some(),
-            "precondition: child must have a block_tags entry"
-        );
-
-        // Purge the SEED only (mirrors the command's single-op cascade).
-        a.apply_purge_block("p").unwrap();
-
-        // The child's raw map entries must be GONE from the LoroDoc — not
-        // merely the seed's. Without the descendant loop these linger and
-        // bloat the doc/snapshot, and get exported to peers.
-        assert!(
-            a.doc.get_map(BLOCK_PROPERTIES_ROOT).get("c").is_none(),
-            "purged descendant must not leak a block_properties entry"
-        );
-        assert!(
-            a.doc.get_map(BLOCK_TAGS_ROOT).get("c").is_none(),
-            "purged descendant must not leak a block_tags entry"
-        );
-        // The public read surface agrees (both read the raw maps directly).
-        assert!(
-            a.read_property_typed("c", "k").unwrap().is_none(),
-            "purged descendant's property must be unreadable"
-        );
-        assert!(
-            a.read_tags("c").unwrap().is_empty(),
-            "purged descendant's tags must be unreadable"
-        );
     }
 
     /// A cyclic move skips the reparent; the node keeps its current parent and

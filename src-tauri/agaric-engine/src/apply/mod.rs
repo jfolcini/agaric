@@ -1,9 +1,8 @@
 //! The per-op apply kernel: the projection that turns one op-log record into
-//! materialised SQL and drives the per-space Loro engine.
+//! materialised SQL and drives the engine.
 //!
 //! - `kernel`: `apply_op_projected`, `apply_op_tx`, `advance_apply_cursor`,
-//!   the `ChunkAccumulator` / `ApplyEffects` types, and the descendant-cohort
-//!   collectors (`collect_restore_cohort` / `collect_delete_cohort`).
+//!   the `ChunkAccumulator` / `ApplyEffects` types.
 //! - `loro_apply`: the engine-routed `apply_*_via_loro` handlers + the SQL
 //!   purge cascade.
 //! - `sql_only`: the `apply_*_sql_only` projection fallbacks.
@@ -32,7 +31,6 @@ use agaric_store::op_log::OpRecord;
 use agaric_store::tag_inheritance;
 
 pub mod attachments;
-pub mod awaiting_move;
 pub mod kernel;
 pub mod loro_apply;
 pub mod pages_cache;

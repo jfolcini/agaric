@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH restored(id) AS (SELECT value FROM json_each(?))\n           SELECT id AS \"id!: String\" FROM blocks\n            WHERE id IN (SELECT id FROM restored)\n              AND (block_type = 'page' OR parent_id IS NULL\n                   OR parent_id NOT IN (SELECT id FROM restored))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b319fc7ba0b10af3939b9e41894772c52f90ca44bdc0e3193aa7f43b2004371c"
+}

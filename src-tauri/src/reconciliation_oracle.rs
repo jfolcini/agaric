@@ -89,8 +89,8 @@
 //! | `block_tag_inherited` (tag inheritance) | `blocks` — `parent_id`, `deleted_at` — **and** `block_tags` | the in-transaction arms of `tag_inheritance::apply_op_tag_inheritance`, the purge cascades, `loro_sync`'s Pass C (a remote delete) and post-import refresh / `rebuild_all` (the `RebuildTagInheritanceCache` task) — row membership in [`reconcile`], `inherited_from` in [`diff_block_tag_inherited_provenance`] only |
 //! | SQL `blocks` ITSELF against the Loro engine | the live engine docs — not a SQL table | the per-op projections in `loro::projection` (`project_*_to_sql`) after every engine apply / the SQL-only fallbacks, which write SQL without the engine — audited by [`reconcile_engine`], NOT by [`reconcile`] |
 //! | SQL `attachments` against the Loro engine | the attachment entries the live engine docs' nodes hold | `apply::attachments` (the op path) / `reproject_attachments_from_engine` (imports and recovery) / `repair::attachments` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
-//! | SQL `block_tags` and `page_aliases` against the Loro engine | each space doc's tag maps and `page_aliases` root, for the blocks both sides hold | `project_add_tag_to_sql` / `project_remove_tag_to_sql` and `project_add_page_alias_to_sql` / `project_remove_page_alias_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_tags_from_engine` and `reproject_page_aliases_from_engine` (imports and recovery) / `project_dropped_tags` (a tag the FK guard dropped, once the tag has a row) / `project_unheld_page_alias_claims` (the hand-off to the next claimant, at a local commit, a sync import and the deferred-purge sweep) / `repair::page_aliases` (the boot backfill) / the purge cascades — audited by [`reconcile_engine`], NOT by [`reconcile`] |
-//! | SQL `block_properties` and `property_definitions` against the Loro engine | each held node's property map, typed by its space's `property_definitions` rows and the built-ins, for the blocks both sides hold; each space doc's `property_definitions` root | `project_set_property_to_sql` / `project_delete_property_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_properties_from_engine` (imports and recovery) / `reproject_key_values` and `project_property_value_writes` (retypes and rewrites) / `project_dropped_refs` (a ref the FK guard dropped, once its target has a row) / the rename projections / the purge cascades; `project_property_def_to_sql` (every definition op, `project_pass_defs`, recovery) / `repair::property_definitions` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
+//! | SQL `block_tags` and `page_aliases` against the Loro engine | the document's tag maps and `page_aliases` root, for the blocks both sides hold | `project_add_tag_to_sql` / `project_remove_tag_to_sql` and `project_add_page_alias_to_sql` / `project_remove_page_alias_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_tags_from_engine` and `reproject_page_aliases_from_engine` (imports and recovery) / `project_dropped_tags` (a tag the FK guard dropped, once the tag has a row) / `project_unheld_page_alias_claims` (the hand-off to the next claimant, at a local commit and a sync import) / `repair::page_aliases` (the boot backfill) / the purge cascades — audited by [`reconcile_engine`], NOT by [`reconcile`] |
+//! | SQL `block_properties` and `property_definitions` against the Loro engine | each held node's property map, typed by its space's `property_definitions` rows and the built-ins, for the blocks both sides hold; each document's `property_definitions` root | `project_set_property_to_sql` / `project_delete_property_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_properties_from_engine` (imports and recovery) / `reproject_key_values` and `project_property_value_writes` (retypes and rewrites) / `project_dropped_refs` (a ref the FK guard dropped, once its target has a row) / the rename projections / the purge cascades; `project_property_def_to_sql` (every definition op, `project_pass_defs`, recovery) / `repair::property_definitions` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
 //! | `spaces`, the registry | `block_properties` — the `is_space = 'true'` rows, a soft-deleted space's included | the `spaces_register_is_space` trigger (migration 0089), fired by every `is_space` property insert / the FK cascade of a purge (the only removal) — in [`reconcile`] |
 //!
 //! # `page_link_cache` has NO synchronous arm at all
@@ -264,9 +264,6 @@ pub struct BaseBlock {
     /// The dense sibling rank the engine's tree order projects to. Read only
     /// to compare against the engine.
     position: Option<i64>,
-    /// In `sync_deferred_purges`: a sync import took the block out of
-    /// its doc and the next completed pull purges it.
-    awaiting_purge: bool,
 }
 
 /// One `attachments` row: the columns the blob store depends on, and the ones
@@ -295,11 +292,9 @@ async fn dump_blocks(pool: &SqlitePool) -> Result<Vec<BaseBlock>, AppError> {
     )
     .fetch_all(pool)
     .await?;
-    let awaiting_purge = dump_deferred_purges(pool).await?;
     Ok(rows
         .into_iter()
         .map(|r| BaseBlock {
-            awaiting_purge: awaiting_purge.contains(&r.id),
             id: r.id,
             parent_id: r.parent_id,
             page_id: r.page_id,
@@ -1803,6 +1798,8 @@ const ENGINE_PROMOTED_COLUMNS: [(&str, &str); 4] = [
 
 /// One engine node, reduced to the `blocks` columns the engine owns.
 struct EngineBlock {
+    /// The space of the page it is on.
+    space: Option<String>,
     block_type: String,
     content: String,
     parent_id: Option<String>,
@@ -1850,11 +1847,11 @@ struct EngineView {
 type EngineSpace = (
     Vec<(String, EngineBlock)>,
     Vec<(String, agaric_engine::loro::engine::EngineAttachment)>,
-    Vec<(String, PropertyDefState)>,
+    Vec<((String, String), PropertyDefState)>,
 );
 
 /// Every node of one exported doc: the import-then-read that
-/// `db::recovery::engine::reproject_space_from_engine` runs on a persisted snapshot,
+/// `db::recovery::engine::reproject_engine` runs on a persisted snapshot,
 /// without its SQL writes.
 fn read_engine_space(bytes: &[u8]) -> Result<EngineSpace, AppError> {
     let mut engine = agaric_engine::loro::engine::LoroEngine::new();
@@ -1881,19 +1878,36 @@ fn read_engine_space(bytes: &[u8]) -> Result<EngineSpace, AppError> {
         out.push((
             block_id.to_owned(),
             EngineBlock {
+                space: core.space,
                 block_type: core.block_type,
                 content: core.content,
                 parent_id: core.parent_id,
                 position: core.position,
                 promoted,
-                live: engine.read_deleted_at(block_id)?.is_none(),
+                live: engine.deleted_at_ms(block_id)?.is_none(),
                 tags: engine.read_tags(block_id)?,
                 aliases: engine.read_page_aliases(block_id)?,
                 properties,
             },
         ));
     }
-    Ok((out, attachments, engine.read_property_defs()?))
+    let held: BTreeSet<String> = out.iter().map(|(id, _)| id.clone()).collect();
+    let mut definitions = Vec::new();
+    for slot in engine.property_def_slots() {
+        let Some((space, key)) = agaric_engine::loro::engine::def_slot_parts(&slot) else {
+            return Err(AppError::validation(format!(
+                "no space in definition {slot}"
+            )));
+        };
+        // A space deleted for good leaves its definitions in the document.
+        if !held.contains(space) {
+            continue;
+        }
+        if let Some(def) = engine.read_property_def(space, key)? {
+            definitions.push(((space.to_owned(), key.to_owned()), def));
+        }
+    }
+    Ok((out, attachments, definitions))
 }
 
 /// Read every engine the registry holds.
@@ -1907,37 +1921,36 @@ fn read_engine_view(
     registry: &agaric_engine::loro::registry::LoroEngineRegistry,
 ) -> Result<EngineView, AppError> {
     let mut view = EngineView::default();
-    for (space_id, bytes) in registry.snapshot_all_engines() {
-        let space_id = space_id.as_str().to_owned();
+    for (_, bytes) in registry.snapshot_all_engines() {
         let (blocks, attachments, definitions) = read_engine_space(&bytes?)?;
+        let mut space_of = BTreeMap::new();
         for (block_id, block) in blocks {
+            let space_id = block.space.clone().unwrap_or_default();
+            space_of.insert(block_id.clone(), space_id.clone());
             view.nodes
                 .entry(block_id.clone())
                 .or_default()
                 .push(space_id.clone());
-            view.blocks.insert((space_id.clone(), block_id), block);
+            view.spaces.insert(space_id.clone());
+            view.blocks.insert((space_id, block_id), block);
         }
-        for (key, def) in definitions {
-            view.definitions.insert((space_id.clone(), key), def);
-        }
+        view.definitions.extend(definitions);
         for (block_id, entry) in attachments {
             view.attachments.insert(
                 entry.attachment_id.clone(),
                 EngineAttachmentEntry {
-                    space_id: space_id.clone(),
+                    space_id: space_of[&block_id].clone(),
                     block_id,
                     entry,
                 },
             );
         }
-        view.spaces.insert(space_id);
     }
     Ok(view)
 }
 
 const ENGINE_ROW_MISSING_OWNER: &str = "the block's ops took the SQL-only fallback \
-     (SqlOnlyFallbackReason::EngineMissingTarget, or SpaceUnresolved before its space \
-     resolved) and nothing replayed them into the engine: since #5418 a snapshot pass advances \
+     and nothing replayed them into the engine: since #5418 a snapshot pass advances \
      the apply cursor, so boot replays only the ops after it. The engine is what syncs and what \
      an engine-first recovery reprojects, so this block reaches no peer and does not survive \
      that recovery";
@@ -1952,33 +1965,27 @@ const ENGINE_COLUMN_OWNER: &str = "the per-op projections in agaric-engine's lor
      window): SQL shows one value while the next sync merge and an engine-first recovery act \
      on the engine's";
 
-const ENGINE_LIVENESS_SQL_LIVE_OWNER: &str = "a restore that reached SQL but not the engine \
-     (dispatch_restored skipped the block), or a delete whose SQL projection never committed: \
+const ENGINE_LIVENESS_SQL_LIVE_OWNER: &str = "a restore that reached SQL but not the engine, \
+     or a delete whose SQL projection never committed: \
      the next import of this space reads the register and moves the block to the Trash, and a \
      peer already shows it there";
 
-const ENGINE_LIVENESS_OWNER: &str = "a delete that reached SQL but not the engine: the \
-     cohort fan-out (dispatch_delete_descendants) skipped the block, or a \
-     delete replayed at boot that could not resolve its space (#5630). While it stands the \
-     #1257 freshness gate in loro_sync::prepare_outgoing refuses to export this space, so \
-     sync stops for it";
+const ENGINE_LIVENESS_OWNER: &str = "a delete that reached SQL but not the engine: one \
+     that could not resolve its space (#5630), or a restore the engine took and SQL did not. \
+     No other device hears of it, and the next import that touches the block projects the \
+     engine's side";
 
 /// Row membership in both directions: an engine node SQL has no row for, and
 /// a LIVE SQL block whose resolved space has a doc that lacks it. A block
 /// whose space resolves to nothing, or to a space with no engine, is expected
 /// in no doc; a tombstone is left out the way `resolve_block_space` leaves it
-/// out when routing an op. So is a block in `sync_deferred_purges`: a sync
-/// import took it out of its doc, and the next completed pull purges it, or
-/// keeps it if another space's doc claims it.
+/// out when routing an op.
 fn diff_engine_membership(
     view: &EngineView,
     by_id: &BTreeMap<&str, &BaseBlock>,
     out: &mut Vec<Divergence>,
 ) {
-    for (block_id, block) in by_id {
-        if block.awaiting_purge {
-            continue;
-        }
+    for block_id in by_id.keys() {
         let Some(space_id) = fold_block_space(by_id, block_id) else {
             continue;
         };
@@ -2011,33 +2018,21 @@ fn diff_engine_membership(
     }
 }
 
-const ENGINE_COPIES_OWNER: &str = "two devices moved the block's page before they met: to \
-     one space, where each seeded a node of its own, or to two, where each doc kept its copy. A \
-     sync import that brings the second node merges the first kind, and the end of a pull \
-     keeps the copy moved last of the second (loro_sync::keep_latest_moves); a vault left this \
-     way by an older build shows one copy and syncs edits to whichever the device reads";
+const ENGINE_COPIES_OWNER: &str = "two devices each made a node for one block id: the app shows \
+     and edits one of them, the one with the smallest tree id, and the other's children are out \
+     of reach";
 
-/// A block more than one doc node carries: twice in one space's doc, or once
-/// in each of several. A block in `sync_deferred_purges` is left out, as in
-/// [`diff_engine_membership`]: the pull that recorded it settles it when it
-/// ends.
-fn diff_engine_copies(
-    view: &EngineView,
-    by_id: &BTreeMap<&str, &BaseBlock>,
-    out: &mut Vec<Divergence>,
-) {
+/// A block more than one node of the document carries.
+fn diff_engine_copies(view: &EngineView, out: &mut Vec<Divergence>) {
     for (block_id, spaces) in &view.nodes {
-        let awaiting = by_id
-            .get(block_id.as_str())
-            .is_some_and(|b| b.awaiting_purge);
-        if spaces.len() < 2 || awaiting {
+        if spaces.len() < 2 {
             continue;
         }
         out.push(Divergence {
             artefact: "engine.blocks.copies",
             key: block_id.clone(),
-            expected: "one node, in one space's doc".to_owned(),
-            actual: format!("a node in each of the docs of {}", spaces.join(", ")),
+            expected: "one node".to_owned(),
+            actual: format!("a node in each of the spaces {}", spaces.join(", ")),
             owner: ENGINE_COPIES_OWNER,
         });
     }
@@ -2113,14 +2108,22 @@ fn liveness_divergence(
     }
 }
 
+/// The space SQL stamps on `block_id`. A space's own block names none, and a
+/// purged space registers no row to name.
+fn expected_space<'a>(
+    engine: &'a EngineBlock,
+    block_id: &str,
+    by_id: &BTreeMap<&str, &BaseBlock>,
+) -> Option<&'a str> {
+    let space = engine.space.as_deref()?;
+    (space != block_id && by_id.contains_key(space)).then_some(space)
+}
+
 /// Every engine-owned column of every node SQL also holds, then liveness in
 /// both directions.
 ///
-/// `deleted_at` is not compared value for value: a cascade member's register
-/// holds the cohort's timestamp or the seed's own
-/// (`reproject_block_deleted_at_from_engine`). Whether a node carries one is
-/// compared: every path that deletes or restores a row in SQL mirrors it onto
-/// the node's own register. SQL NULL content reads as the empty string the
+/// Whether the engine and SQL hold a block deleted is compared, not when: a
+/// block below a deleted page has no time of its own to compare. SQL NULL content reads as the empty string the
 /// engine holds for it.
 fn diff_engine_columns(
     view: &EngineView,
@@ -2155,6 +2158,14 @@ fn diff_engine_columns(
             "engine.blocks.block_type",
             engine.block_type.clone(),
             sql.block_type.clone(),
+            o,
+        );
+        let space = expected_space(engine, block_id, by_id);
+        let sql_space = sql.space_id.as_deref();
+        differ(
+            "engine.blocks.space_id",
+            format!("{space:?}"),
+            format!("{sql_space:?}"),
             o,
         );
         differ(
@@ -2341,8 +2352,8 @@ const ENGINE_PAGE_ALIASES_OWNER: &str = "the alias writers in agaric-engine: \
      project_add_page_alias_to_sql / project_remove_page_alias_to_sql after the engine apply \
      (the local apply arms, the op-log recovery arms), reproject_page_aliases_from_engine \
      (sync import, engine-first recovery; it gives a contested alias to the lower page id), \
-     project_unheld_page_alias_claims (a local commit, a sync import and the deferred-purge \
-     sweep; it hands an alias whose holder dropped it or was purged to the next claimant), \
+     project_unheld_page_alias_claims (a local commit and a sync import; it \
+     hands an alias whose holder dropped it or was purged to the next claimant), \
      the purge cascades, and repair::page_aliases, the boot backfill of rows written before \
      #5387";
 
@@ -2925,7 +2936,7 @@ pub fn reconcile_engine(
     let by_id: BTreeMap<&str, &BaseBlock> = blocks.iter().map(|b| (b.id.as_str(), b)).collect();
     let mut out = Vec::new();
     diff_engine_membership(&view, &by_id, &mut out);
-    diff_engine_copies(&view, &by_id, &mut out);
+    diff_engine_copies(&view, &mut out);
     diff_engine_columns(&view, &by_id, &mut out);
     diff_engine_attachments(&view, &by_id, attachments, &mut out);
     diff_engine_tags_and_aliases(&view, &by_id, block_tags, page_aliases, &mut out);
@@ -4565,14 +4576,6 @@ pub fn reconcile_block_id_form(blocks: &[BaseBlock]) -> Vec<Divergence> {
             })
         })
         .collect()
-}
-
-/// The blocks a sync import left awaiting their purge.
-async fn dump_deferred_purges(pool: &SqlitePool) -> Result<BTreeSet<String>, AppError> {
-    let rows = sqlx::query_scalar!("SELECT block_id FROM sync_deferred_purges")
-        .fetch_all(pool)
-        .await?;
-    Ok(rows.into_iter().collect())
 }
 
 #[cfg(test)]

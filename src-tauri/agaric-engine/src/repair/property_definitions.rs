@@ -2,7 +2,7 @@
 //! ops.
 //!
 //! A `property_definitions` row written before #5841 has no op and no entry in
-//! its space's Loro doc, so it never reaches another device and an engine
+//! the document, so it never reaches another device and an engine
 //! reprojection does not know it. Each such row gets the `SetPropertyDef` the
 //! definition writer appends now: ordinary ops, not a migration (invariant 2).
 //! Each device backfills its own rows, and the root's per-key last-writer-wins
@@ -12,6 +12,7 @@
 //! Idempotent by construction: a backfilled row's key is in its space's root,
 //! so it is not a candidate on the next run.
 
+use crate::loro::doc_key::doc_of;
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
 use agaric_store::db::now_ms;
@@ -22,6 +23,7 @@ use agaric_store::task_locals::ACTOR;
 
 use super::{RepairOp, housekeeping};
 use crate::apply::kernel::apply_op_projected;
+use crate::apply::property_defs::drop_defs_of_no_space;
 use crate::loro::shared::LoroState;
 
 /// What one run of the definition backfill did.
@@ -53,8 +55,8 @@ async fn select_unbackfilled(
         {
             let mut guard = state
                 .registry
-                .for_space(&SpaceId::from_trusted(&row.space_id), device_id)?;
-            let keys = guard.engine_mut().read_property_defs()?;
+                .for_doc(&doc_of(&SpaceId::from_trusted(&row.space_id)), device_id)?;
+            let keys = guard.engine_mut().read_property_defs(&row.space_id)?;
             held = Some((
                 row.space_id.clone(),
                 keys.into_iter().map(|(k, _)| k).collect(),
@@ -81,12 +83,14 @@ async fn select_unbackfilled(
     Ok(missing)
 }
 
-/// Emit a `SetPropertyDef` for every definition row its space's doc lacks.
+/// Emit a `SetPropertyDef` for every definition row the document lacks.
 pub async fn repair_property_definitions(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,
     device_id: &str,
 ) -> Result<PropertyDefinitionRepair, AppError> {
+    // An older build left the rows of a space it deleted for good.
+    drop_defs_of_no_space(tx).await?;
     let missing = select_unbackfilled(tx, state, device_id).await?;
     ACTOR
         .scope(housekeeping("property_definitions"), async {
@@ -141,9 +145,9 @@ mod tests {
     fn root_keys(state: &LoroState, space: &str) -> Vec<String> {
         let mut guard = state
             .registry
-            .for_space(&SpaceId::from_trusted(space), DEV)
+            .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEV)
             .unwrap();
-        let defs = guard.engine_mut().read_property_defs().unwrap();
+        let defs = guard.engine_mut().read_property_defs(space).unwrap();
         defs.into_iter().map(|(key, _)| key).collect()
     }
 
@@ -196,6 +200,25 @@ mod tests {
             ],
             "ops on the space, and housekeeping so they are outside undo"
         );
+    }
+
+    #[tokio::test]
+    async fn a_row_of_a_space_that_is_gone_goes_and_reaches_no_document_7901() {
+        const GONE: &str = "01HZ0000000000000000007901";
+        let (pool, _tmp) = pool_with_spaces().await;
+        let state = LoroState::new();
+        legacy_def(&pool, GONE, "stage", "text").await;
+        legacy_def(&pool, SPACE_WORK_ULID, "stage", "text").await;
+
+        let report = run(&pool, &state).await;
+
+        assert_eq!(report.ops.len(), 1, "Work's alone");
+        assert_eq!(root_keys(&state, GONE), Vec::<String>::new());
+        let left: Vec<String> = sqlx::query_scalar("SELECT space_id FROM property_definitions")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, [SPACE_WORK_ULID]);
     }
 
     #[tokio::test]

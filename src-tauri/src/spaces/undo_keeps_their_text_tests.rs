@@ -6,8 +6,6 @@ use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::ulid::BlockId;
 use agaric_store::op::OpRef;
 
-const SPACE: [&str; 1] = [SPACE_PERSONAL_ULID];
-
 impl Device {
     /// Edit `block`. Returns the edit's op, which an undo names.
     async fn write(&self, block: &BlockId, text: &str) -> OpRef {
@@ -35,12 +33,12 @@ async fn undo_and_redo_of_an_edit_keep_what_another_device_wrote_in_the_line() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
     let line = a.block(&page, "milk").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
 
     let bread = b.write(&line, "bread, milk").await;
     let two = b.write(&line, "two bread, milk").await;
     a.edit(&line, "milk and eggs").await;
-    b.pull(&a, &SPACE).await;
+    b.pull(&a).await;
     assert_eq!(b.text(&line).await, "two bread, milk and eggs");
 
     let two = b.undo(two).await;
@@ -53,8 +51,8 @@ async fn undo_and_redo_of_an_edit_keep_what_another_device_wrote_in_the_line() {
     b.redo(two).await;
     assert_eq!(b.text(&line).await, "two bread, milk and eggs");
 
-    settle(&a, &b, &SPACE).await;
-    assert_same_notes(&a, &b, &SPACE).await;
+    settle(&a, &b).await;
+    assert_same_notes(&a, &b).await;
 }
 
 /// A revert from the History view puts back the text it shows, without what
@@ -64,11 +62,11 @@ async fn a_revert_from_history_puts_back_the_text_it_shows() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
     let line = a.block(&page, "milk").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
 
     let bread = b.write(&line, "bread, milk").await;
     a.edit(&line, "milk and eggs").await;
-    b.pull(&a, &SPACE).await;
+    b.pull(&a).await;
     assert_eq!(b.text(&line).await, "bread, milk and eggs");
 
     crate::commands::revert_ops_inner(&b.pool, b.id, &b.mat, vec![bread])
@@ -84,12 +82,12 @@ async fn undo_puts_back_once_what_the_undo_of_another_device_wrote_again() {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let page = a.page("Shopping", SPACE_PERSONAL_ULID).await;
     let line = a.block(&page, "一二三四").await;
-    met(&a, &b, &SPACE).await;
+    met(&a, &b).await;
 
     let theirs = a.write(&line, "一二万丈").await;
     a.undo(theirs).await;
     let ours = b.write(&line, "一丒专且四").await;
-    b.pull(&a, &SPACE).await;
+    b.pull(&a).await;
     let merged = "一丒专且三四";
     assert_eq!(b.text(&line).await, merged);
 
@@ -98,8 +96,8 @@ async fn undo_puts_back_once_what_the_undo_of_another_device_wrote_again() {
     b.redo(undone).await;
     assert_eq!(b.text(&line).await, merged);
 
-    settle(&a, &b, &SPACE).await;
-    assert_same_notes(&a, &b, &SPACE).await;
+    settle(&a, &b).await;
+    assert_same_notes(&a, &b).await;
 }
 
 /// B shortens a full line, then A writes in it: the old text and A's words do not
@@ -112,12 +110,12 @@ async fn undo_does_not_make_a_text_longer_than_a_block_holds() {
     for (theirs, fits) in [(" eggs", true), (" eggs!", false)] {
         let old = format!("{} milk", "x".repeat(FULL - " milk".len() - " eggs".len()));
         let line = a.block(&page, &old).await;
-        met(&a, &b, &SPACE).await;
+        met(&a, &b).await;
 
         let ours = b.write(&line, "y milk").await;
-        a.pull(&b, &SPACE).await;
+        a.pull(&b).await;
         a.edit(&line, &format!("y milk{theirs}")).await;
-        b.pull(&a, &SPACE).await;
+        b.pull(&a).await;
         assert_eq!(b.text(&line).await, format!("y milk{theirs}"));
 
         b.undo(ours).await;

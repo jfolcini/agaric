@@ -9,6 +9,7 @@
 //! lists in page history and reaches other devices on an ordinary sync. See
 //! `docs/architecture/data-and-events.md § Op log`.
 
+use agaric_engine::loro::doc_key::doc_of;
 use serde::Serialize;
 use specta::Type;
 use sqlx::SqlitePool;
@@ -170,7 +171,7 @@ pub(crate) async fn write_page_aliases_in_tx(
     // row; left there, a reprojection would hand it back.
     let mut engine_held = Vec::new();
     if let Some(space) = agaric_store::space::resolve_block_space(&mut ***tx, &page).await? {
-        let mut guard = state.registry.for_space(&space, device_id)?;
+        let mut guard = state.registry.for_doc(&doc_of(&space), device_id)?;
         engine_held = guard
             .engine_mut()
             .read_page_aliases(page_id)?

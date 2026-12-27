@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use agaric_engine::loro::doc_key::doc_of;
 use agaric_store::op::{
     CreateBlockPayload, DeletePropertyPayload, EditBlockPayload, OpPayload, OpRef,
     RemoveTagPayload, SetPropertyPayload,
@@ -2507,13 +2508,13 @@ async fn revert_move_block_restores_original_position() {
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    // Move child to P2 at index 7 (0-based slot ⇒ provisional rank 8).
+    // Move child to P2 at index 7, past the end.
     move_block_inner(&pool, DEV, &mat, child.id.clone(), Some(p2.id.clone()), 7)
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
 
-    // Verify it's at P2, provisional rank 8 (new_index 7 + 1).
+    // Verify it's at P2.
     let before = get_block_inner(&pool, child.id.clone()).await.unwrap();
     assert_eq!(
         before
@@ -2523,11 +2524,7 @@ async fn revert_move_block_restores_original_position() {
         Some(p2.id.as_str()),
         "block should be under P2 after move"
     );
-    assert_eq!(
-        before.position,
-        Some(8),
-        "new_index 7 ⇒ provisional dense rank 8 after move"
-    );
+    assert_eq!(before.position, Some(1), "the only block under P2");
 
     // Get the move_block op
     let ops = op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
@@ -5396,7 +5393,7 @@ async fn peer_values(pool: &SqlitePool, block: &BlockId) -> PeerValues {
 /// holds no op that set them: the lookup a delete's undo used to rely on finds
 /// nothing there.
 async fn peer_set_properties_synced_to_a() -> PeerSetProperties {
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing};
 
     let (pool_b, _dir_b) = test_pool().await;
     let mat_b = Materializer::new(pool_b.clone());
@@ -5459,16 +5456,15 @@ async fn peer_set_properties_synced_to_a() -> PeerSetProperties {
     .await
     .unwrap();
     settle(&mat_b).await;
-    let msg = prepare_outgoing_for_pool(
+    let msg = prepare_outgoing(
         &pool_b,
         &mat_b.loro_state().registry,
-        &SpaceId::from_trusted(space.as_str()),
+        &doc_of(&SpaceId::from_trusted(space.as_str())),
         OTHER_DEV,
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     mat_b.shutdown();
 
     let (pool, dir) = test_pool().await;
@@ -6633,12 +6629,12 @@ async fn delete_undo_redo_undo_chain_ends_with_block_live() {
 }
 
 // ======================================================================
-// Undo must keep the shared per-space Loro engine in step with SQL —
+// Undo must keep the shared engine in step with SQL —
 // otherwise the NEXT forward move reprojects the whole sibling group
 // from the stale engine order, silently resurrecting the undone move.
 // ======================================================================
 
-/// Seed one pre-existing block into BOTH SQL and the per-space engine tree
+/// Seed one pre-existing block into BOTH SQL and the engine tree
 /// (mirrors `undo_integration.rs::seed_block_both`): a brand-new root page
 /// created via op resolves no space yet and would take the SQL-only fallback,
 /// so pre-existing roots are replayed straight into the engine.
@@ -6655,7 +6651,7 @@ async fn seed_block_into_sql_and_engine(
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     state
         .registry
-        .seed(&space, DEV, |engine| {
+        .seed(&doc_of(&space), DEV, |engine| {
             engine.apply_create_block(id, block_type, content, parent_id, position)
         })
         .expect("seed apply_create_block into engine");
@@ -6676,7 +6672,7 @@ async fn dispatch_op_via_engine(
     settle(mat).await;
 }
 
-/// Undoing a move must drive the SAME reverse move into the per-space engine:
+/// Undoing a move must drive the SAME reverse move into the engine:
 /// the forward move path is engine-authoritative (it translates the requested
 /// slot against the engine's sibling order and reprojects EVERY sibling's SQL
 /// position from it), so a stale engine order silently re-applies the undone
@@ -6713,6 +6709,7 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -6761,7 +6758,10 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
     assert_eq!(sql_order(&pool).await, vec![X, Y, Z], "after undo: X,Y,Z");
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let engine_order = guard
             .engine_mut()
             .children_ordered_block_ids(Some(S1))
@@ -6801,7 +6801,10 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
     // silent regression to the SQL-only fallback fails loudly.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         for id in [S1, X, Y, Z] {
             assert!(
                 guard
@@ -6819,7 +6822,7 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
 }
 
 /// Undo-of-delete (reverse `RestoreBlock`) staleness probe: the SQL restore
-/// must reach the per-space engine too, or the NEXT forward move in the
+/// must reach the engine too, or the NEXT forward move in the
 /// sibling group counts its slot without the restored block.
 ///
 /// Scenario: X,Y,Z → delete X → undo (SQL: X,Y,Z again) → move Z to slot 1.
@@ -6851,6 +6854,7 @@ async fn undo_of_delete_keeps_engine_in_step_for_next_move() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -6914,7 +6918,7 @@ async fn undo_of_delete_keeps_engine_in_step_for_next_move() {
 }
 
 /// Undo-of-create (reverse `DeleteBlock`) staleness probe: the SQL tombstone
-/// must reach the per-space engine too, or the NEXT forward move in the
+/// must reach the engine too, or the NEXT forward move in the
 /// sibling group counts its slot with the undone block still in it.
 ///
 /// Scenario: X,Y → create Z before them (slot 0) → undo (SQL: X,Y) →
@@ -6946,6 +6950,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
                 position: None,
                 index: Some(i64::try_from(i).unwrap()),
                 content: child.into(),
+                space_id: None,
             }),
         )
         .await;
@@ -6963,6 +6968,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
             position: None,
             index: Some(0),
             content: Z.into(),
+            space_id: None,
         }),
     )
     .await;
@@ -8347,6 +8353,7 @@ async fn undo_op_restores_peer_content_for_synced_block_3644() {
             position: Some(1),
             index: None,
             content: "peer text".into(),
+            space_id: None,
         }),
         1_000,
     )
@@ -8810,29 +8817,27 @@ async fn undo_ops_reverses_move_of_appended_block() {
 // Reverse-path parity with the forward path
 // ======================================================================
 
-/// Is `id` a node of `space`'s per-space doc right now?
+/// Does the engine hold `id`, in `space`?
 fn in_doc(state: &agaric_engine::loro::shared::LoroState, space: &str, id: &str) -> bool {
     let space = SpaceId::from_trusted(space);
-    let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
-    let present = guard
-        .engine_mut()
-        .read_block(id)
-        .expect("read_block")
-        .is_some();
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
+    let engine = guard.engine_mut();
+    let held = engine.contains_block(id) && engine.space_of(id).as_deref() == Some(space.as_str());
     drop(guard);
-    present
+    held
 }
 
-/// Undoing a "Move to space" must re-home the page's subtree between
-/// the per-space docs exactly as the forward op did: out of the destination
-/// doc, back into the source doc. The SQL-only reverse left it in the
-/// destination doc, so every later edit took the SQL-only fallback and never
-/// synced.
+/// Undoing a "Move to space" puts the page and its blocks back in the space
+/// they left, in SQL and in the engine: a reverse that wrote SQL alone would
+/// never reach another device.
 ///
 /// Counter-delta test: reads the process-global `sql_only_fallback::count()`
 /// (`src-tauri/tests/AGENTS.md` § "Process-global state"; nextest only).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
+async fn undo_move_to_space_puts_the_page_back_in_its_space_5238() {
     use agaric_engine::apply::sql_only_fallback;
 
     let (pool, _dir) = test_pool().await;
@@ -8862,8 +8867,8 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
     settle(&mat).await;
     for id in [page.as_str(), child.as_str()] {
         assert!(
-            in_doc(state, TEST_SPACE_B_ID, id) && !in_doc(state, TEST_SPACE_ID, id),
-            "sanity: after the move {id} is in B's doc and out of A's"
+            in_doc(state, TEST_SPACE_B_ID, id),
+            "sanity: after the move {id} is in B"
         );
     }
 
@@ -8893,11 +8898,7 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
         );
         assert!(
             in_doc(state, TEST_SPACE_ID, id),
-            "{id}: the undo must hydrate the page back into A's doc"
-        );
-        assert!(
-            !in_doc(state, TEST_SPACE_B_ID, id),
-            "{id}: the undo must purge the page from B's doc"
+            "{id}: the undo must put the page back in A in the engine too"
         );
     }
 
@@ -8915,7 +8916,10 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
     );
     let content = {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
-        let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+        let mut guard = state
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .expect("for_doc");
         let content = guard
             .engine_mut()
             .read_block_content(child.as_str())
@@ -8929,7 +8933,7 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
         "A's doc carries the post-undo edit"
     );
 
-    // Redo takes the same arm the other way: out of A's doc, back into B's.
+    // Redo takes the same arm the other way.
     redo_page_op_inner(
         &pool,
         DEV,
@@ -8942,21 +8946,19 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
     settle(&mat).await;
     for id in [page.as_str(), child.as_str()] {
         assert!(
-            in_doc(state, TEST_SPACE_B_ID, id) && !in_doc(state, TEST_SPACE_ID, id),
-            "{id}: the redo must purge the page from A's doc and hydrate it into B's"
+            in_doc(state, TEST_SPACE_B_ID, id),
+            "{id}: the redo must put the page in B again"
         );
     }
     mat.shutdown();
 }
 
-/// `ids` live in `space` — the SQL column and the per-space docs agree — and
-/// are gone from `other`'s doc.
+/// `ids` live in `space`: the SQL column and the engine agree.
 async fn assert_homed_in(
     pool: &SqlitePool,
     mat: &Materializer,
     ids: &[&BlockId],
     space: &str,
-    other: &str,
     when: &str,
 ) {
     for id in ids {
@@ -8969,11 +8971,7 @@ async fn assert_homed_in(
         assert_eq!(space_id.as_deref(), Some(space), "{when}: {id} in SQL");
         assert!(
             in_doc(mat.loro_state(), space, id.as_str()),
-            "{when}: {id} must be in {space}'s doc"
-        );
-        assert!(
-            !in_doc(mat.loro_state(), other, id.as_str()),
-            "{when}: {id} must be out of {other}'s doc"
+            "{when}: {id} must be in {space} in the engine"
         );
     }
 }
@@ -9029,8 +9027,8 @@ async fn assert_next_edit_takes_the_engine(
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(space), DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&SpaceId::from_trusted(space)), DEV)
+        .expect("for_doc");
     let content = guard
         .engine_mut()
         .read_block_content(block.as_str())
@@ -9074,15 +9072,7 @@ async fn revert_of_a_move_refuses_a_prior_parent_in_another_space_6047() {
     .await
     .unwrap();
     settle(&mat).await;
-    assert_homed_in(
-        &pool,
-        &mat,
-        &[&to, &block],
-        TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
-        "sanity",
-    )
-    .await;
+    assert_homed_in(&pool, &mat, &[&to, &block], TEST_SPACE_B_ID, "sanity").await;
 
     // The Activity Feed's (and the History view's) revert.
     let err = revert_ops_inner(&pool, DEV, &mat, vec![move_ref])
@@ -9103,15 +9093,7 @@ async fn revert_of_a_move_refuses_a_prior_parent_in_another_space_6047() {
         Some(to.as_str()),
         "the refused revert leaves the block where it is"
     );
-    assert_homed_in(
-        &pool,
-        &mat,
-        &[&block],
-        TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
-        "after the refusal",
-    )
-    .await;
+    assert_homed_in(&pool, &mat, &[&block], TEST_SPACE_B_ID, "after the refusal").await;
     assert_next_edit_takes_the_engine(&pool, &mat, &block, TEST_SPACE_B_ID).await;
     mat.shutdown();
 }
@@ -9143,8 +9125,8 @@ async fn revert_of_a_move_within_one_space_puts_the_block_back_6047() {
     let mut guard = mat
         .loro_state()
         .registry
-        .for_space(&SpaceId::from_trusted(TEST_SPACE_ID), DEV)
-        .expect("for_space");
+        .for_doc(&doc_of(&SpaceId::from_trusted(TEST_SPACE_ID)), DEV)
+        .expect("for_doc");
     let engine_parent = guard
         .engine_mut()
         .read_parent(block.as_str())
@@ -9223,8 +9205,7 @@ async fn redo_of_a_move_refuses_a_target_parent_in_another_space_6047() {
     mat.shutdown();
 }
 
-/// A page in A with one block, born on a peer: the root's
-/// `create_block` + `set_property(space)` and the block's `create_block` are
+/// A page in A with one block, born on a peer: the creates of both are
 /// replicated audit rows. Then moved A → B here: the page's first LOCAL
 /// `set_property(space)`, whose only prior is the replicated birth.
 async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (BlockId, BlockId) {
@@ -9241,8 +9222,8 @@ async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (Bl
             .unwrap();
     assert_eq!(
         birth.len(),
-        3,
-        "the birth is the root's create_block + set_property(space) and the block's create_block"
+        2,
+        "the birth is the page's create and the block's"
     );
     for (device_id, seq) in &birth {
         mark_op_replicated(pool, device_id, *seq).await;
@@ -9269,11 +9250,47 @@ async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (Bl
         mat,
         &[&page, &block],
         TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
         "sanity: after the move",
     )
     .await;
     (page, block)
+}
+
+/// A page made in A here and moved to B: its birth is no part of an undo group,
+/// and the move is, though it is the page's first `space` op.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_undo_group_takes_back_the_first_move_of_a_page_made_here_7901() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = space_page(&pool, &mat).await;
+    ensure_test_space_b(&pool).await;
+    set_property_inner(
+        &pool,
+        DEV,
+        &mat,
+        page.as_str().into(),
+        "space".into(),
+        None,
+        None,
+        None,
+        Some(TEST_SPACE_B_ID.into()),
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    let page_id = page.as_str().to_owned();
+    let group = undo_page_group_inner(&pool, DEV, &mat, page_id, 0, 60_000)
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    let undone: Vec<&str> = group.iter().map(|u| u.reversed_op_type.as_str()).collect();
+    assert_eq!(undone, ["set_property"], "the move, and not the create");
+    assert_homed_in(&pool, &mat, &[&page], TEST_SPACE_ID, "after the undo").await;
+    mat.shutdown();
 }
 
 /// The group path shares the row universe: the move seeds a group of
@@ -9304,7 +9321,6 @@ async fn page_undo_group_restores_the_space_of_a_peer_born_page_5262() {
         &mat,
         &[&page, &block],
         TEST_SPACE_ID,
-        TEST_SPACE_B_ID,
         "after the group undo",
     )
     .await;
@@ -9337,7 +9353,6 @@ async fn undo_ops_restores_the_space_of_a_peer_born_page_5262() {
         &mat,
         &[&page, &block],
         TEST_SPACE_ID,
-        TEST_SPACE_B_ID,
         "after the undo",
     )
     .await;
@@ -9357,7 +9372,6 @@ async fn undo_ops_restores_the_space_of_a_peer_born_page_5262() {
         &mat,
         &[&page, &block],
         TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
         "after the redo",
     )
     .await;
@@ -9384,7 +9398,10 @@ fn doc_placement(
     id: &BlockId,
 ) -> (Option<String>, i64) {
     let space = SpaceId::from_trusted(space);
-    let mut guard = state.registry.for_space(&space, DEV).expect("for_space");
+    let mut guard = state
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .expect("for_doc");
     let snapshot = guard
         .engine_mut()
         .read_block(id.as_str())
@@ -10961,19 +10978,18 @@ async fn peer(id: &'static str) -> Peer {
 /// Ships `space`'s doc from `from` to `to` as the catch-up does. Only the doc
 /// travels: no op row reaches `to`.
 async fn ship(from: &Peer, to: &Peer, space: &BlockId) {
-    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing};
 
     settle(&from.mat).await;
-    let msg = prepare_outgoing_for_pool(
+    let msg = prepare_outgoing(
         &from.pool,
         &from.mat.loro_state().registry,
-        &SpaceId::from_trusted(space.as_str()),
+        &doc_of(&SpaceId::from_trusted(space.as_str())),
         from.id,
         None,
     )
     .await
-    .unwrap()
-    .expect("#1257 freshness gate must not refuse a consistent engine");
+    .unwrap();
     apply_remote(&to.pool, &to.mat.loro_state().registry, to.id, msg)
         .await
         .unwrap();
@@ -11643,7 +11659,11 @@ async fn undo_page_group_needs_no_second_writer_6976() {
 /// rank the engine gives it.
 fn engine_ranks(mat: &Materializer, parent: &BlockId) -> Vec<(String, i64)> {
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
-    let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+    let mut guard = mat
+        .loro_state()
+        .registry
+        .for_doc(&doc_of(&space), DEV)
+        .unwrap();
     let order = guard
         .engine_mut()
         .children_ordered_block_ids(Some(parent.as_str()))
@@ -11856,7 +11876,11 @@ async fn undoing_a_delete_already_restored_leaves_a_later_delete_alone() {
     );
     let space = SpaceId::from_trusted(TEST_SPACE_ID);
     let live = {
-        let mut guard = mat.loro_state().registry.for_space(&space, DEV).unwrap();
+        let mut guard = mat
+            .loro_state()
+            .registry
+            .for_doc(&doc_of(&space), DEV)
+            .unwrap();
         guard.engine_mut().live_block_ids().unwrap()
     };
     assert_eq!(live, vec![page.into_string()], "and in the engine");
@@ -12074,9 +12098,10 @@ async fn a_restore_tells_two_deletes_of_one_millisecond_apart() {
             .deleted_at;
         let other = append_child(&pool, &mat, &page, "other").await;
         let target = newest_op_ref(&pool, "create_block", other.as_str()).await;
-        delete_block_inner(&pool, DEV, &mat, live.clone())
+        let later = delete_block_inner(&pool, DEV, &mat, live.clone())
             .await
-            .unwrap();
+            .unwrap()
+            .deleted_at;
         settle(&mat).await;
         let mut tx = pool.begin().await.unwrap();
         op_log::enable_op_log_mutation_bypass(&mut tx)
@@ -12097,6 +12122,20 @@ async fn a_restore_tells_two_deletes_of_one_millisecond_apart() {
             .await
             .unwrap();
         tx.commit().await.unwrap();
+        mat.loro_state()
+            .registry
+            .with_engine(
+                &agaric_engine::loro::doc_key::DocKey::vault(),
+                DEV,
+                |engine| {
+                    engine.apply_restore_from(live.as_str(), later).unwrap();
+                    engine
+                        .apply_delete_block(live.as_str(), &at.to_string())
+                        .unwrap();
+                },
+            )
+            .unwrap();
+        agaric_engine::loro::snapshot::save_all_engines(&pool, &mat.loro_state().registry).await;
         for block in [&trashed, &live] {
             restore_block_inner(&pool, DEV, &mat, block.clone(), at)
                 .await

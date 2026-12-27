@@ -485,14 +485,15 @@ async fn create_reference_page_in_tx(
         warnings,
     );
     let title = Box::pin(title).await?;
-    let (page, page_op) = match create_block_in_tx(
+    let (page, page_op) = match create_block_in_space(
         tx,
         ctx.materializer.loro_state(),
         ctx.device_id,
-        "page".into(),
+        "page",
         title,
         None,
         None,
+        ctx.space_id,
         // Server-generated id.
         None,
     )
@@ -509,28 +510,7 @@ async fn create_reference_page_in_tx(
         Err(e) => return Err(e),
     };
     tx.enqueue_background(page_op);
-    let page_id = page.id.clone().into_string();
-
-    // Stamp the `space` ref property — same op order as
-    // `create_page_in_space_inner` (create → set) so a sync peer never
-    // observes the page without its space membership. Not dispatched: a fresh
-    // block has nothing to re-scope (the `space` arm of
-    // `push_property_op_invalidations`).
-    let (_page_block, space_op) = set_property_in_tx(
-        tx,
-        ctx.materializer.loro_state(),
-        ctx.device_id,
-        page_id.clone(),
-        "space",
-        None,
-        None,
-        None,
-        Some(ctx.space_id.to_string()),
-        None,
-    )
-    .await?;
-    tx.enqueue_without_dispatch(space_op);
-    Ok(Some(page_id))
+    Ok(Some(page.id.into_string()))
 }
 
 /// The item type of the space's definition of [`AUTHORS_KEY`], when it holds

@@ -1,9 +1,9 @@
-//! `loro_doc_delta`: what each write added to a space's engine, saved
+//! `loro_doc_delta`: what each write added to the engine, saved
 //! with the write.
 //!
-//! A snapshot pass writes a space's whole engine to `loro_doc_state` some time
+//! A snapshot pass writes a document's whole engine to `loro_doc_state` some time
 //! after the write. A row here is the Loro update one write added to the
-//! engine's op log, committed in the write's transaction. A space's saved
+//! engine's op log, committed in the write's transaction. A document's saved
 //! engine is its snapshot with its rows imported in `id` order, and a pass
 //! deletes the rows its snapshot covers
 //! ([`crate::loro::snapshot::save_all_engines`]).
@@ -14,7 +14,7 @@
 //! ([`crate::loro::snapshot::rehydrate_registry`]) when the
 //! [`boots_from_saved_rows`] marker says the rows hold every engine write that
 //! committed, and replays no op. Without the marker (a vault last opened by a
-//! build that saved no rows, or kept none across a boot), or when a space's
+//! build that saved no rows, or kept none across a boot), or when a document's
 //! rows leave changes pending, boot is the older one: it deletes every row
 //! ([`start_replay_boot`]), builds the engines from the snapshots and replays
 //! the op log past them, saving rows of its own, and sets the marker when that
@@ -36,25 +36,25 @@
 //!   saves it in the projection transaction that clears its inbox slot.
 //!
 //! An engine write that saves no row leaves a gap: the next row depends on ops
-//! no row holds, until a snapshot pass saves the space. Whoever fails to save
+//! no row holds, until a snapshot pass saves the document. Whoever fails to save
 //! one asks for that pass ([`LoroEngineRegistry::owe_full_pass`]). The test
 //! oracle for a gap is `saved_engine_divergences`, in this module's test
 //! builds.
 
 use sqlx::{SqliteConnection, SqlitePool};
 
+use crate::loro::doc_key::DocKey;
 use crate::loro::registry::LoroEngineRegistry;
 use crate::loro::revert::DetachedRevert;
 use agaric_core::error::AppError;
-use agaric_store::space::SpaceId;
 
-/// Save `bytes`, a Loro update or snapshot `space_id`'s engine holds, on `conn`.
+/// Save `bytes`, a Loro update or snapshot `doc_key`'s engine holds, on `conn`.
 pub async fn insert_delta(
     conn: &mut SqliteConnection,
-    space_id: &SpaceId,
+    doc_key: &DocKey,
     bytes: &[u8],
 ) -> Result<(), sqlx::Error> {
-    let space = space_id.as_str();
+    let space = doc_key.as_str();
     sqlx::query!(
         "INSERT INTO loro_doc_delta (space_id, bytes) VALUES (?, ?)",
         space,
@@ -67,24 +67,24 @@ pub async fn insert_delta(
 
 /// [`insert_delta`] for a delta `LoroEngine::capturing_delta` exported outside
 /// the write lock, which `conn` now holds: the row is written only while
-/// `space_id`'s engine holds every op in it. Returns whether it was.
+/// `doc_key`'s engine holds every op in it. Returns whether it was.
 ///
-/// Between the capture and this call a purge can have evicted the engine, or
-/// a rollback rewound it past the write. The row would then depend on ops no
+/// Between the capture and this call a rollback can have rewound the engine
+/// past the write. The row would then depend on ops no
 /// saved row holds, and the next boot would give up on the rows and replay the
 /// op log.
 pub async fn insert_held_delta(
     conn: &mut SqliteConnection,
     registry: &LoroEngineRegistry,
-    space_id: &SpaceId,
+    doc_key: &DocKey,
     bytes: &[u8],
 ) -> Result<bool, sqlx::Error> {
-    let held = registry.holds_ops_of(space_id, bytes);
+    let held = registry.holds_ops_of(doc_key, bytes);
     if held {
-        insert_delta(conn, space_id, bytes).await?;
+        insert_delta(conn, doc_key, bytes).await?;
     } else {
         tracing::warn!(
-            space_id = space_id.as_str(),
+            doc_key = doc_key.as_str(),
             "loro: an engine write's delta is not saved: its engine no longer holds the write",
         );
     }
@@ -97,13 +97,13 @@ pub async fn insert_held_delta(
 pub async fn save_held_delta(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
-    space_id: &SpaceId,
+    doc_key: &DocKey,
     bytes: &[u8],
 ) -> Result<bool, AppError> {
     let saved = async {
         // allow-raw-tx: one `loro_doc_delta` row; no op_log write.
         let mut tx = agaric_store::db::begin_immediate_logged(pool, "loro_save_delta").await?;
-        let held = insert_held_delta(&mut tx, registry, space_id, bytes).await?;
+        let held = insert_held_delta(&mut tx, registry, doc_key, bytes).await?;
         tx.commit().await?;
         Ok::<_, AppError>(held)
     }
@@ -119,11 +119,10 @@ pub async fn save_held_delta(
 /// this or the commit fails.
 pub async fn save_deltas(
     conn: &mut SqliteConnection,
-    registry: &LoroEngineRegistry,
     pending: &DetachedRevert,
 ) -> Result<(), AppError> {
-    for (space_id, bytes) in pending.deltas(registry)? {
-        insert_delta(conn, &space_id, &bytes).await?;
+    for (doc_key, bytes) in pending.deltas()? {
+        insert_delta(conn, &doc_key, &bytes).await?;
     }
     Ok(())
 }
@@ -136,7 +135,7 @@ pub async fn commit_with_deltas(
     registry: &LoroEngineRegistry,
     pending: DetachedRevert,
 ) -> Result<(), AppError> {
-    if let Err(e) = save_deltas(&mut tx, registry, &pending).await {
+    if let Err(e) = save_deltas(&mut tx, &pending).await {
         // Rewound before `tx` drops and releases the write lock, so no other
         // writer meets an engine ahead of SQL.
         pending.revert();
@@ -184,7 +183,7 @@ async fn commit_clearing_the_marker(
 
 /// Test fixture: run `write` under the write lock and save what it added to
 /// the engines it reached through
-/// [`LoroEngineRegistry::for_space_recording`] with `log`. Returns `write`'s
+/// [`LoroEngineRegistry::for_doc_recording`] with `log`. Returns `write`'s
 /// output and whether the delta was saved; the writes stand either way.
 #[cfg(test)]
 pub(crate) async fn write_engines<T>(
@@ -205,7 +204,7 @@ pub(crate) async fn write_engines<T>(
     let scope = crate::loro::revert::RevertScope::arm_log(log);
     let written = write();
     let kept = scope.detach();
-    let saved = match save_deltas(&mut tx, registry, &kept).await {
+    let saved = match save_deltas(&mut tx, &kept).await {
         Ok(()) => commit_clearing_the_marker(tx, registry).await,
         Err(e) => Err(e),
     };
@@ -285,31 +284,35 @@ pub async fn start_replay_boot(pool: &SqlitePool) -> Result<(), AppError> {
     Ok(tx.commit().await?)
 }
 
-/// Every row's bytes by space, each space's in `id` order: what boot imports
-/// after the space's snapshot.
+/// Every row's bytes by document, each document's in `id` order: what boot
+/// imports after its snapshot.
 pub(crate) async fn load_deltas(
     pool: &SqlitePool,
-) -> Result<std::collections::HashMap<String, Vec<Vec<u8>>>, sqlx::Error> {
-    let mut by_space = std::collections::HashMap::<String, Vec<Vec<u8>>>::new();
+) -> Result<std::collections::HashMap<DocKey, Vec<Vec<u8>>>, sqlx::Error> {
+    let mut by_doc = std::collections::HashMap::<DocKey, Vec<Vec<u8>>>::new();
     for row in sqlx::query!("SELECT space_id, bytes FROM loro_doc_delta ORDER BY id")
         .fetch_all(pool)
         .await?
     {
-        by_space.entry(row.space_id).or_default().push(row.bytes);
+        by_doc
+            .entry(DocKey::from_stored(&row.space_id))
+            .or_default()
+            .push(row.bytes);
     }
-    Ok(by_space)
+    Ok(by_doc)
 }
 
 /// The inbound blobs `loro_sync_inbox` and `loro_sync_quarantine` hold for
-/// `space_id`: imports whose projection has not committed.
+/// `doc_key`: imports whose projection has not committed.
 pub(crate) async fn load_inbound_blobs(
     pool: &SqlitePool,
-    space_id: &str,
+    doc_key: &DocKey,
 ) -> Result<Vec<Vec<u8>>, sqlx::Error> {
+    let doc = doc_key.as_str();
     sqlx::query_scalar!(
         "SELECT bytes FROM loro_sync_inbox WHERE space_id = ?1 \
          UNION ALL SELECT bytes FROM loro_sync_quarantine WHERE space_id = ?1",
-        space_id,
+        doc,
     )
     .fetch_all(pool)
     .await
@@ -328,10 +331,10 @@ pub(crate) async fn delta_head(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
         .await
 }
 
-/// Every space whose engine differs from what its saved rows rebuild, each
+/// Every document whose engine differs from what its saved rows rebuild, each
 /// with what differs. Empty when every engine write saved its delta.
 ///
-/// A space's rebuild is its `loro_doc_state` snapshot, its `loro_doc_delta`
+/// A document's rebuild is its `loro_doc_state` snapshot, its `loro_doc_delta`
 /// rows in `id` order, and the inbound blobs `loro_sync_inbox` and
 /// `loro_sync_quarantine` still hold for it: an import reaches the engine
 /// before its projection saves what it added, and a blob whose projection
@@ -348,7 +351,7 @@ pub async fn saved_engine_divergences(
     let live: BTreeMap<String, loro::LoroDoc> = registry
         .doc_handles()
         .into_iter()
-        .map(|(space_id, doc)| (space_id.as_str().to_owned(), doc))
+        .map(|(doc_key, doc)| (doc_key.as_str().to_owned(), doc))
         .collect();
     let spaces: std::collections::BTreeSet<&String> = saved.keys().chain(live.keys()).collect();
 
@@ -392,7 +395,7 @@ pub async fn saved_engine_divergences(
     Ok(divergences)
 }
 
-/// Everything saved for each space, in the order a rebuild imports it: the
+/// Everything saved for each document, in the order a rebuild imports it: the
 /// snapshot, the deltas by `id`, the inbound blobs, then what fixtures seeded.
 #[cfg(any(test, feature = "test-util"))]
 async fn saved_rows(
@@ -424,9 +427,9 @@ async fn saved_rows(
         saved.entry(row.space_id).or_default().push(row.bytes);
     }
 
-    for (space_id, bytes) in registry.seeded() {
+    for (doc_key, bytes) in registry.seeded() {
         saved
-            .entry(space_id.as_str().to_owned())
+            .entry(doc_key.as_str().to_owned())
             .or_default()
             .push(bytes);
     }

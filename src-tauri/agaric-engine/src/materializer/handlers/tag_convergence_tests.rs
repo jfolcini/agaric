@@ -1,43 +1,10 @@
-//! #1323 (Step 1, tags only): conformance test that drives the SAME
-//! `AddTag` then `RemoveTag` ops through BOTH the engine arm
-//! (`apply_*_via_loro`, via the real foreground `apply_op_tx` pipeline
-//! with a real `&LoroState`) AND the sql_only fallback arm
-//! (`apply_*_sql_only`, called directly — the same fn the engine arm's
-//! own routing falls back to when the block's space can't be resolved or
-//! the block is missing from the engine tree), then asserts the resulting
-//! `block_tags` + `block_tag_inherited` rows are byte-for-byte IDENTICAL
-//! between the two arms after each settle.
+//! `AddTag` then `RemoveTag` on a parent, through `apply_op_tx` and the engine:
+//! the parent's `block_tags` row, and the row its child inherits, come and go.
 //!
-//! The fixture uses a parent → child hierarchy so the tag inheritance
-//! fan-out (`tag_inheritance::propagate_tag_to_descendants` on add,
-//! `remove_inherited_tag` on remove) is actually exercised: tagging the
-//! PARENT must write a `block_tag_inherited` row for the CHILD in BOTH
-//! arms.
-//!
-//! #891 lesson: a test that never checks whether the engine path actually
-//! ran can silently pass on the SQL-only FALLBACK instead of production.
-//! The engine arm therefore asserts that `sql_only_fallback::count()` did
-//! NOT increment across its ops (delta == 0), proving the engine path
-//! actually ran.
-//!
-//! `LoroState` is an ordinary per-instance value, not a process
-//! global — `run_engine_arm` constructs its own fresh instance and
-//! `run_fallback_arm` never constructs one at all, so the two arms cannot
-//! interfere with each other. The fallback arm drives the
-//! `apply_*_sql_only` fns directly (the established pattern — see
-//! `move_sql_only_cycle_tests`), which is the identical code the
-//! via-loro routing falls back to when space resolution fails or the
-//! engine tree is missing the block.
-//!
-//! HOWEVER, the `count() == delta` guard above reads the process-global
-//! `sql_only_fallback::count()` counter, a monotonic `AtomicU64` shared by
-//! every test running in the SAME process. For why that read is still
-//! sound under `cargo nextest run` and NOT under concurrent plain
-//! `cargo test` — see
-//! `crate::loro::shared`'s module docs (the canonical statement,
-//! #3983); this file does not restate the mechanism.
+//! The arm also asserts that `sql_only_fallback::count()` did not move, so a
+//! block that missed the engine cannot pass for one that reached it. That
+//! counter is process-global: see `crate::loro::shared`'s module docs (#3983).
 
-use super::*;
 use agaric_core::ulid::BlockId;
 use agaric_store::op::{AddTagPayload, CreateBlockPayload, OpPayload, RemoveTagPayload};
 use agaric_store::test_support::init_pool;
@@ -74,70 +41,6 @@ async fn snapshot_inherited(pool: &SqlitePool) -> Vec<InheritedRow> {
     .expect("snapshot block_tag_inherited")
 }
 
-/// Seed the shared `blocks` rows (space, page, parent, child, tag) in a
-/// fresh DB. Used by BOTH arms so the inheritance walk (which is a SQL
-/// `blocks.parent_id` walk in both arms) sees the identical hierarchy.
-async fn seed_blocks_sql(pool: &SqlitePool) {
-    // The `space` block + its `spaces` registry row.
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position) \
-             VALUES (?, 'tag', 'space', NULL, 0)",
-    )
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
-        .bind(SPACE_ID)
-        .execute(pool)
-        .await
-        .unwrap();
-    // page → parent → child, plus the tag block, all in SPACE_ID.
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'page', 'page', NULL, 0, ?, ?)",
-    )
-    .bind(PAGE_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'content', 'parent', ?, 0, ?, ?)",
-    )
-    .bind(PARENT_ID)
-    .bind(PAGE_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'content', 'child', ?, 0, ?, ?)",
-    )
-    .bind(CHILD_ID)
-    .bind(PARENT_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id) \
-             VALUES (?, 'tag', 'tag-content', ?, 1, ?, ?)",
-    )
-    .bind(TAG_ID)
-    .bind(PAGE_ID)
-    .bind(PAGE_ID)
-    .bind(SPACE_ID)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
 /// Drive a CreateBlock op through the real `apply_op_tx` pipeline so the
 /// Loro engine has the node (precondition for the engine-arm AddTag /
 /// RemoveTag to resolve a space and route through `apply_*_via_loro`).
@@ -156,6 +59,7 @@ async fn create_via_loro(
         position: Some(position),
         index: None,
         content: "seed".into(),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await
@@ -282,88 +186,10 @@ async fn run_engine_arm() -> (
     )
 }
 
-/// Fallback arm: NO engine. Seed the identical hierarchy directly in SQL,
-/// drive the `apply_add_tag_sql_only` then `apply_remove_tag_sql_only`
-/// fns directly (the exact code the via_loro routing falls back to when
-/// space resolution fails or the engine tree is missing the block),
-/// snapshot after each.
-async fn run_fallback_arm() -> (
-    Vec<TagRow>,
-    Vec<InheritedRow>,
-    Vec<TagRow>,
-    Vec<InheritedRow>,
-) {
-    let dir = TempDir::new().expect("tempdir");
-    let pool = init_pool(&dir.path().join("fallback_arm.db"))
-        .await
-        .expect("init_pool");
-
-    seed_blocks_sql(&pool).await;
-
-    let mut conn = pool.acquire().await.expect("acquire");
-
-    // --- AddTag(parent) via the sql_only fallback ---
-    apply_add_tag_sql_only(
-        &mut conn,
-        AddTagPayload {
-            block_id: BlockId::from_trusted(PARENT_ID),
-            tag_id: BlockId::from_trusted(TAG_ID),
-        },
-    )
-    .await
-    .expect("apply_add_tag_sql_only");
-    drop(conn);
-
-    let after_add_tags = snapshot_block_tags(&pool).await;
-    let after_add_inherited = snapshot_inherited(&pool).await;
-
-    let mut conn = pool.acquire().await.expect("acquire");
-    // --- RemoveTag(parent) via the sql_only fallback ---
-    apply_remove_tag_sql_only(
-        &mut conn,
-        RemoveTagPayload {
-            block_id: BlockId::from_trusted(PARENT_ID),
-            tag_id: BlockId::from_trusted(TAG_ID),
-        },
-    )
-    .await
-    .expect("apply_remove_tag_sql_only");
-    drop(conn);
-
-    let after_remove_tags = snapshot_block_tags(&pool).await;
-    let after_remove_inherited = snapshot_inherited(&pool).await;
-
-    (
-        after_add_tags,
-        after_add_inherited,
-        after_remove_tags,
-        after_remove_inherited,
-    )
-}
-
-/// The load-bearing #1323 (Step 1) conformance assertion: the engine arm
-/// and the sql_only fallback arm project IDENTICAL `block_tags` +
-/// `block_tag_inherited` rows for the same AddTag → RemoveTag sequence,
-/// at every settle point. A divergence here is a real convergence bug.
 #[tokio::test]
-async fn tag_sql_only_fallback_converges_with_engine_arm() {
+async fn a_tag_on_a_parent_reaches_its_child_and_leaves_with_it() {
     let (eng_add_tags, eng_add_inh, eng_rm_tags, eng_rm_inh) = run_engine_arm().await;
-    let (fb_add_tags, fb_add_inh, fb_rm_tags, fb_rm_inh) = run_fallback_arm().await;
 
-    // After AddTag(parent): both arms must have the direct (parent, tag)
-    // `block_tags` row AND the inherited (child, tag, parent)
-    // `block_tag_inherited` row.
-    assert_eq!(
-        eng_add_tags, fb_add_tags,
-        "block_tags diverge after AddTag: engine={eng_add_tags:?} fallback={fb_add_tags:?}"
-    );
-    assert_eq!(
-        eng_add_inh, fb_add_inh,
-        "block_tag_inherited diverge after AddTag: engine={eng_add_inh:?} fallback={fb_add_inh:?}"
-    );
-
-    // Sanity: the fixture actually exercised inheritance (else the test
-    // would pass vacuously even if the fan-out were dropped from one arm).
     assert_eq!(
         eng_add_tags,
         vec![(PARENT_ID.to_string(), TAG_ID.to_string())],
@@ -379,15 +205,6 @@ async fn tag_sql_only_fallback_converges_with_engine_arm() {
         "AddTag(parent) must propagate an inherited row to the child"
     );
 
-    // After RemoveTag(parent): both arms must be back to empty for this tag.
-    assert_eq!(
-        eng_rm_tags, fb_rm_tags,
-        "block_tags diverge after RemoveTag: engine={eng_rm_tags:?} fallback={fb_rm_tags:?}"
-    );
-    assert_eq!(
-        eng_rm_inh, fb_rm_inh,
-        "block_tag_inherited diverge after RemoveTag: engine={eng_rm_inh:?} fallback={fb_rm_inh:?}"
-    );
     assert!(
         eng_rm_tags.is_empty() && eng_rm_inh.is_empty(),
         "RemoveTag must clear both the direct and inherited rows; \

@@ -13,6 +13,7 @@ async fn dispatch_op_create_block_page() {
             position: Some(0),
             index: None,
             content: "My page".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -40,6 +41,7 @@ async fn dispatch_op_create_block_tag() {
             position: None,
             index: None,
             content: "urgent".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -67,6 +69,7 @@ async fn dispatch_op_create_block_content() {
             position: Some(0),
             index: None,
             content: "just content".into(),
+            space_id: None,
         }),
     )
     .await;
@@ -98,6 +101,7 @@ async fn dispatch_op_edit_block() {
             position: Some(0),
             index: None,
             content: "original".into(),
+            space_id: None,
         }),
     )
     .await;
