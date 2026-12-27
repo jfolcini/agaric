@@ -118,8 +118,7 @@ impl LoroEngine {
                 continue;
             }
             if !self.contains_block(&row.id) {
-                // Without a parent it is a page of its own, and gone.
-                if !was_missing || nodes.contains_key(&row.id) || parent.is_none() {
+                if !was_missing || nodes.contains_key(&row.id) {
                     continue;
                 }
                 let (id, kind, text) = (&row.id, &row.block_type, &row.content);
@@ -211,7 +210,7 @@ impl LoroEngine {
         wanted: impl Fn(TreeID, ID) -> bool,
     ) -> HashMap<String, TreeID> {
         let tree = self.tree();
-        let mut removed: HashMap<String, (loro::Lamport, TreeID)> = HashMap::new();
+        let mut removed: HashMap<String, (_, TreeID)> = HashMap::new();
         for node in tree.nodes() {
             if tree.is_node_deleted(&node) != Ok(true) {
                 continue;
@@ -223,7 +222,8 @@ impl LoroEngine {
             let Some(by) = tree.get_last_move_id(&top).filter(|by| wanted(node, *by)) else {
                 continue;
             };
-            let at = self.lamport_of(by).unwrap_or(0);
+            let change = self.doc.get_change(by);
+            let at = change.map(|change| (change.lamport, by.counter));
             let last = removed.entry(id).or_insert((at, node));
             *last = (*last).max((at, node));
         }
@@ -231,15 +231,9 @@ impl LoroEngine {
         nodes.collect()
     }
 
-    fn lamport_of(&self, op: ID) -> Option<loro::Lamport> {
-        let change = self.doc.get_change(op)?;
-        let after = loro::Lamport::try_from(op.counter - change.id.counter).ok()?;
-        Some(change.lamport + after)
-    }
-
     /// Bring over what this device wrote on the removed nodes of `waiting`,
     /// blocks that another document brought back before the sync broke off.
-    pub fn carry_from_waiting(&mut self, waiting: &HashSet<&str>) -> Result<bool, AppError> {
+    pub fn carry_from_waiting(&mut self, waiting: &HashSet<&str>) -> Result<(), AppError> {
         let held = waiting.iter().filter(|id| self.contains_block(id));
         // The page can have gone on from where this device had it.
         let had_it = |node: TreeID, removal| {
@@ -254,7 +248,6 @@ impl LoroEngine {
             let top = above(&tree, node).last().unwrap_or(node);
             pages.entry(top).or_default().insert(block_id, node);
         }
-        let mut changed = false;
         for (top, before) in pages {
             let Some(had) = tree
                 .get_last_move_id(&top)
@@ -262,11 +255,9 @@ impl LoroEngine {
             else {
                 continue;
             };
-            changed |= self
-                .take_out_of_removals(&before, &had, &HashSet::new())?
-                .is_some();
+            self.take_out_of_removals(&before, &had, &HashSet::new())?;
         }
-        Ok(changed)
+        Ok(())
     }
 
     /// This device's history at the last thing it wrote in the document of
@@ -290,5 +281,83 @@ impl LoroEngine {
             until = change.id.counter;
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PAGE: &str = "01HZ0000000000000000000P01";
+    const FILE: &str = "01HZ0000000000000000000F01";
+    const GONE: &str = "01HZ0000000000000000000F02";
+
+    fn row(content: &str) -> BlockRow {
+        BlockRow {
+            id: PAGE.into(),
+            block_type: "page".into(),
+            content: content.into(),
+            parent_id: None,
+            position: 1,
+            tombstone: None,
+            properties: Vec::new(),
+            tags: Vec::new(),
+            aliases: Vec::new(),
+            attachments: Vec::new(),
+        }
+    }
+
+    /// Deleted for good twice: the text of the last time comes back, whichever
+    /// of the devices has the greater id.
+    #[test]
+    fn of_two_removed_nodes_the_last_comes_back_7901() {
+        for (first, last) in [(1, 2), (2, 1)] {
+            let mut engine = LoroEngine::new();
+            for (peer, text) in [(first, "first"), (last, "last")] {
+                engine.doc.set_peer_id(peer).unwrap();
+                engine
+                    .apply_create_block_at(PAGE, "page", text, None, 0)
+                    .unwrap();
+                engine.remove_block(PAGE);
+                engine.doc.commit();
+            }
+
+            let edited = HashSet::from([PAGE]);
+            engine
+                .put_back(&[row("last")], &edited, &HashSet::new(), &HashMap::new())
+                .unwrap();
+
+            let block = engine.read_block(PAGE).unwrap().unwrap();
+            assert_eq!(block.content, "last", "{first} and {last}");
+        }
+    }
+
+    /// A file deleted while its block was away stays deleted, the others stay.
+    #[test]
+    fn a_block_has_the_files_its_rows_have_7901() {
+        let mut engine = LoroEngine::new();
+        engine
+            .apply_create_block_at(PAGE, "page", "", None, 0)
+            .unwrap();
+        let fields = AttachmentFields {
+            filename: "a.png".into(),
+            mime_type: "image/png".into(),
+            fs_path: "a.png".into(),
+            size_bytes: 1,
+            created_at: 1,
+            content_hash: None,
+        };
+        for file in [FILE, GONE] {
+            engine.apply_add_attachment(PAGE, file, &fields).unwrap();
+        }
+
+        let mut row = row("");
+        row.attachments = vec![(FILE.into(), fields)];
+        engine.put_row(&row).unwrap();
+
+        let files = engine.read_attachments(PAGE).unwrap().unwrap();
+        let live = files.iter().filter(|file| file.deleted_at.is_none());
+        let live: Vec<_> = live.map(|file| file.attachment_id.as_str()).collect();
+        assert_eq!(live, [FILE]);
     }
 }

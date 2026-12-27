@@ -407,9 +407,7 @@ mod tests {
         }
         fn join(&self) -> LoroEngine {
             let (mut one, copies) = self.joined();
-            let before = one.version_vector();
-            let changed = one.carry_from_copies(copies).unwrap();
-            assert!(changed || one.version_vector() == before, "it says so");
+            one.carry_from_copies(copies).unwrap();
             one
         }
         fn joined(&self) -> (LoroEngine, MergedCopies) {

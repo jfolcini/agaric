@@ -44,7 +44,9 @@ pub async fn convert_saved_docs(
         return Ok(false);
     };
     refuse_differences(&joined, &spaces)?;
-    unprojected |= joined.carry_from_copies(copies)?;
+    // What was written on one is on the block it is merged into now.
+    unprojected |= !copies.is_empty();
+    joined.carry_from_copies(copies)?;
     let (put_back, mut gone) = put_back_waiting(pool, &mut joined).await?;
     unprojected |= put_back;
     let count = spaces.len();
@@ -991,6 +993,82 @@ mod tests {
 
             let all = texts(&[(PAGE, "plans"), (LATER, there)]);
             assert_eq!(shown(&converted(&pool).await), all);
+        }
+    }
+
+    /// On a device that wrote in the document it is known what the text was, so
+    /// what one of them took out stays out.
+    #[tokio::test]
+    async fn text_taken_out_of_a_page_put_back_stays_out_7901() {
+        for (row, written, theirs, there) in [
+            ("lat", 1, "later", "lat"),
+            ("later", 1, "lat", "lat"),
+            ("later", 0, "lat", "lat"),
+            ("later, mine", 1, "later, theirs", "later, theirs mine"),
+        ] {
+            let (mut own, mut peer) = synced();
+            peer.apply_edit_via_diff_splice(LATER, theirs).unwrap();
+            moved(&mut peer);
+            own.import(&peer.export_snapshot().unwrap()).unwrap();
+            let rows = [
+                (PAGE, "page", "plans", None),
+                (LATER, "content", row, Some(PAGE)),
+            ];
+            let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[{written},{written}]}}"#);
+            let (pool, _dir) = cut_off(&[(HOME, &own)], &rows, &waiting).await;
+
+            assert!(convert(&pool).await.unwrap());
+
+            let all = texts(&[(PAGE, "plans"), (LATER, there)]);
+            assert_eq!(shown(&converted(&pool).await), all, "{row} and {theirs}");
+        }
+    }
+
+    /// A page below another moved away on its own, and is back where it was.
+    #[tokio::test]
+    async fn a_page_put_back_is_below_the_page_it_was_below_7901() {
+        let (mut own, _) = synced();
+        own.apply_create_block(OTHER, "page", "below", Some(PAGE), 1)
+            .unwrap();
+        note(&own, OTHER, "left_at", 9);
+        own.remove_block(OTHER);
+        let rows = [
+            (PAGE, "page", "plans", None),
+            (LATER, "content", "later", Some(PAGE)),
+            (OTHER, "page", "below", Some(PAGE)),
+        ];
+        let waiting = format!(r#"{{"{OTHER}":[0,0]}}"#);
+        let (pool, _dir) = cut_off(&[(HOME, &own)], &rows, &waiting).await;
+
+        assert!(convert(&pool).await.unwrap());
+
+        let engine = converted(&pool).await;
+        assert_eq!(engine.read_parent(OTHER).unwrap().as_deref(), Some(PAGE));
+    }
+
+    /// The document that came has the block in another place, and its row is
+    /// from before. Only a block this device put somewhere goes by the row.
+    #[tokio::test]
+    async fn a_block_that_waited_is_where_it_was_last_put_7901() {
+        for (written, below) in [(0, NEW), (1, PAGE)] {
+            let (mut own, mut peer) = synced();
+            let mut work = moved(&mut peer);
+            work.apply_create_block(NEW, "content", "new", Some(PAGE), 0)
+                .unwrap();
+            work.apply_move_block(LATER, Some(NEW), 0).unwrap();
+            own.import(&peer.export_snapshot().unwrap()).unwrap();
+            let rows = [
+                (PAGE, "page", "plans", None),
+                (LATER, "content", "later", Some(PAGE)),
+            ];
+            let waiting = format!(r#"{{"{PAGE}":[0,0],"{LATER}":[{written},0]}}"#);
+            let docs = [(HOME, &own), (WORK, &work)];
+            let (pool, _dir) = cut_off(&docs, &rows, &waiting).await;
+
+            assert!(convert(&pool).await.unwrap());
+
+            let engine = converted(&pool).await;
+            assert_eq!(engine.read_parent(LATER).unwrap().as_deref(), Some(below));
         }
     }
 

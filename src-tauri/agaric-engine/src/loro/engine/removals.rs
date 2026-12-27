@@ -281,8 +281,7 @@ impl LoroEngine {
 
     /// Bring over what this device wrote on the `copies` that
     /// [`Self::merge_twins`] merged into others.
-    pub fn carry_from_copies(&mut self, mut copies: MergedCopies) -> Result<bool, AppError> {
-        let mut changed = false;
+    pub fn carry_from_copies(&mut self, mut copies: MergedCopies) -> Result<(), AppError> {
         // A block can have more than one, and this answers for one of each.
         while !copies.is_empty() {
             let mut before = HashMap::new();
@@ -292,12 +291,11 @@ impl LoroEngine {
                 taken
             });
             let kept = self.take_out_of_removals(&before, &copies.had, &HashSet::new())?;
-            changed |= kept.is_some();
             if copies.is_empty() && kept.is_some() {
                 copies = self.merge_twins()?;
             }
         }
-        Ok(changed)
+        Ok(())
     }
 
     /// The blocks of `removal`, each below the one that held it, with who wrote
