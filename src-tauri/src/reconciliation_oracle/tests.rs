@@ -3864,6 +3864,24 @@ fn an_unreadable_engine_doc_fails_the_run_5628() {
     );
 }
 
+/// Two devices can each make a node for one block id; a block with one node is
+/// not reported.
+#[test]
+fn a_block_with_two_nodes_is_reported_and_one_with_a_single_node_is_not() {
+    let nodes = |spaces: &[&str]| spaces.iter().map(ToString::to_string).collect();
+    let view = EngineView {
+        nodes: BTreeMap::from([
+            ("ONE".to_owned(), nodes(&["S"])),
+            ("TWO".to_owned(), nodes(&["S", "S"])),
+        ]),
+        ..EngineView::default()
+    };
+    let mut out = Vec::new();
+    diff_engine_copies(&view, &mut out);
+    let reported: Vec<_> = out.iter().map(|d| (d.artefact, d.key.as_str())).collect();
+    assert_eq!(reported, [("engine.blocks.copies", "TWO")]);
+}
+
 // ---------------------------------------------------------------------------
 // Artefact 10 — `agenda_cache`
 // ---------------------------------------------------------------------------

@@ -912,3 +912,10 @@ frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linksT
 frontend	src/lib/search-query/to-search-filter.ts	StringLiteral	6	1	case 'linkedFrom': {
 frontend	src/lib/search-query/to-search-filter.ts	ConditionalExpression	1	1	case 'linkedFrom': {
 frontend	src/lib/search-query/to-search-filter.ts	BlockStatement	20	1	case 'linkedFrom': {
+# #7901 recovery/engine: `false` says a map of the document does not read, which no engine write makes; the functions' docs say so, and the second `||` joins the two; the first shares its key and is killed by the bad-block test
+rust	src/db/recovery/engine.rs	replace project_engine_dropped_refs -> Result<bool, agaric_core::error::AppError> with Ok(true)	let unread = std::cell::Cell::new(false);
+rust	src/db/recovery/engine.rs	replace project_engine_dropped_tags -> Result<bool, agaric_core::error::AppError> with Ok(true)	match engine.read_tag_edges() {
+rust	src/db/recovery/engine.rs	replace || with && in reproject_blocks_from_engine	let anything_skipped = skipped_blocks > 0 || !refs_projected || !tags_projected;
+# #7901 recovery/engine: the count of blocks goes only into a log line
+rust	src/db/recovery/engine.rs	replace + with * in reproject_engine	let total = own.len() + rest.len();
+rust	src/db/recovery/engine.rs	replace - with + in reproject_blocks_from_engine	let blocks_reprojected = blocks - skipped_blocks;
