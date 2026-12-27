@@ -159,6 +159,7 @@ In an empty block with nothing under it they do nothing, and the clipboard keeps
 A drag that starts on text highlights the words it crosses, in one block or over many, and `Ctrl+C` or the system's *Copy* takes exactly those, with the nesting between them.
 Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
 Over several blocks the highlight is for copying: no key changes the blocks under it, and `Escape` or a click drops it. In page mode every key acts on it.
+Words highlighted in an embed are copied as they read.
 A drag that starts beside the text selects whole blocks.
 Either drag scrolls on near the top or bottom of the view.
 On touch, *Select* in the block menu starts a selection.

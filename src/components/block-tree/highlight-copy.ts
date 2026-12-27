@@ -37,12 +37,23 @@ export function highlightedBlocks(): HighlightedBlock[] {
       block ??= store.getState().blocksById.get(row.getAttribute('data-block-id') ?? '')
     })
     if (block === undefined) return []
-    // A row out of view, a query's or an embed's shows no text of its own: it goes whole.
+    // A row out of view, a query's or an embed's shows no text of its own: it goes whole, unless
+    // the highlight is of words inside it, which are not this block's.
     const text = row.querySelector(`.block-static[data-block-id="${block.id}"]`)
+    if (text === null && row.contains(range.commonAncestorContainer)) return []
     const span = text === null ? WHOLE : highlightIn(text, block.content ?? '')
     if (span === null) return []
     return [{ block, style: row.dataset['list'] as ListStyle, span }]
   })
+}
+
+/** The words highlighted in one row that are not its block's own, such as an embed's; '' for none. */
+export function highlightedWords(): string {
+  const selection = getSelection()
+  if (selection === null || selection.isCollapsed) return ''
+  const root = selection.getRangeAt(0).commonAncestorContainer
+  const inRow = rowsIn(document).some((row) => row.contains(root))
+  return inRow ? selection.toString() : ''
 }
 
 /** Copy `blocks`' highlighted words. */

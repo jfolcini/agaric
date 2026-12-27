@@ -319,8 +319,6 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
           '<li>Br</li></ul></li></ul></div>',
       )
       expect(documentText(html)).toContain('eries **today**')
-      // A press on the highlight would drag its text, as in any page.
-      await page.keyboard.press('Escape')
     }
   })
 
@@ -361,11 +359,17 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await expect.poll(() => highlighted(page)).toBe('')
     await expect(page.locator(EDITOR)).toHaveCount(0)
 
-    await drag()
-    const at = await pointIn(page, first)
-    await page.mouse.click(at.x, at.y)
-    await expect.poll(() => highlighted(page)).toBe('')
-    await expect(page.locator(EDITOR)).toBeFocused()
+    // A click on the highlight itself or beside it: only a caret.
+    for (const id of [second, first]) {
+      await drag()
+      const at = await pointAt(text(page, id), 8)
+      await page.mouse.click(at.x, at.y)
+      await expect(row(page, id).locator(EDITOR)).toBeFocused()
+      expect(await highlighted(page)).toBe('')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.locator(EDITOR)).toHaveCount(0)
+    }
   })
 
   test('words highlighted in a block that is not edited stay highlighted, and the keys act on them', async ({
@@ -394,7 +398,20 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await copies('Second line')
     await leave()
 
+    // Let go in the margin, on either side, as a quick drag to the line's end is.
+    const list = await page.getByTestId('block-tree').first().boundingBox()
+    if (list === null) throw new Error('the tree is not on screen')
     const end = await pointAt(text(page, second), 9)
+    for (const [x, words] of [
+      [list.x - 6, 'Second li'],
+      [list.x + list.width - 10, 'ne'],
+    ] as const) {
+      await pressAndDrag(page, end, { x, y: end.y })
+      await page.mouse.up()
+      await copies(words)
+      await leave()
+    }
+
     await pressAndDrag(page, end, middle)
     await page.mouse.up()
     await copies('cond li')
@@ -491,6 +508,26 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await page.mouse.up()
     await expect(row(page, first).locator(EDITOR)).toBeFocused()
     await expect.poll(() => highlighted(page)).toBe('Groceries')
+  })
+
+  test('a drag over words in an embed highlights them, and copies them as they read', async ({
+    page,
+  }) => {
+    const [, milk, , , second] = seeded.ids as [string, string, string, string, string]
+    await ipc(page, 'edit_block', { blockId: second, toText: `{{embed ((${milk}))}}` })
+    await openPageByTitle(page, 'Quick Notes')
+    await openPageByTitle(page, TITLE)
+    const words = row(page, second).locator('.embed-row-text').first()
+    await expect(words).toContainText('Milk')
+    await pressAndDrag(page, await pointAt(words, 0), await pointAt(words, 3))
+    await page.mouse.up()
+    await expect.poll(() => highlighted(page)).toBe('Mil')
+    await expect(selectedCheckboxes(page)).toHaveCount(0)
+    await page.keyboard.press('Control+c')
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Mil')
+    expect(
+      await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types)),
+    ).toEqual(['text/plain'])
   })
 
   test('a drag from beside the text selects blocks from the start, live, and copies them nested', async ({
