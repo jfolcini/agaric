@@ -759,7 +759,7 @@ impl LoroEngine {
                 let seen = self.doc.frontiers_to_vv(&Frontiers::from_id(by))?;
                 let now = self.node_in_tree(&block_id);
                 let merged = now.filter(|now| match converted_from(by.peer) {
-                    Some(_) => self.moved_at(*now).is_some() || above(&tree, node).next().is_some(),
+                    Some(_) => self.moved_at(*now).is_some(),
                     None => seen.includes_id(ID::new(now.peer, now.counter)),
                 });
                 let seen = match merged {

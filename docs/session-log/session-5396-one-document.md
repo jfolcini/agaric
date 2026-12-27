@@ -1,4 +1,4 @@
-# Session 5359 — one Loro document for the vault (#7901)
+# Session 5396 — one Loro document for the vault (#7901)
 
 - The vault is one Loro document. `DocKey` has one value, and a sync sends one update that is imported in one transaction: a sync cut off half way leaves nothing half done.
 - A page moved to another space keeps its node. The move writes the space on it with its time, and the latest wins, so nothing a second device wrote on the page has to be carried over. `carry_writes.rs`, `deferred_keep.rs` and the sweep at the end of a sync are gone.

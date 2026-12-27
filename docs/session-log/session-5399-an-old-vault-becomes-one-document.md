@@ -20,6 +20,12 @@
 - Known limit: of a page that more than one device had moved to another space before the update, three times or more in all, some of what was written on it before the update can be missing.
 - Known limit: when two devices each wrote on a page a third one moved, or on one that was deleted for good, a word can be on it twice.
 - Known limit: a block dragged onto a page that another device moved at the same time can be back where it was, with all that was written on it.
+- Four more, found by a third review and accepted by the maintainer as they are, because each needs moves of one page that cross on several devices, or a sync that broke off, right before the update:
+  - Known limit: when one device drags a block off a page and types on it while two others both move that page, the block can be back on the page without what was typed on it.
+  - Known limit: when two devices on 1.0 had both moved a page to the same space, what one wrote on it since can be missing on the other from its update until the writer has updated and synced too.
+  - Known limit: when a device on 1.0 moved a page and put it or a block of it in the Trash, and the sync broke off half way, that can be gone from the Trash after both have updated.
+  - Known limit: when a sync broke off after it had brought a page to its new space, and this device moved the page on before the next sync and the update, what it had typed on the page before can be missing.
+- Known limit: in a vault of 1.0 whose two devices had both moved a page, a word that was erased since can be back, and one that a single device typed can be there twice.
 - Known limit: a vault that skips from before 1.0.4 and was killed after a sync had sent changes and before they were saved replays them after the conversion, under a new writer id. Once the devices meet, words typed in that moment are there twice. Starting any version from 1.0.4 on once before the update prevents it.
 - The rows are not compared: the conversion writes only the order of the pages, and a row that already differed from its document would stop a start that loses nothing.
 - The history is taken over in pieces, and the old documents are let go before the save. Taken over all at once, Loro held several times the memory that stays. What is left of the peak is the history of one document in Loro's JSON form, beside the old document and the joined one. The bench is `loro_snapshot/convert`.
