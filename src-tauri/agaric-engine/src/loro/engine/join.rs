@@ -407,7 +407,9 @@ mod tests {
         }
         fn join(&self) -> LoroEngine {
             let (mut one, copies) = self.joined();
-            one.carry_from_copies(copies).unwrap();
+            let before = one.version_vector();
+            let changed = one.carry_from_copies(copies).unwrap();
+            assert!(changed || one.version_vector() == before, "it says so");
             one
         }
         fn joined(&self) -> (LoroEngine, MergedCopies) {
@@ -468,6 +470,39 @@ mod tests {
     fn pull(to: &mut LoroEngine, from: &LoroEngine) -> ImportDelta {
         let update = from.export_update_since(&to.version_vector()).unwrap();
         to.import_with_changed_purged_tagscope(&update).unwrap()
+    }
+
+    /// What each block has that is not its parent's.
+    fn shows(one: &LoroEngine) -> std::collections::BTreeMap<String, String> {
+        let ids = one.live_blocks_preorder();
+        let of = |id: &str| {
+            let mut block = one.read_block(id).unwrap().unwrap();
+            block.space = block.space.filter(|_| block.parent_id.is_none());
+            let shown = (
+                block,
+                one.delete_mark(one.node_for(id).unwrap()).unwrap(),
+                prop(one, id, "stage"),
+                one.read_tags(id).unwrap(),
+                one.read_page_aliases(id).unwrap(),
+            );
+            format!("{shown:?}")
+        };
+        ids.iter()
+            .map(|id| (id.to_string(), of(id.as_str())))
+            .collect()
+    }
+
+    /// [`pull`], which names every block that shows something else after it.
+    fn pull_and_tell(to: &mut LoroEngine, from: &LoroEngine) {
+        let before = shows(to);
+        let delta = pull(to, from);
+        for (id, now) in shows(to) {
+            assert!(
+                before.get(&id) == Some(&now) || delta.changed.iter().any(|told| *told == *id),
+                "{id} is {now} and was {:?}, and the import does not say so",
+                before.get(&id)
+            );
+        }
     }
 
     /// A page with a block in Personal, both devices synced.
@@ -880,8 +915,8 @@ mod tests {
                     }
                     let (mut one_a, mut one_b) = (a.join(), b.join());
                     for _ in 0..2 {
-                        pull(&mut one_a, &one_b);
-                        pull(&mut one_b, &one_a);
+                        pull_and_tell(&mut one_a, &one_b);
+                        pull_and_tell(&mut one_b, &one_a);
                     }
                     for one in [&one_a, &one_b] {
                         if seen(one) != expected {
@@ -2130,36 +2165,19 @@ mod tests {
             .collect();
         for _ in 0..3 {
             for (a, b) in [(0, 1), (1, 2), (2, 0)] {
-                let bytes = ones[b].export_snapshot().unwrap();
-                ones[a].import_with_changed_blocks(&bytes).unwrap();
-                let bytes = ones[a].export_snapshot().unwrap();
-                ones[b].import_with_changed_blocks(&bytes).unwrap();
+                for (to, from) in [(a, b), (b, a)] {
+                    let mut to_one = std::mem::take(&mut ones[to]);
+                    pull_and_tell(&mut to_one, &ones[from]);
+                    ones[to] = to_one;
+                }
             }
         }
-        let shown = |one: &LoroEngine| {
-            let mut ids: Vec<String> = one
-                .live_blocks_preorder()
-                .iter()
-                .map(ToString::to_string)
-                .collect();
-            let count = ids.len();
-            ids.sort();
-            ids.dedup();
-            assert_eq!(ids.len(), count, "each block once");
-            ids.into_iter()
-                .map(|id| {
-                    (
-                        one.read_block(&id).unwrap(),
-                        one.space_of(&id),
-                        prop(one, &id, "stage"),
-                        one.read_tags(&id).unwrap(),
-                        one.read_deleted_at(&id).unwrap(),
-                    )
-                })
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(shown(&ones[0]), shown(&ones[1]));
-        assert_eq!(shown(&ones[0]), shown(&ones[2]));
+        for one in &ones {
+            let ids = one.live_blocks_preorder();
+            assert_eq!(ids.len(), shows(one).len(), "each block once");
+        }
+        assert_eq!(shows(&ones[0]), shows(&ones[1]));
+        assert_eq!(shows(&ones[0]), shows(&ones[2]));
         // Of three moves of a block or more, by more than one device, it is not
         // always found which copy was made of which.
         let mazy = |id: &String| {
