@@ -1866,6 +1866,13 @@ mod tests {
                 Self::One(one) => one,
             }
         }
+        /// What is on its screen, nothing once it converted.
+        fn rows(&self) -> Vec<BlockRow> {
+            match self {
+                Self::Old(old) => old.rows(),
+                Self::One(_) => Vec::new(),
+            }
+        }
         fn convert(&mut self) {
             self.convert_after(&HashMap::new(), &[]);
         }
@@ -1929,9 +1936,12 @@ mod tests {
         // What a device saw of what it deleted for good.
         let mut purged = std::collections::HashSet::new();
         let mut moved_before = false;
-        // Who moved which page before they converted.
-        let mut moves = std::collections::HashSet::new();
-        let (mut moved, mut old_purge) = (0, false);
+        // What was written in format 10, and what each device showed of it as
+        // it converted: the rest was lost before.
+        let mut before = std::collections::HashSet::new();
+        let mut showed: Vec<BlockRow> = Vec::new();
+        // Who moved each block to another space before they converted.
+        let mut moves: HashMap<String, Vec<usize>> = HashMap::new();
         for (n, step) in steps.iter().enumerate() {
             let at = i64::try_from(n).unwrap() + 1;
             let new_id = format!("01HZ{n:0>22}");
@@ -1964,6 +1974,9 @@ mod tests {
                         let word = format!("<{n}>");
                         let whole = text(engine, &id).unwrap() + &word;
                         engine.apply_edit_via_diff_splice(&id, &whole).unwrap();
+                        if matches!(devices[d % count], Device::Old(_)) {
+                            before.insert(word.clone());
+                        }
                         typed.push((id, word));
                     }
                 }
@@ -1978,6 +1991,9 @@ mod tests {
                             .at(&space)
                             .apply_add_tag(&id, &tag)
                             .unwrap();
+                        if matches!(devices[d % count], Device::Old(_)) {
+                            before.insert(tag.clone());
+                        }
                         tagged.push((id, tag));
                     }
                 }
@@ -2007,8 +2023,10 @@ mod tests {
                         match &mut devices[d % count] {
                             Device::Old(old) => {
                                 moved_before = true;
-                                moved += 1;
-                                moves.insert((page.clone(), d % count));
+                                let doc = old.doc(&space);
+                                for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
+                                    moves.entry(id).or_default().push(d % count);
+                                }
                                 old.move_the_page(&page, &space, to, at);
                             }
                             Device::One(one) => one.place_in_space(&page, to, at).unwrap(),
@@ -2028,7 +2046,6 @@ mod tests {
                         }
                         doc.apply_delete_block(&page, "1").unwrap();
                         if old {
-                            old_purge = true;
                             remove_as_format_10_did(doc, &page);
                         } else {
                             doc.apply_purge_block(&page).unwrap();
@@ -2059,17 +2076,23 @@ mod tests {
                             purged.extend(old.sweep(&waiting, &rows));
                             (waiting, rows) = Default::default();
                         }
+                        showed.extend(to.rows());
                         to.convert_after(&waiting, &rows);
+                        showed.extend(rows);
                     }
                     devices[a % count] = to;
                 }
                 Step::Sync(..) | Step::Cut(..) => {}
-                Step::Convert(d) => devices[d % count].convert(),
+                Step::Convert(d) => {
+                    showed.extend(devices[d % count].rows());
+                    devices[d % count].convert();
+                }
             }
         }
         let mut ones: Vec<LoroEngine> = devices
             .into_iter()
             .map(|mut device| {
+                showed.extend(device.rows());
                 device.convert();
                 let Device::One(one) = device else {
                     unreachable!()
@@ -2109,10 +2132,19 @@ mod tests {
         };
         assert_eq!(shown(&ones[0]), shown(&ones[1]));
         assert_eq!(shown(&ones[0]), shown(&ones[2]));
-        // A page that two devices moved can come out without some of what was
-        // written on it once it moved again or a third one has a hand in it.
-        let twice = |(page, _): &(String, usize)| moves.iter().filter(|(p, _)| p == page).count();
-        let keeps_all = !moves.iter().any(|by| twice(by) > 1) || (count == 2 && moved == 2);
+        // Of three moves of a block or more, by more than one device, it is not
+        // always found which copy was made of which.
+        let mazy = |id: &String| {
+            let by = moves.get(id).map_or(&[][..], Vec::as_slice);
+            by.len() > 2 && by.iter().any(|device| *device != by[0])
+        };
+        let stays = |id: &String, what: &String| {
+            let mut of = showed.iter().filter(|row| row.id == *id);
+            !purged.contains(what)
+                && !mazy(id)
+                && (!before.contains(what)
+                    || of.any(|row| row.content.contains(what) || row.tags.contains(what)))
+        };
         for (id, word) in &typed {
             let whole = text(&ones[0], id).unwrap_or_default();
             // Two devices can each bring a word to the copy a move made.
@@ -2120,14 +2152,12 @@ mod tests {
                 moved_before || whole.matches(word).count() < 2,
                 "{id} doubled {word}: {whole}"
             );
-            if keeps_all && !purged.contains(word) {
+            if stays(id, word) {
                 assert!(whole.contains(word), "{id} lost {word}: {whole}");
             }
         }
         for (id, tag) in &tagged {
-            // A purge in format 10 empties what is filed for a block that
-            // another device dragged off the page.
-            if keeps_all && !old_purge && !purged.contains(tag) {
+            if stays(id, tag) {
                 assert!(
                     ones[0].read_tags(id).unwrap().contains(tag),
                     "{id} lost {tag}"
@@ -2147,5 +2177,24 @@ mod tests {
         ) {
             ends_in_one_vault(&steps, names);
         }
+    }
+
+    /// Before anyone converted, C typed on its page, A deleted that for good and
+    /// B moved it, each without the others' news. C kept its page in the Trash
+    /// when it heard of A's delete, on a new node, and what it typed goes from
+    /// there onto the page B moved.
+    #[test]
+    fn a_page_typed_on_deleted_and_moved_at_once_has_the_text_7901() {
+        use Step::{Move, Page, Purge, Sync, Text};
+        let steps = [
+            Page(764),
+            Sync(132, 479),
+            Sync(77, 601),
+            Text(410, 91),
+            Purge(63, 4),
+            Move(319, 0),
+            Sync(569, 3),
+        ];
+        ends_in_one_vault(&steps, 151);
     }
 }

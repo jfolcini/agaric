@@ -585,17 +585,19 @@ impl LoroEngine {
                 LoroValue::Map(slots) => Some(slots),
                 _ => None,
             };
-            let held = filed_in(ours, base, old, block_id);
+            let all = ours.get_map(filed_root(base, converted_from(old.peer)));
+            let held = map_in(&all, block_id);
             let mut ours = slots(ours, old).unwrap_or_default();
             let seen = seen.map(|seen| {
                 let node = seen.common.node_for(block_id).unwrap_or(old);
                 slots(&seen.common.doc, node).unwrap_or_default()
             });
-            // What another device's delete emptied, this one did not take out,
-            // but what its copy never had it did.
+            // The delete of a block empties all it has, and takes nothing out
+            // of it. What its copy never had, the device that made it did.
+            let emptied = held.is_none() && all.get_last_editor(block_id).is_some();
             let took_out = |key: &String| {
                 let by = held.as_ref().and_then(|held| held.get_last_editor(key));
-                own.contains(&by.unwrap_or(old.peer))
+                !emptied && own.contains(&by.unwrap_or(old.peer))
             };
             for (key, value) in seen.iter().flat_map(|seen| seen.iter()) {
                 if !ours.contains_key(key) && !took_out(key) {
@@ -743,6 +745,11 @@ impl LoroEngine {
             ),
             Some((from, Some(saw), None)) => (saw.clone(), from, Some(saw.clone())),
             Some((from, None, Some(saw))) => (saw.clone(), from, None),
+            // The device that moved the page had not heard of `node`: a block
+            // written there since, or a page made anew for one deleted for good.
+            None if let Some(saw) = self.moved_at(now).and_then(|at| moves.saw.get(&at)) => {
+                (self.short_of(saw, node), node, None)
+            }
             _ => {
                 let space = converted_from(now.peer).filter(|_| self.moved_at(now).is_none());
                 let mut held = self.doc.oplog_vv();
