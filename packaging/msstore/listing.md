@@ -70,31 +70,29 @@ Markdown import and export
 No account, no ads, no telemetry
 ```
 
-## What's new in 1.1.0
+## What's new in 1.1.1
 
 At most 1,500 characters. Write it for each release and put its version in the heading, in every language: a release the heading does not name goes out without one.
 
 ```text
-Before you update: let your devices sync once, then update all of them. A device with 1.1.0 and one with 1.0.12 or older do not sync with each other. After the update, an older Agaric no longer opens your notes.
+Before you update: let your devices sync once, then update all of them. A device with 1.1.1 and one with 1.1.0 or older do not sync with each other. After the update, an older Agaric no longer opens your notes.
 
 NEW
-- Three new looks, each light and dark: Spore print (the new default), Fly agaric and Foxfire. For the old look, choose Settings > Appearance > Look > Plain.
-- Pick a theme, an accent colour and a typeface for your notes.
-- Give a page an emoji as its icon.
-- Drag a task to another day.
-- A wide week has seven columns with each day's tasks.
-- Change the state, priority, date and tag of several blocks at once.
-- Move blocks to another page, and start a page from a template.
-- Focus mode (F11) hides everything but your notes.
-- Search ignores accents and can filter by last change.
-- Guides for the journal, tasks, projects and more, in Settings > About.
+- Copy and paste as in other apps: highlight text over several blocks, then copy, cut or delete it, in block mode and in page mode. A block you cut and paste keeps its links, properties and history.
+- Tables: sort, filter, move and hide columns from their headings. Saved views have a table too.
+- Queries follow a link or a property to another page, look below a block, and group by two things.
+- A page lists where a property names it, such as the books of an author.
+- A property can offer the pages of a tag first.
+- A tag's table can include nested tags.
 
 BETTER
-- Tick a task in any list. In task lists, change its date or priority in the row.
-- Undo names what it took back and offers Redo.
+- Moving pages between spaces is more reliable when several devices edit and sync.
+- A space deleted on one device comes back when another device put a page in it.
 
 FIXED
-- Many fixes to sync, undo and saving: editing the same page on two devices keeps both sides' text in many cases where one was lost.
+- Undo keeps what another device wrote in the same line.
+- Quitting, logging out and shutting down wait for your last changes.
+- A picture copied or moved with its text stays when you empty the Trash.
 ```
 
 ## Screenshots
@@ -176,29 +174,27 @@ Import und Export von Markdown
 Kein Konto, keine Werbung, keine Telemetrie
 ```
 
-### What's new in 1.1.0
+### What's new in 1.1.1
 
 ```text
-Vor dem Update: Synchronisiere deine Geräte einmal und aktualisiere dann alle. Ein Gerät mit 1.1.0 und eines mit 1.0.12 oder älter synchronisieren sich nicht miteinander. Nach dem Update öffnet ein älteres Agaric deine Notizen nicht mehr.
+Vor dem Update: Synchronisiere deine Geräte einmal und aktualisiere dann alle. Ein Gerät mit 1.1.1 und eines mit 1.1.0 oder älter synchronisieren sich nicht miteinander. Nach dem Update öffnet ein älteres Agaric deine Notizen nicht mehr.
 
 NEU
-- Drei neue Looks, jeweils hell und dunkel: Sporenabdruck (der neue Standard), Fliegenpilz und Leuchtpilz. Den alten Look findest du unter Einstellungen > Darstellung > Aussehen > Schlicht.
-- Wähle ein Design, eine Akzentfarbe und eine Schriftart für deine Notizen.
-- Gib einer Seite ein Emoji als Symbol.
-- Zieh eine Aufgabe auf einen anderen Tag.
-- Im breiten Fenster hat die Woche sieben Spalten mit den Aufgaben jedes Tages.
-- Ändere Status, Priorität, Datum und Tags mehrerer Blöcke auf einmal.
-- Verschiebe Blöcke auf eine andere Seite und beginne eine Seite mit einer Vorlage.
-- Der Fokusmodus (F11) blendet alles außer deinen Notizen aus.
-- Die Suche ignoriert Akzente und kann nach der letzten Änderung filtern.
-- Anleitungen zu Journal, Aufgaben, Projekten und mehr (auf Englisch) unter Einstellungen > Über.
+- Kopieren und Einfügen wie in anderen Apps: Markiere Text über mehrere Blöcke und kopiere, schneide aus oder lösche ihn, im Blockmodus und im Seitenmodus. Ein ausgeschnittener und eingefügter Block behält Links, Eigenschaften und Verlauf.
+- Tabellen: Sortiere, filtere, verschiebe und verstecke Spalten über ihre Überschriften. Auch gespeicherte Ansichten haben eine Tabelle.
+- Abfragen folgen einem Link oder einer Eigenschaft zu einer anderen Seite, suchen unterhalb eines Blocks und gruppieren nach zwei Kriterien.
+- Eine Seite zeigt, wo eine Eigenschaft sie nennt, etwa die Bücher einer Autorin.
+- Eine Eigenschaft kann die Seiten eines Tags zuerst anbieten.
+- Die Tabelle eines Tags kann verschachtelte Tags einbeziehen.
 
 BESSER
-- Aufgaben lassen sich in jeder Liste abhaken. In Aufgabenlisten änderst du Datum oder Priorität direkt in der Zeile.
-- „Rückgängig“ nennt, was zurückgenommen wurde, und bietet „Wiederholen“ an.
+- Seiten zwischen Bereichen zu verschieben ist zuverlässiger, wenn mehrere Geräte bearbeiten und synchronisieren.
+- Ein auf einem Gerät gelöschter Bereich kommt zurück, wenn ein anderes Gerät eine Seite hineingelegt hat.
 
 BEHOBEN
-- Viele Korrekturen beim Synchronisieren, Rückgängigmachen und Speichern: Bearbeitest du dieselbe Seite auf zwei Geräten, bleiben beide Texte in vielen Fällen erhalten, in denen früher einer verloren ging.
+- „Rückgängig“ behält, was ein anderes Gerät in derselben Zeile geschrieben hat.
+- Beenden, Abmelden und Herunterfahren warten auf deine letzten Änderungen.
+- Bilder in verschobenem oder kopiertem Text überstehen das Leeren des Papierkorbs.
 ```
 
 ### Screenshots
@@ -272,29 +268,27 @@ L’import et l’export en Markdown
 Pas de compte, pas de publicité, pas de télémétrie
 ```
 
-### What's new in 1.1.0
+### What's new in 1.1.1
 
 ```text
-Avant la mise à jour : laissez vos appareils se synchroniser une fois, puis mettez-les tous à jour. La version 1.1.0 ne se synchronise ni avec la 1.0.12 ni avec les précédentes. Après la mise à jour, une version plus ancienne d’Agaric n’ouvre plus vos notes.
+Avant la mise à jour : laissez vos appareils se synchroniser une fois, puis mettez-les tous à jour. La version 1.1.1 ne se synchronise ni avec la 1.1.0 ni avec les précédentes. Après la mise à jour, une version plus ancienne d’Agaric n’ouvre plus vos notes.
 
 NOUVEAU
-- Trois nouveaux habillages, chacun en clair et en sombre : Sporée (désormais par défaut), Amanite tue-mouches et Feu follet. Pour retrouver l’ancien : Paramètres > Apparence > Habillage > Sobre.
-- Choisissez un thème, une couleur d’accentuation et une police pour vos notes.
-- Donnez à une page un emoji pour icône.
-- Faites glisser une tâche vers un autre jour.
-- Dans une fenêtre large, la semaine a sept colonnes, avec les tâches de chaque jour.
-- Changez l’état, la priorité, la date et l’étiquette de plusieurs blocs à la fois.
-- Déplacez des blocs vers une autre page et créez une page à partir d’un modèle.
-- Le mode concentration (F11) masque tout sauf vos notes.
-- La recherche ignore les accents et peut filtrer par dernière modification.
-- Guides en anglais (journal, tâches, projets, etc.), dans Paramètres > À propos.
+- Copier-coller comme dans les autres applications : sélectionnez du texte sur plusieurs blocs, puis copiez-le, coupez-le ou supprimez-le, en mode blocs comme en mode page. Un bloc coupé puis collé garde ses liens, ses propriétés et son historique.
+- Tableaux : triez, filtrez, déplacez et masquez les colonnes depuis leurs en-têtes. Les vues enregistrées ont aussi un tableau.
+- Les requêtes suivent un lien ou une propriété vers une autre page, cherchent sous un bloc et groupent selon deux critères.
+- Une page montre où une propriété la cite, comme les livres d’un auteur.
+- Une propriété peut proposer d’abord les pages d’une étiquette.
+- Le tableau d’une étiquette peut inclure les étiquettes imbriquées.
 
 AMÉLIORÉ
-- Cochez une tâche dans n’importe quelle liste. Dans les listes de tâches, changez sa date ou sa priorité sur la ligne.
-- Annuler indique ce qui a été annulé et propose Rétablir.
+- Déplacer des pages entre espaces est plus fiable quand plusieurs appareils modifient et synchronisent.
+- Un espace supprimé sur un appareil revient si un autre appareil y a mis une page.
 
 CORRIGÉ
-- Nombreuses corrections (synchronisation, annulation, enregistrement) : une page modifiée sur deux appareils conserve les deux textes dans bien des cas où l’un d’eux était perdu.
+- Annuler conserve ce qu’un autre appareil a écrit sur la même ligne.
+- Quitter, fermer la session ou éteindre attend l’enregistrement de vos dernières modifications.
+- Une image copiée ou déplacée avec son texte survit au vidage de la corbeille.
 ```
 
 ### Screenshots
@@ -368,29 +362,27 @@ Importación y exportación en Markdown
 Sin cuenta, sin anuncios, sin telemetría
 ```
 
-### What's new in 1.1.0
+### What's new in 1.1.1
 
 ```text
-Antes de actualizar: deja que tus dispositivos se sincronicen una vez y después actualízalos todos. Un dispositivo con la 1.1.0 y otro con la 1.0.12 o anterior no se sincronizan entre sí. Después de la actualización, las versiones anteriores de Agaric ya no abrirán tus notas.
+Antes de actualizar: deja que tus dispositivos se sincronicen una vez y después actualízalos todos. Un dispositivo con la 1.1.1 y otro con la 1.1.0 o anterior no se sincronizan entre sí. Después de la actualización, las versiones anteriores de Agaric ya no abrirán tus notas.
 
 NUEVO
-- Tres aspectos nuevos, cada uno en claro y oscuro: Esporada (el nuevo predeterminado), Matamoscas y Fuego fatuo. Para volver al anterior, elige Configuración > Apariencia > Aspecto > Sencillo.
-- Elige un tema, un color de acento y un tipo de letra para tus notas.
-- Ponle a una página un emoji como icono.
-- Arrastra una tarea a otro día.
-- En una ventana ancha, la semana tiene siete columnas con las tareas de cada día.
-- Cambia el estado, la prioridad, la fecha y la etiqueta de varios bloques a la vez.
-- Mueve bloques a otra página y empieza una página a partir de una plantilla.
-- El modo de concentración (F11) oculta todo menos tus notas.
-- La búsqueda ignora los acentos y permite filtrar por última edición.
-- Guías sobre el diario, las tareas, los proyectos y más (en inglés), en Configuración > Acerca de.
+- Copiar y pegar como en otras aplicaciones: selecciona texto de varios bloques y cópialo, córtalo o elimínalo, tanto en el modo de bloques como en el modo página. Un bloque cortado y pegado conserva sus enlaces, propiedades e historial.
+- Tablas: ordena, filtra, mueve y oculta columnas desde sus encabezados. Las vistas guardadas también tienen tabla.
+- Las consultas siguen un enlace o una propiedad hasta otra página, buscan debajo de un bloque y agrupan por dos criterios.
+- Una página muestra dónde la nombra una propiedad, como los libros de un autor.
+- Una propiedad puede ofrecer primero las páginas de una etiqueta.
+- La tabla de una etiqueta puede incluir etiquetas anidadas.
 
 MEJORADO
-- Marca una tarea como hecha en cualquier lista. En las listas de tareas, cambia la fecha o la prioridad en la propia fila.
-- Deshacer dice qué ha deshecho y ofrece Rehacer.
+- Mover páginas entre espacios es más fiable cuando varios dispositivos editan y sincronizan.
+- Un espacio eliminado en un dispositivo vuelve si otro dispositivo puso una página en él.
 
 CORREGIDO
-- Muchas correcciones al sincronizar, deshacer y guardar: al editar la misma página en dos dispositivos, se conservan ambos textos en muchos casos en los que antes se perdía uno.
+- Deshacer conserva lo que otro dispositivo escribió en la misma línea.
+- Salir, cerrar sesión y apagar esperan a que se guarden tus últimos cambios.
+- Una imagen copiada o movida con su texto sigue ahí al vaciar la papelera.
 ```
 
 ### Screenshots

@@ -651,8 +651,8 @@ export function isRetestedEachRun(id) {
  * state forever (#5110: 44 minutes after seven `[not-run]` lines were filed for
  * a cancelled run, the next run fuzzed all seven clean and logged that it was
  * leaving the issue as it found it). Both sibling filers already close on an
- * empty set — `file-mutation-survivors.mjs` closes the parent when its set
- * empties, `file-scheduled-failures.mjs` when every lane is green — and a
+ * empty set — `file-mutation-survivors.mjs` closes an area's issue when nothing
+ * survives there, `file-scheduled-failures.mjs` when every lane is green — and a
  * closed issue is reopened by `findTrackingIssue` the moment a finding returns.
  *
  * Emptying the block matters as much as the close: a finding id is the dedup

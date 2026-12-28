@@ -67,11 +67,11 @@ asset   cargo-machete linux-aarch64  32271da65eee1b52af60aad7ed34c0466d05b58988f
 asset   cargo-machete darwin-x86_64  19c7384d636a27032ff0b4695b67e79b75a366e5c0573b220bd12bc71b59b435 https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-x86_64-apple-darwin.tar.gz
 asset   cargo-machete darwin-arm64   0659860970e26179d730d1a2e99fc6513e41fea122ad5451d7ae43234fc1ebab https://github.com/bnjbvr/cargo-machete/releases/download/v{version}/cargo-machete-v{version}-aarch64-apple-darwin.tar.gz
 
-version just          1.59.0   crate:just
-asset   just linux-x86_64   409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-unknown-linux-musl.tar.gz
-asset   just linux-aarch64  23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-unknown-linux-musl.tar.gz
-asset   just darwin-x86_64  036ead9df9bc31dbae9934ae3b4236ed124d0bafcffd33439460ae084d5c9cb7 https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-apple-darwin.tar.gz
-asset   just darwin-arm64   6574cea774ed4cae12e24b6aa11857de33e80dab4667cf628fd5840df96a2a9d https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-apple-darwin.tar.gz
+version just          1.60.0   crate:just
+asset   just linux-x86_64   c8f0c3c43a4ad4061857a491dce23427f2828f24cff2ebb6dd8d8024ba79a131 https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-unknown-linux-musl.tar.gz
+asset   just linux-aarch64  0f87f3faa0b6de4316e75e599543d9011476299702015191ad085870466125ca https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-unknown-linux-musl.tar.gz
+asset   just darwin-x86_64  b6eb1eac785f2cde6257b5414848e45402151b491ca1fa18db622c7c8554eb77 https://github.com/casey/just/releases/download/{version}/just-{version}-x86_64-apple-darwin.tar.gz
+asset   just darwin-arm64   e106705404a9d8a6309378437503bc32d5e81c60afb194996ea8079f0936debd https://github.com/casey/just/releases/download/{version}/just-{version}-aarch64-apple-darwin.tar.gz
 
 # No release binaries upstream for every platform: the crate, compiled with the
 # Cargo.lock inside it.
