@@ -629,10 +629,20 @@ mod tests {
 
     #[cfg(desktop)]
     impl MacOs {
+        /// Runs the app, and returns once it runs: a window destroyed before that
+        /// leaves the mock without ending it.
         fn with(app: tauri::App<tauri::test::MockRuntime>, page_listens: bool) -> Self {
             let handle = app.handle().clone();
             crate::main_thread::emit(&handle, "tray-listening", page_listens);
-            std::thread::spawn(move || app.run(|_, _| {}));
+            let (tx, ready) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                app.run(move |_, event| {
+                    if matches!(event, RunEvent::Ready) {
+                        tx.send(()).unwrap();
+                    }
+                });
+            });
+            ready.recv().unwrap();
             let (hears, heard) = std::sync::mpsc::channel();
             Self {
                 app: handle,
