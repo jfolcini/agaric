@@ -886,6 +886,19 @@ async fn a_nested_page_follows_a_page_that_gets_its_first_space_7901() {
     assert_eq!(sql_row(&pool, NEST_K).await.0.as_deref(), Some(NEST_P));
 }
 
+/// A page created under another page names no space of its own.
+#[tokio::test]
+async fn a_page_created_in_a_page_is_in_its_space() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    apply(&pool, &state, create_op(NEST_P, "page", None, "p")).await;
+    apply(&pool, &state, set_space_op(NEST_P, Some(SPACE_ID))).await;
+
+    apply(&pool, &state, create_op(NEST_K, "page", Some(NEST_P), "k")).await;
+
+    assert_eq!(sql_row(&pool, NEST_K).await.2.as_deref(), Some(SPACE_ID));
+}
+
 /// Moving P (nested under Q, holding nested page K and content C) from S1 to
 /// S2: K stays in S1, a root since its parent left, and SQL
 /// follows as for any reparent — `parent_id` NULL, `position` at its root rank,
