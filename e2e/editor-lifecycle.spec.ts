@@ -406,20 +406,21 @@ test.describe('Editor blur by a press or a key @editor @mobile @journal', () => 
     await expect(staticRow(page, SEED_GS_1)).toHaveText('left by Tab')
   })
 
-  test('a drag-select from inside the editor that ends outside it keeps the editor', async ({
+  test('a drag-select from inside the editor that ends above the blocks keeps the editor', async ({
     page,
   }) => {
     await openGettingStarted(page)
     const editor = await focusBlockById(page, SEED_GS_1)
     await replaceEditorText(page, 'selected by dragging')
     const from = await editor.boundingBox()
-    const to = await staticRow(page, SEED_GS_3).boundingBox()
+    const to = await page.locator('[aria-label="Page title"]').boundingBox()
     if (!from || !to) throw new Error('no layout box')
 
-    // From before the first character to a block below: the whole text.
-    await page.mouse.move(from.x + 2, from.y + from.height / 2)
+    // From past the last character to the title: the whole text. Over another block it is that
+    // block's too, and the editor closes (`copy-blocks.spec.ts`).
+    await page.mouse.move(from.x + from.width - 10, from.y + from.height / 2)
     await page.mouse.down()
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 })
+    await page.mouse.move(to.x + 2, to.y + to.height / 2, { steps: 5 })
     await page.mouse.up()
 
     await expect(editor).toBeFocused()
