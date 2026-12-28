@@ -19,6 +19,7 @@ import {
   backendBlocks,
   caret,
   openInPageMode,
+  openPageByTitle,
   PAGE_EDITOR,
   seedPage,
   shownBlocks,
@@ -387,6 +388,79 @@ test.describe('A copy made in Agaric pastes as what it is (#7964) @editor @pages
         ])
     })
   }
+})
+
+test.describe('Page mode pastes what the block editor would @editor @pages @markdown', () => {
+  /** Page mode shows, and the backend holds, `blocks`, after the page is left and opened again too. */
+  async function expectKept(page: Page, title: string, pageId: string, blocks: unknown[]) {
+    await expect.poll(() => stored(page, pageId)).toEqual(blocks)
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, title)
+    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(blocks.length)
+    expect(await stored(page, pageId)).toEqual(blocks)
+  }
+
+  test('plain nested blocks written as Edit as Markdown writes them are those blocks, nested as they were', async ({
+    page,
+  }) => {
+    const outline: [number, string][] = [
+      [0, 'Trip'],
+      [1, 'Pack'],
+      [2, 'Tent'],
+    ]
+    await seedPage(page, 'Plain outline', outline)
+    const { pageId } = await seedPage(page, 'Outline pasted', [[0, 'line']])
+    await openPage(page, 'Plain outline')
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
+    const buffer = page.getByTestId('page-source-editor')
+    await expect(buffer).toBeFocused()
+    await expect(buffer).toContainText('+ Tent')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+c')
+    // As a text file gives them: the buffer's own copy holds HTML of its lines too.
+    const text = await page.evaluate(() => navigator.clipboard.readText())
+    await copyElsewhere(page, text)
+    await page.keyboard.press('Escape')
+    await expect(buffer).toBeHidden()
+    await openInPageMode(page, 'Outline pasted', 1)
+    await caret(page, 0, 'end')
+
+    await page.keyboard.press('Control+v')
+
+    const pasted = [[0, 'line'], ...outline]
+    await expect.poll(() => stored(page, pageId)).toEqual(pasted)
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => stored(page, pageId)).toEqual([[0, 'line']])
+    await page.keyboard.press('Control+Shift+z')
+    await expectKept(page, 'Outline pasted', pageId, pasted)
+  })
+
+  test('copied blocks pasted into a list inside a block leave no empty line there', async ({
+    page,
+  }) => {
+    const source = await seedPage(page, 'Blocks for a list', [
+      [0, 'one'],
+      [1, 'two'],
+    ])
+    const { pageId } = await seedPage(page, 'List in a block', [[0, '- item']])
+    await openPage(page, 'Blocks for a list')
+    await selectBlock(page, source.ids[0] as string)
+    await page.keyboard.press('Control+c')
+    await openInPageMode(page, 'List in a block', 1)
+    await caret(page, 0, 2 + 'item'.length)
+
+    await page.keyboard.press('Control+v')
+
+    const pasted = [[0, '- item- one\n  \\  \\- two']]
+    await expect.poll(() => stored(page, pageId)).toEqual(pasted)
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => stored(page, pageId)).toEqual([[0, '- item']])
+    await page.keyboard.press('Control+Shift+z')
+    await expectKept(page, 'List in a block', pageId, pasted)
+  })
 })
 
 test.describe('A paste on a selected block (#7964) @editor', () => {
