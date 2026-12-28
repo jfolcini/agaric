@@ -31,11 +31,9 @@ import { join } from 'node:path'
 
 // The cap is the hook count, with no headroom (#6566): every new hook either
 // replaces one or raises this number in a reviewed diff.
-const HOOK_CAP = 95
+const HOOK_CAP = 94
 // Anchored on this file's own location, not the cwd: prek invokes hooks from
-// the repo root today, but nothing in the hook contract guarantees it, and the
-// sibling change in this same commit adds the identical anchor to
-// `file-mutation-survivors.mjs` for exactly that reason.
+// the repo root today, but nothing in the hook contract guarantees it.
 const CONFIG_PATH = join(import.meta.dirname, '..', 'prek.toml')
 const CONFIG = 'prek.toml' // what the error messages name
 
