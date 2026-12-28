@@ -206,6 +206,14 @@ async fn set_property_space_hydrates_subtree() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
     insert_sql_only_subtree(&pool).await;
+    sqlx::query(
+        "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, fs_path, created_at) \
+             VALUES ('PLAN', ?, 'image/png', 'plan.png', 4, 'attachments/PLAN', 1)",
+    )
+    .bind(CHILD_ID)
+    .execute(&pool)
+    .await
+    .expect("insert an attachment SQL alone holds");
 
     let before = super::sql_only_fallback::count();
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
@@ -239,6 +247,12 @@ async fn set_property_space_hydrates_subtree() {
         .expect("grand in engine");
     assert_eq!(grand.content, "grand");
     assert_eq!(grand.parent_id.as_deref(), Some(CHILD_ID));
+
+    let attached = engine.read_attachments(CHILD_ID).unwrap();
+    let attached = attached.expect("the child's attachments in engine");
+    assert_eq!(attached.len(), 1);
+    assert_eq!(attached[0].attachment_id, "PLAN");
+    assert_eq!(attached[0].fields.filename, "plan.png");
 
     // children_ordered_block_ids matches the SQL sibling order.
     assert_eq!(
