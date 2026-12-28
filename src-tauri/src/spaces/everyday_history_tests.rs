@@ -16,7 +16,8 @@
 //! again with steps left out. A failure is shortened that way until every step
 //! left is needed, and told as a story: "B deletes page1; A syncs from B; ...".
 //!
-//! The pull request CI runs a few fixed seeds. To search:
+//! The pull request CI runs a few fixed seeds, in which pages move between
+//! spaces too. To search:
 //!
 //! ```sh
 //! EVERYDAY_HISTORIES=1000 EVERYDAY_FIRST_SEED=1 EVERYDAY_DEVICES=3 \
@@ -24,7 +25,7 @@
 //!   -E 'test(search_random_histories)'
 //! ```
 //!
-//! `EVERYDAY_MOVES=1` moves pages between spaces too.
+//! `EVERYDAY_MOVES=1` moves pages between spaces in the search as well.
 //!
 //! Not reached: clocks that disagree, a command killed half way, the order of
 //! blocks, and files, links, aliases and templates.
@@ -1236,23 +1237,28 @@ fn shortened(start: &Start, mut steps: Vec<Step>, mut bad: Faults) -> (Faults, V
     }
 }
 
-/// Run the history of each of `seeds` on `devices` devices, and panic with each
-/// that fails: its seed, its shortest form and its faults. Only the first few
-/// are shortened.
-fn check(devices: usize, seeds: impl Iterator<Item = u64>, moves: bool) {
-    const SHORTENED: usize = 5;
+/// The vaults every history of `devices` devices starts from.
+fn started(devices: usize) -> Start {
     crate::db::distinct_now_ms();
-    let start = block_on(start(devices));
+    block_on(start(devices))
+}
+
+/// Run the history of each of `seeds` from `start`, and panic with each that
+/// fails: its seed, its shortest form and its faults. Only the first few are
+/// shortened.
+fn check(start: &Start, seeds: impl IntoIterator<Item = u64>, moves: bool) {
+    const SHORTENED: usize = 5;
+    let devices = start.devices;
     let (mut ran, mut failed) = (0, Vec::new());
     for seed in seeds {
         ran += 1;
         let mut steps = Vec::new();
-        let mut bad = caught(history(&start, seed, moves, &mut steps));
+        let mut bad = caught(history(start, seed, moves, &mut steps));
         if bad.is_empty() {
             continue;
         }
         if failed.len() < SHORTENED {
-            (bad, steps) = shortened(&start, steps, bad);
+            (bad, steps) = shortened(start, steps, bad);
         }
         let story: Vec<String> = steps.iter().map(ToString::to_string).collect();
         let told = format!("seed {seed}: {}\n    {bad:#?}", story.join("; "));
@@ -1270,13 +1276,15 @@ fn check(devices: usize, seeds: impl Iterator<Item = u64>, moves: bool) {
 
 #[test]
 fn two_devices_lose_nothing_in_everyday_use() {
+    let start = started(2);
+    check(&start, 1..10, true);
     // 188 adds a block under one that is deleted for good elsewhere.
-    check(2, (1..10).chain([188]), false);
+    check(&start, [188], false);
 }
 
 #[test]
 fn three_devices_lose_nothing_in_everyday_use() {
-    check(3, 1..9, false);
+    check(&started(3), 1..9, true);
 }
 
 #[test]
@@ -1290,7 +1298,7 @@ fn search_random_histories() {
     };
     let first = number("EVERYDAY_FIRST_SEED", 1000);
     check(
-        usize::try_from(number("EVERYDAY_DEVICES", 2)).unwrap(),
+        &started(usize::try_from(number("EVERYDAY_DEVICES", 2)).unwrap()),
         first..first + number("EVERYDAY_HISTORIES", 20),
         number("EVERYDAY_MOVES", 0) != 0,
     );
