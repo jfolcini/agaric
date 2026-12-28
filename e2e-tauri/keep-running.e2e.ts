@@ -14,15 +14,19 @@
 // holds the database's write lock, so the first save cannot be answered until
 // the window is gone.
 //
+// No desktop ends a session here, so `e2e_session_portal` stands in for the
+// portal that reports it (`src-tauri/src/linux_session.rs`).
+//
 // Globals (`$`, `$$`, `browser`, `expect`) come from @wdio/globals — see
 // helpers.ts.
 // ---------------------------------------------------------------------------
 
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -43,6 +47,7 @@ import {
   pressChord,
   reopenPageHolding,
   reopenPageByTitle,
+  restartApp,
   runScopedMarker,
   typeMarkerVerified,
   waitForAppReady,
@@ -64,6 +69,8 @@ const LAST_LINE = runScopedMarker('wdio-tray-last')
 const QUEUED_AT_QUIT = runScopedMarker('wdio-queued-quit')
 const QUEUED_AT_CLOSE = runScopedMarker('wdio-queued-close')
 const QUEUED_AT_SIGTERM = runScopedMarker('wdio-queued-term')
+const QUEUED_AT_QUERY = runScopedMarker('wdio-queued-query')
+const QUEUED_AT_SESSION_END = runScopedMarker('wdio-queued-end')
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const SWITCH = '#keep-running-toggle'
 
@@ -218,6 +225,51 @@ function holdWriteLock(): () => void {
   return () => vault.close()
 }
 
+/** What the vault holds of the block that starts with `marker`. */
+function storedBlock(marker: string): unknown {
+  const vault = new DatabaseSync(join(appVaultDir(), 'notes.db'), { readOnly: true })
+  try {
+    return vault
+      .prepare("SELECT content FROM blocks WHERE block_type = 'content' AND content LIKE ?")
+      .get(`${marker}%`)?.['content']
+  } finally {
+    vault.close()
+  }
+}
+
+interface SessionPortal {
+  /** Have the portal tell the app that the session is in `state`. */
+  report(state: 'query-end' | 'ending'): void
+  /** How many times the app has answered. */
+  answers(): number
+  /** Wait until the app has asked for its monitor. */
+  monitored(): Promise<void>
+  stop(): void
+}
+
+/** Start `e2e_session_portal` in place of the desktop's portal; an app started after it asks it for a monitor. */
+async function startSessionPortal(): Promise<SessionPortal> {
+  const child = spawn(
+    join(import.meta.dirname, '..', 'src-tauri', 'target', 'debug', 'e2e_session_portal'),
+    { stdio: ['pipe', 'pipe', 'inherit'] },
+  )
+  const printed: string[] = []
+  createInterface(child.stdout).on('line', (line) => printed.push(line))
+  const heard = async (word: string): Promise<void> => {
+    await browser.waitUntil(() => Promise.resolve(printed.includes(word)), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: `the portal never printed ${word}, only: ${printed.join(' ')}`,
+    })
+  }
+  await heard('ready')
+  return {
+    report: (state) => void child.stdin.write(`${state}\n`),
+    answers: () => printed.filter((line) => line === 'answered').length,
+    monitored: () => heard('monitor'),
+    stop: () => void child.kill(),
+  }
+}
+
 /**
  * On a new page `marker`, end the app by `end` with a save of its block
  * unanswered and a second one waiting for it, then start it again and wait for
@@ -258,8 +310,11 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await waitForAppReady()
   })
 
+  let portal: SessionPortal | undefined
+
   after(() => {
     stopNotifyMonitor()
+    portal?.stop()
   })
 
   it('makes no icon until the switch is on', async () => {
@@ -479,5 +534,49 @@ describe('Agaric real-backend keep running with the window closed (#7622) @setti
     await waitForNoApp()
     await browser.reloadSession()
     await waitForAppReady()
+  })
+
+  /** The portal says `state`: the app answers once a save that waits is in, and goes on. */
+  async function expectSavedAndAppGoesOn(marker: string, state: 'query-end' | 'ending') {
+    const pid = theApp()
+    const before = portal?.answers() ?? 0
+    const page = `${marker}-page`
+    await openNewPage(page)
+    await typeMarkerVerified(marker)
+    await reopenPageHolding(page, marker)
+    const release = holdWriteLock()
+    try {
+      await addToBlock(marker, 'a')
+      await addToBlock(`${marker}a`, 'b')
+      portal?.report(state)
+      // Longer than the second a portal waits for the answer.
+      await sleep(1500)
+      expect(portal?.answers()).toBe(before)
+    } finally {
+      release()
+    }
+    await browser.waitUntil(() => Promise.resolve(portal?.answers() === before + 1), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the app never answered the portal',
+    })
+    expect(storedBlock(marker)).toBe(`${marker}ab`)
+
+    // The user, or another app, kept the session.
+    expect(theApp()).toBe(pid)
+    await waitForWindow('visible')
+    await addToBlock(`${marker}ab`, 'c')
+    await reopenPageHolding(page, `${marker}abc`)
+  }
+
+  it('a session that asks whether it may end is answered once a save that waits is in, and the app goes on', async () => {
+    portal = await startSessionPortal()
+    await restartApp()
+    await portal.monitored()
+    await expectSavedAndAppGoesOn(QUEUED_AT_QUERY, 'query-end')
+  })
+
+  // Plasma says so before a log-out that can still be cancelled, and goes on saying it.
+  it('a session that says it is ending has a save that waits put in too, and the app goes on', async () => {
+    await expectSavedAndAppGoesOn(QUEUED_AT_SESSION_END, 'ending')
   })
 })

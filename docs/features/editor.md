@@ -338,7 +338,13 @@ While you type in a block, its text is also kept locally every few seconds; if t
 Closing the window, *Quit* in the tray and, on Linux and macOS, a `SIGTERM` to the app alone wait for the saves on their way, at most ten seconds; quitting a second time does not wait.
 On macOS so do `Cmd+Q`, *Quit* in the app menu and in the Dock's menu, logging out and shutting down.
 A restart from inside Agaric and the installation of an update wait for them too.
-Logging out and shutting down on Windows and Linux do not wait: a change made in the last moment can be lost there, except for text the autosave above already keeps.
+On Windows, logging out, shutting down and restarting ask for those saves first and wait for them: for less than the five seconds Windows gives an app, and for less than one when the shutdown is forced.
+On Linux they do where the desktop's portal says that the session is about to end.
+GNOME says so before it asks whether to log out, and waits a second for the saves.
+Cinnamon and MATE have the same portal code.
+Plasma says only that the session is ending, from 6.9 on, and waits for nothing.
+Agaric saves and does not end itself at any of these, so a log-out that is cancelled before the system ends Agaric leaves it running.
+Nothing waits on a Linux desktop whose portal says neither (Xfce, an older Plasma, a bare window manager), after `systemctl poweroff`, or when an installer closes the running app on Windows: a change made in the last moment can be lost there, except for text the autosave above already keeps.
 A restored draft is merged with an edit another device made to the block meanwhile, as a save is.
 
 ### Text that could not be saved

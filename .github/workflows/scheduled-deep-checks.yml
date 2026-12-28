@@ -124,8 +124,9 @@ name: Scheduled deep checks
 #                    the job `release.yml` builds them with
 #                    (`_desktop-build.yml`), starts each app and waits until
 #                    its web view has loaded; on Windows it also runs the
-#                    tests only Windows compiles, on the Mac it quits the app
-#                    as the Dock and a logout do. `desktop-handover` then
+#                    tests only Windows compiles and ends the session as a
+#                    log-out does, on the Mac it quits the app as the Dock and
+#                    a logout do. `desktop-handover` then
 #                    receives the files as the release's attesting job does.
 #                    Nothing else builds or starts either system before a
 #                    release tag. Weekly only.

@@ -113,6 +113,7 @@ dependencies = [
  "ulid",
  "url",
  "webkit2gtk",
+ "windows",
 ]
 
 [[package]]

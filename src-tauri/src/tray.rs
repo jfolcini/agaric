@@ -11,9 +11,14 @@
 //! once, and the app ends when the frontend says that every save is answered,
 //! because a save can wait in the page behind another one. `SIGTERM` does the
 //! same, and so does macOS's `terminate:` (the Dock's *Quit*, logging out,
-//! shutting down), which `macos_terminate` holds back. The end of a Windows or
-//! Linux session does not wait: `tao` hears of the first only once the process is
-//! ending, and in the second the page is ended too.
+//! shutting down), which `macos_terminate` holds back.
+//!
+//! A Windows or Linux session first asks whether it may end, and the user or
+//! another app can still keep it. So the page saves and the app goes on
+//! (`save_and_go_on`): `windows_session` holds the answer back meanwhile, and
+//! `linux_session` gives it once the page has saved. The session then ends the
+//! app itself: Windows through `tao`, at `WM_ENDSESSION`, and a Linux desktop
+//! with `SIGTERM` or by ending the page's process.
 //!
 //! On Linux the icon speaks StatusNotifierItem over D-Bus (Tauri's `linux-ksni`)
 //! and loads no system library. The default backend panics when libappindicator
@@ -93,7 +98,6 @@ pub use desktop::app_menu;
 
 #[cfg(desktop)]
 mod desktop {
-    #[cfg(any(target_os = "macos", test))]
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
@@ -141,6 +145,11 @@ mod desktop {
     #[cfg(any(target_os = "macos", test))]
     #[derive(Default)]
     struct LetGo(Mutex<Option<Box<dyn FnOnce() + Send>>>);
+
+    /// What runs once the page has saved for a session that only asked.
+    #[cfg(any(not(target_os = "macos"), test))]
+    #[derive(Default)]
+    struct Saved(Mutex<Option<Box<dyn FnOnce() + Send>>>);
 
     /// Make the icon, put new words on its menu, or (`None`) remove it.
     pub fn set_icon<R: Runtime>(
@@ -243,27 +252,19 @@ mod desktop {
         tauri::plugin::Builder::new("keep-running")
             .setup(move |app, _| {
                 app.manage(QuitLimit(limit));
-                app.manage(PageListens(AtomicBool::new(false)));
-                let page = app.clone();
-                app.listen(LISTENING_EVENT, move |event| {
-                    page.state::<PageListens>()
-                        .0
-                        .store(event.payload() == "true", Ordering::Relaxed);
-                });
-                let page = app.clone();
-                app.listen(SAVED_EVENT, move |_| end(&page));
-                #[cfg(unix)]
-                tauri::async_runtime::spawn(quit_on_sigterm(app.clone()));
-                #[cfg(any(target_os = "macos", test))]
-                app.manage(LetGo::default());
-                #[cfg(target_os = "macos")]
+                listen(app);
+                Ok(())
+            })
+            .on_window_ready(|_window| {
+                #[cfg(windows)]
+                if _window.label() == "main"
+                    && let Ok(handle) = _window.hwnd()
                 {
-                    let app = app.clone();
-                    crate::macos_terminate::ask_first(move || {
-                        may_terminate(&app, crate::macos_terminate::let_go)
+                    let app = _window.app_handle().clone();
+                    crate::windows_session::ask_first(handle, move |saved| {
+                        save_and_go_on(&app, saved)
                     });
                 }
-                Ok(())
             })
             .on_webview_ready(|_webview| {
                 #[cfg(target_os = "linux")]
@@ -303,6 +304,45 @@ mod desktop {
                 _ => {}
             })
             .build()
+    }
+
+    /// What the page says, `SIGTERM`, and what each system has in place of it.
+    fn listen<R: Runtime>(app: &AppHandle<R>) {
+        app.manage(PageListens(AtomicBool::new(false)));
+        let page = app.clone();
+        app.listen(LISTENING_EVENT, move |event| {
+            page.state::<PageListens>()
+                .0
+                .store(event.payload() == "true", Ordering::Relaxed);
+        });
+        let page = app.clone();
+        app.listen(SAVED_EVENT, move |_event| {
+            #[cfg(any(not(target_os = "macos"), test))]
+            if _event.payload() == "\"save\"" {
+                let saved = page.state::<Saved>().0.lock().unwrap().take();
+                return saved.into_iter().for_each(|saved| saved());
+            }
+            end(&page);
+        });
+        #[cfg(any(not(target_os = "macos"), test))]
+        app.manage(Saved::default());
+        #[cfg(unix)]
+        tauri::async_runtime::spawn(quit_on_sigterm(app.clone()));
+        #[cfg(any(target_os = "macos", test))]
+        app.manage(LetGo::default());
+        #[cfg(target_os = "macos")]
+        {
+            let app = app.clone();
+            crate::macos_terminate::ask_first(move || {
+                may_terminate(&app, crate::macos_terminate::let_go)
+            });
+        }
+        // Not in a test: the session bus there is the developer's own.
+        #[cfg(all(target_os = "linux", not(test)))]
+        {
+            let app = app.clone();
+            crate::linux_session::ask_first(move |saved| save_and_go_on(&app, saved));
+        }
     }
 
     fn on_menu<R: Runtime>(app: &AppHandle<R>, id: &str) {
@@ -371,6 +411,25 @@ mod desktop {
             tokio::time::sleep(quit_limit(&app)).await;
             end(&app);
         });
+    }
+
+    /// A session that asks whether it may end can still be kept, by the user or
+    /// by another app: the page saves and the app goes on. `saved` runs once the
+    /// page says so, and the caller sets the limit. `false` while nobody listens:
+    /// the page is not asked. A question asked before the page has answered
+    /// takes the earlier one's place, whose asker goes on at its own limit.
+    #[cfg(any(not(target_os = "macos"), test))]
+    pub fn save_and_go_on<R: Runtime>(
+        app: &AppHandle<R>,
+        saved: impl FnOnce() + Send + 'static,
+    ) -> bool {
+        let listens = app.state::<PageListens>().0.load(Ordering::Relaxed);
+        tracing::info!(listens, "the session asks whether it may end");
+        if listens {
+            *app.state::<Saved>().0.lock().unwrap() = Some(Box::new(saved));
+            main_thread::emit(app, TRAY_EVENT, "save");
+        }
+        listens
     }
 
     /// Whether macOS may end the app now. If not, `let_go` runs once the app would
@@ -681,5 +740,72 @@ mod tests {
         macos.asks();
         macos.asks();
         assert_eq!(macos.hears(3), [("wait", 0), ("go", 0), ("now", 0)]);
+    }
+
+    /// Says `event` as the page does, without the main thread a test may not run yet.
+    #[cfg(desktop)]
+    fn page_says(
+        app: &tauri::AppHandle<tauri::test::MockRuntime>,
+        event: &str,
+        payload: impl serde::Serialize + Clone,
+    ) {
+        #[expect(clippy::disallowed_methods, reason = "the mock webview runs no script")]
+        tauri::Emitter::emit(app, event, payload).unwrap();
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn a_session_that_only_asks_has_the_page_save_and_the_app_goes_on() {
+        use std::time::Duration;
+        use tauri::Listener as _;
+        let app = with_window(mock_app());
+        let handle = app.handle().clone();
+        let (tx, happened) = std::sync::mpsc::channel();
+        let next = || happened.recv_timeout(Duration::from_secs(10)).unwrap();
+        let asked = tx.clone();
+        app.listen("tray", move |event| {
+            asked.send(event.payload().to_owned()).unwrap();
+        });
+        page_says(&handle, "tray-listening", true);
+
+        let saved = tx.clone();
+        let waits = desktop::save_and_go_on(&handle, move || {
+            saved.send("saved".to_owned()).unwrap();
+        });
+
+        assert!(waits);
+        assert_eq!(next(), "\"save\"");
+        let running = tx.clone();
+        std::thread::spawn(move || {
+            app.run(move |_, event| match event {
+                RunEvent::Ready => tx.send("ready".to_owned()).unwrap(),
+                RunEvent::ExitRequested { .. } => tx.send("ended".to_owned()).unwrap(),
+                _ => {}
+            });
+        });
+        assert_eq!(next(), "ready");
+        page_says(&handle, "tray-saved", "save");
+        assert_eq!(next(), "saved");
+        // From another thread this waits in the runtime's queue, behind the end
+        // of the window if the app were ending.
+        let queue = handle.clone();
+        std::thread::spawn(move || {
+            queue
+                .run_on_main_thread(move || running.send("goes on".to_owned()).unwrap())
+                .unwrap();
+        });
+        assert_eq!(next(), "goes on");
+        assert!(desktop::save_and_go_on(&handle, || {}), "the page listens");
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn a_session_that_only_asks_does_not_wait_while_no_page_listens() {
+        let app = with_window(mock_app());
+        assert!(!desktop::save_and_go_on(app.handle(), || {}));
+
+        page_says(app.handle(), "tray-listening", true);
+        page_says(app.handle(), "tray-listening", false);
+        assert!(!desktop::save_and_go_on(app.handle(), || {}));
     }
 }
