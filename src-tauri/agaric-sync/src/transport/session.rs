@@ -1307,7 +1307,7 @@ mod tests {
         let step = READ_CHUNK_BYTES;
         let cap = usize::try_from(MAX_LORO_SYNC_PAYLOAD_SIZE).expect("the cap fits usize");
         for len in [0, 1, step - 1, step, step + 1, 2 * step, 2 * step + 1, cap] {
-            // Copied: made byte by byte, the cap's bytes cost more than the trip.
+            // A repeated 0..=250: computing each byte of the cap takes longer than sending it.
             let mut bytes = (0..=250).collect::<Vec<u8>>().repeat(len / 251 + 1);
             bytes.truncate(len);
             let sent = loro_sync(len % 2 == 0, bytes);
