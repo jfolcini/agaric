@@ -1,2 +1,2 @@
 blocks 15
-ops 5
+ops 4
