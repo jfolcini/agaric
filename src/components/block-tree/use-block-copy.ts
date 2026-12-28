@@ -18,6 +18,7 @@ import {
   highlightedWords,
 } from '@/components/block-tree/highlight-copy'
 import { removeHighlight } from '@/components/block-tree/highlight-remove'
+import { rowsIn } from '@/components/block-tree/use-block-drag-select'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -49,6 +50,12 @@ export interface BlockCopy {
   copyAtCaret: (cut: boolean) => boolean
 }
 
+/** Of `shown`, the block before the first of `gone`, or else the first that stays. */
+function beside(shown: readonly string[], gone: ReadonlySet<string>) {
+  const before = shown[shown.findIndex((id) => gone.has(id)) - 1]
+  return { before, next: before ?? shown.find((id) => !gone.has(id)) ?? null }
+}
+
 export function useBlockCopy({
   pageStore,
   visibleIds,
@@ -56,26 +63,18 @@ export function useBlockCopy({
   setFocused,
   clearSelected,
 }: BlockCopyParams): BlockCopy {
-  /** The block before `gone`, or else the one after. */
-  const beside = useCallback(
-    (gone: ReadonlySet<string>) => {
-      const before = visibleIds[visibleIds.findIndex((id) => gone.has(id)) - 1]
-      return { before, next: before ?? visibleIds.find((id) => !gone.has(id)) ?? null }
-    },
-    [visibleIds],
-  )
   /** The caret goes to the end of the block before `gone`, or to the one after. */
   const putCaretBeside = useCallback(
     (gone: ReadonlySet<string>) => {
       const editor = rovingEditorRef.current
-      const { before, next } = beside(gone)
+      const { before, next } = beside(visibleIds, gone)
       editor?.unmount()
       setFocused(next)
       if (next === null) return
       const content = pageStore.getState().blocksById.get(next)?.content ?? ''
       editor?.mount(next, content, before === undefined ? {} : { cursorPlacement: 'end' })
     },
-    [pageStore, beside, rovingEditorRef, setFocused],
+    [pageStore, visibleIds, rovingEditorRef, setFocused],
   )
   const copy = useCallback(
     async (ids: string[], cut: boolean) => {
@@ -93,23 +92,27 @@ export function useBlockCopy({
       const pages = selected
         ? selectionByPage(pageStore, selectedBlockIds)
         : [{ state, roots: copiedRoots(state, ids) }]
-      const roots = pages.flatMap((page) => page.roots)
       if (!cut) return (await copyBlocks(pages.map((page) => page.roots))) !== ''
       return await cutBlocks(pages, () => {
         clearSelected()
         // From the store: a dependency on it would render every row at each move of the caret.
         const { focusedBlockId } = useBlockStore.getState()
-        const gone = new Set(roots.flatMap((id) => [...getDragDescendants(state.blocks, id)]))
-        for (const id of roots) gone.add(id)
-        if (focusedBlockId !== null) {
-          if (gone.has(focusedBlockId)) putCaretBeside(gone)
-          return
-        }
-        const { next } = beside(gone)
-        if (selected && next !== null) setSelected([next])
+        const gone = new Set(
+          pages.flatMap((page) =>
+            page.roots.flatMap((id) => [id, ...getDragDescendants(page.state.blocks, id)]),
+          ),
+        )
+        if (focusedBlockId !== null && gone.has(focusedBlockId)) putCaretBeside(gone)
+        if (focusedBlockId !== null || !selected) return
+        // In the order shown, over the days the selection spans.
+        const shown = rowsIn(document)
+          .map((row) => row.dataset['blockId'] ?? '')
+          .filter((id) => pages.some((page) => page.state.blocksById.has(id)))
+        const { next } = beside(shown, gone)
+        if (next !== null) setSelected([next])
       })
     },
-    [pageStore, rovingEditorRef, clearSelected, beside, putCaretBeside],
+    [pageStore, rovingEditorRef, clearSelected, putCaretBeside],
   )
   const copyAtCaret = useCallback(
     (cut: boolean) => {

@@ -23,7 +23,7 @@ interface HighlightedBlock {
   block: FlatBlock
   style: ListStyle
   span: TextSpan
-  /** Only a part of an embed, a query, a diagram or a picture is highlighted: `span` cannot tell which. */
+  /** The highlight ends in an embed, a query or a diagram, or at a picture: `span` cannot tell where. */
   cutInto: boolean
   /** The highlight ends before what is attached to the block, which shows under its text. */
   attachedAfter: boolean
@@ -31,18 +31,14 @@ interface HighlightedBlock {
 
 const WHOLE: TextSpan = { from: null, to: null }
 
-/** Whether `box` shows words, a picture or a divider before the start of `range`, or after its end. */
-function showsOutside(range: Range, box: Node): boolean {
-  const [before, after] = [document.createRange(), document.createRange()]
-  before.selectNodeContents(box)
-  after.selectNodeContents(box)
-  // An end that is not in the box leaves nothing on its side.
-  before.setEnd(range.startContainer, range.startOffset)
-  after.setStart(range.endContainer, range.endOffset)
-  return [before, after].some(
-    (part) =>
-      part.toString().trim() !== '' || part.cloneContents().querySelector('img, hr') !== null,
-  )
+/** Whether `box` shows words, a picture or a divider from `start`, or its own, up to `end`, or its own. */
+function shows(box: Node, start?: [Node, number], end?: [Node, number]): boolean {
+  const part = document.createRange()
+  part.selectNodeContents(box)
+  // A point that is not in the box leaves nothing on its side.
+  if (start) part.setStart(...start)
+  if (end) part.setEnd(...end)
+  return part.toString().trim() !== '' || part.cloneContents().querySelector('img, hr') !== null
 }
 
 /** The blocks the page's highlight covers, in the order shown, each with its part of it. */
@@ -50,6 +46,9 @@ export function highlightedBlocks(): HighlightedBlock[] {
   const selection = getSelection()
   if (selection === null || selection.isCollapsed) return []
   const range = selection.getRangeAt(0)
+  const end: [Node, number] = [range.endContainer, range.endOffset]
+  const showsOutside = (box: Node) =>
+    shows(box, undefined, [range.startContainer, range.startOffset]) || shows(box, end)
   return rowsIn(document).flatMap((row) => {
     if (!range.intersectsNode(row)) return []
     let block: FlatBlock | undefined
@@ -63,14 +62,16 @@ export function highlightedBlocks(): HighlightedBlock[] {
     if (text === null && row.contains(range.commonAncestorContainer)) return []
     const span = text === null ? WHOLE : highlightIn(text, block.content ?? '')
     if (span === null) return []
+    const box = text ?? row
     const attached = row.querySelector('[data-testid="attachment-section"]')
     return [
       {
         block,
         style: row.dataset['list'] as ListStyle,
         span,
-        cutInto: span.from === null && span.to === null && showsOutside(range, text ?? row),
-        attachedAfter: attached !== null && showsOutside(range, attached),
+        // In front of a picture that starts the text, `span` ends after it.
+        cutInto: showsOutside(box) && ((!span.from && !span.to) || !shows(box, undefined, end)),
+        attachedAfter: attached !== null && showsOutside(attached),
       },
     ]
   })

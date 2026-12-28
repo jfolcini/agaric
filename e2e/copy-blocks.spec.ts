@@ -649,6 +649,8 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
       string,
       string,
     ]
+    // A menu closes once its copy is done, and would take the next one with it.
+    const closed = () => expect(activeMenu(page)).toHaveCount(0)
     await text(page, first).click({ button: 'right' })
     const menu = activeMenu(page)
     await expect(menu.getByRole('menuitem')).not.toHaveCount(0)
@@ -668,17 +670,20 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await expect
       .poll(() => readClipboard(page))
       .toBe('- Groceries **today**\n  - Milk\n    - Oat\n  - Bread\n')
+    await closed()
 
     // Plain text is what a paste of it brings, though the same words were just copied with formatting.
     await text(page, first).click({ button: 'right' })
     await activeMenu(page)
       .getByRole('menuitem', { name: /^Copy(?! (as|link))/ })
       .click()
+    await closed()
     await text(page, first).click({ button: 'right' })
     await activeMenu(page)
       .getByRole('menuitem', { name: /^Copy as/ })
       .click()
     await activeMenu(page).getByRole('menuitem', { name: 'Plain text', exact: true }).click()
+    await closed()
     await text(page, third).click({ button: 'right' })
     await activeMenu(page)
       .getByRole('menuitem', { name: /^Paste/ })
@@ -1026,6 +1031,7 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     const inText = await add('')
     const shot = await attachFile(page, inText, 'shot.png', 'image/png', png)
     await ipc(page, 'edit_block', { blockId: inText, toText: `![shot](attachment:${shot.id})` })
+    const leading = await add(`![shot](attachment:${shot.id}) and words`)
     const divider = await add('---')
     const alone = await add('')
     await attachFile(page, alone, 'alone.png', 'image/png', png)
@@ -1046,10 +1052,13 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
 
     for (const [i, stays] of [
       row(page, inText).locator('img'),
+      row(page, leading).locator('img'),
       row(page, divider).locator('hr'),
       row(page, alone).locator('img'),
     ].entries()) {
-      await remove(6, await centerOf(stays, `case ${i}`))
+      const { x, y } = await centerOf(stays, `case ${i}`)
+      // The left part of a picture: from its middle on, a highlight takes it.
+      await remove(6, { x: x - 40, y })
       await expect
         .poll(() => stored(page, seeded.pageId))
         .toEqual([[first, 0, 'first '], ...before.slice(1 + i)])
@@ -1126,7 +1135,11 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
         lower: (await seedPage(page, two, lower)) as Day,
       }
       await openWeek(page)
-      await text(page, seeded.lower.ids[1] as string).scrollIntoViewIfNeeded()
+      // Both days clear of the page's header, and of the bottom edge, where a drag scrolls.
+      await page.setViewportSize({ width: 1280, height: 1000 })
+      await page
+        .locator(`li[data-block-id="${seeded.upper.ids[0]}"]`)
+        .evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await outlastUndoGroup()
       const both = async () => [
         ...(await stored(page, seeded.upper.pageId)),
@@ -1188,6 +1201,68 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       await expect(text(page, lower.ids[1] as string)).toHaveText('keeps this')
       await expect(row(page, upper.ids[1] as string)).toHaveCount(0)
       expect(await both()).toEqual(after)
+    })
+
+    test('a cut of blocks selected over them selects the block above the first, for the paste', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(
+        page,
+        [
+          [0, 'upper stays'],
+          [0, 'upper goes'],
+        ],
+        [[0, 'lower goes']],
+      )
+      const [stays, goes] = upper.ids as [string, string]
+      for (const id of [goes, lower.ids[0] as string])
+        await text(page, id).click({ modifiers: ['Control'], position: { x: 3, y: 6 } })
+      await page.keyboard.press('Control+x')
+      await expect.poll(both).toEqual([[stays, 0, 'upper stays']])
+      await expect.poll(() => selected(page)).toEqual([stays])
+      await page.keyboard.press('Control+v')
+      await expect.poll(both).toEqual([
+        [stays, 0, 'upper stays'],
+        [goes, 0, 'upper goes'],
+        [lower.ids[0], 0, 'lower goes'],
+      ])
+    })
+
+    test('an undo or a redo in one day leaves what was written since in the other', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(page, [[0, 'upper keeps this']], LOWER)
+      const [first, last] = [upper.ids[0] as string, lower.ids[1] as string]
+      const before = await both()
+      const lines = (one: string, two: string) => [
+        [first, 0, one],
+        [last, 0, two],
+        [lower.ids[2], 1, 'and its child'],
+      ]
+      await highlight(page, [first, 6], [last, 6])
+      await page.keyboard.press('Delete')
+      await expect.poll(both).toEqual(lines('upper ', 'keeps this'))
+      await settleBackend(page)
+      await outlastUndoGroup()
+      await page.keyboard.type('NEW')
+      await focusBlockById(page, last)
+      await expect.poll(both).toEqual(lines('upper NEW', 'keeps this'))
+      await page.keyboard.press('Control+z')
+      await expect(page.getByText('Undo the newer change on the other page first')).toBeVisible()
+      expect(await both()).toEqual(lines('upper NEW', 'keeps this'))
+
+      await focusBlockById(page, first)
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(lines('upper ', 'keeps this')))
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await focusBlockById(page, last)
+      await page.keyboard.press('End')
+      await page.keyboard.type(' LATER')
+      await focusBlockById(page, first)
+      const later = before.with(2, [last, 0, 'lower keeps this LATER'])
+      await expect.poll(both).toEqual(later)
+      await page.keyboard.press('Control+Shift+z')
+      await settleBackend(page)
+      expect(await both()).toEqual(later)
     })
 
     test('a day left empty has no caret, and one undo still brings both back', async ({ page }) => {

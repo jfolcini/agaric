@@ -120,6 +120,8 @@ export function useBlockPaste(pageStore: StoreApi<PageBlockState>, copy: BlockCo
       if (selected === null) return
       if (isCut) {
         e.preventDefault()
+        // Held down, it would go on to the block this cut selects.
+        if (e.repeat) return
         holdPastesUntil(copy(selected, true)).catch(reportCopyFailed)
         return
       }

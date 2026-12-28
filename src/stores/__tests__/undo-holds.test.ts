@@ -7,7 +7,7 @@
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { answerInvokeFromMock, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
@@ -28,7 +28,7 @@ import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
-import type { PropertyRow } from '@/lib/bindings'
+import type { OpRef, PropertyRow } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -446,6 +446,74 @@ it('one action on two pages is one entry of the first, and later work on the oth
       redoStack: [],
       redoGroupSizes: [],
     })
+})
+
+describe('one action over two pages', () => {
+  const ref = (seq: number) => ({ device_id: 'D', seq })
+  const undone = (seq: number) => ({
+    reversed_op: ref(seq),
+    reversed_op_type: 'edit_block',
+    new_op_ref: ref(seq + 100),
+    new_op_type: 'edit_block',
+    is_redo: false,
+    block_id: null,
+  })
+  const store = () => useUndoStore.getState()
+  const seqs = () =>
+    [PAGE, 'OTHER'].map((id) =>
+      store()
+        .pages.get(id)
+        ?.undoStack.map(({ refs }) => refs?.map(({ seq }) => seq)),
+    )
+  const age = (at: number) => {
+    for (const { undoStack } of store().pages.values()) for (const entry of undoStack) entry.at = at
+  }
+
+  beforeEach(async () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        undo_op: ({ opRef }) => undone((opRef as OpRef).seq),
+        redo_page_op: ({ undoSeq }) => undone(undoSeq as number),
+      }),
+    )
+    store().onNewAction('THIRD', [ref(9)])
+    store().onNewAction('OTHER', [ref(8)])
+    age(0)
+    await holdUndoWhile(PAGE, async () => store().onNewAction('OTHER', [ref(1)]), ['OTHER'])
+    age(0)
+  })
+
+  it.each([
+    ['above it', () => 0],
+    ['merged into it', Date.now],
+  ])('is not undone from one while a newer change stands %s in the other', async (_, at) => {
+    age(at())
+    store().onNewAction(PAGE, [ref(2)])
+    const before = seqs()
+    mockedInvoke.mockClear()
+    expect(await store().undo('OTHER')).toBeNull()
+    expect(mockedInvoke).not.toHaveBeenCalled()
+    expect(seqs()).toEqual(before)
+  })
+
+  it('a redo puts it on both again, and a write on either ends the redo', async () => {
+    await store().undo(PAGE)
+    expect(seqs()).toEqual([[], [[8]]])
+    await store().redo(PAGE)
+    expect(seqs()).toEqual([[[201]], [[201], [8]]])
+
+    await store().undo('OTHER')
+    await store().undo('OTHER')
+    expect(seqs()).toEqual([[], []])
+    store().onNewAction('THIRD', [ref(3)])
+    expect(store().canRedo('OTHER')).toBe(true)
+    store().onNewAction(PAGE, [ref(4)])
+    expect(store().pages.get('OTHER')).toEqual({
+      undoStack: [],
+      redoStack: [],
+      redoGroupSizes: [],
+    })
+  })
 })
 
 it('one action is one entry past the cap on typing, up to what one undo can take back', async () => {

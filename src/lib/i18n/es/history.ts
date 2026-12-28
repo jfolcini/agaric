@@ -161,6 +161,7 @@ export const history: Record<string, string> = {
   'undo.redoneMessage': 'Rehecho',
   'undo.redoFailedMessage': 'No se ha podido rehacer',
   'undo.batchUnavailable': 'No se ha podido deshacer; no se ha deshecho nada.',
+  'undo.otherPageFirst': 'Deshaz primero el cambio más reciente en la otra página',
   'undo.named': '{{what}}: «{{text}}»',
   'undo.stale': 'La página ha cambiado desde entonces, así que ya no es posible',
   'undo.changes_one': '{{count}} cambio deshecho',

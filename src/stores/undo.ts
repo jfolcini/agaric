@@ -285,11 +285,12 @@ function withoutEntry(undoStack: UndoStackEntry[], entry: UndoStackEntry): UndoS
   return [...undoStack.slice(0, idx), ...undoStack.slice(idx + 1)]
 }
 
-/** The stack without the entries' `undone` refs, once a toast's Undo reverted those by ref. */
+/** The stack without the entries' `undone` refs; itself where it holds none. */
 function withoutRefs(undoStack: UndoStackEntry[], undone: readonly OpRef[]): UndoStackEntry[] {
   const key = (ref: OpRef) => `${ref.device_id}:${ref.seq}`
   const keys = new Set(undone.map(key))
   const isUndone = (ref: OpRef) => keys.has(key(ref))
+  if (!undoStack.some((entry) => entry.refs?.some(isUndone))) return undoStack
   return undoStack.flatMap((entry) => {
     if (!entry.refs?.some(isUndone)) return [entry]
     const refs = entry.refs.filter((ref) => !isUndone(ref))
@@ -345,6 +346,9 @@ function notifySwipeUndoFailed(reason: UiCopy | null = null): void {
  * not against new edits, so an edit can still land mid-flight.
  */
 const undoInProgressEntry = new Map<string, UndoStackEntry>()
+
+/** By the ref a redo reverses: the other pages its step wrote to (`holdUndoWhile`). */
+const redoOtherPages = new WeakMap<OpRef, readonly string[]>()
 
 export const useUndoStore = create<UndoStore>((set, get) => {
   /**
@@ -479,6 +483,14 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     visitStart: number | undefined,
   ): Promise<HistoryStep | null> {
     const refs = entry.refs as OpRef[]
+    // Other pages can hold the same action. Reverting it would take what is newer there with it.
+    const others = [...get().pages].filter(
+      ([id, page]) => id !== pageId && withoutRefs(page.undoStack, refs) !== page.undoStack,
+    )
+    if (others.some(([, page]) => withoutRefs(page.undoStack.slice(0, 1), refs).length > 0)) {
+      notify.warning(t('undo.otherPageFirst'))
+      return null
+    }
     let results: UndoResult[]
     try {
       results = await revertNewestFirst(refs)
@@ -500,15 +512,13 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     updateVisit(pageId, visitStart, (current) =>
       applyUndoResults({ ...current, undoStack: withoutEntry(current.undoStack, entry) }, results),
     )
-    // Another page's history can hold the same action (`holdUndoWhile`).
-    set((state) => ({
-      pages: new Map(
-        [...state.pages].map(([id, page]) => [
-          id,
-          { ...page, undoStack: withoutRefs(page.undoStack, refs) },
-        ]),
-      ),
-    }))
+    const otherPages = others.map(([id]) => id)
+    for (const { new_op_ref } of results) redoOtherPages.set(new_op_ref, otherPages)
+    for (const [id, page] of others)
+      updateVisit(id, page.visitStart, (p) => ({
+        ...p,
+        undoStack: withoutRefs(p.undoStack, refs),
+      }))
 
     const changeType = (results[0] as UndoResult).reversed_op_type
     return historyStep(results, entry.redone ? redoneChange(changeType) : changeType)
@@ -656,6 +666,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         const pageState = getOrCreatePage(get().pages, pageId)
         if (pageState.redoStack.length === 0) return null
         const { visitStart } = pageState
+        const otherPages = redoOtherPages.get(pageState.redoStack[0] as OpRef) ?? []
 
         const groupSize =
           pageState.redoGroupSizes.length > 0 ? (pageState.redoGroupSizes.at(-1) as number) : 1
@@ -689,12 +700,14 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           }
           // A redo that replayed nothing pushes no entry: `{ refs: [] }`
           // is neither ref-addressable nor a positional target.
-          const refs = results.map((result) => result.new_op_ref)
-          const undoStack: UndoStackEntry[] = oldest
-            ? [{ refs, at: Date.now(), redone: true as const }, ...current.undoStack]
-            : current.undoStack
-          return { ...current, redoGroupSizes, undoStack }
+          return { ...current, redoGroupSizes }
         })
+        const refs = results.map((result) => result.new_op_ref)
+        const entry: UndoStackEntry = { refs, at: Date.now(), redone: true }
+        for (const id of oldest ? [pageId, ...otherPages] : []) {
+          const visit = id === pageId ? visitStart : get().pages.get(id)?.visitStart
+          updateVisit(id, visit, (page) => ({ ...page, undoStack: [entry, ...page.undoStack] }))
+        }
 
         return oldest ? historyStep(results, redoneChange(oldest.new_op_type)) : null
       }),
@@ -799,12 +812,17 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         })
         const entries = pages.get(pageId)?.undoStack.slice(0, 1) ?? []
         for (const id of otherPages) {
-          pages = setPageState(pages, id, (current) => {
-            const base = current ?? emptyPageState()
-            const older = base.undoStack.filter((e) => e !== joined)
-            const undoStack = [...entries, ...older]
-            return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
-          })
+          pages = setPageState(pages, id, (current = emptyPageState()) => ({
+            ...current,
+            undoStack: [...entries, ...current.undoStack.filter((e) => e !== joined)],
+            redoStack: [],
+            redoGroupSizes: [],
+          }))
+        }
+        // A redo elsewhere of a step that wrote here too would take this write with it.
+        for (const [id, page] of pages) {
+          if (page.redoStack.some((ref) => redoOtherPages.get(ref)?.includes(writtenPageId)))
+            pages = setPageState(pages, id, () => ({ ...page, redoStack: [], redoGroupSizes: [] }))
         }
         return { pages }
       })

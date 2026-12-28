@@ -12,6 +12,7 @@ import { makeBlock } from '@/__tests__/fixtures'
 import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
+import { copyInFlight } from '@/lib/copy-in-flight'
 import { t } from '@/lib/i18n'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
@@ -177,6 +178,17 @@ describe('useBlockPaste', () => {
     await waitFor(() => expect(pageStore.getState().blocks).toEqual([]))
     expect(batches).toEqual([['A', 'B']])
     expect(singles).toEqual([])
+  })
+
+  it('Ctrl+X held down cuts once', async () => {
+    stubSource()
+    const { pageStore } = setup(['A'])
+    fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
+    await waitFor(() => expect(pageStore.__removeMany).toHaveBeenCalledTimes(1))
+    useBlockStore.setState({ selectedBlockIds: ['B'] })
+    expect(fireEvent.keyDown(document, { key: 'x', ctrlKey: true, repeat: true })).toBe(false)
+    await copyInFlight()
+    expect(pageStore.__removeMany).toHaveBeenCalledTimes(1)
   })
 
   it('Ctrl+X says how many roots it could not delete', async () => {

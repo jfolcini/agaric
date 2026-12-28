@@ -5,7 +5,7 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
@@ -114,7 +114,13 @@ describe('useBlockCopy', () => {
 
   it('a cut of selected blocks selects the one above, or else the one below', async () => {
     const day = dayOf('DAY_0', 'A', 'B', 'C')
-    day.setState({ removeMany: vi.fn().mockResolvedValue({ failed: [] }) })
+    const next = dayOf('DAY_1', 'D')
+    for (const store of [day, next])
+      store.setState({ removeMany: vi.fn().mockResolvedValue({ failed: [] }) })
+    const rows = document.createElement('ul')
+    rows.innerHTML = ['A', 'B', 'C', 'D'].map((id) => `<li data-block-id="${id}"></li>`).join('')
+    document.body.append(rows)
+    onTestFinished(() => rows.remove())
     const { copy } = setup(day)
     const afterCut = async (...ids: string[]) => {
       useBlockStore.setState({ selectedBlockIds: ids })
@@ -123,7 +129,10 @@ describe('useBlockCopy', () => {
     }
     expect(await afterCut('B', 'C')).toEqual(['A'])
     expect(await afterCut('A', 'B')).toEqual(['C'])
-    // With none left it selects nothing: `clearSelected` is a spy here.
+    // Over two days it is the block above the first of all.
+    expect(await afterCut('D', 'C')).toEqual(['B'])
+    expect(await afterCut('A', 'B', 'C', 'D')).toEqual(['A', 'B', 'C', 'D'])
+    // With none left in its days it selects nothing: `clearSelected` is a spy here.
     expect(await afterCut('A', 'B', 'C')).toEqual(['A', 'B', 'C'])
 
     // Not where the user went on to edit, nor for a block that was not selected.

@@ -149,6 +149,8 @@ describe('highlightedBlocks', () => {
       return highlightedBlocks().at(-1)
     }
     const { cutInto } = covered() ?? {}
+    row.innerHTML = '<div class="block-static" data-block-id="far"><p><img>far text</p></div>'
+    expect(covered()?.cutInto).toBe(cutInto)
     row.innerHTML = '<p data-testid="attachment-section"><img></p>'
     const { attachedAfter } = covered() ?? {}
     expect([cutInto, attachedAfter]).toEqual(expected)
