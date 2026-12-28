@@ -298,12 +298,12 @@ export interface PageBlockState {
    * reload. Resolves the pasted content ids in document order,
    * empty when the anchor is not on this page or the command failed (toasted).
    *
-   * With a `splice` the paste goes into the anchor's text: the anchor becomes
-   * the first pasted block (`before` + its content) and the first id; `after`
-   * ends the last one, and the anchor's new text reaches the store.
+   * With a `splice` the paste is made at the caret in the anchor's text, and
+   * the backend decides where the blocks go. An anchor that became the first
+   * pasted block is the first id; any other is none of them.
    *
    * `onPasted` runs before the reload, with the paste's undo entry pushed and
-   * the anchor's new text, or `null` without a `splice`.
+   * the anchor's new text, or `null` when the paste left it as it was.
    */
   pasteBlocks: (
     anchorBlockId: string,

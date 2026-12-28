@@ -1903,9 +1903,17 @@ async fn load_restore_roots_in_tx(
         )));
     }
 
+    deleted_roots_in_tx(tx, ids_json).await
+}
+
+/// The soft-deleted blocks among `ids_json`, each a root to restore.
+async fn deleted_roots_in_tx(
+    tx: &mut CommandTx,
+    ids_json: &str,
+) -> Result<Vec<TrashCascadeRoot>, AppError> {
     // Resolve which input ids are actually soft-deleted "roots" — a
-    // present, deleted block. Skips ids that are missing (live ids were
-    // refused above). Each surviving root contributes one `RestoreBlock` op.
+    // present, deleted block. Skips ids that are missing (live ids are
+    // the caller's to refuse). Each surviving root contributes one `RestoreBlock` op.
     // #2037 pt2: select `block_type` so each per-root dispatch can narrow
     // the rebuild fan-out for a CONTENT root.
     Ok(sqlx::query_as!(
@@ -1976,9 +1984,31 @@ pub(crate) async fn rederive_ids_of_restored(
     Ok(())
 }
 
+/// Restore the blocks `ids` as [`restore_blocks_by_ids_inner`] does, inside the
+/// caller's transaction, which runs [`reject_taken_names`] on what stays of the
+/// returned ids, and [`repair_restored`] on them all once it has committed.
+/// `None`, and nothing written, unless `ids` names blocks that are all in the
+/// Trash.
+pub(crate) async fn restore_in_tx(
+    tx: &mut CommandTx,
+    device_id: &str,
+    materializer: &Materializer,
+    ids: &[BlockId],
+) -> Result<Option<Vec<String>>, AppError> {
+    let ids_json = serde_json::to_string(ids)?;
+    let roots = deleted_roots_in_tx(tx, &ids_json).await?;
+    if roots.is_empty() || roots.len() != ids.len() {
+        return Ok(None);
+    }
+    let now = crate::db::now_ms();
+    let restored = append_restores_in_tx(tx, device_id, materializer, &roots, now).await?;
+    rederive_ids_of_restored(tx, &restored).await?;
+    Ok(Some(restored))
+}
+
 /// The links and the search rows of restored blocks, once their restore has
 /// committed.
-async fn repair_restored(pool: &SqlitePool, restored: &[String]) {
+pub(crate) async fn repair_restored(pool: &SqlitePool, restored: &[String]) {
     crate::materializer::reindex_restored_cohort_links(pool, restored).await;
     crate::materializer::reindex_restored_cohort_fts(pool, restored).await;
 }

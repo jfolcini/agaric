@@ -153,7 +153,7 @@ export const shortcuts: Record<string, string> = {
     'Copy the selected blocks, or the block the caret is in with everything under it',
   'keyboard.cutBlocks':
     'Cut the selected blocks, or the block the caret is in with everything under it',
-  'keyboard.pasteBlocks': 'Paste blocks (from markdown outline)',
+  'keyboard.pasteBlocks': 'Paste below the selected blocks',
 
   // Translators: Undo / redo section: undo and redo of changes to a page's blocks (moves,
   // deletions, edits) made outside the text editor.

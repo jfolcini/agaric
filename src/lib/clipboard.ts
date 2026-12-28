@@ -16,6 +16,9 @@ export function rememberCopy(copy: CopiedForms, plainOnly = false): void {
   lastCopy = { ...copy, plainOnly }
 }
 
+/** Our last copy, null where the clipboard was written as text since. */
+export const lastCopied = (): CopiedForms | null => lastCopy
+
 const sameText = (a: string, b: string): boolean =>
   a.replaceAll('\r\n', '\n').trimEnd() === b.replaceAll('\r\n', '\n').trimEnd()
 
@@ -98,6 +101,8 @@ export async function readPlainText(): Promise<string> {
 /**
  * {@link readPlainText} for a paste of blocks: the plugin reads no HTML, so our
  * own last copy, told by its text, reads as the Document text it was made from.
+ * A paste event does see the HTML: text without it is another program's, unless
+ * the system took none of ours ({@link plainCopySource}).
  */
 export async function readText(): Promise<string> {
   const text = await readPlainText()

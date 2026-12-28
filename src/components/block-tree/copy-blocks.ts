@@ -6,6 +6,7 @@
 import type { StoreApi } from 'zustand'
 
 import { loadCollapsedIds } from '@/components/block-tree/use-block-collapse'
+import { rememberCut } from '@/editor/pasted-input'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -127,9 +128,12 @@ export async function cutBlocks(
   pages: PageSelection[],
   beforeDelete: () => void,
 ): Promise<boolean> {
-  if ((await copyBlocks(pages.map((page) => page.roots))) === '') return false
+  const roots = pages.map((page) => page.roots)
+  const text = await copyBlocks(roots)
+  if (text === '') return false
+  rememberCut(roots.flat(), text)
   beforeDelete()
-  const results = await Promise.all(pages.map(({ state, roots }) => state.removeMany(roots)))
+  const results = await Promise.all(pages.map((page) => page.state.removeMany(page.roots)))
   const failCount = results.reduce((n, result) => n + result.failed.length, 0)
   if (failCount > 0) {
     const totalCount = pages.reduce((n, page) => n + page.roots.length, 0)

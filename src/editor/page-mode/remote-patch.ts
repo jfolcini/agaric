@@ -3,7 +3,7 @@
  * a page-level undo. `rows` is the page as the backend now holds it, read after
  * page mode's own writes; `save` is what page mode last knew it held. Each
  * block is brought in by id, all in one transaction kept out of undo history,
- * so Ctrl+Z never takes back someone else's change:
+ * so Ctrl+Z never takes back someone else's change (`OwnChange` is the user's):
  *
  * - created elsewhere (or brought back after page mode deleted it): inserted
  *   where the backend has it;
@@ -23,6 +23,7 @@
  * (`forgetHistory`).
  */
 
+import { closeHistory } from '@tiptap/pm/history'
 import { Fragment, type Node as PMNode, type NodeType, type Schema } from '@tiptap/pm/model'
 import { EditorState, type Transaction } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
@@ -338,6 +339,9 @@ export function remotePatch(
     tr.insert(startOf(tr.doc, to.index), node)
     written.set(id, markdown)
   }
+  // The empty block ProseMirror put in for the last one removed, which those brought in replace.
+  const filled = tr.doc.childCount > 1 && blockIdOf(tr.doc.lastChild as PMNode) === null
+  if (filled) tr.delete(startOf(tr.doc, tr.doc.childCount - 1), tr.doc.content.size)
   if (tr.docChanged) restoreSelection(tr, ends)
   patchTexts(tr, save, fresh.content, written)
   tr.setMeta('addToHistory', false).setMeta(REMOTE_PATCH, true)
@@ -363,17 +367,32 @@ export function adoptPatch(doc: PMNode, save: PageSaveState, patch: RemotePatch)
   })
 }
 
-/** Bring `rows` into `view`'s document and `save` (`remotePatch`, then `adoptPatch`). */
+/** The user's own paste, made through the backend: undone here, with `over`, what made room for it. */
+export interface OwnChange {
+  over?: Transaction | null | undefined
+}
+
+/**
+ * Bring `rows` into `view`'s document and `save` (`remotePatch`, then `adoptPatch`), kept out of
+ * the undo history unless they are the user's `own` change.
+ */
 export function applyRemote(
   view: EditorView,
   save: PageSaveState,
   rows: readonly TreeRow[],
   mintId: () => string,
   refused?: ReadonlySet<string>,
+  own?: OwnChange,
 ): { keptAsNew: number } {
   const patch = remotePatch(view.state, save, rows, mintId, refused)
+  if (own) {
+    patch.tr.setMeta('addToHistory', true)
+    // As if appended to it, which is how the history joins the two.
+    if (own.over) patch.tr.setMeta('appendedTransaction', own.over)
+    else closeHistory(patch.tr)
+  }
   if (patch.tr.docChanged) view.dispatch(patch.tr)
-  if (patch.reshaped) forgetHistory(view)
+  if (patch.reshaped && !own) forgetHistory(view)
   adoptPatch(view.state.doc, save, patch)
   return { keptAsNew: patch.keptAsNew }
 }

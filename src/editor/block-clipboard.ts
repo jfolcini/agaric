@@ -10,6 +10,7 @@
 
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
+import { COPIED_BLOCKS_ATTRIBUTE } from '@/editor/pasted-input'
 import {
   type DocumentBlock,
   DocumentLayout,
@@ -17,25 +18,16 @@ import {
   pushDocumentLines,
 } from '@/editor/source-buffer-document'
 import type { BlockLevelNode, DocNode, InlineNode, PMMark } from '@/editor/types'
-import { type CopiedForms, plainCopySource } from '@/lib/clipboard'
+import type { CopiedForms } from '@/lib/clipboard'
 import type { ListStyle } from '@/lib/list-style'
 import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 import { useResolveStore } from '@/stores/resolve'
-
-const ATTRIBUTE = 'data-agaric-blocks'
 
 /** `documentText` as the attribute carries it. */
 function encode(documentText: string): string {
   let bytes = ''
   for (const byte of new TextEncoder().encode(documentText)) bytes += String.fromCharCode(byte)
   return btoa(bytes)
-}
-
-/** The Document text a copy of ours carries in `html`; null for HTML from elsewhere. */
-function documentTextIn(html: string): string | null {
-  const encoded = new RegExp(`\\s${ATTRIBUTE}="([A-Za-z0-9+/=]*)"`).exec(html)?.[1]
-  if (encoded === undefined) return null
-  return new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)))
 }
 
 /** A block as the page shows it, or the part of it that is selected. */
@@ -65,12 +57,6 @@ export function documentTextOf(blocks: readonly ShownBlock[]): string {
     pushDocumentLines(lines, indent, marker, taskMarker, serialize(doc, notifyUnknownNodeTypeToast))
   }
   return `${lines.join('\n')}\n`
-}
-
-/** The Document text of a paste of our own copy; null for one from elsewhere. */
-export function copiedDocumentText(data: DataTransfer | null): string | null {
-  const html = data?.getData('text/html') ?? ''
-  return html === '' ? plainCopySource(data?.getData('text/plain') ?? '') : documentTextIn(html)
 }
 
 const escapeHtml = (text: string): string =>
@@ -362,7 +348,7 @@ export function markdownOf(documentText: string): string {
 
 /** Charset first, as browsers write it: without one, some apps misread text past ASCII. */
 const htmlFrom = (documentText: string, body: string): string =>
-  `<meta charset="utf-8"><div ${ATTRIBUTE}="${encode(documentText)}">${body}</div>`
+  `<meta charset="utf-8"><div ${COPIED_BLOCKS_ATTRIBUTE}="${encode(documentText)}">${body}</div>`
 
 /** The forms a copy of the blocks of `documentText` takes. */
 export function copiedForms(documentText: string): CopiedForms {

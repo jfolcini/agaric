@@ -18,7 +18,6 @@ import type { EditorState, Plugin, Transaction } from '@tiptap/pm/state'
 import { RemoveNodeMarkStep } from '@tiptap/pm/transform'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { copiedDocumentText } from '@/editor/block-clipboard'
 import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
   blockId,
@@ -33,6 +32,7 @@ import {
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { changesBlocks, PageBlockIds, pageBlockIdsKey } from '@/editor/page-mode/page-block-ids'
 import { PAGE_BLOCK, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
+import { copiedDocumentText } from '@/editor/pasted-input'
 import { newBlockId } from '@/lib/block-id'
 
 const A = blockId(1)
@@ -178,8 +178,9 @@ describe('paste and duplicates', () => {
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'one'],
       [B, 0, 'two'],
-      [C, 0, 'threeone'],
-      [NEW_1, 0, 'two'],
+      [C, 0, 'three'],
+      [NEW_1, 0, 'one'],
+      [NEW_2, 0, 'two'],
     ])
   })
 
@@ -446,7 +447,7 @@ describe('cut and paste', () => {
     ed.view.dom.dispatchEvent(
       new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
     )
-    expect(copiedDocumentText(data)).toBe('**bold**\n\n  + two\n\nthr\n')
+    expect(copiedDocumentText(data.getData('text/html'), '')).toBe('**bold**\n\n  + two\n\nthr\n')
     expect(data.getData('text/plain')).toBe('- bold\n  - two\n\nthr\n')
   })
 
@@ -526,32 +527,6 @@ describe('cut and paste', () => {
     expect(rows.map(([id]) => id)).not.toContain(B)
   })
 
-  it('pasting the same cut again brings copies, under new ids', () => {
-    const ed = build([
-      [A, 0, 'one'],
-      [B, 0, 'two'],
-      [C, 0, 'three'],
-    ])
-    const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 2, 0))
-    caret(ed, 1, 0)
-    pasteForms(ed.view, '', html)
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'one'],
-      [B, 0, 'two'],
-      [C, 0, 'three'],
-    ])
-    caret(ed, 2, 0)
-
-    pasteForms(ed.view, '', html)
-
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'one'],
-      [B, 0, 'two'],
-      [NEW_1, 0, 'two'],
-      [C, 0, 'three'],
-    ])
-  })
-
   it('a block whose whole text a cut takes is left with a new id, not its own', () => {
     const ed = build([
       [A, 0, 'one'],
@@ -566,24 +541,27 @@ describe('cut and paste', () => {
     ])
   })
 
-  it('a copy pasted where a block starts leaves the original its id', () => {
+  it('a copy pasted where a block starts leaves the originals their ids, and the block after the copy whole', () => {
     const ed = build([
       [A, 0, 'one'],
       [B, 0, 'two'],
+      [C, 0, 'three'],
     ])
-    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, 1, 0) })
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, 2, 0) })
     const data = new DataTransfer()
     ed.view.dom.dispatchEvent(
       new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
     )
-    caret(ed, 1, 0)
+    caret(ed, 2, 0)
 
     pasteForms(ed.view, '', data.getData('text/html'))
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, 'one'],
-      [NEW_1, 0, 'one'],
       [B, 0, 'two'],
+      [NEW_1, 0, 'one'],
+      [NEW_2, 0, 'two'],
+      [C, 0, 'three'],
     ])
   })
 

@@ -10,10 +10,10 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { parseUsableHtmlBody } from '@/editor/extensions/html-paste'
 import { htmlBodyToOutline, type OutlineBlock } from '@/editor/html-to-blocks'
 import { createInlineTurndown } from '@/editor/inline-turndown'
 import { parse } from '@/editor/markdown-serializer'
+import { parseUsableHtmlBody } from '@/editor/pasted-input'
 
 /** Convert an HTML fragment to the outline blocks via the real Turndown config. */
 function convert(html: string): OutlineBlock[] {
@@ -171,7 +171,7 @@ describe('htmlBodyToOutline — inline content outside a paragraph', () => {
       '<span>some </span><a href="https://example.com">link</a>',
       ['some [link](https://example.com)'],
     ],
-    ['a line break, as in a paragraph', '<div>line1<br>line2</div>', ['line1 line2']],
+    ['a line break, as in a paragraph', '<div>line1<br>line2</div>', ['line1\nline2']],
     ['text that reads as Markdown', '<div>__init__.py</div>', ['\\_\\_init\\_\\_.py']],
     ['a run after a paragraph', '<p>a</p><i>b</i> c<p>d</p>', ['a', '_b_ c', 'd']],
     ['a run before a list', 'see <i>b</i><ul><li>c</li></ul>', ['see _b_', 'c']],

@@ -3772,11 +3772,17 @@ export type PartitionedSearchResponse = {
 	blocks: PageResponse<SearchBlockRow>,
 };
 
+/**  What a paste carries. */
+export type PasteInput = 
+/**  Clipboard text, an HTML paste's written as Document text (#6277 E5). */
+{ kind: "text"; text: string } | 
 /**
- *  What a paste carries: clipboard text, an HTML paste's written as Document
- *  text (#6277 E5).
+ *  Blocks copied or cut in Agaric, as the Document text of
+ *  `get_blocks_source`: one alone never joins a line. `cut` names
+ *  the blocks a cut took away, in document order: while all of them are in
+ *  the Trash the paste brings those very blocks, and copies otherwise.
  */
-export type PasteInput = { kind: "text"; text: string };
+{ kind: "blocks"; text: string; cut: BlockId[] };
 
 /**
  *  A paste into the anchor block's text (#5160 D4): its content before and
@@ -3785,6 +3791,11 @@ export type PasteInput = { kind: "text"; text: string };
 export type PasteSplice = {
 	before: string,
 	after: string,
+	/**
+	 *  The whole content with the selection cut out, for a paste over a
+	 *  selection that leaves the block its own text.
+	 */
+	remaining?: string | null,
 };
 
 /**  Reply of [`paste_blocks`], in the envelope [`CreatedBlocks`] uses. */

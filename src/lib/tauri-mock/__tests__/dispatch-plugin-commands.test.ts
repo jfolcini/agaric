@@ -104,8 +104,8 @@ describe('dispatch — modeled plugin:* commands resolve (#760)', () => {
     'plugin:opener|open_url',
     'plugin:global-shortcut|register',
     'plugin:global-shortcut|unregister',
-  ])('%s resolves null without warning', (cmd) => {
-    expect(dispatch(cmd, {})).toBeNull()
+  ])('%s resolves null without warning', async (cmd) => {
+    expect(await dispatch(cmd, {})).toBeNull()
     expect(vi.mocked(logger.warn)).not.toHaveBeenCalled()
   })
 

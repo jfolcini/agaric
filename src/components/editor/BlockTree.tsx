@@ -58,6 +58,7 @@ import { MOUNT_LIMIT_STEP, useBlockMountLimit } from '@/components/block-tree/us
 import { useBlockMultiSelect } from '@/components/block-tree/use-block-multi-select'
 import { useBlockNavigateToLink } from '@/components/block-tree/use-block-navigate-to-link'
 import { useBlockPageHistory } from '@/components/block-tree/use-block-page-history'
+import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
 import {
   cyclePriorityOnBlocks,
   useBlockProperties,
@@ -115,7 +116,6 @@ import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
-import { readText } from '@/lib/clipboard'
 import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { listStyleForBlockType, listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
@@ -1447,6 +1447,7 @@ export function BlockTree({
     zoomToRoot,
     zoomIn: handleZoomIn,
   })
+  useBlockPaste(pageStore, clearSelected)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(
@@ -1578,13 +1579,6 @@ export function BlockTree({
     },
     [remove, pageStore, setSelected],
   )
-  const handlePaste = useCallback(
-    async (blockId: string) => {
-      const text = await readText()
-      if (text !== '') await pageStore.getState().pasteBlocks(blockId, { kind: 'text', text })
-    },
-    [pageStore],
-  )
   const handleOpenLinkInNewTab = useOpenLinkInNewTab(handleNavigate)
   const { blockActions, blockResolvers } = useBlockTreeContextBags({
     onNavigate: handleNavigateAction,
@@ -1611,7 +1605,7 @@ export function BlockTree({
     onBatchMove: moveSelection,
     onMoveToPage: openMoveToPage,
     onCopy: handleCopy,
-    onPaste: handlePaste,
+    onPaste: pasteFromClipboard,
     onBatchCyclePriority: cycleSelectionPriority,
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveTagName: resolve.resolveTagName,

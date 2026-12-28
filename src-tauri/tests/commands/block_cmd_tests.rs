@@ -3395,11 +3395,10 @@ async fn a_restore_rederives_the_ids_of_what_came_back_alone_7901() {
 /// `space_id` for the whole subtree SYNCHRONOUSLY (before the async
 /// `RebuildPageIds` chain lands). Assertions read state WITHOUT
 /// `flush_background`, so they observe only the in-tx rederive, pinning the
-/// drift fix. A move stays in its space, so the grandchild carries a stale
-/// space for the space step to correct. Undoing the move is refused once the
-/// prior parent's page is in another space.
+/// drift fix. Undoing the move takes the subtree back to the prior parent's
+/// page and to the space that page is in by then.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused() {
+async fn move_and_its_undo_rederive_page_and_space_ids_synchronously() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -3497,26 +3496,19 @@ async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused
         "moved grandchild space_id → its page's space (sync) — this is the step the undo arm used to skip"
     );
 
-    // --- UNDO the move. #6047: page A has moved to another space since, so
-    //     the undo is refused and leaves the subtree on B. ---
+    // --- UNDO the move, page A having moved to another space since. ---
     assign_to_space(&pool, page_a.id.as_str(), TEST_SPACE_B_ID).await;
     let move_ref = newest_op_ref(&pool, "move_block", child_id.as_str()).await;
-    let err = undo_op_inner(&pool, DEV, &mat, move_ref)
-        .await
-        .expect_err("an undo back into another space is refused (#6047)");
-    assert!(
-        matches!(err, AppError::NonReversible { .. }),
-        "refused as NonReversible, got: {err:?}"
-    );
+    undo_op_inner(&pool, DEV, &mat, move_ref).await.unwrap();
 
     for id in [child_id, grand_id] {
         assert_eq!(
             read_pid_sid(id.clone()).await,
             (
-                Some(page_b.id.as_str().to_owned()),
-                Some(TEST_SPACE_ID.to_owned())
+                Some(page_a.id.as_str().to_owned()),
+                Some(TEST_SPACE_B_ID.to_owned())
             ),
-            "{id}: the refused undo leaves the subtree on B"
+            "{id}: the undo takes the subtree to A and its space"
         );
     }
 }

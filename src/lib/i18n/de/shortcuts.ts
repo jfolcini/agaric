@@ -106,7 +106,7 @@ export const shortcuts: Record<string, string> = {
     'Ausgewählte Blöcke kopieren, oder den Block mit der Schreibmarke samt allem darunter',
   'keyboard.cutBlocks':
     'Ausgewählte Blöcke ausschneiden, oder den Block mit der Schreibmarke samt allem darunter',
-  'keyboard.pasteBlocks': 'Blöcke einfügen (aus Markdown-Gliederung)',
+  'keyboard.pasteBlocks': 'Unter den ausgewählten Blöcken einfügen',
   'keyboard.undoLastPageOp': 'Letzte Seitenoperation rückgängig machen',
   'keyboard.redoLastUndoneOp': 'Zuletzt rückgängig gemachte Operation wiederholen',
   'keyboard.listToggleSelection': 'Auswahl des Eintrags umschalten',

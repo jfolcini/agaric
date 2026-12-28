@@ -75,6 +75,9 @@ function refreshDescendantPageIdsIn(blocks: Blocks, rootBlockId: string): void {
   const root = blocks.get(rootBlockId)
   if (!root) return
   const newPageId = (root['page_id'] as string | null) ?? null
+  // `rederive_page_and_space_ids`: a moved block is of its new page's space.
+  const space = newPageId === null ? null : (blocks.get(newPageId)?.['space_id'] ?? null)
+  if (root['block_type'] === 'content') root['space_id'] = space
   const queue = [rootBlockId]
   const seen = new Set<string>([rootBlockId])
   while (queue.length > 0) {
@@ -86,6 +89,7 @@ function refreshDescendantPageIdsIn(blocks: Blocks, rootBlockId: string): void {
       if (seen.has(id)) continue
       seen.add(id)
       child['page_id'] = newPageId
+      if (child['block_type'] === 'content') child['space_id'] = space
       queue.push(id)
     }
   }

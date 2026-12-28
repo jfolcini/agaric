@@ -1,19 +1,19 @@
 /**
- * Copy, cut and paste of an editor's own selection, by a key or the system's
- * *Copy*. A copy has the forms every copy of blocks has (`block-clipboard.ts`),
- * where ProseMirror's own carries the app's classes and styles, and raw text. A
- * paste of a copy of ours is handed on as the Document text it carries, so
- * every paste path reads it as it reads that text.
+ * Copy and cut of an editor's own selection, by a key or the system's *Copy*.
+ * A copy has the forms every copy of blocks has (`block-clipboard.ts`), where
+ * ProseMirror's own carries the app's classes and styles, and raw text. What a
+ * paste reads of them is `pasted-input.ts`.
  */
 
 import { Extension } from '@tiptap/core'
 import { type EditorState, Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
-import { copiedDocumentText, copiedForms, copiedTextForms } from '@/editor/block-clipboard'
+import { copiedForms, copiedTextForms } from '@/editor/block-clipboard'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
-import { insideListOrTable, PAGE_BLOCK } from '@/editor/page-mode/page-document'
+import { PAGE_BLOCK } from '@/editor/page-mode/page-document'
+import { copiedDocumentText } from '@/editor/pasted-input'
 import type { DocNode } from '@/editor/types'
 import { type CopiedForms, rememberCopy, writeCopy } from '@/lib/clipboard'
 
@@ -68,22 +68,22 @@ export function pasteForms(view: EditorView, text: string, html: string | null):
 export interface CopyFormsOptions {
   /** The Document text of a selection over several blocks; null within one. */
   blocksText: (state: EditorState) => string | null
-  /** After a copy put `documentText` on the clipboard. */
-  onCopied: (view: EditorView, documentText: string) => void
-  /** ProseMirror's own HTML for a paste of `documentText`, where this editor made that copy. */
+  /** Before a cut takes the selection, `documentText` on the clipboard. */
+  onCut: (view: EditorView, documentText: string) => void
+  /** ProseMirror's own HTML for a paste of `documentText`, where this editor made that cut. */
   ownHtml: (view: EditorView, documentText: string) => string | null
 }
 
 export const CopyForms = Extension.create<CopyFormsOptions>({
   name: 'copyForms',
   addOptions() {
-    return { blocksText: () => null, onCopied: () => {}, ownHtml: () => null }
+    return { blocksText: () => null, onCut: () => {}, ownHtml: () => null }
   },
   addProseMirrorPlugins() {
-    const { blocksText, onCopied, ownHtml } = this.options
+    const { blocksText, onCut, ownHtml } = this.options
     // The paste event handed on below, which is not to be read again.
     let handedOn = false
-    const copy = (view: EditorView, event: ClipboardEvent): boolean => {
+    const copy = (view: EditorView, event: ClipboardEvent, isCut = false): boolean => {
       const { state } = view
       // A selection of table cells is more than one range, which ProseMirror's own copy knows.
       if (event.clipboardData === null || state.selection.empty) return false
@@ -96,35 +96,31 @@ export const CopyForms = Extension.create<CopyFormsOptions>({
       event.clipboardData.setData('text/html', forms.html)
       event.clipboardData.setData('text/plain', forms.text)
       rememberCopy(forms)
-      onCopied(view, forms.documentText)
+      if (isCut) onCut(view, forms.documentText)
       return true
     }
     return [
       new Plugin({
         props: {
           handleDOMEvents: {
-            copy,
+            copy: (view, event) => copy(view, event),
             cut(view, event) {
-              if (!copy(view, event)) return false
+              if (!copy(view, event, true)) return false
               view.dispatch(
                 view.state.tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'),
               )
               return true
             },
             paste(view, event) {
-              if (handedOn) return false
-              const { $from } = view.state.selection
-              const documentText = copiedDocumentText(event.clipboardData)
-              if (documentText === null || $from.parent.type.spec.code === true) return false
-              // Several lines go into a list or a table as they are, so there without markers' escapes.
-              const asRead = insideListOrTable($from) && documentText.trimEnd().includes('\n')
+              if (handedOn || view.state.selection.$from.parent.type.spec.code) return false
+              const data = event.clipboardData
+              const html = data?.getData('text/html') ?? ''
+              const text = copiedDocumentText(html, data?.getData('text/plain') ?? '')
+              const own = text === null ? null : ownHtml(view, text)
+              if (text === null || own === null) return false
               event.preventDefault()
               handedOn = true
-              pasteForms(
-                view,
-                asRead ? (event.clipboardData?.getData('text/plain') ?? '') : documentText,
-                ownHtml(view, documentText),
-              )
+              pasteForms(view, text, own)
               handedOn = false
               return true
             },

@@ -7,27 +7,30 @@
  * drops the formatting or lands literal text. This handler intercepts the paste,
  * converts the HTML to Agaric's markdown subset, and inserts STRUCTURED content:
  *
- *   - single inline run (one heading/paragraph/list-item, no nesting) → inserted
- *     inline at the caret as real marks (bold/italic/code/strike/links);
+ *   - one line (a paragraph, or into a block that holds text also a heading or
+ *     a list item, without its marker) → inserted inline at the caret as real
+ *     marks (bold/italic/code/strike/links);
  *   - multi-block (several blocks, or any nesting) → written as Document text
  *     (`outlineToDocument`) and routed through the block-creation
  *     path: `dispatchBlockCommand('PASTE_BLOCKS', …)` → the focused BlockTree's
  *     `pasteBlocks(focusedBlockId, { kind: 'text', … })`, which the backend
  *     reads as it reads pasted text, list markers as list styles.
  *
- * With no usable HTML, plain text of more than one line — or one list line
- * where it starts the block, our own copy of one block — takes the same route
- * as `{ kind: 'text', … }`, so the backend reads it as the Edit as Markdown
- * buffer is read instead of ProseMirror escaping its markers into
- * literal paragraphs, and so does one line naming a page, as only that route
- * resolves the name. Any other single line, a list line after text
- * too, is read as inline markdown at the caret; a lone task line
- * stays with `TaskPaste` and a bare URL with `ExternalLink`.
+ * Blocks copied or cut in Agaric (`ownCopy`) take that route before
+ * anything else is read, as `{ kind: 'blocks', … }`.
  *
- * Both routes splice like a text editor: the payload carries the
- * block's text before and after the selection, so the first pasted block joins
- * the block at the cursor, a selection is replaced, and the text after the
- * cursor ends the last block. It also carries the block as a plain-text paste
+ * With no usable HTML, plain text of more than one line, or one list line,
+ * takes the same route as `{ kind: 'text', … }`, so the backend reads it as the
+ * Edit as Markdown buffer is read instead of ProseMirror escaping its markers
+ * into literal paragraphs, and so does one line naming a page, as only that
+ * route resolves the name. Any other single line is read as inline markdown at
+ * the caret; a lone task line in an empty block stays with `TaskPaste` and a
+ * bare URL with `ExternalLink`.
+ *
+ * The payload carries the block's text before and after the selection, and the
+ * backend decides from it and from what is pasted where the blocks go: into the
+ * text, or above or below the block (`PasteSplice::landing`). It also carries
+ * the block as a plain-text paste
  * would leave it, for the toast's "Paste as text". Ctrl/Cmd+Shift+V pastes the
  * text as literal lines, directly; browsers send only `text/plain` for it, so
  * the chord is read on keydown. Inside a table or a list in the block's
@@ -53,13 +56,16 @@
 import { Extension, findParentNodeClosestToPos } from '@tiptap/core'
 import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
-import { Plugin } from '@tiptap/pm/state'
+import { type EditorState, Plugin } from '@tiptap/pm/state'
+import { Transform } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { isValidHttpUrl } from '@/editor/extensions/external-link'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
+import type { OutlineBlock } from '@/editor/html-to-blocks'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
+import { ownCopy, parseUsableHtmlBody } from '@/editor/pasted-input'
 import type { DocNode } from '@/editor/types'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -77,38 +83,6 @@ export interface PasteBlocksDetail {
   targetBlockId: string | null
   splice: PasteSplice
   asText: string
-}
-
-/**
- * Parse a clipboard HTML string and return its `body` iff it is "usable" —
- * after stripping tags it carries some visible text AND it actually contains
- * at least one HTML tag (a `text/html` that is really just escaped plain
- * text has no element children and is better handled by the plain-text
- * path). Browsers commonly wrap a copied fragment in
- * `<html><body><!--StartFragment-->…<!--EndFragment--></body></html>`, so the
- * wrapper alone (no inner text) is correctly rejected. Returns `null` when
- * unusable or unavailable (no `DOMParser`).
- *
- * The single parse point for the whole paste path: `handlePaste`
- * calls this ONCE to both decide usability and obtain the `body` it threads
- * into `convertAndInsert`, so the identical clipboard string is DOM-parsed
- * once, and the blocking half happens on the main thread only once before
- * `handlePaste` can return.
- *
- * A `null` return IS `handlePaste`'s "not usable" answer — the handler returns
- * false and the paste falls through to the plain-text path — so the usability
- * assertions belong here and nowhere else. A host with no
- * `DOMParser` gets `null` too, so the browser's default paste runs there;
- * every environment this app ships to has one.
- *
- * @internal Exported for testing.
- */
-export function parseUsableHtmlBody(html: string): ParentNode | null {
-  if (typeof DOMParser === 'undefined') return null
-  const { body } = new DOMParser().parseFromString(html, 'text/html')
-  if (body.querySelector('*') === null) return null
-  if (body.textContent.trim().length === 0) return null
-  return body
 }
 
 /**
@@ -175,16 +149,14 @@ export async function convertAndInsert(
       return
     }
 
-    // Single, top-level, list-marker-free block → insert inline at the caret so
-    // the marks land in the current block (no new block created). Lists and
-    // headings always route through the block path so they become their own
-    // typed blocks, unless the caret is in a table or a list, where they go in
-    // as literal lines.
-    const single =
-      blocks.length === 1 &&
-      first.depth === 0 &&
-      first.listMarker === undefined &&
-      !isStructuralLine(first.content)
+    // One line → insert inline at the caret so the marks land in the current
+    // block (no new block created). Browsers and word processors copy a part of
+    // a heading or a list item inside its element, so in a block that keeps text
+    // those are a line too; anywhere else they become their own typed blocks,
+    // unless the caret is in a table or a list, where they go in as literal
+    // lines.
+    const line = blocks.length === 1 ? asLine(first, view) : null
+    const single = line !== null
     if (single || literal) {
       // The single roving TipTap view can be handed to a DIFFERENT block
       // during the async conversion turn WITHOUT being destroyed (the view object
@@ -202,7 +174,7 @@ export async function convertAndInsert(
         })
         return
       }
-      if (single) insertInlineMarkdown(view, first.content)
+      if (single) insertInlineMarkdown(view, line)
       else {
         const lines = plainText.length > 0 ? plainText : blocks.map(outline.outlineLine).join('\n')
         insertLiteralLines(view, lines)
@@ -230,19 +202,18 @@ export async function convertAndInsert(
 const LIST_LINE_RE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/
 
 /**
- * Plain text to paste as blocks rather than into the editor: more
- * than one non-blank line, or one list line, our own copy of one block, where
- * it starts the block of the `view` it is pasted into. After text it joins as
- * the text pasted, which the block route would rewrite (`3.` to `1.`, `*` to
- * `-`). Any other single line stays inline, a lone task line stays with
- * `TaskPaste`, and a lone `-` is just a dash.
+ * Plain text to paste as blocks rather than into the editor: more than one
+ * non-blank line, or one list line. Any other single line stays inline, and a
+ * lone `-` is just a dash.
  */
-function isBlockPaste(text: string, view?: EditorView): boolean {
+function isBlockPaste(text: string): boolean {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
-  if (lines.length > 1) return true
-  if (!lines.some((line) => LIST_LINE_RE.test(line))) return false
-  if (view !== undefined && pasteSplice(view).before !== '') return false
-  return pastedTaskParagraph(text) === null
+  return lines.length > 1 || lines.some((line) => LIST_LINE_RE.test(line))
+}
+
+/** Whether `text` is a task line and the block is empty, which `TaskPaste` turns into the task. */
+function isTaskPasteLine(text: string, { doc, selection }: EditorState): boolean {
+  return selection.empty && doc.content.size <= 2 && pastedTaskParagraph(text) !== null
 }
 
 /**
@@ -263,10 +234,7 @@ export function onlyBlockPathReads(text: string): boolean {
   return FOREIGN_FORM_RE.test(text) || scanNameTokens(text).some((token) => token.kind === 'page')
 }
 
-/**
- * One line only the block path reads in full (`onlyBlockPathReads`). A list
- * line stays inline for the reason `isBlockPaste` gives.
- */
+/** One line, not a list's, only the block path reads in full (`onlyBlockPathReads`). */
 export function needsBlockPath(text: string): boolean {
   const line = text.trim()
   return !LIST_LINE_RE.test(line) && onlyBlockPathReads(line)
@@ -315,7 +283,11 @@ export function spliceAround(root: PMNode, from: number, to: number): PasteSplic
     const tail = paragraph.create(null, $to.parent.cut($to.parentOffset).content)
     after = root.type.create(null, Fragment.from(tail).append(rest))
   }
-  return { before: toMarkdown(root.cut(0, from)), after: toMarkdown(after) }
+  return {
+    before: toMarkdown(root.cut(0, from)),
+    after: toMarkdown(after),
+    ...(from !== to && { remaining: toMarkdown(new Transform(root).delete(from, to).doc) }),
+  }
 }
 
 /**
@@ -388,6 +360,25 @@ function isStructuralLine(content: string): boolean {
   return /^(#{1,6} |- |\d+\. |[-*] \[[ xX/-]\]|\||```|>|!\[)/.test(content)
 }
 
+/** Whether a paste leaves anything of the block it goes into. */
+function keepsText(view: EditorView): boolean {
+  const { before, after } = pasteSplice(view)
+  return before !== '' || after !== ''
+}
+
+/**
+ * `block` as a line to insert into the block's text, without the marker of a
+ * heading or a list item where the block keeps text; null when it is a block of
+ * its own.
+ */
+function asLine(block: OutlineBlock, view: EditorView): string | null {
+  const { content, depth, listMarker, todoState } = block
+  if (depth > 0 || todoState !== undefined) return null
+  if (listMarker === undefined && !isStructuralLine(content)) return content
+  const line = content.replace(/^#{1,6} /, '')
+  return isStructuralLine(line) || !keepsText(view) ? null : line
+}
+
 /**
  * Insert one line of markdown at the caret as inline content, read as
  * `parseLine` reads it: a line shaped like a block (`* item`) stays inline.
@@ -413,9 +404,11 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
  * so a line reads the same as it does pasted as a block: marks, links, images,
  * math and refs. Plain text, a task line and a bare URL are left to the
  * default paste, `TaskPaste` and `ExternalLink`, and so is a line whose nodes
- * this editor's schema cannot hold.
+ * this editor's schema cannot hold. Plain words copied in Agaric (`ours`) go in
+ * here: the default paste would read them from the HTML, less the spaces at
+ * their ends.
  */
-export function pasteOneLine(view: EditorView, text: string): boolean {
+export function pasteOneLine(view: EditorView, text: string, ours = false): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
   const nodes = parseLine(line)
@@ -432,7 +425,7 @@ export function pasteOneLine(view: EditorView, text: string): boolean {
     )
     return false
   }
-  if (fragment.eq(Fragment.from(schema.text(line)))) return false
+  if (!ours && fragment.eq(Fragment.from(schema.text(line)))) return false
   view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)))
   return true
 }
@@ -472,17 +465,24 @@ export const HtmlPaste = Extension.create({
             const clipboard = event.clipboardData
             if (!clipboard) return false
             const plainText = clipboard.getData('text/plain')
+            const html = clipboard.getData('text/html')
+            const own = ownCopy(html, plainText)
             const inside = inTableOrList($from)
-            const literal = plain || (inside && isBlockPaste(plainText))
+            const literal = plain || (inside && (own?.kind === 'blocks' || isBlockPaste(plainText)))
             if (literal && plainText.length > 0) {
               insertLiteralLines(view, plainText)
               return true
             }
 
-            const html = clipboard.getData('text/html')
+            if (own?.kind === 'blocks') {
+              const { focusedBlockId } = useBlockStore.getState()
+              dispatchPasteBlocks(view, own, plainText, focusedBlockId)
+              return true
+            }
+
             // ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks.
-            const body = html ? parseUsableHtmlBody(html) : null
+            const body = html && own === null ? parseUsableHtmlBody(html) : null
 
             // Capture the focused (paste-target) block id SYNCHRONOUSLY: the
             // conversion is async, so by the time multi-block content is routed
@@ -495,10 +495,12 @@ export const HtmlPaste = Extension.create({
               // block-paste path, and one line is read inline at the caret,
               // unless only the block path reads it in full and it is outside
               // a table or a list.
-              if (!isBlockPaste(plainText, view) && (inside || !needsBlockPath(plainText))) {
-                return pasteOneLine(view, plainText)
+              const text = own?.text ?? plainText
+              if (isTaskPasteLine(text, view.state)) return false
+              if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
+                return pasteOneLine(view, text, own !== null)
               }
-              dispatchPasteBlocks(view, { kind: 'text', text: plainText }, plainText, targetBlockId)
+              dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
               return true
             }
 

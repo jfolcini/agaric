@@ -37,6 +37,7 @@
  * `javascript:`/`data:` image src is dropped rather than emitted.
  */
 
+import { normalizeClipboardHtml } from '@/editor/clipboard-html'
 import { isValidHttpUrl } from '@/editor/extensions/external-link'
 import { tableDelimiterCell } from '@/editor/markdown-common'
 import { DocumentLayout, pushDocumentLines } from '@/editor/source-buffer-document'
@@ -94,6 +95,15 @@ const DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT'])
 /** Collapse runs of whitespace (incl. newlines from the source HTML) to single spaces. */
 function squashWhitespace(s: string): string {
   return s.replace(/\s+/g, ' ').trim()
+}
+
+/** `el`'s inline content, a line for each its line breaks make. */
+function inlineLines(el: Element, inline: InlineToMarkdown): string {
+  return inline(el)
+    .split('\n')
+    .map(squashWhitespace)
+    .filter((line) => line !== '')
+    .join('\n')
 }
 
 /**
@@ -232,7 +242,7 @@ function walkBlockquote(
   // blockquote is a single block here), so all inner lines sit at depth 0.
   const inner: OutlineBlock[] = []
   walkChildren(quote, 0, inline, inner)
-  const lines = inner.map(outlineLine)
+  const lines = inner.flatMap((block) => outlineLine(block).split('\n'))
   if (lines.length === 0) {
     // No block children — fall back to the quote's own inline text.
     const text = squashWhitespace(inline(quote))
@@ -279,68 +289,6 @@ function isList(el: Element): boolean {
   return el.tagName === 'UL' || el.tagName === 'OL'
 }
 
-/**
- * Walk any `<ul>`/`<ol>`, a task list or a plain one. A list written directly
- * inside another, as Google Docs and Word write a sub-list, nests under the
- * item before it.
- */
-function walkAnyList(list: Element, depth: number, inline: InlineToMarkdown, out: OutlineBlock[]) {
-  if (isTaskList(list)) walkTaskList(list, depth, inline, out)
-  else walkList(list, list.tagName === 'OL', depth, inline, out)
-}
-
-/**
- * Detect whether a `<ul>`/`<ol>` is a GFM task list — at least one `<li>`
- * directly containing a `<input type="checkbox">`. Such lists emit task blocks
- * (one per item) rather than plain bullets.
- */
-function isTaskList(list: Element): boolean {
-  for (const li of Array.from(list.children)) {
-    if (li.tagName !== 'LI') continue
-    if (li.querySelector(':scope > input[type="checkbox"]')) return true
-  }
-  return false
-}
-
-/**
- * Walk a task `<ul>`/`<ol>`, emitting a TODO (unchecked) / DONE (checked) task
- * Per item. The checkbox `<input>` is stripped from the item's text
- * so only the label remains. Nested lists recurse one level deeper (preserving
- * the outline nesting model); a nested task list stays a task list, a nested
- * plain list stays plain.
- */
-function walkTaskList(
-  list: Element,
-  depth: number,
-  inline: InlineToMarkdown,
-  out: OutlineBlock[],
-): void {
-  for (const node of Array.from(list.childNodes)) {
-    if (node.nodeType !== node.ELEMENT_NODE) continue
-    const el = node as Element
-    if (isList(el)) {
-      walkAnyList(el, depth + 1, inline, out)
-      continue
-    }
-    if (el.tagName !== 'LI') continue
-
-    const checkbox = el.querySelector(':scope > input[type="checkbox"]')
-    const checked = checkbox instanceof HTMLInputElement ? checkbox.checked : false
-
-    // The item's OWN text excludes nested lists and the checkbox input.
-    const clone = el.cloneNode(true) as Element
-    for (const nested of Array.from(clone.querySelectorAll('ul, ol'))) nested.remove()
-    for (const box of Array.from(clone.querySelectorAll('input'))) box.remove()
-    const text = squashWhitespace(inline(clone))
-    out.push({ content: text, depth, listMarker: '- ', todoState: checked ? 'DONE' : 'TODO' })
-
-    // Recurse into the NEAREST nested lists inside this `<li>` (including ones
-    // wrapped in a non-list element) so they match the lists stripped from the
-    // item's text — see {@link nearestNestedLists}.
-    for (const childList of nearestNestedLists(el)) walkAnyList(childList, depth + 1, inline, out)
-  }
-}
-
 /** `holder`, an empty element, with copies of `nodes` in it. */
 function holding(holder: Node, nodes: Iterable<Node>): Element {
   const element = holder as Element
@@ -376,7 +324,7 @@ function walkChildren(
     const [first] = inlineRun
     if (first === undefined) return
     const holder = (first.ownerDocument as Document).createElement('p')
-    const md = squashWhitespace(inline(holding(holder, inlineRun)))
+    const md = inlineLines(holding(holder, inlineRun), inline)
     if (md.length > 0) out.push({ content: md, depth })
     inlineRun = []
   }
@@ -406,14 +354,14 @@ function walkChildren(
 
     if (tag === 'P') {
       flushInline()
-      const text = squashWhitespace(inline(el))
+      const text = inlineLines(el, inline)
       if (text.length > 0) out.push({ content: text, depth })
       continue
     }
 
     if (tag === 'UL' || tag === 'OL') {
       flushInline()
-      walkAnyList(el, depth, inline, out)
+      walkList(el, depth, inline, out)
       continue
     }
 
@@ -476,10 +424,14 @@ function walkChildren(
   flushInline()
 }
 
-/** Walk a `<ul>`/`<ol>`, emitting one block per `<li>` and recursing nested lists. */
+/**
+ * Walk a `<ul>`/`<ol>`, emitting one block per `<li>` and recursing nested
+ * lists; an item holding its own checkbox is a task. A list written directly
+ * inside another, as Google Docs writes a sub-list, nests under the item
+ * before it, if one was copied.
+ */
 function walkList(
   list: Element,
-  ordered: boolean,
   depth: number,
   inline: InlineToMarkdown,
   out: OutlineBlock[],
@@ -489,7 +441,7 @@ function walkList(
     if (node.nodeType !== node.ELEMENT_NODE) continue
     const el = node as Element
     if (isList(el)) {
-      walkAnyList(el, depth + 1, inline, out)
+      walkList(el, ordinal === 1 ? depth : depth + 1, inline, out)
       continue
     }
     if (el.tagName !== 'LI') continue
@@ -498,10 +450,13 @@ function walkList(
     // drop nested `ul`/`ol`, and Turndown the remainder for the marker line.
     const clone = el.cloneNode(true) as Element
     for (const nested of Array.from(clone.querySelectorAll('ul, ol'))) nested.remove()
-    const text = squashWhitespace(inline(clone))
-    const listMarker = ordered ? `${ordinal}. ` : '- '
+    const checkbox = el.querySelector<HTMLInputElement>(':scope > input[type="checkbox"]')
+    if (checkbox) for (const box of Array.from(clone.querySelectorAll('input'))) box.remove()
+    const content = inlineLines(clone, inline)
     // Always emit the item (even when empty) so a nested list keeps a parent.
-    out.push({ content: text, depth, listMarker })
+    if (checkbox) {
+      out.push({ content, depth, listMarker: '- ', todoState: checkbox.checked ? 'DONE' : 'TODO' })
+    } else out.push({ content, depth, listMarker: list.tagName === 'OL' ? `${ordinal}. ` : '- ' })
     ordinal += 1
 
     // Recurse into the NEAREST nested lists inside this `<li>` (including ones
@@ -510,7 +465,7 @@ function walkList(
     // `el.children` — keeps the recursion symmetric with the
     // `querySelectorAll('ul, ol')` removal above, so a WRAPPED nested list is
     // not silently dropped.
-    for (const childList of nearestNestedLists(el)) walkAnyList(childList, depth + 1, inline, out)
+    for (const childList of nearestNestedLists(el)) walkList(childList, depth + 1, inline, out)
   }
 }
 
@@ -524,6 +479,7 @@ function walkList(
  * treats that as "not usable HTML" and falls back to the normal paste path.
  */
 export function htmlBodyToOutline(body: ParentNode, inline: InlineToMarkdown): OutlineBlock[] {
+  normalizeClipboardHtml(body)
   const out: OutlineBlock[] = []
   walkChildren(body, 0, inline, out)
   return out

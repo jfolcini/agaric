@@ -14,9 +14,8 @@ import {
 } from './helpers'
 
 /**
- * Multi-line text pasted into a block is read as blocks and spliced
- * like a text editor: the first block joins the block at the cursor, the rest
- * follow, and the text after the cursor ends the last one. The toast then
+ * Multi-line text pasted into a block is read as blocks, which go below it
+ * unless they are plain paragraphs (`paste-lands.spec.ts`). The toast then
  * offers Paste as text, which takes the blocks back and puts the lines into
  * the block as they are. Every structural assertion reads the backend.
  */
@@ -65,9 +64,7 @@ test.describe('Pasting text into a block splices blocks (#5160 D4) @editor', () 
     await waitForBoot(page)
   })
 
-  test('an LLM answer pasted mid-block becomes the tree, joined at the cursor', async ({
-    page,
-  }) => {
+  test('an LLM answer pasted mid-block becomes the tree below the line', async ({ page }) => {
     const before = await childrenOf(page, PAGE_ID)
     const editor = await caretMidBlock(page)
 
@@ -76,23 +73,23 @@ test.describe('Pasting text into a block splices blocks (#5160 D4) @editor', () 
     await expect.poll(() => contentsOf(page, PAGE_ID)).toContain('## Plan')
     const top = await childrenOf(page, PAGE_ID)
     // A paste's heading owns nothing: the answer's blocks follow the anchor as siblings.
-    expect(top).toHaveLength(before.length + 4)
-    expect(top[0]).toEqual(expect.objectContaining({ id: GS1, content: 'Hello Here is a plan:' }))
-    expect(top.slice(1, 5).map((r) => r.content)).toEqual([
+    expect(top).toHaveLength(before.length + 5)
+    expect(top[0]).toEqual(expect.objectContaining({ id: GS1, content: 'Hello world' }))
+    expect(top.slice(1, 6).map((r) => r.content)).toEqual([
+      'Here is a plan:',
       '## Plan',
       'First step',
       'Second step',
-      'Good luck!world',
+      'Good luck!',
     ])
-    expect(top[5]?.id).toBe(before[1]?.id)
-    const first = top[2] as Row
+    expect(top[6]?.id).toBe(before[1]?.id)
+    const first = top[3] as Row
     expect(await contentsOf(page, first.id)).toEqual(['detail'])
     await expect(page.getByText('Pasted 6 blocks')).toBeVisible()
-    // The caret is where a text editor leaves it: in the last pasted block,
-    // just before the text that followed the cursor.
-    await expect(editor).toHaveText('Good luck!world')
+    // The caret is at the end of what was pasted.
+    await expect(editor).toHaveText('Good luck!')
     await page.keyboard.type('X')
-    await expect(editor).toHaveText('Good luck!Xworld')
+    await expect(editor).toHaveText('Good luck!X')
   })
 
   test('Paste as text from the toast takes the blocks back and pastes the lines as they are', async ({
@@ -147,13 +144,14 @@ test.describe('Pasting text into a block splices blocks (#5160 D4) @editor', () 
     await reopenPage(page, PAGE)
 
     const top = await childrenOf(page, PAGE_ID)
-    expect(top.slice(0, 5).map((r) => r.content)).toEqual([
-      'Hello Here is a plan:',
+    expect(top.slice(0, 6).map((r) => r.content)).toEqual([
+      'Hello world',
+      'Here is a plan:',
       '## Plan',
       'First step',
       'Second step',
-      'Good luck!world',
+      'Good luck!',
     ])
-    expect(await contentsOf(page, (top[2] as Row).id)).toEqual(['detail'])
+    expect(await contentsOf(page, (top[3] as Row).id)).toEqual(['detail'])
   })
 })

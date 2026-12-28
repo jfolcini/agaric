@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH restored(id) AS (SELECT value FROM json_each(?1))\n           SELECT id AS \"id!: String\" FROM blocks\n            WHERE id IN (SELECT id FROM restored)\n              AND id NOT IN (SELECT value FROM json_each(?2))\n              AND (parent_id IS NULL OR parent_id NOT IN (SELECT id FROM restored))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "692ae3e26ff88fd3305cf64935b3018ad2e9ab065b192536850910cdb0a6e7a6"
+}

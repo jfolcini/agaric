@@ -481,6 +481,62 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     expect(pasted).toContain(`>${chosen}<`)
   })
 
+  it('pastes a web page’s list below a selected block, with its formatting and nesting (#7964)', async () => {
+    const line = runScopedMarker('wdio-html-line')
+    const item = runScopedMarker('wdio-html-item')
+    const nested = runScopedMarker('wdio-html-nested')
+    await openNewPage()
+    await typeMarkerVerified(line)
+    await browser.keys(['Escape'])
+    await $('[data-testid="block-editor"]').waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    // Escape left the block selected; the second clears that, so the copy below is the field's.
+    await browser.keys(['Escape'])
+
+    // Another page's copy: a field of our own, whose `copy` writes that page's HTML.
+    await browser.execute((html: string) => {
+      const field = document.createElement('textarea')
+      field.id = 'web-page'
+      field.value = 'plain text only'
+      field.addEventListener('copy', (e) => {
+        e.preventDefault()
+        e.clipboardData?.setData('text/html', html)
+        e.clipboardData?.setData('text/plain', 'plain text only')
+      })
+      document.body.append(field)
+      field.focus()
+      field.select()
+    }, `<ul><li><strong>${item}</strong><ul><li>${nested}</li></ul></li></ul>`)
+    await browser.keys(['Control', 'c'])
+    await browser.waitUntil(async () => (await clipboardText()) === 'plain text only', {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the web page’s copy never reached the clipboard',
+    })
+    await browser.execute(() => document.getElementById('web-page')?.remove())
+
+    await ctrlClick(blockStaticByMarker(line))
+    await $('[role="checkbox"][aria-label="Select block"][aria-checked="true"]').waitForExist({
+      timeout: ACTION_TIMEOUT,
+    })
+    await browser.keys(['Control', 'v'])
+
+    await $(`[data-testid="sortable-block"]*=${nested}`).waitForDisplayed({
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+V did not paste the HTML',
+    })
+    const rows = await browser.execute(() =>
+      Array.from(document.querySelectorAll('[data-testid="sortable-block"]')).map((row) => [
+        row.textContent?.match(/wdio-html-[a-z]+/)?.[0] ?? row.textContent,
+        row.closest('li[aria-level]')?.getAttribute('aria-level') ?? null,
+        row.querySelector('strong')?.textContent !== undefined,
+      ]),
+    )
+    expect(rows).toEqual([
+      ['wdio-html-line', '1', false],
+      ['wdio-html-item', '1', true],
+      ['wdio-html-nested', '2', false],
+    ])
+  })
+
   it('puts the integrity section in the bug report, copies the body verbatim, and saves the ZIP with the logs (#5741, #5740)', async () => {
     await waitForAppReady()
     await navigateTo('Journal')

@@ -317,16 +317,17 @@ pub async fn duplicate_block_inner(
 /// task state, priority, dates, list style and properties. Returns the pages
 /// and tags the names created, then the pasted blocks in document order.
 ///
-/// With a `splice`, the paste goes into the anchor's text. The
-/// anchor becomes the first block, `before` + its content, and keeps its id,
-/// place, other properties and children: with nothing before the cursor, as
-/// at the start of a plain paragraph, it takes the first block's properties;
-/// after text it takes the block as the text it was pasted as. A heading's or
-/// a quote's marker is text before the cursor, so such a block keeps its type
-/// and takes the first line as text. The first block's children follow the
-/// anchor's own; `after` ends the last block, or follows a last block that is
-/// code as a block of its own. The anchor is then the first pasted block
-/// returned. The names in `before` and `after` are left as they are.
+/// With a `splice`, the caret is in the anchor's text, and
+/// `PasteSplice::landing` says whether the blocks go into it, take an empty
+/// anchor's place, or go above or below it. An anchor that becomes the first
+/// block keeps its id, place, other properties and children, the first block's
+/// children following its own, and is the first pasted block returned; any other
+/// anchor is not returned. The names in `before` and `after` are left as they
+/// are.
+///
+/// Blocks a cut took away ([`PasteInput::Blocks`]) are restored and moved here,
+/// as they are, and those are the blocks returned; an empty anchor with nothing
+/// under it goes to the Trash.
 ///
 /// A property line a definition refuses stays text at the end of its block,
 /// and the reply's warnings name each and count the refs
@@ -352,72 +353,145 @@ pub async fn paste_blocks_inner(
     splice: Option<PasteSplice>,
 ) -> Result<PastedBlocks, AppError> {
     let anchor_id = BlockId::from_string(anchor_block_id.into_string())?;
-    let (mut blocks, read_warnings) = input.into_blocks();
+    let (blocks, read_warnings) = input.blocks();
     if blocks.is_empty() {
         return Err(AppError::validation("there is nothing to paste".into()));
     }
-    if let Some(splice) = &splice {
-        splice.inline_joined_blocks(&mut blocks);
-    }
+    let cut = match input {
+        PasteInput::Text { .. } => None,
+        PasteInput::Blocks { cut, .. } => Some(cut),
+    };
+    let whole = cut
+        .as_ref()
+        .is_some_and(|cut| !cut.is_empty() || blocks.len() == 1);
+    let landing = splice
+        .as_ref()
+        .map_or(Landing::Below, |s| s.landing(&blocks, whole));
+    let cut = cut.filter(|cut| !cut.is_empty());
     let mut tx = CommandTx::begin_immediate(pool, "paste_blocks").await?;
     // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
-    let anchor =
-        agaric_engine::block_ops::fetch_live_block_in_tx(&mut tx, anchor_id.as_str()).await?;
-    if anchor.block_type != "content" {
-        return Err(AppError::validation(format!(
-            "blocks can only be pasted after a content block, not a '{}'",
-            anchor.block_type
-        )));
+    let at = PasteAt::anchor_in_tx(&mut tx, &anchor_id, landing).await?;
+    let keeps_anchor = keeps_anchor_in_tx(&mut tx, &anchor_id, landing, cut.is_some()).await?;
+    if keeps_anchor && let Some(text) = splice.as_ref().and_then(|s| s.remaining.clone()) {
+        super::super::blocks::crud::edit_block_in_tx(
+            &mut tx,
+            materializer.loro_state(),
+            device_id,
+            anchor_id.into_string(),
+            text,
+            None,
+        )
+        .await?;
+    }
+    if let Some(cut) = cut
+        && let Some((blocks, repair)) = Box::pin(move_cut_blocks_in_tx(
+            &mut tx,
+            materializer,
+            device_id,
+            &cut,
+            &at,
+        ))
+        .await?
+    {
+        tx.commit_and_dispatch(materializer).await?;
+        super::super::blocks::crud::repair_restored(pool, &repair.restored).await;
+        super::super::blocks::crud::remove_deleted_fts(pool, &repair.deleted).await;
+        return Ok(PastedBlocks {
+            blocks,
+            warnings: Vec::new(),
+        });
+    }
+    let splice = splice.filter(|_| landing == Landing::InText);
+    let (tx, mut pasted) = Box::pin(create_pasted_in_tx(
+        tx,
+        materializer,
+        device_id,
+        &at,
+        blocks,
+        splice.as_ref(),
+    ))
+    .await?;
+    commit_with_tag_defaults(tx, materializer, device_id).await?;
+    pasted.warnings = [read_warnings, pasted.warnings].concat();
+    Ok(pasted)
+}
+
+/// Whether the anchor stays as it is but for the text a selection took from it.
+/// Cut blocks (`moves`) that take its place leave it only if it has children.
+async fn keeps_anchor_in_tx(
+    tx: &mut CommandTx,
+    anchor_id: &BlockId,
+    landing: Landing,
+    moves: bool,
+) -> Result<bool, AppError> {
+    use super::super::blocks::move_ops::ordered_live_children;
+    Ok(match landing {
+        Landing::Above | Landing::Below => true,
+        Landing::InPlace if moves => !ordered_live_children(tx, Some(anchor_id.as_str()))
+            .await?
+            .is_empty(),
+        Landing::InPlace | Landing::InText => false,
+    })
+}
+
+/// Write `blocks` at `at`, joined to the text around the caret with `splice`.
+async fn create_pasted_in_tx(
+    tx: CommandTx,
+    materializer: &Materializer,
+    device_id: &str,
+    at: &PasteAt,
+    mut blocks: Vec<import::ParsedBlock>,
+    splice: Option<&PasteSplice>,
+) -> Result<(CommandTx, PastedBlocks), AppError> {
+    if let Some(splice) = splice {
+        splice.write_inline(&mut blocks);
     }
     let (mut tx, lines, warnings, mut created) = Box::pin(read_pasted_blocks(
         tx,
         materializer,
         device_id,
-        &anchor,
+        &at.anchor,
         &mut blocks,
     ))
     .await?;
-    let parent_id = anchor.parent_id.map(BlockId::into_string);
-    let siblings =
-        super::super::blocks::move_ops::ordered_live_children(&mut tx, parent_id.as_deref())
-            .await?;
-    let index = siblings
-        .iter()
-        .position(|id| id == anchor_id.as_str())
-        .map(|slot| i64::try_from(slot + 1).expect("a Vec index fits in i64"));
-    let spliced = match splice {
-        Some(splice) => {
-            splice.join(&mut blocks);
-            let into = Box::pin(splice_into_anchor(
-                &mut tx,
-                materializer,
-                &lines,
-                device_id,
-                &anchor_id,
-                &blocks,
-            ));
-            into.await?
-        }
-        None => Vec::new(),
+    if let Some(splice) = splice {
+        splice.join(&mut blocks);
+    }
+    let into_anchor = matches!(at.landing, Landing::InText | Landing::InPlace);
+    let spliced = if into_anchor {
+        Box::pin(splice_into_anchor(
+            &mut tx,
+            materializer,
+            &lines,
+            device_id,
+            &at.anchor.id,
+            &blocks,
+        ))
+        .await?
+    } else {
+        Vec::new()
     };
+    let slot = at.slot + i64::from(at.landing != Landing::Above);
     let pasted = Box::pin(create_parsed_blocks(
         &mut tx,
         materializer,
         device_id,
-        parent_id,
-        index,
+        at.anchor.parent_id.clone().map(BlockId::into_string),
+        Some(slot),
         &blocks[spliced.len()..],
         &lines,
     ))
     .await?;
-    commit_with_tag_defaults(tx, materializer, device_id).await?;
     created.extend(spliced);
     created.extend(pasted);
-    Ok(PastedBlocks {
-        blocks: created,
-        warnings: [read_warnings, warnings].concat(),
-    })
+    Ok((
+        tx,
+        PastedBlocks {
+            blocks: created,
+            warnings,
+        },
+    ))
 }
 
 /// Append `markdown` under `parent_id` exactly as a paste lands it,
@@ -1002,14 +1076,14 @@ pub async fn paste_blocks(
     input: PasteInput,
     splice: Option<PasteSplice>,
 ) -> Result<WithOps<PastedBlocks>, AppError> {
-    capture_op_refs(paste_blocks_inner(
+    capture_op_refs(Box::pin(paste_blocks_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),
         anchor_block_id,
         input,
         splice,
-    ))
+    )))
     .await
     .map_err(sanitize_internal_error)
 }

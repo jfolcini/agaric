@@ -9041,26 +9041,40 @@ async fn assert_next_edit_takes_the_engine(
     );
 }
 
-/// Reverting a move after the destination page moved to another space
-/// is refused: putting the block back under its old parent would land it in a
-/// space whose doc no longer holds it, and every later edit would skip the
-/// engine and never sync.
+/// Reverting a move after the destination page moved to another space takes the
+/// block back to its old page and that page's space.
 ///
 /// Counter-delta test: reads the process-global `sql_only_fallback::count()`
 /// (`src-tauri/tests/AGENTS.md` § "Process-global state"; nextest only).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn revert_of_a_move_refuses_a_prior_parent_in_another_space_6047() {
+async fn revert_of_a_move_takes_the_block_back_from_another_space_6047() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    let (_from, to, block, move_ref) = block_moved_between_pages_6047(&pool, &mat).await;
+    let (from, to, block, move_ref) = block_moved_between_pages_6047(&pool, &mat).await;
+    move_page_to_space_b(&pool, &mat, &to).await;
+    assert_homed_in(&pool, &mat, &[&to, &block], TEST_SPACE_B_ID, "sanity").await;
 
-    // The user moves the destination page to B.
-    ensure_test_space_b(&pool).await;
+    revert_ops_inner(&pool, DEV, &mat, vec![move_ref])
+        .await
+        .unwrap();
+    settle(&mat).await;
+
+    assert_eq!(
+        parent_of(&pool, &block).await.as_deref(),
+        Some(from.as_str())
+    );
+    assert_homed_in(&pool, &mat, &[&block], TEST_SPACE_ID, "after the revert").await;
+    assert_next_edit_takes_the_engine(&pool, &mat, &block, TEST_SPACE_ID).await;
+    mat.shutdown();
+}
+
+async fn move_page_to_space_b(pool: &SqlitePool, mat: &Materializer, page: &BlockId) {
+    ensure_test_space_b(pool).await;
     set_property_inner(
-        &pool,
+        pool,
         DEV,
-        &mat,
-        to.as_str().into(),
+        mat,
+        page.as_str().into(),
         "space".into(),
         None,
         None,
@@ -9071,31 +9085,15 @@ async fn revert_of_a_move_refuses_a_prior_parent_in_another_space_6047() {
     )
     .await
     .unwrap();
-    settle(&mat).await;
-    assert_homed_in(&pool, &mat, &[&to, &block], TEST_SPACE_B_ID, "sanity").await;
+    settle(mat).await;
+}
 
-    // The Activity Feed's (and the History view's) revert.
-    let err = revert_ops_inner(&pool, DEV, &mat, vec![move_ref])
-        .await
-        .expect_err("reverting the move must be refused once its prior parent is in another space");
-    assert!(
-        matches!(err, AppError::NonReversible { .. }),
-        "the refusal is NonReversible, as for the preflight's other refusals, got: {err:?}"
-    );
-
-    let parent: Option<String> = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
+async fn parent_of(pool: &SqlitePool, block: &BlockId) -> Option<String> {
+    sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
         .bind(block.as_str())
-        .fetch_one(&pool)
+        .fetch_one(pool)
         .await
-        .unwrap();
-    assert_eq!(
-        parent.as_deref(),
-        Some(to.as_str()),
-        "the refused revert leaves the block where it is"
-    );
-    assert_homed_in(&pool, &mat, &[&block], TEST_SPACE_B_ID, "after the refusal").await;
-    assert_next_edit_takes_the_engine(&pool, &mat, &block, TEST_SPACE_B_ID).await;
-    mat.shutdown();
+        .unwrap()
 }
 
 /// The other half: within one space the revert still puts the block
@@ -9141,43 +9139,21 @@ async fn revert_of_a_move_within_one_space_puts_the_block_back_6047() {
     mat.shutdown();
 }
 
-/// The redo is the other way into the same stranding: the move is
-/// undone (both pages are in A, so it applies), the destination page moves to
-/// B, and the redo would put the block back under it. Refused as the revert
-/// is, through `apply_reverse_in_tx` rather than `apply_reverses_in_order`.
+/// The redo the same: the move is undone, the destination page moves to B, and
+/// the redo takes the block there.
 ///
 /// Counter-delta test: reads the process-global `sql_only_fallback::count()`
 /// (`src-tauri/tests/AGENTS.md` § "Process-global state"; nextest only).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn redo_of_a_move_refuses_a_target_parent_in_another_space_6047() {
+async fn redo_of_a_move_takes_the_block_to_another_space_6047() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    let (from, to, block, move_ref) = block_moved_between_pages_6047(&pool, &mat).await;
-
-    let undo = undo_op_inner(&pool, DEV, &mat, move_ref)
-        .await
-        .expect("the undo applies while both pages are in A");
+    let (_from, to, block, move_ref) = block_moved_between_pages_6047(&pool, &mat).await;
+    let undo = undo_op_inner(&pool, DEV, &mat, move_ref).await.unwrap();
     settle(&mat).await;
+    move_page_to_space_b(&pool, &mat, &to).await;
 
-    ensure_test_space_b(&pool).await;
-    set_property_inner(
-        &pool,
-        DEV,
-        &mat,
-        to.as_str().into(),
-        "space".into(),
-        None,
-        None,
-        None,
-        Some(TEST_SPACE_B_ID.into()),
-        None,
-        None,
-    )
-    .await
-    .unwrap();
-    settle(&mat).await;
-
-    let err = redo_page_op_inner(
+    redo_page_op_inner(
         &pool,
         DEV,
         &mat,
@@ -9185,23 +9161,12 @@ async fn redo_of_a_move_refuses_a_target_parent_in_another_space_6047() {
         undo.new_op_ref.seq,
     )
     .await
-    .expect_err("the redo must be refused once its target parent is in another space");
-    assert!(
-        matches!(err, AppError::NonReversible { .. }),
-        "the refusal is NonReversible, got: {err:?}"
-    );
+    .unwrap();
+    settle(&mat).await;
 
-    let parent: Option<String> = sqlx::query_scalar("SELECT parent_id FROM blocks WHERE id = ?")
-        .bind(block.as_str())
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(
-        parent.as_deref(),
-        Some(from.as_str()),
-        "the refused redo leaves the block where the undo put it"
-    );
-    assert_next_edit_takes_the_engine(&pool, &mat, &block, TEST_SPACE_ID).await;
+    assert_eq!(parent_of(&pool, &block).await.as_deref(), Some(to.as_str()));
+    assert_homed_in(&pool, &mat, &[&block], TEST_SPACE_B_ID, "after the redo").await;
+    assert_next_edit_takes_the_engine(&pool, &mat, &block, TEST_SPACE_B_ID).await;
     mat.shutdown();
 }
 

@@ -228,7 +228,7 @@ pub(super) fn bullet_text(rest: &str) -> &str {
 
 /// The level of the ATX heading `trimmed` opens: one to six `#`, then a space,
 /// a tab or the end of the line. `#tag` is not one.
-pub(super) fn heading_level(trimmed: &str) -> Option<usize> {
+pub fn heading_level(trimmed: &str) -> Option<usize> {
     let level = trimmed.bytes().take_while(|&b| b == b'#').count();
     ((1..=6).contains(&level) && matches!(trimmed.as_bytes().get(level), None | Some(b' ' | b'\t')))
         .then_some(level)

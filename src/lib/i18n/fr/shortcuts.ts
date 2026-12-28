@@ -106,7 +106,7 @@ export const shortcuts: Record<string, string> = {
     'Copier les blocs sélectionnés, ou le bloc du curseur avec tout ce qu’il contient',
   'keyboard.cutBlocks':
     'Couper les blocs sélectionnés, ou le bloc du curseur avec tout ce qu’il contient',
-  'keyboard.pasteBlocks': 'Coller des blocs (depuis un plan Markdown)',
+  'keyboard.pasteBlocks': 'Coller sous les blocs sélectionnés',
   'keyboard.undoLastPageOp': 'Annuler la dernière opération sur la page',
   'keyboard.redoLastUndoneOp': 'Rétablir la dernière opération annulée',
   'keyboard.listToggleSelection': 'Sélectionner/désélectionner l’élément',

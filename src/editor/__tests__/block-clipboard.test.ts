@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
-  copiedDocumentText,
   copiedForms,
   copiedTextForms,
   linkForms,
@@ -9,6 +8,7 @@ import {
   plainTextOf,
 } from '@/editor/block-clipboard'
 import { parse } from '@/editor/markdown-serializer'
+import { copiedDocumentText } from '@/editor/pasted-input'
 import { useResolveStore } from '@/stores/resolve'
 
 const PAGE = '01HZX9P3QABCDEF0123456789A'
@@ -21,9 +21,7 @@ const body = (documentText: string): string =>
 
 /** What Agaric reads from a paste of `html`. */
 function pasted(html: string): string | null {
-  const data = new DataTransfer()
-  data.setData('text/html', html)
-  return copiedDocumentText(data)
+  return copiedDocumentText(html, '')
 }
 
 beforeEach(() => {

@@ -112,10 +112,6 @@ async fn reverse_preflight(
 /// purge of the parent), a dangling `parent_id` (opaque FK abort), or a
 /// `parent_id` CYCLE (both subtrees unreachable from every page root).
 ///
-/// The target parent may also now sit in another space than the block (its page
-/// moved space after the move). The forward move refuses to take a block into
-/// another space, and so does its reverse.
-///
 /// Failures are classified [`AppError::NonReversible`] — the same contract
 /// `compute_reverse` uses for ops discovered non-reversible at runtime — so
 /// the interactive paths abort loudly (the whole tx rolls back) while a
@@ -152,26 +148,6 @@ async fn reverse_move_preflight(
             block_id = %p.block_id,
             prior_parent = %pid,
             "reverse move rejected: the prior parent is missing or soft-deleted",
-        );
-        return Err(AppError::NonReversible {
-            op_type: "move_block".into(),
-        });
-    }
-
-    // A block with no space (a trashed block, or one from before its page had
-    // a space) is in no engine either way, so only two resolved spaces count.
-    let block_space = agaric_store::space::resolve_block_space(&mut **tx, &p.block_id).await?;
-    let parent_space = agaric_store::space::resolve_block_space(&mut **tx, parent).await?;
-    if let (Some(block_space), Some(parent_space)) = (&block_space, &parent_space)
-        && block_space != parent_space
-    {
-        tracing::warn!(
-            block_id = %p.block_id,
-            prior_parent = %pid,
-            block_space = %block_space,
-            prior_parent_space = %parent_space,
-            "reverse move rejected: the prior parent is in another space than the block \
-             (the page moved space since)",
         );
         return Err(AppError::NonReversible {
             op_type: "move_block".into(),

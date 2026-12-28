@@ -125,7 +125,7 @@ test.describe('page mode takes pastes from outside (#5691) @editor @pages', () =
     await expect(page.locator(`${PAGE_EDITOR} a`)).toHaveText('https://example.com')
   })
 
-  test('a task line pasted into an empty block is the block’s task once left, and into text it stays text', async ({
+  test('a task line pasted into an empty block is the block’s task once left, and into text it is a task below', async ({
     page,
   }) => {
     const { pageId } = await seedPage(page, 'Task lines pasted', [
@@ -142,21 +142,21 @@ test.describe('page mode takes pastes from outside (#5691) @editor @pages', () =
     await pasteFromOutside(page, '- [x] finished task')
     await caret(page, 2, 'hello'.length)
     await pasteFromOutside(page, '- [x] done')
-    await caret(page, 3, 'end')
+    await caret(page, 4, 'end')
 
     const stored: Array<[string, string | null]> = [
       ['open task', 'TODO'],
       ['finished task', 'DONE'],
-      // Text, as block mode keeps it: the block is not taken over as a task.
-      ['hello- \\[x\\] done world', null],
+      ['hello world', null],
+      ['done', 'DONE'],
       ['last', null],
     ]
     await expect.poll(() => storedTasks(page, pageId)).toEqual(stored)
 
     await openPageByTitle(page, 'Getting Started')
-    await openInPageMode(page, 'Task lines pasted', 4)
+    await openInPageMode(page, 'Task lines pasted', 5)
     expect(await storedTasks(page, pageId)).toEqual(stored)
-    await expect(page.locator(`${PAGE_EDITOR} [data-testid^="task-checkbox"]`)).toHaveCount(2)
+    await expect(page.locator(`${PAGE_EDITOR} [data-testid^="task-checkbox"]`)).toHaveCount(3)
   })
 
   test('a URL pasted over selected text links that text, stored as a Markdown link', async ({

@@ -24,8 +24,8 @@ import type { NodeType, Node as PMNode, Schema } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
-import { copiedDocumentText } from '@/editor/block-clipboard'
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
+import { copiedDocumentText } from '@/editor/pasted-input'
 import {
   fenceAfter,
   fenceBefore,
@@ -204,7 +204,9 @@ function textLines(schema: Schema, text: string): Slice {
 
 /** The text a paste or a drop holds: a copy of ours as the Document text it was made from. */
 const textIn = (data: DataTransfer | null): string =>
-  copiedDocumentText(data) ?? data?.getData('text/plain') ?? ''
+  copiedDocumentText(data?.getData('text/html') ?? '', data?.getData('text/plain') ?? '') ??
+  data?.getData('text/plain') ??
+  ''
 
 /** What a paste or a drop brings in: a buffer's lines, or anything else as its text (D-a). */
 function incoming(

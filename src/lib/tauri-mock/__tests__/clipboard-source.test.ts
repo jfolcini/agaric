@@ -343,36 +343,25 @@ describe('tauri-mock clipboard pair', () => {
       ])
     })
 
-    // A paste into the anchor's text.
-    it('splices into the anchor: it becomes the first block, whose children follow its own, and the text after the cursor ends the last', () => {
+    it('puts blocks pasted in a line below it and what is under it, the line as it was (#7964)', () => {
+      const before = tree(PAGE)
       const resp = dispatch('paste_blocks', {
         anchorBlockId: CODE,
-        input: { kind: 'text', text: '# Title\n\n  Intro\n\n# Next\n\n  Last' },
+        input: { kind: 'text', text: '# Title\n\n  Intro\n\n# Next' },
         splice: { before: 'Hello ', after: 'world' },
       }) as { blocks: Row[]; op_refs: Array<{ device_id: string; seq: number }> }
 
-      expect(resp.blocks.map((r) => r.id)[0]).toBe(CODE)
+      expect(resp.blocks.map((r) => r.id)).not.toContain(CODE)
       expect(tree(PAGE)).toEqual([
-        { content: 'alpha', children: [] },
-        {
-          content: 'Hello # Title',
-          children: [
-            { content: 'child', children: [{ content: 'grandchild', children: [] }] },
-            { content: 'Nested', children: [] },
-            { content: 'Intro', children: [] },
-          ],
-        },
-        { content: '# Next', children: [{ content: 'Lastworld', children: [] }] },
-        { content: 'beta', children: [] },
+        ...before.slice(0, 2),
+        { content: '# Title', children: [{ content: 'Intro', children: [] }] },
+        { content: '# Next', children: [] },
+        ...before.slice(2),
       ])
 
       dispatch('undo_ops', { ops: resp.op_refs })
 
-      expect(tree(PAGE).map((b) => (b as { content: string }).content)).toEqual([
-        'alpha',
-        FENCED,
-        'beta',
-      ])
+      expect(tree(PAGE)).toEqual(before)
     })
 
     it('splices a one-block paste between the two halves, creating nothing', () => {
@@ -410,7 +399,7 @@ describe('tauri-mock clipboard pair', () => {
       ])
     })
 
-    it("splices a first task block into the anchor: its state at the block's start, its checkbox as text after text", () => {
+    it('puts a task in an empty block’s place, and below a line of text, never its checkbox as text (#7964)', () => {
       const atStart = paste(A, { kind: 'text', text: '- [/] wip' }, { before: '', after: '' })
       expect(
         atStart.map((r) => [
@@ -422,11 +411,11 @@ describe('tauri-mock clipboard pair', () => {
       const afterText = paste(B, { kind: 'text', text: '- [x] done' }, { before: 'Hi ', after: '' })
       expect(
         afterText.map((r) => [
-          r.id,
+          r.id === B,
           r.content,
           (r as Row & { todo_state: string | null }).todo_state,
         ]),
-      ).toEqual([[B, 'Hi [x] done', null]])
+      ).toEqual([[false, 'done', 'DONE']])
     })
 
     it('refuses an unknown anchor as not_found, and a page, a trashed anchor or nothing to paste as validation', () => {

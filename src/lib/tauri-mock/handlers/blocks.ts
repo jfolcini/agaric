@@ -720,6 +720,8 @@ interface PlannedPaste {
   listStyle?: 'bullet' | 'ordered'
   /** Read from a checkbox after the marker (`- [ ] `), the block's `todo_state` (#5160 D6). */
   todoState?: TodoState
+  /** Whether it reads as plain text, `is_paragraph`. */
+  paragraph: boolean
 }
 
 /**
@@ -727,7 +729,7 @@ interface PlannedPaste {
  * Document dialect, as the blocks the mock plans, and the reader's warnings.
  * The backend stores a block's `key:: value` lines as properties, through
  * their definitions; the mock models none of that and keeps them as text
- * lines, as the backend writes them back after text (`pasted_as_text`).
+ * lines.
  */
 function plannedFromText(text: string): { planned: PlannedPaste[]; warnings: string[] } {
   const read = readPastedText(text)
@@ -736,6 +738,12 @@ function plannedFromText(text: string): { planned: PlannedPaste[]; warnings: str
     const one: PlannedPaste = {
       content: [block.content, ...lines].join('\n'),
       depth: block.depth,
+      paragraph:
+        block.depth === 0 &&
+        block.listStyle === null &&
+        block.todoState === null &&
+        lines.length === 0 &&
+        !CONSTRUCT_RE.test(block.content),
     }
     if (block.listStyle !== null) one.listStyle = block.listStyle
     if (block.todoState !== null) one.todoState = block.todoState
@@ -744,47 +752,99 @@ function plannedFromText(text: string): { planned: PlannedPaste[]; warnings: str
   return { planned, warnings: read.warnings }
 }
 
-/** `import::fence_opener`, for the shapes the mock models: a line opening with ``` or ~~~. */
-const FENCE_LINE_RE = /^\s*(?:`{3}|~{3})/m
+/** What `is_paragraph` tells from plain text: a quote, table, `$$` block, heading, rule or fence. */
+const CONSTRUCT_RE = /^(?:>|\||\$\$|#{1,6}(?:\s|$)|([-*_])\1{2,}$)|^\s*(?:`{3}|~{3})/m
 
-/**
- * `pasted_as_text`'s escape for a line start: a list marker (`- `, `1. `) or
- * a checkbox, past a leading run of backslashes.
- */
-const LINE_MARKER_RE = /^\\*(?:-|\d+\.|\[[ xX/-]\])(?: |$)/
+/** Where a paste into a block's text goes, `PasteSplice::landing`. */
+type Landing = 'inText' | 'inPlace' | 'above' | 'below'
 
-/** The marker `pasted_as_text` writes back for a list style. */
-const LIST_STYLE_MARKER = { bullet: '- ', ordered: '1. ' } as const
+function landingOf(
+  planned: readonly PlannedPaste[],
+  splice: PasteSplice | null,
+  whole: boolean,
+): Landing {
+  if (splice === null) return 'below'
+  const starts = /^(?:>|#{1,6})?\s*$/.test(splice.before)
+  const ends = splice.after === ''
+  const joins = planned.length === 1 || !(starts || ends)
+  if (!whole && joins && planned.every((block) => block.paragraph)) return 'inText'
+  if (!starts) return 'below'
+  return ends ? 'inPlace' : 'above'
+}
 
-/**
- * `PasteSplice::join`: `before` starts the first block, which after text keeps
- * the list marker and the checkbox its item was read from (`pasted_as_text`),
- * escaped when it starts a line so no marker reads back, and `after` ends the
- * last block, or follows it as a block of its own when it is code (a fence
- * keeps its closing line).
- */
+/** `PasteSplice::join`: `before` starts the first block and `after` ends the last. */
 function joinSplice(planned: readonly PlannedPaste[], splice: PasteSplice): PlannedPaste[] {
   const joined = planned.map((block) => ({ ...block }))
   const first = joined[0] as PlannedPaste
   const last = joined.at(-1) as PlannedPaste
-  if (splice.before !== '') {
-    const list = first.listStyle ? LIST_STYLE_MARKER[first.listStyle] : ''
-    const task = first.todoState ? `[${TASK_STATE_TO_MARKER[first.todoState]}] ` : ''
-    const markers = list + task
-    first.content = first.content === '' ? markers.trimEnd() : markers + first.content
-    if (splice.before.endsWith('\n') && LINE_MARKER_RE.test(first.content)) {
-      first.content = `\\${first.content}`
-    }
-    delete first.listStyle
-    delete first.todoState
-  }
-  if (splice.after !== '' && FENCE_LINE_RE.test(last.content)) {
-    joined.push({ content: splice.after, depth: last.depth })
-  } else {
-    last.content += splice.after
-  }
+  last.content += splice.after
   first.content = splice.before + first.content
   return joined
+}
+
+/** Live block `id` and everything live under it, in document order. */
+function liveSubtree(id: string): Record<string, unknown>[] {
+  const row = blocks.get(id)
+  if (!row || row['deleted_at'] != null) return []
+  const children = [...blocks.values()]
+    .filter((b) => b['parent_id'] === id)
+    .toSorted(comparePositionThenId)
+  return [row, ...children.flatMap((child) => liveSubtree(child['id'] as string))]
+}
+
+/** The live children of `parentId`, in order. */
+const liveChildren = (parentId: string | null): Record<string, unknown>[] =>
+  [...blocks.values()]
+    .filter((b) => (b['parent_id'] ?? null) === parentId && b['deleted_at'] == null)
+    .toSorted(comparePositionThenId)
+
+/**
+ * `move_cut_blocks_in_tx`: the blocks a cut took away, restored and moved to
+ * `anchor`, where `landing` says; null unless all of them are in the Trash. An
+ * empty anchor they took the place of (`inPlace`) goes to the Trash.
+ */
+function moveCutBlocks(
+  cut: readonly string[],
+  anchor: Record<string, unknown>,
+  landing: Landing,
+): { blocks: Record<string, unknown>[]; op_refs: OpRefs } | null {
+  if (cut.length === 0 || !cut.every((id) => blocks.get(id)?.['deleted_at'] != null)) return null
+  // The names are checked once what is above the cut blocks is in the Trash again.
+  return restoreRefusingDuplicateNames(() => restoreAndMove(cut, anchor, landing))
+}
+
+function restoreAndMove(
+  cut: readonly string[],
+  anchor: Record<string, unknown>,
+  landing: Landing,
+): { blocks: Record<string, unknown>[]; op_refs: OpRefs } {
+  const anchorId = anchor['id'] as string
+  const parentId = (anchor['parent_id'] as string | null) ?? null
+  const wasDeleted = [...blocks.values()].filter((b) => b['deleted_at'] != null)
+  const opRefs: OpRefs = []
+  for (const id of cut) {
+    // One restore can bring back another cut block; the backend appends its op all the same.
+    restoreCohort(blocks, id)
+    const { device_id, seq } = pushOp('restore_block', { block_id: id })
+    opRefs.push({ device_id, seq })
+  }
+  // The slot among the blocks that stay: something above a cut block can be back beside the anchor.
+  const siblings = liveChildren(parentId).filter((b) => !cut.includes(b['id'] as string))
+  const slot = siblings.findIndex((b) => b['id'] === anchorId)
+  const move = blocksHandlers.move_blocks_batch({
+    blockIds: cut,
+    newParentId: parentId,
+    newIndex: landing === 'below' ? slot + 1 : slot,
+  })
+  opRefs.push(...move.op_refs)
+  const moved = cut.flatMap((id) => liveSubtree(id))
+  const restored = new Set(
+    wasDeleted.filter((b) => b['deleted_at'] == null && !moved.includes(b)).map((b) => b['id']),
+  )
+  const gone = [...restored].filter((id) => !restored.has(blocks.get(id as string)?.['parent_id']))
+  if (landing === 'inPlace' && liveSubtree(anchorId).length === 1) gone.push(anchorId)
+  for (const blockId of gone) opRefs.push(...blocksHandlers.delete_block({ blockId }).op_refs)
+  return { blocks: moved.filter((b) => b['block_type'] === 'content'), op_refs: opRefs }
 }
 
 /**
@@ -1211,7 +1271,7 @@ function createdPageId(
 
 /**
  * `validate_move_in_tx` (`move_ops.rs`), in its order: self-parent, block
- * liveness, parent liveness and kind, space, cycle, depth cap. Both walks stop at the
+ * liveness, parent liveness and kind, cycle, depth cap. Both walks stop at the
  * backend's `depth < 100` bound.
  */
 function validateMove(blockId: string, newParentId: string | null): void {
@@ -1232,16 +1292,6 @@ function validateMove(blockId: string, newParentId: string | null): void {
     throw validationRejection(
       `cannot move a block under tag '${newParentId}': the tag view is read-only`,
     )
-  }
-  // A reorder under the parent it already has changes no space.
-  if (b['parent_id'] !== newParentId) {
-    const space = definitionSpaceOf(blockId)
-    const parentSpace = definitionSpaceOf(newParentId)
-    if (space !== null && parentSpace !== null && space !== parentSpace) {
-      throw validationRejection(
-        `cannot move block '${blockId}' under '${newParentId}': it is in another space`,
-      )
-    }
   }
   // The new parent, then its ancestors: the last one's index is the parent's depth.
   const ancestors = [newParentId]
@@ -1273,6 +1323,64 @@ function validateMove(blockId: string, newParentId: string | null): void {
       message: `maximum nesting depth of ${MAX_BLOCK_DEPTH} exceeded`,
     })
   }
+}
+
+/** The live content block a paste is made at. */
+function pasteAnchor(anchorId: string): Record<string, unknown> {
+  const anchor = blocks.get(anchorId)
+  if (!anchor) throw notFoundRejection(`block '${anchorId}' does not exist`)
+  if (anchor['deleted_at'] != null) {
+    throw validationRejection(`block '${anchorId}' has been soft-deleted`)
+  }
+  if (anchor['block_type'] !== 'content') {
+    throw validationRejection(
+      `can only paste after a content block, not a '${String(anchor['block_type'])}'`,
+    )
+  }
+  return anchor
+}
+
+/** Write the pasted blocks from `firstSlot` on, the first `intoAnchor` when it joins it. */
+function writePasted(
+  anchor: Record<string, unknown>,
+  planned: readonly PlannedPaste[],
+  contents: readonly string[],
+  intoAnchor: boolean,
+  firstSlot: number,
+  opRefs: OpRefs,
+): Record<string, unknown>[] {
+  const anchorId = anchor['id'] as string
+  const parentId = (anchor['parent_id'] as string | null) ?? null
+  const pageId = (anchor['page_id'] as string | null) ?? null
+  const out: Record<string, unknown>[] = []
+  const open: Array<{ depth: number; id: string }> = []
+  let topLevel = 0
+  for (const [i, block] of planned.entries()) {
+    const content = contents[i] as string
+    if (i === 0 && intoAnchor) {
+      const op = pushOp('edit_block', {
+        block_id: anchorId,
+        to_text: content,
+        from_text: anchor['content'],
+      })
+      const linked = linkedTargets(anchor)
+      anchor['content'] = content
+      indexLinks(anchor, linked)
+      opRefs.push({ device_id: op.device_id, seq: op.seq })
+      writePastedMarks(anchorId, anchor, block, opRefs)
+      out.push(anchor)
+      open.push({ depth: block.depth, id: anchorId })
+      continue
+    }
+    while ((open.at(-1)?.depth ?? -1) >= block.depth) open.pop()
+    const parent = open.at(-1)
+    const row = parent
+      ? pasteRow(block, content, parent.id, pageId, Number.MAX_SAFE_INTEGER, opRefs)
+      : pasteRow(block, content, parentId, pageId, firstSlot + topLevel++, opRefs)
+    open.push({ depth: block.depth, id: row['id'] as string })
+    out.push(row)
+  }
+  return out
 }
 
 export const blocksHandlers = {
@@ -1677,45 +1785,48 @@ export const blocksHandlers = {
   // Paste clipboard text (an HTML paste's too, written as Document text)
   // right after the anchor: the k-th top-level block at the anchor's slot + 1 + k, deeper ones
   // under the block the outline nests them in. Returns the created rows in document order. With a
-  // `splice` the anchor becomes the first block (`before` + its content, one
-  // `edit_block`), the first block's children follow the anchor's own, `after` ends the last block
-  // or follows a code block as its own (`joinSplice`), and the anchor is returned first.
+  // `splice` `landingOf` says where they go: into the anchor's text or the place of an empty one,
+  // which then becomes the first block (one `edit_block`), the first block's children following its
+  // own, and is returned first; else above or below it. `cut` blocks still in the Trash are moved
+  // here instead (`moveCutBlocks`).
   // `[[Title]]` / `#tag` names resolve in the anchor's space through `resolveInboundNames`,
   // the created pages and tags reported ahead of the content rows as the backend does; with no
   // space every name stays text. Text reads as the backend reads it (`plannedFromText`): a
   // list marker is the row's `listStyle` (`-` and `*` a bullet, `N.` numbered, `+` none), and a
-  // checkbox after it its `todo_state`; after text the first block's marker and checkbox
-  // are written back as text, as the backend's `pasted_as_text` does. The backend also reads
+  // checkbox after it its `todo_state`. The backend also reads
   // property lines (keeping a value a definition refuses as text, named in the reply's `warnings`),
   // stamps a task, and refuses an over-deep or oversized paste; the mock models none of that, so
   // its `warnings` holds only the text reader's (`readPastedText`), and tests must not rely on it
   // for the rest.
-  paste_blocks: (args) => {
+  paste_blocks: allOrNothing((args) => {
     const a = args as Record<string, unknown>
     const anchorId = a['anchorBlockId'] as string
     const input = a['input'] as PasteInput
     const splice = (a['splice'] as PasteSplice | null | undefined) ?? null
-    const anchor = blocks.get(anchorId)
-    if (!anchor) throw notFoundRejection(`block '${anchorId}' does not exist`)
-    if (anchor['deleted_at'] != null) {
-      throw validationRejection(`block '${anchorId}' has been soft-deleted`)
-    }
-    if (anchor['block_type'] !== 'content') {
-      throw validationRejection(
-        `can only paste after a content block, not a '${String(anchor['block_type'])}'`,
-      )
-    }
+    const anchor = pasteAnchor(anchorId)
     const { planned: parsed, warnings } = plannedFromText(input.text)
     if (parsed.length === 0) throw validationRejection('nothing to paste')
-    const planned = splice ? joinSplice(parsed, splice) : parsed
+    const whole = input.kind === 'blocks' && (input.cut.length > 0 || parsed.length === 1)
+    const landing = landingOf(parsed, splice, whole)
+    const planned = splice && landing === 'inText' ? joinSplice(parsed, splice) : parsed
     const parentId = (anchor['parent_id'] as string | null) ?? null
-    const pageId = (anchor['page_id'] as string | null) ?? null
-    const liveSiblings = [...blocks.values()]
-      .filter((b) => (b['parent_id'] ?? null) === parentId && b['deleted_at'] == null)
-      .toSorted(comparePositionThenId)
-    const firstSlot = liveSiblings.findIndex((b) => b['id'] === anchorId) + 1
+    const slot = liveChildren(parentId).findIndex((b) => b['id'] === anchorId)
     const opRefs: OpRefs = []
     const out: Record<string, unknown>[] = []
+    const intoAnchor = landing === 'inText' || landing === 'inPlace'
+    const moves = input.kind === 'blocks' && input.cut.length > 0
+    const staysBelow = landing === 'inPlace' && moves && liveChildren(anchorId).length > 0
+    if ((!intoAnchor || staysBelow) && splice?.remaining != null) {
+      const edit = blocksHandlers.edit_block({ blockId: anchorId, toText: splice.remaining })
+      opRefs.push(...edit.op_refs)
+    }
+    if (input.kind === 'blocks') {
+      const moved = moveCutBlocks(input.cut, anchor, landing)
+      if (moved !== null) {
+        return { blocks: moved.blocks, warnings: [], op_refs: [...opRefs, ...moved.op_refs] }
+      }
+    }
+    const firstSlot = landing === 'above' ? slot : slot + 1
     const spaceId = (anchor['space_id'] as string | null) ?? ownerSpaceOf(anchor)
     let contents = planned.map((block) => block.content)
     if (spaceId !== null) {
@@ -1723,42 +1834,9 @@ export const blocksHandlers = {
       contents = names.contents
       out.push(...names.created)
     }
-    const open: Array<{ depth: number; id: string }> = []
-    let topLevel = 0
-    let start = 0
-    if (splice) {
-      const first = planned[0] as PlannedPaste
-      const content = contents[0] as string
-      const op = pushOp('edit_block', {
-        block_id: anchorId,
-        to_text: content,
-        from_text: anchor['content'],
-      })
-      const linked = linkedTargets(anchor)
-      anchor['content'] = content
-      indexLinks(anchor, linked)
-      opRefs.push({ device_id: op.device_id, seq: op.seq })
-      // At the start of the block the anchor takes the first block's list
-      // style and state (`splice_into_anchor`); after text `joinSplice` wrote
-      // them back as text.
-      writePastedMarks(anchorId, anchor, first, opRefs)
-      out.push(anchor)
-      open.push({ depth: first.depth, id: anchorId })
-      start = 1
-    }
-    for (let i = start; i < planned.length; i++) {
-      const block = planned[i] as PlannedPaste
-      const content = contents[i] as string
-      while ((open.at(-1)?.depth ?? -1) >= block.depth) open.pop()
-      const parent = open.at(-1)
-      const row = parent
-        ? pasteRow(block, content, parent.id, pageId, Number.MAX_SAFE_INTEGER, opRefs)
-        : pasteRow(block, content, parentId, pageId, firstSlot + topLevel++, opRefs)
-      open.push({ depth: block.depth, id: row['id'] as string })
-      out.push(row)
-    }
+    out.push(...writePasted(anchor, planned, contents, intoAnchor, firstSlot, opRefs))
     return { blocks: out, warnings, op_refs: opRefs }
-  },
+  }),
 
   // ---------------------------------------------------------------------------
   // Spaces

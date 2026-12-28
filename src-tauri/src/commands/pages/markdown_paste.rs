@@ -454,19 +454,24 @@ fn expand_or_drop(
     kept
 }
 
-/// What a paste carries: clipboard text, an HTML paste's written as Document
-/// text (#6277 E5).
+/// What a paste carries.
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PasteInput {
+    /// Clipboard text, an HTML paste's written as Document text (#6277 E5).
     Text { text: String },
+    /// Blocks copied or cut in Agaric, as the Document text of
+    /// `get_blocks_source`: one alone never joins a line. `cut` names
+    /// the blocks a cut took away, in document order: while all of them are in
+    /// the Trash the paste brings those very blocks, and copies otherwise.
+    Blocks { text: String, cut: Vec<BlockId> },
 }
 
 impl PasteInput {
     /// The blocks the input holds, and the warnings of reading them.
-    pub(super) fn into_blocks(self) -> (Vec<import::ParsedBlock>, Vec<String>) {
-        let Self::Text { text } = self;
-        let read = import::read_pasted_text(&text);
+    pub(super) fn blocks(&self) -> (Vec<import::ParsedBlock>, Vec<String>) {
+        let (Self::Text { text } | Self::Blocks { text, .. }) = self;
+        let read = import::read_pasted_text(text);
         (read.blocks, read.warnings)
     }
 }
@@ -488,71 +493,148 @@ pub struct PastedBlocks {
 pub struct PasteSplice {
     pub before: String,
     pub after: String,
+    /// The whole content with the selection cut out, for a paste over a
+    /// selection that leaves the block its own text.
+    #[serde(default)]
+    pub remaining: Option<String>,
+}
+
+/// Where a paste into a block's text goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Landing {
+    /// Into the text: the first block after `before`, `after` ending the last.
+    InText,
+    /// The empty block becomes the first block.
+    InPlace,
+    /// Before the block, with the caret at the start of its text.
+    Above,
+    Below,
+}
+
+/// The block a paste is made at, its place among its siblings, and where the
+/// pasted blocks go from it.
+pub(super) struct PasteAt {
+    pub(super) anchor: BlockRow,
+    pub(super) slot: i64,
+    pub(super) landing: Landing,
+}
+
+impl PasteAt {
+    /// Read the live content block `anchor_id`; any other is refused.
+    pub(super) async fn anchor_in_tx(
+        tx: &mut CommandTx,
+        anchor_id: &BlockId,
+        landing: Landing,
+    ) -> Result<Self, AppError> {
+        let anchor =
+            agaric_engine::block_ops::fetch_live_block_in_tx(tx, anchor_id.as_str()).await?;
+        if anchor.block_type != "content" {
+            return Err(AppError::validation(format!(
+                "blocks can only be pasted after a content block, not a '{}'",
+                anchor.block_type
+            )));
+        }
+        let siblings = super::super::blocks::move_ops::ordered_live_children(
+            tx,
+            anchor.parent_id.as_ref().map(BlockId::as_str),
+        )
+        .await?;
+        let slot = siblings.iter().position(|id| id == anchor_id.as_str());
+        Ok(Self {
+            slot: i64::try_from(slot.unwrap_or(siblings.len())).expect("a Vec index fits in i64"),
+            anchor,
+            landing,
+        })
+    }
 }
 
 impl PasteSplice {
-    /// Write the blocks [`Self::join`] joins to text, the first after `before`
-    /// and the last before `after`, as they read among text, even one that is
-    /// a whole block as pasted: each Obsidian note embed as the link
-    /// ([`import::link_obsidian_note_embeds`]), and display math of one line
-    /// as inline math ([`display_math_as_inline`]).
-    pub(super) fn inline_joined_blocks(&self, blocks: &mut [import::ParsedBlock]) {
-        let last = blocks.len().saturating_sub(1);
-        for (at, block) in blocks.iter_mut().enumerate() {
-            let joined =
-                (at == 0 && !self.before.is_empty()) || (at == last && !self.after.is_empty());
-            if !joined {
-                continue;
+    /// Where `blocks` go. One plain paragraph goes into the text wherever the
+    /// caret is, and several split the line it is in the middle of; anything
+    /// else, and blocks pasted `whole`, takes the place of an empty block, goes
+    /// above a line at its start and below it otherwise, and the line stays as
+    /// it is.
+    pub(super) fn landing(&self, blocks: &[import::ParsedBlock], whole: bool) -> Landing {
+        let (starts, ends) = (is_bare_marker(&self.before), self.after.is_empty());
+        if !whole && (blocks.len() == 1 || !(starts || ends)) {
+            let mut joined = blocks.to_vec();
+            self.write_inline(&mut joined);
+            if joined.iter().all(is_paragraph) {
+                return Landing::InText;
             }
-            if !block.is_code {
-                block.content =
-                    import::link_obsidian_note_embeds(&block.content, import::embed_names_note);
-            }
-            if let Some(math) =
-                display_math_as_inline(&import::normalize_foreign_inline(&block.content))
-            {
-                block.content = math;
-                block.is_code = false;
-            }
+        }
+        match (starts, ends) {
+            (true, true) => Landing::InPlace,
+            (true, false) => Landing::Above,
+            (false, _) => Landing::Below,
         }
     }
 
-    /// Join the pasted blocks into the anchor's text as a text editor does:
-    /// the text before the cursor starts the first block, the text after it
-    /// ends the last. After text, the first block joins as the text it was
-    /// pasted as ([`pasted_as_text`]), so the anchor stays what it is. After
-    /// a last block that is code, the text after the cursor is a block of its
-    /// own at its depth, so the fence keeps its closing line.
-    pub(super) fn join(self, blocks: &mut Vec<import::ParsedBlock>) {
-        let Self { before, after } = self;
-        // A comment read as a callout joins text as the comment it was
-        // pasted as: a callout mid-text is no callout.
-        if let Some(first) = blocks.first_mut()
-            && !before.is_empty()
+    /// Write the blocks that text stands beside as they read among it
+    /// ([`inline_joined`]): before their names are read, as an embed is no link
+    /// after that, and again in [`Self::join`], as that reads a comment as a
+    /// callout.
+    pub(super) fn write_inline(&self, blocks: &mut [import::ParsedBlock]) {
+        if !self.before.is_empty()
+            && let Some(first) = blocks.first_mut()
         {
-            if let Some(comment) = import::callout_as_comment(&first.content) {
-                first.content = comment;
-            }
-            first.content = pasted_as_text(first, before.ends_with('\n'));
-            first.properties.clear();
+            inline_joined(first);
         }
-        if let Some(last) = blocks.last_mut()
-            && !after.is_empty()
-            && let Some(comment) = import::callout_as_comment(&last.content)
+        if !self.after.is_empty()
+            && let Some(last) = blocks.last_mut()
         {
-            last.content = comment;
+            inline_joined(last);
         }
-        match blocks.last_mut() {
-            Some(last) if last.is_code && !after.is_empty() => {
-                let depth = last.depth;
-                blocks.push(import::verbatim_block(after, depth));
-            }
-            Some(last) => last.content.push_str(&after),
-            None => {}
+    }
+
+    /// Join `blocks` into the text as a text editor does.
+    pub(super) fn join(&self, blocks: &mut [import::ParsedBlock]) {
+        self.write_inline(blocks);
+        if let Some(last) = blocks.last_mut() {
+            last.content.push_str(&self.after);
         }
         if let Some(first) = blocks.first_mut() {
-            first.content.insert_str(0, &before);
+            first.content.insert_str(0, &self.before);
         }
+    }
+}
+
+/// Whether `before`, the text before the caret, is none, or only the marker of
+/// a heading or a quote.
+fn is_bare_marker(before: &str) -> bool {
+    let marker = before.trim();
+    marker.is_empty()
+        || marker == ">"
+        || import::heading_level(marker).is_some_and(|n| n == marker.len())
+}
+
+/// A top-level block of plain text: no list item, task, heading, quote, table,
+/// code, display math or rule, and no property line.
+fn is_paragraph(block: &import::ParsedBlock) -> bool {
+    let text = block.content.as_str();
+    block.depth == 0
+        && block.properties.is_empty()
+        && !block.is_code
+        && !text.starts_with(['>', '|'])
+        && !text.starts_with("$$")
+        && import::heading_level(text).is_none()
+        && !import::is_thematic_break(text)
+}
+
+/// Write `block` as it reads among text: a comment read as a callout as the
+/// comment, each Obsidian note embed as the link
+/// ([`import::link_obsidian_note_embeds`]), and display math of one line as
+/// inline math ([`display_math_as_inline`]).
+fn inline_joined(block: &mut import::ParsedBlock) {
+    if let Some(comment) = import::callout_as_comment(&block.content) {
+        block.content = comment;
+    }
+    if !block.is_code {
+        block.content = import::link_obsidian_note_embeds(&block.content, import::embed_names_note);
+    }
+    if let Some(math) = display_math_as_inline(&import::normalize_foreign_inline(&block.content)) {
+        block.content = math;
+        block.is_code = false;
     }
 }
 
@@ -572,49 +654,6 @@ fn display_math_as_inline(content: &str) -> Option<String> {
     } else {
         format!("${latex}$")
     })
-}
-
-/// `block` as the text it was pasted as, for a paste after text:
-/// the list marker and checkbox the parse read into properties back before
-/// its text, and its other properties back as `key:: value` lines. Text that
-/// `starts_line` is escaped as a block's text escapes a list marker or a
-/// checkbox, so no marker in it is read back.
-fn pasted_as_text(block: &import::ParsedBlock, starts_line: bool) -> String {
-    // The last value of a key is the one a paste writes.
-    let mut properties: Vec<(&str, &str)> = Vec::new();
-    for (key, value) in &block.properties {
-        properties.retain(|(k, _)| k != key);
-        properties.push((key.as_str(), value.as_str()));
-    }
-    let mut marker = |key: &str, write: fn(&str) -> Option<String>| {
-        let at = properties.iter().position(|(k, _)| *k == key)?;
-        let marker = write(properties[at].1)?;
-        properties.remove(at);
-        Some(marker)
-    };
-    let list = marker(import::LIST_STYLE_KEY, |style| match style {
-        import::LIST_STYLE_BULLET => Some("- ".to_owned()),
-        import::LIST_STYLE_ORDERED => Some("1. ".to_owned()),
-        _ => None,
-    });
-    let task = marker("todo_state", |state| {
-        import::task_marker_for(state).map(|c| format!("[{c}] "))
-    });
-    let markers = format!("{}{}", list.unwrap_or_default(), task.unwrap_or_default());
-    let mut text = if block.content.is_empty() {
-        markers.trim_end().to_owned()
-    } else {
-        markers + &block.content
-    };
-    if starts_line
-        && (import::needs_list_marker_escape(&text) || import::needs_task_marker_escape(&text))
-    {
-        text.insert(0, '\\');
-    }
-    for (key, value) in properties {
-        text.push_str(&format!("\n{key}:: {value}"));
-    }
-    text
 }
 
 /// [`append_markdown_inner`] inside the caller's rollback-armed transaction,
@@ -865,6 +904,117 @@ async fn read_pasted_properties(
     let mut warnings = Vec::new();
     lines.keep_refused_as_text(blocks, &mut warnings);
     Ok((lines, warnings))
+}
+
+/// Bring the blocks a cut took away, `cut`, to `at`, with what is under them:
+/// restored, then moved. `None` unless every one is in the Trash. Something above
+/// them that had to come back with them goes to the Trash again, and so does the
+/// anchor whose place they take, unless it has children. Returns the moved content blocks in document order, and what the
+/// caller repairs once it has committed.
+pub(super) async fn move_cut_blocks_in_tx(
+    tx: &mut CommandTx,
+    materializer: &Materializer,
+    device_id: &str,
+    cut: &[BlockId],
+    at: &PasteAt,
+) -> Result<Option<(Vec<BlockRow>, CutMoved)>, AppError> {
+    use super::super::blocks::{crud, move_ops};
+    let Some(restored) = crud::restore_in_tx(tx, device_id, materializer, cut).await? else {
+        return Ok(None);
+    };
+    let state = materializer.loro_state();
+    // Not `at.slot`: something above a cut block can be back among the anchor's siblings.
+    let parent = at.anchor.parent_id.as_ref().map(BlockId::as_str);
+    let siblings = move_ops::ordered_live_children(tx, parent).await?;
+    let slot = siblings
+        .iter()
+        .take_while(|id| id.as_str() != at.anchor.id.as_str())
+        .filter(|id| !cut.iter().any(|moved| moved.as_str() == id.as_str()))
+        .count();
+    move_ops::move_blocks_batch_in_tx(
+        tx,
+        state,
+        device_id,
+        cut.to_vec(),
+        at.anchor.parent_id.clone(),
+        i64::try_from(slot).expect("a Vec index fits in i64")
+            + i64::from(at.landing == Landing::Below),
+    )
+    .await?;
+    let cut_json = serde_json::to_string(cut)?;
+    let restored_json = serde_json::to_string(&restored)?;
+    let mut gone = sqlx::query_scalar!(
+        r#"WITH restored(id) AS (SELECT value FROM json_each(?1))
+           SELECT id AS "id!: String" FROM blocks
+            WHERE id IN (SELECT id FROM restored)
+              AND id NOT IN (SELECT value FROM json_each(?2))
+              AND (parent_id IS NULL OR parent_id NOT IN (SELECT id FROM restored))"#,
+        restored_json,
+        cut_json,
+    )
+    .fetch_all(&mut ***tx)
+    .await?;
+    let anchor_id = at.anchor.id.as_str();
+    if at.landing == Landing::InPlace
+        && move_ops::ordered_live_children(tx, Some(anchor_id))
+            .await?
+            .is_empty()
+    {
+        gone.push(anchor_id.to_owned());
+    }
+    let mut deleted = Vec::with_capacity(gone.len());
+    for id in gone {
+        deleted.push(crud::delete_block_in_tx(tx, state, device_id, id).await?);
+    }
+    // Only the names that stay: a page above that went back to the Trash holds none.
+    let taken: HashSet<&str> = deleted
+        .iter()
+        .flat_map(|gone| gone.effects.deleted_cohort.iter().map(String::as_str))
+        .collect();
+    let kept: Vec<&String> = restored
+        .iter()
+        .filter(|id| !taken.contains(id.as_str()))
+        .collect();
+    crud::reject_taken_names(tx, &kept).await?;
+    let rows = live_content_under_in_tx(tx, &cut_json).await?;
+    Ok(Some((rows, CutMoved { restored, deleted })))
+}
+
+/// The live content blocks `ids_json` names and what is under them, in document order.
+async fn live_content_under_in_tx(
+    tx: &mut CommandTx,
+    ids_json: &str,
+) -> Result<Vec<BlockRow>, AppError> {
+    // The recursion's ORDER BY makes it depth-first, so the rows come out in
+    // document order; CROSS JOIN keeps it.
+    let rows = sqlx::query_as!(
+        BlockRow,
+        r#"WITH RECURSIVE moved(id, root, depth, position) AS (
+               SELECT value, key, 0, 0 FROM json_each(?1)
+               UNION ALL
+               SELECT b.id, m.root, m.depth + 1, b.position
+                 FROM blocks b JOIN moved m ON b.parent_id = m.id
+                WHERE b.deleted_at IS NULL AND m.depth < 100
+                ORDER BY 3 DESC, 2, 4, 1
+           )
+           SELECT b.id AS "id!: BlockId", b.block_type AS "block_type!", b.content,
+                  b.parent_id AS "parent_id: BlockId", b.position, b.deleted_at,
+                  b.todo_state, b.priority, b.due_date, b.scheduled_date,
+                  b.page_id AS "page_id: BlockId"
+             FROM moved CROSS JOIN blocks b ON b.id = moved.id
+            WHERE b.block_type = 'content'"#,
+        ids_json,
+    )
+    .fetch_all(&mut ***tx)
+    .await?;
+    Ok(rows)
+}
+
+/// What [`move_cut_blocks_in_tx`] restored and deleted, whose links and search
+/// rows are repaired after the commit.
+pub(super) struct CutMoved {
+    pub(super) restored: Vec<String>,
+    pub(super) deleted: Vec<super::super::blocks::crud::DeleteInTx>,
 }
 
 /// Write the first of `blocks` into the anchor: its content and
