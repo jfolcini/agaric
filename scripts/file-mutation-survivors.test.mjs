@@ -24,7 +24,8 @@ if (group !== 'issue') throw new Error('unexpected gh ' + group)
 const flag = (name) => rest[rest.indexOf(name) + 1]
 const issues = JSON.parse(fs.readFileSync(file, 'utf8'))
 if (verb === 'list') {
-  process.stdout.write(JSON.stringify(issues))
+  const state = rest.includes('--state') ? flag('--state').toUpperCase() : 'OPEN'
+  process.stdout.write(JSON.stringify(issues.filter((i) => state === 'ALL' || i.state === state)))
   process.exit(0)
 }
 fs.appendFileSync(log, verb + (verb === 'create' ? '' : ' #' + rest[0]) + '\\n')
