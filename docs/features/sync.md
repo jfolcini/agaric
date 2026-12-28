@@ -102,6 +102,10 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
   Once you delete the page for good again it is gone, unless there is something newer on it.
   Taking a tag or a file off a block does not keep the page.
   A page nobody wrote on is gone from every device after its next sync.
+- **A space another device deleted** comes back when you put a page in it before the two synced: one you made there, moved there, or restored from its Trash.
+  It is back on every device with its name, colour and properties and the page in it, also when the other device had deleted it for good.
+  Nothing announces it; delete the space again once it is empty.
+  A space nobody put a page in stays deleted. A day's page that the journal made, with no text and no file on it, does not count.
 - **A page another device moved to another space** takes with it what you did on it here before the two synced, as if it had not moved: what both devices changed merges as it does on any other page.
   A property the new space does not define keeps its value.
   A sync that is cut off never leaves a page in two spaces or in none: a sync brings all of a device's changes or none of them.

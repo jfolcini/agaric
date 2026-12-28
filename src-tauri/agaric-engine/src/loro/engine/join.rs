@@ -1138,6 +1138,33 @@ mod tests {
         }
     }
 
+    /// On the old version, B made a page in a space while A deleted the
+    /// space. The page has no placement of its own, and brings the space back
+    /// all the same.
+    #[test]
+    fn a_page_from_before_the_conversion_brings_its_deleted_space_back_7901() {
+        let (mut a, mut b) = (Old::new("dev-a"), Old::new("dev-b"));
+        let work = a.doc(WORK);
+        work.apply_create_block_at(WORK, "page", "Work", None, 0)
+            .unwrap();
+        work.apply_set_property(WORK, "is_space", Some("true"))
+            .unwrap();
+        b.sync(&a);
+        b.doc(WORK)
+            .apply_create_block_at(PAGE, "page", "Page", None, 0)
+            .unwrap();
+        a.doc(WORK).apply_delete_block(WORK, "5").unwrap();
+        let (mut one_a, mut one_b) = (a.join(), b.join());
+
+        pull(&mut one_b, &one_a);
+        pull(&mut one_a, &one_b);
+
+        for one in [&one_a, &one_b] {
+            assert_eq!(one.space_of(PAGE).as_deref(), Some(WORK));
+            assert_eq!(one.read_deleted_at(WORK).unwrap(), None);
+        }
+    }
+
     /// One erased the text of a block, and then both moved the page.
     #[test]
     fn text_erased_before_two_moves_stays_away_7901() {

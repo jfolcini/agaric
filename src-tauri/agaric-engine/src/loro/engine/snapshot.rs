@@ -406,6 +406,25 @@ impl LoroEngine {
         &mut self,
         payload: ImportPayload<'_>,
     ) -> Result<ImportDelta, AppError> {
+        let mut delta = self.import_payload_resolved(payload)?;
+        let touched = delta.changed.iter().chain(&delta.purged);
+        if self.bring_back_spaces(touched.map(agaric_core::ulid::BlockId::as_str))? {
+            // The restore is in no diff, so everything is projected, as after
+            // any op the import wrote itself.
+            delta.purged.retain(|id| !self.contains_block(id.as_str()));
+            delta.changed = self.enumerate_live_preorder();
+            delta.rank_only = Vec::new();
+            delta.tag_scope = TagScope::Global;
+        }
+        Ok(delta)
+    }
+
+    /// [`Self::import_payload_with_changed_purged_tagscope`] before a space
+    /// comes back.
+    fn import_payload_resolved(
+        &mut self,
+        payload: ImportPayload<'_>,
+    ) -> Result<ImportDelta, AppError> {
         // Capture pre-import oplog frontiers for the no-op short-circuit.
         let before_frontiers = self.doc.oplog_frontiers();
 

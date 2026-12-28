@@ -6,6 +6,8 @@
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::everyday_history_tests::restart;
 use super::two_device_move_tests::{Device, met, settle};
+use agaric_core::ulid::BlockId;
+use agaric_engine::loro::doc_key::DocKey;
 
 impl Device {
     async fn define_as(&self, space: &str, key: &str, value_type: &str) {
@@ -184,5 +186,158 @@ async fn a_space_kept_from_a_purge_keeps_its_definitions_7901() {
             );
             assert_eq!(device.disagreements().await, Vec::<String>::new());
         }
+    }
+}
+
+impl Device {
+    /// The name and colour the switcher lists `space` under, `None` when it
+    /// does not list it.
+    async fn listed(&self, space: &BlockId) -> Option<(String, Option<String>)> {
+        let spaces = crate::commands::list_spaces_inner(&self.pool)
+            .await
+            .unwrap();
+        let listed = spaces.into_iter().find(|row| row.id == space.as_str());
+        listed.map(|row| (row.name, row.accent_color))
+    }
+
+    async fn delete_space(&self, space: &BlockId, for_good: bool) {
+        if for_good {
+            self.purge(space).await;
+        } else {
+            self.trash(space).await;
+        }
+    }
+}
+
+/// A space named Garden with a colour and a property of its own, on two
+/// devices that have met.
+async fn a_garden_on_two_devices() -> (Device, Device, BlockId) {
+    let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
+    let space = crate::commands::create_space_inner(
+        &a.pool,
+        a.id,
+        &a.mat,
+        "Garden".to_owned(),
+        Some("accent-emerald".to_owned()),
+    )
+    .await
+    .unwrap();
+    a.mat.flush_background().await.unwrap();
+    a.define_as(space.as_str(), "bed", "text").await;
+    met(&a, &b).await;
+    (a, b, space)
+}
+
+/// Each device lists `space` as the garden it was, with its property and the
+/// one page `title` in it.
+async fn assert_the_garden_is_back(devices: &[&Device], space: &BlockId, title: &str, case: &str) {
+    for device in devices {
+        let on = format!("{} ({case})", device.id);
+        let garden = ("Garden".to_owned(), Some("accent-emerald".to_owned()));
+        assert_eq!(device.listed(space).await, Some(garden), "{on}");
+        let defining = device.spaces_defining("bed").await;
+        assert_eq!(defining, [space.as_str()], "{on}");
+        assert_eq!(device.titles_in(space.as_str()).await, [title], "{on}");
+        assert_eq!(device.disagreements().await, Vec::<String>::new(), "{on}");
+    }
+}
+
+/// A deletes a space, to the Trash or for good, while B puts a page in it:
+/// one made there, or one moved there. The space is back on both devices,
+/// listed with its name, colour and property, and the page is in it, whichever
+/// device syncs first. It stays so over a restart and the daily job that
+/// carries purges out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_space_deleted_while_another_device_put_a_page_in_it_comes_back_7901() {
+    for (for_good, moved_in, deleter_pulls_first) in [
+        (false, false, false),
+        (false, false, true),
+        (false, true, false),
+        (false, true, true),
+        (true, false, false),
+        (true, false, true),
+        (true, true, false),
+        (true, true, true),
+    ] {
+        let case = format!(
+            "for good: {for_good}, moved in: {moved_in}, deleter first: {deleter_pulls_first}"
+        );
+        let (mut a, mut b, space) = a_garden_on_two_devices().await;
+        let elsewhere = b.page("Seeds", SPACE_WORK_ULID).await;
+        met(&a, &b).await;
+
+        let (page, title) = if moved_in {
+            b.move_page(&elsewhere, space.as_str()).await;
+            (elsewhere, "Seeds")
+        } else {
+            (b.page("Beds", space.as_str()).await, "Beds")
+        };
+        a.delete_space(&space, for_good).await;
+        if deleter_pulls_first {
+            a.pull(&b).await;
+        }
+        b.pull(&a).await;
+        settle(&a, &b).await;
+
+        assert_the_garden_is_back(&[&a, &b], &space, title, &case).await;
+        assert_eq!(a.space_of(&page).as_deref(), Some(space.as_str()));
+        let held = b.registry().loro_vv(&DocKey::vault());
+        b.tell(&a, held).await;
+        restart(&mut a, true).await;
+        restart(&mut b, true).await;
+        settle(&a, &b).await;
+        assert_the_garden_is_back(&[&a, &b], &space, title, &case).await;
+    }
+}
+
+/// Nobody wrote in the space A deleted: it stays deleted on both devices, in
+/// the Trash or gone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_space_deleted_while_nobody_put_a_page_in_it_stays_deleted_7901() {
+    for for_good in [false, true] {
+        let (a, b, space) = a_garden_on_two_devices().await;
+        let page = b.page("Seeds", SPACE_WORK_ULID).await;
+        b.edit(&page, "Seeds, sown").await;
+
+        a.delete_space(&space, for_good).await;
+        settle(&a, &b).await;
+
+        for device in [&a, &b] {
+            let on = format!("{}, for good: {for_good}", device.id);
+            assert_eq!(device.listed(&space).await, None, "{on}");
+            assert_eq!(device.row(&space).await.is_some(), !for_good, "{on}");
+            assert_eq!(device.disagreements().await, Vec::<String>::new(), "{on}");
+        }
+    }
+}
+
+/// B was left in the space that A deleted. The next day its journal makes
+/// today's page there by itself, before the sync: the space stays deleted.
+/// Once B writes on that page, it is a page put in the space. After a delete
+/// for good the app has placed the day elsewhere by then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_day_the_journal_made_brings_the_space_back_once_it_is_written_on_7901() {
+    for for_good in [false, true] {
+        let (a, b, space) = a_garden_on_two_devices().await;
+        let today = crate::commands::today_journal_inner(&b.pool, b.id, &b.mat, space.as_str())
+            .await
+            .unwrap();
+        let line = b.block(&today.id, "").await;
+
+        a.delete_space(&space, for_good).await;
+        settle(&a, &b).await;
+
+        for device in [&a, &b] {
+            let on = format!("{}, for good: {for_good}", device.id);
+            assert_eq!(device.listed(&space).await, None, "{on}");
+        }
+        if for_good {
+            continue;
+        }
+
+        b.edit(&line, "sow beans").await;
+        settle(&a, &b).await;
+
+        assert_the_garden_is_back(&[&a, &b], &space, &today.content.unwrap(), "written on").await;
     }
 }
