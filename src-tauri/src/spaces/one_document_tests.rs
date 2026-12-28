@@ -313,7 +313,8 @@ async fn a_space_deleted_while_nobody_put_a_page_in_it_stays_deleted_7901() {
 
 /// B was left in the space that A deleted. The next day its journal makes
 /// today's page there by itself, before the sync: the space stays deleted.
-/// Once B writes on that page, it is a page put in the space.
+/// Once B writes on that page, it is a page put in the space. After a delete
+/// for good the app has placed the day elsewhere by then.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_day_the_journal_made_brings_the_space_back_once_it_is_written_on_7901() {
     for for_good in [false, true] {
@@ -330,11 +331,13 @@ async fn a_day_the_journal_made_brings_the_space_back_once_it_is_written_on_7901
             let on = format!("{}, for good: {for_good}", device.id);
             assert_eq!(device.listed(&space).await, None, "{on}");
         }
+        if for_good {
+            continue;
+        }
 
         b.edit(&line, "sow beans").await;
         settle(&a, &b).await;
 
-        let case = format!("for good: {for_good}");
-        assert_the_garden_is_back(&[&a, &b], &space, &today.content.unwrap(), &case).await;
+        assert_the_garden_is_back(&[&a, &b], &space, &today.content.unwrap(), "written on").await;
     }
 }

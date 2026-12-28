@@ -146,7 +146,7 @@ impl LoroEngine {
         &mut self,
         touched: impl Iterator<Item = &'a str>,
     ) -> Result<bool, AppError> {
-        let mut deleted = HashMap::new();
+        let mut deleted = std::collections::HashSet::new();
         for block_id in touched {
             let node = self.node_in_tree(block_id);
             let Some(space) = node.and_then(|node| self.space_of_node(node)) else {
@@ -155,7 +155,7 @@ impl LoroEngine {
             if let Some(node) = self.node_in_tree(&space)
                 && (self.gone.contains(&node) || self.delete_mark(node)?.is_some())
             {
-                deleted.insert(space, node);
+                deleted.insert(space);
             }
         }
         if deleted.is_empty() {
@@ -167,11 +167,13 @@ impl LoroEngine {
             let is_page = tree
                 .get_meta(page)
                 .is_ok_and(|meta| read_string(&meta, FIELD_BLOCK_TYPE).is_ok_and(|t| t == "page"));
-            if !is_page || self.delete_mark(page)?.is_some() || self.is_blank_day(page) {
+            if !is_page || self.delete_mark(page)?.is_some() {
                 continue;
             }
             let space = self.own_placement(page).map(|placed| placed.space);
-            if let Some(space) = space.and_then(|space| deleted.remove(&space).map(|_| space)) {
+            let space = space.filter(|space| deleted.contains(space));
+            if let Some(space) = space.filter(|_| !self.is_blank_day(page)) {
+                deleted.remove(&space);
                 back.push(space);
             }
         }
@@ -182,15 +184,22 @@ impl LoroEngine {
         Ok(!back.is_empty())
     }
 
-    /// Whether `page` is a day of the journal with no text on it.
+    /// Whether `page` is a day of the journal with no text and no file on it.
     fn is_blank_day(&self, page: TreeID) -> bool {
-        let text = |(_, id): (TreeID, String)| {
-            let text = self.read_block_content(&id).ok().flatten();
-            text.unwrap_or_default()
+        let text = |id: &str| {
+            self.read_block_content(id)
+                .ok()
+                .flatten()
+                .unwrap_or_default()
         };
-        let mut texts = self.subtree(page).into_iter().map(text);
-        let is_day = |title: String| chrono::NaiveDate::parse_from_str(&title, "%Y-%m-%d").is_ok();
-        texts.next().is_some_and(is_day) && texts.all(|text| text.trim().is_empty())
+        let has_file = |id: &str| {
+            let files = self.read_attachments(id).ok().flatten().unwrap_or_default();
+            files.iter().any(|file| file.deleted_at.is_none())
+        };
+        let mut blocks = self.subtree(page).into_iter().map(|(_, id)| id);
+        let is_day = |id: String| chrono::NaiveDate::parse_from_str(&text(&id), "%Y-%m-%d").is_ok();
+        blocks.next().is_some_and(is_day)
+            && blocks.all(|id| text(&id).trim().is_empty() && !has_file(&id))
     }
 }
 
@@ -462,12 +471,15 @@ mod tests {
                 b.place_in_space("P", GARDEN, 20).unwrap();
                 b.apply_delete_block("P", "100").unwrap();
             }),
-            ("a day's page with nothing on it", |b| {
+            ("a day's page with a blank line and a removed file", |b| {
                 b.apply_create_block("DAY", "page", "2026-12-28", None, 0)
                     .unwrap();
                 b.place_in_space("DAY", GARDEN, 20).unwrap();
                 b.apply_create_block("LINE", "content", " ", Some("DAY"), 0)
                     .unwrap();
+                b.apply_add_attachment("LINE", "NOTE", &a_voice_note())
+                    .unwrap();
+                b.apply_delete_attachment("LINE", "NOTE", 30).unwrap();
             }),
         ];
         for (what, write) in writes {
@@ -531,6 +543,35 @@ mod tests {
             assert!(garden_is_live(engine));
             assert_eq!(engine.space_of("P").as_deref(), Some(GARDEN));
         }
+    }
+
+    fn a_voice_note() -> crate::loro::engine::AttachmentFields {
+        crate::loro::engine::AttachmentFields {
+            filename: "note.webm".into(),
+            mime_type: "audio/webm".into(),
+            fs_path: "p".into(),
+            size_bytes: 3,
+            created_at: 1,
+            content_hash: None,
+        }
+    }
+
+    /// A voice note or a dropped file writes no text on the day.
+    #[test]
+    fn a_day_page_with_a_file_on_it_counts_7901() {
+        let (mut a, mut b) = pair_with_a_garden();
+        delete_garden(&mut a, false);
+        b.apply_create_block("DAY", "page", "2026-12-28", None, 0)
+            .unwrap();
+        b.place_in_space("DAY", GARDEN, 20).unwrap();
+        b.apply_create_block("LINE", "content", "", Some("DAY"), 0)
+            .unwrap();
+        b.apply_add_attachment("LINE", "NOTE", &a_voice_note())
+            .unwrap();
+
+        pull(&mut a, &b);
+
+        assert!(garden_is_live(&a));
     }
 
     /// The journal makes today's page by itself. What is typed on it later
