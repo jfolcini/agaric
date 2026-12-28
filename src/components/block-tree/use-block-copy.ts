@@ -103,8 +103,7 @@ export function useBlockCopy({
   // of its first block answers: a highlight can span the journal's days.
   useEffect(() => {
     const highlightFrom = (target: EventTarget | null) => {
-      const editing = useBlockStore.getState().focusedBlockId !== null
-      const blocks = editing || isEditableTarget(target) ? [] : highlightedBlocks()
+      const blocks = isEditableTarget(target) ? [] : highlightedBlocks()
       return storeOwnsBlock(pageStore, blocks[0]?.block.id ?? null) ? blocks : []
     }
     const onCopy = (e: ClipboardEvent) => {
