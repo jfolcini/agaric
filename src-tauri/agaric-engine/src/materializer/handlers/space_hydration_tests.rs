@@ -1365,6 +1365,40 @@ async fn a_repair_seeds_the_lost_block_and_ranks_its_siblings_as_the_doc_does() 
     );
 }
 
+/// A peer's block the engine lacks comes with a sync; one seeded here would be a
+/// second. A block of ours below it waits for it.
+#[tokio::test]
+async fn a_repair_leaves_out_a_peers_block_and_ours_below_it() {
+    use crate::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
+
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) \
+             VALUES (?, 'content', 'theirs', ?, 1, ?)",
+    )
+    .bind(CHILD_ID)
+    .bind(PAGE_ID)
+    .bind(PAGE_ID)
+    .execute(&pool)
+    .await
+    .expect("insert the row of a block no op here created");
+    let ours = create_op(GRAND_ID, "content", Some(CHILD_ID), "ours");
+    apply(&pool, &state, ours).await;
+    stamp(&pool, GRAND_ID, PAGE_ID, 1).await;
+
+    let mut tx = pool.begin().await.expect("begin");
+    let hydrated = hydrate_engine_missing_blocks(&mut tx, &state, DEVICE_ID)
+        .await
+        .expect("repair");
+    tx.commit().await.expect("commit");
+
+    assert_eq!(hydrated, 0);
+    assert!(!state.registry.holds_block(CHILD_ID));
+}
+
 // --------------------------------------------------------------------------
 // 12. A block's attachments are doc state too, so each space a page
 //     enters gets its blocks' attachment rows. Moving back into a space the
