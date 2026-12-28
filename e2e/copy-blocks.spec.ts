@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
+  attachFile,
   centerOf,
   childIds,
   expect,
@@ -10,6 +11,8 @@ import {
   getInvokeCalls,
   installIpcRecorder,
   ipc,
+  navigateToView,
+  outlastUndoGroup,
   readClipboard,
   selectedCheckboxes,
   selectEditorRange,
@@ -17,7 +20,14 @@ import {
   test,
   waitForBoot,
 } from './helpers'
-import { modeSwitch, openPageByTitle, PAGE_EDITOR, seedPage, type SeededPage } from './page-mode'
+import {
+  backendBlocks,
+  modeSwitch,
+  openPageByTitle,
+  PAGE_EDITOR,
+  seedPage,
+  type SeededPage,
+} from './page-mode'
 
 /**
  * Selecting and copying blocks, with real keys and a real mouse: the usual keys
@@ -322,9 +332,7 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     }
   })
 
-  test('a highlight over blocks: no key deletes under it, and Escape or a click drops it', async ({
-    page,
-  }) => {
+  test('a highlight over blocks: Escape or a click drops it', async ({ page }) => {
     const [first, , , , second, third] = seeded.ids as [
       string,
       string,
@@ -343,11 +351,6 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
       await expect.poll(() => highlighted(page)).toBe('line Third')
     }
     await drag()
-    for (const key of ['Delete', 'Backspace', 'Control+x']) await page.keyboard.press(key)
-    await settleBackend(page)
-    expect(await childIds(page, seeded.pageId)).toEqual([first, second, third])
-    expect(await contentOf(page, second)).toBe('Second line')
-    await expect.poll(() => highlighted(page)).toBe('line Third')
 
     // The web view's own menu, which has a Copy; ours would act on whole blocks.
     const on = await pointAt(text(page, second), 9)
@@ -646,6 +649,8 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
       string,
       string,
     ]
+    // A menu closes once its copy is done, and would take the next one with it.
+    const closed = () => expect(activeMenu(page)).toHaveCount(0)
     await text(page, first).click({ button: 'right' })
     const menu = activeMenu(page)
     await expect(menu.getByRole('menuitem')).not.toHaveCount(0)
@@ -665,17 +670,20 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await expect
       .poll(() => readClipboard(page))
       .toBe('- Groceries **today**\n  - Milk\n    - Oat\n  - Bread\n')
+    await closed()
 
     // Plain text is what a paste of it brings, though the same words were just copied with formatting.
     await text(page, first).click({ button: 'right' })
     await activeMenu(page)
       .getByRole('menuitem', { name: /^Copy(?! (as|link))/ })
       .click()
+    await closed()
     await text(page, first).click({ button: 'right' })
     await activeMenu(page)
       .getByRole('menuitem', { name: /^Copy as/ })
       .click()
     await activeMenu(page).getByRole('menuitem', { name: 'Plain text', exact: true }).click()
+    await closed()
     await text(page, third).click({ button: 'right' })
     await activeMenu(page)
       .getByRole('menuitem', { name: /^Paste/ })
@@ -778,5 +786,619 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     expect(await selected(page)).toEqual([])
     await page.keyboard.press('Escape')
     await page.mouse.up()
+  })
+})
+
+test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () => {
+  type Line = readonly [depth: number, text: string]
+
+  test.beforeEach(async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await waitForBoot(page)
+  })
+
+  async function open(page: Page, lines: readonly Line[]): Promise<SeededPage> {
+    const seeded = await seedPage(page, TITLE, lines)
+    await openPageByTitle(page, TITLE)
+    await expect(row(page, seeded.ids[0] as string)).toBeVisible()
+    return seeded
+  }
+
+  /** Highlight from character `from` of one block's text to character `to` of another's. */
+  async function highlight(
+    page: Page,
+    [first, from]: readonly [string, number],
+    [last, to]: readonly [string, number],
+  ): Promise<void> {
+    // A code block's text starts after its scroll area's.
+    const words = (id: string) => row(page, id).locator('code').or(text(page, id)).last()
+    await pressAndDrag(page, await pointAt(words(first), from), await pointAt(words(last), to))
+    await page.mouse.up()
+    await expect(page.locator(EDITOR)).toHaveCount(0)
+    await expect.poll(() => highlighted(page)).not.toBe('')
+  }
+
+  const stored = async (page: Page, pageId: string) =>
+    (await backendBlocks(page, pageId)).map((b) => [b.id, b.depth, b.text])
+
+  /** The page holds `lines`, now and once it was left and opened again. */
+  async function expectPage(
+    page: Page,
+    pageId: string,
+    lines: readonly (readonly [string | undefined, number, string])[],
+  ): Promise<void> {
+    await expect.poll(() => stored(page, pageId)).toEqual(lines)
+    await settleBackend(page)
+    await openPageByTitle(page, 'Quick Notes')
+    await openPageByTitle(page, TITLE)
+    await expect(page.locator('li[data-block-id]')).toHaveCount(lines.length)
+    expect(await stored(page, pageId)).toEqual(lines)
+  }
+
+  /** Press `key`, an undo or a redo; once it is done the caret is back, and only then the next is taken. */
+  async function step(page: Page, key: string, landed: () => Promise<void>): Promise<void> {
+    await page.keyboard.press(key)
+    await landed()
+    await expect(page.locator(EDITOR)).toBeFocused()
+  }
+
+  for (const key of ['Delete', 'Backspace', 'Control+x']) {
+    test(`${key} joins two blocks with their formatting, link and tag, and the caret is at the join`, async ({
+      page,
+    }) => {
+      const seeded = await open(page, [
+        [0, 'Buy **fresh milk** today'],
+        [0, `Then ask [[${SEED_IDS.PAGE_QUICK_NOTES}]] on #[${SEED_IDS.TAG_WORK}] soon`],
+      ])
+      const [first, last] = seeded.ids as [string, string]
+      await installIpcRecorder(page)
+      await highlight(page, [first, 6], [last, 5])
+      await page.keyboard.press(key)
+      await expect(row(page, first).locator(EDITOR)).toBeFocused()
+      await page.keyboard.type('-')
+
+      if (key === 'Control+x') expect(await readClipboard(page)).toBe('esh milk today\n\nThen\n')
+      await expectPage(page, seeded.pageId, [
+        [
+          first,
+          0,
+          `Buy **fr**-ask [[${SEED_IDS.PAGE_QUICK_NOTES}]] on #[${SEED_IDS.TAG_WORK}] soon`,
+        ],
+      ])
+    })
+  }
+
+  const NESTED = [
+    [0, 'alpha one'],
+    [1, 'beta two'],
+    [2, 'gamma three'],
+    [1, 'delta four'],
+    [2, 'epsilon five'],
+    [0, 'zeta six'],
+    [1, 'eta seven'],
+  ] as const
+
+  for (const upward of [false, true]) {
+    test(`the blocks between go and the children of the last stay, drawn ${upward ? 'up' : 'down'}; one undo and one redo`, async ({
+      page,
+    }) => {
+      const seeded = await open(page, NESTED)
+      const before = NESTED.map(([depth, line], i) => [seeded.ids[i], depth, line] as const)
+      const [alpha, , , delta, epsilon, zeta, eta] = seeded.ids
+      const after = [
+        [alpha, 0, 'alpha ta four'],
+        [epsilon, 1, 'epsilon five'],
+        [zeta, 0, 'zeta six'],
+        [eta, 1, 'eta seven'],
+      ] as const
+      const ends = [
+        [alpha as string, 6],
+        [delta as string, 3],
+      ] as const
+      await outlastUndoGroup()
+      await highlight(page, ends[upward ? 1 : 0], ends[upward ? 0 : 1])
+      await page.keyboard.press('Delete')
+      await expect.poll(() => stored(page, seeded.pageId)).toEqual(after)
+      await settleBackend(page)
+
+      await step(page, 'Control+z', () =>
+        expect.poll(() => stored(page, seeded.pageId)).toEqual(before),
+      )
+      await page.keyboard.press('Control+Shift+z')
+      await expectPage(page, seeded.pageId, after)
+    })
+  }
+
+  test('a highlight from a deeper block to a shallower one keeps the children of the last', async ({
+    page,
+  }) => {
+    const seeded = await open(page, NESTED)
+    const [alpha, beta, gamma, , , zeta, eta] = seeded.ids as string[]
+    await highlight(page, [gamma as string, 6], [zeta as string, 5])
+    await page.keyboard.press('Backspace')
+    await expectPage(page, seeded.pageId, [
+      [alpha, 0, 'alpha one'],
+      [beta, 1, 'beta two'],
+      [gamma, 2, 'gamma six'],
+      [eta, 1, 'eta seven'],
+    ])
+  })
+
+  test('what a fold in between hides stays, moved up one level', async ({ page }) => {
+    const seeded = await open(page, NESTED)
+    const [alpha, beta, gamma, delta, epsilon, zeta, eta] = seeded.ids as string[]
+    await row(page, beta as string).hover()
+    await row(page, beta as string)
+      .getByTestId('collapse-toggle')
+      .click()
+    await expect(row(page, gamma as string)).toHaveCount(0)
+    await highlight(page, [alpha as string, 6], [delta as string, 6])
+    await page.keyboard.press('Delete')
+    await expectPage(page, seeded.pageId, [
+      [alpha, 0, 'alpha four'],
+      [gamma, 1, 'gamma three'],
+      [epsilon, 1, 'epsilon five'],
+      [zeta, 0, 'zeta six'],
+      [eta, 1, 'eta seven'],
+    ])
+  })
+
+  test('an end in a code block is only trimmed', async ({ page }) => {
+    const seeded = await open(page, [
+      [0, 'above the code'],
+      [0, 'between'],
+      [0, '```js\nlet a = 1\nlet b = 2\n```'],
+      [0, 'between too'],
+      [0, 'below'],
+    ])
+    const [above, , code, , below] = seeded.ids as string[]
+    await highlight(page, [above as string, 6], [code as string, 10])
+    await page.keyboard.press('Delete')
+    await expect
+      .poll(() => stored(page, seeded.pageId))
+      .toEqual([
+        [above, 0, 'above '],
+        [code, 0, '```js\nlet b = 2\n```'],
+        [seeded.ids[3], 0, 'between too'],
+        [below, 0, 'below'],
+      ])
+    await page.keyboard.press('Escape')
+    await highlight(page, [code as string, 5], [below as string, 3])
+    await page.keyboard.press('Delete')
+    await expectPage(page, seeded.pageId, [
+      [above, 0, 'above '],
+      [code, 0, '```js\nlet b\n```'],
+      [below, 0, 'ow'],
+    ])
+  })
+
+  test('an embed the highlight ends in stays as it is, and one inside it goes', async ({
+    page,
+  }) => {
+    const source = await seedPage(page, 'Embedded', [[0, 'words from elsewhere']])
+    const embed = `{{embed ((${source.ids[0]}))}}`
+    const seeded = await open(page, [
+      [0, 'first line'],
+      [0, embed],
+      [0, 'second line'],
+      [0, embed],
+    ])
+    const [first, inside, , touched] = seeded.ids as string[]
+    const words = row(page, touched as string)
+      .locator('.embed-row-text')
+      .first()
+    await expect(words).toContainText('words from')
+    await expect(row(page, inside as string)).toContainText('words from')
+    // Words inside an embed are read-only here.
+    await pressAndDrag(page, await pointAt(words, 0), await pointAt(words, 5))
+    await page.mouse.up()
+    await expect.poll(() => highlighted(page)).toBe('words')
+    for (const key of ['Delete', 'Backspace', 'Control+x']) await page.keyboard.press(key)
+    await settleBackend(page)
+    expect(await contentOf(page, source.ids[0] as string)).toBe('words from elsewhere')
+    expect((await stored(page, seeded.pageId)).length).toBe(4)
+
+    await pressAndDrag(page, await pointAt(text(page, first as string), 6), await pointAt(words, 5))
+    await page.mouse.up()
+    await expect.poll(() => highlighted(page)).toContain('second line')
+    await page.keyboard.press('Delete')
+    await expectPage(page, seeded.pageId, [
+      [first, 0, 'first '],
+      [touched, 0, embed],
+    ])
+    expect(await contentOf(page, source.ids[0] as string)).toBe('words from elsewhere')
+  })
+
+  test('a picture and a divider the highlight stops before stay', async ({ page }) => {
+    const seeded = await open(page, [[0, 'first line']])
+    const [first] = seeded.ids as [string]
+    const drawn = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 80 })
+      canvas.getContext('2d')?.fillRect(0, 0, 160, 80)
+      return canvas.toDataURL('image/png').split(',')[1] as string
+    })
+    const png = [...Buffer.from(drawn, 'base64')]
+    const add = async (content: string) =>
+      (
+        await ipc<{ id: string }>(page, 'create_block', {
+          blockType: 'content',
+          content,
+          parentId: seeded.pageId,
+          index: null,
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        })
+      ).id
+    const inText = await add('')
+    const shot = await attachFile(page, inText, 'shot.png', 'image/png', png)
+    await ipc(page, 'edit_block', { blockId: inText, toText: `![shot](attachment:${shot.id})` })
+    const leading = await add(`![shot](attachment:${shot.id}) and words`)
+    const divider = await add('---')
+    const alone = await add('')
+    await attachFile(page, alone, 'alone.png', 'image/png', png)
+    const below = await add('text over a picture')
+    await attachFile(page, below, 'below.png', 'image/png', png)
+    await openPageByTitle(page, 'Quick Notes')
+    await openPageByTitle(page, TITLE)
+    await expect(row(page, alone).locator('img')).toBeVisible()
+    await expect(row(page, below).locator('img')).toBeVisible()
+    const before = await stored(page, seeded.pageId)
+    const remove = async (from: number, to: { x: number; y: number }) => {
+      await outlastUndoGroup()
+      await pressAndDrag(page, await pointAt(text(page, first), from), to)
+      await page.mouse.up()
+      await expect.poll(() => highlighted(page)).toContain('line')
+      await page.keyboard.press('Delete')
+    }
+
+    for (const [i, stays] of [
+      row(page, inText).locator('img'),
+      row(page, leading).locator('img'),
+      row(page, divider).locator('hr'),
+      row(page, alone).locator('img'),
+    ].entries()) {
+      const { x, y } = await centerOf(stays, `case ${i}`)
+      // The left part of a picture: from its middle on, a highlight takes it.
+      await remove(6, { x: x - 40, y })
+      await expect
+        .poll(() => stored(page, seeded.pageId))
+        .toEqual([[first, 0, 'first '], ...before.slice(1 + i)])
+      await settleBackend(page)
+      await step(page, 'Control+z', () =>
+        expect.poll(() => stored(page, seeded.pageId)).toEqual(before),
+      )
+      await page.keyboard.press('Escape')
+    }
+
+    // The picture under the last line would go with its block, so the lines do not join.
+    await remove(6, await pointAt(text(page, below), 4))
+    await expectPage(page, seeded.pageId, [
+      [first, 0, 'first '],
+      [below, 0, ' over a picture'],
+    ])
+    await expect(row(page, below).locator('img')).toBeVisible()
+  })
+
+  test('from inside an embed the line under it is trimmed, and the caret is there', async ({
+    page,
+  }) => {
+    const source = await seedPage(page, 'Embedded', [[0, 'words from elsewhere']])
+    const embed = `{{embed ((${source.ids[0]}))}}`
+    const seeded = await open(page, [
+      [0, 'top'],
+      [0, embed],
+      [0, 'last line'],
+    ])
+    const [top, inside, last] = seeded.ids as [string, string, string]
+    const words = row(page, inside).locator('.embed-row-text').first()
+    await expect(words).toContainText('words from')
+    await pressAndDrag(page, await pointAt(words, 6), await pointAt(text(page, last), 5))
+    await page.mouse.up()
+    await expect.poll(() => highlighted(page)).toContain('last')
+    await page.keyboard.press('Delete')
+    await expect(row(page, last).locator(EDITOR)).toBeFocused()
+    await page.keyboard.type('new ')
+    await expectPage(page, seeded.pageId, [
+      [top, 0, 'top'],
+      [inside, 0, embed],
+      [last, 0, 'new line'],
+    ])
+  })
+
+  test.describe('over two days of the journal', () => {
+    interface Day {
+      pageId: string
+      ids: string[]
+    }
+
+    /** Two days that follow each other, holding `upper` and `lower`, in the week view. */
+    async function twoDays(
+      page: Page,
+      upper: readonly Line[],
+      lower: readonly Line[],
+    ): Promise<{ upper: Day; lower: Day; both: () => Promise<unknown[]> }> {
+      // Mount every day's tree at once instead of on scroll (DaySection).
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.getByRole('tab', { name: 'Weekly view' }).click()
+      const sections = page.locator('section[id^="journal-2"]')
+      await expect(sections).toHaveCount(7)
+      const days = await sections.evaluateAll((els) =>
+        els
+          .filter((el) => el.textContent?.includes('Nothing written on'))
+          .map((el) => el.id.replace('journal-', '')),
+      )
+      const consecutive = days.findIndex(
+        (day, i) => Date.parse(days[i + 1] ?? '') - Date.parse(day) === 86_400_000,
+      )
+      const [one, two] = days.slice(consecutive) as [string, string]
+      const seeded = {
+        upper: (await seedPage(page, one, upper)) as Day,
+        lower: (await seedPage(page, two, lower)) as Day,
+      }
+      await openWeek(page)
+      // Both days clear of the page's header, and of the bottom edge, where a drag scrolls.
+      await page.setViewportSize({ width: 1280, height: 1000 })
+      await page
+        .locator(`li[data-block-id="${seeded.upper.ids[0]}"]`)
+        .evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await outlastUndoGroup()
+      const both = async () => [
+        ...(await stored(page, seeded.upper.pageId)),
+        ...(await stored(page, seeded.lower.pageId)),
+      ]
+      return { ...seeded, both }
+    }
+
+    async function openWeek(page: Page): Promise<void> {
+      await navigateToView(page, 'Pages')
+      await navigateToView(page, 'Journal')
+      await page.getByRole('tab', { name: 'Weekly view' }).click()
+    }
+
+    const LOWER = [
+      [0, 'lower goes'],
+      [0, 'lower keeps this'],
+      [1, 'and its child'],
+    ] as const
+
+    test('one that only touches the first day leaves the caret at the join in the second', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(page, [[0, 'upper stays']], LOWER)
+      // From right after its last letter.
+      const lastLetter = await pointAt(text(page, upper.ids[0] as string), 10)
+      const to = await pointAt(text(page, lower.ids[1] as string), 6)
+      await pressAndDrag(page, { ...lastLetter, x: lastLetter.x + 40 }, to)
+      await page.mouse.up()
+      await expect.poll(() => highlighted(page)).toContain('lower goes')
+      await page.keyboard.press('Delete')
+      await expect(page.locator(EDITOR)).toBeFocused()
+      await page.keyboard.type('X')
+      await expect.poll(both).toEqual([
+        [upper.ids[0], 0, 'upper stays'],
+        [lower.ids[0], 0, 'Xkeeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ])
+    })
+
+    test('each keeps its own rest, and one undo in either day brings both back', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(
+        page,
+        [
+          [0, 'upper keeps this'],
+          [0, 'upper goes'],
+        ],
+        LOWER,
+      )
+      const before = await both()
+      const remove = async () => {
+        await highlight(page, [upper.ids[0] as string, 6], [lower.ids[1] as string, 6])
+        await page.keyboard.press('Delete')
+        await expect.poll(both).toEqual(after)
+        await settleBackend(page)
+      }
+      const after = [
+        [upper.ids[0], 0, 'upper '],
+        [lower.ids[1], 0, 'keeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ]
+      await remove()
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await step(page, 'Control+Shift+z', () => expect.poll(both).toEqual(after))
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await page.keyboard.press('Escape')
+      await outlastUndoGroup()
+
+      await remove()
+      await focusBlockById(page, lower.ids[1] as string)
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await page.keyboard.press('Escape')
+      await outlastUndoGroup()
+
+      await remove()
+      await openWeek(page)
+      await expect(text(page, lower.ids[1] as string)).toHaveText('keeps this')
+      await expect(row(page, upper.ids[1] as string)).toHaveCount(0)
+      expect(await both()).toEqual(after)
+    })
+
+    test('a cut of blocks selected over them selects the block above the first, for the paste', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(
+        page,
+        [
+          [0, 'upper stays'],
+          [0, 'upper goes'],
+        ],
+        [[0, 'lower goes']],
+      )
+      const [stays, goes] = upper.ids as [string, string]
+      for (const id of [goes, lower.ids[0] as string])
+        await text(page, id).click({ modifiers: ['Control'], position: { x: 3, y: 6 } })
+      await page.keyboard.press('Control+x')
+      await expect.poll(both).toEqual([[stays, 0, 'upper stays']])
+      await expect.poll(() => selected(page)).toEqual([stays])
+      await page.keyboard.press('Control+v')
+      await expect.poll(both).toEqual([
+        [stays, 0, 'upper stays'],
+        [goes, 0, 'upper goes'],
+        [lower.ids[0], 0, 'lower goes'],
+      ])
+    })
+
+    test('an undo or a redo in one day leaves what was written since in the other', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(page, [[0, 'upper keeps this']], LOWER)
+      const [first, last] = [upper.ids[0] as string, lower.ids[1] as string]
+      const before = await both()
+      const lines = (one: string, two: string) => [
+        [first, 0, one],
+        [last, 0, two],
+        [lower.ids[2], 1, 'and its child'],
+      ]
+      await highlight(page, [first, 6], [last, 6])
+      await page.keyboard.press('Delete')
+      await expect.poll(both).toEqual(lines('upper ', 'keeps this'))
+      await settleBackend(page)
+      await outlastUndoGroup()
+      await page.keyboard.type('NEW')
+      await focusBlockById(page, last)
+      await expect.poll(both).toEqual(lines('upper NEW', 'keeps this'))
+      await page.keyboard.press('Control+z')
+      await expect(page.getByText('Undo the newer change on the other page first')).toBeVisible()
+      expect(await both()).toEqual(lines('upper NEW', 'keeps this'))
+
+      await focusBlockById(page, first)
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(lines('upper ', 'keeps this')))
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await focusBlockById(page, last)
+      await page.keyboard.press('End')
+      await page.keyboard.type(' LATER')
+      await focusBlockById(page, first)
+      const later = before.with(2, [last, 0, 'lower keeps this LATER'])
+      await expect.poll(both).toEqual(later)
+      await page.keyboard.press('Control+Shift+z')
+      await settleBackend(page)
+      expect(await both()).toEqual(later)
+    })
+
+    test('a day left empty has no caret, and one undo still brings both back', async ({ page }) => {
+      const { upper, lower, both } = await twoDays(page, [[0, 'upper goes']], LOWER)
+      const before = await both()
+      await highlight(page, [upper.ids[0] as string, 0], [lower.ids[1] as string, 6])
+      await page.keyboard.press('Delete')
+      await expect.poll(both).toEqual([
+        [lower.ids[1], 0, 'keeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ])
+      await settleBackend(page)
+      await page.keyboard.press('Control+z')
+      await expect.poll(both).toEqual(before)
+      await openWeek(page)
+      await expect(text(page, upper.ids[0] as string)).toHaveText('upper goes')
+    })
+  })
+
+  test('Ctrl+X held down takes the highlight and leaves the lines after it', async ({ page }) => {
+    const seeded = await open(page, [
+      [0, 'first line'],
+      [0, 'second line'],
+      [0, 'third line'],
+    ])
+    const [first, second, third] = seeded.ids as [string, string, string]
+    await highlight(page, [first, 6], [second, 7])
+    await page.keyboard.down('Control')
+    await page.keyboard.down('x')
+    await expect(page.locator(EDITOR)).toHaveText('first line')
+    // Down again without an up between is the key's repeat.
+    for (let i = 0; i < 5; i++) await page.keyboard.down('x')
+    await page.keyboard.up('x')
+    await page.keyboard.up('Control')
+    await expectPage(page, seeded.pageId, [
+      [first, 0, 'first line'],
+      [third, 0, 'third line'],
+    ])
+    expect(await readClipboard(page)).toContain('second')
+  })
+
+  test('Ctrl+X removes nothing when the clipboard takes no copy, and says so', async ({ page }) => {
+    const seeded = await open(page, [
+      [0, 'first line'],
+      [0, 'second line'],
+    ])
+    const [first, second] = seeded.ids as [string, string]
+    await page.evaluate(() => {
+      const refuse = () => Promise.reject(new Error('no clipboard'))
+      const { __TAURI_INTERNALS__: internals } = window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+      }
+      const { invoke } = internals
+      internals.invoke = (cmd, ...rest) =>
+        cmd.startsWith('plugin:clipboard-manager|write') ? refuse() : invoke(cmd, ...rest)
+      navigator.clipboard.write = refuse
+      navigator.clipboard.writeText = refuse
+    })
+    await highlight(page, [first, 6], [second, 7])
+    await page.keyboard.press('Control+x')
+    await expect(page.getByText('Could not access clipboard')).toBeVisible()
+    expect(await highlighted(page)).toBe('line second')
+    await expectPage(page, seeded.pageId, [
+      [first, 0, 'first line'],
+      [second, 0, 'second line'],
+    ])
+  })
+
+  test('a few hundred blocks cut and pasted at once read as before, in two undo steps', async ({
+    page,
+  }) => {
+    test.slow()
+    const lines = Array.from({ length: 300 }, (_, i) => [0, `Line ${i}`] as const)
+    const seeded = await open(page, lines)
+    const before = lines.map(([depth, line], i) => [seeded.ids[i], depth, line])
+    await ipc(page, 'plugin:clipboard-manager|write_text', { text: 'from before' })
+    const from = await pointAt(text(page, seeded.ids[1] as string), 2)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x, from.y + 40, { steps: 3 })
+    const last = text(page, seeded.ids[298] as string)
+    await expect(async () => {
+      await page.mouse.wheel(0, 4000)
+      await expect(last).toBeInViewport({ timeout: 200 })
+    }).toPass({ timeout: 30_000 })
+    await dragTo(page, await pointAt(last, 4))
+    await page.mouse.up()
+    await outlastUndoGroup()
+
+    // The system can take longer over the copy than the next key does.
+    await page.evaluate(() => {
+      const { __TAURI_INTERNALS__: internals } = window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+      }
+      const { invoke } = internals
+      internals.invoke = async (cmd, ...rest) => {
+        if (cmd === 'plugin:clipboard-manager|write_html')
+          await new Promise((resolve) => setTimeout(resolve, 400))
+        return invoke(cmd, ...rest)
+      }
+    })
+    await page.keyboard.press('Control+x')
+    await page.keyboard.press('Control+v')
+    const texts = async () => (await stored(page, seeded.pageId)).map(([, , line]) => line)
+    // It reads the same before the cut too: only the ids tell.
+    const old = new Set(seeded.ids)
+    const copies = async () =>
+      (await stored(page, seeded.pageId)).filter(([id]) => !old.has(id as string)).length
+    await expect.poll(copies, { timeout: 30_000 }).toBe(297)
+    expect(await texts()).toEqual(lines.map(([, line]) => line))
+    await settleBackend(page)
+
+    // The paste left its blocks selected, so no caret comes back.
+    await page.keyboard.press('Control+z')
+    await expect.poll(async () => (await texts()).length, { timeout: 30_000 }).toBe(3)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => stored(page, seeded.pageId), { timeout: 30_000 }).toEqual(before)
   })
 })

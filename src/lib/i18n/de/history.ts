@@ -161,6 +161,7 @@ export const history: Record<string, string> = {
   'undo.redoneMessage': 'Wiederholt',
   'undo.redoFailedMessage': 'Wiederholen fehlgeschlagen',
   'undo.batchUnavailable': 'Rückgängig machen fehlgeschlagen; es wurde nichts rückgängig gemacht.',
+  'undo.otherPageFirst': 'Mach zuerst die neuere Änderung auf der anderen Seite rückgängig',
   'undo.named': '{{what}}: „{{text}}“',
   'undo.stale': 'Die Seite wurde seitdem geändert, daher geht das nicht mehr',
   'undo.changes_one': '{{count}} Änderung rückgängig gemacht',

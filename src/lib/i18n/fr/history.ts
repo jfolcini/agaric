@@ -161,6 +161,7 @@ export const history: Record<string, string> = {
   'undo.redoneMessage': 'Rétabli',
   'undo.redoFailedMessage': 'Échec du rétablissement',
   'undo.batchUnavailable': 'Échec de l’annulation\u00A0; rien n’a été annulé.',
+  'undo.otherPageFirst': 'Annulez d’abord la modification plus récente sur l’autre page',
   'undo.named': '{{what}}\u00A0: «\u00A0{{text}}\u00A0»',
   'undo.stale': 'La page a changé depuis, ce n’est donc plus possible',
   'undo.changes_one': '{{count}} modification annulée',

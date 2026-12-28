@@ -7,7 +7,7 @@
 import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { answerInvokeFromMock, deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
@@ -28,7 +28,7 @@ import { useCheckboxSyntax } from '@/hooks/useCheckboxSyntax'
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
-import type { PropertyRow } from '@/lib/bindings'
+import type { OpRef, PropertyRow } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
 import { listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -38,7 +38,7 @@ import { __resetBlockCommandBus, dispatchBlockCommand } from '@/stores/block-com
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
-import { useUndoStore } from '@/stores/undo'
+import { MAX_COALESCED_UNDO_REFS, MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
 import { holdUndoWhile, undoHolds } from '@/stores/undo-holds'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -396,6 +396,139 @@ it('a paste made while a command runs stays an entry of its own', async () => {
     write(4)
   })
   expect(entries().map(({ refs }) => refs?.map(({ seq }) => seq))).toEqual([[3, 4], [2], [1]])
+})
+
+it('one action on two pages is one entry of the first, and later work on the other its own', async () => {
+  const clock = vi.spyOn(Date, 'now')
+  onTestFinished(() => clock.mockRestore())
+  const write = (pageId: string, seq: number) => {
+    clock.mockReturnValue(seq * (UNDO_GROUP_WINDOW_MS + 1))
+    useUndoStore.getState().onNewAction(pageId, [{ device_id: 'D', seq }])
+  }
+  const seqs = (pageId: string) =>
+    useUndoStore
+      .getState()
+      .pages.get(pageId)
+      ?.undoStack.map(({ refs }) => refs?.map(({ seq }) => seq))
+  const { promise, resolve } = deferred<void>()
+  const longer = holdUndoWhile(PAGE, () => promise)
+  await holdUndoWhile(PAGE, async () => {
+    write(PAGE, 1)
+    write('OTHER', 2)
+    expect(undoHolds('OTHER')).toHaveLength(1)
+  }, ['OTHER'])
+  expect(undoHolds('OTHER')).toHaveLength(0)
+  write('OTHER', 3)
+  write(PAGE, 4)
+  resolve()
+  await longer
+  write(PAGE, 5)
+  expect(seqs(PAGE)).toEqual([[5], [1, 2, 4]])
+  expect(seqs('OTHER')).toEqual([[3]])
+
+  // The entry of an action over two pages is on both; the page's own earlier ones stay below it.
+  useUndoStore.setState(({ pages }) => ({
+    pages: new Map(
+      [...pages].map(([id, page]) => [
+        id,
+        { ...page, redoStack: [{ device_id: 'D', seq: 0 }], redoGroupSizes: [1] },
+      ]),
+    ),
+  }))
+  await holdUndoWhile(PAGE, async () => {
+    write('OTHER', 6)
+    write(PAGE, 7)
+  }, ['OTHER'])
+  expect(seqs(PAGE)).toEqual([[6, 7], [5], [1, 2, 4]])
+  expect(seqs('OTHER')).toEqual([[6, 7], [3]])
+  for (const id of [PAGE, 'OTHER'])
+    expect(useUndoStore.getState().pages.get(id)).toMatchObject({
+      redoStack: [],
+      redoGroupSizes: [],
+    })
+})
+
+describe('one action over two pages', () => {
+  const ref = (seq: number) => ({ device_id: 'D', seq })
+  const undone = (seq: number) => ({
+    reversed_op: ref(seq),
+    reversed_op_type: 'edit_block',
+    new_op_ref: ref(seq + 100),
+    new_op_type: 'edit_block',
+    is_redo: false,
+    block_id: null,
+  })
+  const store = () => useUndoStore.getState()
+  const seqs = () =>
+    [PAGE, 'OTHER'].map((id) =>
+      store()
+        .pages.get(id)
+        ?.undoStack.map(({ refs }) => refs?.map(({ seq }) => seq)),
+    )
+  const age = (at: number) => {
+    for (const { undoStack } of store().pages.values()) for (const entry of undoStack) entry.at = at
+  }
+
+  beforeEach(async () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        undo_op: ({ opRef }) => undone((opRef as OpRef).seq),
+        redo_page_op: ({ undoSeq }) => undone(undoSeq as number),
+      }),
+    )
+    store().onNewAction('THIRD', [ref(9)])
+    store().onNewAction('OTHER', [ref(8)])
+    age(0)
+    await holdUndoWhile(PAGE, async () => store().onNewAction('OTHER', [ref(1)]), ['OTHER'])
+    age(0)
+  })
+
+  it.each([
+    ['above it', () => 0],
+    ['merged into it', Date.now],
+  ])('is not undone from one while a newer change stands %s in the other', async (_, at) => {
+    age(at())
+    store().onNewAction(PAGE, [ref(2)])
+    const before = seqs()
+    mockedInvoke.mockClear()
+    expect(await store().undo('OTHER')).toBeNull()
+    expect(mockedInvoke).not.toHaveBeenCalled()
+    expect(seqs()).toEqual(before)
+  })
+
+  it('a redo puts it on both again, and a write on either ends the redo', async () => {
+    await store().undo(PAGE)
+    expect(seqs()).toEqual([[], [[8]]])
+    await store().redo(PAGE)
+    expect(seqs()).toEqual([[[201]], [[201], [8]]])
+
+    await store().undo('OTHER')
+    await store().undo('OTHER')
+    expect(seqs()).toEqual([[], []])
+    store().onNewAction('THIRD', [ref(3)])
+    expect(store().canRedo('OTHER')).toBe(true)
+    store().onNewAction(PAGE, [ref(4)])
+    expect(store().pages.get('OTHER')).toEqual({
+      undoStack: [],
+      redoStack: [],
+      redoGroupSizes: [],
+    })
+  })
+})
+
+it('one action is one entry past the cap on typing, up to what one undo can take back', async () => {
+  const write = (from: number, count: number) =>
+    useUndoStore.getState().onNewAction(
+      PAGE,
+      Array.from({ length: count }, (_, i) => ({ device_id: 'D', seq: from + i })),
+    )
+  await holdUndoWhile(PAGE, async () => {
+    write(0, 1)
+    write(1, MAX_COALESCED_UNDO_REFS)
+    write(1 + MAX_COALESCED_UNDO_REFS, MAX_REVERT_OPS - MAX_COALESCED_UNDO_REFS - 1)
+    write(MAX_REVERT_OPS, 1)
+  })
+  expect(entries().map(({ refs }) => refs?.length)).toEqual([1, MAX_REVERT_OPS])
 })
 
 /** Types `- ` at the start of `FIRST`, as the editor hands it over. */

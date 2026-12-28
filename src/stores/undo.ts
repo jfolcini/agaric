@@ -47,7 +47,8 @@ export const MAX_REDO_STACK = 100
 export const MAX_UNDO_STACK = 100
 
 /**
- * Cap on the refs one coalesced entry may accumulate. Same-key
+ * Cap on the refs one coalesced entry may accumulate, but for the writes of
+ * one action (`holdUndoWhile`). Same-key
  * coalescing is time-unbounded, and the whole entry reverts in one `undoOps`
  * call, which the backend rejects above `MAX_REVERT_OPS`
  * (`src-tauri/src/commands/history.rs`), wedging Ctrl+Z on that page. Past
@@ -284,11 +285,12 @@ function withoutEntry(undoStack: UndoStackEntry[], entry: UndoStackEntry): UndoS
   return [...undoStack.slice(0, idx), ...undoStack.slice(idx + 1)]
 }
 
-/** The stack without the entries' `undone` refs, once a toast's Undo reverted those by ref. */
+/** The stack without the entries' `undone` refs; itself where it holds none. */
 function withoutRefs(undoStack: UndoStackEntry[], undone: readonly OpRef[]): UndoStackEntry[] {
   const key = (ref: OpRef) => `${ref.device_id}:${ref.seq}`
   const keys = new Set(undone.map(key))
   const isUndone = (ref: OpRef) => keys.has(key(ref))
+  if (!undoStack.some((entry) => entry.refs?.some(isUndone))) return undoStack
   return undoStack.flatMap((entry) => {
     if (!entry.refs?.some(isUndone)) return [entry]
     const refs = entry.refs.filter((ref) => !isUndone(ref))
@@ -344,6 +346,9 @@ function notifySwipeUndoFailed(reason: UiCopy | null = null): void {
  * not against new edits, so an edit can still land mid-flight.
  */
 const undoInProgressEntry = new Map<string, UndoStackEntry>()
+
+/** By the ref a redo reverses: the other pages its step wrote to (`holdUndoWhile`). */
+const redoOtherPages = new WeakMap<OpRef, readonly string[]>()
 
 export const useUndoStore = create<UndoStore>((set, get) => {
   /**
@@ -478,6 +483,14 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     visitStart: number | undefined,
   ): Promise<HistoryStep | null> {
     const refs = entry.refs as OpRef[]
+    // Other pages can hold the same action. Reverting it would take what is newer there with it.
+    const others = [...get().pages].filter(
+      ([id, page]) => id !== pageId && withoutRefs(page.undoStack, refs) !== page.undoStack,
+    )
+    if (others.some(([, page]) => withoutRefs(page.undoStack.slice(0, 1), refs).length > 0)) {
+      notify.warning(t('undo.otherPageFirst'))
+      return null
+    }
     let results: UndoResult[]
     try {
       results = await revertNewestFirst(refs)
@@ -499,6 +512,13 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     updateVisit(pageId, visitStart, (current) =>
       applyUndoResults({ ...current, undoStack: withoutEntry(current.undoStack, entry) }, results),
     )
+    const otherPages = others.map(([id]) => id)
+    if (others.length > 0) for (const r of results) redoOtherPages.set(r.new_op_ref, otherPages)
+    for (const [id, page] of others)
+      updateVisit(id, page.visitStart, (p) => ({
+        ...p,
+        undoStack: withoutRefs(p.undoStack, refs),
+      }))
 
     const changeType = (results[0] as UndoResult).reversed_op_type
     return historyStep(results, entry.redone ? redoneChange(changeType) : changeType)
@@ -646,6 +666,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         const pageState = getOrCreatePage(get().pages, pageId)
         if (pageState.redoStack.length === 0) return null
         const { visitStart } = pageState
+        const otherPages = redoOtherPages.get(pageState.redoStack[0] as OpRef) ?? []
 
         const groupSize =
           pageState.redoGroupSizes.length > 0 ? (pageState.redoGroupSizes.at(-1) as number) : 1
@@ -679,12 +700,14 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           }
           // A redo that replayed nothing pushes no entry: `{ refs: [] }`
           // is neither ref-addressable nor a positional target.
-          const refs = results.map((result) => result.new_op_ref)
-          const undoStack: UndoStackEntry[] = oldest
-            ? [{ refs, at: Date.now(), redone: true as const }, ...current.undoStack]
-            : current.undoStack
-          return { ...current, redoGroupSizes, undoStack }
+          return { ...current, redoGroupSizes }
         })
+        const refs = results.map((result) => result.new_op_ref)
+        const entry: UndoStackEntry = { refs, at: Date.now(), redone: true }
+        for (const id of oldest ? [pageId, ...otherPages] : []) {
+          const visit = id === pageId ? visitStart : get().pages.get(id)?.visitStart
+          updateVisit(id, visit, (page) => ({ ...page, undoStack: [entry, ...page.undoStack] }))
+        }
 
         return oldest ? historyStep(results, redoneChange(oldest.new_op_type)) : null
       }),
@@ -730,14 +753,16 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         }
       }).then((result) => result !== null),
 
-    onNewAction: (pageId, opRefs, coalesceKey, { merge = true } = {}) => {
+    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true } = {}) => {
       // `op_refs: []` is an idempotent no-op: nothing to undo, redo stays valid.
       if (opRefs !== undefined && opRefs.length === 0) return
 
       const now = Date.now()
-      const action = merge ? openAction(pageId) : undefined
-      set((state) => ({
-        pages: setPageState(state.pages, pageId, (current) => {
+      const action = merge ? openAction(writtenPageId) : undefined
+      const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
+      const joined = action?.entry
+      set((state) => {
+        let pages = setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()
           const top = base.undoStack[0]
           // Never coalesce into the entry an in-flight `undo()` is reverting
@@ -759,7 +784,8 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             top === undefined ||
             top.refs === null ||
             opRefs === undefined ||
-            top.refs.length + opRefs.length <= MAX_COALESCED_UNDO_REFS
+            top.refs.length + opRefs.length <=
+              (sameAction ? MAX_REVERT_OPS : MAX_COALESCED_UNDO_REFS)
           let undoStack: UndoStackEntry[]
           if (
             merge &&
@@ -783,8 +809,23 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           }
           if (action) action.entry = undoStack[0]
           return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
-        }),
-      }))
+        })
+        const entries = pages.get(pageId)?.undoStack.slice(0, 1) ?? []
+        for (const id of otherPages) {
+          pages = setPageState(pages, id, (current = emptyPageState()) => ({
+            ...current,
+            undoStack: [...entries, ...current.undoStack.filter((e) => e !== joined)],
+            redoStack: [],
+            redoGroupSizes: [],
+          }))
+        }
+        // A redo elsewhere of a step that wrote here too would take this write with it.
+        for (const [id, page] of pages) {
+          if (page.redoStack.some((ref) => redoOtherPages.get(ref)?.includes(writtenPageId)))
+            pages = setPageState(pages, id, () => ({ ...page, redoStack: [], redoGroupSizes: [] }))
+        }
+        return { pages }
+      })
     },
 
     beginVisit: (pageId: string) => {

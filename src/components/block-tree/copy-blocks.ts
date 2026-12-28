@@ -133,13 +133,18 @@ export async function cutBlocks(
   if (text === '') return false
   rememberCut(roots.flat(), text)
   beforeDelete()
+  await deleteBlocks(pages)
+  return true
+}
+
+/** Delete `pages`' blocks with everything under them, and tell of those that would not go. */
+export async function deleteBlocks(pages: PageSelection[]): Promise<void> {
   const results = await Promise.all(pages.map((page) => page.state.removeMany(page.roots)))
   const failCount = results.reduce((n, result) => n + result.failed.length, 0)
   if (failCount > 0) {
     const totalCount = pages.reduce((n, page) => n + page.roots.length, 0)
     notify.error(t('blockTree.deleteFailedMessage', { failCount, totalCount }))
   }
-  return true
 }
 
 /** Tell that a copy or a cut failed. */

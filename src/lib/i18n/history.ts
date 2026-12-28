@@ -293,6 +293,8 @@ export const history: Record<string, string> = {
   // was undone (the pre-2190 string claimed a single-op fallback that no
   // longer exists).
   'undo.batchUnavailable': 'Undo failed; nothing was undone.',
+  // Translators: undo.otherPageFirst answers an undo of a change that spans two pages, such as two days of the journal.
+  'undo.otherPageFirst': 'Undo the newer change on the other page first',
 
   // Translators: Toast after an undo, naming the kind of change that was undone ("Undid" = undo was
   // applied to). Shown briefly; keep it short. "Alias" = another name for a page.

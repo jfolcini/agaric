@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeMenu,
   blurEditors,
   expect,
   focusBlockById,
@@ -446,6 +447,45 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
     for (const id of ids) await expect(row(page, id)).toHaveCount(0)
   }
 
+  for (const by of ['the key', 'the menu']) {
+    test(`of a selected block by ${by} leaves a neighbour selected, so a paste puts it back`, async ({
+      page,
+    }) => {
+      const { pageId, ids } = await seedPage(page, 'Cut one', [
+        [0, 'alpha'],
+        [0, 'beta'],
+        [0, 'gamma'],
+      ])
+      const [alpha, beta, gamma] = ids as [string, string, string]
+      await openPage(page, 'Cut one')
+      const cut = async (id: string) => {
+        await selectBlock(page, id)
+        if (by === 'the key') await page.keyboard.press('Control+x')
+        else {
+          await row(page, id).getByTestId('block-static').click({ button: 'right' })
+          await activeMenu(page).getByRole('menuitem', { name: /^Cut/ }).click()
+        }
+        await expect(row(page, id)).toHaveCount(0)
+      }
+
+      await cut(beta)
+      await expectSelected(page, [alpha])
+      await page.keyboard.press('Control+v')
+      await expectSelected(page, [beta])
+      expect(await storedIds(page, pageId)).toEqual([alpha, beta, gamma])
+
+      // With none above it, the one below.
+      await cut(alpha)
+      await expectSelected(page, [beta])
+      await page.keyboard.press('Control+v')
+      await expectSelected(page, [alpha])
+      expect(await storedIds(page, pageId)).toEqual([beta, alpha, gamma])
+
+      await openPage(page, 'Cut one')
+      expect(await storedIds(page, pageId)).toEqual([beta, alpha, gamma])
+    })
+  }
+
   test('to another page: the same blocks, their state and the links to them; a second paste copies', async ({
     page,
   }) => {
@@ -795,6 +835,26 @@ test.describe('A paste pressed before the copy is done waits for it (#7964) @edi
     await page.keyboard.press('Control+v')
 
     await expect.poll(() => stored(page, pageId)).toEqual([LINES[0], LINES[1], LINES[1], LINES[2]])
+  })
+
+  test('on a selected block, after a cut', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Fast keys', LINES)
+    await openPage(page, 'Fast keys')
+    await selectBlock(page, ids[1] as string)
+    await copyElsewhere(page, 'from before')
+    await slowCopies(page)
+
+    await page.keyboard.press('Control+x')
+    await page.keyboard.press('Control+v')
+
+    await expect
+      .poll(() => stored(page, pageId))
+      .toEqual([
+        [0, 'alpha'],
+        [0, 'beta'],
+        [0, 'gamma'],
+      ])
+    expect(await storedIds(page, pageId)).toEqual(ids)
   })
 
   test('with the caret in a block, after a cut', async ({ page }) => {

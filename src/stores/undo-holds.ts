@@ -25,10 +25,12 @@ export function holdUndo(pageId: string | null): () => void {
 }
 
 interface OpenAction {
+  /** The pages whose histories each hold its writes, on any of them. */
+  pageIds: readonly (string | null)[]
   /** How many `holdUndoWhile` calls on the page are running. */
   running: number
   /**
-   * The undo entry its next write joins: the newest pushed on the page since it opened, but for a
+   * The undo entry its next write joins: the newest pushed on the first page since it opened, but for a
    * `merge: false` one. Nothing tells whose write that was, so another edit made on the page
    * meanwhile joins it too.
    */
@@ -39,26 +41,30 @@ const openActions = new Map<string | null, OpenAction>()
 
 /**
  * `holdUndo` over all the writes of one action: an undo between two of them would take back half.
- * They join one undo entry, however long a write takes to answer.
+ * They join one undo entry, those on `otherPages` too, however long a write takes to answer. An undo
+ * on any of the pages takes it back.
  */
 export async function holdUndoWhile(
   pageId: string | null,
   writes: () => Promise<void>,
+  otherPages: readonly string[] = [],
 ): Promise<void> {
-  const recorded = holdUndo(pageId)
-  const action = openActions.get(pageId) ?? { running: 0 }
-  openActions.set(pageId, action)
+  const pageIds = [pageId, ...otherPages]
+  const recorded = pageIds.map(holdUndo)
+  const action = openActions.get(pageId) ?? { pageIds, running: 0 }
+  for (const id of pageIds) openActions.set(id, action)
   action.running += 1
   try {
     await writes()
   } finally {
     action.running -= 1
+    for (const id of otherPages) openActions.delete(id)
     if (action.running === 0) openActions.delete(pageId)
-    recorded()
+    for (const release of recorded) release()
   }
 }
 
-/** The action whose writes are being recorded on `pageId`. */
+/** The action that the writes on `pageId` belong to. */
 export function openAction(pageId: string): OpenAction | undefined {
   return openActions.get(pageId)
 }

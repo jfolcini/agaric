@@ -153,12 +153,19 @@ A folded bulleted block shows a ring around its bullet instead of a chevron unti
 ## Copying blocks
 
 With only the caret in a block, `Ctrl+C` copies the block and everything under it, what a fold hides included, and `Ctrl+X` cuts it and leaves the caret in the block before it.
+A cut of selected blocks selects the block above them, or the one below if there is none above, so `Ctrl+V` right after it lands there.
 With text selected, both take the text, and so do *Cut* and *Copy* in the block menu.
 In an empty block with nothing under it they do nothing, and the clipboard keeps what it had.
 
 A drag that starts on text highlights the words it crosses, in one block or over many, and `Ctrl+C` or the system's *Copy* takes exactly those, with the nesting between them.
 Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
-Over several blocks the highlight is for copying: no key changes the blocks under it, and `Escape` or a click drops it. In page mode every key acts on it.
+Over several blocks `Ctrl+X`, `Delete` and `Backspace` remove the highlighted words and nothing else, in one undo step, and `Escape` or a click drops the highlight. Other keys leave the blocks alone; in page mode every key acts on it.
+What is left of the first and the last block becomes one line, with the caret where they join, and the blocks between go to the Trash.
+The first block keeps its task state, dates and properties; the last one's go with it, as when you press `Backspace` at the start of a line.
+What a fold hides, and what follows the highlight under a block that goes, stays and moves up.
+The two ends do not join over two days of the journal, in a code block or a table, where only one is a quote, or where a file is attached to the last: each keeps what was not highlighted. `Ctrl+Z` in either day brings both back; when the other day has a newer change, that one has to be undone first. An embed, a query or a picture the highlight ends in stays whole.
+A block is left out when the highlight only touches its edge: from the end of one line into the next, the next is shortened and the lines stay two, where page mode joins them.
+`Ctrl+X` removes nothing when the clipboard refuses the copy, and what it cut pastes as new blocks.
 Words highlighted in an embed are copied as they read.
 A drag that starts beside the text selects whole blocks.
 Either drag scrolls on near the top or bottom of the view.

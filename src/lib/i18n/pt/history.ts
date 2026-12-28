@@ -160,6 +160,7 @@ export const history: Record<string, string> = {
   'undo.redoneMessage': 'Refeito',
   'undo.redoFailedMessage': 'Não foi possível refazer',
   'undo.batchUnavailable': 'Não foi possível desfazer; nada foi desfeito.',
+  'undo.otherPageFirst': 'Desfaz primeiro a alteração mais recente na outra página',
   'undo.named': '{{what}}: “{{text}}”',
   'undo.stale': 'A página mudou desde então, por isso já não é possível',
   'undo.changes_one': '{{count}} alteração desfeita',

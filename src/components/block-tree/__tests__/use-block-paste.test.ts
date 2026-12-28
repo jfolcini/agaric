@@ -10,8 +10,11 @@ import type { StoreApi } from 'zustand'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
+import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
+import { copyInFlight } from '@/lib/copy-in-flight'
 import { t } from '@/lib/i18n'
+import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
 
@@ -49,6 +52,20 @@ function makePageStore(rows: { id: string; depth?: number; parent_id?: string }[
   return Object.assign(store, { __removeMany: removeMany, __pasteBlocks: pasteBlocks })
 }
 
+/** The keys of the tree over `pageStore`, its cut the tree's own. */
+function mountKeys(pageStore: PageStore, clearSelected: () => void) {
+  renderHook(() => {
+    const { copy } = useBlockCopy({
+      pageStore,
+      visibleIds: pageStore.getState().blocks.map((b) => b.id) as unknown as MountedIds,
+      rovingEditorRef: { current: null },
+      setFocused: vi.fn(),
+      clearSelected,
+    })
+    useBlockPaste(pageStore, copy)
+  })
+}
+
 /** The hook mounted over blocks A (with child A1) and B, `selected` selected. */
 function setup(selected: string[]) {
   const pageStore = makePageStore([
@@ -59,7 +76,7 @@ function setup(selected: string[]) {
   mountedStores.push(pageStore)
   const clearSelected = vi.fn()
   useBlockStore.setState({ selectedBlockIds: selected })
-  renderHook(() => useBlockPaste(pageStore, clearSelected))
+  mountKeys(pageStore, clearSelected)
   return { pageStore, clearSelected }
 }
 
@@ -154,13 +171,24 @@ describe('useBlockPaste', () => {
       },
     })
     useBlockStore.setState({ selectedBlockIds: ['A', 'A1', 'B'] })
-    renderHook(() => useBlockPaste(pageStore, vi.fn()))
+    mountKeys(pageStore, vi.fn())
 
     fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
 
     await waitFor(() => expect(pageStore.getState().blocks).toEqual([]))
     expect(batches).toEqual([['A', 'B']])
     expect(singles).toEqual([])
+  })
+
+  it('Ctrl+X held down cuts once', async () => {
+    stubSource()
+    const { pageStore } = setup(['A'])
+    fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
+    await waitFor(() => expect(pageStore.__removeMany).toHaveBeenCalledTimes(1))
+    useBlockStore.setState({ selectedBlockIds: ['B'] })
+    expect(fireEvent.keyDown(document, { key: 'x', ctrlKey: true, repeat: true })).toBe(false)
+    await copyInFlight()
+    expect(pageStore.__removeMany).toHaveBeenCalledTimes(1)
   })
 
   it('Ctrl+X says how many roots it could not delete', async () => {
@@ -376,8 +404,8 @@ describe('useBlockPaste', () => {
       const clear1 = vi.fn()
       const clear2 = vi.fn()
       useBlockStore.setState({ selectedBlockIds: ['D1', 'D2'] })
-      renderHook(() => useBlockPaste(day1, clear1))
-      renderHook(() => useBlockPaste(day2, clear2))
+      mountKeys(day1, clear1)
+      mountKeys(day2, clear2)
       return { day1, day2, clear1, clear2 }
     }
 

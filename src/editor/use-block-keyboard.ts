@@ -368,7 +368,7 @@ export function handleBlockKeyDown(
 type KeyEvent = Pick<
   KeyboardEvent,
   'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey' | 'preventDefault'
-> & { code?: string }
+> & { code?: string; repeat?: boolean }
 
 interface KeyContext {
   atStart: boolean
@@ -463,7 +463,8 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   {
     match: (e, ctx) => matchesShortcutBinding(e, 'cutBlocks') && ctx.caretOnly,
     handle: (e, cb) => {
-      if (cb.onCopyBlock?.(true)) e.preventDefault()
+      // Held down, it would go on to the block the caret is then in.
+      if (e.repeat || cb.onCopyBlock?.(true)) e.preventDefault()
     },
   },
   // The first press takes the block's text, the next one every block.

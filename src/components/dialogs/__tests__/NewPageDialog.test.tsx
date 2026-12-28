@@ -34,6 +34,8 @@ const SPACE = SEED_IDS.SPACE_PERSONAL
 beforeEach(() => {
   vi.clearAllMocks()
   seedBlocks()
+  // The seed starts the op numbers again, which the entries of earlier tests hold.
+  useUndoStore.setState({ pages: new Map() })
   useSpaceStore.setState({
     currentSpaceId: SPACE,
     availableSpaces: [{ id: SPACE, name: 'Personal', accent_color: null }],
