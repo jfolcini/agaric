@@ -547,8 +547,9 @@ async fn undo_moves_the_page_back_and_restores_the_values() {
     );
 }
 
-/// The drops and the moves together stay within one undo: as many values as the cap, plus the page's own op, are
-/// refused with "move fewer pages"; one value fewer moves.
+/// The drops and the moves together stay within one undo: as many values as the
+/// cap, plus the page's own op, are refused with "move fewer pages"; one value
+/// fewer moves.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_beyond_one_undo_is_refused() {
     let (pool, _dir) = test_pool().await;

@@ -120,8 +120,8 @@ setup = "iroh-no-proxy-windows"
 #   * `spaces::move_sync_proptest` (#5712) — each case replays A's script
 #     and B's pull rounds from a pre-built seed, and full-suite contention
 #     stretches it toward the default window.
-#   * `spaces::two_device_move_proptest` (#7586) — each case runs
-#     the real commands and imports on two vaults; killed under load, passes alone.
+#   * `spaces::two_device_move_proptest` (#7586) — each case runs the real
+#     commands and imports on two vaults; killed under load, passes alone.
 #   * `mirror_convergence::` — its proptest replays every generated script
 #     of edits through mirror ticks; killed under full-suite load, passes alone.
 #   * `large_batch_fanout_tests::` — each case writes a thousand blocks and
