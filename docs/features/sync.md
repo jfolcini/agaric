@@ -74,7 +74,7 @@ The welcome dialog's *Connect my other device* (*Connect to my computer* on a ph
 - **Per-peer progress** in the device's row during a sync this device started: messages sent and received, then attachment files and bytes with a progress bar.
 - **Undo survives a sync**: `Ctrl+Z` still takes back your own last change.
   What another device wrote in the same text meanwhile stays, unless you both changed the same words.
-  Taking back an erase types the words again: words that another device erased meanwhile are back, and words that both devices erased and both took back are there twice.
+  Taking back an erase types the words again: words that another device erased meanwhile are back, and words that both devices erased and both took back before they synced are there twice.
 - **Background sync is quiet**.
   Changes from another device land in the open page with no toast.
   A press on Sync is answered: *Sync complete* once every device synced, or why it failed.
