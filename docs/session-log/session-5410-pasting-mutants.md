@@ -1,6 +1,6 @@
 # Session 5410 — the mutants the pasting change left (#7976, #7977, #7978, #5966)
 
-#7970 changed how a paste lands in page mode, and the mutation lane then named 132 mutants in the files it touched: `page-paste.ts`, `html-paste.ts`, `remote-patch.ts` and `token-ids.ts`. One was in a bug: words copied with a space and a `#` before them, ` # b` out of `a # b`, lost both when pasted into a line in page mode. The regex that takes a marker off HTML's lines took it off copied words too. It now takes a `#` at the start of the line only.
+#7970 changed how a paste lands in page mode, and the mutation lane then named 132 mutants in the files it touched: `page-paste.ts`, `html-paste.ts`, `remote-patch.ts` and `token-ids.ts`. One was in a bug: words copied with a space and a `#` before them, ` # b` out of `a # b`, lost both when pasted into a line in page mode. The regex that takes a marker off HTML's lines took it off copied words too. It now takes a `#` at the start of the line only. With it, a copy that ends in a bare `-` after a line break types its `-`, where it made an empty list item.
 
 Many were in a second spelling of a question the code already answers, and went with it. `page-paste.ts` had four regexes for a line's marker and now has one, `LINE_MARKER`; its task rule is `pastedTaskParagraph`, block mode's own; its walk for "holds nothing" is `holdsContent` of `token-ids.ts`. The rest are killed by whole pastes through the editor: which block a paste lands in, how deep, where the caret is, what one undo takes back.
 
