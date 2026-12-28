@@ -10,6 +10,7 @@ import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
 import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
   blockId,
@@ -1382,5 +1383,71 @@ describe('HTML and copies of ours pasted in a line in page mode (#7964)', () => 
     caret(ed, 0, 1)
     pasteHtml(ed, '<!-- nothing -->', '')
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'ab']])
+  })
+})
+
+describe('lines copied from Edit as Markdown pasted in page mode', () => {
+  /** What `source`, copied from the buffer, makes of a block holding `into`, pasted `offset` in. */
+  function pasted(into: string, offset: number, source: string): Array<[number, string]> {
+    const ed = open([[A, 0, into]])
+    caret(ed, 0, offset)
+    const { text, html } = copiedFromBuffer(source)
+    expect([text, html.includes('data-pm-slice')]).toEqual([source, true])
+    pasteForms(ed.view, text, html)
+    return rowsOf(ed.state.doc).map(([, depth, markdown]) => [depth, markdown])
+  }
+
+  it.each<[string, string, number, string, Array<[number, string]>]>([
+    [
+      'a heading, a mark and a nested list are blocks',
+      '',
+      0,
+      '# Head\n\n**b** text\n\n- one\n  - two',
+      [
+        [0, '# Head'],
+        [0, '**b** text'],
+        [0, 'one'],
+        [1, 'two'],
+      ],
+    ],
+    [
+      'one list line after text is a block below it',
+      'ab',
+      2,
+      '- item',
+      [
+        [0, 'ab'],
+        [0, 'item'],
+      ],
+    ],
+    ['one line goes in the text with its marks', 'ab', 1, ' a **b** ', [[0, 'a a **b** b']]],
+    ['one line of plain text keeps its spaces', 'ab', 1, ' x ', [[0, 'a x b']]],
+    ['lines in a list stay in it', '- item', 6, 'a\nb', [[0, '- itema\n  b']]],
+    ['lines in code are its text', '```\nx\n```', 1, '- a\n- b', [[0, '```\nx- a\n- b\n```']]],
+  ])('%s', (_, into, offset, source, rows) => {
+    expect(pasted(into, offset, source)).toEqual(rows)
+  })
+})
+
+describe('a file’s front matter alone pasted in page mode', () => {
+  it.each([
+    ['in an empty block', '', 0, ['---', 'title: x', '---']],
+    ['in a line', 'ab', 1, ['a---', 'title: x', '---b']],
+  ])('goes in as its lines %s', (_, into, offset, expected) => {
+    const ed = open([[A, 0, into]])
+    caret(ed, 0, offset)
+    paste(ed, '---\ntitle: x\n---')
+    const lines: string[] = []
+    ed.state.doc.descendants((node) => {
+      if (node.isTextblock) lines.push(node.textContent)
+    })
+    expect(lines).toEqual(expected)
+  })
+
+  it('is left out before the text that follows it, which is blocks', () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    paste(ed, '---\ntitle: x\n---\n\n# Head')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '# Head']])
   })
 })

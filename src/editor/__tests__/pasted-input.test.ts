@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
 import { ownCopy, pastedInput, rememberCut } from '@/editor/pasted-input'
 import { logger } from '@/lib/logger'
 
@@ -65,6 +66,11 @@ describe('blocks copied or cut in Agaric', () => {
 })
 
 describe('anything else', () => {
+  it('is the text of lines copied from Edit as Markdown, not their HTML', async () => {
+    const { text, html } = copiedFromBuffer('# Head\n\n- a')
+    expect(await pastedInput(html, text)).toEqual({ kind: 'text', text: '# Head\n\n- a' })
+  })
+
   it('is its HTML as Document text, or its text where the HTML says nothing', async () => {
     expect(await pastedInput('<h1>T</h1><p>a</p>', 'T\na')).toEqual({
       kind: 'text',
