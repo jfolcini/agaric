@@ -200,6 +200,58 @@ describe('pasting Markdown text in page mode', () => {
     ])
   })
 
+  it('makes `+` lines plain blocks at their depth and `1)` lines numbered ones, with no other Markdown in them', () => {
+    const { editor: ed, lists } = openWithLists([[A, 0, 'top']])
+    caret(ed, 0, 3)
+
+    paste(ed, 'Trip\n\n+ Pack\n  + Tent\n\n1) Go')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'top'],
+      [N1, 0, 'Trip'],
+      [N2, 0, 'Pack'],
+      [N3, 1, 'Tent'],
+      [expect.any(String), 0, 'Go'],
+    ])
+    const ids = rowsOf(ed.state.doc).map(([id]) => id)
+    expect(ids.map((id) => lists.styleOf(id))).toEqual(['none', 'none', 'none', 'none', 'ordered'])
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'top']])
+  })
+
+  it('takes the marker off one `+` line, put in the text as block mode puts it', () => {
+    const ed = open([[A, 0, 'buy ']])
+    caret(ed, 0, 4)
+    paste(ed, '+ milk')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'buy milk']])
+  })
+
+  it('keeps a plus that is no marker as text', () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+
+    paste(ed, '+1\n+34 600 11 22 33\n2 + 2\n+')
+
+    expect([...Array(4).keys()].map((i) => ed.state.doc.child(i).textContent)).toEqual([
+      '+1',
+      '+34 600 11 22 33',
+      '2 + 2',
+      '+',
+    ])
+  })
+
+  it('keeps a dash with a no-break space beside it as text, a block a line, as it is no marker', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    paste(ed, '\u00A0- x')
+    expect(ed.state.doc.childCount).toBe(1)
+    expect(ed.state.doc.textContent).toBe('a\u00A0- xb')
+
+    caret(ed, 0, 'a\u00A0- xb'.length)
+    paste(ed, '-\u00A0c\n-\u00A0d')
+    expect([1, 2].map((i) => ed.state.doc.child(i).textContent)).toEqual(['-\u00A0c', '-\u00A0d'])
+  })
+
   /** The text of the block the caret is in, up to it. */
   const beforeCaret = (ed: Editor): string => {
     const { $head } = ed.state.selection

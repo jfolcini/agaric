@@ -425,7 +425,7 @@ See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and 
   Editing as blocks, page, canvas or Markdown, zooming in, a dialog, or the app in the background keep it.
   Sync from your own devices keeps the undo history; an agent's write or a Markdown file read back into the page while it is open clears it, and the next `Ctrl+Z` takes back that write.
 - **A paste keeps what it is**: a list, a heading, a table or a web page's structure pastes as blocks, nested as it was, and one line of text pastes into the text.
-  Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
+  Text is read as the *Edit as Markdown* buffer reads it (`-`/`*` bulleted, `1.` numbered, `+` plain, `- [ ]` a task), HTML by its elements, those of Notion, Google Docs, Word, Logseq and Obsidian included.
 - **Where pasted blocks go** follows the cursor: at the end of a line or inside it they go below that block, at the start of a line above it, and an empty block is replaced; the line stays as it is.
   Plain paragraphs pasted inside a line split it there.
   With blocks selected they go below the selection.

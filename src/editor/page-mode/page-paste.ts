@@ -77,7 +77,12 @@ import type { Mappable } from '@tiptap/pm/transform'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
 import { inlineSize, posBeforeTail } from '@/components/block-tree/paste-into-block'
-import { onlyBlockPathReads, pasteOneLine, spliceAround } from '@/editor/extensions/html-paste'
+import {
+  LIST_LINE_RE,
+  onlyBlockPathReads,
+  pasteOneLine,
+  spliceAround,
+} from '@/editor/extensions/html-paste'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import { parse } from '@/editor/markdown-serializer'
 import {
@@ -120,9 +125,10 @@ function leavesOf(node: JSONContent): JSONContent[] {
 /**
  * Whether `text` reads as its own text: every character but whitespace kept, so
  * no marker, delimiter or escape was taken, and none of it marked (a bare URL
- * is a link).
+ * is a link). A `+` or `1)` line does not, which a block's own Markdown keeps as text.
  */
 function holdsNoMarkdown(text: string): boolean {
+  if (text.split('\n').some((line) => LIST_LINE_RE.test(line))) return false
   const leaves = leavesOf(parse(text) as JSONContent)
   const read = leaves.map((leaf) => leaf.text ?? '').join('')
   return (
@@ -623,7 +629,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             if (own !== null) {
               if (own.kind === 'blocks' && pasteOwnBlocks(view, own)) return true
               const literal = insideListOrTable(view.state.selection.$from)
-              if (literal && filledLines(own.text).length > 1) view.pasteText(text)
+              // Less the line ends after the text, as block mode's literal lines are.
+              if (literal && filledLines(own.text).length > 1)
+                view.pasteText(text.replace(/[\r\n]+$/, ''))
               else pasteDocument(view, html, own.text, true)
               return true
             }

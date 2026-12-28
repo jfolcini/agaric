@@ -793,8 +793,35 @@ describe('blocks of ours pasted where the block path cannot take them, or needs 
     other.commands.setTextSelection(posIn(other, 0, 2 + 'item'.length))
     send(other, 'paste', lines)
 
-    expect(texts(other).map((text) => text.trimEnd())).toEqual(['- itemone\n  two'])
+    expect(texts(other)).toEqual(['- itemone\n  two'])
     expect(routed).toEqual([])
+    other.commands.insertContent('!')
+    expect(texts(other)).toEqual(['- itemone\n  two!'])
+  })
+
+  it('in a list, words copied over a line break keep the space after them', () => {
+    const words = new DataTransfer()
+    const source = open([{ id: 'S', depth: 0, content: 'one\ntwo three' }])
+    source.commands.setTextSelection({ from: posIn(source, 0, 0), to: posIn(source, 0, 8) })
+    send(source, 'copy', words)
+    source.destroy()
+    const ed = open([{ id: 'A', depth: 0, content: '- item' }])
+    ed.commands.setTextSelection(posIn(ed, 0, 2))
+
+    send(ed, 'paste', words)
+
+    expect(texts(ed)).toEqual(['- one\n  two item'])
+  })
+
+  it('in a list, leave no empty line where the clipboard ends lines as Windows does', () => {
+    const copy = copyBlocksOf('one', 'two')
+    copy.setData('text/plain', copy.getData('text/plain').replaceAll('\n', '\r\n'))
+    const ed = open([{ id: 'A', depth: 0, content: '- item' }])
+    ed.commands.setTextSelection(posIn(ed, 0, 2 + 'item'.length))
+
+    send(ed, 'paste', copy)
+
+    expect(texts(ed)).toEqual(['- itemone\n  two'])
   })
 
   it('from a list to the next block, one undo takes the paste back', () => {
@@ -804,7 +831,7 @@ describe('blocks of ours pasted where the block path cannot take them, or needs 
 
     send(ed, 'paste', data)
 
-    expect(texts(ed)).toEqual(['- itone\n  two\n  \n  xt'])
+    expect(texts(ed)).toEqual(['- itone\n  twoxt'])
     ed.commands.undo()
     expect(texts(ed)).toEqual(['- item', 'next'])
   })
