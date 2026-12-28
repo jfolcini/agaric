@@ -209,8 +209,10 @@ async fn attachment_heirs(
     let mut heir_of: HashMap<&str, &str> = HashMap::new();
     for block in &namers {
         for named in block.content.split("attachment:").skip(1) {
-            let id = named.split(|c: char| !c.is_ascii_alphanumeric()).next();
-            heir_of.entry(id.unwrap_or_default()).or_insert(&block.id);
+            let id = named
+                .split_once(|c: char| !c.is_ascii_alphanumeric())
+                .map_or(named, |(id, _)| id);
+            heir_of.entry(id).or_insert(&block.id);
         }
     }
     let heirs = deleted.into_iter().filter_map(
