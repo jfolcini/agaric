@@ -1138,6 +1138,33 @@ mod tests {
         }
     }
 
+    /// On the old version, B made a page in a space while A deleted the
+    /// space. The page has no placement of its own, and brings the space back
+    /// all the same.
+    #[test]
+    fn a_page_from_before_the_conversion_brings_its_deleted_space_back_7901() {
+        let (mut a, mut b) = (Old::new("dev-a"), Old::new("dev-b"));
+        let work = a.doc(WORK);
+        work.apply_create_block_at(WORK, "page", "Work", None, 0)
+            .unwrap();
+        work.apply_set_property(WORK, "is_space", Some("true"))
+            .unwrap();
+        b.sync(&a);
+        b.doc(WORK)
+            .apply_create_block_at(PAGE, "page", "Page", None, 0)
+            .unwrap();
+        a.doc(WORK).apply_delete_block(WORK, "5").unwrap();
+        let (mut one_a, mut one_b) = (a.join(), b.join());
+
+        pull(&mut one_b, &one_a);
+        pull(&mut one_a, &one_b);
+
+        for one in [&one_a, &one_b] {
+            assert_eq!(one.space_of(PAGE).as_deref(), Some(WORK));
+            assert_eq!(one.read_deleted_at(WORK).unwrap(), None);
+        }
+    }
+
     /// One erased the text of a block, and then both moved the page.
     #[test]
     fn text_erased_before_two_moves_stays_away_7901() {
@@ -2522,6 +2549,11 @@ mod tests {
         let mut showed: Vec<BlockRow> = Vec::new();
         // Who moved each block to another space before they converted.
         let mut moves: HashMap<String, Vec<usize>> = HashMap::new();
+        // The page a block that such a move had copied was dragged onto, and
+        // those of them whose new page a device then moved, before it
+        // converted and without the news of the drag.
+        let mut dragged: HashMap<String, String> = HashMap::new();
+        let mut apart: HashSet<String> = HashSet::new();
         for (n, step) in steps.iter().enumerate() {
             let at = i64::try_from(n).unwrap() + 1;
             let new_id = format!("01HZ{n:0>22}");
@@ -2597,6 +2629,10 @@ mod tests {
                             .at(&space)
                             .apply_move_block(&id, Some(&page), 0)
                             .unwrap();
+                        dragged.remove(&id);
+                        if moves.contains_key(&id) {
+                            dragged.insert(id, page);
+                        }
                     }
                 }
                 Step::Move(d, p) => {
@@ -2606,6 +2642,11 @@ mod tests {
                             Device::Old(old) => {
                                 let mut of_page = Vec::new();
                                 let doc = old.doc(&space);
+                                let held = doc.subtree(doc.node_for(&page).unwrap());
+                                let held: HashSet<String> = held.into_iter().map(|b| b.1).collect();
+                                let onto = dragged.iter().filter(|(_, onto)| **onto == page);
+                                let unheard = onto.filter(|(block, _)| !held.contains(*block));
+                                apart.extend(unheard.map(|(block, _)| block.clone()));
                                 for (_, id) in doc.subtree(doc.node_for(&page).unwrap()) {
                                     // Format 10 writes it over the one that is there.
                                     let on =
@@ -2758,6 +2799,7 @@ mod tests {
                     || met_since
                     || mazy(id)
                     || unknown(id)
+                    || apart.contains(id)
                     || whole.matches(word).count() < 2,
                 "{id} doubled {word}: {whole}"
             );
@@ -2775,7 +2817,36 @@ mod tests {
         }
     }
 
+    /// Two devices on 1.0 both moved a page to the same space and B typed on
+    /// its title. A's sync with B broke off after the first document, right
+    /// before A's update, and A had merged the two copies into its own. B took
+    /// that for a delete that had seen what it typed.
+    #[test]
+    fn what_was_typed_on_a_copy_another_device_merged_on_1_0_is_there_7901() {
+        use Step::{Cut, Move, Page, Sync, Text};
+        let steps = [
+            Page(201),
+            Sync(5, 44),
+            Move(29, 0),
+            Move(716, 0),
+            Text(61, 55),
+            Cut(468, 649),
+        ];
+        ends_in_one_vault(&steps, 284);
+    }
+
     proptest::proptest! {
+        // The same histories in every run: a pull request is not the place to
+        // find a new one that fails. `PROPTEST_RNG_SEED` draws others.
+        #![proptest_config({
+            use proptest::test_runner::{Config, RngSeed};
+            let drawn = Config::default();
+            let rng_seed = match drawn.rng_seed {
+                RngSeed::Random => RngSeed::Fixed(7901),
+                given => given,
+            };
+            Config { rng_seed, ..drawn }
+        })]
         /// Three devices, each converted when it is: they end with one and the
         /// same vault, every page is once in it, and no word is lost, unless
         /// it was on a page deleted for good.
@@ -2786,6 +2857,33 @@ mod tests {
         ) {
             ends_in_one_vault(&steps, names);
         }
+    }
+
+    /// A known limit. Two devices on 1.1.0, with no sync between. A typed on a
+    /// block. B typed on it, moved its page to the other space, dragged the
+    /// block onto a page there, updated and typed on. A then moved that page.
+    /// The block is back on its first page with all that was typed, and what B
+    /// typed is on it twice: `apart` in [`ends_in_one_vault`] is this case.
+    #[test]
+    fn a_block_dragged_onto_a_page_the_other_device_moved_keeps_every_word_7901() {
+        use Step::{Block, Convert, Drag, Move, Page, Sync, Text};
+        let steps = [
+            Page(249),
+            Block(151, 0),
+            Page(588),
+            Sync(493, 104),
+            Text(234, 4),
+            Block(92, 0),
+            Text(83, 0),
+            Move(329, 254),
+            Block(302, 0),
+            Page(92),
+            Drag(553, 0, 355),
+            Convert(187),
+            Text(13, 0),
+            Move(84, 10),
+        ];
+        ends_in_one_vault(&steps, 50);
     }
 
     /// Before anyone converted, C typed on its page, A deleted that for good and

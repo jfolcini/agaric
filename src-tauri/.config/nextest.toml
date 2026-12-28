@@ -120,17 +120,14 @@ setup = "iroh-no-proxy-windows"
 #   * `spaces::move_sync_proptest` (#5712) — each case replays A's script
 #     and B's pull rounds from a pre-built seed, and full-suite contention
 #     stretches it toward the default window.
-#   * `spaces::two_device_move_proptest` (#7586) — each case builds two vaults
-#     and runs the real commands and imports; killed under load, passes alone.
-#   * `space_move_cmd_tests::move_beyond_one_undo_is_refused` (#5841) — it
-#     writes `MAX_REVERT_OPS` property values, then drops one fewer through
-#     the engine, so it runs far longer than its neighbours.
+#   * `spaces::two_device_move_proptest` (#7586) — each case runs the real
+#     commands and imports on two vaults; killed under load, passes alone.
 #   * `mirror_convergence::` — its proptest replays every generated script
 #     of edits through mirror ticks; killed under full-suite load, passes alone.
 #   * `large_batch_fanout_tests::` — each case writes a thousand blocks and
 #     drains what they queue; killed under full-suite load, passes alone.
 [[profile.default.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/write_the_conformance_fixture/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/)'
+filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/write_the_conformance_fixture/) | test(/move_sync_proptest::/) | test(/two_device_move_proptest::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
 # The weekly deep-checks lane (#4282). `scheduled-deep-checks.yml`'s `bench-perf-gates`

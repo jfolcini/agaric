@@ -14,14 +14,16 @@ use std::collections::HashMap;
 
 use proptest::prelude::*;
 use proptest::test_runner::{RngSeed, TestRunner};
+use tempfile::TempDir;
 use tokio::runtime::Runtime;
 
 use super::bootstrap::{SPACE_PERSONAL_ULID, SPACE_WORK_ULID};
 use super::two_device_move_tests::{Device, assert_same_notes, met, settle};
 use agaric_core::error::AppError;
 use agaric_core::ulid::BlockId;
+use agaric_engine::loro::snapshot::{rehydrate_registry, save_all_engines};
 
-// Each case builds two vaults and runs the real commands and import path.
+// Each case runs the real commands and import path on two vaults.
 const CASES: u32 = 48;
 const FIXED_SEED: u64 = 1;
 const SPACES: usize = 3;
@@ -121,6 +123,7 @@ where
         .prop_map(|(on_a, on_b, pull)| Round { on_a, on_b, pull })
 }
 
+#[derive(Clone)]
 struct Notes {
     pages: Vec<BlockId>,
     blocks: Vec<BlockId>,
@@ -345,11 +348,17 @@ impl Device {
     }
 }
 
-/// `b_only_writes`: A does nothing but move pages, and B nothing but write.
-async fn run_case(rounds: &[Round], b_only_writes: bool) {
+/// The two vaults every case starts from, built once: building them costs as
+/// much as the rounds that follow.
+struct Start {
+    dir: TempDir,
+    third: BlockId,
+    notes: Notes,
+}
+
+async fn start() -> Start {
     let (a, b) = (Device::new("device-A").await, Device::new("device-B").await);
     let third = a.space("Third").await;
-    let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, third.as_str()];
     let mut notes = Notes {
         pages: Vec::new(),
         blocks: Vec::new(),
@@ -366,6 +375,7 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
         notes.pages.push(page);
     }
     met(&a, &b).await;
+    let dir = TempDir::new().unwrap();
     for device in [&a, &b] {
         let last = sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
             .bind(device.id)
@@ -373,7 +383,33 @@ async fn run_case(rounds: &[Round], b_only_writes: bool) {
             .await
             .unwrap();
         notes.before.insert(device.id, last);
+        save_all_engines(&device.pool, device.registry()).await;
+        device.mat.shutdown();
+        sqlx::query("VACUUM INTO ?")
+            .bind(dir.path().join(device.id).to_str().unwrap())
+            .execute(&device.pool)
+            .await
+            .unwrap();
     }
+    Start { dir, third, notes }
+}
+
+async fn started(start: &Start, id: &'static str) -> Device {
+    let device = Device::on_a_copy_of(id, &start.dir.path().join(id)).await;
+    rehydrate_registry(&device.pool, device.registry(), id)
+        .await
+        .unwrap();
+    device
+}
+
+/// `b_only_writes`: A does nothing but move pages, and B nothing but write.
+async fn run_case(start: &Start, rounds: &[Round], b_only_writes: bool) {
+    let (a, b) = (
+        started(start, "device-A").await,
+        started(start, "device-B").await,
+    );
+    let spaces = [SPACE_PERSONAL_ULID, SPACE_WORK_ULID, start.third.as_str()];
+    let mut notes = start.notes.clone();
 
     for round in rounds {
         for op in &round.on_a {
@@ -433,11 +469,12 @@ fn check(rounds: impl Strategy<Value = Round>, b_only_writes: bool) {
     if config.rng_seed == RngSeed::Random {
         config.rng_seed = RngSeed::Fixed(FIXED_SEED);
     }
+    let start = Runtime::new().unwrap().block_on(start());
     let mut runner = TestRunner::new(config);
     let result = runner.run(&prop::collection::vec(rounds, 1..=4), |rounds| {
         Runtime::new()
             .unwrap()
-            .block_on(run_case(&rounds, b_only_writes));
+            .block_on(run_case(&start, &rounds, b_only_writes));
         Ok(())
     });
     if let Err(failure) = result {

@@ -86,20 +86,21 @@ tokio::task_local! {
     static LOWERED_CAP: usize;
 }
 
-/// Run `f` with [`ensure_batch_within_cap`] refusing past `cap`, so a test of
-/// a refusal need not build thousands of ops to reach it. A task `f` spawns
-/// keeps the real cap.
+/// Run `f` with [`ensure_batch_within_cap`] and every other user of
+/// [`or_lowered`] refusing past `cap`, so a test of a refusal need not build
+/// thousands of ops to reach it. A task `f` spawns keeps the real cap.
 #[cfg(any(test, feature = "test-util"))]
 pub async fn with_lowered_cap<F: Future>(cap: usize, f: F) -> F::Output {
     LOWERED_CAP.scope(cap, f).await
 }
 
-fn cap_in_force() -> usize {
+/// `cap`, or the one a test lowered it to (`with_lowered_cap`).
+pub fn or_lowered(cap: usize) -> usize {
     #[cfg(any(test, feature = "test-util"))]
-    if let Ok(cap) = LOWERED_CAP.try_with(|cap| *cap) {
-        return cap;
+    if let Ok(lowered) = LOWERED_CAP.try_with(|cap| *cap) {
+        return lowered;
     }
-    MAX_BATCH_BLOCK_IDS
+    cap
 }
 
 /// Reject an over-cap batch with the canonical
@@ -112,7 +113,7 @@ fn cap_in_force() -> usize {
 /// Callers still perform their own empty-list check separately; this helper
 /// only covers the upper-bound branch.
 pub fn ensure_batch_within_cap(subject: &str, len: usize) -> Result<(), AppError> {
-    let cap = cap_in_force();
+    let cap = or_lowered(MAX_BATCH_BLOCK_IDS);
     if len > cap {
         return Err(AppError::validation(format!(
             "{subject} length {len} exceeds maximum {cap}"

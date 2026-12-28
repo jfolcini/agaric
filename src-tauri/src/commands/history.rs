@@ -38,6 +38,11 @@ use super::*;
 /// error instead.
 pub const MAX_REVERT_OPS: usize = 5000;
 
+/// The most ops a write may append and still be taken back by one undo.
+pub(crate) fn one_undo_cap() -> usize {
+    pagination::or_lowered(MAX_REVERT_OPS)
+}
+
 /// The live children of `parent_id` in the order the read side shows them.
 async fn live_children_in_order(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
@@ -786,6 +791,7 @@ async fn keep_what_came_since(
 /// the undo it would redo next. The block then shows the text `reversed` wrote,
 /// but for what another device has written since. One taken back out of order
 /// leaves a text the ones before it do not fit, so the stacks start at it.
+/// The browser mock's twin is `isNextInOrder` (`src/lib/tauri-mock/revert.ts`).
 async fn is_next_in_order(
     tx: &mut CommandTx,
     block_id: &str,
@@ -1638,8 +1644,7 @@ async fn revert_ops_in_tx(
     // Phase 1: Validate all ops are reversible by computing their reverse payloads.
     let (reverses, computed_skipped, moves_recorded_priors) =
         compute_reverses_newest_first(tx, &ops, skip_non_reversible).await?;
-    let mut plan = plan_reverse_apply_order(&reverses, moves_recorded_priors);
-    plan.keep_unseen = keep_unseen;
+    let plan = plan_reverse_apply_order(&reverses, moves_recorded_priors, keep_unseen);
 
     // Phase 2: Apply all reverses inside the caller's IMMEDIATE transaction.
     // Collected in APPLICATION order tagged with the op's place in `reverses`,
@@ -1849,6 +1854,7 @@ struct ReverseApplyPlan<'a> {
 fn plan_reverse_apply_order(
     reverses: &[PendingReverse],
     moves_recorded_priors: bool,
+    keep_unseen: bool,
 ) -> ReverseApplyPlan<'_> {
     let distinct_move_group = !moves_recorded_priors
         && reverses.len() > 1
@@ -1923,7 +1929,7 @@ fn plan_reverse_apply_order(
         distinct_move_group,
         group_target_parent,
         apply_order,
-        keep_unseen: false,
+        keep_unseen,
     }
 }
 
@@ -5533,7 +5539,7 @@ mod tests {
             pending_move(2, "B", "Q", 0),
             pending_move(1, "A", "P", 0),
         ];
-        let plan = plan_reverse_apply_order(&reverses, false);
+        let plan = plan_reverse_apply_order(&reverses, false, false);
         assert!(plan.distinct_move_group);
         assert_eq!(plan.apply_order, vec![2, 0, 1]);
         assert_eq!(plan.group_target_parent.len(), 3);
@@ -5552,7 +5558,7 @@ mod tests {
             pending_move(2, "B", "Q", 0),
             pending_move(1, "A", "P", 0),
         ];
-        let plan = plan_reverse_apply_order(&reverses, true);
+        let plan = plan_reverse_apply_order(&reverses, true, false);
         assert!(!plan.distinct_move_group);
         assert_eq!(plan.apply_order, vec![0, 1, 2]);
         assert!(plan.group_target_parent.is_empty());
@@ -5563,7 +5569,7 @@ mod tests {
     #[test]
     fn plan_reverse_apply_order_keeps_lifo_for_a_same_block_move_sequence() {
         let reverses = vec![pending_move(2, "A", "Q", 0), pending_move(1, "A", "P", 3)];
-        let plan = plan_reverse_apply_order(&reverses, false);
+        let plan = plan_reverse_apply_order(&reverses, false, false);
         assert!(!plan.distinct_move_group);
         assert_eq!(plan.apply_order, vec![0, 1]);
         assert!(plan.group_target_parent.is_empty());
@@ -5592,7 +5598,7 @@ mod tests {
             pending_move(2, "C", "P", 0),
             pending_move(1, "A", "P", 2),
         ];
-        let plan = plan_reverse_apply_order(&reverses, false);
+        let plan = plan_reverse_apply_order(&reverses, false, false);
         assert!(!plan.distinct_move_group);
         assert_eq!(plan.apply_order, vec![0, 1, 2]);
         assert!(plan.group_target_parent.is_empty());

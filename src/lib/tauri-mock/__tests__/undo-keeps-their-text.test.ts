@@ -56,6 +56,23 @@ describe('undo of an edit another device has added to', () => {
     ['buy', 'buy milk', 'buy and eat', 'buy and eat milk'],
     ['X or tea', 'tea or tea', 'X or tea, tea', 'tea or tea, tea'],
     ['a X c', 'a b c', 'a Y c', null],
+    // The cases of `their_changes_on_both_sides_of_the_text_taken_back_are_kept`.
+    ['milk bread eggs', 'milk eggs', 'buy milk bread eggs today', 'buy milk eggs today'],
+    ['milk eggs', 'milk bread eggs', 'buy milk eggs today', 'buy milk bread eggs today'],
+    ['Xa', 'a', 'PXQa', 'PQa'],
+    ['buy X', 'buy red', 'buy dry X wine', 'buy dry red wine'],
+    ['abcd', 'abXcd', 'ad', 'aXd'],
+    ['abcd', 'abXcd', 'aPbcQd', 'aPbXcQd'],
+    ['a X b', 'a b', 'X a X b X', 'X a b X'],
+    ['buy X', 'buy red wine', 'dry redX!', 'dry red wine!'],
+    ['buy X', 'buy ', 'buy ', 'buy '],
+    ['buy X', 'buy', 'go buy X or X!', 'go buy or X!'],
+    ['X buy', 'buy', '!X buy X it', '!buy X it'],
+    ['to go', 'to e go', 'ee', 'ee '],
+    ['X', 'one two three', 'two X', 'one two three'],
+    ['X', 'one two three', 'X two', 'one two three'],
+    ['one two', 'one', 'an one twain!', null],
+    ['aXXb', 'ab', '', null],
   ])('%s, found as %s and now %s, goes to %s', (wrote, found, now, takenBack) => {
     expect(takeEditBack(wrote, found, now)).toBe(takenBack)
   })
