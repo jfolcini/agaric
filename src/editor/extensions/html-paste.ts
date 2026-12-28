@@ -199,7 +199,7 @@ export async function convertAndInsert(
  * A list line with text, `-`, `*`, `+`, `1.` or `1)` and a space: the shape
  * copy writes for one bulleted or numbered block.
  */
-const LIST_LINE_RE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/
+export const LIST_LINE_RE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/
 
 /**
  * Plain text to paste as blocks rather than into the editor: more than one

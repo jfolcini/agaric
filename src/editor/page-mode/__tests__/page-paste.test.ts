@@ -240,6 +240,18 @@ describe('pasting Markdown text in page mode', () => {
     ])
   })
 
+  it('keeps a dash with a no-break space beside it as text, a block a line, as it is no marker', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    paste(ed, '\u00A0- x')
+    expect(ed.state.doc.childCount).toBe(1)
+    expect(ed.state.doc.textContent).toBe('a\u00A0- xb')
+
+    caret(ed, 0, 'a\u00A0- xb'.length)
+    paste(ed, '-\u00A0c\n-\u00A0d')
+    expect([1, 2].map((i) => ed.state.doc.child(i).textContent)).toEqual(['-\u00A0c', '-\u00A0d'])
+  })
+
   /** The text of the block the caret is in, up to it. */
   const beforeCaret = (ed: Editor): string => {
     const { $head } = ed.state.selection

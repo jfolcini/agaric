@@ -77,7 +77,12 @@ import type { Mappable } from '@tiptap/pm/transform'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
 import { inlineSize, posBeforeTail } from '@/components/block-tree/paste-into-block'
-import { onlyBlockPathReads, pasteOneLine, spliceAround } from '@/editor/extensions/html-paste'
+import {
+  LIST_LINE_RE,
+  onlyBlockPathReads,
+  pasteOneLine,
+  spliceAround,
+} from '@/editor/extensions/html-paste'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import { parse } from '@/editor/markdown-serializer'
 import {
@@ -118,18 +123,12 @@ function leavesOf(node: JSONContent): JSONContent[] {
 }
 
 /**
- * What makes one line with text a list item, as block mode tells one (`-`, `*`, `+`, `1.` or `1)`),
- * or a heading, whose `#`s it captures.
- */
-const LINE_MARKER = /^(?:\s*(?:[-*+]|\d{1,9}[.)])|(#{1,6}))\s+(?=\S)/
-
-/**
  * Whether `text` reads as its own text: every character but whitespace kept, so
  * no marker, delimiter or escape was taken, and none of it marked (a bare URL
  * is a link). A `+` or `1)` line does not, which a block's own Markdown keeps as text.
  */
 function holdsNoMarkdown(text: string): boolean {
-  if (text.split('\n').some((line) => LINE_MARKER.test(line))) return false
+  if (text.split('\n').some((line) => LIST_LINE_RE.test(line))) return false
   const leaves = leavesOf(parse(text) as JSONContent)
   const read = leaves.map((leaf) => leaf.text ?? '').join('')
   return (
@@ -186,6 +185,12 @@ export function pastedBlocks(text: string, written = false): PastedBlock[] {
 function filledLines(text: string): string[] {
   return text.split(/\r\n?|\n/).filter((line) => line.trim() !== '')
 }
+
+/**
+ * What makes one line with text a list item, as block mode tells one (`-`, `*`, `+`, `1.` or `1)`),
+ * or a heading, whose `#`s it captures.
+ */
+const LINE_MARKER = /^(?:\s*(?:[-*+]|\d{1,9}[.)])|(#{1,6}))\s+(?=\S)/
 
 /** Whether `selection` leaves nothing of the block it is in, or is of whole blocks. */
 function leavesBlank({ $from, $to }: Selection): boolean {
@@ -625,7 +630,8 @@ export const PagePaste = Extension.create<PagePasteOptions>({
               if (own.kind === 'blocks' && pasteOwnBlocks(view, own)) return true
               const literal = insideListOrTable(view.state.selection.$from)
               // Less the line end a copy of blocks ends in, as block mode's literal lines are.
-              if (literal && filledLines(own.text).length > 1) view.pasteText(text.trimEnd())
+              if (literal && filledLines(own.text).length > 1)
+                view.pasteText(text.replace(/[\r\n]+$/, ''))
               else pasteDocument(view, html, own.text, true)
               return true
             }
