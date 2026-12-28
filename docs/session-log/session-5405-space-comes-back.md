@@ -30,4 +30,4 @@ Review (an independent session on the pushed branch), nine findings:
 
 Its second look, five findings: a file on the day counts as written on; the space is tested before the day is read; the test's delete-for-good half stops where the app would have placed the day; the set of deleted spaces is a set; two lines of this log.
 
-Ran: `cargo nextest run -p agaric-engine`, `just test-be-related`, `just clippy`, the random histories above, and `just mutants-diff` (MUTANTS).
+Ran: `cargo nextest run -p agaric-engine`, `just test-be-related`, `just clippy`, the random histories above, and `just mutants-diff` without the random conversion test: 16 mutants, 14 caught, 2 that do not compile, none missed.
