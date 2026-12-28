@@ -147,6 +147,7 @@ describe('which pastes go to block mode’s block path', () => {
     ['one plain line', 'see me', 5, false],
     ['plain lines', 'one\n\ntwo', 5, false],
     ['one list line naming a page, after text', '- see [[Fresh page]]', 5, true],
+    ['front matter alone naming a page', '---\nup: "[[Fresh page]]"\n---', 5, false],
   ])('%s: %s', (_, text, at, expected) => {
     const ed = open([{ id: 'A', depth: 0, content: 'Hello' }])
     ed.commands.setTextSelection(posIn(ed, 0, at))

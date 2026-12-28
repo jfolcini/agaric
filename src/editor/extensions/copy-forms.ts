@@ -13,7 +13,7 @@ import { copiedForms, copiedTextForms } from '@/editor/block-clipboard'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-document'
-import { copiedDocumentText } from '@/editor/pasted-input'
+import { copiedDocumentText, isBufferCopy } from '@/editor/pasted-input'
 import type { DocNode } from '@/editor/types'
 import { type CopiedForms, rememberCopy, writeCopy } from '@/lib/clipboard'
 
@@ -115,7 +115,13 @@ export const CopyForms = Extension.create<CopyFormsOptions>({
               if (handedOn || view.state.selection.$from.parent.type.spec.code) return false
               const data = event.clipboardData
               const html = data?.getData('text/html') ?? ''
-              const text = copiedDocumentText(html, data?.getData('text/plain') ?? '')
+              const plain = data?.getData('text/plain') ?? ''
+              if (isBufferCopy(html)) {
+                event.preventDefault()
+                pasteForms(view, plain, null)
+                return true
+              }
+              const text = copiedDocumentText(html, plain)
               const own = text === null ? null : ownHtml(view, text)
               if (text === null || own === null) return false
               event.preventDefault()

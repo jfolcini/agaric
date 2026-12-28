@@ -215,6 +215,8 @@ frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (mark
 frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (patch.tr.docChanged) view.dispatch(patch.tr)
 # page-paste: `true` arm: ProseMirror then parses the text too, and `handlePaste` lands `read` and not that slice (open at its start, so never `holdsWholeBlocks`), so it costs a second parse and no more; the `false` arm shares this key and is killed by the one-line paste tests
 frontend	src/editor/page-mode/page-paste.ts	ConditionalExpression	8	1	return read === null ? null : Slice.empty
+# page-paste: `every` differs from `some` only where no line holds text, and such text reads as no block, which is null either way
+frontend	src/editor/page-mode/page-paste.ts	MethodExpression	26	1	if (lines.length < 2 && !lines.some(isBlock)) return null
 # page-paste: `undefined` where nothing made room yet: `landNodes` and `applyRemote` only ask whether there is a room, and until a paste makes one `apply` gives one or the other
 frontend	src/editor/page-mode/page-paste.ts	ArrowFunction	7	1	init: () => null,
 # page-mode-switch: each row matched has one of the two ids.

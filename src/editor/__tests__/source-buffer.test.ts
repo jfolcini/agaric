@@ -849,10 +849,16 @@ describe('the clipboard', () => {
     expect(readLines(ed.state.doc).text).toBe('- [ ] milk\n  priority:: 1\n')
   })
 
-  it('HTML from elsewhere pastes as its text', () => {
+  it.each([
+    ['HTML from elsewhere', '<ul><li><strong>x</strong></li><li>y</li></ul>'],
+    [
+      'a Markdown preview, its lines numbered in our attribute,',
+      '<ul data-source-line="1"><li data-source-line="1"><b>x</b></li><li data-source-line="2">y</li></ul>',
+    ],
+  ])('%s pastes as its text', (_, html) => {
     const ed = build([['', null]])
     const data = new DataTransfer()
-    data.setData('text/html', '<ul><li><strong>x</strong></li><li>y</li></ul>')
+    data.setData('text/html', html)
     data.setData('text/plain', '- **x**\n- y')
 
     clipboard(ed, 'paste', data)

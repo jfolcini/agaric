@@ -10,11 +10,22 @@
  * blocks here, so that a paste of it moves them (`paste_blocks`).
  */
 
+import { parsePastedText } from '@/editor/source-buffer-document'
 import type { PasteInput } from '@/lib/bindings'
 import { plainCopySource } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 
 export const COPIED_BLOCKS_ATTRIBUTE = 'data-agaric-blocks'
+
+/** Marks the lines a copy from *Edit as Markdown* puts on the clipboard. */
+export const SOURCE_LINE_ATTR = 'data-source-line'
+
+/**
+ * Whether `html` is a copy from *Edit as Markdown*, which is for a paste into a buffer, where its
+ * lines keep their ids; anywhere else they are their text, as from a text file. Markdown previews
+ * number their lines in the same attribute, which a buffer leaves empty.
+ */
+export const isBufferCopy = (html: string): boolean => html.includes(`${SOURCE_LINE_ATTR}=""`)
 
 export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
 
@@ -105,7 +116,7 @@ export async function htmlToDocument(body: ParentNode): Promise<string> {
 export async function pastedInput(html: string, plain: string): Promise<PasteInput | null> {
   const own = ownCopy(html, plain)
   if (own !== null) return own
-  const body = parseUsableHtmlBody(html)
+  const body = isBufferCopy(html) ? null : parseUsableHtmlBody(html)
   if (body !== null) {
     try {
       const text = await htmlToDocument(body)
@@ -114,5 +125,7 @@ export async function pastedInput(html: string, plain: string): Promise<PasteInp
       logger.warn('pastedInput', 'HTML conversion failed; pasting its text', undefined, err)
     }
   }
-  return plain.trim() === '' ? null : { kind: 'text', text: plain }
+  if (plain.trim() === '') return null
+  // Front matter alone reads as no block; past the first line it is no front matter, so its lines are.
+  return { kind: 'text', text: parsePastedText(plain).length === 0 ? `\n${plain}` : plain }
 }

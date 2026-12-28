@@ -200,9 +200,10 @@ function leavesBlank({ $from, $to }: Selection): boolean {
 }
 
 /**
- * The blocks to paste for `text`, or null for one line to put in the text. A list line is a
- * block, but one `fromHtml` in a block that keeps text is a part of an item, copied inside its
- * element as browsers copy it, unless it is a task. A heading is one where nothing else is.
+ * The blocks to paste for `text`, or null where it goes in as text: one line, or front matter alone,
+ * which reads as no block. A list line is a block, but one `fromHtml` in a block that keeps text is a
+ * part of an item, copied inside its element as browsers copy it, unless it is a task. A heading is
+ * one where nothing else is.
  */
 function asBlocks(text: string, selection: Selection, fromHtml: boolean): PastedBlock[] | null {
   if (insideListOrTable(selection.$from)) return null
@@ -214,7 +215,9 @@ function asBlocks(text: string, selection: Selection, fromHtml: boolean): Pasted
     return marker[1] === undefined && (!fromHtml || isTask)
   }
   const lines = filledLines(text)
-  return lines.length > 1 || lines.some(isBlock) ? pastedBlocks(text, fromHtml) : null
+  if (lines.length < 2 && !lines.some(isBlock)) return null
+  const blocks = pastedBlocks(text, fromHtml)
+  return blocks.length === 0 ? null : blocks
 }
 
 /** `blocks` as new blocks under `depth`. */
@@ -393,7 +396,9 @@ function takesBlockPath({ $from, $to }: Selection): boolean {
 
 /** Whether `text`, pasted over `selection`, names a page or holds a foreign form, which only it reads. */
 export function goesToBlockPath(text: string, selection: Selection): boolean {
-  return takesBlockPath(selection) && onlyBlockPathReads(text)
+  if (!takesBlockPath(selection) || !onlyBlockPathReads(text)) return false
+  // It refuses text that reads as no block, front matter alone.
+  return parsePastedText(text).length > 0
 }
 
 /** Keep `paste` on the range it was pasted over, before any text typed at it. */
@@ -652,7 +657,13 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
             if (inCode || html !== '' || clipboard.files.length > 0) return false
-            return filledLines(text).length === 1 && pasteOneLine(view, text, false)
+            const lines = filledLines(text).length
+            // Front matter alone: its lines, less the line ends after them.
+            if (lines > 1 && !insideListOrTable(view.state.selection.$from)) {
+              view.pasteText(text.replace(/[\r\n]+$/, ''))
+              return true
+            }
+            return lines === 1 && pasteOneLine(view, text, false)
           },
         },
       }),

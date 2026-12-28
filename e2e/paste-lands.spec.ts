@@ -463,6 +463,75 @@ test.describe('Page mode pastes what the block editor would @editor @pages @mark
   })
 })
 
+test.describe('Lines copied from Edit as Markdown paste as blocks @editor @pages @markdown', () => {
+  const SOURCE: [number, string][] = [
+    [0, '# Head'],
+    [0, 'some **bold** text'],
+    [0, 'Trip'],
+    [1, 'Pack'],
+  ]
+
+  for (const mode of ['blocks', 'page'] as const) {
+    test(`and front matter alone as its lines, in ${mode} mode`, async ({ page }) => {
+      const from = `Buffer copied for ${mode}`
+      const title = `Buffer pasted in ${mode}`
+      await seedPage(page, from, SOURCE)
+      const { pageId, ids } = await seedPage(page, title, [
+        [0, 'line'],
+        [0, 'see '],
+      ])
+      const goTo = async (block: number, blocks: number): Promise<void> => {
+        if (mode === 'page') {
+          await settledIds(page, pageId, blocks)
+          await caret(page, block, 'end')
+        } else {
+          await focusBlockById(page, (await storedIds(page, pageId))[block] as string)
+          await page.keyboard.press('End')
+        }
+      }
+      await openPage(page, from)
+      await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit as Markdown', exact: true }).click()
+      const buffer = page.getByTestId('page-source-editor')
+      await expect(buffer).toBeFocused()
+      await expect(buffer).toContainText('Pack')
+      await page.keyboard.press('Control+a')
+      await page.keyboard.press('Control+c')
+      await page.keyboard.press('Escape')
+      await expect(buffer).toBeHidden()
+      if (mode === 'page') await openInPageMode(page, title, ids.length)
+      else await openPage(page, title)
+
+      await goTo(0, 2)
+      await page.keyboard.press('Control+v')
+      const pasted = [[0, 'line'], ...SOURCE, [0, 'see ']]
+      await expect.poll(() => stored(page, pageId)).toEqual(pasted)
+
+      await goTo(5, 6)
+      await copyElsewhere(page, '---\ntitle: x\n---\n')
+      await page.keyboard.press('Control+v')
+      if (mode === 'blocks') await blurEditors(page)
+      const lines =
+        mode === 'page'
+          ? [
+              [0, 'see ---'],
+              [0, 'title: x'],
+              [0, '\\---'],
+            ]
+          : [[0, 'see ---\ntitle: x\n\\---']]
+      const kept = [[0, 'line'], ...SOURCE, ...lines]
+      await expect.poll(() => stored(page, pageId)).toEqual(kept)
+
+      await openPageByTitle(page, 'Getting Started')
+      await openPageByTitle(page, title)
+      const shown =
+        mode === 'page' ? `${PAGE_EDITOR} [data-page-block]` : '[data-testid="sortable-block"]'
+      await expect(page.locator(shown)).toHaveCount(kept.length)
+      expect(await stored(page, pageId)).toEqual(kept)
+    })
+  }
+})
+
 test.describe('A paste on a selected block (#7964) @editor', () => {
   test("keeps a web page's formatting and nesting, selects what it brought, and pastes again after it", async ({
     page,
@@ -488,6 +557,24 @@ test.describe('A paste on a selected block (#7964) @editor', () => {
     const all = await storedIds(page, pageId)
     await expectSelected(page, all.slice(5, 8))
     await expect(row(page, all[7] as string)).toBeInViewport()
+  })
+
+  test("puts a file's front matter alone below it, as blocks", async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Front matter on a block', [[0, 'first']])
+    await openPage(page, 'Front matter on a block')
+    await selectBlock(page, ids[0] as string)
+    await copyElsewhere(page, '---\ntitle: x\n---\n')
+
+    await page.keyboard.press('Control+v')
+
+    await expect
+      .poll(() => stored(page, pageId))
+      .toEqual([
+        [0, 'first'],
+        [0, '---'],
+        [0, 'title: x'],
+        [0, '---'],
+      ])
   })
 })
 

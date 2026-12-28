@@ -189,7 +189,8 @@ Every line shows its Markdown exactly as typed, with no formatting applied.
 The title and attachments are not in it.
 
 - **Each line keeps its block**: moving a block's lines (cut and paste, or drag) moves the block, deleting them deletes it, and joining two blocks keeps the first.
-  A copy pasted, and lines pasted from elsewhere, are new blocks; copying out of the buffer gives plain text.
+  A copy pasted, and lines pasted from elsewhere, are new blocks.
+  Lines copied out of the buffer paste into a page as the same text from a file does, as blocks, and into other apps as plain text.
 - **Keys** work as in the block editor, on the blocks the lines hold: `Enter` starts a sibling block, `Shift+Enter` breaks the line, `Tab` / `Shift+Tab` indent and outdent a block with its children, and every block keeps its id; one `Ctrl+Z` undoes each.
   The full list is in [keyboard.md](keyboard.md#edit-as-markdown).
 - **Pickers write Markdown**: `[[` writes `[[Title]]`, `#` writes `#name`, and `((` writes `((ID))`; *Create* writes the name as typed, and the save creates the page or tag.

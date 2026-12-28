@@ -25,7 +25,7 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
-import { copiedDocumentText } from '@/editor/pasted-input'
+import { copiedDocumentText, isBufferCopy, SOURCE_LINE_ATTR } from '@/editor/pasted-input'
 import {
   fenceAfter,
   fenceBefore,
@@ -49,9 +49,6 @@ export interface SourceLines {
   /** One entry per line of `text`: the id of the block that starts on it. */
   lineIds: Array<string | null>
 }
-
-/** Marks the lines a copy from a buffer puts on the clipboard, so a paste knows them. */
-const SOURCE_LINE_ATTR = 'data-source-line'
 
 const SourceDocument = Node.create({ name: 'doc', topNode: true, content: 'line+' })
 
@@ -216,9 +213,7 @@ function incoming(
   pageIds: ReadonlySet<string | null>,
 ): Slice {
   const html = data?.getData('text/html') ?? ''
-  return html.includes(SOURCE_LINE_ATTR)
-    ? withPageIds(slice, pageIds)
-    : textLines(schema, textIn(data))
+  return isBufferCopy(html) ? withPageIds(slice, pageIds) : textLines(schema, textIn(data))
 }
 
 /**

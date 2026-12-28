@@ -66,6 +66,7 @@ import type { OutlineBlock } from '@/editor/html-to-blocks'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
 import { ownCopy, parseUsableHtmlBody } from '@/editor/pasted-input'
+import { parsePastedText } from '@/editor/source-buffer-document'
 import type { DocNode } from '@/editor/types'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -500,7 +501,9 @@ export const HtmlPaste = Extension.create({
               if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
                 return pasteOneLine(view, text, own !== null)
               }
-              dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
+              // Front matter alone reads as no block, which the block path refuses.
+              if (parsePastedText(text).length === 0) insertLiteralLines(view, plainText)
+              else dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
               return true
             }
 

@@ -30,7 +30,9 @@ import type { EditorView } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
+import { CopyForms, pasteForms } from '@/editor/extensions/copy-forms'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { parse } from '@/editor/markdown-serializer'
@@ -137,6 +139,7 @@ async function buildEditor(content: object): Promise<Editor> {
       TableCell,
       BulletList,
       ListItem,
+      CopyForms,
       HtmlPaste,
     ],
     content,
@@ -650,6 +653,62 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
       splice: { before: '', after: '' },
       asText: expect.any(String),
     })
+  })
+
+  describe('lines copied from Edit as Markdown', () => {
+    function pasteFromBuffer(ed: Editor, source: string): void {
+      const { text, html } = copiedFromBuffer(source)
+      expect([text, html.includes('data-pm-slice')]).toEqual([source, true])
+      pasteForms(ed.view, text, html)
+    }
+
+    it.each(['# Head\n\n**b**\n\n- one\n  - two', '- item'])(
+      'go to the block path as their text: %j',
+      async (text) => {
+        editor = await buildEditor(HELLO_WORLD)
+        editor.commands.setTextSelection(7)
+
+        pasteFromBuffer(editor, text)
+
+        expect(dispatchBlockCommand).toHaveBeenCalledExactlyOnceWith(
+          'PASTE_BLOCKS',
+          expect.objectContaining({
+            input: { kind: 'text', text },
+            splice: { before: 'Hello ', after: 'world' },
+          }),
+        )
+      },
+    )
+
+    it.each([
+      ['\\*big\\* ', 'Hello *big* world'],
+      ['big ', 'Hello big world'],
+    ])('go in the text when they are one: %j', async (text, line) => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      pasteFromBuffer(editor, text)
+
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+      expect(htmlBodyToOutline).not.toHaveBeenCalled()
+      expect(editor.state.doc.textContent).toBe(line)
+    })
+  })
+
+  it('pastes a file’s front matter alone as its lines, over the selection', async () => {
+    editor = await buildEditor(HELLO_BIG_WORLD)
+    editor.commands.setTextSelection({ from: 7, to: 11 })
+
+    expect(paste(editor, '---\ntitle: x\n---\n')).toBe(true)
+
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+    expect(editor.getJSON().content?.[0]?.content).toEqual([
+      { type: 'text', text: 'Hello ---' },
+      { type: 'hardBreak' },
+      { type: 'text', text: 'title: x' },
+      { type: 'hardBreak' },
+      { type: 'text', text: '---world' },
+    ])
   })
 
   it.each([
