@@ -39,15 +39,14 @@ export function rebaseEdit(baseText: string, toText: string, currentText: string
  * they touch is written once. `null` when `nowText` no longer holds that text.
  */
 export function takeEditBack(wroteText: string, foundText: string, nowText: string): string | null {
+  if (nowText === foundText) return nowText
   const wrote = Array.from(wroteText)
   const now = Array.from(nowText)
   const [start, end, putBack] = splice(wrote, Array.from(foundText))
   const [theirStart, theirEnd] = splice(wrote, now)
-  const endsHere = theirEnd === start
-  const startsHere = end === theirStart
+  const endsHere = theirEnd <= start
+  const startsHere = end <= theirStart
   const holdsIt = !endsHere && !startsHere
-  const apart = holdsIt ? rebaseEdit(wroteText, foundText, nowText) : null
-  if (apart !== null) return apart
   const around: Around = [wrote.slice(0, start), wrote.slice(start, end), wrote.slice(end)]
   const first = Math.min(theirStart, start)
   const last = now.length - Math.min(wrote.length - theirEnd, wrote.length - end) - (end - start)

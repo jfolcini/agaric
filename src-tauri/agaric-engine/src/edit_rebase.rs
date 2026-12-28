@@ -78,22 +78,25 @@ pub fn rebase_edit(base: &str, to_text: &str, current: &str) -> Option<String> {
 /// changed after it are two changes, and both stay. What `now` and the text put
 /// back both hold where they touch is written once: another device's own undo
 /// writes a text both had erased as new text, so it is there already.
+///
+/// A device that wrote the whole line anew left none of the text around the
+/// text taken back, and a short text is then found in its new words by chance:
+/// the undo changes a word there. Putting back the whole old text instead would
+/// lose that line.
 #[must_use]
 pub fn take_edit_back(wrote: &str, found: &str, now: &str) -> Option<String> {
+    if now == found {
+        return Some(now.to_owned());
+    }
     let (start, end, put_back) = splice(wrote, found);
     let (their_start, their_end, _) = splice(wrote, now);
-    // A splice that ends where the text taken back starts, or starts where it
-    // ends, may share text with the text put back. Any other that merges is apart.
-    let (ends_here, starts_here) = (their_end == start, end == their_start);
+    let (ends_here, starts_here) = (their_end <= start, end <= their_start);
     let holds_it = !ends_here && !starts_here;
-    if holds_it && let apart @ Some(_) = rebase_edit(wrote, found, now) {
-        return apart;
-    }
     let (before, rest) = wrote.split_at(start);
     let (taken, after) = rest.split_at(end - start);
     // Outside their one splice `now` is `wrote`, so the text taken back starts
-    // between these two: at the last if the splice ends there, at the first if
-    // it starts there, and anywhere if it holds that text.
+    // between these two: at the last if the splice ends before it, at the first
+    // if it starts after it, and anywhere if it holds that text.
     let first = their_start.min(start);
     let last = now
         .len()
@@ -336,6 +339,14 @@ mod tests {
             ("buy X", "buy red wine", "dry redX!", "dry red wine!"),
             // They took the same text out.
             ("buy X", "buy ", "buy ", "buy "),
+            // Of two places that hold it, the one with more left before it, or after it.
+            ("buy X", "buy", "go buy X or X!", "go buy or X!"),
+            ("X buy", "buy", "!X buy X it", "!buy X it"),
+            // One text of theirs is not cut in two by the text put back.
+            ("to go", "to e go", "ee", "ee "),
+            // Theirs is part of the text put back, before it or after it.
+            ("X", "one two three", "two X", "one two three"),
+            ("X", "one two three", "X two", "one two three"),
         ] {
             assert_eq!(
                 take_edit_back(wrote, found, now).as_deref(),

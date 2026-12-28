@@ -66,6 +66,11 @@ describe('undo of an edit another device has added to', () => {
     ['a X b', 'a b', 'X a X b X', 'X a b X'],
     ['buy X', 'buy red wine', 'dry redX!', 'dry red wine!'],
     ['buy X', 'buy ', 'buy ', 'buy '],
+    ['buy X', 'buy', 'go buy X or X!', 'go buy or X!'],
+    ['X buy', 'buy', '!X buy X it', '!buy X it'],
+    ['to go', 'to e go', 'ee', 'ee '],
+    ['X', 'one two three', 'two X', 'one two three'],
+    ['X', 'one two three', 'X two', 'one two three'],
     ['one two', 'one', 'an one twain!', null],
     ['aXXb', 'ab', '', null],
   ])('%s, found as %s and now %s, goes to %s', (wrote, found, now, takenBack) => {
