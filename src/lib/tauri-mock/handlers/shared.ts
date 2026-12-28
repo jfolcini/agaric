@@ -859,22 +859,20 @@ export const returnUndefined: Handler = () => undefined
 let mockClipboardText = ''
 export const clipboardWriteText: Handler = (args) => {
   mockClipboardText = ((args as Record<string, unknown>)['text'] as string | undefined) ?? ''
-  // The browser's too, which a pressed Ctrl+V pastes: the system has one. A page that may not
-  // write it pastes from this one.
-  const done = () => null
-  return navigator.clipboard?.writeText(mockClipboardText).then(done, done) ?? null
+  // The browser's too, which a pressed Ctrl+V pastes: the system has one. A refusal fails the copy,
+  // or that Ctrl+V would paste what was there before.
+  return navigator.clipboard?.writeText(mockClipboardText).then(() => null) ?? null
 }
 /** `write_html`: `read_text` answers with its plain alternative, as the system clipboard does. */
 export const clipboardWriteHtml: Handler = (args) => {
   const { html, altText } = args as { html: string; altText?: string }
   mockClipboardText = altText ?? ''
-  const done = () => null
   if (typeof ClipboardItem === 'undefined') return null
   const forms = new ClipboardItem({
     'text/html': new Blob([html], { type: 'text/html' }),
     'text/plain': new Blob([mockClipboardText], { type: 'text/plain' }),
   })
-  return navigator.clipboard?.write([forms]).then(done, done) ?? null
+  return navigator.clipboard?.write([forms]).then(() => null) ?? null
 }
 export const clipboardReadText: Handler = () => mockClipboardText
 // Not annotated `: Handler` — the precise inferred return type (a full page

@@ -22,6 +22,7 @@ import { cutBlocks, reportCopyFailed, selectionByPage } from '@/components/block
 import { pastedInput } from '@/editor/pasted-input'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { readText } from '@/lib/clipboard'
+import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
 import { t } from '@/lib/i18n'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -92,6 +93,7 @@ function reportPasteFailure(err: unknown): void {
 /** Paste what the clipboard holds below `anchorId`, and select it. */
 export async function pasteFromClipboard(anchorId: string): Promise<void> {
   try {
+    await copyInFlight()
     await pasteBelow(anchorId, await readClipboard())
   } catch (err) {
     reportPasteFailure(err)
@@ -120,7 +122,8 @@ export function useBlockPaste(
       if (selected === null) return
       if (isCut) {
         e.preventDefault()
-        void cutBlocks(selectionByPage(pageStore, selected), clearSelected).catch(reportCopyFailed)
+        const cut = cutBlocks(selectionByPage(pageStore, selected), clearSelected)
+        void holdPastesUntil(cut).catch(reportCopyFailed)
         return
       }
       clearTimeout(readInstead)
@@ -136,8 +139,10 @@ export function useBlockPaste(
         plain: e.clipboardData?.getData('text/plain') ?? '',
       }
       if (selected === null || (clipboard.html === '' && clipboard.plain === '')) return
-      clearTimeout(readInstead)
       e.preventDefault()
+      // Its clipboard is from before the copy: `readInstead` waits for that one.
+      if (copyInFlight() !== null) return
+      clearTimeout(readInstead)
       void pasteBelow(anchorOf(selected), clipboard).catch(reportPasteFailure)
     }
     document.addEventListener('keydown', onKeyDown)

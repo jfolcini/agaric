@@ -118,8 +118,7 @@ async function undoOnPage(page: Page): Promise<void> {
   await page.keyboard.press('Control+z')
 }
 
-test.beforeEach(async ({ context, page }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
@@ -740,5 +739,81 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
     await focusBlockById(page, blocks.ids[0] as string)
     await page.keyboard.press('Control+v')
     await expect.poll(() => stored(page, blocks.pageId)).toEqual([[0, 'line'], ...tree])
+  })
+})
+
+/** Make a copy of blocks slow, as a big one is: the backend's answer takes longer than the next key. */
+async function slowCopies(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const internals = (
+      window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+      }
+    ).__TAURI_INTERNALS__
+    const { invoke } = internals
+    internals.invoke = async (cmd, ...rest) => {
+      if (cmd === 'get_blocks_source') await new Promise((resolve) => setTimeout(resolve, 400))
+      return invoke(cmd, ...rest)
+    }
+  })
+}
+
+test.describe('A paste pressed before the copy is done waits for it (#7964) @editor @pages', () => {
+  // Cut and pasted below `alpha`, `beta` is no longer under it, so the page shows that it moved.
+  const LINES: Array<[number, string]> = [
+    [0, 'alpha'],
+    [1, 'beta'],
+    [0, 'gamma'],
+  ]
+
+  test('in page mode, after a cut', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Fast keys', LINES)
+    const [alpha, beta, gamma] = ids as [string, string, string]
+    await openInPageMode(page, 'Fast keys', 3)
+    await copyElsewhere(page, 'from before')
+    await slowCopies(page)
+
+    await caret(page, 1, 0)
+    await page.keyboard.press('Control+x')
+    await page.keyboard.press('Control+v')
+
+    await expectInPageMode(page, pageId, [
+      [alpha, 0, 'alpha'],
+      [beta, 0, 'beta'],
+      [gamma, 0, 'gamma'],
+    ])
+  })
+
+  test('on a selected block, after a copy', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Fast keys', LINES)
+    await openPage(page, 'Fast keys')
+    await selectBlock(page, ids[1] as string)
+    await copyElsewhere(page, 'from before')
+    await slowCopies(page)
+
+    await page.keyboard.press('Control+c')
+    await page.keyboard.press('Control+v')
+
+    await expect.poll(() => stored(page, pageId)).toEqual([LINES[0], LINES[1], LINES[1], LINES[2]])
+  })
+
+  test('with the caret in a block, after a cut', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Fast keys', LINES)
+    await openPage(page, 'Fast keys')
+    await focusBlockById(page, ids[1] as string)
+    await copyElsewhere(page, 'from before')
+    await slowCopies(page)
+
+    await page.keyboard.press('Control+x')
+    await page.keyboard.press('Control+v')
+
+    await expect
+      .poll(() => stored(page, pageId))
+      .toEqual([
+        [0, 'alpha'],
+        [0, 'beta'],
+        [0, 'gamma'],
+      ])
+    expect(await storedIds(page, pageId)).toEqual(ids)
   })
 })

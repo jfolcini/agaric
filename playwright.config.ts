@@ -359,6 +359,8 @@ export default defineConfig({
   },
   use: {
     baseURL: ORIGIN,
+    // A copy writes the browser's clipboard, which a pressed Ctrl+V reads; Chromium refuses it unasked.
+    permissions: ['clipboard-read', 'clipboard-write'],
     // CI keeps a failed test's trace and final screenshot in `test-results/`,
     // which `_validate.yml` uploads on failure: with no retries a flake gets one
     // run, and that run is the only evidence. A passing test's trace is

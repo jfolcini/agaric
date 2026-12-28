@@ -16,6 +16,9 @@ export function rememberCopy(copy: CopiedForms, plainOnly = false): void {
   lastCopy = { ...copy, plainOnly }
 }
 
+/** Our last copy, null where the clipboard was written as text since. */
+export const lastCopied = (): CopiedForms | null => lastCopy
+
 const sameText = (a: string, b: string): boolean =>
   a.replaceAll('\r\n', '\n').trimEnd() === b.replaceAll('\r\n', '\n').trimEnd()
 

@@ -18,6 +18,7 @@ import type { StoreApi } from 'zustand'
 
 import { copyBlocks, reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
+import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import {
   clearTreeInteractionIfHolder,
@@ -366,7 +367,8 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       if (fid || !matchesShortcutBinding(e, 'copyBlocks')) return
       if (!storeOwnsBlock(pageStore, sel.at(-1) ?? null)) return
       e.preventDefault()
-      void copyBlocks(selectionByPage(pageStore, sel).map((p) => p.roots)).catch(reportCopyFailed)
+      const roots = selectionByPage(pageStore, sel).map((p) => p.roots)
+      void holdPastesUntil(copyBlocks(roots)).catch(reportCopyFailed)
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)

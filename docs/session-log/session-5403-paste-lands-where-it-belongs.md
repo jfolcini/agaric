@@ -12,7 +12,8 @@ Issue #7964, "Pasting and moving", rows 6, 7, 8 and 11. Built on the one-documen
 - A paste on a selection takes the web view's own `paste` event. WebKitGTK fires it with no editor focused, before the fallback, and with the HTML, also of what the clipboard plugin wrote; its `clipboardData.types` can be empty while `getData` answers, so the code never asks `types`. `navigator.clipboard.read()` answers there for what Agaric copied, right after a key or click, and refuses another program's clipboard, so a paste from a menu reads another program's text alone on Linux. `enable_clipboard_access` would lift that, but only a window built in Rust takes it, and ours comes from `tauri.conf.json`.
 - The fixtures of Notion, Google Docs, Word, Logseq and Obsidian are written by hand after the known shape of their clipboard, not captured from the apps.
 - Built beside "Selecting and copying" (session 5402) and brought onto it once that had landed: `cutBlocks` in `copy-blocks.ts` is the one cut, `copiedDocumentText` in `pasted-input.ts` the one reader of an Agaric copy. Page mode's own cut keeps its blocks as a closed slice, so a paste cannot join them to the line.
-- The mock's clipboard plugin writes the browser's clipboard too. They are one on a real system, and a pressed `Ctrl+V` pastes from the browser's.
+- The mock's clipboard plugin writes the browser's clipboard too. They are one on a real system, and a pressed `Ctrl+V` pastes from the browser's. Chromium refuses that write to a page without the permission, so `playwright.config.ts` grants it to every spec. Before, the mock hid the refusal and three specs pasted what was there before: red in CI on the pinned Chromium, green in a cloud session, whose own build allows the write.
+- A paste pressed before a copy or cut by a key is done waits for it (`copy-in-flight.ts`). The copy's text comes from the backend, and with a few hundred blocks that takes longer than the time between two keys: the paste brought the old clipboard, and the cut then took the blocks and that text with them.
 
 ## Reds
 
@@ -20,6 +21,8 @@ Issue #7964, "Pasting and moving", rows 6, 7, 8 and 11. Built on the one-documen
 - `tests/commands/paste_blocks_tests.rs`: 6 of its first 7 red before the backend change. The two-device tests (`block_move_across_spaces_tests.rs`) were written after it and are red when a paste takes the text instead of the cut blocks.
 - `e2e-tauri/block-clipboard.e2e.ts`, the web page's list, red when `pasteBelow` gets no HTML. With the `paste` listener alone switched off it stays green, since the fallback then reads the HTML.
 - `clipboard-html.test.ts`: 5 of its first 6 fixtures red with `main`'s `html-to-blocks.ts`, 4 of 6 without `normalizeClipboardHtml` alone.
+
+- The three tests of a paste pressed before the copy is done, with `holdPastesUntil` returning its copy at once: red on the block list, where the cut block is missing or the old clipboard's text stands in its place.
 
 ## The independent review
 

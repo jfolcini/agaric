@@ -25,6 +25,7 @@ import { makeRoom } from '@/editor/page-mode/page-paste'
 import type { PageTaskSource } from '@/editor/page-mode/page-tasks'
 import { rememberCut } from '@/editor/pasted-input'
 import { blockIdOf, holdsId } from '@/editor/token-ids'
+import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 
@@ -199,7 +200,9 @@ const PageCopyKeys = Extension.create({
             const { state } = view
             const range = pickerOpen(state) ? null : wholeBlocks(state)
             if (range === null) return false
-            copyPageBlocks(view, rootsIn(state, range), cut).catch(reportCopyFailed)
+            holdPastesUntil(copyPageBlocks(view, rootsIn(state, range), cut)).catch(
+              reportCopyFailed,
+            )
             return true
           },
         },

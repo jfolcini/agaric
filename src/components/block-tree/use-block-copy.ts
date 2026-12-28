@@ -16,6 +16,7 @@ import {
   highlightedWords,
 } from '@/components/block-tree/highlight-copy'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { holdPastesUntil } from '@/lib/copy-in-flight'
 import { isEditableTarget } from '@/lib/keyboard-config'
 import { getDragDescendants } from '@/lib/tree-utils'
 import type { MountedIds } from '@/lib/zoom-scope'
@@ -93,7 +94,7 @@ export function useBlockCopy({
       if (focusedBlockId === null) return false
       const hasChildren = pageStore.getState().blocks.some((b) => b.parent_id === focusedBlockId)
       if (rovingEditorRef.current?.editor?.isEmpty !== false && !hasChildren) return false
-      copy([focusedBlockId], cut).catch(reportCopyFailed)
+      holdPastesUntil(copy([focusedBlockId], cut)).catch(reportCopyFailed)
       return true
     },
     [pageStore, rovingEditorRef, copy],
