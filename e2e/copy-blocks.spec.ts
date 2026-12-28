@@ -401,6 +401,15 @@ test.describe('Selecting and copying blocks (#7964) @editor @markdown', () => {
     await copies('Second line')
     await leave()
 
+    // Held on the second press, a drag goes on by whole words.
+    await page.mouse.click(middle.x, middle.y)
+    await expect(row(page, second).locator(EDITOR)).toBeFocused()
+    await page.mouse.down({ clickCount: 2 })
+    await dragTo(page, await pointAt(row(page, second).locator(EDITOR), 9))
+    await page.mouse.up({ clickCount: 2 })
+    await copies('Second line')
+    await leave()
+
     // Let go in the margin, on either side, as a quick drag to the line's end is.
     const list = await page.getByTestId('block-tree').first().boundingBox()
     if (list === null) throw new Error('the tree is not on screen')
