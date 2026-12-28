@@ -10,4 +10,4 @@ Three families failed. All need two or three devices that had not updated yet, a
 
 The plan was a fixed seed for pull requests and `main`, and new histories in the weekly run of the ignored tests. The third family turned up in the 20 new seeds that were to show the weekly run green, so there is no weekly twin.
 
-Ran: `cargo nextest run -p agaric-engine`; `just clippy`; seeds 1, 2 and 6 and 20 new ones at 1,500 cases each on the changed code, of which 797799813 alone failed; that seed on `main`'s test binary, where it fails the same way.
+Ran: `cargo nextest run -p agaric-engine`; `just clippy`; the pre-push verify; `just mutants-diff` without the random test (3 mutants, 2 caught, 1 that does not compile, none missed); seeds 1, 2 and 6 and 20 new ones at 1,500 cases each on the changed code, of which 797799813 alone failed; that seed on `main`'s test binary, where it fails the same way.
