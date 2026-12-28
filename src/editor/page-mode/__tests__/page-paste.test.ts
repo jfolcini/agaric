@@ -768,6 +768,22 @@ describe('where a paste in page mode reads its text as blocks', () => {
     expect(lists.styleOf(N2)).toBe('ordered')
   })
 
+  it('over a rule leaves the rule after it', () => {
+    const ed = open([
+      [A, 0, 'top'],
+      [B, 0, '---'],
+      [blockId(3), 0, '---'],
+    ])
+    ed.view.dispatch(
+      ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, posIn(ed, 1, 0) - 1)),
+    )
+    paste(ed, '**a**\nb')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'top'],
+      [blockId(3), 0, '**a**\nb\n---'],
+    ])
+  })
+
   it('over a rule that is a block, reads a list line and lines as the items they are, with their styles', () => {
     const { editor: ed, lists } = openWithLists([
       [A, 0, '---'],
@@ -1216,6 +1232,16 @@ describe('text dropped in page mode', () => {
     expect(ed.state.doc.textContent).toBe('a- xb')
   })
 
+  it('that reads as no block, a file’s front matter, goes in as its lines', () => {
+    const ed = open([[A, 0, 'ab']])
+    drop(ed, '---\ntitle: x\n---', posIn(ed, 0, 1))
+    const lines: string[] = []
+    ed.state.doc.descendants((node) => {
+      if (node.isTextblock) lines.push(node.textContent)
+    })
+    expect(lines).toEqual(['a---', 'title: x', '---b'])
+  })
+
   it('in a list, stays in that list', () => {
     const ed = open([[A, 0, '- item']])
     drop(ed, 'a\nb', posIn(ed, 0, 2 + 'item'.length))
@@ -1252,6 +1278,32 @@ describe('HTML and copies of ours pasted in a line in page mode (#7964)', () => 
     ed.destroy()
     return data
   }
+
+  it('one task item pasted in an empty list item is its words, without the checkbox', async () => {
+    const ed = open([[A, 0, '- ']])
+    caret(ed, 0, 2)
+    pasteHtml(ed, '<ul><li><input type="checkbox"> <b>buy</b></li></ul>', 'buy')
+    await vi.waitFor(() => expect(ed.state.doc.textContent).not.toBe(''))
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- **buy**']])
+  })
+
+  it('a link pasted as HTML is a link, though a plain-text paste came before it was read', async () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    pasteHtml(ed, '<p>https://x.com</p>', 'its title')
+    ed.view.pasteText('P ')
+    await vi.waitFor(() => expect(ed.state.doc.textContent).toBe('P https://x.com'))
+    const last = ed.state.doc.child(0).firstChild?.lastChild
+    expect(last?.marks.map((mark) => mark.type.name)).toEqual(['link'])
+  })
+
+  it('words copied with a space and a `#` before them keep both', () => {
+    const data = copied(['a # b'], [0, 1], [0, 'a # b'.length])
+    const ed = open([[A, 0, 'cd']])
+    caret(ed, 0, 1)
+    pasteForms(ed.view, data.getData('text/plain'), data.getData('text/html'))
+    expect(ed.state.doc.textContent).toBe('c # bd')
+  })
 
   it('words copied with the space after them keep it', () => {
     const data = copied(['some words'], [0, 0], [0, 'some '.length])

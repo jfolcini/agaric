@@ -786,7 +786,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 
-  it('pastes a copied block into a list item as its line, and one formatted line with its look', async () => {
+  it('pastes a copied block into a list item as its line, and one line with its escapes off', async () => {
     editor = await buildEditor(LIST_DOC)
     editor.commands.setTextSelection(endOf(editor, 'one'))
 
@@ -798,7 +798,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 
-  it('pastes words copied in Agaric with the space after them, formatted or not', async () => {
+  it('pastes words copied in Agaric with the space after them', async () => {
     editor = await buildEditor(HELLO_WORLD)
     editor.commands.setTextSelection(7)
 
@@ -806,6 +806,14 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
 
     expect(editor.state.doc.textContent).toBe('Hello big world')
     expect(htmlBodyToOutline).not.toHaveBeenCalled()
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+  })
+
+  it('leaves a list line after a no-break space to the default paste, the page it names not made', async () => {
+    editor = await buildEditor(HELLO_WORLD)
+
+    expect(paste(editor, '\u00A0- [[Page]]')).toBe(false)
+
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 

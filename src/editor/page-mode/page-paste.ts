@@ -255,7 +255,7 @@ const holdsWholeBlocks = ({ content, openStart }: Slice): boolean =>
   openStart === 0 && content.firstChild?.type.name === PAGE_BLOCK
 
 /** What made room for a paste yet to land, whose undo takes both back. */
-const roomKey = new PluginKey<Transaction | null | undefined>()
+const roomKey = new PluginKey<Transaction | null>()
 
 /** Mark `tr` as making room for the paste that follows it. */
 export const makeRoom = (tr: Transaction): Transaction => closeHistory(tr).setMeta(roomKey, tr)
@@ -289,6 +289,8 @@ function landNodes(
   const depth = depthOf(tr.doc.child(index))
   const nodes = nodesAt(depth)
   if (place === 'inText') {
+    // The caret, and not a rule after what was deleted, which the deletion selects.
+    tr.setSelection(TextSelection.create(tr.doc, $from.pos))
     // Open at both ends, as ProseMirror leaves the slice of a text paste.
     view.dispatch(tr.replaceSelection(Slice.maxOpen(Fragment.from(nodes))).scrollIntoView())
     return []
@@ -502,7 +504,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     let pasting: boolean
     // Whether this paste is a plain-text one (Shift, or `pasteText`): set by the parse, which
     // ProseMirror runs before `handlePaste` for a paste it reads as text, and cleared by each
-    // paste's DOM event.
+    // paste's DOM event and by the `handlePaste` that reads it, as `pasteOwn` fires none.
     let plainPaste: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
@@ -511,8 +513,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     }
     /** Paste `text`, what `html` holds as Document text. */
     const pasteDocument = (view: EditorView, html: string, text: string, ours: boolean): void => {
-      const blocks = asBlocks(text, view.state.selection, true)
-      const line = text.replace(LINE_MARKER, '')
+      const { selection } = view.state
+      const blocks = asBlocks(text, selection, true)
+      const line = leavesBlank(selection) ? text : text.replace(LINE_MARKER, '')
       if (blocks !== null) pasteBlocksAt(view, text, blocks, setStyle)
       else if (filledLines(text).length !== 1 || !pasteOneLine(view, line, ours))
         pasteOwn(view, html)
@@ -548,8 +551,11 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       }
       // A drop, which ProseMirror lands itself.
       if (filledLines(text).length < 2 || insideListOrTable($context)) return null
+      const blocks = pastedBlocks(text)
+      // Front matter reads as no block.
+      if (blocks.length === 0) return null
       const depth = $context.depth === 0 ? 0 : depthOf($context.node(1))
-      const nodes = blockNodes($context.doc.type.schema, pastedBlocks(text), depth)
+      const nodes = blockNodes($context.doc.type.schema, blocks, depth)
       return new Slice(Fragment.from(nodes), 0, 0)
     }
     /** Blocks of ours from another page or block mode, handed to the block path; false for the rest. */
@@ -567,10 +573,10 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       return true
     }
     return [
-      new Plugin<Transaction | null | undefined>({
+      new Plugin<Transaction | null>({
         key: roomKey,
         state: {
-          init: () => undefined,
+          init: () => null,
           apply(tr, room) {
             const made = tr.getMeta(roomKey)
             if (made !== undefined) return made
@@ -600,9 +606,11 @@ export const PagePaste = Extension.create<PagePasteOptions>({
               route()
               return true
             }
+            const plain = plainPaste
+            plainPaste = false
             const inCode = view.state.selection.$from.parent.type.spec.code
             // No paste event for the paste rules, which would read the plain text's delimiters.
-            if (plainPaste && !inCode) {
+            if (plain && !inCode) {
               view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView())
               return true
             }

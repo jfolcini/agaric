@@ -731,7 +731,8 @@ describe('blocks of ours pasted where the block path cannot take them, or needs 
 
     send(ed, 'paste', data)
 
-    expect(routed).toEqual([expect.objectContaining({ blockId: 'A', ...range, over: undefined })])
+    expect(routed).toEqual([expect.objectContaining({ blockId: 'A', ...range })])
+    expect(routed[0]?.over).toBeFalsy()
     expect(texts(ed)).toEqual(['Hello world', 'next'])
   })
 
@@ -803,7 +804,7 @@ describe('blocks of ours pasted where the block path cannot take them, or needs 
 
     send(ed, 'paste', data)
 
-    expect(texts(ed)).not.toEqual(['- item', 'next'])
+    expect(texts(ed)).toEqual(['- itone\n  two\n  \n  xt'])
     ed.commands.undo()
     expect(texts(ed)).toEqual(['- item', 'next'])
   })

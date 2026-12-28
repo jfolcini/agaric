@@ -236,7 +236,8 @@ export function onlyBlockPathReads(text: string): boolean {
 
 /** One line, not a list's, only the block path reads in full (`onlyBlockPathReads`). */
 export function needsBlockPath(text: string): boolean {
-  return !LIST_LINE_RE.test(text) && onlyBlockPathReads(text)
+  const line = text.trim()
+  return !LIST_LINE_RE.test(line) && onlyBlockPathReads(line)
 }
 
 /** Serialize a ProseMirror doc to the block's markdown. */
