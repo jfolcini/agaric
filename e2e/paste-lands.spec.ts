@@ -508,7 +508,7 @@ test.describe('Lines copied from Edit as Markdown paste as blocks @editor @pages
       await expect.poll(() => stored(page, pageId)).toEqual(pasted)
 
       await goTo(5, 6)
-      await copyElsewhere(page, '---\ntitle: x\n---')
+      await copyElsewhere(page, '---\ntitle: x\n---\n')
       await page.keyboard.press('Control+v')
       if (mode === 'blocks') await blurEditors(page)
       const lines =
@@ -557,6 +557,24 @@ test.describe('A paste on a selected block (#7964) @editor', () => {
     const all = await storedIds(page, pageId)
     await expectSelected(page, all.slice(5, 8))
     await expect(row(page, all[7] as string)).toBeInViewport()
+  })
+
+  test("puts a file's front matter alone below it, a block a line", async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Front matter on a block', [[0, 'first']])
+    await openPage(page, 'Front matter on a block')
+    await selectBlock(page, ids[0] as string)
+    await copyElsewhere(page, '---\ntitle: x\n---\n')
+
+    await page.keyboard.press('Control+v')
+
+    await expect
+      .poll(() => stored(page, pageId))
+      .toEqual([
+        [0, 'first'],
+        [0, '---'],
+        [0, 'title: x'],
+        [0, '---'],
+      ])
   })
 })
 

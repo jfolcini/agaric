@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copiedFromBuffer } from '@/editor/__tests__/buffer-copy'
 import { ownCopy, pastedInput, rememberCut } from '@/editor/pasted-input'
+import { parsePastedText } from '@/editor/source-buffer-document'
 import { logger } from '@/lib/logger'
 
 const SOURCE = '- [ ] tâche\n  - child\n'
@@ -86,5 +87,14 @@ describe('anything else', () => {
       text: '- a',
     })
     expect(await pastedInput('', ' \n')).toBeNull()
+  })
+
+  it('is blocks for a file’s front matter alone, a line each', async () => {
+    const input = await pastedInput('', '---\ntitle: x\n---\n')
+    expect(parsePastedText(input?.text ?? '').map((block) => block.content)).toEqual([
+      '---',
+      'title: x',
+      '---',
+    ])
   })
 })

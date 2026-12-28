@@ -10,6 +10,7 @@
  * blocks here, so that a paste of it moves them (`paste_blocks`).
  */
 
+import { parsePastedText } from '@/editor/source-buffer-document'
 import type { PasteInput } from '@/lib/bindings'
 import { plainCopySource } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
@@ -124,5 +125,7 @@ export async function pastedInput(html: string, plain: string): Promise<PasteInp
       logger.warn('pastedInput', 'HTML conversion failed; pasting its text', undefined, err)
     }
   }
-  return plain.trim() === '' ? null : { kind: 'text', text: plain }
+  if (plain.trim() === '') return null
+  // Front matter alone reads as no block; past the first line it is no front matter, so its lines are.
+  return { kind: 'text', text: parsePastedText(plain).length === 0 ? `\n${plain}` : plain }
 }

@@ -1440,12 +1440,13 @@ it('a Markdown preview pasted in page mode, its lines numbered in the same attri
 
 describe('a file’s front matter alone pasted in page mode', () => {
   it.each([
-    ['in an empty block', '', 0, ['---', 'title: x', '---']],
-    ['in a line', 'ab', 1, ['a---', 'title: x', '---b']],
-  ])('goes in as its lines %s', (_, into, offset, expected) => {
+    ['in an empty block', '', 0, '', ['---', 'title: x', '---']],
+    ['in a line', 'ab', 1, '', ['a---', 'title: x', '---b']],
+    ['less the line ends after it', 'ab', 1, '\n\n', ['a---', 'title: x', '---b']],
+  ])('goes in as its lines %s', (_, into, offset, ends, expected) => {
     const ed = open([[A, 0, into]])
     caret(ed, 0, offset)
-    paste(ed, '---\ntitle: x\n---')
+    paste(ed, `---\ntitle: x\n---${ends}`)
     const lines: string[] = []
     ed.state.doc.descendants((node) => {
       if (node.isTextblock) lines.push(node.textContent)
