@@ -1133,9 +1133,11 @@ pub async fn project_remove_page_alias_to_sql(
 
 /// Re-project a block's attachments from the engine after an import or in
 /// disaster recovery. A live entry inserts its row, or gives the row it has its
-/// name and its time, which the undo of a delete stamps anew; a tombstone
-/// deletes the row. A row the engine holds no entry for is left alone: the boot
-/// backfill has not reached it yet.
+/// name and its time, which the undo of a delete stamps anew, and its block:
+/// a purge hands an attachment a live block's text still names to that block,
+/// and this runs before the purge deletes the rows of the block it was on. A
+/// tombstone deletes the row. A row the engine holds no entry for is left
+/// alone: the boot backfill has not reached it yet.
 ///
 /// The entry's name and path come from a peer, so they get the sanitising
 /// and coercion the op apply path runs. `fs_path` and
@@ -1172,8 +1174,10 @@ pub async fn reproject_attachments_from_engine(
                  (id, block_id, mime_type, filename, size_bytes, fs_path, created_at, content_hash) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT(id) DO UPDATE \
-                 SET filename = excluded.filename, created_at = excluded.created_at \
-             WHERE filename <> excluded.filename OR created_at <> excluded.created_at",
+                 SET block_id = excluded.block_id, filename = excluded.filename, \
+                     created_at = excluded.created_at \
+             WHERE block_id <> excluded.block_id OR filename <> excluded.filename \
+                OR created_at <> excluded.created_at",
             id,
             block_id,
             f.mime_type,
@@ -6249,6 +6253,54 @@ mod tests {
             "a new row is the engine's, a held row keeps this device's path, hash and the \
              rest, a tombstone's row is gone, and an unsafe name and path are made safe"
         );
+    }
+
+    /// The entry is on another block than the row, with the row's name and
+    /// time: a purge on the other device handed the attachment over. The row
+    /// moves to the entry's block and keeps this device's path and hash.
+    #[tokio::test]
+    async fn a_reprojected_attachment_moves_to_the_block_of_its_entry() {
+        const FILE: &str = "01HZ0000000000000000000AT6";
+        let (pool, _dir) = fresh_pool().await;
+        for block in [BLOCK_A, BLOCK_B] {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, position) \
+                 VALUES (?, 'content', '', NULL, 0)",
+            )
+            .bind(block)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        sqlx::query(
+            "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, \
+             fs_path, created_at, content_hash) \
+             VALUES (?, ?, 'image/png', 'old.png', 3, 'attachments/LOCAL', 42, 'LOCALHASH')",
+        )
+        .bind(FILE)
+        .bind(BLOCK_A)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let mut conn = pool.acquire().await.unwrap();
+        let entry = engine_attachment(FILE, "old.png", "attachments/PEER", None);
+        reproject_attachments_from_engine(&mut conn, BLOCK_B, &[entry])
+            .await
+            .unwrap();
+        drop(conn);
+
+        let moved = (
+            FILE.to_owned(),
+            BLOCK_B.to_owned(),
+            "image/png".to_owned(),
+            "old.png".to_owned(),
+            3,
+            "attachments/LOCAL".to_owned(),
+            42,
+            Some("LOCALHASH".to_owned()),
+        );
+        assert_eq!(attachment_rows(&pool).await, vec![moved]);
     }
 
     /// A rewrite's value writes replace each row, typed by the space's
