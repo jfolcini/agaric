@@ -1815,7 +1815,8 @@ export const blocksHandlers = {
     const out: Record<string, unknown>[] = []
     const intoAnchor = landing === 'inText' || landing === 'inPlace'
     const moves = input.kind === 'blocks' && input.cut.length > 0
-    if ((!intoAnchor || (landing === 'inPlace' && moves)) && splice?.remaining != null) {
+    const staysBelow = landing === 'inPlace' && moves && liveChildren(anchorId).length > 0
+    if ((!intoAnchor || staysBelow) && splice?.remaining != null) {
       const edit = blocksHandlers.edit_block({ blockId: anchorId, toText: splice.remaining })
       opRefs.push(...edit.op_refs)
     }

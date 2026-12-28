@@ -437,6 +437,45 @@ async fn cut_blocks_pasted_over_a_parents_whole_text_take_the_text_out() {
     assert_eq!(lines(&pool, &page).await, ["a", "", "  kid"]);
 }
 
+/// Pasted over the whole text of a block with no children, cut blocks take its
+/// place, and it is in the Trash with that text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_block_cut_blocks_replace_keeps_its_text_in_the_trash() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Page").await;
+    let a = dup_child(&pool, &mat, &page, "a").await;
+    let anchor = dup_child(&pool, &mat, &page, "old").await;
+    settle(&mat).await;
+    cut(&pool, &mat, &[&a]).await;
+
+    let splice = PasteSplice {
+        before: String::new(),
+        after: String::new(),
+        remaining: Some(String::new()),
+    };
+    paste_blocks_inner(
+        &pool,
+        DEV,
+        &mat,
+        anchor.clone(),
+        cut_input("a\n", &[&a]),
+        Some(splice),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    assert_eq!(lines(&pool, &page).await, ["a"]);
+    let trashed: Option<String> =
+        sqlx::query_scalar("SELECT content FROM blocks WHERE id = ? AND deleted_at IS NOT NULL")
+            .bind(anchor.as_str())
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(trashed.as_deref(), Some("old"));
+}
+
 /// Cut blocks take the place of an empty block, and land above a line with the
 /// caret at its start.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

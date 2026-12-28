@@ -372,12 +372,7 @@ pub async fn paste_blocks_inner(
     // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let at = PasteAt::anchor_in_tx(&mut tx, &anchor_id, landing).await?;
-    // A block moved into the anchor's place leaves the anchor if it has children.
-    let keeps_anchor = match landing {
-        Landing::Above | Landing::Below => true,
-        Landing::InPlace => cut.is_some(),
-        Landing::InText => false,
-    };
+    let keeps_anchor = keeps_anchor_in_tx(&mut tx, &anchor_id, landing, cut.is_some()).await?;
     if keeps_anchor && let Some(text) = splice.as_ref().and_then(|s| s.remaining.clone()) {
         super::super::blocks::crud::edit_block_in_tx(
             &mut tx,
@@ -420,6 +415,24 @@ pub async fn paste_blocks_inner(
     commit_with_tag_defaults(tx, materializer, device_id).await?;
     pasted.warnings = [read_warnings, pasted.warnings].concat();
     Ok(pasted)
+}
+
+/// Whether the anchor stays as it is but for the text a selection took from it.
+/// Cut blocks (`moves`) that take its place leave it only if it has children.
+async fn keeps_anchor_in_tx(
+    tx: &mut CommandTx,
+    anchor_id: &BlockId,
+    landing: Landing,
+    moves: bool,
+) -> Result<bool, AppError> {
+    use super::super::blocks::move_ops::ordered_live_children;
+    Ok(match landing {
+        Landing::Above | Landing::Below => true,
+        Landing::InPlace if moves => !ordered_live_children(tx, Some(anchor_id.as_str()))
+            .await?
+            .is_empty(),
+        Landing::InPlace | Landing::InText => false,
+    })
 }
 
 /// Write `blocks` at `at`, joined to the text around the caret with `splice`.
