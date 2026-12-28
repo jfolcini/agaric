@@ -3,6 +3,7 @@
 The paste session 5411 left for the maintainer, who asked for it in 1.1.1.
 
 - A copy from the *Edit as Markdown* buffer holds HTML of its lines (`data-source-line`) beside their text, and both modes read the HTML first, so `# Head` and `**b**` came in as characters. `CopyForms` is the one paste handler both editors share; for that HTML it now sends the paste on with the text alone, so it is by construction the paste of the same text from a file: code, lists, tables, a page named in the text and `Ctrl+Shift+V` included. The HTML stays on the clipboard, since a paste into a buffer takes the block ids from it.
+- Markdown previews in other apps number their lines in the same attribute (`data-source-line="3"`), so only the empty one, which the buffer writes, marks a copy of ours (`isBufferCopy`). The review found that a preview's paste had lost its formatting.
 - A paste on a selected block reads the clipboard through `pastedInput`, not an editor, and brought the same characters; it asks for the same mark.
 - A file's front matter alone reads as no block. Page mode threw on it, and block mode sent it to `paste_blocks`, which refuses it with an error toast. Both now put its lines in as text, page mode as its drop does. Page mode also keeps it from the block path when it names a page, which would have raised the same toast.
 

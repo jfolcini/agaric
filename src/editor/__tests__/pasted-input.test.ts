@@ -66,6 +66,11 @@ describe('blocks copied or cut in Agaric', () => {
 })
 
 describe('anything else', () => {
+  it('is the HTML of a Markdown preview, which numbers its lines in the same attribute', async () => {
+    const html = '<h1 data-source-line="1">T</h1><p data-source-line="3">a <b>b</b></p>'
+    expect(await pastedInput(html, 'T\n\na b')).toEqual({ kind: 'text', text: '# T\n\na **b**\n' })
+  })
+
   it('is the text of lines copied from Edit as Markdown, not their HTML', async () => {
     const { text, html } = copiedFromBuffer('# Head\n\n- a')
     expect(await pastedInput(html, text)).toEqual({ kind: 'text', text: '# Head\n\n- a' })

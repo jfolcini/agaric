@@ -16,11 +16,15 @@ import { logger } from '@/lib/logger'
 
 export const COPIED_BLOCKS_ATTRIBUTE = 'data-agaric-blocks'
 
-/**
- * Marks the lines a copy from *Edit as Markdown* puts on the clipboard. Their HTML is for a paste
- * into a buffer, which keeps their ids; anywhere else they are their text, as from a text file.
- */
+/** Marks the lines a copy from *Edit as Markdown* puts on the clipboard. */
 export const SOURCE_LINE_ATTR = 'data-source-line'
+
+/**
+ * Whether `html` is a copy from *Edit as Markdown*, which is for a paste into a buffer, where its
+ * lines keep their ids; anywhere else they are their text, as from a text file. Markdown previews
+ * number their lines in the same attribute, which a buffer leaves empty.
+ */
+export const isBufferCopy = (html: string): boolean => html.includes(`${SOURCE_LINE_ATTR}=""`)
 
 export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
 
@@ -111,7 +115,7 @@ export async function htmlToDocument(body: ParentNode): Promise<string> {
 export async function pastedInput(html: string, plain: string): Promise<PasteInput | null> {
   const own = ownCopy(html, plain)
   if (own !== null) return own
-  const body = html.includes(SOURCE_LINE_ATTR) ? null : parseUsableHtmlBody(html)
+  const body = isBufferCopy(html) ? null : parseUsableHtmlBody(html)
   if (body !== null) {
     try {
       const text = await htmlToDocument(body)

@@ -25,7 +25,7 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
-import { copiedDocumentText, SOURCE_LINE_ATTR } from '@/editor/pasted-input'
+import { copiedDocumentText, isBufferCopy, SOURCE_LINE_ATTR } from '@/editor/pasted-input'
 import {
   fenceAfter,
   fenceBefore,
@@ -213,9 +213,7 @@ function incoming(
   pageIds: ReadonlySet<string | null>,
 ): Slice {
   const html = data?.getData('text/html') ?? ''
-  return html.includes(SOURCE_LINE_ATTR)
-    ? withPageIds(slice, pageIds)
-    : textLines(schema, textIn(data))
+  return isBufferCopy(html) ? withPageIds(slice, pageIds) : textLines(schema, textIn(data))
 }
 
 /**

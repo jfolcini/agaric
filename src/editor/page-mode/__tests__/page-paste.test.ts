@@ -1429,6 +1429,15 @@ describe('lines copied from Edit as Markdown pasted in page mode', () => {
   })
 })
 
+it('a Markdown preview pasted in page mode, its lines numbered in the same attribute, is its HTML', async () => {
+  const ed = open([[A, 0, '']])
+  caret(ed, 0, 0)
+  const html = '<h1 data-source-line="1">T</h1><p data-source-line="3">a <b>b</b></p>'
+  pasteForms(ed.view, 'T\n\na b', html)
+  await vi.waitFor(() => expect(ed.state.doc.textContent).not.toBe(''))
+  expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['# T', 'a **b**'])
+})
+
 describe('a file’s front matter alone pasted in page mode', () => {
   it.each([
     ['in an empty block', '', 0, ['---', 'title: x', '---']],
