@@ -434,7 +434,6 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
       [from, to],
       [to, from],
     ] as const) {
-      await browser.keys(['Escape'])
       await browser
         .action('pointer')
         .move({ ...start, origin: 'viewport' })

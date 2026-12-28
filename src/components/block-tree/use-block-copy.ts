@@ -10,7 +10,11 @@ import {
   reportCopyFailed,
   selectionByPage,
 } from '@/components/block-tree/copy-blocks'
-import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
+import {
+  copyHighlight,
+  highlightedBlocks,
+  highlightedWords,
+} from '@/components/block-tree/highlight-copy'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { isEditableTarget } from '@/lib/keyboard-config'
 import { getDragDescendants } from '@/lib/tree-utils'
@@ -104,10 +108,19 @@ export function useBlockCopy({
       return storeOwnsBlock(pageStore, blocks[0]?.block.id ?? null) ? blocks : []
     }
     const onCopy = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || isEditableTarget(e.target)) return
+      const blocks = highlightedBlocks()
+      const [first] = blocks
+      if (first === undefined) {
+        const words = highlightedWords()
+        if (words === '') return
+        // As they read: the browser's own copy has the app's fonts and colours.
+        e.preventDefault()
+        e.clipboardData?.setData('text/plain', words)
+        return
+      }
       const schema = rovingEditorRef.current?.editor?.schema
-      if (schema === undefined || e.defaultPrevented) return
-      const blocks = highlightFrom(e.target)
-      if (blocks.length === 0) return
+      if (schema === undefined || !storeOwnsBlock(pageStore, first.block.id)) return
       e.preventDefault()
       copyHighlight(blocks, schema).catch(reportCopyFailed)
     }

@@ -5,7 +5,8 @@
  * keeps another block's editor (`keepEditorUntilClick`), so those drags leave
  * the editor and highlight from here. One that starts beside the text selects
  * whole blocks, growing and shrinking with the pointer. Both scroll at the
- * edges. `highlight-copy.ts` copies a highlight.
+ * edges. `highlight-copy.ts` copies a highlight. Text that is not a block's own,
+ * such as an embed's, is the browser's to highlight.
  *
  * Touch keeps its own gestures. A press on a control, the drag handle or a
  * link the browser drags is theirs.
@@ -17,6 +18,7 @@ import type { StoreApi } from 'zustand'
 
 import { caretAt } from '@/editor/click-caret'
 import { edgeSpeedY } from '@/hooks/useAutoScrollOnDrag'
+import { isEditableTarget } from '@/lib/keyboard-config'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { scrollParentY } from '@/lib/scroll-parent'
 import { MOUSE_DRAG_ACTIVATION_DISTANCE } from '@/lib/touch-press'
@@ -82,7 +84,24 @@ function swallowClick(event: MouseEvent): void {
   event.stopPropagation()
 }
 
+/** Hand the click that the release now ending a press makes, if it makes one, to `handle` alone. */
+function takeClick(handle: (event: MouseEvent) => void): void {
+  window.addEventListener('click', handle, { capture: true, once: true })
+  setTimeout(() => window.removeEventListener('click', handle, true))
+}
+
 const dropHighlight = (): void => getSelection()?.removeAllRanges()
+
+/** Whether text is drawn at `x, y`. */
+function isTextAt(x: number, y: number): boolean {
+  const at = caretAt(x, y)
+  if (!(at?.node instanceof Text)) return false
+  const range = document.createRange()
+  range.selectNodeContents(at.node)
+  return [...range.getClientRects()].some(
+    (box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
+  )
+}
 
 interface Drag {
   press: PointerEvent
@@ -92,7 +111,8 @@ interface Drag {
   distance: number
   /** The pointer is at `x, y`, or the area scrolled under it. Whether the drag is over blocks, not within its first one. */
   track: (x: number, y: number) => boolean
-  end?: () => void
+  /** The press ended; `within` is whether after a drag that ended in its first block. */
+  end: (within: boolean) => void
 }
 
 /** Follow a drag until its press ends. Returns what ends it early. */
@@ -126,12 +146,12 @@ function follow({ press, area, distance, track, end }: Drag): () => void {
     window.removeEventListener('pointerup', stop)
     window.removeEventListener('pointercancel', stop)
     window.removeEventListener('blur', stop)
-    end?.()
+    end(dragging && !overBlocks)
+    dragging = false
     if (!overBlocks) return
     overBlocks = false
     // The click the release makes is the drag's: it would clear the selection, or edit a block.
-    window.addEventListener('click', swallowClick, { capture: true, once: true })
-    setTimeout(() => window.removeEventListener('click', swallowClick, true))
+    takeClick(swallowClick)
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', stop)
@@ -176,7 +196,17 @@ function highlightDrag(id: string, press: PointerEvent, area: HTMLElement | null
     if (start) getSelection()?.setBaseAndExtent(start.node, start.offset, end.node, end.offset)
     return overBlocks
   }
-  return follow({ press, area, distance: MOUSE_DRAG_ACTIVATION_DISTANCE, track })
+  const end = (within: boolean): void => {
+    if (!within || getSelection()?.isCollapsed !== false) return
+    // Let go beside the words, the click is the block's all the same: it opens with them selected.
+    takeClick((event) => {
+      const text = document.querySelector<HTMLElement>(`.block-static[data-block-id="${id}"]`)
+      if (text === null || text.contains(event.target as Node)) return
+      swallowClick(event)
+      text.click()
+    })
+  }
+  return follow({ press, area, distance: MOUSE_DRAG_ACTIVATION_DISTANCE, track, end })
 }
 
 /** A drag from beside block `id`: select the blocks from it to the pointer. */
@@ -225,8 +255,11 @@ export function useBlockDragSelect(pageStore: StoreApi<PageBlockState>): void {
       const row = pressedRow(target, event.clientY)
       if (row === null || !storeOwnsBlock(pageStore, idOf(row))) return
       end?.()
-      const drag = target.closest(TEXT) === null ? blocksDrag : highlightDrag
-      end = drag(idOf(row), event, scrollParentY(row))
+      const onText = target.closest(TEXT) !== null
+      if (!onText && isTextAt(event.clientX, event.clientY)) return
+      // A press starts anew: on a highlight the browser would drag its text, or keep it at a click.
+      if (!isEditableTarget(document.activeElement)) dropHighlight()
+      end = (onText ? highlightDrag : blocksDrag)(idOf(row), event, scrollParentY(row))
     }
     document.addEventListener('pointerdown', down)
     return () => {
