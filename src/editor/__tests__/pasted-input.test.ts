@@ -89,7 +89,7 @@ describe('anything else', () => {
     expect(await pastedInput('', ' \n')).toBeNull()
   })
 
-  it('is blocks for a file’s front matter alone, a line each', async () => {
+  it('is blocks for a file’s front matter alone', async () => {
     const input = await pastedInput('', '---\ntitle: x\n---\n')
     expect(parsePastedText(input?.text ?? '').map((block) => block.content)).toEqual([
       '---',

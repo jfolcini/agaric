@@ -559,7 +559,7 @@ test.describe('A paste on a selected block (#7964) @editor', () => {
     await expect(row(page, all[7] as string)).toBeInViewport()
   })
 
-  test("puts a file's front matter alone below it, a block a line", async ({ page }) => {
+  test("puts a file's front matter alone below it, as blocks", async ({ page }) => {
     const { pageId, ids } = await seedPage(page, 'Front matter on a block', [[0, 'first']])
     await openPage(page, 'Front matter on a block')
     await selectBlock(page, ids[0] as string)
