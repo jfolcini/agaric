@@ -23,7 +23,7 @@ use agaric_engine::block_ops::{
 };
 use agaric_store::op::{PropertyList, PropertyValueFields};
 
-use super::history::MAX_REVERT_OPS;
+use super::history::one_undo_cap;
 use super::properties::refuse_builtin_definition_write;
 use super::property_keys::refuse_internal_key;
 use super::{SetPropertyArgs, WithOps, capture_op_refs, sanitize_internal_error};
@@ -301,10 +301,11 @@ pub async fn set_property_on_tagged_blocks_inner(
             ),
         ));
     }
-    if plan.targets.len() > MAX_REVERT_OPS {
+    let cap = one_undo_cap();
+    if plan.targets.len() > cap {
         return Err(AppError::validation(format!(
             "setting '{}' on {} blocks is more than one undo can take back \
-             (maximum is {MAX_REVERT_OPS})",
+             (maximum is {cap})",
             write.key,
             plan.targets.len()
         )));

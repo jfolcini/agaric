@@ -163,7 +163,7 @@ pub(super) async fn drop_acknowledged_losses_in_tx(
     let ops = usize::try_from(values)
         .unwrap_or(usize::MAX)
         .saturating_add(roots);
-    if ops > crate::commands::history::MAX_REVERT_OPS {
+    if ops > crate::commands::history::one_undo_cap() {
         return Err(AppError::validation(format!(
             "undoing this move would take {ops} steps, its pages and the {values} property \
              values it removes, more than one undo can take; move fewer pages"

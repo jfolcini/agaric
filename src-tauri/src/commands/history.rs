@@ -38,6 +38,11 @@ use super::*;
 /// error instead.
 pub const MAX_REVERT_OPS: usize = 5000;
 
+/// The most ops a write may append and still be taken back by one undo.
+pub(crate) fn one_undo_cap() -> usize {
+    pagination::or_lowered(MAX_REVERT_OPS)
+}
+
 /// The live children of `parent_id` in the order the read side shows them.
 async fn live_children_in_order(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,

@@ -547,8 +547,7 @@ async fn undo_moves_the_page_back_and_restores_the_values() {
     );
 }
 
-/// The drops and the moves together stay within one undo
-/// (`MAX_REVERT_OPS`): as many values as the cap, plus the page's own op, are
+/// The drops and the moves together stay within one undo: as many values as the cap, plus the page's own op, are
 /// refused with "move fewer pages"; one value fewer moves.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_beyond_one_undo_is_refused() {
@@ -562,9 +561,7 @@ async fn move_beyond_one_undo_is_refused() {
         .await
         .unwrap()
         .into_string();
-    // Fifty values to a block: a block costs far more to write and settle
-    // than a value does.
-    let keys: Vec<String> = (0..50).map(|k| format!("onlya{k:02}")).collect();
+    let keys = ["onlya0", "onlya1", "onlya2"].map(str::to_owned);
     for key in &keys {
         create_property_def_inner(&pool, DEV, &mat, &a, key.clone(), "text".into(), None)
             .await
@@ -573,7 +570,8 @@ async fn move_beyond_one_undo_is_refused() {
     let page = create_page_in_space_inner(&pool, DEV, &mat, None, "P".into(), a.clone())
         .await
         .unwrap();
-    let blocks = history::MAX_REVERT_OPS / keys.len();
+    let blocks = 2;
+    let cap = blocks * keys.len();
     let specs = (0..blocks)
         .map(|i| CreateBlockSpec {
             block_type: "content".into(),
@@ -607,7 +605,9 @@ async fn move_beyond_one_undo_is_refused() {
         losses
     );
 
-    let err = move_blocks_to_space_inner(&pool, DEV, &mat, vec![page.clone()], b.clone(), &losses)
+    let moving =
+        move_blocks_to_space_inner(&pool, DEV, &mat, vec![page.clone()], b.clone(), &losses);
+    let err = pagination::with_lowered_cap(cap, moving)
         .await
         .expect_err("one op past the cap exceeds one undo");
     assert!(
@@ -626,10 +626,11 @@ async fn move_beyond_one_undo_is_refused() {
     .await
     .unwrap();
     losses[0].count -= 1;
-    let moved =
-        move_blocks_to_space_inner(&pool, DEV, &mat, vec![page.clone()], b.clone(), &losses)
-            .await
-            .expect("a cap's worth of ops fits one undo");
+    let moving =
+        move_blocks_to_space_inner(&pool, DEV, &mat, vec![page.clone()], b.clone(), &losses);
+    let moved = pagination::with_lowered_cap(cap, moving)
+        .await
+        .expect("a cap's worth of ops fits one undo");
     assert_eq!(moved, 1);
 }
 

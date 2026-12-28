@@ -1307,7 +1307,10 @@ mod tests {
         let step = READ_CHUNK_BYTES;
         let cap = usize::try_from(MAX_LORO_SYNC_PAYLOAD_SIZE).expect("the cap fits usize");
         for len in [0, 1, step - 1, step, step + 1, 2 * step, 2 * step + 1, cap] {
-            let sent = loro_sync(len % 2 == 0, (0..len).map(stream_byte).collect());
+            // Copied: made byte by byte, the cap's bytes cost more than the trip.
+            let mut bytes = (0..=250).collect::<Vec<u8>>().repeat(len / 251 + 1);
+            bytes.truncate(len);
+            let sent = loro_sync(len % 2 == 0, bytes);
             let got = round_trip(&mut pair, &sent).await;
             assert!(got == sent, "a {len}-byte payload arrived changed");
         }
@@ -1335,14 +1338,14 @@ mod tests {
             &(size, any::<u64>(), any::<bool>()),
             |(len, seed, snapshot)| {
                 let mut x = seed | 1;
-                let bytes = (0..len)
-                    .map(|_| {
-                        x ^= x << 13;
-                        x ^= x >> 7;
-                        x ^= x << 17;
-                        x.to_le_bytes()[0]
-                    })
-                    .collect();
+                let mut bytes = Vec::with_capacity(len + 8);
+                while bytes.len() < len {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    bytes.extend_from_slice(&x.to_le_bytes());
+                }
+                bytes.truncate(len);
                 let sent = loro_sync(snapshot, bytes);
                 let got = rt.block_on(round_trip(&mut pair.borrow_mut(), &sent));
                 prop_assert!(got == sent, "a {}-byte payload arrived changed", len);

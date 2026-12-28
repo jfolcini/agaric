@@ -4715,19 +4715,17 @@ async fn batch_over_one_undo_is_refused_5399() {
     let a = mk_child_of(&pool, &mat, &page, "A").await;
     settle(&mat).await;
     let before = op_count(&pool).await;
-    let ops: Vec<Value> = (0..agaric_store::pagination::MAX_BATCH_BLOCK_IDS)
+    let cap = 6;
+    let ops: Vec<Value> = (0..cap)
         .map(|i| {
             let state = if i % 2 == 0 { "TODO" } else { "DONE" };
             json!({ "op": "set_property", "block_id": a, "key": "todo_state", "value_text": state })
         })
         .collect();
 
-    let err = tools
-        .call_tool(
-            "batch",
-            json!({ "ops": ops, "space_id": space }),
-            &test_ctx_agent(),
-        )
+    let ctx = test_ctx_agent();
+    let batch = tools.call_tool("batch", json!({ "ops": ops, "space_id": space }), &ctx);
+    let err = agaric_store::pagination::with_lowered_cap(cap, batch)
         .await
         .expect_err("more ops than one undo reverts");
     assert!(
