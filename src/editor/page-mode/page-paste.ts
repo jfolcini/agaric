@@ -83,16 +83,15 @@ import type { PageListSource } from '@/editor/page-mode/page-lists'
 import {
   htmlToDocument,
   ownCopy,
-  pasteAgainBelow,
   type PastedBlocksInput,
   parseUsableHtmlBody,
-  rememberPaste,
 } from '@/editor/pasted-input'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
 import { blockIdOf, holdsId } from '@/editor/token-ids'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
+import { pasteAgainBelow, rememberPaste } from '@/lib/paste-again'
 import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 
 export interface PastedBlock {

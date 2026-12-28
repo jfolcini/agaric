@@ -6,7 +6,6 @@
 
 import type { StoreApi } from 'zustand'
 
-import { pasteAgainBelow, rememberPaste } from '@/editor/pasted-input'
 import { retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import type {
   BlockRow,
@@ -37,6 +36,7 @@ import { logger } from '@/lib/logger'
 import { notifyPageAdded, notifyTagAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { invalidatePageIcons } from '@/lib/page-icons'
+import { pasteAgainBelow, rememberPaste } from '@/lib/paste-again'
 import { requireActiveScope } from '@/lib/space-scope'
 import { buildIndexById, type FlatBlock, getDragDescendants } from '@/lib/tree-utils'
 import { copyMyTextAction, markSaved, markUnsaved, unsavedEdit } from '@/lib/unsaved-edits'
