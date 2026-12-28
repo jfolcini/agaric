@@ -77,5 +77,5 @@ An independent session reviewed 105bea3: all reds reproduced, gates green, six f
 ## What ran
 
 - `cargo nextest run -p agaric-engine -E 'test(edit_rebase)'`, the tests of `src/spaces/` this touches, the vitest files related to the mock's change (`scripts/test-related-ts.sh --range origin/main...HEAD`), `npm run typecheck`, `npm run lint`, `just clippy`.
-- `just mutants-diff`: 44 of the 45 mutants of `edit_rebase.rs` are caught and one does not build; of the five of `history.rs`, two are caught and three do not build. The sixth of the app crate replaces the body of `bootstrap_spaces_and_sweep`, of which only a comment changed, and which nothing below the real binary calls.
+- `just mutants-diff`: all 45 mutants of `edit_rebase.rs` are caught, as it is after the review (before it, 44 and one that did not build); of the five of `history.rs`, two are caught and three do not build. The sixth of the app crate replaces the body of `bootstrap_spaces_and_sweep`, of which only a comment changed, and which nothing below the real binary calls.
 - Running time of the two CI tests, alone on a quiet machine, twice each: two devices 6.0 s and 6.1 s on main, 5.8 s and 6.0 s now; three devices 9.9 s and 9.4 s on main, 9.1 s and 9.2 s now.
