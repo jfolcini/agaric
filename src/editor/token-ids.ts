@@ -107,11 +107,7 @@ export function idsAfter(
 }
 
 export function holdsId(doc: PMNode, id: string): boolean {
-  let held = false
-  doc.forEach((node) => {
-    held ||= blockIdOf(node) === id
-  })
-  return held
+  return doc.children.some((node) => blockIdOf(node) === id)
 }
 
 /**
@@ -151,7 +147,7 @@ export function pasteKeepingIds(tr: Transaction, slice: Slice, atStart: boolean)
 }
 
 /** Whether `node` holds a token other than its end: text, a chip, any leaf. */
-function holdsContent(node: PMNode): boolean {
+export function holdsContent(node: PMNode): boolean {
   let holds = false
   node.descendants((child) => {
     holds ||= child.isLeaf

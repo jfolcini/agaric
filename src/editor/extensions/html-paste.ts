@@ -236,8 +236,7 @@ export function onlyBlockPathReads(text: string): boolean {
 
 /** One line, not a list's, only the block path reads in full (`onlyBlockPathReads`). */
 export function needsBlockPath(text: string): boolean {
-  const line = text.trim()
-  return !LIST_LINE_RE.test(line) && onlyBlockPathReads(line)
+  return !LIST_LINE_RE.test(text) && onlyBlockPathReads(text)
 }
 
 /** Serialize a ProseMirror doc to the block's markdown. */
@@ -408,7 +407,7 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
  * here: the default paste would read them from the HTML, less the spaces at
  * their ends.
  */
-export function pasteOneLine(view: EditorView, text: string, ours = false): boolean {
+export function pasteOneLine(view: EditorView, text: string, ours: boolean): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
   const nodes = parseLine(line)
@@ -482,7 +481,7 @@ export const HtmlPaste = Extension.create({
 
             // ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks.
-            const body = html && own === null ? parseUsableHtmlBody(html) : null
+            const body = own === null ? parseUsableHtmlBody(html) : null
 
             // Capture the focused (paste-target) block id SYNCHRONOUSLY: the
             // conversion is async, so by the time multi-block content is routed
