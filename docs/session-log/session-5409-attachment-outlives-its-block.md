@@ -24,6 +24,7 @@ A brief with no issue, approved by the maintainer for 1.1.1. An `attachments` ro
 - **The brief's case that is not met.** One device purges while its own text names the file in no live block, and the other device has text that does and has not synced it yet: the purge wins on both, and the other device's picture is gone. The purging device cannot see the other text, and the receiving device would have to write an op while it imports. Left as a limit under the rare-chain rule.
 - Two devices that both purge before they sync, while their texts differ, can choose different blocks. After the sync the two rows sit on different blocks and App health reports `engine.attachments.block_id` on a device. When one of those blocks is later deleted for good, the other device loses the row while its live block still shows the picture.
 - A lowercase id typed by hand in the text is not matched.
+- A restore from History to a point before the file was first attached leaves the file on the block that got it, with nothing in the text naming it. Nothing is lost; the file can be removed from the block's attachment list.
 
 **Tests.** `src-tauri/src/spaces/attachment_handover_tests.rs`: each purge command; the choice of block; undo of a delete after the hand-over; Ctrl+Z and a restore, of the page and of everything, after the hand-over; and two devices in three orders (the purge and the new owner together, the new owner after the purge, both purging on their own). `agaric-engine`: `a_reprojected_attachment_moves_to_the_block_of_its_entry`. `conformance/fixtures/purge_hands_over_attachment.json` pins the hand-over, the choice of block and the undo on the backend and on the mock, which now does the same (`handOverAttachments`, and the undo's origin allow-list). `e2e/attachment-outlives-trash.spec.ts`, on `REAL_BACKEND_SPECS`: the picture joined into the line above, and copied into another block, read back through `read_attachment` after the Trash is emptied.
 
@@ -52,5 +53,7 @@ The mock, each with `just falsify` and `npx vitest run src/lib/tauri-mock/__test
 - Ctrl+Z could reverse it too. Fixed by the housekeeping origin; the sentence that said otherwise is gone.
 - The limit about two devices choosing different blocks was understated. Reworded above.
 - The unsynced-text case of the brief is not met. Said plainly above and in the PR body.
+
+A second look at the fixes found one more thing, not blocking: the restore leaves the hand-over out even when its target is before the file was attached. Recorded as the last limit above, no code.
 
 **Run.** `just check-be` (fmt, clippy, the related Rust tests); `npx vitest run src/lib/tauri-mock`; the new spec with the other attachment and Trash specs on the bridge (`just e2e-bridge`). `just e2e-related` picks every lane whole for this diff, which is CI's run.
