@@ -22,10 +22,9 @@
 //! transaction goes), and a sync import of one update of `TAIL` edits (with
 //! the delta under
 //! [`capturing_delta`](super::engine::LoroEngine::capturing_delta) and its
-//! row inserted, as `import_and_project` does). A last case times the cascade
-//! of a delete over every block of the space as its op's transaction holds
-//! it: the mark and the walk of what it takes, then the transaction's delta and
-//! commit.
+//! row inserted, as `import_and_project` does). A last case times the deletes
+//! of all the space's pages in one transaction: the marks and the walk of what
+//! each takes, then the transaction's delta and commit.
 //! Every timing prints as `durability_cost: <case> @ <n>x<m> = median
 //! [min–max]`. Nothing is budgeted; the assertions are on what a rebuilt
 //! engine holds.
@@ -476,10 +475,10 @@ async fn import_with_its_delta(
     );
 }
 
-/// A delete's cascade over all of `ids`, written in one transaction on the
-/// engine `snapshot` rebuilds: the largest cohort the space can give a delete.
+/// The deletes of every page of `ids`, and with them of every block, in one
+/// transaction on the engine `snapshot` rebuilds.
 /// Each sample starts from a new rehydrate, so its containers are not decoded.
-async fn cascade_in_its_transaction(
+async fn deletes_in_one_transaction(
     pool: &sqlx::SqlitePool,
     snapshot: &[u8],
     ids: &[String],
@@ -499,16 +498,20 @@ async fn cascade_in_its_transaction(
             .expect("begin");
         let scope = super::revert::RevertScope::arm(&state);
         let start = Instant::now();
-        let tx_now = state
-            .registry
-            .with_engine(&space, DEVICE, |engine| {
-                engine.apply_delete_block(&ids[0], "1")?;
-                engine.deleted_at_below(&ids[0])
-            })
-            .expect("engine")
-            .expect("delete the page");
+        let mut taken = 0;
+        {
+            let mut guard = state
+                .registry
+                .for_doc_recording(&space, DEVICE, &state.revert)
+                .expect("engine");
+            let engine = guard.engine_mut();
+            for page in ids.iter().step_by(BLOCKS_PER_PAGE) {
+                engine.apply_delete_block(page, "1").expect("delete");
+                taken += engine.deleted_at_below(page).expect("walk").len();
+            }
+        }
         writes.push(start.elapsed());
-        assert_eq!(tx_now.len(), ids.len());
+        assert_eq!(taken, ids.len());
         let start = Instant::now();
         super::delta::commit_with_deltas(tx, &state.registry, scope.detach())
             .await
@@ -525,21 +528,21 @@ async fn cascade_in_its_transaction(
         assert_eq!(
             tombstoned.as_deref(),
             Some("1"),
-            "the cascade reached {last}"
+            "the deletes reached {last}"
         );
     }
     let (rows, bytes) = saved_deltas(pool).await;
-    assert_eq!(rows - rows_before, 5, "each cascade saved one row");
+    assert_eq!(rows - rows_before, 5, "each transaction saved one row");
     writes.sort();
     commits.sort();
     let cohort = ids.len();
     Timings(writes).report(
-        &format!("cascade of {cohort} blocks, engine writes"),
+        &format!("deletes of all {cohort} blocks, engine writes"),
         scale,
         "",
     );
     Timings(commits).report(
-        &format!("cascade of {cohort} blocks, delta and commit"),
+        &format!("deletes of all {cohort} blocks, delta and commit"),
         scale,
         &format!(", {} bytes a row", (bytes - bytes_before) / 5),
     );
@@ -578,7 +581,7 @@ async fn measure(n: usize, rounds: usize) {
 
     edit_transaction(&pool, &snapshot, &ids[ids.len() / 2 + 1], &scale).await;
     import_with_its_delta(&pool, &snapshot, &session, &scale).await;
-    cascade_in_its_transaction(&pool, &snapshot, &ids, &scale).await;
+    deletes_in_one_transaction(&pool, &snapshot, &ids, &scale).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

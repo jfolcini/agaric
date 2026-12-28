@@ -3397,6 +3397,7 @@ mod sync_vv_tests {
 
     /// `imported_since` answers whether another peer's ops landed after a
     /// version was read: not for that version itself, nor for our own writes.
+    /// `own_op_count` counts those alone.
     #[test]
     fn imported_since_counts_only_another_peers_ops_past_the_version() {
         let mut a = LoroEngine::with_peer_id("DEV-A").expect("set peer");
@@ -3408,15 +3409,19 @@ mod sync_vv_tests {
         let read = a.version_vector();
 
         assert!(!a.imported_since(&read).expect("decode"), "no import since");
+        assert_eq!(a.own_op_count(), 0);
         a.apply_create_block(BLOCK_B, "text", "own", None, 1)
             .expect("create B");
         assert!(!a.imported_since(&read).expect("decode"), "an own write");
+        let own = a.own_op_count();
+        assert!(own > 0);
 
         b.apply_create_block(BLOCK_C, "text", "later from b", None, 1)
             .expect("create C");
         a.import(&b.export_snapshot().expect("export"))
             .expect("import");
         assert!(a.imported_since(&read).expect("decode"), "b's later op");
+        assert_eq!(a.own_op_count(), own);
     }
 }
 

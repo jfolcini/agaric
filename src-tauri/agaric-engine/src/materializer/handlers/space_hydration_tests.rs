@@ -206,6 +206,14 @@ async fn set_property_space_hydrates_subtree() {
     let (pool, _dir) = fresh_pool_with_registered_space().await;
     let state = crate::loro::shared::LoroState::new();
     insert_sql_only_subtree(&pool).await;
+    sqlx::query(
+        "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, fs_path, created_at) \
+             VALUES ('PLAN', ?, 'image/png', 'plan.png', 4, 'attachments/PLAN', 1)",
+    )
+    .bind(CHILD_ID)
+    .execute(&pool)
+    .await
+    .expect("insert an attachment SQL alone holds");
 
     let before = super::sql_only_fallback::count();
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
@@ -239,6 +247,12 @@ async fn set_property_space_hydrates_subtree() {
         .expect("grand in engine");
     assert_eq!(grand.content, "grand");
     assert_eq!(grand.parent_id.as_deref(), Some(CHILD_ID));
+
+    let attached = engine.read_attachments(CHILD_ID).unwrap();
+    let attached = attached.expect("the child's attachments in engine");
+    assert_eq!(attached.len(), 1);
+    assert_eq!(attached[0].attachment_id, "PLAN");
+    assert_eq!(attached[0].fields.filename, "plan.png");
 
     // children_ordered_block_ids matches the SQL sibling order.
     assert_eq!(
@@ -886,6 +900,19 @@ async fn a_nested_page_follows_a_page_that_gets_its_first_space_7901() {
     assert_eq!(sql_row(&pool, NEST_K).await.0.as_deref(), Some(NEST_P));
 }
 
+/// A page created under another page names no space of its own.
+#[tokio::test]
+async fn a_page_created_in_a_page_is_in_its_space() {
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    apply(&pool, &state, create_op(NEST_P, "page", None, "p")).await;
+    apply(&pool, &state, set_space_op(NEST_P, Some(SPACE_ID))).await;
+
+    apply(&pool, &state, create_op(NEST_K, "page", Some(NEST_P), "k")).await;
+
+    assert_eq!(sql_row(&pool, NEST_K).await.2.as_deref(), Some(SPACE_ID));
+}
+
 /// Moving P (nested under Q, holding nested page K and content C) from S1 to
 /// S2: K stays in S1, a root since its parent left, and SQL
 /// follows as for any reparent — `parent_id` NULL, `position` at its root rank,
@@ -1336,6 +1363,40 @@ async fn a_repair_seeds_the_lost_block_and_ranks_its_siblings_as_the_doc_does() 
         RANKED,
         "SQL shows the doc's order"
     );
+}
+
+/// A peer's block the engine lacks comes with a sync; one seeded here would be a
+/// second. A block of ours below it waits for it.
+#[tokio::test]
+async fn a_repair_leaves_out_a_peers_block_and_ours_below_it() {
+    use crate::repair::engine_missing_blocks::hydrate_engine_missing_blocks;
+
+    let (pool, _dir) = fresh_pool_with_registered_space().await;
+    let state = crate::loro::shared::LoroState::new();
+    apply(&pool, &state, create_op(PAGE_ID, "page", None, "page")).await;
+    apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) \
+             VALUES (?, 'content', 'theirs', ?, 1, ?)",
+    )
+    .bind(CHILD_ID)
+    .bind(PAGE_ID)
+    .bind(PAGE_ID)
+    .execute(&pool)
+    .await
+    .expect("insert the row of a block no op here created");
+    let ours = create_op(GRAND_ID, "content", Some(CHILD_ID), "ours");
+    apply(&pool, &state, ours).await;
+    stamp(&pool, GRAND_ID, PAGE_ID, 1).await;
+
+    let mut tx = pool.begin().await.expect("begin");
+    let hydrated = hydrate_engine_missing_blocks(&mut tx, &state, DEVICE_ID)
+        .await
+        .expect("repair");
+    tx.commit().await.expect("commit");
+
+    assert_eq!(hydrated, 0);
+    assert!(!state.registry.holds_block(CHILD_ID));
 }
 
 // --------------------------------------------------------------------------

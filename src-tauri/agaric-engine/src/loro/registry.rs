@@ -1066,13 +1066,33 @@ mod tests {
     #[tokio::test]
     async fn no_rewind_since_waits_for_an_open_checkpoint_to_close() {
         let r = LoroEngineRegistry::new();
-        r.dirty.checkpoint_opened();
+        let hold = r.hold_exports();
 
         let (no_rewind, ()) = tokio::join!(r.no_rewind_since(r.rewinds()), async {
-            r.dirty.checkpoint_dropped();
+            drop(hold);
         });
 
         assert!(no_rewind);
+    }
+
+    /// A registered engine's version, and none for a doc with no engine. The
+    /// read creates no engine and marks none dirty.
+    #[test]
+    fn loro_vv_reads_a_registered_engine_and_creates_none() {
+        let r = LoroEngineRegistry::new();
+        let vault = DocKey::vault();
+        assert_eq!(r.loro_vv(&vault), None);
+        assert!(r.is_empty());
+
+        let mut engine = LoroEngine::new();
+        engine
+            .apply_create_block("BLOCK", "content", "b", None, 0)
+            .expect("create");
+        let version = engine.version_vector();
+        r.install_engine(vault.clone(), engine);
+
+        assert_eq!(r.loro_vv(&vault), Some(version));
+        assert_eq!(r.dirty_count(), 0);
     }
 
     /// A registered engine's holders of the key, and none for a space

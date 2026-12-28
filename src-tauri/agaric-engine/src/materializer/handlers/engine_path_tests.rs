@@ -1703,11 +1703,14 @@ async fn a_replayed_delete_leaves_the_inherited_tags_of_a_later_restore_7901() {
         .with_engine(&DocKey::vault(), DEVICE_ID, |engine| engine.import(&saved))
         .expect("engine")
         .expect("import");
-    let task = MaterializeTask::ReplayApplyOps(Arc::new(ops), ReplayDirtyParents::new());
-    super::handle_foreground_task(&pool, &task, &booted)
-        .await
-        .expect("replay");
-    assert_eq!(inherited().await, [B]);
+    // One at a time: a restore that writes them again hides a delete that took them.
+    for op in ops {
+        let task = MaterializeTask::ReplayApplyOps(Arc::new(vec![op]), ReplayDirtyParents::new());
+        super::handle_foreground_task(&pool, &task, &booted)
+            .await
+            .expect("replay");
+        assert_eq!(inherited().await, [B]);
+    }
 }
 
 /// Boot replays the ops above the last saved engine over SQL that already
