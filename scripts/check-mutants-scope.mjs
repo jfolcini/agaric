@@ -45,7 +45,7 @@
 //      Also checked: that lane must stay reachable from a `workflow_dispatch`
 //      (#3394) — schedule-gating it made a fix to `mutants` unverifiable for
 //      a week — and, given it is reachable, must pass `--dry-run` off the
-//      schedule so a smoke run cannot rewrite the real tracking issue.
+//      schedule so a smoke run cannot write the real issues.
 //
 //   5. #3393 sharded the lane: it now runs one matrix job per
 //      `{ package, shard, shards }` and passes `-p "$PACKAGE" --shard k/n`.
@@ -84,11 +84,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '..')
 /** Where cargo-mutants looks, and the pre-#3386 path that nothing reads. */
 export const CONFIG_PATH = 'src-tauri/.cargo/mutants.toml'
 export const STRAY_CONFIG_PATH = 'src-tauri/mutants.toml'
-// Exported so `file-mutation-survivors.mjs` can resolve the same workspace
-// root rather than keeping its own copy of the literal (#4557 review). The
-// two files must agree on where the mutation workspace lives; a duplicated
-// literal is a drift axis that nothing compares.
-export const WORKSPACE_DIR = 'src-tauri'
+const WORKSPACE_DIR = 'src-tauri'
 const WORKSPACE_MANIFEST = 'src-tauri/Cargo.toml'
 const WORKFLOW_PATH = '.github/workflows/scheduled-deep-checks.yml'
 const JOB_ID = 'mutants'
@@ -125,7 +121,7 @@ function uncommented(text) {
  * the key is absent, which callers distinguish from "present but empty" via
  * `hasTomlKey`.
  */
-export function tomlStringArray(text, key) {
+function tomlStringArray(text, key) {
   const lines = uncommented(text)
   const start = lines.findIndex((l) => new RegExp(`^\\s*${key}\\s*=\\s*\\[`).test(l))
   if (start < 0) return []
@@ -392,7 +388,7 @@ export function outputDirFor(argv) {
 }
 
 /** Minimal glob match for `exclude_globs` (`**` and `*` only). */
-export function globMatches(pattern, path) {
+function globMatches(pattern, path) {
   const rx = pattern
     .replace(/[.+^${}()|[\]\\]/g, '\\$&')
     .replace(/\*\*\//g, '(?:.*/)?')
@@ -638,7 +634,7 @@ export function checkMergeProducer({ lines, shardLines, writeDir, push }) {
   if (upload === undefined) {
     push(
       'merge-upload-missing',
-      `the \`${MERGE_JOB_ID}\` job uploads no artifact named \`${ARTIFACT_NAME}\`. That is the name \`${FILER_JOB_ID}\` downloads, and since #3393 no other job produces it: with \`--require-input\` the filer throws every run, and without it it reports "no rust survivors" and clears every tracked one (#3364).`,
+      `the \`${MERGE_JOB_ID}\` job uploads no artifact named \`${ARTIFACT_NAME}\`. That is the name \`${FILER_JOB_ID}\` downloads, and since #3393 no other job produces it: with \`--require-input\` the filer throws every run, and without it it reads "no rust survivors", so nothing is filed (#3364).`,
     )
     return
   }
@@ -670,11 +666,11 @@ export function checkMergeProducer({ lines, shardLines, writeDir, push }) {
  *     upstream.
  *   * …and BECAUSE it is reachable from a dispatch, the step must select
  *     `--dry-run` unless a named AUTHORITY env holds. Otherwise a smoke run
- *     rewrites the real tracking issue — the #2947 rule the schedule gate
+ *     writes the real issues — the #2947 rule the schedule gate
  *     used to enforce.
  *
  *     The env is `LANE_AUTHORITATIVE`, not the workflow-wide `CRON_EQUIVALENT`
- *     (the cron alone), because each lane now writes its OWN issue and a lane
+ *     (the cron alone), because each lane writes only its OWN issues and a lane
  *     subset is therefore complete data about everything this job touches.
  *     Requiring `CRON_EQUIVALENT` here would force the filer to dry-run on
  *     exactly the single-lane re-run the `lanes` input exists to make cheap.
@@ -727,7 +723,7 @@ export function checkFilerPlumbing({ lines, push }) {
     if (!(run.some((l) => l.includes('--dry-run')) && run.some((l) => AUTHORITY_ENV.test(l)))) {
       push(
         'filer-dispatch-writes',
-        `the \`${FILER_JOB_ID}\` job runs on every event but never selects \`--dry-run\` from the per-lane \`$LANE_AUTHORITATIVE\` env, so a \`workflow_dispatch\` smoke run would file/update the REAL mutation-survivor tracking issue (#2947). Reachable-on-dispatch and writes-only-when-authoritative go together; this has one without the other.`,
+        `the \`${FILER_JOB_ID}\` job runs on every event but never selects \`--dry-run\` from the per-lane \`$LANE_AUTHORITATIVE\` env, so a \`workflow_dispatch\` smoke run would write the REAL mutation-survivor issues (#2947). Reachable-on-dispatch and writes-only-when-authoritative go together; this has one without the other.`,
       )
     }
   }
@@ -754,7 +750,7 @@ export function checkFilerPlumbing({ lines, push }) {
   if (!download) {
     push(
       'filer-download-missing',
-      `the \`${FILER_JOB_ID}\` job downloads no \`${ARTIFACT_NAME}\` artifact, so it can never see this lane's survivors. With \`--require-input\` it throws every run; without it, it silently reports "no rust survivors" and deletes every tracked one (#3364).`,
+      `the \`${FILER_JOB_ID}\` job downloads no \`${ARTIFACT_NAME}\` artifact, so it can never see this lane's survivors. With \`--require-input\` it throws every run; without it, it silently reads "no rust survivors", so nothing is filed (#3364).`,
     )
     return
   }
@@ -1137,7 +1133,7 @@ function selfTestFilerPlumbing(ok, fail) {
     '        with:',
     `          name: ${ARTIFACT_NAME}`,
     ...(path === undefined ? [] : [`          path: ${path}`]),
-    '      - name: File or update the single mutation-survivor tracking issue',
+    "      - name: File, update or close each area's mutation-survivor issue",
     '        run: |',
     '          extra=()',
     ...(dryRun
