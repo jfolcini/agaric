@@ -19,11 +19,11 @@ import * as scratchGit from '../../scripts/lib/git-scratch-guard.mjs'
 // `scripts/release.sh` writes the release's vault before it bumps.
 // These run the real script in a scratch repository whose `origin` is a bare
 // repository beside it, with the multi-minute steps (the vault build, the
-// upgrade test, the bump) replaced by stubs that record their call.
+// upgrade tests, the bump) replaced by stubs that record their call.
 const SCRIPTS = join(__dirname, '../../scripts')
 const VAULTS = 'src-tauri/tests/fixtures/release-vault'
-const UPGRADE_TEST =
-  'cargo nextest run -p agaric --lib --no-tests=fail -E test(/^upgrade_vault_tests::/)'
+const UPGRADE_TESTS =
+  'cargo nextest run -p agaric --lib --no-tests=fail -E test(/^upgrade_(vault|walk)_tests::/)'
 
 const STUBS: Record<string, string> = {
   'scripts/require-npm.sh': '',
@@ -102,12 +102,12 @@ function release(
 }
 
 describe('scripts/release.sh writes the release vault before it bumps', () => {
-  it('writes the vault from HEAD, runs the upgrade test over it, and hands it staged to the bump', () => {
+  it('writes the vault from HEAD, runs the upgrade tests over it, and hands it staged to the bump', () => {
     const run = release({})
     expect(run.status, run.stderr).toBe(0)
     expect(run.calls).toEqual([
       'gen-release-vault 1.0.1 HEAD',
-      UPGRADE_TEST,
+      UPGRADE_TESTS,
       'bump-version 1.0.1 --commit --tag --push',
       `D\t${VAULTS}/1.0.0/notes.db.gz`,
       `A\t${VAULTS}/1.0.1/notes.db.gz`,
@@ -123,12 +123,12 @@ describe('scripts/release.sh writes the release vault before it bumps', () => {
     expect(run.tags).toBe('')
   })
 
-  it('stops before the bump when the upgrade test fails on the new vault', () => {
+  it('stops before the bump when an upgrade test fails on the new vault', () => {
     const run = release({ TEST_FAILS: '1' })
     expect(run.status).toBe(1)
-    expect(run.stderr).toContain('the upgrade test fails on the vault 1.0.1 wrote')
+    expect(run.stderr).toContain('an upgrade test fails on the vault 1.0.1 wrote')
     expect(run.stderr).toContain('Nothing was bumped, tagged or pushed.')
-    expect(run.calls).toEqual(['gen-release-vault 1.0.1 HEAD', UPGRADE_TEST])
+    expect(run.calls).toEqual(['gen-release-vault 1.0.1 HEAD', UPGRADE_TESTS])
     expect(run.tags).toBe('')
   })
 })

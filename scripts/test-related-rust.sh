@@ -159,7 +159,7 @@ source_readers() { # <package>
       echo '(package(=agaric) & test(/^commands::(observability|bug_report)::/))'
       ;;
     agaric-tests)
-      echo '(package(=agaric) & test(/^upgrade_vault_tests::/))'
+      echo '(package(=agaric) & test(/^upgrade_(vault|walk)_tests::/))'
       ;;
   esac
 }

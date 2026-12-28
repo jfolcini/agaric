@@ -508,10 +508,8 @@ async fn main() {
         agaric_engine::loro::snapshot::save_engines_and_advance_cursor(&pools.write, &v.mat)
             .await
             .saved;
-    assert!(
-        saved >= 2,
-        "both spaces' engine snapshots must be saved, got {saved}"
-    );
+    // One for the vault since 1.1.1; a tag before it saves one for each space.
+    assert!(saved >= 1, "the engine snapshot must be saved at the exit");
     v.mat.shutdown();
 
     let blocks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM blocks")
