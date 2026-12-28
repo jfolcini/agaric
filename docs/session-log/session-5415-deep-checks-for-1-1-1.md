@@ -6,5 +6,6 @@ Run 52295821209, every lane on `c85502747e`.
 - `e2e-coverage-map`: `attachment-outlives-trash`, `copy-blocks` and `paste-lands` were in no map, so no change picked them before a push. The committed map is the one the run built.
 - `stale-pins`: `just` 1.60.0, in #7983.
 - `mutants`: nothing in `agaric-sync` pinned `take_page_ids_off`. When one import brings a block moved to another page and the purge of the page it left, the block's row still names the purged page, and the foreign key stops the import at its commit. The new test fails so without the function.
+  Nothing told either that an import reads every tag edge only when it brings a tag block (`brings_new_block_rows`), which is a matter of cost; `a_tag_and_a_ref_appear_once_their_target_arrives` does now.
 
 `src/__tests__/AGENTS.md` says where the ids of an accepted mutant come from, now that #7979 removed the parent issue it named. The maintainer approved the wording.

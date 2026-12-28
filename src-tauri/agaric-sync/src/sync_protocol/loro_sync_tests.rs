@@ -6715,6 +6715,22 @@ async fn a_tag_and_a_ref_appear_once_their_target_arrives() {
         .expect("create");
     push_space_a(&pool, &a, &b).await;
     assert_eq!(edges().await, (1, 1));
+
+    // Reading every tag edge is for an import that brings a tag: one that brings
+    // another block would put this row back.
+    sqlx::query("DELETE FROM block_tags WHERE tag_id = ?")
+        .bind(BLOCK_B)
+        .execute(&pool)
+        .await
+        .expect("drop the edge");
+    a.for_doc(&space, "device-A")
+        .expect("for_doc")
+        .engine_mut()
+        .apply_create_block(BLOCK_C, "content", "no tag", None, 3)
+        .expect("create");
+    push_space_a(&pool, &a, &b).await;
+    assert_eq!(block_counts(&pool, &[BLOCK_C]).await, vec![1]);
+    assert_eq!(edges().await, (0, 1));
 }
 
 /// A space's own block registers the space. A page projected ahead of it would land in no space.
