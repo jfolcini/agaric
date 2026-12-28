@@ -7,6 +7,9 @@
 //! rehydrate, crash recovery and version-triggered cache rebuilds run over
 //! rows and snapshots head did not produce.
 //!
+//! `tests/fixtures/spaces-vault/` is the vault 1.1.0 wrote, the last release
+//! with a document for each space. It stays as long as head converts one (#7901).
+//!
 //! Not covered: the tag's UI.
 
 use crate::commands::pages::{
@@ -56,9 +59,9 @@ pub(crate) struct Booted {
     pub(crate) device_id: String,
 }
 
-/// Unpack a database of the fixture into `dir` as its `notes.db`.
-fn unpack_database(packed: &str, dir: &std::path::Path) {
-    let packed = std::fs::File::open(fixture(packed)).expect("the committed vault");
+/// Unpack a database into `dir` as its `notes.db`.
+fn unpack_database(packed: &std::path::Path, dir: &std::path::Path) {
+    let packed = std::fs::File::open(packed).expect("the committed vault");
     std::io::copy(
         &mut flate2::read::GzDecoder::new(packed),
         &mut std::fs::File::create(dir.join("notes.db")).expect("create notes.db"),
@@ -69,7 +72,7 @@ fn unpack_database(packed: &str, dir: &std::path::Path) {
 /// Unpack the released vault into `dir` as the app's data folder: `notes.db`
 /// and `attachments/`. Answers the device its ops belong to.
 pub(crate) fn unpack_released_vault(dir: &std::path::Path) -> String {
-    unpack_database("notes.db.gz", dir);
+    unpack_database(&fixture("notes.db.gz"), dir);
     std::fs::create_dir(dir.join("attachments")).expect("create attachments/");
     for file in std::fs::read_dir(fixture("attachments")).expect("the vault's attachments") {
         let file = file.expect("an attachment").path();
@@ -80,7 +83,19 @@ pub(crate) fn unpack_released_vault(dir: &std::path::Path) -> String {
         )
         .expect("copy the attachment");
     }
-    std::fs::read_to_string(fixture("device-id"))
+    read_device_id(&fixture("device-id"))
+}
+
+/// Unpack the vault with a document for each space into `dir`. Answers the
+/// device its ops belong to.
+fn unpack_spaces_vault(dir: &std::path::Path) -> String {
+    let vault = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spaces-vault");
+    unpack_database(&vault.join("notes.db.gz"), dir);
+    read_device_id(&vault.join("device-id"))
+}
+
+fn read_device_id(file: &std::path::Path) -> String {
+    std::fs::read_to_string(file)
         .expect("the vault's device id")
         .trim()
         .to_owned()
@@ -418,11 +433,9 @@ fn the_released_vault_finds_an_accented_word_without_its_accent() {
     });
 }
 
-/// The released vault was written by a build that saved no engine
-/// rows, so its first boot under head replays the op log and then marks the
-/// saved rows as holding every engine write. An edit after that is in a
-/// `loro_doc_delta` row, and the next boot builds the engine with it from the
-/// rows and applies no op.
+/// The first boot under head ends with the saved rows holding every engine
+/// write. An edit after that is in a `loro_doc_delta` row, and the next boot
+/// builds the engine with it from the rows and applies no op.
 ///
 /// Needs a process of its own (nextest): it runs boot recovery.
 #[test]
@@ -538,7 +551,7 @@ async fn all_blocks(vault: &Booted) -> Vec<String> {
 fn two_upgraded_devices_keep_the_work_the_last_release_had_not_saved() {
     let boot_twice = |packed: &str, device_id: String| {
         let dir = tempfile::tempdir().expect("throwaway app-data dir");
-        unpack_database(packed, dir.path());
+        unpack_database(&fixture(packed), dir.path());
         agaric_sync::recovery::reset_recovery_guard();
         let first = boot(dir, device_id);
         // Killed: no engine is saved.
@@ -550,8 +563,7 @@ fn two_upgraded_devices_keep_the_work_the_last_release_had_not_saved() {
         agaric_sync::recovery::reset_recovery_guard();
         boot(first.dir, first.device_id)
     };
-    let device_id = std::fs::read_to_string(fixture("device-id")).expect("the vault's device id");
-    let here = boot_twice("late/notes.db.gz", device_id.trim().to_owned());
+    let here = boot_twice("late/notes.db.gz", read_device_id(&fixture("device-id")));
     let there = boot_twice(
         "late/peer.db.gz",
         "0f6b2c1e-8d43-4a57-9c1e-2b7a5d9e4f10".to_owned(),
@@ -604,11 +616,13 @@ fn two_upgraded_devices_keep_the_work_the_last_release_had_not_saved() {
     });
 }
 
-/// The vault's spaces become one document (#7901), and each block of it is
-/// what its row in `blocks` says. The rows were written by the release, so
-/// they are no output of the code under test.
-#[tokio::test]
-async fn the_released_vault_becomes_one_document_7901() {
+/// At its first boot the vault's spaces become one document (#7901), and each
+/// block of it is what its row in `blocks` said before. The rows were written by
+/// the release, so they are no output of the code under test.
+///
+/// Needs a process of its own (nextest): it runs boot recovery.
+#[test]
+fn a_vault_with_a_document_for_each_space_becomes_one_document_7901() {
     use agaric_engine::loro::doc_key::DocKey;
     use agaric_engine::loro::engine::LoroEngine;
 
@@ -622,37 +636,34 @@ async fn the_released_vault_becomes_one_document_7901() {
     }
 
     let dir = tempfile::tempdir().expect("throwaway app-data dir");
-    let device_id = unpack_released_vault(dir.path());
-    let pools = crate::db::init_pools(&dir.path().join("notes.db"))
+    let device_id = unpack_spaces_vault(dir.path());
+    let rows: Vec<Row> = tauri::async_runtime::block_on(async {
+        let pools = crate::db::init_pools(&dir.path().join("notes.db"))
+            .await
+            .expect("head opens and migrates the vault");
+        let rows = sqlx::query_as(
+            "SELECT id, block_type, COALESCE(content, '') AS content, parent_id, \
+             deleted_at IS NOT NULL AS deleted FROM blocks ORDER BY id",
+        )
+        .fetch_all(&pools.read)
         .await
-        .expect("head opens and migrates the vault");
-    let registry = agaric_engine::loro::registry::LoroEngineRegistry::new();
+        .unwrap();
+        pools.read.close().await;
+        pools.write.close().await;
+        rows
+    });
+    assert!(!rows.is_empty(), "the vault has blocks");
 
-    let converted = agaric_engine::loro::snapshot::convert::convert_saved_docs(
-        &pools.write,
-        &registry,
-        &device_id,
-    )
-    .await
-    .expect("the vault converts");
+    let vault = boot(dir, device_id);
 
-    assert!(converted);
-    let saved: Vec<u8> =
+    let saved: Vec<u8> = tauri::async_runtime::block_on(
         sqlx::query_scalar("SELECT snapshot FROM loro_doc_state WHERE space_id = ?")
             .bind(DocKey::vault().as_str())
-            .fetch_one(&pools.read)
-            .await
-            .expect("the document of the vault");
+            .fetch_one(&vault.pools.read),
+    )
+    .expect("the document of the vault");
     let mut engine = LoroEngine::new();
     engine.import(&saved).expect("it opens");
-    let rows: Vec<Row> = sqlx::query_as(
-        "SELECT id, block_type, COALESCE(content, '') AS content, parent_id, \
-         deleted_at IS NOT NULL AS deleted FROM blocks ORDER BY id",
-    )
-    .fetch_all(&pools.read)
-    .await
-    .unwrap();
-    assert!(!rows.is_empty(), "the vault has blocks");
     let mut held: Vec<Row> = engine
         .live_blocks_preorder()
         .iter()
@@ -678,7 +689,7 @@ async fn the_released_vault_becomes_one_document_7901() {
 #[tokio::test]
 async fn a_released_vault_that_lost_its_blocks_opens_with_them_7901() {
     let dir = tempfile::tempdir().expect("throwaway app-data dir");
-    unpack_released_vault(dir.path());
+    unpack_spaces_vault(dir.path());
     let path = dir.path().join("notes.db");
     let ids = "SELECT id FROM blocks ORDER BY id";
     let pools = crate::db::init_pools(&path).await.expect("it opens");

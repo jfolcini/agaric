@@ -17,8 +17,8 @@
 #      build): a small vault written by the code about to be tagged, which
 #      replaces the previous release's under
 #      src-tauri/tests/fixtures/release-vault/ and is committed with the bump,
-#      so the upgrade test on main opens what this release writes (#6567).
-#      The upgrade test then runs over it. A failure of either stops here,
+#      so the upgrade tests on main open what this release writes (#6567).
+#      The upgrade tests then run over it. A failure of either stops here,
 #      with nothing bumped, tagged or pushed.
 #   4. Bump every version manifest in lockstep (bump-version.sh's own
 #      `Files updated:` header is the list), commit (GPG-signed), tag
@@ -239,10 +239,10 @@ if ! scripts/gen-release-vault.sh "$NEW_VERSION" HEAD; then
   echo "       Nothing was bumped, tagged or pushed. Fix the build above and re-run." >&2
   exit 1
 fi
-echo "→ running the upgrade test over it"
+echo "→ running the upgrade tests over it"
 if ! (cd src-tauri && SQLX_OFFLINE=true cargo nextest run -p agaric --lib --no-tests=fail \
-  -E 'test(/^upgrade_vault_tests::/)'); then
-  echo "ERROR: the upgrade test fails on the vault $NEW_VERSION wrote." >&2
+  -E 'test(/^upgrade_(vault|walk)_tests::/)'); then
+  echo "ERROR: an upgrade test fails on the vault $NEW_VERSION wrote." >&2
   echo "       Nothing was bumped, tagged or pushed. The vault is in $VAULTS;" >&2
   echo "       fix the test or $VAULTS/generator.rs in an ordinary PR, discard it" >&2
   echo "       (git checkout -- $VAULTS && git clean -fdq -- $VAULTS), then re-run." >&2
