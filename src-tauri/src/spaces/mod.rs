@@ -27,6 +27,8 @@ pub use placement::SpacePlacementSink;
 pub use bootstrap::bootstrap_spaces_for_test;
 
 #[cfg(test)]
+mod attachment_handover_tests;
+#[cfg(test)]
 mod block_move_across_spaces_tests;
 #[cfg(test)]
 mod carried_to_the_new_space_tests;

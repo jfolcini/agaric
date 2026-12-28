@@ -40,6 +40,7 @@ const REAL_BACKEND_SPECS = [
   'at-tag-prose-6530.spec.ts',
   'attachment-link-6032.spec.ts',
   'attachment-only-block-survives-blur.spec.ts',
+  'attachment-outlives-trash.spec.ts',
   'attachment-paste-roundtrip.spec.ts',
   'attachments.spec.ts',
   'backend-error-language.spec.ts',

@@ -2,8 +2,8 @@ use crate::commands::tag_defaults::commit_with_tag_defaults;
 use crate::db::{CommandTx, WriteCtx};
 use agaric_core::error::ValidationCode;
 use agaric_store::op::{
-    DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload, PropertyValueFields,
-    PurgeBlockPayload, RestoreBlockPayload, SPACE_PROPERTY_KEY,
+    AddAttachmentPayload, DeleteBlockPayload, DeletePropertyPayload, EditBlockPayload,
+    PropertyValueFields, PurgeBlockPayload, RestoreBlockPayload, SPACE_PROPERTY_KEY,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -19,6 +19,7 @@ use agaric_engine::block_ops::{
     create_block_in_space, create_block_in_tx, set_property_in_tx, set_property_value_in_tx,
 };
 use agaric_store::space::{SpaceId, SpaceScope};
+use agaric_store::task_locals::{ACTOR, Actor, ActorContext};
 
 /// What an edit of `block_id` records about the text it overwrites, read on
 /// the caller's transaction: the `prev_edit` pointer and, when no op holds
@@ -1664,6 +1665,38 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
     }
 }
 
+/// Give each attachment the cascade deleted from under a live block's text
+/// to that block, under the same id, by an ordinary `add_attachment`. After
+/// the cascade: the op is then also the later one in a replay, and its apply
+/// inserts the row the cascade deleted, with the op's time as the doc has it.
+///
+/// The ops are appended as [`Actor::Housekeeping`]: the person did not make
+/// them, so Ctrl+Z and a restore to an earlier point leave the file where the
+/// text shows it.
+async fn hand_over_attachments(
+    tx: &mut CommandTx,
+    device_id: &str,
+    materializer: &Materializer,
+    heirs: Vec<AddAttachmentPayload>,
+    now: i64,
+) -> Result<(), AppError> {
+    let hand_over = async {
+        for heir in heirs {
+            let payload = OpPayload::AddAttachment(heir);
+            let op_record = op_log::append_local_op_in_tx(tx, device_id, payload, now).await?;
+            let state = materializer.loro_state();
+            crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
+            tx.enqueue_background(op_record);
+        }
+        Ok(())
+    };
+    let context = ActorContext {
+        actor: Actor::Housekeeping,
+        request_id: format!("purge:hand-over:{now}"),
+    };
+    ACTOR.scope(context, hand_over).await
+}
+
 /// Permanently purge a soft-deleted block and all its descendants:
 /// [`purge_blocks_by_ids_inner`] with one id, where a missing id is an error
 /// rather than skipped.
@@ -1858,6 +1891,8 @@ pub async fn purge_all_deleted_inner(
     // Drop every purged subtree from the engine (see
     // `dispatch_purge_engine_fanout`).
     dispatch_purge_engine_fanout(materializer, &purge_fanout);
+    let heirs = purge_counts.attachment_heirs;
+    hand_over_attachments(&mut tx, device_id, materializer, heirs, now).await?;
     // Commit + drain the queued PurgeBlock op records for background
     // dispatch. The attachment-byte GC is enqueued after dispatch (cache
     // rebuilds are independent of the filesystem side effect).
@@ -2365,6 +2400,8 @@ async fn purge_roots(
     // the PRE-CASCADE-captured cohort + space (see
     // `dispatch_purge_engine_fanout` — shared by all three purge variants).
     dispatch_purge_engine_fanout(materializer, &purge_fanout);
+    let heirs = purge_counts.attachment_heirs;
+    hand_over_attachments(&mut tx, device_id, materializer, heirs, now).await?;
 
     // Commit + drain enqueued background dispatches.
     tx.commit_and_dispatch(materializer).await?;

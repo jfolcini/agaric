@@ -1,0 +1,214 @@
+{
+  "description": "A purge gives an attachment that a live block's text still names (`attachment:<id>`) to that block, under the same id, by a housekeeping `add_attachment`; one no live text names goes with its block. S2 owns ATT1 and ATT2. Three other blocks show ATT1: S3, the lowest id, is in the Trash and does not count; of the live two, S4 gets it though S5 is seeded first, so an implementation choosing by insertion order fails. The attachment readers project a handed-over row as `A1`, the first `add_attachment` in the log, with its block. The Ctrl+Z after the purge passes over the hand-over and takes back the delete of S3: the picture stays on S4, where the lower id of the restored S3 no longer matters.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Files",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "a copy ![cat.png](attachment:ATT1)",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "joined ![cat.png](attachment:ATT1)",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "trashed ![cat.png](attachment:ATT1)",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 5,
+      "ops": [
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "purge_block"
+        },
+        {
+          "op_type": "add_attachment"
+        },
+        {
+          "op_type": "restore_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "purge_the_block_the_files_were_attached_to",
+      "returns": ["B2#purged_count=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "undo_passes_over_the_hand_over",
+      "returns": [
+        "undo_page_group#reversed_op_type=delete_block#new_op_type=restore_block#is_redo=false#block_id=B5"
+      ]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "the_named_file_is_on_the_lowest_live_block_that_shows_it",
+      "rows": ["B4->A1#block_id=B4#filename=cat.png#mime_type=image/png#size_bytes=2048"],
+      "total_count": null
+    }
+  ],
+  "name": "purge_hands_over_attachment",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S3"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "purge_block",
+      "name": "purge_the_block_the_files_were_attached_to",
+      "via": "command"
+    },
+    {
+      "args": {
+        "pageId": "S1",
+        "since": 0,
+        "windowMs": 0
+      },
+      "command": "undo_page_group",
+      "comment": "The hand-over is the newest op on the page, and Ctrl+Z passes over it: what it takes back is the delete of S3. An implementation that undoes the hand-over loses the file and leaves S3 in the Trash.",
+      "name": "undo_passes_over_the_hand_over",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "blockIds": ["S2", "S3", "S4", "S5"]
+      },
+      "command": "list_attachments_batch",
+      "name": "the_named_file_is_on_the_lowest_live_block_that_shows_it"
+    }
+  ],
+  "seed": {
+    "attachments": [
+      {
+        "block_id": "S2",
+        "content_hash": null,
+        "created_at": 1000,
+        "filename": "cat.png",
+        "fs_path": "attachments/ATT1.png",
+        "id": "ATT1",
+        "mime_type": "image/png",
+        "size_bytes": 2048
+      },
+      {
+        "block_id": "S2",
+        "content_hash": null,
+        "created_at": 1000,
+        "filename": "unnamed.txt",
+        "fs_path": "attachments/ATT2.txt",
+        "id": "ATT2",
+        "mime_type": "text/plain",
+        "size_bytes": 12
+      }
+    ],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Files",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "pasted here",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "a copy ![cat.png](attachment:ATT1)",
+        "id": "S5",
+        "parent_id": "S1",
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "joined ![cat.png](attachment:ATT1)",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "trashed ![cat.png](attachment:ATT1)",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

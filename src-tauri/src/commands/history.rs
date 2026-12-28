@@ -2275,6 +2275,10 @@ pub async fn restore_page_to_op_inner(
 /// share a millisecond, so the block's own is preferred to one that took it
 /// along.
 ///
+/// Left out too: a purge's hand-over of an attachment to the live block whose
+/// text names it (`hand_over_attachments`). The purge cannot be taken back, so
+/// reversing the hand-over would delete a file the text still shows.
+///
 /// NOTE: We intentionally do NOT filter by deleted_at IS NULL in the blocks
 /// subquery. We need to find ops on blocks that may have been deleted after
 /// the target point, since restoring to that point means un-deleting those
@@ -2298,6 +2302,7 @@ async fn select_ops_after_target(
             // an otherwise-legitimate point-in-time restore.
             "SELECT device_id, seq, op_type FROM op_log \
              WHERE is_replicated = 0 \
+             AND NOT (op_type = 'add_attachment' AND origin = 'housekeeping') \
              AND NOT (op_type = 'restore_block' AND COALESCE( \
                  (SELECT d.seq > ?2 FROM op_log d WHERE d.device_id = ?3 AND d.op_type = 'delete_block' \
                   AND d.created_at = json_extract(op_log.payload, '$.deleted_at_ref') \
@@ -2349,6 +2354,7 @@ async fn select_ops_after_target(
                )) \
              ) \
              AND o.is_replicated = 0 \
+             AND NOT (o.op_type = 'add_attachment' AND o.origin = 'housekeeping') \
              AND NOT (o.op_type = 'restore_block' AND COALESCE( \
                  (SELECT d.seq > ?3 FROM op_log d WHERE d.device_id = ?4 AND d.op_type = 'delete_block' \
                   AND d.created_at = json_extract(o.payload, '$.deleted_at_ref') \
