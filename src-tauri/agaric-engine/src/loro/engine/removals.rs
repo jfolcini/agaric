@@ -759,10 +759,13 @@ impl LoroEngine {
                 let seen = self.doc.frontiers_to_vv(&Frontiers::from_id(by))?;
                 let now = self.node_in_tree(&block_id);
                 let merged = now.filter(|now| {
-                    // It deleted one copy with the other in its document: also
-                    // a merge on 1.0, which leaves no time on the copy.
                     let held = seen.includes_id(ID::new(now.peer, now.counter));
-                    held || converted_from(by.peer).is_some() && self.moved_at(*now).is_some()
+                    match converted_from(by.peer) {
+                        // 1.0 leaves no time on a copy. It deleted one with the
+                        // other in its document: a merge too.
+                        Some(_) => held || self.moved_at(*now).is_some(),
+                        None => held,
+                    }
                 });
                 let seen = match merged {
                     Some(now) => {
