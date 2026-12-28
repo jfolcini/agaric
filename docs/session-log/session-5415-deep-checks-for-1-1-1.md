@@ -1,0 +1,10 @@
+# Session 5415 — What the complete deep checks found for 1.1.1
+
+Run 52295821209, every lane on `c85502747e`.
+
+- `bench-perf-gates`: the timing test of deletes was wrong in two ways since the vault became one document (#7961). It deleted one page and expected every block gone, and it used an engine that records nothing, so no delta was saved. It deletes every page now, through the recording engine.
+- `e2e-coverage-map`: `attachment-outlives-trash`, `copy-blocks` and `paste-lands` were in no map, so no change picked them before a push. The committed map is the one the run built.
+- `stale-pins`: `just` 1.60.0, in #7983.
+- `mutants`: nothing in `agaric-sync` pinned `take_page_ids_off`. When one import brings a block moved to another page and the purge of the page it left, the block's row still names the purged page, and the foreign key stops the import at its commit. The new test fails so without the function.
+
+`src/__tests__/AGENTS.md` says where the ids of an accepted mutant come from, now that #7979 removed the parent issue it named. The maintainer approved the wording.

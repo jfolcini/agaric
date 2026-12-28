@@ -3090,6 +3090,72 @@ async fn apply_remote_purge_reaches_sql_and_clears_the_slot_2292() {
     );
 }
 
+/// One import brings a block moved to another page and the purge of the page it
+/// left. Its row names that page until the rebuild after the commit, which the
+/// foreign key would stop.
+#[tokio::test]
+async fn a_block_moved_off_a_page_outlives_its_purge_in_the_same_import_7901() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = DocKey::vault();
+    let mut engine_a = LoroEngine::with_peer_id("device-A").expect("engine");
+    for (id, block_type, parent) in [
+        (P_5712, "page", None),
+        (C_5712, "content", Some(P_5712)),
+        (Q_5712, "page", None),
+    ] {
+        engine_a
+            .apply_create_block(id, block_type, "text", parent, 0)
+            .expect("create");
+    }
+    let vv_before = engine_a.version_vector();
+    let registry_b = LoroEngineRegistry::new();
+    apply_remote(
+        &pool,
+        &registry_b,
+        "device-B",
+        LoroSyncMessage::Snapshot {
+            protocol_version: LORO_SYNC_PROTOCOL_VERSION,
+            space_id: space.clone(),
+            bytes: engine_a.export_snapshot().expect("snapshot"),
+        },
+    )
+    .await
+    .expect("apply snapshot");
+    agaric_store::cache::rebuild_page_ids(&pool)
+        .await
+        .expect("rebuild page ids");
+    let page_of_c = || async {
+        sqlx::query_scalar::<_, Option<String>>("SELECT page_id FROM blocks WHERE id = ?")
+            .bind(C_5712)
+            .fetch_optional(&pool)
+            .await
+            .expect("read the block's page")
+            .flatten()
+    };
+    assert_eq!(page_of_c().await.as_deref(), Some(P_5712), "precondition");
+
+    engine_a
+        .apply_move_block(C_5712, Some(Q_5712), 0)
+        .expect("move C to Q");
+    engine_a.apply_purge_block(P_5712).expect("purge P");
+    apply_remote(
+        &pool,
+        &registry_b,
+        "device-B",
+        LoroSyncMessage::Update {
+            protocol_version: LORO_SYNC_PROTOCOL_VERSION,
+            space_id: space,
+            from_vv: vv_before.clone(),
+            bytes: engine_a.export_update_since(&vv_before).expect("export"),
+        },
+    )
+    .await
+    .expect("the import commits");
+
+    assert_eq!(block_counts(&pool, &[P_5712]).await, vec![0]);
+    assert_eq!(page_of_c().await.as_deref(), Some(Q_5712));
+}
+
 /// Exercise the REAL tombstone WRITER, not a hand-seeded
 /// `purged_ids`: a live inbound purge whose projection FAILS (a trigger aborts
 /// the in-tx slot DELETE) leaves the engine without the subtree and SQL with
