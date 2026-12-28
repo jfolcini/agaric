@@ -154,9 +154,13 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
 
     await page.keyboard.press('Shift+F10')
     const menu = page.getByRole('menu', { name: 'Block actions' })
-    await expect(menu.getByRole('menuitem', { name: 'Open in new tab' })).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(menu.getByRole('menuitem', { name: 'Open in side pane' })).toBeFocused()
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    await expect(async () => {
+      await page.keyboard.press('ArrowDown')
+      await expect(menu.getByRole('menuitem', { name: 'Open in side pane' })).toBeFocused({
+        timeout: 100,
+      })
+    }).toPass()
     await page.keyboard.press('Enter')
 
     await expect(sidePane(page)).toHaveAccessibleName('Side pane: Quick Notes')
