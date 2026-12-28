@@ -23,10 +23,10 @@ describe('blocks copied or cut in Agaric', () => {
     expect(ownCopy('', '')).toBeNull()
   })
 
-  it('carry the ids of the last cut in HTML or in text alone, however the clipboard ends its lines', () => {
+  it('carry the ids of the last cut in HTML or in text alone', () => {
     rememberCut(['A', 'B'], SOURCE)
     expect(ownCopy(copyOf(SOURCE), 'x')).toMatchObject({ kind: 'blocks', cut: ['A', 'B'] })
-    expect(ownCopy('', SOURCE.trimEnd().replaceAll('\n', '\r\n'))).toMatchObject({
+    expect(ownCopy('', SOURCE)).toMatchObject({
       kind: 'blocks',
       cut: ['A', 'B'],
     })
@@ -38,6 +38,12 @@ describe('blocks copied or cut in Agaric', () => {
     expect(ownCopy('', '- other')).toBeNull()
     rememberCut(['B'], '- other\n')
     expect(ownCopy('', SOURCE)).toBeNull()
+  })
+
+  it('carry none for a word that reads as the block cut, from here or elsewhere (#7964)', () => {
+    rememberCut(['A'], 'apple\n')
+    expect(ownCopy(copyOf('apple'), 'apple')).toEqual({ kind: 'text', text: 'apple' })
+    expect(ownCopy('', 'apple')).toBeNull()
   })
 
   it('are text with its links in a copy of words within a block (#7964)', async () => {

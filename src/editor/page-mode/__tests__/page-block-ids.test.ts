@@ -527,32 +527,6 @@ describe('cut and paste', () => {
     expect(rows.map(([id]) => id)).not.toContain(B)
   })
 
-  it('pasting the same cut again brings copies, under new ids', () => {
-    const ed = build([
-      [A, 0, 'one'],
-      [B, 0, 'two'],
-      [C, 0, 'three'],
-    ])
-    const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 2, 0))
-    caret(ed, 1, 0)
-    pasteForms(ed.view, '', html)
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'one'],
-      [B, 0, 'two'],
-      [C, 0, 'three'],
-    ])
-    caret(ed, 2, 0)
-
-    pasteForms(ed.view, '', html)
-
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, 'one'],
-      [B, 0, 'two'],
-      [NEW_1, 0, 'two'],
-      [C, 0, 'three'],
-    ])
-  })
-
   it('a block whose whole text a cut takes is left with a new id, not its own', () => {
     const ed = build([
       [A, 0, 'one'],

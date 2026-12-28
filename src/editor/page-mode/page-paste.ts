@@ -66,7 +66,13 @@ import {
   type Schema,
   Slice,
 } from '@tiptap/pm/model'
-import { Plugin, type Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import {
+  Plugin,
+  PluginKey,
+  type Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state'
 import type { Mappable } from '@tiptap/pm/transform'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
@@ -79,6 +85,7 @@ import {
   insideListOrTable,
   PAGE_BLOCK,
 } from '@/editor/page-mode/page-document'
+import { treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
 import {
   htmlToDocument,
@@ -255,6 +262,12 @@ function endOfOutline(doc: PMNode, index: number): number {
 const holdsWholeBlocks = ({ content, openStart, openEnd }: Slice): boolean =>
   openStart === 0 && openEnd === 0 && content.firstChild?.type.name === PAGE_BLOCK
 
+/** What made room for a paste yet to land, whose undo takes both back. */
+const roomKey = new PluginKey<Transaction | null>('pagePasteRoom')
+
+/** Mark `tr` as making room for the paste that follows it. */
+export const makeRoom = (tr: Transaction): Transaction => closeHistory(tr).setMeta(roomKey, tr)
+
 /**
  * Paste `nodes`, blocks at the depth of the one pasted into, over the selection in one
  * transaction, the caret at their end, where `landing` says. In an empty block's place the first
@@ -267,15 +280,21 @@ function landNodes(
   landing: (block: PMNode, pos: number) => Landing,
 ): number[] {
   const { selection } = view.state
-  // Its own undo entry, apart from what was typed just before.
-  const tr = closeHistory(view.state.tr)
+  const { tr } = view.state
+  const room = roomKey.getState(view.state)
+  // One undo with what made room for it, else its own, apart from what was typed just before.
+  if (room) tr.setMeta('appendedTransaction', room).setMeta(roomKey, null)
+  else closeHistory(tr)
   if (!selection.empty) tr.deleteSelection()
   // Whole blocks deleted leave an empty one in their place.
   const { $from } = TextSelection.near(tr.doc.resolve(tr.mapping.map(selection.from)))
   const block = $from.node(1)
   const pos = $from.pos - $from.start(1)
   const place = landing(block, pos)
-  const again = isBlank(block.cut(pos)) ? pasteAgainBelow(text, blockIdOf(block) ?? '') : null
+  const again =
+    place === 'below' && isBlank(block.cut(pos))
+      ? pasteAgainBelow(text, blockIdOf(block) ?? '', treeRows(tr.doc))
+      : null
   const index = blockIndex(tr.doc, again ?? '') ?? $from.index(0)
   const depth = depthOf(place === 'below' ? tr.doc.child(index) : block)
   const nodes = nodesAt(depth)
@@ -320,19 +339,16 @@ function pasteCutBlocks(view: EditorView, text: string, { content }: Slice): voi
     view,
     text,
     (depth) =>
-      cut.map((node) => {
-        const id = blockIdOf(node)
-        // Pasted a second time, they are copies.
-        const blockId = id !== null && holdsId(view.state.doc, id) ? null : id
-        return node.type.create({ blockId, depth: depth + depthOf(node) - top }, node.content)
-      }),
+      cut.map((node) =>
+        node.type.create({ ...node.attrs, depth: depth + depthOf(node) - top }, node.content),
+      ),
     landingBeside,
   )
 }
 
 /**
- * Paste `blocks` over the selection, then give each its list style. They have no ids for the id rules (`page-block-ids.ts`) to keep, but an empty
- * block whose place they take keeps its own. It is no paste event to the paste rules: its text
+ * Paste `blocks` over the selection, then give each its list style. They have no ids for the id
+ * rules (`page-block-ids.ts`) to keep, but an empty block whose place they take keeps its own. It is no paste event to the paste rules: its text
  * was read as Markdown already, and a delimiter that read escaped stays text, as in block mode.
  */
 function pasteBlocksAt(
@@ -365,8 +381,8 @@ export interface BlockPathPaste {
   input: PasteInput
   from: number
   to: number
-  /** What took out the blocks it was pasted over, one undo with it. */
-  over?: Transaction
+  /** What made room for it, one undo with it. */
+  over?: Transaction | null | undefined
 }
 
 /**
@@ -552,18 +568,27 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     const pasteOwnBlocks = (view: EditorView, own: PastedBlocksInput): boolean => {
       const { $from, $to } = view.state.selection
       if (blockPath === undefined || insideListOrTable($from)) return false
-      const over = closeHistory(view.state.tr.deleteSelection())
-      const severalBlocks = $from.index(0) !== $to.index(0)
-      if (severalBlocks) view.dispatch(over)
+      if ($from.index(0) !== $to.index(0)) view.dispatch(makeRoom(view.state.tr.deleteSelection()))
+      const over = roomKey.getState(view.state)
       const { selection } = view.state
       if (!takesBlockPath(selection)) return false
       const blockId = blockIdOf(selection.$from.node(1)) as string
       const { from, to } = selection
-      blockPath({ blockId, input: own, from, to, ...(severalBlocks && { over }) })
+      if (over) view.dispatch(view.state.tr.setMeta(roomKey, null))
+      blockPath({ blockId, input: own, from, to, over })
       return true
     }
     return [
-      new Plugin({
+      new Plugin<Transaction | null>({
+        key: roomKey,
+        state: {
+          init: () => null,
+          apply(tr, room) {
+            const made = tr.getMeta(roomKey)
+            if (made !== undefined) return made
+            return tr.docChanged && tr.getMeta('appendedTransaction') !== room ? null : room
+          },
+        },
         props: {
           // ProseMirror reads the text itself when this returns null (`someProp`), which the type leaves out.
           clipboardTextParser: parser as NonNullable<EditorProps['clipboardTextParser']>,

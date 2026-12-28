@@ -74,14 +74,9 @@ export function copiedDocumentText(html: string, plain: string): string | null {
 /** The blocks last cut, and the text the cut put on the clipboard. */
 let lastCut: { ids: string[]; text: string } | null = null
 
-/** `text` as any clipboard gives it back: one kind of line break, none at the end. */
-function clipboardForm(text: string): string {
-  return text.replace(/\r\n?/g, '\n').trimEnd()
-}
-
 /** `ids`, in document order and none under another, were cut with `text` as their copy. */
 export function rememberCut(ids: string[], text: string): void {
-  lastCut = ids.length === 0 ? null : { ids, text: clipboardForm(text) }
+  lastCut = ids.length === 0 ? null : { ids, text }
 }
 
 /**
@@ -89,12 +84,12 @@ export function rememberCut(ids: string[], text: string): void {
  * as text. Null for a clipboard from elsewhere.
  */
 export function ownCopy(html: string, plain: string): PasteInput | null {
-  const copied = copiedDocumentText(html, plain)
-  const isCut = [copied, plain].some((t) => t !== null && clipboardForm(t) === lastCut?.text)
-  if (isCut || copied?.endsWith('\n')) {
-    return { kind: 'blocks', text: copied ?? plain, cut: isCut && lastCut ? lastCut.ids : [] }
-  }
-  return copied === null ? null : { kind: 'text', text: copied }
+  // A menu's paste may read the text alone, which `readText` gives as the Document text.
+  const copied = copiedDocumentText(html, plain) ?? (plain === lastCut?.text ? plain : null)
+  if (copied === null) return null
+  // Words end no line, so a word that reads as the cut block does is not it.
+  if (!copied.endsWith('\n')) return { kind: 'text', text: copied }
+  return { kind: 'blocks', text: copied, cut: copied === lastCut?.text ? lastCut.ids : [] }
 }
 
 /** `body` as Document text; the converter is loaded on first use. */

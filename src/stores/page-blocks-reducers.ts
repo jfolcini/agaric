@@ -1263,11 +1263,10 @@ export function createReducers({
       splice?: PasteSplice,
       onPasted?: (content: string | null) => void,
     ) => {
-      const { blocksById, rootParentId } = get()
+      const { blocks, blocksById, rootParentId } = get()
       if (!blocksById.has(anchorBlockId)) return []
       const caretEnds = splice?.after === '' && splice.before !== '' && splice.remaining == null
-      const again = caretEnds ? pasteAgainBelow(input.text, anchorBlockId) : null
-      const below = again !== null && blocksById.has(again) ? again : null
+      const below = caretEnds ? pasteAgainBelow(input.text, anchorBlockId, blocks) : null
       // The pickers hear of created names in the space the paste was made in.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {

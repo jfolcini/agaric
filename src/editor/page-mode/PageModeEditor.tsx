@@ -1211,6 +1211,8 @@ function PageModeDocument({
         ),
       pasteOnBlockPath: (paste) => {
         onBlockPath.add(paste)
+        // First what another device wrote: this paste's undo is not to take it back.
+        readAgain()
         let ran = false
         void afterSave(paste.blockId, async () => {
           ran = true

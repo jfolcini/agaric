@@ -34,4 +34,13 @@ Fifteen findings. All are fixed but the last part of the second.
 - Blocks cut and pasted over several blocks in page mode were copies. They are the cut blocks now, and one undo brings back what they replaced.
 - Two reds in this log were described wrongly; corrected above.
 
+A second look at those fixes found six more, all fixed:
+
+- A second paste of blocks cut in page mode, into the same page, lost their task state, dates and list style. It is made from the Document text now, as every other copy is.
+- A nested list pasted again went below the first paste even where its last block had been moved away since. `pasteAgainBelow` checks that the block still ends that paste.
+- *Paste* in page mode's block menu took two undos: one for the paste, one for the empty block it was put in.
+- An undo of a paste in page mode took back what another device had written since the page was last read, and saved that. The page is read again before the paste, which leaves the moment of the `paste_blocks` call itself.
+- A copied word that read as the block cut last was pasted as that block.
+- The header of `page-copy.ts` described the paste before this change.
+
 Each fix that shows in the app has a test in `e2e/paste-lands.spec.ts`; the two backend ones are in `paste_blocks_tests.rs` and the `paste_blocks` fixture.

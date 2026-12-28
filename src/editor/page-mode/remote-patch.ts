@@ -369,7 +369,7 @@ export function adoptPatch(doc: PMNode, save: PageSaveState, patch: RemotePatch)
 
 /** The user's own paste, made through the backend: undone here, with `over`, what made room for it. */
 export interface OwnChange {
-  over?: Transaction | undefined
+  over?: Transaction | null | undefined
 }
 
 /**

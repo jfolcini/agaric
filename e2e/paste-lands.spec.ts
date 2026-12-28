@@ -14,7 +14,14 @@ import {
   test,
   waitForBoot,
 } from './helpers'
-import { backendBlocks, caret, openInPageMode, seedPage, shownBlocks } from './page-mode'
+import {
+  backendBlocks,
+  caret,
+  openInPageMode,
+  PAGE_EDITOR,
+  seedPage,
+  shownBlocks,
+} from './page-mode'
 
 /**
  * Where a paste lands, what it brings, and what a cut brings back (#7964 rows 6, 7, 8 and 11):
@@ -225,6 +232,40 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
         await page.keyboard.press('Backspace')
         await outlastUndoGroup()
       }
+    })
+  }
+
+  for (const mode of ['blocks', 'page'] as const) {
+    test(`a list pasted again where its last block has moved goes below it, in ${mode} mode`, async ({
+      page,
+    }) => {
+      const title = `Pasted, moved in ${mode}`
+      const { pageId, ids } = await seedPage(page, title, [
+        [0, 'line'],
+        [0, 'mid'],
+      ])
+      if (mode === 'page') {
+        await openInPageMode(page, title, 2)
+        await caret(page, 0, 'end')
+      } else {
+        await openPage(page, title)
+        await focusBlockById(page, ids[0] as string)
+      }
+      await copyElsewhere(page, 'Food\nBread', '<ul><li>Food<ul><li>Bread</li></ul></li></ul>')
+      const food = [0, 'Food']
+      await page.keyboard.press('Control+v')
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([[0, 'line'], food, [1, 'Bread'], [0, 'mid']])
+
+      await page.keyboard.press('Shift+Tab')
+      await expect.poll(async () => (await stored(page, pageId))[2]).toEqual([0, 'Bread'])
+      await page.keyboard.press('Control+Shift+ArrowDown')
+      const moved = [[0, 'line'], food, [0, 'mid'], [0, 'Bread']]
+      await expect.poll(() => stored(page, pageId)).toEqual(moved)
+      await page.keyboard.press('Control+v')
+
+      await expect.poll(() => stored(page, pageId)).toEqual([...moved, food, [1, 'Bread']])
     })
   }
 
@@ -585,6 +626,86 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
     await page.keyboard.press('Enter')
     await page.keyboard.press('Control+v')
     await expectInPageMode(page, target.pageId, [...before, ...moved])
+  })
+
+  test('again in the page it was cut from, a copy with its task, date and list style', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedPage(page, 'Cut with all it holds', [
+      [0, 'task'],
+      [0, 'end'],
+    ])
+    const [task, end] = ids as [string, string]
+    await ipc(page, 'set_todo_state', { blockId: task, state: 'TODO' })
+    await ipc(page, 'set_due_date', { blockId: task, date: '2027-01-05' })
+    await openInPageMode(page, 'Cut with all it holds', 2)
+    await caret(page, 0, 0)
+    await page.keyboard.press('Control+x')
+    await expectInPageMode(page, pageId, [[end, 0, 'end']])
+    await caret(page, 0, 'end')
+
+    await page.keyboard.press('Control+v')
+    expect(await settledIds(page, pageId, 2)).toEqual([end, task])
+    await page.keyboard.press('Control+v')
+
+    const [, , copy] = await settledIds(page, pageId, 3)
+    const held = await ipc<{ todo_state: string; due_date: string }>(page, 'get_block', {
+      blockId: copy,
+    })
+    expect([held.todo_state, held.due_date]).toEqual(['TODO', '2027-01-05'])
+  })
+
+  test('from the menu in page mode: one undo takes it back', async ({ page }) => {
+    const { pageId, ids } = await seedPage(page, 'Pasted from the menu', [
+      [0, 'one'],
+      [0, 'two'],
+      [0, 'three'],
+    ])
+    const [one, two, three] = ids as [string, string, string]
+    await openInPageMode(page, 'Pasted from the menu', 3)
+    const menuPaste = async (): Promise<void> => {
+      await page.locator(`${PAGE_EDITOR} [data-page-block]`).first().click({ button: 'right' })
+      await page.getByRole('menuitem', { name: /^Paste/ }).click()
+    }
+    const left = [
+      [one, 0, 'one'],
+      [three, 0, 'three'],
+    ] as const
+    await caret(page, 1, 0)
+    await page.keyboard.press('Control+x')
+    await expectInPageMode(page, pageId, left)
+
+    await menuPaste()
+    await expectInPageMode(page, pageId, [left[0], [two, 0, 'two'], left[1]])
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+z')
+    await expectInPageMode(page, pageId, left)
+
+    await copyElsewhere(page, LIST_TEXT, LIST_HTML)
+    await menuPaste()
+    await expect.poll(() => stored(page, pageId)).toEqual([[0, 'one'], ...LIST, [0, 'three']])
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+z')
+    await expectInPageMode(page, pageId, left)
+  })
+
+  test('into page mode: the undo leaves what another device wrote meanwhile', async ({ page }) => {
+    const { target, task, link, line } = await seedMove(page)
+    await openPage(page, 'Move source')
+    await cutBlocks(page, [task])
+    await openInPageMode(page, 'Move target', 2)
+    await ipc(page, 'edit_block', { blockId: link, toText: 'from the other device' })
+    await caret(page, 1, 'end')
+
+    await page.keyboard.press('Control+v')
+    await settledIds(page, target.pageId, 4)
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+z')
+
+    await expectInPageMode(page, target.pageId, [
+      [link, 0, 'from the other device'],
+      [line, 0, 'line'],
+    ])
   })
 
   test('from page mode, then again as copies, and into the block editor, formatted and nested', async ({

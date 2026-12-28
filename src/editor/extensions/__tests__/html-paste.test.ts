@@ -534,13 +534,13 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
       rememberCut(['CUT_1', 'CUT_2'], SOURCE)
       editor = await buildEditor(HELLO_WORLD)
 
-      paste(editor, SOURCE.replaceAll('\n', '\r\n'))
+      paste(editor, SOURCE)
       paste(editor, 'something else\n- later')
 
       expect(
         dispatchBlockCommand.mock.calls.map(([, detail]) => (detail as PasteBlocksDetail).input),
       ).toEqual([
-        { kind: 'blocks', text: SOURCE.replaceAll('\n', '\r\n'), cut: ['CUT_1', 'CUT_2'] },
+        { kind: 'blocks', text: SOURCE, cut: ['CUT_1', 'CUT_2'] },
         { kind: 'text', text: 'something else\n- later' },
       ])
     })

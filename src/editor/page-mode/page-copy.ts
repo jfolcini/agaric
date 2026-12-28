@@ -2,9 +2,9 @@
  * Page mode's copy and cut. With only a caret, or with whole blocks selected,
  * the block keys copy those blocks as block mode does, from the backend, with
  * all they hold. Any other selection, and the system's own *Copy*, take what is
- * selected as the document shows it (`CopyForms`). A paste back into the page it
- * was copied from keeps ProseMirror's own HTML, which names the page's blocks,
- * so a cut and paste moves them (`page-block-ids.ts`).
+ * selected as the document shows it (`CopyForms`). A cut pasted back into its
+ * page once keeps ProseMirror's own HTML, which names the page's blocks, so it
+ * moves them (`page-paste.ts`).
  */
 
 import { Extension, type Extensions } from '@tiptap/core'
@@ -21,18 +21,22 @@ import { carriedEnd, hiddenBlocks, withSections } from '@/editor/page-mode/page-
 import { blockIndex, depthOf, startOf, subtreeEnd } from '@/editor/page-mode/page-document'
 import { pickerOpen, treeRows } from '@/editor/page-mode/page-keys'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
+import { makeRoom } from '@/editor/page-mode/page-paste'
 import type { PageTaskSource } from '@/editor/page-mode/page-tasks'
 import { rememberCut } from '@/editor/pasted-input'
-import { blockIdOf } from '@/editor/token-ids'
+import { blockIdOf, holdsId } from '@/editor/token-ids'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 
-/** The last cut made in a page's editor: its Document text, and its blocks as ProseMirror's HTML. */
-let lastPageCut: { view: EditorView; documentText: string; html: string } | null = null
+/** The last cut made in a page's editor: its Document text, its whole blocks, and it as ProseMirror's HTML. */
+let lastPageCut: { view: EditorView; documentText: string; ids: string[]; html: string } | null =
+  null
 
-function rememberSlice(view: EditorView, documentText: string, slice: Slice): void {
+/** `ids`, none where it was parts of blocks, were cut as `slice`, `documentText` on the clipboard. */
+function rememberPageCut(view: EditorView, documentText: string, ids: string[], slice: Slice) {
   const html = view.serializeForClipboard(slice).dom.innerHTML
-  lastPageCut = { view, documentText, html }
+  lastPageCut = { view, documentText, ids, html }
+  rememberCut(ids, documentText)
 }
 
 /** Whether `selection` ends where a later block than its first starts, so takes nothing of it. */
@@ -113,9 +117,8 @@ export async function copyPageBlocks(
   if (first !== undefined) {
     const content = rest.reduce((all, part) => all.append(part), first)
     // Closed: whole blocks, which join no text where they land (`page-paste.ts`).
-    rememberSlice(view, documentText, new Slice(content, 0, 0))
+    rememberPageCut(view, documentText, roots, new Slice(content, 0, 0))
   }
-  rememberCut(roots, documentText)
   cutPageBlocks(view, roots)
   return true
 }
@@ -127,9 +130,15 @@ const rootsIn = ({ doc }: EditorState, { first, end }: { first: number; end: num
     Array.from({ length: end - first }, (_, i) => blockIdOf(doc.child(first + i)) ?? ''),
   )
 
-/** This editor's own HTML for a paste of `documentText`, where its last cut was that. */
-const ownHtml = (view: EditorView, documentText: string): string | null =>
-  lastPageCut?.view === view && lastPageCut.documentText === documentText ? lastPageCut.html : null
+/**
+ * This editor's own HTML for a paste of `documentText`, where its last cut was that and its
+ * blocks are not back in the page: a second paste copies them, from the text, which holds all.
+ */
+function ownHtml(view: EditorView, documentText: string): string | null {
+  if (lastPageCut?.view !== view || lastPageCut.documentText !== documentText) return null
+  const { ids, html } = lastPageCut
+  return ids.some((id) => holdsId(view.state.doc, id)) ? null : html
+}
 
 const isBlank = (block: PMNode): boolean =>
   block.childCount === 1 && block.firstChild?.isTextblock === true && block.content.size === 2
@@ -150,7 +159,7 @@ export async function pasteAfterBlock(view: EditorView, id: string): Promise<voi
     const paragraph = state.schema.nodes['paragraph']?.create()
     tr.insert(at, block.type.create({ blockId: null, depth: depthOf(block) }, paragraph))
   }
-  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(at))))
+  view.dispatch(makeRoom(tr.setSelection(Selection.near(tr.doc.resolve(at)))))
   view.focus()
   pasteForms(view, plain, ownHtml(view, plain) ?? (html === '' ? null : html))
 }
@@ -208,9 +217,9 @@ export function pageCopy(
     CopyForms.configure({
       blocksText: (state) => blocksText(state, lists, tasks),
       onCut: (view, text) => {
-        rememberSlice(view, text, view.state.selection.content())
         const range = wholeBlocks(view.state)
-        rememberCut(range === null ? [] : rootsIn(view.state, range), text)
+        const ids = range === null ? [] : rootsIn(view.state, range)
+        rememberPageCut(view, text, ids, view.state.selection.content())
       },
       ownHtml,
     }),
