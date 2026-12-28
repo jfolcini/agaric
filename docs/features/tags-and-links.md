@@ -134,7 +134,7 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
 - **Link to a heading**: type `#` after the page's name in the page picker (`[[Page#`) and it lists that page's headings, then the page itself; more letters narrow them, and a pick makes a block reference to the heading, which follows it when it is renamed or moved.
   `[[#` lists the headings of the page you are on.
   It works the same in blocks, in page mode, in a canvas card and in *Edit as Markdown*.
-- **Insert a block reference**: type `((` to open the block picker and pick the block, or paste one copied with *Copy block reference*, on its own, inside a sentence, or after a `((` or `[[` you already typed.
+- **Insert a block reference**: type `((` to open the block picker and pick the block, or paste one copied with the block menu's *Copy link*, on its own, inside a sentence, or after a `((` or `[[` you already typed.
   A whole `((id))` typed by hand becomes the reference too.
 - **Typed anchors**: `[[Page#Heading]]` or `[[Page#^id]]` (typed, or picked after typing `[[Page#Heading`) makes a block reference to the first block of that page whose first line is that heading (case and spacing aside), or to the block of that id.
   `[[#Heading]]` names a block of the current page.

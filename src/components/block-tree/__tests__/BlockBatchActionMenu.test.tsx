@@ -6,6 +6,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -25,6 +26,8 @@ vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: vi.fn(() => false) })
 const AXE_POPOVER = { rules: { region: { enabled: false } } }
 
 beforeEach(() => {
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.error).mockClear()
   vi.mocked(usePhoneLayout).mockReturnValue(false)
 })
 
@@ -39,6 +42,7 @@ interface Overrides {
   onBatchSetDate?: (day: string | null) => void
   onBatchAddTag?: (tag: TagCacheRow) => void
   onMoveToPage?: () => void
+  onCopy?: (cut: boolean) => Promise<boolean>
   onBatchDelete?: () => void
   onSetBatchDeleteConfirm?: (open: boolean) => void
   onClearSelection?: () => void
@@ -54,6 +58,7 @@ function renderToolbar({ wholeSelection, ...overrides }: Overrides = {}) {
     onBatchSetDate: vi.fn(),
     onBatchAddTag: vi.fn(),
     onMoveToPage: vi.fn(),
+    onCopy: vi.fn(() => Promise.resolve(true)),
     onBatchDelete: vi.fn(),
     onSetBatchDeleteConfirm: vi.fn(),
     onClearSelection: vi.fn(),
@@ -244,6 +249,31 @@ describe('BlockBatchActionMenu', () => {
     const { props } = renderToolbar()
     await user.click(screen.getByRole('button', { name: t('contextMenu.moveToPage') }))
     expect(props.onMoveToPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('copies the selection and says so, and cuts it', async () => {
+    const user = userEvent.setup()
+    const { props } = renderToolbar()
+    await user.click(screen.getByRole('button', { name: t('pageHeader.copy') }))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledExactlyOnceWith(t('diagramViewer.copied')),
+    )
+    await user.click(screen.getByRole('button', { name: t('pageHeader.cut') }))
+    expect(vi.mocked(props.onCopy).mock.calls).toEqual([[false], [true]])
+    expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('says when a copy failed, and says nothing when there was nothing to copy', async () => {
+    const user = userEvent.setup()
+    const onCopy = vi
+      .fn<(cut: boolean) => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('denied'))
+    renderToolbar({ onCopy })
+    await user.click(screen.getByRole('button', { name: t('pageHeader.copy') }))
+    expect(toast.success).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: t('pageHeader.copy') }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
   })
 
   // ── Delete + confirm dialog ────────────────────────────────────────

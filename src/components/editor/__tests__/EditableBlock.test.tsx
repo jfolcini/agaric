@@ -180,10 +180,14 @@ const mockSplitBlock = vi.fn()
 const mockSetFocused = vi.fn()
 const _mockBlockStore = {
   setFocused: mockSetFocused,
+  focusedBlockId: null as string | null,
 }
 vi.mock('@/stores/blocks', () => ({
-  useBlockStore: (selector?: (s: typeof _mockBlockStore) => unknown) =>
-    selector ? selector(_mockBlockStore) : _mockBlockStore,
+  useBlockStore: Object.assign(
+    (selector?: (s: typeof _mockBlockStore) => unknown) =>
+      selector ? selector(_mockBlockStore) : _mockBlockStore,
+    { getState: () => _mockBlockStore },
+  ),
 }))
 
 // Mock per-page block store — capture calls to edit, splitBlock
@@ -457,9 +461,15 @@ describe('EditableBlock', () => {
     })
 
     // The journal week view: another day's tree holds the focused editor.
-    it.each([true, false])(
-      'a press keeps another tree’s editor focused only while it has focus (focused: %s)',
-      (isFocused) => {
+    it.each([
+      [true, 'B9', true],
+      [false, 'B9', false],
+      // WebKitGTK: an editor removed while focused never hears that it lost the focus.
+      [true, null, false],
+    ])(
+      'a press keeps another tree’s editor only while it has focus and edits a block (%s, %s)',
+      (isFocused, focusedBlockId, kept) => {
+        _mockBlockStore.focusedBlockId = focusedBlockId
         setActiveEditor({ isFocused, isDestroyed: false } as Editor)
         const roving = makeRovingEditor({ activeBlockId: null })
         render(
@@ -473,7 +483,8 @@ describe('EditableBlock', () => {
 
         const notPrevented = fireEvent.mouseDown(screen.getByTestId('static-text-B2'))
         setActiveEditor(null)
-        expect(notPrevented).toBe(!isFocused)
+        _mockBlockStore.focusedBlockId = null
+        expect(notPrevented).toBe(!kept)
       },
     )
 

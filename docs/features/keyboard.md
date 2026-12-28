@@ -82,8 +82,9 @@ The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the 
 | `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
 | `Ctrl+Space` | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
-| `Ctrl+A` (no block being edited) | Select all blocks |
-| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the selected blocks as a markdown outline, keeping their task state, priority, dates, list style and properties |
+| `Ctrl+A` | Select the text of the block being edited, and again for all blocks; with no block being edited, or an empty one, all blocks at once |
+| `Ctrl+C` / `Ctrl+X` | Copy the text highlighted over blocks; copy / cut the selected blocks, or with only the caret in a block that block, with everything under them ([Copying blocks](editor.md#copying-blocks)) |
+| `Ctrl+V` | Paste blocks after the selected ones, keeping their task state, priority, dates, list style and properties |
 
 ## Edit as Markdown
 

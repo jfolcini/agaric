@@ -16,11 +16,9 @@ import type { RefObject } from 'react'
 import { useEffect } from 'react'
 import type { StoreApi } from 'zustand'
 
-import { loadCollapsedIds } from '@/components/block-tree/use-block-collapse'
+import { copyBlocks, selectionByPage } from '@/components/block-tree/copy-blocks'
 import type { DatePickerMode } from '@/components/block-tree/use-block-date-picker'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
-import { readText, writeText } from '@/lib/clipboard'
+import { readText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { headingChordLevel, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import {
@@ -31,8 +29,6 @@ import {
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isPopupOpen } from '@/lib/overlay-events'
-import { outlineOf, withFoldedSections } from '@/lib/section-fold'
-import { computeSelectionRoots } from '@/lib/tree-utils'
 import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import type { PageBlockState } from '@/stores/page-blocks'
@@ -107,67 +103,6 @@ export interface UseBlockTreeKeyboardShortcutsOptions {
   zoomToRoot: () => void
   /** Zoom into the given block (D1, #217 — keyboard zoom-in). */
   zoomIn: (blockId: string) => void
-}
-
-/**
- * Put each page's `roots` and their subtrees on the system clipboard as the
- * backend renders them, one page after another, a blank line between them: in
- * the Document dialect it writes lines with none between are one
- * block. The backend renders one page per call. The chord runs only with no
- * block focused, so no draft is pending. Resolves `false` when there was
- * nothing to copy.
- */
-async function copySelection(rootsByPage: string[][]): Promise<boolean> {
-  const texts = await Promise.all(
-    rootsByPage.map(async (roots) => unwrap(await commands.getBlocksSource(roots, true))),
-  )
-  const text = texts.filter((page) => page !== '').join('\n')
-  if (text.length === 0) return false
-  await writeText(text)
-  return true
-}
-
-interface PageSelection {
-  state: PageBlockState
-  roots: string[]
-}
-
-/**
- * The selection roots of `selected` in `pageStore`, which owns the anchor, and
- * in every other mounted page, pages in document order. The journal week and
- * stream views mount one tree per day, and one selection can span them.
- */
-function selectionByPage(
-  pageStore: StoreApi<PageBlockState>,
-  selected: readonly string[],
-): PageSelection[] {
-  const stores = [pageStore]
-  forEachPageStore((_pageId, store) => {
-    if (!storeOwnsBlock(store, selected.at(-1) ?? null)) stores.push(store)
-  })
-  const pages: (PageSelection & { row: Element | undefined })[] = []
-  for (const store of stores) {
-    const state = store.getState()
-    const owned = selected.filter((id) => state.blocksById.has(id))
-    if (owned.length === 0) continue
-    // A folded heading takes the section its fold hides.
-    const roots = withFoldedSections(
-      outlineOf(state.blocks),
-      computeSelectionRoots(state.blocks, owned),
-      loadCollapsedIds(state.rootParentId),
-    )
-    const row = roots
-      .map((id) => document.querySelector(`[data-block-id="${id}"]`))
-      .find((el) => el != null)
-    pages.push({ state, roots, row })
-  }
-  return pages.toSorted((a, b) =>
-    a.row == null || b.row == null
-      ? 0
-      : a.row.compareDocumentPosition(b.row) & Node.DOCUMENT_POSITION_FOLLOWING
-        ? -1
-        : 1,
-  )
 }
 
 /**
@@ -422,8 +357,8 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
   // the backend renders them (`get_blocks_source`); paste hands the clipboard
   // text to `paste_blocks`, which parses it back into a block subtree after
   // the anchor block. These operate on BLOCK SELECTIONS only, so they must NOT
-  // fire (or `preventDefault`) when a roving editor is focused — the browser's
-  // native text copy/cut/paste owns those keystrokes inside an editor.
+  // fire (or `preventDefault`) when a roving editor is focused: there the editor
+  // has the keys, and with only a caret `use-block-keyboard.ts` copies its block.
   //
   // ownership gate: every mounted tree (journal week and stream) runs this
   // listener over the one GLOBAL selection, so only the tree that owns the
@@ -452,7 +387,7 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
         // its ancestor, both on the clipboard (`with_children`) and through
         // cut's cascading delete.
         const pages = selectionByPage(pageStore, sel)
-        void copySelection(pages.map((p) => p.roots))
+        void copyBlocks(pages.map((p) => p.roots))
           .then(async (copied) => {
             // Cut removal is gated on the clipboard write RESOLVING: deleting
             // the blocks before the content reached the clipboard would be

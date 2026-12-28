@@ -6,10 +6,10 @@ import { axe } from 'vitest-axe'
 
 import { PageTitleMenu } from '@/components/pages/PageTitleMenu'
 import { useEmojiRecents } from '@/hooks/useEmojiRecents'
-import { readText, writeText } from '@/lib/clipboard'
+import { readPlainText, writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 
-vi.mock('@/lib/clipboard', () => ({ readText: vi.fn(), writeText: vi.fn() }))
+vi.mock('@/lib/clipboard', () => ({ readPlainText: vi.fn(), writeText: vi.fn() }))
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
 
@@ -100,7 +100,7 @@ describe('PageTitleMenu', () => {
   })
 
   it('pastes several lines as one', async () => {
-    vi.mocked(readText).mockResolvedValue('to\n  Rome')
+    vi.mocked(readPlainText).mockResolvedValue('to\n  Rome')
     fireEvent.contextMenu(renderTitle(4, 4))
     choose(t('pageHeader.paste'))
     await waitFor(() =>
@@ -109,10 +109,10 @@ describe('PageTitleMenu', () => {
   })
 
   it('pastes nothing when the clipboard holds no text', async () => {
-    vi.mocked(readText).mockResolvedValue('')
+    vi.mocked(readPlainText).mockResolvedValue('')
     fireEvent.contextMenu(renderTitle(0, 4))
     choose(t('pageHeader.paste'))
-    await waitFor(() => expect(readText).toHaveBeenCalledOnce())
+    await waitFor(() => expect(readPlainText).toHaveBeenCalledOnce())
     await act(async () => {})
     expect(execCommand).not.toHaveBeenCalled()
   })

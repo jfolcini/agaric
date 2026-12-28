@@ -104,6 +104,8 @@ export const SOURCE_TOOLBAR_EXCLUDED: Readonly<Record<string, string>> = {
 
 /** The block menu's rows the buffer shows. */
 export const SOURCE_MENU_ROWS: ReadonlySet<BlockMenuActionId> = new Set<BlockMenuActionId>([
+  'copyLink',
+  'copyAs',
   'copyBlockRef',
   'copyPageRef',
   'cycleTodo',
@@ -128,9 +130,12 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
   openLink:
     'It opens the link the menu was opened on; the buffer’s links are text and its menu opens from the toolbar.',
   copyUrl: 'It copies the link the menu was opened on, which the buffer’s menu never is.',
-  copyBlockContent: 'The buffer is the block’s markdown: select its lines and copy them.',
-  copySubtreeContent: 'The buffer is the subtree’s markdown: select its lines and copy them.',
-  copySelectionContent: 'It copies selected blocks; the buffer selects text, which copies as text.',
+  cut: 'The buffer is text: its lines are selected and cut as text.',
+  copy: 'The buffer is text: its lines are selected and copied as text.',
+  paste: 'It pastes blocks after the saved block, behind the buffer; there text is pasted.',
+  copyBlockContent: 'The buffer is the block’s Markdown: select its lines and copy them.',
+  copyPlainText: 'It copies the saved block, not what the buffer holds.',
+  copyMarkdown: 'The buffer is the block’s Markdown: select its lines and copy them.',
   dueDate: 'The toolbar’s *Date* menu writes it as the block’s `due_date:: value` line.',
   setTodo: 'It sets a task state on selected blocks; the buffer selects text, not blocks.',
   insertEmoji: 'The toolbar this menu opens from has its own emoji button.',
@@ -147,7 +152,7 @@ export const SOURCE_MENU_EXCLUDED: Readonly<Partial<Record<BlockMenuActionId, st
 /** The rows the menu shows for `block`: a block the save has yet to create has no reference to copy. */
 export function sourceMenuRows(block: SourceBlock): ReadonlySet<BlockMenuActionId> {
   if (block.id !== null) return SOURCE_MENU_ROWS
-  return new Set([...SOURCE_MENU_ROWS].filter((id) => id !== 'copyBlockRef'))
+  return new Set([...SOURCE_MENU_ROWS].filter((id) => id !== 'copyBlockRef' && id !== 'copyLink'))
 }
 
 /**

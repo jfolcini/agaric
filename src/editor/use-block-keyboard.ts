@@ -173,6 +173,13 @@ export interface BlockKeyboardCallbacks {
   /** Follow the page link or block ref at the caret, as a click on it does (default Alt+Enter). */
   onFollowLink?: ((linkId: string) => void) | undefined
   /**
+   * Copy or cut the block the caret is in, with everything under it. Returns
+   * whether it took the press, as `onPageHistory` does.
+   */
+  onCopyBlock?: ((cut: boolean) => boolean) | undefined
+  /** Leave editing with every block selected: Select all, with the block's text selected already. */
+  onSelectAllBlocks?: (() => void) | undefined
+  /**
    * Page-level undo or redo, for a press the editor's own history cannot take.
    * Returns whether it took the press; when it did not, the key goes
    * on to ProseMirror.
@@ -253,6 +260,13 @@ function isHeadAtEdge(state: EditorState, dir: 'up' | 'down'): boolean {
   return head === (dir === 'up' ? probe.atStartFrom(state.doc) : probe.atEndTo(state.doc))
 }
 
+function isAllSelected(state: EditorState): boolean {
+  const probe = getSelectionProbe()
+  const { from, to, empty } = state.selection
+  if (empty || !probe || !isProseMirrorState(state)) return false
+  return from <= probe.atStartFrom(state.doc) && to >= probe.atEndTo(state.doc)
+}
+
 /** #5689 — a revealed Markdown marker sits right beside the caret on `side`. */
 function hasMarkerBeside(state: EditorState, side: 'before' | 'after'): boolean {
   return isProseMirrorState(state) && markerBesideCaret(state, side) !== null
@@ -318,6 +332,8 @@ export function handleBlockKeyDown(
         ? view.coordsAtPos(editor.state.selection.head).left
         : null,
     isEmpty: editor.isEmpty,
+    caretOnly: editor.state.selection.empty,
+    allSelected: isAllSelected(editor.state),
     // Node-type guards: inside a code block or table, Enter must
     // insert a newline/paragraph (ProseMirror's newlineInCode / splitBlock)
     // instead of flushing the block, and Backspace must defer to the node's
@@ -368,6 +384,10 @@ interface KeyContext {
   /** The caret's viewport x; a call, as only a boundary arrow asks. Null on a test double. */
   caretX: () => number | null
   isEmpty: boolean
+  /** Nothing is selected. */
+  caretOnly: boolean
+  /** The selection holds all of the block's text. */
+  allSelected: boolean
   /** Selection is inside a code block (#725 — Enter/Backspace guards). */
   inCodeBlock: boolean
   /** Selection is inside a table (#725 — Enter/Backspace guards). */
@@ -431,6 +451,30 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     match: (e, ctx) => matchesShortcutBinding(e, 'redoLastUndoneOp') && !ctx.canHistory('redo'),
     handle: (e, cb) => {
       if (cb.onPageHistory?.('redo')) e.preventDefault()
+    },
+  },
+  // With text selected, copy and cut are the browser's, on that text.
+  {
+    match: (e, ctx) => matchesShortcutBinding(e, 'copyBlocks') && ctx.caretOnly,
+    handle: (e, cb) => {
+      if (cb.onCopyBlock?.(false)) e.preventDefault()
+    },
+  },
+  {
+    match: (e, ctx) => matchesShortcutBinding(e, 'cutBlocks') && ctx.caretOnly,
+    handle: (e, cb) => {
+      if (cb.onCopyBlock?.(true)) e.preventDefault()
+    },
+  },
+  // The first press takes the block's text, the next one every block.
+  {
+    match: (e, ctx) =>
+      matchesShortcutBinding(e, 'selectAllBlocks') && (ctx.isEmpty || ctx.allSelected),
+    handle: (e, cb) => {
+      if (cb.onSelectAllBlocks === undefined) return
+      e.preventDefault()
+      cb.onFlush()
+      cb.onSelectAllBlocks()
     },
   },
   // `moveBlockUp` (default Ctrl/Cmd+Shift+ArrowUp): move block up among siblings
@@ -699,6 +743,8 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
     onTurnInto,
     onFollowLink,
     onPageHistory,
+    onCopyBlock,
+    onSelectAllBlocks,
     isLastBlock,
   } = callbacks
 
@@ -785,6 +831,8 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
         onTurnInto,
         onFollowLink,
         onPageHistory,
+        onCopyBlock,
+        onSelectAllBlocks,
         isLastBlock,
       })
       // When our handler called preventDefault(), also stop propagation so
@@ -816,6 +864,8 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       onTurnInto,
       onFollowLink,
       onPageHistory,
+      onCopyBlock,
+      onSelectAllBlocks,
       isLastBlock,
     ],
   )

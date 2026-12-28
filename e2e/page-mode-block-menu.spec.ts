@@ -339,7 +339,8 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
 
     await page.keyboard.press('ContextMenu')
     await expect(menu(page)).toBeVisible()
-    await pick(page, 'Copy block reference')
+    await item(page, 'Copy as').click()
+    await pick(page, 'Block reference')
     await expect.poll(() => readClipboard(page)).toBe(`((${ids[1]}))`)
     await expect(page.locator(EDITOR)).toBeFocused()
 
@@ -371,10 +372,11 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
 
     await selectBlocks(page, 1, 3)
     await rightClick(page, ids[1])
-    await pick(page, 'Copy selection')
-    // Plain blocks in the Document dialect a paste reads back; a plain
-    // child is a `+` item (decision 2, #6277).
-    await expect.poll(() => readClipboard(page)).toBe('b one\n\n  + b child\n\nb two\n')
+    await menu(page)
+      .getByRole('menuitem', { name: /^Copy ?Ctrl/ })
+      .click()
+    await expect(menu(page)).toBeHidden()
+    await expect.poll(() => readClipboard(page)).toBe('- b one\n  - b child\n\nb two\n')
 
     await selectBlocks(page, 1, 3)
     await rightClick(page, ids[3])
@@ -482,7 +484,9 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
     const fresh = (await shown(page))[2]?.[0] as string
     await rightClick(page, fresh)
-    await expect(item(page, 'Copy block reference')).toHaveCount(0)
+    await expect(item(page, 'Copy link')).toHaveCount(0)
+    await item(page, 'Copy as').click()
+    await expect(item(page, 'Block reference')).toHaveCount(0)
     await expect(item(page, 'Delete')).toBeVisible()
   })
 

@@ -15,6 +15,7 @@
 import React, { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { HostRowAriaContext } from '@/components/editor/embed/host-row-aria'
+import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { SortableBlock } from '@/components/editor/SortableBlock'
 import { useRowDragState } from '@/components/editor/use-row-drag-state'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -195,12 +196,16 @@ function SortableBlockWrapperInner({
     />
   ) : null
 
+  // On the row for a copy of highlighted text (`highlight-copy.ts`), which a placeholder is part of too.
+  const { style: listStyle } = useListMarker(block.id)
+
   // The focused block and the cursor are never virtualized — always render fully
   if (!isFocused && !isCursor && offscreen) {
     return (
       <li
         ref={rowRef}
         data-block-id={block.id}
+        data-list={listStyle}
         aria-level={block.depth + 1}
         aria-setsize={siblingSetsize}
         aria-posinset={siblingPosinset}
@@ -230,6 +235,7 @@ function SortableBlockWrapperInner({
     <li
       ref={rowRef}
       data-block-id={block.id}
+      data-list={listStyle}
       aria-level={block.depth + 1}
       aria-setsize={siblingSetsize}
       aria-posinset={siblingPosinset}

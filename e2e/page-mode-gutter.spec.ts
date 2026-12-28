@@ -516,9 +516,8 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     await pointAt(page, ids[1])
     await grip(page).click()
     await expect(menu(page)).toBeVisible()
-    await menu(page)
-      .getByRole('menuitem', { name: /^Copy block reference/ })
-      .click()
+    await menu(page).getByRole('menuitem', { name: 'Copy as' }).click()
+    await menu(page).getByRole('menuitem', { name: 'Block reference' }).click()
     await expect.poll(() => readClipboard(page)).toBe(`((${ids[1]}))`)
     await expect(menu(page)).toHaveCount(0)
 
@@ -527,9 +526,8 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     await caretAtEnd(page, 0)
     await block(page, ids[1]).hover()
     await page.keyboard.press('Shift+F10')
-    await menu(page)
-      .getByRole('menuitem', { name: /^Copy block reference/ })
-      .click()
+    await menu(page).getByRole('menuitem', { name: 'Copy as' }).click()
+    await menu(page).getByRole('menuitem', { name: 'Block reference' }).click()
     await expect.poll(() => readClipboard(page)).toBe(`((${ids[0]}))`)
     await expect(page.locator(EDITOR)).toBeFocused()
 

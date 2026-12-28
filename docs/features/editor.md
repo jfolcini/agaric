@@ -125,11 +125,13 @@ The keys for moving, indenting, folding, task state, priority, dates and the pro
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line*. A blank line separates blocks |
 | Merge into previous | `Backspace` at the start of a block. On a bulleted or numbered block the first `Backspace` clears the list style and the second merges. One `Ctrl+Z` takes back a split or a merge |
 | Indent / dedent on touch | The toolbar's *Indent* and *Outdent*, or a swipe (below) |
-| Select several blocks | `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
+| Select several blocks | Drag the mouse from beside their text, `Shift+Click` a range, `Ctrl+Click` one at a time, `Ctrl+A` for the text of the block you are in and again for all on the page; on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. On touch, *Select* in the block menu starts a selection; every block then shows its checkbox, and a tap ticks it |
 | Change the selected blocks | The bar that shows with two or more selected (on a phone from one, under the blocks) has *State* (with *No state*), *Priority*, *Date* (the due date, or the scheduled one if that is all a block has; *Clear* takes both), *Tag*, *Move to page…* and *Delete*. The selection stays for the next change until `Escape`, the bar's ✕ or a click beside the blocks |
 | Block menu | Right-click a block; on touch, hold it and let go |
 | Insert an emoji | *Insert emoji…* in the block menu: where you right-clicked, at the cursor in the block you are typing in, else at the block's end. The block is then open for typing. `:` and two letters, `/emoji` and the toolbar insert one too |
-| Copy a reference or the text | The block menu's *Copy block reference* (the block's `((ref))`), *Copy page reference* (its page's `[[link]]`), *Copy block content* or *Copy subtree content* (its Markdown, without or with its children), and *Copy selection* for a block selection |
+| Copy, cut and paste blocks | `Ctrl+C`, `Ctrl+X` and `Ctrl+V`, or the block menu's *Cut*, *Copy* and *Paste*; for a selection also the bar's *Copy* and *Cut*. See [Copying blocks](#copying-blocks) |
+| Link to a block | The block menu's *Copy link*: a block reference where you paste it in Agaric, an `agaric://` link elsewhere |
+| Copy in another form | The block menu's *Copy as*: *Block reference* (`((ref))`), *Page reference* (its page's `[[link]]`), *This block only*, *Plain text* or *Markdown* |
 | Move to another page | *Move to page…* in the block menu, the selection's bar or `/move`; in page mode, the block menu on the cursor's block or a selection, or `/move`. Pick a page of the space (recent ones first, or search titles and aliases), or *Create page* for a name no page has. The blocks go to its end with everything under them, and every link to them still works. *Leave a link here* puts one line linking the page in their place. The toast offers *Open page* and *Undo*; until you leave the page, one `Ctrl+Z` (in page mode, after `Escape`) brings the blocks back and takes the link away. A page made on the way stays |
 | Delete block | The block menu's *Delete* or the selection's bar's, a swipe on touch, or `Backspace` on an empty block. The toast offers *Undo* |
 | Swipes (touch) | Swipe a block right to indent it, a short way left to outdent it; further left reveals *Delete*, and a full swipe deletes it. Any swipe on a row showing *Delete* only closes it |
@@ -147,6 +149,23 @@ A folded heading moves, also to another page, indents, deletes and copies with i
 Moving a block into a folded section, `Enter` at the heading's end, a search hit or a link to a block inside it unfolds it.
 On a phone a top-level parent's chevron sits at the end of its row.
 A folded bulleted block shows a ring around its bullet instead of a chevron until you point at it, and in block mode each nesting level's guide line drops from its parent's bullet.
+
+## Copying blocks
+
+With only the caret in a block, `Ctrl+C` copies the block and everything under it, what a fold hides included, and `Ctrl+X` cuts it and leaves the caret in the block before it.
+With text selected, both take the text, and so do *Cut* and *Copy* in the block menu.
+In an empty block with nothing under it they do nothing, and the clipboard keeps what it had.
+
+A drag that starts on text highlights the words it crosses, in one block or over many, and `Ctrl+C` or the system's *Copy* takes exactly those, with the nesting between them.
+Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
+Over several blocks the highlight is for copying: no key changes the blocks under it, and `Escape` or a click drops it. In page mode every key acts on it.
+Words highlighted in an embed are copied as they read.
+A drag that starts beside the text selects whole blocks.
+Either drag scrolls on near the top or bottom of the view.
+On touch, *Select* in the block menu starts a selection.
+
+A copy pastes into other apps as a nested list with its headings, checkboxes, links and formatting, and as plain text with dashes and indentation where an app shows no formatting.
+Pasted into Agaric it also keeps task states, priorities, dates, list styles, properties, references and attachments.
 
 ## Drag and drop
 
@@ -215,6 +234,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Blocks stay blocks.**
   Each paragraph is a block at its depth and keeps its id, so references, history and sync follow it.
   Enter splits, Backspace and Delete join, `Tab` / `Shift+Tab` indent and outdent with children, and `Ctrl+Alt+1`–`6` make headings, all as in block mode.
+  With only the caret in a block, `Ctrl+C` and `Ctrl+X` take the block as in block mode, and `Ctrl+A` selects the whole page at once.
   Cut and paste within the page moves blocks; pasted Markdown or HTML becomes blocks as block mode's paste makes them ([Pitfalls](#pitfalls-to-know)), and `Ctrl+Shift+V` pastes plain lines.
 - **It saves as you type**, and when you leave the editor or the page, export, or hide or close the app.
   A failed save shows a notice and keeps the page in page mode until a save succeeds; [the text is kept](#text-that-could-not-be-saved).

@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/context-menu'
 import { useEmojiRecents } from '@/hooks/useEmojiRecents'
 import { useIsTouch } from '@/hooks/useIsTouch'
-import { readText, writeText } from '@/lib/clipboard'
+import { readPlainText, writeText } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 
@@ -94,7 +94,7 @@ export function PageTitleMenu({
     try {
       if (row === 'paste') {
         // A title is one line. With an image on the clipboard there is no text.
-        const text = (await readText()).replace(/\s*\n\s*/g, ' ')
+        const text = (await readPlainText()).replace(/\s*\n\s*/g, ' ')
         if (text !== '') edit(text)
         return
       }

@@ -1596,6 +1596,18 @@
     min-height: 100dvh;
   }
 
+  /* A mouse drag over blocks selects blocks, not their text (`use-block-drag-select.ts`). */
+  .block-drag-selecting,
+  .block-drag-selecting * {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* The bar comes above the rows, so not until the release: it would move them under the pointer. */
+  .block-drag-selecting .batch-toolbar {
+    /* Over its own `flex`, a later layer's. */
+    display: none !important;
+  }
+
   /* ── Cross-webview normalization ─────────────────────────────────────
    * Agaric ships on four OS webviews that reduce to two engines —
    * WebKit (Linux WebKitGTK + macOS WKWebView) and Chromium (Windows

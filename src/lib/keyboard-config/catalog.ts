@@ -460,7 +460,6 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + A',
     category: 'keyboard.category.blockSelection',
     description: 'keyboard.selectAllBlocks',
-    condition: 'keyboard.condition.notEditing',
   },
   {
     id: 'clearSelection',
@@ -473,23 +472,19 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     // same Escape as the always-on listeners, so include it cross-category.
     documentLevel: true,
   },
-  // Block cut/copy/paste as indented-markdown subtrees. Gated on a
-  // block selection with NO editor focused (otherwise the browser owns the
-  // native text copy/cut/paste), so they never collide with in-editor Ctrl+C/
-  // X/V despite sharing the conventional chords.
+  // On selected blocks, and in a block with no text selected. With text
+  // selected the editor's own copy and cut take the text.
   {
     id: 'copyBlocks',
     keys: 'Ctrl + C',
     category: 'keyboard.category.blockSelection',
     description: 'keyboard.copyBlocks',
-    condition: 'keyboard.condition.withSelection',
   },
   {
     id: 'cutBlocks',
     keys: 'Ctrl + X',
     category: 'keyboard.category.blockSelection',
     description: 'keyboard.cutBlocks',
-    condition: 'keyboard.condition.withSelection',
   },
   {
     id: 'pasteBlocks',

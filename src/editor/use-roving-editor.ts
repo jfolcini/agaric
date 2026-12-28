@@ -27,7 +27,7 @@ import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tipta
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
-import { posAtTextPoint, type TextPoint } from '@/editor/click-caret'
+import { posAtTextPoint, posOfSpan, type TextPoint, type TextSpan } from '@/editor/click-caret'
 import { computeContentDelta, computeLeaveDelta, shouldSplitOnBlur } from '@/editor/content-delta'
 import type { ContentDelta } from '@/editor/content-delta'
 import {
@@ -46,6 +46,7 @@ import { BlockRefPicker, blockRefPickerPluginKey } from '@/editor/extensions/blo
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
 import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
+import { CopyForms } from '@/editor/extensions/copy-forms'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import { ExternalLink } from '@/editor/extensions/external-link'
 import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
@@ -734,10 +735,10 @@ export interface MountOptions {
    * Where to place the caret after the mount focuses the editor.
    * `'end'` → end of the document (e.g. Backspace-delete landing in the
    * previous block); `'start'` → start; a `TextPoint` → where a click on the
-   * static block landed. Omitted → TipTap's default focus behaviour
+   * static block landed; a `TextSpan` → that text selected. Omitted → TipTap's default focus behaviour
    * (restore previous selection / document start).
    */
-  cursorPlacement?: 'start' | 'end' | TextPoint | undefined
+  cursorPlacement?: 'start' | 'end' | TextPoint | TextSpan | undefined
 }
 
 export interface RovingEditorHandle {
@@ -983,6 +984,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // paste when there is usable `text/html`, otherwise returns false so those
       // handlers (and the plain-text fallback) run unchanged.
       HtmlPaste,
+      CopyForms,
       ...content.inline,
       PriorityShortcuts,
       // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `placeholderRef` supplies the empty-state placeholder text; see #4406
@@ -1178,11 +1180,11 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // Honour the caller's cursor-placement hint.
       const hadFocus = editor.view.hasFocus()
       const placement = opts?.cursorPlacement ?? null
-      editor.commands.focus(
-        typeof placement === 'object' && placement !== null
-          ? posAtTextPoint(editor.state.doc, placement)
-          : placement,
-      )
+      if (typeof placement !== 'object' || placement === null) editor.commands.focus(placement)
+      else if ('from' in placement) {
+        const span = posOfSpan(editor.state.doc, placement)
+        editor.chain().focus(span.from).setTextSelection(span).run()
+      } else editor.commands.focus(posAtTextPoint(editor.state.doc, placement))
       // `focus()` skips a view that already has focus, but the commit that
       // shows the new block moves the view's DOM into its row, which drops it.
       if (hadFocus) {

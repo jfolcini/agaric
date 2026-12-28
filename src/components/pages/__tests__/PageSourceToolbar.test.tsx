@@ -599,8 +599,11 @@ describe('the block menu', () => {
     await user.click(
       within(menu).getByRole('menuitem', { name: menuRow(t('contextMenu.moveArrange')) }),
     )
+    await user.click(within(menu).getByRole('menuitem', { name: t('contextMenu.copyAs') }))
     const shown = rows(menu)
     for (const label of [
+      t('pageHeader.cut'),
+      t('pageHeader.paste'),
       t('contextMenu.zoomIn'),
       t('contextMenu.history'),
       t('contextMenu.properties'),
@@ -615,16 +618,19 @@ describe('the block menu', () => {
     caretAfter(ed, 'knowledge base.')
     await user.keyboard('{Enter}x')
     menu = await openMenu()
+    await user.click(within(menu).getByRole('menuitem', { name: t('contextMenu.copyAs') }))
     expect(rows(menu).some((row) => row.startsWith(t('contextMenu.copyBlockRef')))).toBe(false)
+    expect(rows(menu)).not.toContain(t('pageBrowser.rowMenu.copyLink'))
   })
 
-  it('Copy block reference copies the block’s ((id)), and a failed copy says so', async () => {
+  it('Block reference copies the block’s ((id)), and a failed copy says so', async () => {
     renderEditor()
     const ed = await loadedEditor()
     const user = userEvent.setup()
     caretAfter(ed, 'Welcome')
 
     let menu = await openMenu()
+    await user.click(within(menu).getByRole('menuitem', { name: t('contextMenu.copyAs') }))
     await user.click(within(menu).getByRole('menuitem', { name: t('contextMenu.copyBlockRef') }))
     await waitFor(() => expect(pluginWriteText).toHaveBeenCalledWith(`((${GS1}))`))
 
@@ -633,8 +639,9 @@ describe('the block menu', () => {
     const fallback = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(failure)
     try {
       menu = await openMenu()
+      await user.click(within(menu).getByRole('menuitem', { name: t('contextMenu.copyAs') }))
       await user.click(within(menu).getByRole('menuitem', { name: t('contextMenu.copyBlockRef') }))
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('contextMenu.copyRefFailed')))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
       expect(fallback).toHaveBeenCalledWith(`((${GS1}))`)
     } finally {
       fallback.mockRestore()

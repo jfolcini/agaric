@@ -11,7 +11,7 @@
  *
  * A right click inside text selected within one block keeps the webview's own
  * menu, so Copy and Paste stay one click away. On a selection across blocks the
- * block menu takes over, in its bulk form, with Copy selection as Markdown and
+ * block menu takes over, in its bulk form, with
  * the rows of block mode's batch toolbar that set one task state on all of it.
  * Turn into is the slash menu's (`page-slash-commands.tsx`), run on the menu's
  * block. Left out: Zoom in (page mode has none), and block mode's touch hold:
@@ -42,6 +42,7 @@ import {
   moveBlocks,
 } from '@/editor/page-mode/page-block-actions'
 import { type Fold, foldOf, toggleFold } from '@/editor/page-mode/page-collapse'
+import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
 import { indentIds, outdentIds, treeRows } from '@/editor/page-mode/page-keys'
 import { blockText } from '@/editor/page-mode/page-slash-commands'
@@ -264,7 +265,9 @@ export function PageBlockMenu({
   if (open === null || editor === null || bag === null) return null
   // A block the store does not hold is not saved yet: a reference to it would point at nothing.
   const rows: ReadonlySet<BlockMenuActionId> = new Set(
-    BLOCK_MENU_ACTION_IDS.filter((id) => open.row !== undefined || id !== 'copyBlockRef'),
+    BLOCK_MENU_ACTION_IDS.filter(
+      (id) => open.row !== undefined || (id !== 'copyBlockRef' && id !== 'copyLink'),
+    ),
   )
   return (
     <BlockContextMenu
@@ -323,6 +326,8 @@ function menuActions(
     onMoveToPage: (ids) => actions.current.openMoveToPage(ids),
     onDelete: once('delete', () => run(deleteBlocks(roots))),
     onDuplicate: (id) => run(duplicateBlock(id)),
+    onCopy: (ids, cut) => copyPageBlocks(view, ids, cut),
+    onPaste: (id) => pasteAfterBlock(view, id),
     onToggleCollapse: (id) => run(toggleFold(id)),
     onTurnInto: (id, blockType, calloutType) => {
       const itemId = calloutType === undefined ? `turn-${blockType}` : `callout-${calloutType}`
