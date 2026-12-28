@@ -13,11 +13,9 @@
 // job was STRUCTURALLY INCAPABLE of failing: a crashed run and a perfect
 // run produced the same green tick.
 //
-// That also silently defeated the downstream triage loop.
-// `scripts/file-mutation-survivors.mjs` treats a missing frontend report
-// dir as "zero survivors" on the explicit premise that lane failure "is
-// already visible via the lane's own job status" — a premise the `|| true`
-// made false for exactly this lane.
+// That also silently defeated the downstream triage loop
+// (`scripts/file-mutation-survivors.mjs`), which read a missing report as
+// "zero survivors".
 //
 // This guard is the frontend analogue of the Rust lane's
 // `Zero-coverage guard (#3057)` step: it runs OUTSIDE the `|| true` and

@@ -7,7 +7,7 @@
 // step as a `node - <<'NODE'` block. That was tolerable while it had exactly
 // one caller and one rendering rule. It now has two callers — the weekly lane
 // and the per-PR diff-scoped lane (`mutation-pr.yml`), which must show the
-// author the SAME shape they will later see in the tracking issue — and its
+// author the SAME shape as the weekly run's summary — and its
 // rendering rules are the substance of #3350 rather than incidental
 // formatting. A heredoc cannot be unit-tested, cannot be imported, and
 // silently forks the moment someone edits one copy.
@@ -42,7 +42,7 @@
 //
 // A mutant recorded in `mutation-accepted.tsv` is proven unkillable, so it is
 // left out of the counts, the score and the survivor list, as the weekly filer
-// leaves it out of the tracking issue. Otherwise every PR touching the module
+// leaves it out of the module's issue. Otherwise every PR touching the module
 // lists it as a test gap again. An unreadable file subtracts nothing, and the
 // summary says why.
 //

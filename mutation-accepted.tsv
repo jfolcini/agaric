@@ -4,7 +4,7 @@
 # anything else that does not parse fails the lane.
 #   frontend  <TAB>file<TAB>mutator<TAB>column relative to the trimmed line<TAB>nth occurrence of that line in the file<TAB>trimmed line
 #   rust      <TAB>file (relative to src-tauri)<TAB>cargo-mutants description<TAB>trimmed line
-# Add entries in the PR that proves the equivalence: paste the survivor-block ids into
+# Add entries in the PR that proves the equivalence: paste the ids listed in the area's issue into
 # `node scripts/file-mutation-survivors.mjs --accept` (stdin) and append the output.
 # An entry whose line text no longer exists is inert; the filer logs how many matched nothing.
 # #6107 page-collapse: `true` and `<` arms: a split leaves a collapsed cursor in a block it made, never a selection running past those blocks or ending on the boundary after them; the `false` and `>` arms share these keys and are killed by the Enter tests' caret
