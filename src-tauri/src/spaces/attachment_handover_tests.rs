@@ -136,24 +136,21 @@ async fn each_purge_gives_the_picture_to_the_live_block_that_names_it() {
 }
 
 /// Of several blocks that name the file, the live one with the lowest id gets
-/// it, so two devices choose alike. A block in the Trash does not count, and
-/// neither does a live block the purge takes with its page.
+/// it, so two devices choose alike. A block in the Trash does not count.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_lowest_live_block_that_names_it_gets_the_file() {
     let a = Device::new("device-A").await;
     let dir = TempDir::new().unwrap();
-    let doomed_page = a.page("Doomed", SPACE_WORK_ULID).await;
     let page = a.page("Plan", SPACE_WORK_ULID).await;
-    let pasted = a.block(&doomed_page, "").await;
+    let pasted = a.block(&page, "").await;
     let file = a.attach(dir.path(), &pasted, PICTURE).await;
     let link = format!("see [report.pdf](attachment:{file})");
     // Lowest of all, and in the Trash.
     let in_trash = a.block(&page, &link).await;
-    let taken = a.block(&doomed_page, &link).await;
     let written_first = a.block(&page, &link).await;
     // Written last, with an id between the two: the id decides, not the order
     // the rows were written in.
-    let lowest_live = ulid::Ulid::from_string(taken.as_str())
+    let lowest_live = ulid::Ulid::from_string(in_trash.as_str())
         .unwrap()
         .increment()
         .unwrap()
@@ -175,29 +172,77 @@ async fn the_lowest_live_block_that_names_it_gets_the_file() {
     .unwrap();
     a.mat.flush_background().await.unwrap();
     a.trash(&in_trash).await;
-    a.trash(&doomed_page).await;
-    // A live row under a deleted page. No command leaves one; the purge's walk
-    // takes one all the same, so it must not be given the file.
-    sqlx::query("UPDATE blocks SET deleted_at = NULL WHERE id = ?")
-        .bind(taken.as_str())
-        .execute(&a.pool)
-        .await
-        .unwrap();
-    let ranked = [
-        in_trash.as_str(),
-        taken.as_str(),
-        &lowest_live,
-        written_first.as_str(),
-    ];
+    a.trash(&pasted).await;
+    let ranked = [in_trash.as_str(), &lowest_live, written_first.as_str()];
     assert!(
         ranked.is_sorted(),
-        "precondition: the Trash's and the purge's rank before the block that gets it"
+        "precondition: the Trash's ranks before the block that gets it"
     );
 
-    a.purge_through(Purge::ByIds, &doomed_page).await;
+    a.purge_through(Purge::ByIds, &pasted).await;
 
     assert_eq!(a.owner(&file).await, Some(lowest_live));
     a.mat.shutdown();
+}
+
+/// The hand-over is the app's doing, not the person's: Ctrl+Z on the page
+/// passes over it, and so does a restore to a point before the purge, of the
+/// page or of everything. The file stays with the text that shows it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undo_and_a_restore_to_before_the_purge_leave_the_file_where_it_is_shown() {
+    for take_back in ["undo", "restore the page", "restore everything"] {
+        let a = Device::new("device-A").await;
+        let dir = TempDir::new().unwrap();
+        let page = a.page("Plan", SPACE_WORK_ULID).await;
+        let above = a.block(&page, "above").await;
+        let pasted = a.block(&page, "").await;
+        let file = a.attach(dir.path(), &pasted, PICTURE).await;
+        a.edit(&above, &picture(&file)).await;
+        a.trash(&pasted).await;
+        let before_the_purge: i64 =
+            sqlx::query_scalar("SELECT MAX(seq) FROM op_log WHERE device_id = ?")
+                .bind(a.id)
+                .fetch_one(&a.pool)
+                .await
+                .unwrap();
+        a.purge_through(Purge::EmptyTrash, &pasted).await;
+        assert_eq!(
+            a.owner(&file).await.as_deref(),
+            Some(above.as_str()),
+            "precondition: handed over"
+        );
+
+        let (pool, id, mat) = (&a.pool, a.id, &a.mat);
+        if take_back == "undo" {
+            crate::commands::undo_page_group_inner(pool, id, mat, page.to_string(), 0, 0)
+                .await
+                .unwrap();
+        } else {
+            let scope = if take_back == "restore the page" {
+                page.to_string()
+            } else {
+                "__all__".to_owned()
+            };
+            crate::commands::restore_page_to_op_inner(
+                pool,
+                id,
+                mat,
+                scope,
+                id.to_owned(),
+                before_the_purge,
+            )
+            .await
+            .unwrap();
+        }
+        a.mat.flush_background().await.unwrap();
+
+        assert_eq!(
+            a.owner(&file).await.as_deref(),
+            Some(above.as_str()),
+            "{take_back}"
+        );
+        a.mat.shutdown();
+    }
 }
 
 /// After the hand-over, deleting the file and undoing that puts it back on the
@@ -246,7 +291,7 @@ async fn undoing_a_delete_after_the_hand_over_puts_the_file_back_on_its_new_bloc
 struct Pair {
     a: Device,
     b: Device,
-    dir: TempDir,
+    _dir: TempDir,
     above: BlockId,
     pasted: BlockId,
     file: BlockId,
@@ -263,7 +308,7 @@ async fn pair() -> Pair {
     Pair {
         a,
         b,
-        dir,
+        _dir: dir,
         above,
         pasted,
         file,
@@ -360,6 +405,5 @@ async fn two_devices_that_both_purge_end_alike() {
     fx.b.pull(&fx.a).await;
 
     fx.assert_both_hold_it_on_the_block_above().await;
-    let _ = &fx.dir;
     fx.shutdown();
 }

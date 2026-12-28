@@ -169,6 +169,11 @@ function purgePayload(rootId: string): Record<string, unknown> {
   return payload
 }
 
+/**
+ * Delete the cohort and its satellite rows, then hand over, as
+ * `hand_over_attachments` does after the cascade (crud.rs). Call it after the
+ * `purge_block` ops are pushed: the hand-over's ops follow them in the log.
+ */
 function purgeCohortAndSatellites(cohort: Iterable<string>): void {
   const ids = cohort instanceof Set ? cohort : new Set(cohort)
   // The groups the purge leaves a gap in, ranked densely again below, as
@@ -203,15 +208,46 @@ function purgeCohortAndSatellites(cohort: Iterable<string>): void {
   for (const refSet of blockTagRefs.values()) {
     for (const id of ids) refSet.delete(id)
   }
-  // attachments are keyed by attachment_id — delete rows (and their bytes)
-  // whose owning block is in the cohort.
-  for (const [attId, row] of attachments.entries()) {
-    if (ids.has(row['block_id'] as string)) {
-      attachments.delete(attId)
-      attachmentBytes.delete(attId)
+  for (const parentId of parents) renumberSiblings(parentId)
+  handOverAttachments(ids)
+}
+
+/**
+ * The attachments of purged blocks, keyed by attachment id. One that a live
+ * block's text still names (`attachment:<id>`) goes to the lowest such block
+ * under the same id, by a housekeeping `add_attachment`, as `attachment_heirs`
+ * chooses it (block_cleanup.rs); the rest go with their bytes.
+ */
+function handOverAttachments(purged: Set<string>): void {
+  const heirOf = new Map<string, string>()
+  const live = [...blocks.values()].filter((b) => !b['deleted_at'])
+  for (const block of live.toSorted((a, b) =>
+    compareUtf8Bytes(a['id'] as string, b['id'] as string),
+  )) {
+    const named = ((block['content'] as string | null) ?? '').split('attachment:').slice(1)
+    for (const rest of named) {
+      const id = /^[0-9A-Za-z]*/.exec(rest)?.[0] ?? ''
+      if (!heirOf.has(id)) heirOf.set(id, block['id'] as string)
     }
   }
-  for (const parentId of parents) renumberSiblings(parentId)
+  for (const [attId, row] of attachments.entries()) {
+    if (!purged.has(row['block_id'] as string)) continue
+    const heir = heirOf.get(attId)
+    if (heir === undefined) {
+      attachments.delete(attId)
+      attachmentBytes.delete(attId)
+      continue
+    }
+    attachments.set(attId, { ...row, block_id: heir, created_at: Date.now() })
+    pushOp('add_attachment', {
+      attachment_id: attId,
+      block_id: heir,
+      mime_type: row['mime_type'],
+      filename: row['filename'],
+      size_bytes: row['size_bytes'],
+      fs_path: row['fs_path'],
+    }).origin = 'housekeeping'
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2064,8 +2100,8 @@ export const blocksHandlers = {
     // Physically delete every block in the cohort plus its FULL satellite state
     // (blocks, block_properties, block_tags incl. tag_id side, block_tag_refs,
     // attachments + bytes, page_aliases).
-    purgeCohortAndSatellites(cohort)
     pushOp('purge_block', payload)
+    purgeCohortAndSatellites(cohort)
     return { block_id: rootId, purged_count: cohort.length }
   },
 
@@ -2145,8 +2181,8 @@ export const blocksHandlers = {
       )
     }
     const payloads = roots.map(purgePayload)
-    purgeCohortAndSatellites(cohort)
     for (const payload of payloads) pushOp('purge_block', payload)
+    purgeCohortAndSatellites(cohort)
     return { affected_count: cohort.length }
   },
 

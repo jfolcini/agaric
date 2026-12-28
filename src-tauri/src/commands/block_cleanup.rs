@@ -22,6 +22,8 @@
 //! `Transaction`). They open no transaction of their own — they run inside
 //! the caller's IMMEDIATE tx, preserving the raw-write-tx convention.
 
+use std::collections::HashMap;
+
 use sqlx::SqliteConnection;
 
 use agaric_core::error::AppError;
@@ -189,7 +191,7 @@ type DeletedAttachment = (String, String, String, i64, String, Option<String>);
 /// in the Trash does not count.
 ///
 /// A purge that deleted no attachment reads nothing. Otherwise the live blocks
-/// are scanned once for those that name any attachment.
+/// that name any attachment are read once, whatever the number deleted.
 async fn attachment_heirs(
     conn: &mut SqliteConnection,
     deleted: Vec<DeletedAttachment>,
@@ -204,13 +206,19 @@ async fn attachment_heirs(
     )
     .fetch_all(conn)
     .await?;
+    let mut heir_of: HashMap<&str, &str> = HashMap::new();
+    for block in &namers {
+        for named in block.content.split("attachment:").skip(1) {
+            let id = named.split(|c: char| !c.is_ascii_alphanumeric()).next();
+            heir_of.entry(id.unwrap_or_default()).or_insert(&block.id);
+        }
+    }
     let heirs = deleted.into_iter().filter_map(
         |(id, mime_type, filename, size_bytes, fs_path, content_hash)| {
-            let named = format!("attachment:{id}");
-            let heir = namers.iter().find(|block| block.content.contains(&named))?;
+            let heir = heir_of.get(id.as_str())?;
             Some(AddAttachmentPayload {
                 attachment_id: BlockId::from_trusted(&id),
-                block_id: BlockId::from_trusted(&heir.id),
+                block_id: BlockId::from_trusted(heir),
                 mime_type,
                 filename,
                 size_bytes,

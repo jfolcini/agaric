@@ -71,6 +71,8 @@ function enumerateUndoGroup(
     opLog.filter(
       (o) =>
         !o.is_undo &&
+        // The backend's `origin` allow-list: housekeeping ops are not the person's.
+        (o.origin === undefined || o.origin === 'user' || o.origin.startsWith('agent:')) &&
         new Date(o.created_at).getTime() >= since &&
         !wasReversed(o) &&
         opInPageScope(o, scope) &&

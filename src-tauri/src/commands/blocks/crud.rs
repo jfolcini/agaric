@@ -19,6 +19,7 @@ use agaric_engine::block_ops::{
     create_block_in_space, create_block_in_tx, set_property_in_tx, set_property_value_in_tx,
 };
 use agaric_store::space::{SpaceId, SpaceScope};
+use agaric_store::task_locals::{ACTOR, Actor, ActorContext};
 
 /// What an edit of `block_id` records about the text it overwrites, read on
 /// the caller's transaction: the `prev_edit` pointer and, when no op holds
@@ -1668,6 +1669,10 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
 /// to that block, under the same id, by an ordinary `add_attachment`. After
 /// the cascade: the op is then also the later one in a replay, and its apply
 /// inserts the row the cascade deleted, with the op's time as the doc has it.
+///
+/// The ops are appended as [`Actor::Housekeeping`]: the person did not make
+/// them, so Ctrl+Z and a restore to an earlier point leave the file where the
+/// text shows it.
 async fn hand_over_attachments(
     tx: &mut CommandTx,
     device_id: &str,
@@ -1675,14 +1680,21 @@ async fn hand_over_attachments(
     heirs: Vec<AddAttachmentPayload>,
     now: i64,
 ) -> Result<(), AppError> {
-    for heir in heirs {
-        let payload = OpPayload::AddAttachment(heir);
-        let op_record = op_log::append_local_op_in_tx(tx, device_id, payload, now).await?;
-        let state = materializer.loro_state();
-        crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
-        tx.enqueue_background(op_record);
-    }
-    Ok(())
+    let hand_over = async {
+        for heir in heirs {
+            let payload = OpPayload::AddAttachment(heir);
+            let op_record = op_log::append_local_op_in_tx(tx, device_id, payload, now).await?;
+            let state = materializer.loro_state();
+            crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
+            tx.enqueue_background(op_record);
+        }
+        Ok(())
+    };
+    let context = ActorContext {
+        actor: Actor::Housekeeping,
+        request_id: format!("purge:hand-over:{now}"),
+    };
+    ACTOR.scope(context, hand_over).await
 }
 
 /// Permanently purge a soft-deleted block and all its descendants:
