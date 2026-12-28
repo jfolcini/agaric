@@ -35,7 +35,6 @@ ignore = [
     { id = "RUSTSEC-2026-0372", reason = "Tauri transitive dep: zvariant_derive (via zbus 5.14; folded into zbus upstream)" },
     # Fixed in zbus 6.9.0 only. ksni (Tauri's tray), notify-rust and the
     # notification, opener and single-instance plugins all require zbus 5.
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5 drops its D-Bus connection on a message with an unknown header field; Agaric reaches zbus only through Tauri's tray and plugins, on the user's own session bus, where another program of the same user could stop its tray, notifications, link opening and single-instance check until a restart; no data is read or changed" },
     # Loro transitive unmaintained crate (atomic-polyfill via heapless → postcard → loro)
     { id = "RUSTSEC-2023-0089", reason = "Loro transitive dep: atomic-polyfill (via heapless → postcard)" },
     # heapless: the fix is 0.9.4 only. 0.7 (postcard, under Loro and
