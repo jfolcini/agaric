@@ -35,9 +35,12 @@ Three faults the random histories found after one document for the whole vault (
 
 ## Does the replay boot lose a user's text? Yes
 
-- A sends a block, B takes it and types in it (a draft), B is killed and starts without the `loro.boots_from_saved_rows` marker. The replay boot deletes the `loro_doc_delta` rows, so B's engine no longer holds the block; the draft is written to the row alone and deleted. The next sync brings the block back as A has it, and the typed text is gone on both.
-- Shown with a test beside `session_save_tests.rs`, not committed: after the boot the engine has no such block and the row reads the typed text; after the next sync both read A's text.
-- A save made in that window, before the next sync, is lost the same way. Keeping the draft while the engine has no block for it covers the draft alone, so nothing was changed here.
+- How a user gets there: most starts build the engine from what was saved with every write. A start replays instead after the app was killed at a bad moment: during an earlier replay, or after a change that failed and was rolled back over what a sync had just brought. It also replays after a disaster recovery, when the saved rows do not fit together, and on the first start after an update from a build that kept no rows. `docs/architecture/data-and-events.md` § The replay boot has the list.
+- What is lost: the replay deletes the `loro_doc_delta` rows and builds from the snapshots, so the engine no longer holds what another device sent since the last snapshot, until the next sync. A block that came in that time has its row and no place in the engine.
+- The scenario: A makes a block that reads `from A`. B syncs, types in it and is killed before the save, so the words are a draft (`from A, typed on B`, typed from `from A`). B starts with a replay boot. `recover_single_draft` writes the draft to the row and to the op log, finds no block in the engine to write it to, and deletes the draft. The next sync brings the block back as A has it and the row follows: both devices read `from A`.
+- How it was shown: a test beside `session_save_tests.rs`, not committed: `paired(Boot::Replay)`, the block made on A and pulled by B, `save_draft` on B, the marker cleared, then `rehydrate_registry` and `recover_at_boot`. After the boot the engine has no such block, the row reads the typed text and no draft is left; after the next sync, and after another start, both devices read `from A`.
+- The guard that was tried: `recover_single_draft` returns an error, and so keeps the draft, while the engine holds no block for it. The draft was then recovered at the start after the next sync, and both devices read `from A, typed on B`.
+- Why it is not in: a save made in the same window, before the next sync, is lost the same way (`edit_block_inner` in the same test: the row reads `from A, saved on B`, and `from A` after the sync). The guard covers the draft and not the save. The maintainer decides whether to take it alone.
 
 ## What still ends differently
 
