@@ -3,7 +3,7 @@
 Two pastes went another way in page mode than in block mode. Session 5410 found them; the maintainer asked for both in 1.1.1.
 
 - Lines whose only Markdown is a `+` or a `1)` came in as their text. A block's own Markdown keeps both as text, so `holdsNoMarkdown` took the lines for plain ones. It now asks block mode's `LIST_LINE_RE` first; `LINE_MARKER` will not do, since its `\s` takes a no-break space beside a dash for a marker's. `+1`, `+34 600 …` and `2 + 2` stay text, as in block mode. One `+ milk` line goes into the text as `milk`, also as in block mode: the backend's `is_paragraph` does not tell a `+` item from a paragraph. Two more pastes follow block mode with it: one `- x` line after a tab is a block, and plain lines right above a `+` line are one block, as they were above a `-` line.
-- Blocks copied in Agaric and pasted into a list inside a block left empty lines after them: a copy of blocks ends its last line. That line end is now taken off, and no more: words copied with the space after them keep it.
+- Blocks copied in Agaric and pasted into a list inside a block left empty lines after them: a copy of blocks ends its last line. Line ends after the text are now taken off, as in block mode; words copied with the space after them keep it.
 
 Found and left for the maintainer, since it changes block mode too: lines copied in *Edit as Markdown* and pasted into a block or a page come in as their characters, `# Head` and `**b**` included. The buffer's copy holds HTML of its lines (`data-source-line`) beside the text, both modes read the HTML first, and its text is Markdown shown as text. The first fix reaches a clipboard of text alone, such as a Markdown file's. The browser test takes the buffer's text and puts it on the clipboard alone.
 

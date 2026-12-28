@@ -629,7 +629,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             if (own !== null) {
               if (own.kind === 'blocks' && pasteOwnBlocks(view, own)) return true
               const literal = insideListOrTable(view.state.selection.$from)
-              // Less the line end a copy of blocks ends in, as block mode's literal lines are.
+              // Less the line ends after the text, as block mode's literal lines are.
               if (literal && filledLines(own.text).length > 1)
                 view.pasteText(text.replace(/[\r\n]+$/, ''))
               else pasteDocument(view, html, own.text, true)
