@@ -586,6 +586,13 @@ describe('pasting Markdown text in page mode', () => {
     expect([A, N1, N2].map((id) => lists.styleOf(id))).toEqual(['none', 'bullet', 'ordered'])
   })
 
+  it('leaves a task line pasted into a list in a block’s content as its text, its math unread, as block mode does', () => {
+    const ed = open([[A, 0, '- in a list']])
+    ed.commands.setTextSelection(4)
+    paste(ed, '- [ ] area $x^2$ ')
+    expect(ed.state.doc.textContent).toBe('- [ ] area $x^2$ in a list')
+  })
+
   it('leaves text pasted into a list in a block’s content to that list', () => {
     const ed = open([[A, 0, '- in a list']])
     caret(ed, 0, 2)
@@ -977,5 +984,299 @@ describe('HTML pasted in page mode', () => {
       warn.mockRestore()
       vi.doUnmock('@/editor/html-to-blocks')
     }
+  })
+})
+
+describe('where a paste in page mode lands in a line (#7964)', () => {
+  /** The rows of 'beforeafter' once `text` is pasted `at` characters into it, ids left out. */
+  function pastedInLine(text: string, at: number) {
+    const ed = open([[A, 0, 'beforeafter']])
+    caret(ed, 0, at)
+    paste(ed, text)
+    return rowsOf(ed.state.doc).map(([, depth, markdown]) => [depth, markdown])
+  }
+
+  it.each([
+    [
+      'nested blocks',
+      '+ **a**\n  + b',
+      [
+        [0, '**a**'],
+        [1, 'b'],
+      ],
+    ],
+    ['a task', '- [ ] buy', [[0, '\\[ \\] buy']]],
+    ['a block with a property', '**a**\nkey:: v', [[0, '**a**\nkey:: v']]],
+    ['a block that holds more than a paragraph', '**a**\n> q', [[0, '**a**\n> q']]],
+    [
+      'a paragraph and an item',
+      '**a**\n\n- b',
+      [
+        [0, '**a**'],
+        [0, 'b'],
+      ],
+    ],
+  ])('%s goes below it, in blocks of their own', (_, text, below) => {
+    expect(pastedInLine(text, 6)).toEqual([[0, 'beforeafter'], ...below])
+  })
+
+  it.each([
+    ['lines that read as one paragraph, at its end', '**a**\nb', 11, [[0, 'beforeafter**a**\nb']]],
+    ['a heading in a line', '# Head - x', 6, [[0, 'before# Head - xafter']]],
+    ['a dash alone', '- ', 11, [[0, 'beforeafter- ']]],
+  ])('%s joins its text', (_, text, at, rows) => {
+    expect(pastedInLine(text, at)).toEqual(rows)
+  })
+
+  it('a heading takes the place of an empty block, or of the whole page', () => {
+    const ed = open([
+      [A, 0, ''],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 0, 0)
+    paste(ed, '##  Sub')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '##  Sub'],
+      [B, 0, 'b'],
+    ])
+    ed.view.dispatch(ed.state.tr.setSelection(new AllSelection(ed.state.doc)))
+    paste(ed, '# Head')
+    expect(rowsOf(ed.state.doc)).toEqual([[N1, 0, '# Head']])
+  })
+
+  it('a heading at the start of a line is text of that line', () => {
+    const ed = open([
+      [A, 0, 'one'],
+      [B, 0, 'two'],
+    ])
+    caret(ed, 1, 0)
+    paste(ed, '# Head ')
+    expect(ed.state.doc.child(1).textContent).toBe('# Head two')
+  })
+
+  it('a word in formatted text takes its look', () => {
+    const ed = open([[A, 0, '**ab**']])
+    caret(ed, 0, 1)
+    paste(ed, 'x')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '**axb**']])
+  })
+
+  it('a dash alone in an empty block is text', () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    paste(ed, '- ')
+    expect(ed.state.doc.textContent).toBe('- ')
+  })
+
+  it('lines parted by any line end are blocks, those of spaces none, with no list style', () => {
+    const { editor: ed, setStyle } = openWithLists([[A, 0, '']])
+    caret(ed, 0, 0)
+
+    paste(ed, 'a\r\r**b**')
+    paste(ed, '\nc\n  \nd')
+
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['a', '**b**', 'c', 'd'])
+    expect(setStyle).not.toHaveBeenCalled()
+  })
+
+  it('a line break alone splits the line, as Enter does', () => {
+    expect(pastedInLine('\n', 6)).toEqual([
+      [0, 'before'],
+      [0, 'after'],
+    ])
+  })
+
+  it('one undo takes a paste back and leaves what was typed just before it', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    ed.commands.insertContent('typed')
+
+    paste(ed, '**x**\n\ny')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'atyped**x**'],
+      [N1, 0, 'yb'],
+    ])
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'atypedb']])
+  })
+})
+
+describe('a nested list pasted again in page mode (#7964)', () => {
+  /** A page with `- a` over `  - text` pasted in it, the caret in the second. */
+  function pasteNested(text = 'b') {
+    const ed = open([
+      [A, 0, 'top'],
+      [B, 1, 'line'],
+      [blockId(3), 0, 'last'],
+    ])
+    caret(ed, 1, 4)
+    const nested = `- a\n  - ${text}`
+    paste(ed, nested)
+    const shown = () =>
+      rowsOf(ed.state.doc)
+        .slice(2, -1)
+        .map(([, depth, markdown]) => [depth, markdown])
+    return { ed, nested, shown }
+  }
+
+  it('goes after the first one, not into it', () => {
+    const { ed, nested, shown } = pasteNested()
+    paste(ed, nested)
+    expect(shown()).toEqual([
+      [1, 'a'],
+      [2, 'b'],
+      [1, 'a'],
+      [2, 'b'],
+    ])
+  })
+
+  it('goes into it where the caret left its end', () => {
+    const start = pasteNested()
+    caret(start.ed, 3, 0)
+    paste(start.ed, start.nested)
+    expect(start.shown()).toEqual([
+      [1, 'a'],
+      [2, 'a'],
+      [3, 'b'],
+      [2, 'b'],
+    ])
+    start.ed.destroy()
+
+    const inside = pasteNested('bb')
+    caret(inside.ed, 3, 1)
+    paste(inside.ed, inside.nested)
+    expect(inside.shown()).toEqual([
+      [1, 'a'],
+      [2, 'bb'],
+      [2, 'a'],
+      [3, 'bb'],
+    ])
+  })
+
+  it('takes the place of an empty last item', () => {
+    const { ed, nested, shown } = pasteNested('')
+    expect(shown()).toEqual([
+      [1, 'a'],
+      [2, ''],
+    ])
+    paste(ed, nested)
+    expect(shown()).toEqual([
+      [1, 'a'],
+      [2, 'a'],
+      [3, ''],
+    ])
+  })
+})
+
+describe('text dropped in page mode', () => {
+  /** Drop `text` at `pos` as a drag from outside the editor does. */
+  function drop(ed: Editor, text: string, pos: number): void {
+    ed.view.posAtCoords = () => ({ pos, inside: -1 })
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', {
+      value: { getData: (type: string) => (type === 'text/plain' ? text : ''), files: [] },
+    })
+    ed.view.dom.dispatchEvent(event)
+  }
+  const shown = (ed: Editor) => rowsOf(ed.state.doc).map(([, depth, markdown]) => [depth, markdown])
+
+  it('comes in as the blocks it reads as, under the depth of the block it is dropped in', () => {
+    const ed = open([
+      [A, 0, 'one'],
+      [B, 1, ''],
+    ])
+    caret(ed, 0, 0)
+    drop(ed, '- a\n  - b', posIn(ed, 1, 0))
+    expect(shown(ed)).toEqual([
+      [0, 'one'],
+      [1, 'a'],
+      [2, 'b'],
+    ])
+  })
+
+  it('between two blocks, comes in as blocks of the page', () => {
+    const ed = open([
+      [A, 0, 'one'],
+      [B, 1, 'two'],
+    ])
+    caret(ed, 0, 0)
+    drop(ed, '- a\n  - b', ed.state.doc.child(0).nodeSize)
+    expect(shown(ed)).toEqual([
+      [0, 'one'],
+      [0, 'a'],
+      [1, 'b'],
+      [1, 'two'],
+    ])
+  })
+
+  it('one line goes in the text as it is', () => {
+    const ed = open([[A, 0, 'ab']])
+    drop(ed, '- x', posIn(ed, 0, 1))
+    expect(ed.state.doc.textContent).toBe('a- xb')
+  })
+
+  it('in a list, stays in that list', () => {
+    const ed = open([[A, 0, '- item']])
+    drop(ed, 'a\nb', posIn(ed, 0, 2 + 'item'.length))
+    expect(shown(ed)).toEqual([[0, '- itema\n  b']])
+  })
+})
+
+describe('HTML and copies of ours pasted in a line in page mode (#7964)', () => {
+  it.each([
+    ['one task item', '<ul><li><input type="checkbox"> buy</li></ul>', ['ab', '\\[ \\] buy']],
+    [
+      'one numbered task item',
+      '<ol><li><input type="checkbox"> buy</li></ol>',
+      ['ab', '\\[ \\] buy'],
+    ],
+    ['one item with a bracket', '<ul><li>[x](y) z</li></ul>', ['a\\[x\\](y) zb']],
+    ['a dash inside words', '<p>x - <b>y</b></p>', ['ax - **y**b']],
+  ])('%s', async (_, html, rows) => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    pasteHtml(ed, html, 'x')
+    await vi.waitFor(() => expect(ed.state.doc.textContent).not.toBe('ab'))
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(rows)
+  })
+
+  /** What a copy of `selection` in a page holding `texts` puts on the clipboard. */
+  function copied(texts: string[], from: [number, number], to: [number, number]): DataTransfer {
+    const ed = open(texts.map((text, i) => [blockId(i + 5), 0, text]))
+    ed.commands.setTextSelection({ from: posIn(ed, ...from), to: posIn(ed, ...to) })
+    const data = new DataTransfer()
+    ed.view.dom.dispatchEvent(
+      new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
+    )
+    ed.destroy()
+    return data
+  }
+
+  it('words copied with the space after them keep it', () => {
+    const data = copied(['some words'], [0, 0], [0, 'some '.length])
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    pasteForms(ed.view, data.getData('text/plain'), data.getData('text/html'))
+    expect(ed.state.doc.textContent).toBe('asome b')
+  })
+
+  it('blocks copied come in as new blocks where no block path takes them', () => {
+    const data = copied(['one', 'two', 'end'], [0, 0], [2, 0])
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 2)
+    pasteForms(ed.view, data.getData('text/plain'), data.getData('text/html'))
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'ab'],
+      [N1, 0, 'one'],
+      [N2, 0, 'two'],
+    ])
+  })
+
+  it('HTML that holds nothing brings in nothing', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    pasteHtml(ed, '<!-- nothing -->', '')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'ab']])
   })
 })

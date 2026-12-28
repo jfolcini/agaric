@@ -428,6 +428,12 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     )
   }
 
+  /** The HTML of a copy made in Agaric of what `text` holds. */
+  const htmlOf = (text: string): string => {
+    const bytes = String.fromCharCode(...new TextEncoder().encode(text))
+    return `<meta charset="utf-8"><div data-agaric-blocks="${btoa(bytes)}"><p>tâche</p></div>`
+  }
+
   /** Fire the handleKeyDown chain, as the browser does before a paste. */
   function keyDown(ed: Editor, init: KeyboardEventInit): void {
     const event = new KeyboardEvent('keydown', init)
@@ -510,10 +516,6 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
   )
 
   describe('blocks copied or cut in Agaric (#7964)', () => {
-    const htmlOf = (text: string): string => {
-      const bytes = String.fromCharCode(...new TextEncoder().encode(text))
-      return `<meta charset="utf-8"><div data-agaric-blocks="${btoa(bytes)}"><p>tâche</p></div>`
-    }
     const SOURCE = '- [ ] tâche\n  - child\n'
 
     it('go in as the blocks they are, whatever else the clipboard holds', async () => {
@@ -770,6 +772,41 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     const widths = Array.from({ length: table.childCount }, (_, i) => table.child(i).childCount)
     expect(widths).toEqual([2, 2])
     expect(table.child(1).child(0).textContent).toBe('oneTitle')
+  })
+
+  it('pastes a spreadsheet’s row into a list item as its plain text, not as a table', async () => {
+    const ed = await buildEditor(LIST_DOC)
+    editor = ed
+    ed.commands.setTextSelection(endOf(ed, 'one'))
+    htmlBodyToOutline.mockReturnValue([{ content: '| a | b |\n| --- | --- |', depth: 0 }])
+
+    expect(paste(ed, 'a\tb', '<table><tr><td>a</td><td>b</td></tr></table>')).toBe(true)
+    await vi.waitFor(() => expect(ed.state.doc.child(0).child(0).textContent).toBe('onea\tb'))
+
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+  })
+
+  it('pastes a copied block into a list item as its line, and one formatted line with its look', async () => {
+    editor = await buildEditor(LIST_DOC)
+    editor.commands.setTextSelection(endOf(editor, 'one'))
+
+    expect(paste(editor, 'copied', htmlOf('copied\n'))).toBe(true)
+    expect(editor.state.doc.child(0).child(0).textContent).toBe('onecopied')
+    expect(paste(editor, '\\*x\\*')).toBe(true)
+    expect(editor.state.doc.child(0).child(0).textContent).toBe('onecopied*x*')
+
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
+  })
+
+  it('pastes words copied in Agaric with the space after them, formatted or not', async () => {
+    editor = await buildEditor(HELLO_WORLD)
+    editor.commands.setTextSelection(7)
+
+    expect(paste(editor, 'big ', htmlOf('big '))).toBe(true)
+
+    expect(editor.state.doc.textContent).toBe('Hello big world')
+    expect(htmlBodyToOutline).not.toHaveBeenCalled()
+    expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 
   // `text/html` with no `text/plain`: the literal
@@ -1158,6 +1195,32 @@ describe('html paste — every path lands the pasted text', () => {
         )
       },
     )
+
+    it.each([
+      ['the start', 1, 'SubHello world'],
+      ['the end', 12, 'Hello worldSub'],
+    ])('puts a lone heading at %s of a line in it as its text (#7964)', async (_, caret, line) => {
+      const { convertAndInsert } = await loadModule()
+      htmlBodyToOutline.mockReturnValue([{ content: '## Sub', depth: 0 }])
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(caret)
+
+      await convertAndInsert(editor.view, '<h2>Sub</h2>', 'Sub', null)
+
+      expect(editor.state.doc.textContent).toBe(line)
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+    })
+
+    it('keeps a `#` past the start of a list item put in a line', async () => {
+      const { convertAndInsert } = await loadModule()
+      htmlBodyToOutline.mockReturnValue([{ content: 'C# notes', depth: 0, listMarker: '- ' }])
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      await convertAndInsert(editor.view, '<ul><li>C# notes</li></ul>', 'C# notes', null)
+
+      expect(editor.state.doc.textContent).toBe('Hello C# notesworld')
+    })
 
     it('inlines a lone line with a list marker past its start', async () => {
       const { convertAndInsert } = await loadModule()

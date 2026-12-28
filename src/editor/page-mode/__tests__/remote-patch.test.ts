@@ -7,6 +7,7 @@
  */
 
 import type { Editor } from '@tiptap/core'
+import type { Transaction } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { pasteForms } from '@/editor/extensions/copy-forms'
@@ -25,6 +26,7 @@ import {
   treeRows,
   type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { makeRoom } from '@/editor/page-mode/page-paste'
 import { createSaveState, type PageSaveState, savePage } from '@/editor/page-mode/page-save'
 import { applyRemote } from '@/editor/page-mode/remote-patch'
 
@@ -1149,5 +1151,81 @@ describe('what the property found', () => {
 
     expect(retried.error).toBeUndefined()
     expect(backend.live()).toEqual(rowsOf(ed.state.doc))
+  })
+})
+
+describe('a page all of whose blocks went elsewhere while others came', () => {
+  it('shows those that came and nothing else', async () => {
+    const { ed, remote } = open([[A, 0, 'alpha']])
+
+    await remote(async (b) => {
+      await b.remove(A)
+      await b.create(X, PAGE, 0, 'from a peer')
+    })
+
+    expect(rowsOf(ed.state.doc)).toEqual([[X, 0, 'from a peer']])
+  })
+})
+
+it('a block moved elsewhere moves, though a block taken out from under it here is not saved yet', async () => {
+  const { ed, remote } = open([
+    [A, 0, 'alpha'],
+    [B, 1, 'beta'],
+    [C, 0, 'gamma'],
+    [X, 0, 'last'],
+  ])
+  caret(ed, 1, 0)
+  press(ed, 'Tab', { shiftKey: true })
+
+  await remote((b) => b.move(A, PAGE, 2))
+
+  expect(rowsOf(ed.state.doc).map(([id, depth]) => [id, depth])).toEqual([
+    [B, 0],
+    [C, 0],
+    [X, 0],
+    [A, 0],
+  ])
+})
+
+describe('the user’s own paste through the backend (#7964)', () => {
+  /** Bring in what the user's paste after A `made`, `over` what made room for it. */
+  async function ownPaste(
+    { ed, backend, state }: Page,
+    made: (backend: FakeBackend) => Promise<unknown>,
+    over?: Transaction,
+  ): Promise<void> {
+    await made(backend)
+    applyRemote(ed.view, state, await backend.tree(), idMinter('01KEPT'), undefined, { over })
+  }
+  const texts = (ed: Editor) => rowsOf(ed.state.doc).map(([, , markdown]) => markdown)
+
+  it('is one undo, apart from what was typed just before it', async () => {
+    const page = open([[A, 0, 'alpha']])
+    const { ed } = page
+    caret(ed, 0, 5)
+    type(ed, '!')
+    await page.save()
+
+    await ownPaste(page, (b) => b.edit(A, 'alpha! pasted'))
+
+    expect(texts(ed)).toEqual(['alpha! pasted'])
+    ed.commands.undo()
+    expect(texts(ed)).toEqual(['alpha!'])
+    ed.commands.undo()
+    expect(texts(ed)).toEqual(['alpha'])
+  })
+
+  it('is one undo with what made room for it', async () => {
+    const page = open([[A, 0, 'alpha']])
+    const { ed } = page
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 2), to: posIn(ed, 0, 5) })
+    const room = makeRoom(ed.state.tr.deleteSelection())
+    ed.view.dispatch(room)
+
+    await ownPaste(page, (b) => b.create(X, PAGE, 1, 'pasted'), room)
+
+    expect(texts(ed)).toEqual(['al', 'pasted'])
+    ed.commands.undo()
+    expect(texts(ed)).toEqual(['alpha'])
   })
 })
