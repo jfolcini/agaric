@@ -1066,10 +1066,10 @@ mod tests {
     #[tokio::test]
     async fn no_rewind_since_waits_for_an_open_checkpoint_to_close() {
         let r = LoroEngineRegistry::new();
-        r.dirty.checkpoint_opened();
+        let hold = r.hold_exports();
 
         let (no_rewind, ()) = tokio::join!(r.no_rewind_since(r.rewinds()), async {
-            r.dirty.checkpoint_dropped();
+            drop(hold);
         });
 
         assert!(no_rewind);

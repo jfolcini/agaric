@@ -514,6 +514,7 @@ mod tests {
             "the edit replaced the options and the delete dropped the key"
         );
         assert_eq!(e.read_property_def(SPACE, "due2").unwrap(), None, "deleted");
+        assert_eq!(e.property_def_slots(), [slot(SPACE, "stage")]);
     }
 
     #[test]
