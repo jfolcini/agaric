@@ -513,7 +513,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       applyUndoResults({ ...current, undoStack: withoutEntry(current.undoStack, entry) }, results),
     )
     const otherPages = others.map(([id]) => id)
-    for (const { new_op_ref } of results) redoOtherPages.set(new_op_ref, otherPages)
+    if (others.length > 0) for (const r of results) redoOtherPages.set(r.new_op_ref, otherPages)
     for (const [id, page] of others)
       updateVisit(id, page.visitStart, (p) => ({
         ...p,

@@ -1282,6 +1282,28 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     })
   })
 
+  test('Ctrl+X held down takes the highlight and leaves the lines after it', async ({ page }) => {
+    const seeded = await open(page, [
+      [0, 'first line'],
+      [0, 'second line'],
+      [0, 'third line'],
+    ])
+    const [first, second, third] = seeded.ids as [string, string, string]
+    await highlight(page, [first, 6], [second, 7])
+    await page.keyboard.down('Control')
+    await page.keyboard.down('x')
+    await expect(page.locator(EDITOR)).toHaveText('first line')
+    // Down again without an up between is the key's repeat.
+    for (let i = 0; i < 5; i++) await page.keyboard.down('x')
+    await page.keyboard.up('x')
+    await page.keyboard.up('Control')
+    await expectPage(page, seeded.pageId, [
+      [first, 0, 'first line'],
+      [third, 0, 'third line'],
+    ])
+    expect(await readClipboard(page)).toContain('second')
+  })
+
   test('Ctrl+X removes nothing when the clipboard takes no copy, and says so', async ({ page }) => {
     const seeded = await open(page, [
       [0, 'first line'],
