@@ -2487,8 +2487,9 @@ const QUERY_TODO_EVERY: usize = 4;
 
 /// `run_advanced_query` with a filter and a sort no index serves together: the
 /// first page of the space's TODO blocks by the title of the page they are on,
-/// with its count. No budget until CI has measured it.
+/// with its count. Budget: 200 ms.
 fn bench_advanced_query_sorted(c: &mut Criterion) {
+    const BUDGET_MS: f64 = 200.0;
     const CMD: &str = "run_advanced_query (filter, page-title sort) @ 100K";
 
     let rt = Runtime::new().unwrap();
@@ -2582,7 +2583,7 @@ fn bench_advanced_query_sorted(c: &mut Criterion) {
     });
     group.finish();
 
-    report_measurement_only(CMD, &acc);
+    assert_under_budget(CMD, &acc, BUDGET_MS);
 }
 
 /// `list_pages_with_metadata` with `PathGlob "Notes/*"` — `PagesTreeSection`'s

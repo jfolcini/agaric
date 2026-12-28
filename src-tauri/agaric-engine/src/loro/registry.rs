@@ -1682,40 +1682,50 @@ mod tests {
     /// fresh engine and contains its space's seed block.
     #[test]
     fn snapshot_all_engines_during_concurrent_writes_2205() {
+        use std::sync::Barrier;
         use std::thread;
 
-        let r = Arc::new(LoroEngineRegistry::new());
+        const WRITTEN_BEFORE_THE_PASS: usize = 50;
+
         let a = DocKey::from_stored(SPACE_A);
         let b = DocKey::from_stored(SPACE_B);
-        for (space, seed) in [(&a, "SEED_A"), (&b, "SEED_B")] {
-            let mut g = r.for_doc(space, "device-1").expect("seed");
-            g.engine_mut()
-                .apply_create_block(seed, "content", seed, None, 0)
-                .expect("create seed");
-        }
 
-        let stop = Arc::new(AtomicBool::new(false));
-        let writers: Vec<_> = [(a.clone(), "WA"), (b.clone(), "WB")]
-            .into_iter()
-            .map(|(space, prefix)| {
-                let r = Arc::clone(&r);
-                let stop = Arc::clone(&stop);
-                thread::spawn(move || {
-                    let mut i = 0usize;
-                    while !stop.load(Ordering::Relaxed) {
-                        let id = format!("{prefix}{i:04}");
-                        let mut g = r.for_doc(&space, "device-1").expect("for_doc");
-                        g.engine_mut()
-                            .apply_create_block(&id, "content", &id, None, 0)
-                            .expect("create");
-                        i += 1;
-                    }
-                })
-            })
-            .collect();
-
+        // New documents each pass: one set, written to through all the passes,
+        // outgrows the exports on an idle box and the test never ends.
         for _ in 0..20 {
-            let pairs = r.snapshot_all_engines();
+            let r = LoroEngineRegistry::new();
+            for (space, seed) in [(&a, "SEED_A"), (&b, "SEED_B")] {
+                let mut g = r.for_doc(space, "device-1").expect("seed");
+                g.engine_mut()
+                    .apply_create_block(seed, "content", seed, None, 0)
+                    .expect("create seed");
+            }
+
+            let under_way = Barrier::new(3);
+            let stop = AtomicBool::new(false);
+            let pairs = thread::scope(|scope| {
+                for space in [&a, &b] {
+                    let (r, under_way, stop) = (&r, &under_way, &stop);
+                    scope.spawn(move || {
+                        let mut i = 0;
+                        while !stop.load(Ordering::Relaxed) {
+                            if i == WRITTEN_BEFORE_THE_PASS {
+                                under_way.wait();
+                            }
+                            let id = format!("W{i:04}");
+                            let mut g = r.for_doc(space, "device-1").expect("for_doc");
+                            g.engine_mut()
+                                .apply_create_block(&id, "content", &id, None, 0)
+                                .expect("create");
+                            i += 1;
+                        }
+                    });
+                }
+                under_way.wait();
+                let pairs = r.snapshot_all_engines();
+                stop.store(true, Ordering::Relaxed);
+                pairs
+            });
             assert_eq!(
                 pairs.len(),
                 2,
@@ -1741,11 +1751,6 @@ mod tests {
             }
             seen.sort();
             assert_eq!(seen, vec![SPACE_A.to_string(), SPACE_B.to_string()]);
-        }
-
-        stop.store(true, Ordering::Relaxed);
-        for w in writers {
-            w.join().expect("writer");
         }
     }
 

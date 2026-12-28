@@ -20,6 +20,7 @@ use rmcp::{
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::Notify;
 
 use super::{
     MCP_DISCONNECT_GRACE_PERIOD, McpServer, PREAMBLE_LINE_CAP, PlaceholderRegistry,
@@ -59,6 +60,33 @@ impl ToolRegistry for SlowRegistry {
     ) -> Result<Value, AppError> {
         tokio::time::sleep(self.sleep).await;
         Ok(json!({ "slept": true }))
+    }
+}
+
+/// Registry whose tool says it `entered`, then hangs until `released`.
+struct HangingRegistry {
+    entered: Arc<Notify>,
+    released: Arc<Notify>,
+}
+
+impl ToolRegistry for HangingRegistry {
+    fn list_tools(&self) -> Vec<ToolDescription> {
+        vec![ToolDescription {
+            name: "hang".to_string(),
+            description: "Hangs until the test releases it.".to_string(),
+            input_schema: json!({ "type": "object", "properties": {} }),
+        }]
+    }
+
+    async fn call_tool(
+        &self,
+        _name: &str,
+        _args: Value,
+        _ctx: &ActorContext,
+    ) -> Result<Value, AppError> {
+        self.entered.notify_one();
+        self.released.notified().await;
+        Ok(json!({ "released": true }))
     }
 }
 
@@ -182,24 +210,25 @@ async fn disconnect_signal_grants_grace_period_for_in_flight_tool_call() {
 
 /// If the in-flight `tools/call` does not complete within the bounded
 /// grace period, `run_connection` must drop the future, exit cleanly,
-/// and release the stream. The assertion shape is timing-based: the
-/// server task elapses at least `MCP_DISCONNECT_GRACE_PERIOD` between
-/// `disconnect_all` firing and the task ending, proving the timeout
-/// arm of the `select!` was taken (and not the immediate-cancel arm
-/// or an early EOF).
+/// and release the stream. The clock is paused once the call hangs and
+/// moves only to the next timer due, so the server task ends exactly
+/// `MCP_DISCONNECT_GRACE_PERIOD` after `disconnect_all` when the timeout
+/// arm of the `select!` ended it, and at once when the immediate-cancel
+/// arm or an early EOF did.
 ///
 /// The call itself goes on: rmcp runs each handler in a task of its own, so
 /// what the tool did still reaches the activity feed.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test]
 async fn disconnect_signal_drops_after_grace_period_when_call_hangs() {
-    // Longer than the 2 s grace period so the timeout fires.
-    let slow = || SlowRegistry {
-        sleep: Duration::from_secs(5),
+    let (entered, released) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let hanging = || HangingRegistry {
+        entered: entered.clone(),
+        released: released.clone(),
     };
     let (pool, agent, _dir) =
         test_support::vault_with_agent("grace", McpAgentMode::ReadOnly, None).await;
     let ring = Arc::new(std::sync::Mutex::new(ActivityRing::new()));
-    let mut server = test_support::server(slow(), slow(), pool);
+    let mut server = test_support::server(hanging(), hanging(), pool);
     Arc::get_mut(&mut server).unwrap().activity_ctx = Some(ActivityContext::new(
         ring.clone(),
         Arc::new(RecordingEmitter::new()),
@@ -224,42 +253,31 @@ async fn disconnect_signal_drops_after_grace_period_when_call_hangs() {
 
     let _call_task = {
         let peer = client.peer().clone();
-        tokio::spawn(async move { peer.call_tool(CallToolRequestParams::new("slow")).await })
+        tokio::spawn(async move { peer.call_tool(CallToolRequestParams::new("hang")).await })
     };
 
-    // Park long enough for the dispatch to enter the registry's
-    // `call_tool` body so the disconnect arm of `run_connection`'s
-    // `select!` is parked on `notified().await` (edge-triggered
-    // semantics).
-    tokio::time::sleep(Duration::from_millis(100)).await;
-
-    let t0 = std::time::Instant::now();
+    entered.notified().await;
+    tokio::time::pause();
+    let t0 = tokio::time::Instant::now();
     lifecycle.disconnect_all();
 
-    // Wait the full grace period plus a 2 s buffer for the timeout
-    // future to resolve and the per-connection task to drop the
-    // stream. The assertion is two-part:
-    //   (a) the server task must exit within `grace + buffer`, and
-    //   (b) it must NOT exit before `grace - tolerance` — that would
-    //       mean the grace-period arm was skipped.
-    let server_outcome = tokio::time::timeout(
+    tokio::time::timeout(
         MCP_DISCONNECT_GRACE_PERIOD + Duration::from_secs(2),
         server_task,
     )
-    .await;
-    assert!(
-        server_outcome.is_ok(),
-        "server task must exit within grace + buffer; timed out",
-    );
+    .await
+    .expect("the server task must exit once the grace period is over")
+    .expect("the server task did not panic");
     let elapsed = t0.elapsed();
-    let lower_bound = MCP_DISCONNECT_GRACE_PERIOD - Duration::from_millis(200);
     assert!(
-        elapsed >= lower_bound,
+        elapsed >= MCP_DISCONNECT_GRACE_PERIOD,
         "server task exited too quickly ({elapsed:?}); the grace-period \
          timeout arm must elapse before the stream is dropped",
     );
+    tokio::time::resume();
 
     assert_eq!(ring.lock().unwrap().entries().len(), 0, "still running");
+    released.notify_one();
     tokio::time::timeout(Duration::from_secs(5), async {
         while ring.lock().unwrap().entries().is_empty() {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -267,7 +285,7 @@ async fn disconnect_signal_drops_after_grace_period_when_call_hangs() {
     })
     .await
     .expect("the call outlives its connection and reaches the feed");
-    assert_eq!(ring.lock().unwrap().entries()[0].tool_name, "slow");
+    assert_eq!(ring.lock().unwrap().entries()[0].tool_name, "hang");
 }
 
 // ──────────────────────────────────────────────────────────────────────

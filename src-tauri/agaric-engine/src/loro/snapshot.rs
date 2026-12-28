@@ -1818,6 +1818,16 @@ mod tests {
         space_id: &str,
         block: &str,
     ) -> i64 {
+        write_text_with_its_delta(pool, materializer, space_id, block, "typed").await
+    }
+
+    async fn write_text_with_its_delta(
+        pool: &SqlitePool,
+        materializer: &crate::materializer::Materializer,
+        space_id: &str,
+        block: &str,
+        text: &str,
+    ) -> i64 {
         let space = DocKey::from_stored(space_id);
         let delta = {
             let mut g = materializer
@@ -1827,7 +1837,7 @@ mod tests {
                 .expect("for_doc");
             let (created, delta) = g
                 .engine_mut()
-                .capturing_delta(|e| e.apply_create_block(block, "content", "typed", None, 0))
+                .capturing_delta(|e| e.apply_create_block(block, "content", text, None, 0))
                 .expect("capture");
             created.expect("create");
             delta.expect("the write adds ops")
@@ -2294,10 +2304,12 @@ mod tests {
         let materializer = crate::materializer::Materializer::new(pool.clone());
         let mut written = 0;
         let mut block = 0;
+        let text = "a long note ".repeat(4096);
         while written < DELTA_COMPACTION_BYTES {
             block += 1;
+            let block = format!("B{block}");
             written +=
-                write_with_its_delta(&pool, &materializer, SPACE_PERIODIC, &format!("B{block}"))
+                write_text_with_its_delta(&pool, &materializer, SPACE_PERIODIC, &block, &text)
                     .await;
         }
 

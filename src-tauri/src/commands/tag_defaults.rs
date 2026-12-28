@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use super::history::MAX_REVERT_OPS;
+use super::history::one_undo_cap;
 use crate::db::CommandTx;
 use crate::materializer::Materializer;
 use agaric_core::error::AppError;
@@ -68,10 +68,11 @@ async fn write_defaults(
         return Ok(given);
     }
     let ops = tx.pending_len() + writes.len();
-    if ops > MAX_REVERT_OPS {
+    let cap = one_undo_cap();
+    if ops > cap {
         return Err(AppError::validation(format!(
             "the write and its tags' defaults are {ops} changes, more than one undo can take \
-             back (maximum is {MAX_REVERT_OPS})"
+             back (maximum is {cap})"
         )));
     }
     let mut declarations: HashMap<(String, String), Option<PropertyDeclaration>> = HashMap::new();
