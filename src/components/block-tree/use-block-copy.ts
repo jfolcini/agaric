@@ -21,6 +21,7 @@ import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { getDragDescendants } from '@/lib/tree-utils'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
@@ -149,6 +150,8 @@ export function useBlockCopy({
     }
     const remove = async (blocks: ReturnType<typeof highlightedBlocks>, schema: Schema) => {
       const editor = rovingEditorRef.current
+      // It may leave no caret in the day, and no other day's undo brings it back.
+      markTreeInteracted(pageStore)
       const saved = await removeHighlight(blocks, schema, (at) => {
         if ('id' in at) {
           editor?.mount(at.id, at.content)

@@ -161,8 +161,10 @@ A drag that starts on text highlights the words it crosses, in one block or over
 Within one block the block then opens with the words still selected, as after a double-click on a word or a triple-click on the text, so `Ctrl+B`, `Ctrl+X` and typing act on them.
 Over several blocks `Ctrl+X`, `Delete` and `Backspace` remove the highlighted words and nothing else, in one undo step, and `Escape` or a click drops the highlight. Other keys leave the blocks alone; in page mode every key acts on it.
 What is left of the first and the last block becomes one line, with the caret where they join, and the blocks between go to the Trash.
+The first block keeps its task state, dates and properties; the last one's go with it, as when you press `Backspace` at the start of a line.
 What a fold hides, and what follows the highlight under a block that goes, stays and moves up.
-The two ends do not join over two days of the journal, in a code block or a table, or where only one is a quote: each keeps what was not highlighted. An embed or a query the highlight ends in stays whole.
+The two ends do not join over two days of the journal, in a code block or a table, where only one is a quote, or where a file is attached to the last: each keeps what was not highlighted. An embed, a query or a picture the highlight ends in stays whole.
+A block is left out when the highlight only touches its edge: from the end of one line into the next, the next is shortened and the lines stay two, where page mode joins them.
 `Ctrl+X` removes nothing when the clipboard refuses the copy, and what it cut pastes as new blocks.
 Words highlighted in an embed are copied as they read.
 A drag that starts beside the text selects whole blocks.

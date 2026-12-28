@@ -132,4 +132,25 @@ describe('highlightedBlocks', () => {
     getSelection()?.setBaseAndExtent(words(from) as Node, offset, words(to) as Node, end)
     expect(highlightedBlocks().map((highlighted) => highlighted.cutInto)).toEqual(cutInto)
   })
+
+  it.each([
+    ['ends before', 0, [true, true]],
+    ['goes over', 1, [false, false]],
+  ])('tells when it %s a picture, in the text or attached', (_, offset, expected) => {
+    show([
+      ['one', 0],
+      ['far', 0],
+    ])
+    const row = document.querySelector('li[data-block-id="far"]') as HTMLElement
+    row.innerHTML = '<p><img></p>'
+    const one = document.querySelector('li[data-block-id="one"] p')?.firstChild as Node
+    const covered = () => {
+      getSelection()?.setBaseAndExtent(one, 2, row.querySelector('p') as Node, offset)
+      return highlightedBlocks().at(-1)
+    }
+    const { cutInto } = covered() ?? {}
+    row.innerHTML = '<p data-testid="attachment-section"><img></p>'
+    const { attachedAfter } = covered() ?? {}
+    expect([cutInto, attachedAfter]).toEqual(expected)
+  })
 })

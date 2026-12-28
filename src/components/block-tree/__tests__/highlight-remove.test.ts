@@ -93,13 +93,20 @@ function remove(
   from: number | null,
   to: number | null,
   cutInto: FlatBlock[] = [],
+  attachedAfter: FlatBlock[] = [],
 ): Promise<boolean> {
   const highlighted = blocks.map((block, i) => {
     const span: TextSpan = {
       from: i === 0 && from !== null ? { textOffset: from, bias: 'after' } : null,
       to: i === blocks.length - 1 && to !== null ? { textOffset: to, bias: 'before' } : null,
     }
-    return { block, style: 'none' as const, span, cutInto: cutInto.includes(block) }
+    return {
+      block,
+      style: 'none' as const,
+      span,
+      cutInto: cutInto.includes(block),
+      attachedAfter: attachedAfter.includes(block),
+    }
   })
   return removeHighlight(highlighted, schema, putCaret)
 }
@@ -279,11 +286,14 @@ describe('removeHighlight', () => {
       [1, 'one'],
       [1, 'on'],
     ])
-    const { pages } = useUndoStore.getState()
-    expect(pages.get(upper.pageId)?.undoStack).toHaveLength(1)
-    expect(pages.get(lower.pageId)).toBeUndefined()
+    const steps = () =>
+      [upper, lower].map(
+        ({ pageId }) => useUndoStore.getState().pages.get(pageId)?.undoStack.length,
+      )
+    expect(steps()).toEqual([1, 1])
 
-    await useUndoStore.getState().undo(upper.pageId)
+    await useUndoStore.getState().undo(lower.pageId)
+    expect(steps()).toEqual([0, 0])
     expect(await stored(upper.pageId)).toEqual([[0, 'upper one']])
     expect(await stored(lower.pageId)).toEqual([
       [0, 'top'],
@@ -302,6 +312,32 @@ describe('removeHighlight', () => {
     expect(await stored(lower.pageId)).toEqual([[0, 'on']])
   })
 
+  it('the caret stays on the first page, or goes nowhere', async () => {
+    const upper = await pageOf([0, 'goes'], [0, 'embed'])
+    const lower = await pageOf([0, 'lower one'], [0, 'on'])
+    const [goes, embed] = upper.blocks as [FlatBlock, FlatBlock]
+    const [last] = lower.blocks as [FlatBlock]
+    mounted.reverse()
+    await remove([embed, last], null, 6, [embed])
+    expect(await stored(lower.pageId)).toEqual([
+      [0, 'one'],
+      [0, 'on'],
+    ])
+    expect(putCaret).not.toHaveBeenCalled()
+
+    await remove([goes, { ...last, content: 'one' }], null, 1)
+    expect(putCaret.mock.calls).toEqual([[new Set([goes.id])]])
+  })
+
+  it('a file under the last block keeps it, and the lines do not join', async () => {
+    const { pageId, blocks } = await pageOf([0, 'one two'], [0, 'three'])
+    await remove(blocks, 4, null, [], blocks.slice(1))
+    expect(await stored(pageId)).toEqual([
+      [0, 'one '],
+      [0, ''],
+    ])
+  })
+
   it('leaves a block it cannot take a part of', async () => {
     const { pageId, blocks } = await pageOf([0, 'embed'], [0, 'goes'], [0, 'one two'])
     const [embed, , last] = blocks as [FlatBlock, FlatBlock, FlatBlock]
@@ -310,7 +346,7 @@ describe('removeHighlight', () => {
       [0, 'embed'],
       [0, 'two'],
     ])
-    expect(putCaret).toHaveBeenCalledWith(new Set([blocks[1]?.id]))
+    expect(putCaret).toHaveBeenCalledWith({ id: last.id, content: 'two', pos: 1 })
 
     await remove([embed, { ...last, content: 'two' }], null, 1, [embed])
     expect(await stored(pageId)).toEqual([

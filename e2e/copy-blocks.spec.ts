@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
+  attachFile,
   centerOf,
   childIds,
   expect,
@@ -1003,61 +1004,207 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
     expect(await contentOf(page, source.ids[0] as string)).toBe('words from elsewhere')
   })
 
-  test('over two days of the journal each keeps its own rest, and one undo brings both back', async ({
+  test('a picture and a divider the highlight stops before stay', async ({ page }) => {
+    const seeded = await open(page, [[0, 'first line']])
+    const [first] = seeded.ids as [string]
+    const drawn = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 80 })
+      canvas.getContext('2d')?.fillRect(0, 0, 160, 80)
+      return canvas.toDataURL('image/png').split(',')[1] as string
+    })
+    const png = [...Buffer.from(drawn, 'base64')]
+    const add = async (content: string) =>
+      (
+        await ipc<{ id: string }>(page, 'create_block', {
+          blockType: 'content',
+          content,
+          parentId: seeded.pageId,
+          index: null,
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        })
+      ).id
+    const inText = await add('')
+    const shot = await attachFile(page, inText, 'shot.png', 'image/png', png)
+    await ipc(page, 'edit_block', { blockId: inText, toText: `![shot](attachment:${shot.id})` })
+    const divider = await add('---')
+    const alone = await add('')
+    await attachFile(page, alone, 'alone.png', 'image/png', png)
+    const below = await add('text over a picture')
+    await attachFile(page, below, 'below.png', 'image/png', png)
+    await openPageByTitle(page, 'Quick Notes')
+    await openPageByTitle(page, TITLE)
+    await expect(row(page, alone).locator('img')).toBeVisible()
+    await expect(row(page, below).locator('img')).toBeVisible()
+    const before = await stored(page, seeded.pageId)
+    const remove = async (from: number, to: { x: number; y: number }) => {
+      await outlastUndoGroup()
+      await pressAndDrag(page, await pointAt(text(page, first), from), to)
+      await page.mouse.up()
+      await expect.poll(() => highlighted(page)).toContain('line')
+      await page.keyboard.press('Delete')
+    }
+
+    for (const [i, stays] of [
+      row(page, inText).locator('img'),
+      row(page, divider).locator('hr'),
+      row(page, alone).locator('img'),
+    ].entries()) {
+      await remove(6, await centerOf(stays, `case ${i}`))
+      await expect
+        .poll(() => stored(page, seeded.pageId))
+        .toEqual([[first, 0, 'first '], ...before.slice(1 + i)])
+      await settleBackend(page)
+      await step(page, 'Control+z', () =>
+        expect.poll(() => stored(page, seeded.pageId)).toEqual(before),
+      )
+      await page.keyboard.press('Escape')
+    }
+
+    // The picture under the last line would go with its block, so the lines do not join.
+    await remove(6, await pointAt(text(page, below), 4))
+    await expectPage(page, seeded.pageId, [
+      [first, 0, 'first '],
+      [below, 0, ' over a picture'],
+    ])
+    await expect(row(page, below).locator('img')).toBeVisible()
+  })
+
+  test('from inside an embed the line under it is trimmed, and the caret is there', async ({
     page,
   }) => {
-    // Mount every day's tree at once instead of on scroll (DaySection).
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.getByRole('tab', { name: 'Weekly view' }).click()
-    const sections = page.locator('section[id^="journal-2"]')
-    await expect(sections).toHaveCount(7)
-    const days = await sections.evaluateAll((els) =>
-      els
-        .filter((el) => el.textContent?.includes('Nothing written on'))
-        .map((el) => el.id.replace('journal-', '')),
-    )
-    const consecutive = days.findIndex(
-      (day, i) => Date.parse(days[i + 1] ?? '') - Date.parse(day) === 86_400_000,
-    )
-    const [one, two] = days.slice(consecutive) as [string, string]
-    const upper = await seedPage(page, one, [
-      [0, 'upper keeps this'],
-      [0, 'upper goes'],
+    const source = await seedPage(page, 'Embedded', [[0, 'words from elsewhere']])
+    const embed = `{{embed ((${source.ids[0]}))}}`
+    const seeded = await open(page, [
+      [0, 'top'],
+      [0, embed],
+      [0, 'last line'],
     ])
-    const lower = await seedPage(page, two, [
+    const [top, inside, last] = seeded.ids as [string, string, string]
+    const words = row(page, inside).locator('.embed-row-text').first()
+    await expect(words).toContainText('words from')
+    await pressAndDrag(page, await pointAt(words, 6), await pointAt(text(page, last), 5))
+    await page.mouse.up()
+    await expect.poll(() => highlighted(page)).toContain('last')
+    await page.keyboard.press('Delete')
+    await expect(row(page, last).locator(EDITOR)).toBeFocused()
+    await page.keyboard.type('new ')
+    await expectPage(page, seeded.pageId, [
+      [top, 0, 'top'],
+      [inside, 0, embed],
+      [last, 0, 'new line'],
+    ])
+  })
+
+  test.describe('over two days of the journal', () => {
+    interface Day {
+      pageId: string
+      ids: string[]
+    }
+
+    /** Two days that follow each other, holding `upper` and `lower`, in the week view. */
+    async function twoDays(
+      page: Page,
+      upper: readonly Line[],
+      lower: readonly Line[],
+    ): Promise<{ upper: Day; lower: Day; both: () => Promise<unknown[]> }> {
+      // Mount every day's tree at once instead of on scroll (DaySection).
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.getByRole('tab', { name: 'Weekly view' }).click()
+      const sections = page.locator('section[id^="journal-2"]')
+      await expect(sections).toHaveCount(7)
+      const days = await sections.evaluateAll((els) =>
+        els
+          .filter((el) => el.textContent?.includes('Nothing written on'))
+          .map((el) => el.id.replace('journal-', '')),
+      )
+      const consecutive = days.findIndex(
+        (day, i) => Date.parse(days[i + 1] ?? '') - Date.parse(day) === 86_400_000,
+      )
+      const [one, two] = days.slice(consecutive) as [string, string]
+      const seeded = {
+        upper: (await seedPage(page, one, upper)) as Day,
+        lower: (await seedPage(page, two, lower)) as Day,
+      }
+      await openWeek(page)
+      await text(page, seeded.lower.ids[1] as string).scrollIntoViewIfNeeded()
+      await outlastUndoGroup()
+      const both = async () => [
+        ...(await stored(page, seeded.upper.pageId)),
+        ...(await stored(page, seeded.lower.pageId)),
+      ]
+      return { ...seeded, both }
+    }
+
+    async function openWeek(page: Page): Promise<void> {
+      await navigateToView(page, 'Pages')
+      await navigateToView(page, 'Journal')
+      await page.getByRole('tab', { name: 'Weekly view' }).click()
+    }
+
+    const LOWER = [
       [0, 'lower goes'],
       [0, 'lower keeps this'],
       [1, 'and its child'],
-    ])
-    const both = async () => [
-      ...(await stored(page, upper.pageId)),
-      ...(await stored(page, lower.pageId)),
-    ]
-    const before = await both()
-    await navigateToView(page, 'Pages')
-    await navigateToView(page, 'Journal')
-    await page.getByRole('tab', { name: 'Weekly view' }).click()
-    await text(page, lower.ids[1] as string).scrollIntoViewIfNeeded()
-    await outlastUndoGroup()
-    await highlight(page, [upper.ids[0] as string, 6], [lower.ids[1] as string, 6])
-    await page.keyboard.press('Delete')
-    const after = [
-      [upper.ids[0], 0, 'upper '],
-      [lower.ids[1], 0, 'keeps this'],
-      [lower.ids[2], 1, 'and its child'],
-    ]
-    await expect.poll(both).toEqual(after)
-    await settleBackend(page)
-    await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
-    await page.keyboard.press('Control+Shift+z')
-    await expect.poll(both).toEqual(after)
-    await settleBackend(page)
-    await navigateToView(page, 'Pages')
-    await navigateToView(page, 'Journal')
-    await page.getByRole('tab', { name: 'Weekly view' }).click()
-    await expect(text(page, lower.ids[1] as string)).toHaveText('keeps this')
-    await expect(row(page, upper.ids[1] as string)).toHaveCount(0)
-    expect(await both()).toEqual(after)
+    ] as const
+
+    test('each keeps its own rest, and one undo in either day brings both back', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(
+        page,
+        [
+          [0, 'upper keeps this'],
+          [0, 'upper goes'],
+        ],
+        LOWER,
+      )
+      const before = await both()
+      const remove = async () => {
+        await highlight(page, [upper.ids[0] as string, 6], [lower.ids[1] as string, 6])
+        await page.keyboard.press('Delete')
+        await expect.poll(both).toEqual(after)
+        await settleBackend(page)
+      }
+      const after = [
+        [upper.ids[0], 0, 'upper '],
+        [lower.ids[1], 0, 'keeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ]
+      await remove()
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await step(page, 'Control+Shift+z', () => expect.poll(both).toEqual(after))
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await page.keyboard.press('Escape')
+      await outlastUndoGroup()
+
+      await remove()
+      await focusBlockById(page, lower.ids[1] as string)
+      await step(page, 'Control+z', () => expect.poll(both).toEqual(before))
+      await page.keyboard.press('Escape')
+      await outlastUndoGroup()
+
+      await remove()
+      await openWeek(page)
+      await expect(text(page, lower.ids[1] as string)).toHaveText('keeps this')
+      await expect(row(page, upper.ids[1] as string)).toHaveCount(0)
+      expect(await both()).toEqual(after)
+    })
+
+    test('a day left empty has no caret, and one undo still brings both back', async ({ page }) => {
+      const { upper, lower, both } = await twoDays(page, [[0, 'upper goes']], LOWER)
+      const before = await both()
+      await highlight(page, [upper.ids[0] as string, 0], [lower.ids[1] as string, 6])
+      await page.keyboard.press('Delete')
+      await expect.poll(both).toEqual([
+        [lower.ids[1], 0, 'keeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ])
+      await settleBackend(page)
+      await page.keyboard.press('Control+z')
+      await expect.poll(both).toEqual(before)
+      await openWeek(page)
+      await expect(text(page, upper.ids[0] as string)).toHaveText('upper goes')
+    })
   })
 
   test('Ctrl+X removes nothing when the clipboard takes no copy, and says so', async ({ page }) => {

@@ -500,6 +500,15 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     updateVisit(pageId, visitStart, (current) =>
       applyUndoResults({ ...current, undoStack: withoutEntry(current.undoStack, entry) }, results),
     )
+    // Another page's history can hold the same action (`holdUndoWhile`).
+    set((state) => ({
+      pages: new Map(
+        [...state.pages].map(([id, page]) => [
+          id,
+          { ...page, undoStack: withoutRefs(page.undoStack, refs) },
+        ]),
+      ),
+    }))
 
     const changeType = (results[0] as UndoResult).reversed_op_type
     return historyStep(results, entry.redone ? redoneChange(changeType) : changeType)
@@ -737,9 +746,10 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
       const now = Date.now()
       const action = merge ? openAction(writtenPageId) : undefined
-      const pageId = action?.pageId ?? writtenPageId
-      set((state) => ({
-        pages: setPageState(state.pages, pageId, (current) => {
+      const [pageId, ...otherPages] = (action?.pageIds ?? [writtenPageId]) as [string, ...string[]]
+      const joined = action?.entry
+      set((state) => {
+        let pages = setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()
           const top = base.undoStack[0]
           // Never coalesce into the entry an in-flight `undo()` is reverting
@@ -786,8 +796,18 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           }
           if (action) action.entry = undoStack[0]
           return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
-        }),
-      }))
+        })
+        const entries = pages.get(pageId)?.undoStack.slice(0, 1) ?? []
+        for (const id of otherPages) {
+          pages = setPageState(pages, id, (current) => {
+            const base = current ?? emptyPageState()
+            const older = base.undoStack.filter((e) => e !== joined)
+            const undoStack = [...entries, ...older]
+            return { ...base, undoStack, redoStack: [], redoGroupSizes: [] }
+          })
+        }
+        return { pages }
+      })
     },
 
     beginVisit: (pageId: string) => {

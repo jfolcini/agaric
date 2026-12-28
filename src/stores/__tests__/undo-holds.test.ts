@@ -425,6 +425,27 @@ it('one action on two pages is one entry of the first, and later work on the oth
   write(PAGE, 5)
   expect(seqs(PAGE)).toEqual([[5], [1, 2, 4]])
   expect(seqs('OTHER')).toEqual([[3]])
+
+  // The entry of an action over two pages is on both; the page's own earlier ones stay below it.
+  useUndoStore.setState(({ pages }) => ({
+    pages: new Map(
+      [...pages].map(([id, page]) => [
+        id,
+        { ...page, redoStack: [{ device_id: 'D', seq: 0 }], redoGroupSizes: [1] },
+      ]),
+    ),
+  }))
+  await holdUndoWhile(PAGE, async () => {
+    write('OTHER', 6)
+    write(PAGE, 7)
+  }, ['OTHER'])
+  expect(seqs(PAGE)).toEqual([[6, 7], [5], [1, 2, 4]])
+  expect(seqs('OTHER')).toEqual([[6, 7], [3]])
+  for (const id of [PAGE, 'OTHER'])
+    expect(useUndoStore.getState().pages.get(id)).toMatchObject({
+      redoStack: [],
+      redoGroupSizes: [],
+    })
 })
 
 it('one action is one entry past the cap on typing, up to what one undo can take back', async () => {

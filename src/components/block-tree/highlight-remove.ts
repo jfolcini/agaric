@@ -2,7 +2,7 @@
  * Removing text highlighted over blocks, as a text editor does: the highlighted
  * words go, and the first and the last block join into one line, which is the
  * first block. Ends that cannot make one line (two pages, a code block, a table,
- * a text over the length cap) keep what is left of each. A block wholly inside
+ * a file attached to the last, a text over the length cap) keep what is left of each. A block wholly inside
  * goes to the Trash. What was under it and is not highlighted stays: a fold hid
  * it, or it follows the highlight.
  */
@@ -49,6 +49,8 @@ async function joinedText(first: HighlightedPart, last: HighlightedPart): Promis
     const { Transform } = await import('@tiptap/pm/transform')
     return markdown(new Transform(first.doc).delete(first.from, first.to).doc)
   }
+  // It would go to the Trash with its block.
+  if (last.attachedAfter) return null
   const inFirst = around(first.doc.resolve(first.from))
   if (inFirst === null || inFirst !== around(last.doc.resolve(last.to))) return null
   const rest = last.doc.slice(last.to, last.doc.content.size)
@@ -82,8 +84,9 @@ function movesOut(state: PageBlockState, first: FlatBlock, gone: ReadonlySet<str
 
 /**
  * Remove `blocks`' highlighted words in one undo step. Once the new text shows, `putCaret` gets the
- * first block with it and the join, or the blocks that go, to put the caret beside. Resolves false
- * when the new text could not be saved.
+ * end on the first page that has some, and where the highlight was in it, or the blocks that go, to
+ * put the caret beside. Keys pressed while blocks still move out are lost: only then is there a text
+ * to type in. Resolves false when the new text could not be saved.
  */
 export async function removeHighlight(
   blocks: ReturnType<typeof highlightedBlocks>,
@@ -105,14 +108,13 @@ export async function removeHighlight(
   const ends = new Map<HighlightedPart, string | null>()
   const trim = (end: HighlightedPart, rest: PMNode) => {
     if (end.cutInto) ends.set(end, null)
-    else if (!isBlank(rest)) ends.set(end, markdown(rest))
+    else if (end.attachedAfter || !isBlank(rest)) ends.set(end, markdown(rest))
   }
   if (joined === null) {
     trim(first, first.doc.cut(0, first.from))
     trim(last, last.doc.cut(last.to))
   } else ends.set(first, joined)
   const gone = new Set(parts.filter((part) => !ends.has(part)).map((part) => part.block.id))
-  if (gone.size === 0 && [...ends.values()].every((text) => text === null)) return true
   getSelection()?.removeAllRanges()
 
   const save = async ({ block }: HighlightedPart, text: string | null): Promise<boolean> => {
@@ -132,14 +134,16 @@ export async function removeHighlight(
       }
     }
     const saves = [...ends].map(([part, text]) => save(part, text))
-    const content = ends.get(first)
-    putCaret(content == null ? gone : { id: first.block.id, content, pos: first.from })
+    const onFirstPage = pages[0]?.store.getState().blocksById
+    const left = [...ends].find(([end, text]) => text !== null && onFirstPage?.has(end.block.id))
+    if (left?.[1] != null) putCaret({ id: left[0].block.id, content: left[1], pos: left[0].from })
+    else if (gone.size > 0) putCaret(gone)
     saved = !(await Promise.all(saves)).includes(false)
-    const left = pages.map(({ store }) => {
+    const between = pages.map(({ store }) => {
       const state = store.getState()
       return { state, roots: computeSelectionRoots(state.blocks, gone) }
     })
-    if (saved) await deleteBlocks(left)
+    if (saved) await deleteBlocks(between)
   }
   const [page, ...others] = pages.map(({ pageId }) => pageId)
   await holdUndoWhile(page ?? null, write, others)

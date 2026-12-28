@@ -23,21 +23,26 @@ interface HighlightedBlock {
   block: FlatBlock
   style: ListStyle
   span: TextSpan
-  /** Only a part of an embed, a query or a diagram is highlighted: `span` cannot tell which. */
+  /** Only a part of an embed, a query, a diagram or a picture is highlighted: `span` cannot tell which. */
   cutInto: boolean
+  /** The highlight ends before what is attached to the block, which shows under its text. */
+  attachedAfter: boolean
 }
 
 const WHOLE: TextSpan = { from: null, to: null }
 
-/** Whether `box` shows words before the start of `range`, or after its end. */
-function showsWordsOutside(range: Range, box: Node): boolean {
+/** Whether `box` shows words, a picture or a divider before the start of `range`, or after its end. */
+function showsOutside(range: Range, box: Node): boolean {
   const [before, after] = [document.createRange(), document.createRange()]
   before.selectNodeContents(box)
   after.selectNodeContents(box)
   // An end that is not in the box leaves nothing on its side.
   before.setEnd(range.startContainer, range.startOffset)
   after.setStart(range.endContainer, range.endOffset)
-  return (before.toString() + after.toString()).trim() !== ''
+  return [before, after].some(
+    (part) =>
+      part.toString().trim() !== '' || part.cloneContents().querySelector('img, hr') !== null,
+  )
 }
 
 /** The blocks the page's highlight covers, in the order shown, each with its part of it. */
@@ -58,8 +63,16 @@ export function highlightedBlocks(): HighlightedBlock[] {
     if (text === null && row.contains(range.commonAncestorContainer)) return []
     const span = text === null ? WHOLE : highlightIn(text, block.content ?? '')
     if (span === null) return []
-    const cutInto = span.from === null && span.to === null && showsWordsOutside(range, text ?? row)
-    return [{ block, style: row.dataset['list'] as ListStyle, span, cutInto }]
+    const attached = row.querySelector('[data-testid="attachment-section"]')
+    return [
+      {
+        block,
+        style: row.dataset['list'] as ListStyle,
+        span,
+        cutInto: span.from === null && span.to === null && showsOutside(range, text ?? row),
+        attachedAfter: attached !== null && showsOutside(range, attached),
+      },
+    ]
   })
 }
 
