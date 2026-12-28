@@ -479,7 +479,7 @@
         "id": "B38",
         "page_id": "B1",
         "parent_id": "B1",
-        "position": 43,
+        "position": 44,
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
@@ -730,10 +730,23 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "a copy",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B58",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 43,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 75,
+      "count": 76,
       "ops": [
         {
           "op_type": "delete_block"
@@ -971,6 +984,9 @@
         },
         {
           "op_type": "delete_block"
+        },
+        {
+          "op_type": "create_block"
         },
         {
           "op_type": "create_block"
@@ -1361,6 +1377,24 @@
       "error": null,
       "name": "a_second_paste_of_cut_blocks_copies_them",
       "returns": ["B57#block_type=content#content=a copy#parent_id=B1#position=36"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "cut_a_child",
+      "returns": ["delete_blocks_by_ids#deleted_at=null#deleted_count=0"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "delete_its_parent",
+      "returns": ["delete_blocks_by_ids#deleted_at=null#deleted_count=0"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "paste_of_a_cut_child_whose_parent_is_gone",
+      "returns": ["B58#block_type=content#content=a copy#parent_id=B1#position=43"]
     }
   ],
   "name": "paste_blocks",
@@ -1760,6 +1794,38 @@
       "command": "paste_blocks",
       "comment": "#7964 — they are live by now, so the text is pasted.",
       "name": "a_second_paste_of_cut_blocks_copies_them",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S7"]
+      },
+      "command": "delete_blocks_by_ids",
+      "comment": "A cut again, of S6's child.",
+      "name": "cut_a_child",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S6"]
+      },
+      "command": "delete_blocks_by_ids",
+      "comment": "Its parent, which stands above S17, goes too.",
+      "name": "delete_its_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "anchorBlockId": "S17",
+        "input": {
+          "cut": ["S7"],
+          "kind": "blocks",
+          "text": "a copy\n"
+        }
+      },
+      "command": "paste_blocks",
+      "comment": "#7964 — the restore brings S6 back above S17 and the paste deletes it again, so it is no place to count: S7 lands below S17.",
+      "name": "paste_of_a_cut_child_whose_parent_is_gone",
       "via": "command"
     }
   ],

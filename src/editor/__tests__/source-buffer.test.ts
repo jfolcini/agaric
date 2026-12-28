@@ -9,6 +9,7 @@
 import { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { copiedForms } from '@/editor/block-clipboard'
 import { linesContent, readLines, sourceBufferExtensions } from '@/editor/source-buffer'
 import { readBlocks } from '@/editor/source-buffer-blocks'
 import { parseDocument } from '@/editor/source-buffer-document'
@@ -836,6 +837,16 @@ describe('the clipboard', () => {
       ['', null],
       ['- y', null],
     ])
+  })
+
+  it('a copy of blocks goes in as its Document text, not as the plain text for other apps', () => {
+    const ed = build([['', null]])
+    const data = new DataTransfer()
+    const { html, text } = copiedForms('- [ ] milk\n  priority:: 1\n')
+    data.setData('text/html', html)
+    data.setData('text/plain', text)
+    clipboard(ed, 'paste', data)
+    expect(readLines(ed.state.doc).text).toBe('- [ ] milk\n  priority:: 1\n')
   })
 
   it('HTML from elsewhere pastes as its text', () => {

@@ -11,9 +11,10 @@
  */
 
 import type { PasteInput } from '@/lib/bindings'
+import { plainCopySource } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 
-const COPIED_BLOCKS_ATTRIBUTE = 'data-agaric-blocks'
+export const COPIED_BLOCKS_ATTRIBUTE = 'data-agaric-blocks'
 
 export type PastedBlocksInput = Extract<PasteInput, { kind: 'blocks' }>
 
@@ -65,6 +66,11 @@ function copiedSource(html: string): string | null {
   }
 }
 
+/** The Document text of a copy of ours; null for a clipboard from elsewhere. */
+export function copiedDocumentText(html: string, plain: string): string | null {
+  return html === '' ? plainCopySource(plain) : copiedSource(html)
+}
+
 /** The blocks last cut, and the text the cut put on the clipboard. */
 let lastCut: { ids: string[]; text: string } | null = null
 
@@ -83,12 +89,31 @@ export function rememberCut(ids: string[], text: string): void {
  * as text. Null for a clipboard from elsewhere.
  */
 export function ownCopy(html: string, plain: string): PasteInput | null {
-  const copied = copiedSource(html)
+  const copied = copiedDocumentText(html, plain)
   const isCut = [copied, plain].some((t) => t !== null && clipboardForm(t) === lastCut?.text)
   if (isCut || copied?.endsWith('\n')) {
     return { kind: 'blocks', text: copied ?? plain, cut: isCut && lastCut ? lastCut.ids : [] }
   }
   return copied === null ? null : { kind: 'text', text: copied }
+}
+
+/**
+ * The last paste that ended in a block nested under another it made: what was pasted, that last
+ * block, where the caret is left, and the block at the paste's own level it is under.
+ */
+let lastNested: { text: string; last: string; top: string } | null = null
+
+/** `text` was pasted as blocks, the last of them `last` in the outline of `top`. */
+export function rememberPaste(text: string, last: string, top: string): void {
+  lastNested = last === top ? null : { text, last, top }
+}
+
+/**
+ * The block to paste `text` below, with the caret at the end of `blockId`, where that is not
+ * `blockId`: the same paste again goes after the last one, not into it.
+ */
+export function pasteAgainBelow(text: string, blockId: string): string | null {
+  return lastNested?.last === blockId && lastNested.text === text ? lastNested.top : null
 }
 
 /** `body` as Document text; the converter is loaded on first use. */

@@ -63,6 +63,7 @@ import * as fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { computeContentDelta } from '@/editor/content-delta'
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import {
   blockId,
@@ -802,7 +803,7 @@ function applyPaste(ed: Editor, action: Extract<Action, { kind: 'paste' | 'cutPa
   const offset = action.kind === 'paste' ? action.at % (firstTextLength(ed, to) + 1) : 0
   caret(ed, to, offset)
   const target = blockIdOf(ed.state.doc.child(to)) as string
-  ed.view.pasteHTML(html)
+  pasteForms(ed.view, '', html)
   return { index: to, offset, target }
 }
 

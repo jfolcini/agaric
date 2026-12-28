@@ -17,16 +17,21 @@ import type { BlockTypeToken } from '@/lib/block-type-convert'
  * out with a reason.
  */
 export const BLOCK_MENU_ACTION_IDS = [
+  'cut',
+  'copy',
+  'paste',
+  'copyLink',
+  'copyAs',
+  'copyBlockRef',
+  'copyPageRef',
+  'copyBlockContent',
+  'copyPlainText',
+  'copyMarkdown',
   'select',
   'openInNewTab',
   'openInSidePane',
   'openLink',
   'copyUrl',
-  'copyBlockRef',
-  'copyPageRef',
-  'copyBlockContent',
-  'copySubtreeContent',
-  'copySelectionContent',
   'cycleTodo',
   'setTodo',
   'dueDate',
@@ -80,7 +85,7 @@ export interface BlockContextMenuProps {
    * `onDedent`, `onToggleTodo`, `onTogglePriority`, `onToggleCollapse`,
    * `onMoveUp`, `onMoveDown`, `onMerge`, `onDuplicate`, `onShowHistory`,
    * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, `onBatchSetTodo`,
-   * `onBatchMove`, `onMoveToPage`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
+   * `onBatchMove`, `onMoveToPage`, `onCopy`, `onPaste`, `onInsertEmoji`, `onBatchCyclePriority`, `onOpenDatePicker`, and `onSelect`.
    */
   actions: BlockActions
   hasChildren?: boolean | undefined
@@ -94,11 +99,11 @@ export interface BlockContextMenuProps {
   /** Target id of the `[[link]]` / `((ref))` chip under the cursor ("Open in new tab"). */
   pageLinkId?: string | undefined
   /**
-   * Id used by the "Copy page reference" action (`[[ULID]]`). When the
+   * Id used by the "Page reference" action (`[[ULID]]`). When the
    * menu's block IS a page this is the block's own id; otherwise it is the id
    * of the containing page. Resolved by `SortableBlock` from the per-page store
    * (no extra IPC). Omitted when the containing page is unknown, in which case
-   * the "Copy page reference" item is hidden. "Copy block reference"
+   * the "Page reference" item is hidden. "Block reference"
    * (`((ULID))`) always uses `blockId` directly and needs no extra prop.
    */
   pageRefId?: string | undefined

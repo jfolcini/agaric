@@ -86,6 +86,7 @@ const PAGE_MODE_ONLY = new Set([
   'pageCollapse',
   'pageDrag',
   'pagePaste',
+  'pageCopyKeys',
 ])
 
 /** The block menu's rows page mode leaves out, and why. */
@@ -107,8 +108,13 @@ const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   copyBlockRef: null,
   copyPageRef: null,
   copyBlockContent: null,
-  copySubtreeContent: null,
-  copySelectionContent: null,
+  copyPlainText: null,
+  copyMarkdown: null,
+  cut: 'onCopy',
+  copy: 'onCopy',
+  paste: 'onPaste',
+  copyLink: null,
+  copyAs: null,
   cycleTodo: 'onToggleTodo',
   setTodo: 'onBatchSetTodo',
   dueDate: 'onOpenDatePicker',

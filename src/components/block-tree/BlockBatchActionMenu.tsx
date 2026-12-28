@@ -1,6 +1,6 @@
 /**
  * BlockBatchActionMenu — the bar for selected blocks: how many, their *State*,
- * *Priority*, *Date* and *Tag*, *Move to page…*, *Delete* (which asks first) and
+ * *Priority*, *Date* and *Tag*, *Copy*, *Cut*, *Move to page…*, *Delete* (which asks first) and
  * *Clear selection*.
  *
  * It shows from two selected blocks: the one block Escape selects acts through
@@ -12,11 +12,12 @@
  * `src/components/editor/BlockContextMenu.tsx`.
  */
 
-import { FileOutput, X } from 'lucide-react'
+import { Copy, FileOutput, Scissors, X } from 'lucide-react'
 import type React from 'react'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { reportCopyFailed } from '@/components/block-tree/copy-blocks'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { TaskCheckbox } from '@/components/editor/TaskMarkerButton'
 import { usePinToolbar } from '@/components/FormattingToolbar/pinned-toolbar'
@@ -28,6 +29,7 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import type { TagCacheRow } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
+import { notify } from '@/lib/notify'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { TASK_STATES } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
@@ -53,6 +55,8 @@ interface BlockBatchActionMenuProps {
   onBatchAddTag: (tag: TagCacheRow) => void | Promise<void>
   /** Ask which page the selection goes to. */
   onMoveToPage: () => void
+  /** Copy the selection, or `cut` it. Whether there was anything to copy. */
+  onCopy: (cut: boolean) => Promise<boolean>
   onBatchDelete: () => void | Promise<void>
   onSetBatchDeleteConfirm: (open: boolean) => void
   onClearSelection: () => void
@@ -104,6 +108,7 @@ function SelectionBar({
   onBatchSetDate,
   onBatchAddTag,
   onMoveToPage,
+  onCopy,
   onBatchDelete,
   onSetBatchDeleteConfirm,
   onClearSelection,
@@ -193,6 +198,31 @@ function SelectionBar({
             </Suspense>
           </PopoverContent>
         </Popover>
+
+        <IconButton
+          variant="outline"
+          size="icon-xs"
+          tooltip={t('pageHeader.copy')}
+          ariaLabel={t('pageHeader.copy')}
+          onClick={() => {
+            onCopy(false).then((copied) => {
+              if (copied) notify.success(t('diagramViewer.copied'))
+            }, reportCopyFailed)
+          }}
+        >
+          <Copy />
+        </IconButton>
+
+        <IconButton
+          variant="outline"
+          size="icon-xs"
+          tooltip={t('pageHeader.cut')}
+          ariaLabel={t('pageHeader.cut')}
+          disabled={batchInProgress}
+          onClick={() => void onCopy(true).catch(reportCopyFailed)}
+        >
+          <Scissors />
+        </IconButton>
 
         <IconButton
           variant="outline"

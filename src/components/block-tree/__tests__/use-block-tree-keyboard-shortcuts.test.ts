@@ -18,13 +18,13 @@ import { __resetLastInteractedTreeForTests } from '@/lib/last-interacted-tree'
 import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 
-// Block copy writes the system clipboard via the
-// app's wrapper. Mock it so the tests assert the copied text without touching
-// a real clipboard.
+// Block copy writes the system clipboard via the app's wrapper. Mock it so the
+// tests assert the Document text a copy carries (`block-clipboard.test.ts` has
+// its forms) without touching a real clipboard.
 const mockWriteText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
 const mockedInvoke = vi.mocked(invoke)
 vi.mock('@/lib/clipboard', () => ({
-  writeText: (text: string) => mockWriteText(text),
+  writeCopy: ({ documentText }: { documentText: string }) => mockWriteText(documentText),
 }))
 
 // The other mounted page stores (one per journal day) a cross-day copy

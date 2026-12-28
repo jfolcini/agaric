@@ -20,8 +20,9 @@ const mockReadText = vi.fn<() => Promise<string>>()
 const mockClipboardRead = vi.fn<() => Promise<ClipboardItem[]>>()
 Object.defineProperty(navigator, 'clipboard', { value: { read: () => mockClipboardRead() } })
 const mockedInvoke = vi.mocked(invoke)
-vi.mock('@/lib/clipboard', () => ({
-  writeText: (text: string) => mockWriteText(text),
+vi.mock('@/lib/clipboard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/clipboard')>()),
+  writeCopy: ({ documentText }: { documentText: string }) => mockWriteText(documentText),
   readText: () => mockReadText(),
 }))
 

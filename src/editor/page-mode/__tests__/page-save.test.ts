@@ -8,6 +8,7 @@ import type { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { computeContentDelta } from '@/editor/content-delta'
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
   blockId,
   caret,
@@ -606,7 +607,7 @@ describe('structure', () => {
     // A cut and pasted after C moves it forward among its siblings.
     const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 1, 0))
     caret(ed, 3, 0)
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
     await savedAndHeld()
 
     expect(backend.live()).toEqual([
@@ -648,7 +649,7 @@ describe('structure', () => {
     ])
     const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 2, 0))
     caret(ed, 2, 0)
-    ed.view.pasteHTML(html)
+    pasteForms(ed.view, '', html)
 
     await save()
 

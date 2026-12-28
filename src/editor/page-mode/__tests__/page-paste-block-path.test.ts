@@ -22,6 +22,7 @@ import {
   pageSplice,
   pasteAsText,
 } from '@/editor/page-mode/page-paste'
+import { copiedDocumentText } from '@/editor/pasted-input'
 import type { BlockRow, PasteInput } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -480,7 +481,11 @@ describe('blocks of ours pasted in page mode (#7964)', () => {
     expect(routed).toEqual([
       expect.objectContaining({
         blockId: 'X',
-        input: { kind: 'blocks', text: data.getData('text/plain'), cut: ['A', 'B'] },
+        input: {
+          kind: 'blocks',
+          text: copiedDocumentText(data.getData('text/html'), ''),
+          cut: ['A', 'B'],
+        },
       }),
     ])
   })

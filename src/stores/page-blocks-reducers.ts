@@ -6,6 +6,7 @@
 
 import type { StoreApi } from 'zustand'
 
+import { pasteAgainBelow, rememberPaste } from '@/editor/pasted-input'
 import { retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import type {
   BlockRow,
@@ -1264,11 +1265,16 @@ export function createReducers({
     ) => {
       const { blocksById, rootParentId } = get()
       if (!blocksById.has(anchorBlockId)) return []
+      const caretEnds = splice?.after === '' && splice.before !== '' && splice.remaining == null
+      const again = caretEnds ? pasteAgainBelow(input.text, anchorBlockId) : null
+      const below = again !== null && blocksById.has(again) ? again : null
       // The pickers hear of created names in the space the paste was made in.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
         const resp = await retryOnPoolBusy(() =>
-          commands.pasteBlocks(anchorBlockId, input, splice ?? null).then(unwrap),
+          commands
+            .pasteBlocks(below ?? anchorBlockId, input, below === null ? (splice ?? null) : null)
+            .then(unwrap),
         )
         notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge: false })
         announceCreatedNames(resp.blocks, spaceId)
@@ -1284,7 +1290,12 @@ export function createReducers({
         if (content !== null) set((state) => withFields(state, anchorBlockId, { content }))
         onPasted?.(content)
         await get().load()
-        return resp.blocks.filter((b) => b.block_type === 'content').map((b) => b.id)
+        const pasted = resp.blocks.filter((b) => b.block_type === 'content')
+        const byId = new Map(pasted.map((b) => [b.id, b]))
+        let top = pasted.at(-1)
+        while (byId.has(top?.parent_id ?? '')) top = byId.get(top?.parent_id ?? '')
+        if (top) rememberPaste(input.text, pasted.at(-1)?.id ?? top.id, top.id)
+        return pasted.map((b) => b.id)
       } catch (err) {
         logger.error('page-blocks', 'Failed to paste blocks', { anchorBlockId }, err)
         notify.error(i18n.t('error.pasteBlocksFailed'))

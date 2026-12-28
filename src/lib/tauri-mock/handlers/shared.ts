@@ -864,6 +864,18 @@ export const clipboardWriteText: Handler = (args) => {
   const done = () => null
   return navigator.clipboard?.writeText(mockClipboardText).then(done, done) ?? null
 }
+/** `write_html`: `read_text` answers with its plain alternative, as the system clipboard does. */
+export const clipboardWriteHtml: Handler = (args) => {
+  const { html, altText } = args as { html: string; altText?: string }
+  mockClipboardText = altText ?? ''
+  const done = () => null
+  if (typeof ClipboardItem === 'undefined') return null
+  const forms = new ClipboardItem({
+    'text/html': new Blob([html], { type: 'text/html' }),
+    'text/plain': new Blob([mockClipboardText], { type: 'text/plain' }),
+  })
+  return navigator.clipboard?.write([forms]).then(done, done) ?? null
+}
 export const clipboardReadText: Handler = () => mockClipboardText
 // Not annotated `: Handler` — the precise inferred return type (a full page
 // envelope) must flow through so the `satisfies TypedHandlers` contract on

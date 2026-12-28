@@ -792,30 +792,49 @@ function liveSubtree(id: string): Record<string, unknown>[] {
   return [row, ...children.flatMap((child) => liveSubtree(child['id'] as string))]
 }
 
+/** The live children of `parentId`, in order. */
+const liveChildren = (parentId: string | null): Record<string, unknown>[] =>
+  [...blocks.values()]
+    .filter((b) => (b['parent_id'] ?? null) === parentId && b['deleted_at'] == null)
+    .toSorted(comparePositionThenId)
+
 /**
  * `move_cut_blocks_in_tx`: the blocks a cut took away, restored and moved to
- * `index` under `parentId`; null unless all of them are in the Trash. An empty
- * anchor they took the place of (`inPlace`) goes to the Trash.
+ * `anchor`, where `landing` says; null unless all of them are in the Trash. An
+ * empty anchor they took the place of (`inPlace`) goes to the Trash.
  */
 function moveCutBlocks(
   cut: readonly string[],
-  parentId: string | null,
-  index: number,
-  inPlaceOf: string | null,
+  anchor: Record<string, unknown>,
+  landing: Landing,
 ): { blocks: Record<string, unknown>[]; op_refs: OpRefs } | null {
   if (cut.length === 0 || !cut.every((id) => blocks.get(id)?.['deleted_at'] != null)) return null
+  // The names are checked once what is above the cut blocks is in the Trash again.
+  return restoreRefusingDuplicateNames(() => restoreAndMove(cut, anchor, landing))
+}
+
+function restoreAndMove(
+  cut: readonly string[],
+  anchor: Record<string, unknown>,
+  landing: Landing,
+): { blocks: Record<string, unknown>[]; op_refs: OpRefs } {
+  const anchorId = anchor['id'] as string
+  const parentId = (anchor['parent_id'] as string | null) ?? null
   const wasDeleted = [...blocks.values()].filter((b) => b['deleted_at'] != null)
   const opRefs: OpRefs = []
   for (const id of cut) {
     // One restore can bring back another cut block; the backend appends its op all the same.
-    restoreRefusingDuplicateNames(() => restoreCohort(blocks, id))
+    restoreCohort(blocks, id)
     const { device_id, seq } = pushOp('restore_block', { block_id: id })
     opRefs.push({ device_id, seq })
   }
+  // The slot among the blocks that stay: something above a cut block can be back beside the anchor.
+  const siblings = liveChildren(parentId).filter((b) => !cut.includes(b['id'] as string))
+  const slot = siblings.findIndex((b) => b['id'] === anchorId)
   const move = blocksHandlers.move_blocks_batch({
     blockIds: cut,
     newParentId: parentId,
-    newIndex: index,
+    newIndex: landing === 'below' ? slot + 1 : slot,
   })
   opRefs.push(...move.op_refs)
   const moved = cut.flatMap((id) => liveSubtree(id))
@@ -823,7 +842,7 @@ function moveCutBlocks(
     wasDeleted.filter((b) => b['deleted_at'] == null && !moved.includes(b)).map((b) => b['id']),
   )
   const gone = [...restored].filter((id) => !restored.has(blocks.get(id as string)?.['parent_id']))
-  if (inPlaceOf !== null && liveSubtree(inPlaceOf).length === 1) gone.push(inPlaceOf)
+  if (landing === 'inPlace' && liveSubtree(anchorId).length === 1) gone.push(anchorId)
   for (const blockId of gone) opRefs.push(...blocksHandlers.delete_block({ blockId }).op_refs)
   return { blocks: moved.filter((b) => b['block_type'] === 'content'), op_refs: opRefs }
 }
@@ -1791,10 +1810,7 @@ export const blocksHandlers = {
     const landing = landingOf(parsed, splice, whole)
     const planned = splice && landing === 'inText' ? joinSplice(parsed, splice) : parsed
     const parentId = (anchor['parent_id'] as string | null) ?? null
-    const liveSiblings = [...blocks.values()]
-      .filter((b) => (b['parent_id'] ?? null) === parentId && b['deleted_at'] == null)
-      .toSorted(comparePositionThenId)
-    const slot = liveSiblings.findIndex((b) => b['id'] === anchorId)
+    const slot = liveChildren(parentId).findIndex((b) => b['id'] === anchorId)
     const opRefs: OpRefs = []
     const out: Record<string, unknown>[] = []
     const intoAnchor = landing === 'inText' || landing === 'inPlace'
@@ -1804,8 +1820,7 @@ export const blocksHandlers = {
       opRefs.push(...edit.op_refs)
     }
     if (input.kind === 'blocks') {
-      const at = landing === 'below' ? slot + 1 : slot
-      const moved = moveCutBlocks(input.cut, parentId, at, landing === 'inPlace' ? anchorId : null)
+      const moved = moveCutBlocks(input.cut, anchor, landing)
       if (moved !== null) {
         return { blocks: moved.blocks, warnings: [], op_refs: [...opRefs, ...moved.op_refs] }
       }

@@ -14,7 +14,7 @@ import { EditorSurfaceContext } from '@/components/editor/editor-surface-context
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { getActiveEditor } from '@/editor/active-editor'
-import type { TextPoint } from '@/editor/click-caret'
+import type { TextPoint, TextSpan } from '@/editor/click-caret'
 import { blockLinkToken } from '@/editor/markdown-common'
 import { parse } from '@/editor/markdown-serializer'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -386,7 +386,7 @@ function EditableBlockInner({
   }, [isFocused, blockId, listMarker.style, listMarker.ordinal, rovingEditor.editor])
 
   const handleFocus = useCallback(
-    (id: string, caret?: TextPoint) => {
+    (id: string, caret?: TextPoint | TextSpan) => {
       // Unmount from previous block if any
       if (rovingEditorRef.current.activeBlockId && rovingEditorRef.current.activeBlockId !== id) {
         persistUnmount(
@@ -424,7 +424,10 @@ function EditableBlockInner({
     (e: React.MouseEvent<HTMLDivElement>) => {
       const active = rovingEditorRef.current.activeBlockId
       if (active === blockId) return
-      if (active === null && getActiveEditor()?.isFocused !== true) return
+      // WebKitGTK sends no blur when a focused editor is removed, so one just left still says
+      // `isFocused`: the store knows whether a block is being edited.
+      const other = useBlockStore.getState().focusedBlockId !== null && getActiveEditor()?.isFocused
+      if (active === null && other !== true) return
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return
       const control = (e.target as Element).closest(
         'a, button, input, select, textarea, [tabindex]',

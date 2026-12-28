@@ -289,68 +289,6 @@ function isList(el: Element): boolean {
   return el.tagName === 'UL' || el.tagName === 'OL'
 }
 
-/**
- * Walk any `<ul>`/`<ol>`, a task list or a plain one. A list written directly
- * inside another, as Google Docs and Word write a sub-list, nests under the
- * item before it.
- */
-function walkAnyList(list: Element, depth: number, inline: InlineToMarkdown, out: OutlineBlock[]) {
-  if (isTaskList(list)) walkTaskList(list, depth, inline, out)
-  else walkList(list, list.tagName === 'OL', depth, inline, out)
-}
-
-/**
- * Detect whether a `<ul>`/`<ol>` is a GFM task list — at least one `<li>`
- * directly containing a `<input type="checkbox">`. Such lists emit task blocks
- * (one per item) rather than plain bullets.
- */
-function isTaskList(list: Element): boolean {
-  for (const li of Array.from(list.children)) {
-    if (li.tagName !== 'LI') continue
-    if (li.querySelector(':scope > input[type="checkbox"]')) return true
-  }
-  return false
-}
-
-/**
- * Walk a task `<ul>`/`<ol>`, emitting a TODO (unchecked) / DONE (checked) task
- * Per item. The checkbox `<input>` is stripped from the item's text
- * so only the label remains. Nested lists recurse one level deeper (preserving
- * the outline nesting model); a nested task list stays a task list, a nested
- * plain list stays plain.
- */
-function walkTaskList(
-  list: Element,
-  depth: number,
-  inline: InlineToMarkdown,
-  out: OutlineBlock[],
-): void {
-  for (const node of Array.from(list.childNodes)) {
-    if (node.nodeType !== node.ELEMENT_NODE) continue
-    const el = node as Element
-    if (isList(el)) {
-      walkAnyList(el, depth + 1, inline, out)
-      continue
-    }
-    if (el.tagName !== 'LI') continue
-
-    const checkbox = el.querySelector(':scope > input[type="checkbox"]')
-    const checked = checkbox instanceof HTMLInputElement ? checkbox.checked : false
-
-    // The item's OWN text excludes nested lists and the checkbox input.
-    const clone = el.cloneNode(true) as Element
-    for (const nested of Array.from(clone.querySelectorAll('ul, ol'))) nested.remove()
-    for (const box of Array.from(clone.querySelectorAll('input'))) box.remove()
-    const text = inlineLines(clone, inline)
-    out.push({ content: text, depth, listMarker: '- ', todoState: checked ? 'DONE' : 'TODO' })
-
-    // Recurse into the NEAREST nested lists inside this `<li>` (including ones
-    // wrapped in a non-list element) so they match the lists stripped from the
-    // item's text — see {@link nearestNestedLists}.
-    for (const childList of nearestNestedLists(el)) walkAnyList(childList, depth + 1, inline, out)
-  }
-}
-
 /** `holder`, an empty element, with copies of `nodes` in it. */
 function holding(holder: Node, nodes: Iterable<Node>): Element {
   const element = holder as Element
@@ -423,7 +361,7 @@ function walkChildren(
 
     if (tag === 'UL' || tag === 'OL') {
       flushInline()
-      walkAnyList(el, depth, inline, out)
+      walkList(el, depth, inline, out)
       continue
     }
 
@@ -486,10 +424,14 @@ function walkChildren(
   flushInline()
 }
 
-/** Walk a `<ul>`/`<ol>`, emitting one block per `<li>` and recursing nested lists. */
+/**
+ * Walk a `<ul>`/`<ol>`, emitting one block per `<li>` and recursing nested
+ * lists; an item holding its own checkbox is a task. A list written directly
+ * inside another, as Google Docs writes a sub-list, nests under the item
+ * before it, if one was copied.
+ */
 function walkList(
   list: Element,
-  ordered: boolean,
   depth: number,
   inline: InlineToMarkdown,
   out: OutlineBlock[],
@@ -499,7 +441,7 @@ function walkList(
     if (node.nodeType !== node.ELEMENT_NODE) continue
     const el = node as Element
     if (isList(el)) {
-      walkAnyList(el, depth + 1, inline, out)
+      walkList(el, ordinal === 1 ? depth : depth + 1, inline, out)
       continue
     }
     if (el.tagName !== 'LI') continue
@@ -508,10 +450,13 @@ function walkList(
     // drop nested `ul`/`ol`, and Turndown the remainder for the marker line.
     const clone = el.cloneNode(true) as Element
     for (const nested of Array.from(clone.querySelectorAll('ul, ol'))) nested.remove()
-    const text = inlineLines(clone, inline)
-    const listMarker = ordered ? `${ordinal}. ` : '- '
+    const checkbox = el.querySelector<HTMLInputElement>(':scope > input[type="checkbox"]')
+    if (checkbox) for (const box of Array.from(clone.querySelectorAll('input'))) box.remove()
+    const content = inlineLines(clone, inline)
     // Always emit the item (even when empty) so a nested list keeps a parent.
-    out.push({ content: text, depth, listMarker })
+    if (checkbox) {
+      out.push({ content, depth, listMarker: '- ', todoState: checkbox.checked ? 'DONE' : 'TODO' })
+    } else out.push({ content, depth, listMarker: list.tagName === 'OL' ? `${ordinal}. ` : '- ' })
     ordinal += 1
 
     // Recurse into the NEAREST nested lists inside this `<li>` (including ones
@@ -520,7 +465,7 @@ function walkList(
     // `el.children` — keeps the recursion symmetric with the
     // `querySelectorAll('ul, ol')` removal above, so a WRAPPED nested list is
     // not silently dropped.
-    for (const childList of nearestNestedLists(el)) walkAnyList(childList, depth + 1, inline, out)
+    for (const childList of nearestNestedLists(el)) walkList(childList, depth + 1, inline, out)
   }
 }
 

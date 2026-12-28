@@ -144,7 +144,7 @@ import { PageToolbar } from '@/editor/page-mode/page-toolbar'
 import { PageBlockMenu } from '@/editor/page-mode/PageBlockMenu'
 import { PageBubbleMenus } from '@/editor/page-mode/PageBubbleMenus'
 import { PageFooterHint } from '@/editor/page-mode/PageFooterHint'
-import { applyRemote } from '@/editor/page-mode/remote-patch'
+import { applyRemote, type OwnChange } from '@/editor/page-mode/remote-patch'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -856,6 +856,7 @@ function PageModeDocument({
     const bringIn = async (
       fresh: readonly FlatBlock[],
       refused?: ReadonlySet<string>,
+      own?: OwnChange,
     ): Promise<void> => {
       const fit = await readPageFit(fresh, pageStore.getState().truncatedTotal ?? fresh.length)
       if (editor.isDestroyed) return
@@ -869,7 +870,14 @@ function PageModeDocument({
       properties.take(fit.properties)
       lists.take(fit.properties)
       attachments.take(fit.attachments)
-      const { keptAsNew } = applyRemote(editor.view, save, treeRows(fresh), newBlockId, refused)
+      const { keptAsNew } = applyRemote(
+        editor.view,
+        save,
+        treeRows(fresh),
+        newBlockId,
+        refused,
+        own,
+      )
       if (keptAsNew > 0) {
         notify.info(t('pageMode.keptAsNew', { count: keptAsNew }), {
           id: `page-mode-kept-${pageId}`,
@@ -1211,7 +1219,7 @@ function PageModeDocument({
           // A write: the rows `pasteBlocks` set before its reload, queued for `bringIn`, are stale.
           save.writes += 1
           // The store holds the page as the paste left it (`pasteBlocks` reads it again).
-          await bringIn(pageStore.getState().blocks)
+          await bringIn(pageStore.getState().blocks, undefined, { over: paste.over })
           if (!editor.isDestroyed) caretAtJoin(editor.view, paste, landed)
         }).then(() => {
           onBlockPath.delete(paste)

@@ -549,3 +549,47 @@ async fn a_paste_of_purged_cut_blocks_copies_the_text() {
     assert_ne!(resp[0].id, a);
     assert_eq!(lines(&pool, &page).await, ["anchor", "a"]);
 }
+
+/// A new page took the name of the deleted one the cut came from: that page
+/// stays in the Trash, so its name is nobody's to refuse.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paste_of_cut_blocks_lands_where_their_deleted_pages_name_is_taken() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let from = dup_page(&pool, &mat, "Notes").await;
+    let a = dup_child(&pool, &mat, &from, "a").await;
+    settle(&mat).await;
+    cut(&pool, &mat, &[&a]).await;
+    delete_block_inner(&pool, DEV, &mat, from).await.unwrap();
+    settle(&mat).await;
+    let to = dup_page(&pool, &mat, "Notes").await;
+    let anchor = dup_child(&pool, &mat, &to, "anchor").await;
+    settle(&mat).await;
+
+    let resp = paste(&pool, &mat, &anchor, cut_input("a\n", &[&a])).await;
+
+    assert_eq!(resp[0].id, a);
+    assert_eq!(lines(&pool, &to).await, ["anchor", "a"]);
+}
+
+/// The cut's parent stood above the block pasted at, and went to the Trash
+/// since: it doesn't count as one of the places above.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paste_of_cut_blocks_lands_at_the_caret_where_their_parent_stood_above() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let page = dup_page(&pool, &mat, "Page").await;
+    let parent = dup_child(&pool, &mat, &page, "parent").await;
+    let kid = dup_child(&pool, &mat, &parent, "kid").await;
+    let x = dup_child(&pool, &mat, &page, "x").await;
+    dup_child(&pool, &mat, &page, "y").await;
+    settle(&mat).await;
+    cut(&pool, &mat, &[&kid]).await;
+    delete_block_inner(&pool, DEV, &mat, parent).await.unwrap();
+    settle(&mat).await;
+
+    let resp = paste(&pool, &mat, &x, cut_input("kid\n", &[&kid])).await;
+
+    assert_eq!(resp[0].id, kid);
+    assert_eq!(lines(&pool, &page).await, ["x", "kid", "y"]);
+}

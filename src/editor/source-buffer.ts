@@ -25,6 +25,7 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 
 import { copiedReference, openedBrackets } from '@/editor/extensions/ref-paste'
+import { copiedDocumentText } from '@/editor/pasted-input'
 import {
   fenceAfter,
   fenceBefore,
@@ -201,6 +202,12 @@ function textLines(schema: Schema, text: string): Slice {
   return new Slice(Fragment.from(lines), 1, 1)
 }
 
+/** The text a paste or a drop holds: a copy of ours as the Document text it was made from. */
+const textIn = (data: DataTransfer | null): string =>
+  copiedDocumentText(data?.getData('text/html') ?? '', data?.getData('text/plain') ?? '') ??
+  data?.getData('text/plain') ??
+  ''
+
 /** What a paste or a drop brings in: a buffer's lines, or anything else as its text (D-a). */
 function incoming(
   schema: Schema,
@@ -209,9 +216,9 @@ function incoming(
   pageIds: ReadonlySet<string | null>,
 ): Slice {
   const html = data?.getData('text/html') ?? ''
-  return html === '' || html.includes(SOURCE_LINE_ATTR)
+  return html.includes(SOURCE_LINE_ATTR)
     ? withPageIds(slice, pageIds)
-    : textLines(schema, data?.getData('text/plain') ?? '')
+    : textLines(schema, textIn(data))
 }
 
 /**
@@ -297,7 +304,7 @@ const SourceBufferBehaviour = Extension.create<SourceBufferOptions>({
             const { tr, selection } = view.state
             // A copied reference takes the `((` or `[[` it was pasted after with
             // it, but not in a fence, where those are code.
-            const text = event.clipboardData?.getData('text/plain') ?? ''
+            const text = textIn(event.clipboardData)
             const inFence = fenceBefore(tr.doc, selection.$from.index(0)) !== null
             const start =
               inFence || copiedReference(text) === null ? null : openedBrackets(view.state)

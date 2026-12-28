@@ -48,15 +48,17 @@ import { useBlockActionOrchestration } from '@/components/block-tree/use-block-a
 import { BlockActionsProvider } from '@/components/block-tree/use-block-actions'
 import { useBlockAutoCreateFirstBlock } from '@/components/block-tree/use-block-auto-create-first-block'
 import { useBlockCollapse } from '@/components/block-tree/use-block-collapse'
+import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import { useBlockDatePicker } from '@/components/block-tree/use-block-date-picker'
 import { useBlockDnD } from '@/components/block-tree/use-block-dnd'
+import { useBlockDragSelect } from '@/components/block-tree/use-block-drag-select'
 import { useBlockFlush } from '@/components/block-tree/use-block-flush'
 import { useBlockLinkResolve } from '@/components/block-tree/use-block-link-resolve'
 import { MOUNT_LIMIT_STEP, useBlockMountLimit } from '@/components/block-tree/use-block-mount-limit'
 import { useBlockMultiSelect } from '@/components/block-tree/use-block-multi-select'
 import { useBlockNavigateToLink } from '@/components/block-tree/use-block-navigate-to-link'
 import { useBlockPageHistory } from '@/components/block-tree/use-block-page-history'
-import { useBlockPaste } from '@/components/block-tree/use-block-paste'
+import { pasteFromClipboard, useBlockPaste } from '@/components/block-tree/use-block-paste'
 import {
   cyclePriorityOnBlocks,
   useBlockProperties,
@@ -1309,6 +1311,18 @@ export function BlockTree({
     },
     [focusedBlockId, setSelected, extendSelection, visibleIds],
   )
+  const handleSelectAllBlocks = useCallback(
+    () => rawSelectAll(selectAllIds),
+    [rawSelectAll, selectAllIds],
+  )
+  const { copy: handleCopy, copyAtCaret } = useBlockCopy({
+    pageStore,
+    visibleIds,
+    rovingEditorRef,
+    setFocused,
+    clearSelected,
+  })
+  useBlockDragSelect(pageStore)
   useBlockKeyboard(
     rovingEditor.editor,
     ownsRovingBlock
@@ -1333,6 +1347,8 @@ export function BlockTree({
           onTurnInto: handleTurnIntoFocused,
           onFollowLink: handleNavigateAction,
           onPageHistory: handlePageHistory,
+          onCopyBlock: copyAtCaret,
+          onSelectAllBlocks: handleSelectAllBlocks,
         }
       : INERT_BLOCK_KEYBOARD_CALLBACKS,
   )
@@ -1588,6 +1604,8 @@ export function BlockTree({
     onBatchDelete: handleBatchDeleteAction,
     onBatchMove: moveSelection,
     onMoveToPage: openMoveToPage,
+    onCopy: handleCopy,
+    onPaste: pasteFromClipboard,
     onBatchCyclePriority: cycleSelectionPriority,
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveTagName: resolve.resolveTagName,
@@ -1670,6 +1688,7 @@ export function BlockTree({
       onBatchSetDate={handleBatchSetDate}
       onBatchAddTag={handleBatchAddTag}
       onMoveToPage={() => openMoveToPage(selectedBlockIds)}
+      onCopy={(cut) => handleCopy(selectedBlockIds, cut)}
       onBatchDelete={handleBatchDelete}
       onSetBatchDeleteConfirm={setBatchDeleteConfirm}
       onClearSelection={clearSelected}

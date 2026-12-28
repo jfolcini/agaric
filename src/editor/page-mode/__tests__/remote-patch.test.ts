@@ -9,6 +9,7 @@
 import type { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
   blockId,
   caret,
@@ -1024,7 +1025,7 @@ describe('what the property found', () => {
     ed.view.dom.dispatchEvent(
       new ClipboardEvent('cut', { clipboardData: data, bubbles: true, cancelable: true }),
     )
-    ed.view.pasteHTML(data.getData('text/html'))
+    pasteForms(ed.view, '', data.getData('text/html'))
     await save()
 
     await remote((b) => b.move(A, PAGE, 3))
@@ -1050,7 +1051,7 @@ describe('what the property found', () => {
       new ClipboardEvent('cut', { clipboardData: data, bubbles: true, cancelable: true }),
     )
     caret(ed, 0, 0)
-    ed.view.pasteHTML(data.getData('text/html'))
+    pasteForms(ed.view, '', data.getData('text/html'))
     await save()
 
     await remote((b) => b.create(X, PAGE, 0, 'from a peer'))
@@ -1089,13 +1090,10 @@ describe('what the property found', () => {
       [B, 0, 'beta'],
     ])
     ed.commands.setTextSelection({ from: posIn(ed, 1, 0), to: posIn(ed, 1, 4) })
-    const data = new DataTransfer()
-    ed.view.dom.dispatchEvent(
-      new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
+    const { dom } = ed.view.serializeForClipboard(ed.state.selection.content())
     await remote((b) => b.remove(B))
     caret(ed, 0, 0)
-    ed.view.pasteHTML(data.getData('text/html'))
+    ed.view.pasteHTML(dom.innerHTML)
     const refused = await savePage(ed.state.doc, state, backend)
     expect(refused.failed).toMatchObject({ kind: 'create', id: B })
 
@@ -1113,13 +1111,10 @@ describe('what the property found', () => {
       [C, 0, 'gamma'],
     ])
     ed.commands.setTextSelection({ from: posIn(ed, 2, 0), to: posIn(ed, 2, 5) })
-    const data = new DataTransfer()
-    ed.view.dom.dispatchEvent(
-      new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
+    const { dom } = ed.view.serializeForClipboard(ed.state.selection.content())
     await remote((b) => b.remove(C))
     caret(ed, 1, 0)
-    ed.view.pasteHTML(data.getData('text/html'))
+    ed.view.pasteHTML(dom.innerHTML)
     const refused = await savePage(ed.state.doc, state, backend)
     expect(refused.failed).toMatchObject({ kind: 'create', id: C })
 
@@ -1138,16 +1133,13 @@ describe('what the property found', () => {
       [C, 0, 'gamma'],
     ])
     ed.commands.setTextSelection({ from: posIn(ed, 1, 0), to: posIn(ed, 2, 'gamma'.length) })
-    const data = new DataTransfer()
-    ed.view.dom.dispatchEvent(
-      new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
+    const { dom } = ed.view.serializeForClipboard(ed.state.selection.content())
     await remote(async (b) => {
       await b.remove(B)
       await b.remove(C)
     })
     caret(ed, 0, 0)
-    ed.view.pasteHTML(data.getData('text/html'))
+    ed.view.pasteHTML(dom.innerHTML)
     const refused = await savePage(ed.state.doc, state, backend)
     expect(refused.failed).toMatchObject({ kind: 'create' })
     const { id } = refused.failed as { id: string }

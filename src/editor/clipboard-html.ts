@@ -54,8 +54,8 @@ function markStyledSpans(body: ParentNode): void {
 
 /** Word writes a list item as a paragraph holding its marker as text and, in its style, its level. */
 function listWordParagraphs(body: ParentNode): void {
-  /** The list open at each level, the outermost first. */
-  let open: Element[] = []
+  /** The lists open, the outermost first, each with its Word level: a copy can start or skip levels. */
+  let open: { list: Element; level: number }[] = []
   let previous: Element | null = null
   for (const paragraph of body.querySelectorAll('p[style*="mso-list"]')) {
     const level = Number(
@@ -66,19 +66,18 @@ function listWordParagraphs(body: ParentNode): void {
     const tag = /^\s*\w+[.)]/.test(marker.textContent) ? 'OL' : 'UL'
     marker.remove()
     if (previous === null || paragraph.previousElementSibling !== previous) open = []
-    open.length = Math.min(open.length, level)
-    if (open.length === level && open.at(-1)?.tagName !== tag) open.pop()
-    if (open.length < level) {
+    open = open.filter((o) => o.level < level || (o.level === level && o.list.tagName === tag))
+    if (open.at(-1)?.level !== level) {
       const list = paragraph.ownerDocument.createElement(tag)
-      const item = open.at(-1)?.lastElementChild
+      const item = open.at(-1)?.list.lastElementChild
       if (item) item.append(list)
       else paragraph.before(list)
-      open.push(list)
+      open.push({ list, level })
     }
     const item = paragraph.ownerDocument.createElement('li')
     item.append(...paragraph.childNodes)
-    open.at(-1)?.append(item)
-    previous = open[0] ?? null
+    open.at(-1)?.list.append(item)
+    previous = open[0]?.list ?? null
     paragraph.remove()
   }
 }

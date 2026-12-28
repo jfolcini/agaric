@@ -206,7 +206,8 @@ test.describe('a copied block reference @editor @pages', () => {
   test('pasted after `((` or `[[`, or typed out, is the reference alone', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await page.locator(`[data-block-id="${COPIED}"]`).first().click({ button: 'right' })
-    await page.getByRole('menuitem', { name: /Copy block reference/ }).click()
+    await page.getByRole('menuitem', { name: 'Copy as' }).click()
+    await page.getByRole('menuitem', { name: 'Block reference' }).click()
     const copied = `((${COPIED}))`
     await expect.poll(() => readClipboard(page)).toBe(copied)
 

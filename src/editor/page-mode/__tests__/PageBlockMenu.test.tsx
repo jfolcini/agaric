@@ -27,7 +27,7 @@ import {
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
-import { writeText } from '@/lib/clipboard'
+import { writeCopy, writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { LIST_STYLE_KEY, listStyleFromRows } from '@/lib/list-style'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
@@ -46,11 +46,15 @@ vi.mock('@/components/editor/BlockHistorySheet', (original) => {
   return original()
 })
 
-vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@/lib/clipboard', () => ({
+  writeCopy: vi.fn().mockResolvedValue(undefined),
+  writeText: vi.fn().mockResolvedValue(undefined),
+}))
 let touch = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
 
 const mockedInvoke = vi.mocked(invoke)
+const mockedWriteCopy = vi.mocked(writeCopy)
 const mockedWriteText = vi.mocked(writeText)
 
 type Row = [depth: number, text: string]
@@ -193,6 +197,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** *Copy*, beside *Copy link* and *Copy as*. */
+const copyRow = () => screen.getByRole('menuitem', { name: /^Copy ?Ctrl/ })
+
 describe('PageBlockMenu: opening', () => {
   it('opens block mode’s menu on the block under the pointer, with the rows page mode can do', async () => {
     const view = await open([
@@ -205,7 +212,13 @@ describe('PageBlockMenu: opening', () => {
     const names = within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent)
-    expect(names.join('|')).toContain(t('contextMenu.copyBlockRef'))
+    expect(names.slice(0, 5)).toEqual([
+      'CutCtrl+X',
+      'CopyCtrl+C',
+      'PasteCtrl+V',
+      'Copy link',
+      'Copy as',
+    ])
     expect(names.join('|')).toContain(t('contextMenu.history'))
     expect(names.join('|')).toContain(t('contextMenu.delete'))
     expect(names.join('|')).toContain(t('contextMenu.turnInto'))
@@ -247,7 +260,8 @@ describe('PageBlockMenu: opening', () => {
     await act(async () => {
       fireEvent.keyDown(editor.view.dom, { key: 'ContextMenu' })
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy block reference/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy as/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Block reference/ }))
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[1]}))`))
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
@@ -258,7 +272,8 @@ describe('PageBlockMenu: opening', () => {
     await act(async () => {
       fireEvent.keyDown(editor.view.dom, { key: 'F10', shiftKey: true })
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy block reference/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy as/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Block reference/ }))
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[0]}))`))
   })
 
@@ -301,7 +316,8 @@ describe('PageBlockMenu: opening', () => {
     await act(async () => {
       fireEvent.click(await gripOn(view, view.ids[1] as string))
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy block reference/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy as/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Block reference/ }))
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[1]}))`))
   })
 
@@ -320,7 +336,8 @@ describe('PageBlockMenu: opening', () => {
     await act(async () => {
       fireEvent.keyDown(editor.view.dom, { key: 'ContextMenu' })
     })
-    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy block reference/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Copy as/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Block reference/ }))
 
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[0]}))`))
   })
@@ -461,6 +478,7 @@ describe('PageBlockMenu: the touch toolbar’s button', () => {
 
     await pressBlockMenu()
     expect(blockMenuButton()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(row(t('contextMenu.copyAs')))
     fireEvent.click(row(t('contextMenu.copyBlockRef')))
 
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[1]}))`))
@@ -700,24 +718,42 @@ describe('PageBlockMenu: the commands’ rows', () => {
     expect(backendBlock(view.ids[0] as string).due_date).toBeNull()
   })
 
-  it('copies the block’s reference, its content and its subtree’s', async () => {
+  it('Copy takes the block with what is under it, Copy as its references', async () => {
     const view = await open([
       [0, 'parent'],
       [1, 'child'],
     ])
     await rightClick(view, view.ids[0] as string)
+    fireEvent.click(copyRow())
+    // What a paste reads is the Document dialect, a plain child a `+` item.
+    await waitFor(() =>
+      expect(mockedWriteCopy).toHaveBeenCalledWith(
+        expect.objectContaining({ documentText: 'parent\n\n  + child\n' }),
+      ),
+    )
+
+    await rightClick(view, view.ids[0] as string)
+    fireEvent.click(row(t('contextMenu.copyAs')))
     fireEvent.click(row(t('contextMenu.copyBlockRef')))
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith(`((${view.ids[0]}))`))
 
     await rightClick(view, view.ids[0] as string)
-    fireEvent.click(row(t('contextMenu.copySubtreeContent')))
-    // The clipboard carries the Document dialect, which a paste reads, a plain
-    // child a `+` item.
-    await waitFor(() => expect(mockedWriteText).toHaveBeenLastCalledWith('parent\n\n  + child\n'))
-
-    await rightClick(view, view.ids[0] as string)
+    fireEvent.click(row(t('contextMenu.copyAs')))
     fireEvent.click(row(t('contextMenu.copyPageRef')))
     await waitFor(() => expect(mockedWriteText).toHaveBeenLastCalledWith(`[[${view.pageId}]]`))
+  })
+
+  it('Cut takes the block with what is under it', async () => {
+    const view = await open([
+      [0, 'parent'],
+      [1, 'child'],
+      [0, 'last'],
+    ])
+    await rightClick(view, view.ids[0] as string)
+    fireEvent.click(row(t('pageHeader.cut')))
+    await waitFor(() => expect(view.editor.state.doc.childCount).toBe(1))
+    await settled(view)
+    expect(backendTree(view.pageId).map(([, , text]) => text)).toEqual(['last'])
   })
 
   it('tells the user when a command is refused, and leaves the document as it was', async () => {
@@ -1225,15 +1261,19 @@ describe('PageBlockMenu: a selection of several blocks', () => {
     ])
   })
 
-  it('copies the selection as Markdown', async () => {
+  it('copies the selection, each block with what is under it', async () => {
     const view = await open(rows)
     selectBlocks(view.editor, 0, 1)
     await rightClick(view, view.ids[0] as string)
 
-    fireEvent.click(row(t('contextMenu.copySelectionContent')))
+    fireEvent.click(copyRow())
 
     // A plain child is a `+` item.
-    await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith('a\n\nb\n\n  + c\n'))
+    await waitFor(() =>
+      expect(mockedWriteCopy).toHaveBeenCalledWith(
+        expect.objectContaining({ documentText: 'a\n\nb\n\n  + c\n' }),
+      ),
+    )
   })
 
   it('offers no Duplicate or Merge on a selection', async () => {
@@ -1325,6 +1365,8 @@ describe('PageBlockMenu: other blocks', () => {
 
     await rightClick(view, fresh)
 
+    expect(maybeRow(t('pageBrowser.rowMenu.copyLink'))).toBeNull()
+    fireEvent.click(row(t('contextMenu.copyAs')))
     expect(maybeRow(t('contextMenu.copyBlockRef'))).toBeNull()
     expect(row(t('contextMenu.delete'))).toBeInTheDocument()
     expect(row(t('contextMenu.history'))).toBeInTheDocument()

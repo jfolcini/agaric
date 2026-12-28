@@ -18,11 +18,8 @@
 import { useEffect } from 'react'
 import type { StoreApi } from 'zustand'
 
-import {
-  copySelection,
-  selectionByPage,
-} from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
-import { pastedInput, rememberCut } from '@/editor/pasted-input'
+import { cutBlocks, reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
+import { pastedInput } from '@/editor/pasted-input'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { readText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
@@ -41,29 +38,8 @@ interface ClipboardContent {
   plain: string
 }
 
-/** Cut `selected`: on the clipboard first, since a block deleted before that is lost. */
-async function cutSelection(
-  pageStore: StoreApi<PageBlockState>,
-  selected: readonly string[],
-  clearSelected: () => void,
-): Promise<void> {
-  const pages = selectionByPage(pageStore, selected)
-  const roots = pages.map((page) => page.roots)
-  const text = await copySelection(roots)
-  if (text === '') return
-  rememberCut(roots.flat(), text)
-  // `clearSelected` resets the now-stale set.
-  clearSelected()
-  const results = await Promise.all(pages.map((page) => page.state.removeMany(page.roots)))
-  const failCount = results.reduce((n, r) => n + r.failed.length, 0)
-  if (failCount > 0) {
-    const totalCount = pages.reduce((n, p) => n + p.roots.length, 0)
-    notify.error(t('blockTree.deleteFailedMessage', { failCount, totalCount }))
-  }
-}
-
 /** The clipboard's HTML and text, or its text alone where the web view gives no more. */
-async function readClipboard(): Promise<ClipboardContent> {
+export async function readClipboard(): Promise<ClipboardContent> {
   try {
     const items = await navigator.clipboard.read()
     const read = async (type: string): Promise<string> => {
@@ -144,10 +120,7 @@ export function useBlockPaste(
       if (selected === null) return
       if (isCut) {
         e.preventDefault()
-        void cutSelection(pageStore, selected, clearSelected).catch((err) => {
-          logger.warn('block-clipboard', 'cut failed', undefined, err)
-          notify.error(t('palette.copyFailed'))
-        })
+        void cutBlocks(selectionByPage(pageStore, selected), clearSelected).catch(reportCopyFailed)
         return
       }
       clearTimeout(readInstead)

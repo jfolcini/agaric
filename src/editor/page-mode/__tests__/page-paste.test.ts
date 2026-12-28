@@ -10,6 +10,7 @@ import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import {
   blockId,
   caret,
@@ -441,7 +442,7 @@ describe('pasting Markdown text in page mode', () => {
     )
     caret(ed, 0, 0)
 
-    ed.view.pasteHTML(data.getData('text/html'))
+    pasteForms(ed.view, '', data.getData('text/html'))
 
     expect(rowsOf(ed.state.doc)).toEqual([[B, 0, 'twoonex']])
   })

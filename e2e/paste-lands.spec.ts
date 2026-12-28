@@ -14,7 +14,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
-import { backendBlocks, caret, openInPageMode, PAGE_EDITOR, seedPage } from './page-mode'
+import { backendBlocks, caret, openInPageMode, seedPage, shownBlocks } from './page-mode'
 
 /**
  * Where a paste lands, what it brings, and what a cut brings back (#7964 rows 6, 7, 8 and 11):
@@ -52,6 +52,28 @@ const stored = async (page: Page, pageId: string): Promise<Array<[number, string
 
 const storedIds = async (page: Page, pageId: string): Promise<string[]> =>
   (await backendBlocks(page, pageId)).map(({ id }) => id)
+
+/** Page mode shows, and the backend holds, exactly `blocks`: id, depth and text. */
+async function expectInPageMode(
+  page: Page,
+  pageId: string,
+  blocks: ReadonlyArray<readonly [string, number, string]>,
+): Promise<void> {
+  const held = async () => (await backendBlocks(page, pageId)).map((b) => [b.id, b.depth, b.text])
+  await expect.poll(held).toEqual(blocks)
+  await expect
+    .poll(async () => (await shownBlocks(page)).map((b) => b.id))
+    .toEqual(blocks.map(([id]) => id))
+}
+
+/** The page's block ids once page mode shows `count` blocks and the backend holds the same. */
+async function settledIds(page: Page, pageId: string, count: number): Promise<string[]> {
+  await expect.poll(() => storedIds(page, pageId)).toHaveLength(count)
+  await expect
+    .poll(async () => (await shownBlocks(page)).map((b) => b.id))
+    .toEqual(await storedIds(page, pageId))
+  return storedIds(page, pageId)
+}
 
 async function listStyle(page: Page, blockId: string): Promise<string | null> {
   const rows = await ipc<Array<{ key: string; value_text: string | null }>>(
@@ -175,6 +197,37 @@ test.describe('A paste lands where its content belongs (#7964) @editor', () => {
     expect(todo_state).toBe('TODO')
   })
 
+  for (const mode of ['blocks', 'page'] as const) {
+    test(`the same nested list again goes after the last one, not into it, in ${mode} mode`, async ({
+      page,
+    }) => {
+      const title = `Pasted thrice in ${mode}`
+      const { pageId, ids } = await seedPage(page, title, [[0, 'line']])
+      if (mode === 'page') {
+        await openInPageMode(page, title, 1)
+        await caret(page, 0, 'end')
+      } else {
+        await openPage(page, title)
+        await focusBlockById(page, ids[0] as string)
+      }
+      const list = [
+        [0, 'Food'],
+        [1, 'Bread'],
+      ]
+      await copyElsewhere(page, 'Food\nBread', '<ul><li>Food<ul><li>Bread</li></ul></li></ul>')
+
+      const pasted: Array<(string | number)[]> = [[0, 'line']]
+      for (let time = 0; time < 3; time += 1) {
+        await page.keyboard.press('Control+v')
+        pasted.push(...list)
+        await expect.poll(() => stored(page, pageId)).toEqual(pasted)
+        await page.keyboard.type('!')
+        await page.keyboard.press('Backspace')
+        await outlastUndoGroup()
+      }
+    })
+  }
+
   test('page mode lands a paste as the block editor does, and takes it back whole', async ({
     page,
   }) => {
@@ -230,6 +283,7 @@ test.describe('A copy made in Agaric pastes as what it is (#7964) @editor @pages
       else await openPage(page, title)
       const paste = async (index: number, block: number): Promise<void> => {
         if (mode === 'page') {
+          await settledIds(page, pageId, block === 3 ? 4 : 3)
           await caret(page, block, 'Hello '.length)
         } else {
           await focusBlockById(page, ids[index] as string)
@@ -258,6 +312,38 @@ test.describe('A copy made in Agaric pastes as what it is (#7964) @editor @pages
       await expect
         .poll(() => stored(page, pageId))
         .toEqual([words, ...split, [0, 'Hello world'], [0, 'whole']])
+    })
+
+    test(`plain words keep their spaces and their line break, in ${mode} mode`, async ({
+      page,
+    }) => {
+      const title = `Plain words of ours in ${mode}`
+      const { pageId, ids } = await seedPage(page, title, [
+        [0, 'Hello world'],
+        [0, 'Hello world'],
+      ])
+      const paste = async (block: number, source: string): Promise<void> => {
+        if (mode === 'page') await caret(page, block, 'Hello '.length)
+        else {
+          await focusBlockById(page, ids[block] as string)
+          await selectEditorRange(page, 'Hello '.length, 'Hello '.length)
+        }
+        await copyOurs(page, source, source)
+        await page.keyboard.press('Control+v')
+      }
+      if (mode === 'page') await openInPageMode(page, title, 2)
+      else await openPage(page, title)
+
+      await paste(0, 'big ')
+      await paste(1, 'big\nred ')
+      if (mode === 'blocks') await blurEditors(page)
+
+      await expect
+        .poll(() => stored(page, pageId))
+        .toEqual([
+          [0, 'Hello big world'],
+          [0, 'Hello big\nred world'],
+        ])
     })
   }
 })
@@ -390,29 +476,148 @@ test.describe('Cut and paste moves the blocks (#7964) @editor @pages @spaces', (
     expect(blocks.map(({ id }) => id).toSorted()).toEqual([line.id, task, child].toSorted())
   })
 
-  test('from page mode: to another page, and within one', async ({ page }) => {
+  for (const { where, at, order } of [
+    { where: 'the end of a line, below it', at: 'end', order: ['other', 'task', 'child', 'last'] },
+    { where: 'the middle of a line, below it', at: 3, order: ['other', 'task', 'child', 'last'] },
+    { where: 'the start of a line, above it', at: 0, order: ['task', 'child', 'other', 'last'] },
+  ] as const) {
+    test(`within a page in page mode, to ${where}; a copy as new blocks`, async ({ page }) => {
+      const title = `Moved to ${where}`
+      const { pageId, ids } = await seedPage(page, title, [
+        [0, 'a **task**'],
+        [1, 'its child'],
+        [0, 'other'],
+        [0, 'last'],
+      ])
+      const [task, child, other, last] = ids as [string, string, string, string]
+      const block = {
+        task: [task, 0, 'a **task**'],
+        child: [child, 1, 'its child'],
+        other: [other, 0, 'other'],
+        last: [last, 0, 'last'],
+      } as const
+      const before = [block.task, block.child, block.other, block.last]
+      await openInPageMode(page, title, 4)
+
+      await caret(page, 0, 0, { index: 1, offset: 'end' })
+      await page.keyboard.press('Control+x')
+      await expectInPageMode(page, pageId, [block.other, block.last])
+      await caret(page, 0, at)
+      await page.keyboard.press('Control+v')
+      const after = order.map((name) => block[name])
+      await expectInPageMode(page, pageId, after)
+
+      await page.keyboard.press('Control+z')
+      await expectInPageMode(page, pageId, [block.other, block.last])
+      await page.keyboard.press('Control+z')
+      await expectInPageMode(page, pageId, before)
+
+      await caret(page, 0, 0, { index: 1, offset: 'end' })
+      await page.keyboard.press('Control+c')
+      await caret(page, 2, at)
+      await page.keyboard.press('Control+v')
+      const [first, second, third, fourth, fifth, sixth] = await settledIds(page, pageId, 6)
+      const copy = [
+        [at === 0 ? third : fourth, 0, 'a **task**'],
+        [at === 0 ? fourth : fifth, 1, 'its child'],
+      ] as [string, number, string][]
+      const beside = at === 0 ? [...copy, block.other] : [block.other, ...copy]
+      await expectInPageMode(page, pageId, [block.task, block.child, ...beside, block.last])
+      expect([first, second, sixth]).toEqual([task, child, last])
+
+      await page.keyboard.press('Control+z')
+      await expectInPageMode(page, pageId, before)
+    })
+  }
+
+  test('into page mode: one undo takes the paste back and leaves what was typed', async ({
+    page,
+  }) => {
     const { source, target, task, child, other, link, line } = await seedMove(page)
-    await openInPageMode(page, 'Move source', 3)
-    await caret(page, 0, 0, { index: 1, offset: 'end' })
-    await page.keyboard.press('Control+x')
-    await expect.poll(() => storedIds(page, source.pageId)).not.toContain(task)
+    await openPage(page, 'Move source')
+    await cutBlocks(page, [task])
     await openInPageMode(page, 'Move target', 2)
     await caret(page, 1, 'end')
+    await page.keyboard.type(' typed')
 
     await page.keyboard.press('Control+v')
 
-    await expect.poll(() => storedIds(page, target.pageId)).toEqual([link, line, task, child])
-    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(4)
-    expect((await storedIds(page, source.pageId)).at(-1)).toBe(other)
+    const see = [link, 0, `see ((${task}))`] as const
+    const typed = [line, 0, 'line typed'] as const
+    const moved = [
+      [task, 0, 'task'],
+      [child, 1, 'its child'],
+    ] as const
+    await expectInPageMode(page, target.pageId, [see, typed, ...moved])
+    await outlastUndoGroup()
+    await page.keyboard.press('Control+z')
+    await expectInPageMode(page, target.pageId, [see, typed])
+    await page.keyboard.press('Control+Shift+z')
+    await expectInPageMode(page, target.pageId, [see, typed, ...moved])
+    await page.keyboard.press('Control+z')
+    await page.keyboard.press('Control+z')
+    await expectInPageMode(page, target.pageId, [see, [line, 0, 'line']])
+    expect(await storedIds(page, source.pageId)).toEqual([other])
+  })
 
-    await caret(page, 2, 0, { index: 3, offset: 'end' })
+  test('into page mode: over several blocks, and into a new empty one', async ({ page }) => {
+    const { target, task, child, link, line } = await seedMove(page)
+    await openPage(page, 'Move source')
+    await cutBlocks(page, [task])
+    await openInPageMode(page, 'Move target', 2)
+    await caret(page, 0, 0, { index: 1, offset: 'end' })
+
+    await page.keyboard.press('Control+v')
+
+    const moved = [
+      [task, 0, 'task'],
+      [child, 1, 'its child'],
+    ] as const
+    await expectInPageMode(page, target.pageId, moved)
+    await page.keyboard.press('Control+z')
+    const before = [
+      [link, 0, `see ((${task}))`],
+      [line, 0, 'line'],
+    ] as const
+    await expectInPageMode(page, target.pageId, before)
+
+    await caret(page, 1, 'end')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Control+v')
+    await expectInPageMode(page, target.pageId, [...before, ...moved])
+  })
+
+  test('from page mode, then again as copies, and into the block editor, formatted and nested', async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page, 'Tree source', [
+      [0, 'par **bold**'],
+      [1, 'kid'],
+      [2, 'grand'],
+    ])
+    const tree = [
+      [0, 'par **bold**'],
+      [1, 'kid'],
+      [2, 'grand'],
+    ]
+    const there = await seedPage(page, 'Tree target', [[0, 'line']])
+    const blocks = await seedPage(page, 'Tree in blocks', [[0, 'line']])
+    await openInPageMode(page, 'Tree source', 3)
+    await caret(page, 0, 0, { index: 2, offset: 'end' })
     await page.keyboard.press('Control+x')
-    await expect.poll(() => storedIds(page, target.pageId)).not.toContain(task)
-    await caret(page, 0, 0)
+    await expect.poll(() => stored(page, pageId)).toEqual([])
+    await openInPageMode(page, 'Tree target', 1)
+    await caret(page, 0, 'end')
+
+    await page.keyboard.press('Control+v')
+    await settledIds(page, there.pageId, 4)
     await page.keyboard.press('Control+v')
 
-    await expect
-      .poll(() => storedIds(page, target.pageId))
-      .toEqual(expect.arrayContaining([task, child]))
+    await expect.poll(() => stored(page, there.pageId)).toEqual([[0, 'line'], ...tree, ...tree])
+
+    await openPage(page, 'Tree in blocks')
+    await focusBlockById(page, blocks.ids[0] as string)
+    await page.keyboard.press('Control+v')
+    await expect.poll(() => stored(page, blocks.pageId)).toEqual([[0, 'line'], ...tree])
   })
 })

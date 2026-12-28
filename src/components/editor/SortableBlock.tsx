@@ -660,7 +660,7 @@ function SortableBlockInner({
     usePropertyDefForEdit(editingProp)
   const blockRef = useRef<HTMLDivElement>(null)
 
-  // Id for the context menu's "Copy page reference" (`[[ULID]]`). When
+  // Id for the context menu's "Page reference" (`[[ULID]]`). When
   // this block IS a page use its own id; otherwise the containing page id (the
   // block's `page_id`, falling back to the per-page store's root). Read from the
   // per-page store already in scope — no extra IPC. `undefined` (e.g. block not
@@ -1013,7 +1013,7 @@ function SortableBlockInner({
           dueDate={dueDate}
           linkUrl={contextMenu.linkUrl}
           pageLinkId={contextMenu.pageLinkId}
-          // Resolved page-reference id for "Copy page reference".
+          // Resolved page-reference id for "Page reference".
           pageRefId={pageRefId}
         />
       )}

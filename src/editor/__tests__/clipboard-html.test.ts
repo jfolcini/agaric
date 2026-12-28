@@ -35,4 +35,37 @@ describe('HTML another app copied', () => {
   ])('%s keeps its headings, marks, lists, tasks and lines', async (name, text) => {
     expect(await pastedInput(fixture(name), '')).toEqual({ kind: 'text', text })
   })
+
+  const word = (level: number, text: string): string =>
+    `<p style="mso-list:l0 level${level} lfo1"><span style="mso-list:Ignore">o </span>${text}</p>`
+
+  it.each([
+    [
+      'Word items under one not copied',
+      [2, 2, 2].map((l, i) => word(l, 'abc'[i] as string)),
+      '- a\n- b\n- c\n',
+    ],
+    [
+      'Word items two levels in',
+      [1, 3, 3].map((l, i) => word(l, 'abc'[i] as string)),
+      '- a\n  - b\n  - c\n',
+    ],
+    [
+      'Word items out to the level above',
+      [2, 1, 2].map((l, i) => word(l, 'abc'[i] as string)),
+      '- a\n- b\n  - c\n',
+    ],
+    [
+      'Google Docs items under one not copied',
+      ['<ul><ul><li>a</li><li>b</li></ul><li>c</li></ul>'],
+      '- a\n- b\n- c\n',
+    ],
+    [
+      'a list with one task',
+      ['<ul><li>plain</li><li><input type="checkbox">task</li></ul><ol><li>one</li></ol>'],
+      '- plain\n- [ ] task\n1. one\n',
+    ],
+  ])('%s keeps each item what it was', async (_, html, text) => {
+    expect(await pastedInput(html.join(''), '')).toEqual({ kind: 'text', text })
+  })
 })

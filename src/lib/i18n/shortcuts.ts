@@ -135,8 +135,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.createJournalBlock': 'Create block in daily journal',
   'keyboard.condition.emptyDaily': 'On a day with no page yet',
 
-  // Translators: Block selection section: selecting several blocks at once, while none is being
-  // edited. "Range select" = select every block between two clicks; "markdown outline" =
+  // Translators: Block selection section: selecting several blocks at once.
+  // "Range select" = select every block between two clicks; "markdown outline" =
   // plain text with one "- " bullet line per block.
   'keyboard.toggleBlockSelection': 'Toggle block selection',
   'keyboard.rangeSelectBlocks': 'Range select blocks',
@@ -147,10 +147,12 @@ export const shortcuts: Record<string, string> = {
   'keyboard.editCursorBlock': 'Edit the block, the caret at its end',
   'keyboard.toggleBlockSelectionKbd':
     'Toggle current block in selection (selects the block you are editing)',
-  'keyboard.selectAllBlocks': 'Select all blocks',
+  'keyboard.selectAllBlocks': 'Select the block’s text, then all blocks',
   'keyboard.clearSelection': 'Clear selection',
-  'keyboard.copyBlocks': 'Copy selected blocks (as markdown outline)',
-  'keyboard.cutBlocks': 'Cut selected blocks (as markdown outline)',
+  'keyboard.copyBlocks':
+    'Copy the selected blocks, or the block the caret is in with everything under it',
+  'keyboard.cutBlocks':
+    'Cut the selected blocks, or the block the caret is in with everything under it',
   'keyboard.pasteBlocks': 'Paste below the selected blocks',
 
   // Translators: Undo / redo section: undo and redo of changes to a page's blocks (moves,

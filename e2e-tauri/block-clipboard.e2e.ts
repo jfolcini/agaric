@@ -7,8 +7,8 @@
 // per line, and a pasted copy lost its task state. Copy is now the backend's
 // render (`get_blocks_source`) and paste its parse (`paste_blocks`), so a TODO
 // parent keeps its state and its child, and a code block stays ONE block. The
-// chords run both clipboard plugin calls, `write_text` and `read_text`, the
-// latter granted by the capability file for the first time here. The
+// chords run both clipboard plugin calls, `write_html` and `read_text`, each
+// granted by the capability file. The
 // Playwright twin (`e2e/block-paste-outline.spec.ts`) runs against the mock.
 //
 // The other plugin and capability paths share this boot:
@@ -63,6 +63,8 @@ const PARENT = runScopedMarker('wdio-clip-parent')
 const CHILD = runScopedMarker('wdio-clip-kid')
 const FIRST = runScopedMarker('wdio-clip-codeone')
 const SECOND = runScopedMarker('wdio-clip-codetwo')
+const OUTER = runScopedMarker('wdio-clip-outer')
+const INNER = runScopedMarker('wdio-clip-inner')
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 
 const RESULT = 'output[aria-label="Integrity check result"]'
@@ -128,6 +130,32 @@ async function waitForEmptyEditorAt(level: string, what: string): Promise<void> 
         .then((seen) => seen === level),
     { timeout: ACTION_TIMEOUT, timeoutMsg: what },
   )
+}
+
+/** The system clipboard's HTML, as a paste into the editor reads it. The paste itself is held back. */
+async function systemClipboardHtml(): Promise<string> {
+  await browser.execute(() => {
+    document.body.dataset['pastedHtml'] = ''
+    window.addEventListener(
+      'paste',
+      (event) => {
+        document.body.dataset['pastedHtml'] = event.clipboardData?.getData('text/html') || 'none'
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      },
+      { capture: true, once: true },
+    )
+  })
+  await browser.keys(['Control', 'v'])
+  let html = ''
+  await browser.waitUntil(
+    async () => {
+      html = await browser.execute(() => document.body.dataset['pastedHtml'] ?? '')
+      return html !== ''
+    },
+    { timeout: ACTION_TIMEOUT, timeoutMsg: 'Ctrl+V never fired a paste event' },
+  )
+  return html
 }
 
 /** Leave the page editor and come back, so the rows are the backend's. */
@@ -330,6 +358,128 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
       expect(row.code).toBe(true)
       expect(row.both).toBe(true)
     }
+  })
+
+  it('puts clean HTML with the blocks in it on the system clipboard, from a caret and from selected text', async () => {
+    await navigateTo('Journal')
+    await openNewPage()
+    await typeMarkerVerified(OUTER)
+    await enterBlankSibling()
+    await browser.keys(['Control', 'Shift', 'ArrowRight'])
+    await waitForEmptyEditorAt('2', 'the new block never indented under the first')
+    await typeMarkerVerified(INNER)
+    await blockStaticByMarker(OUTER).click()
+    await browser.waitUntil(async () => (await $(EDITOR).getText()).includes(OUTER), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the first block never took the editor',
+    })
+
+    // Only the plugin may write here: the web view's own clipboard, `writeCopy`'s fallback, would
+    // hide a missing `clipboard-manager:allow-write-html`.
+    await browser.execute(() => {
+      navigator.clipboard.write = () => Promise.reject(new Error('held back by the spec'))
+    })
+    await browser.keys(['Control', 'c'])
+    await browser.waitUntil(async () => (await clipboardText()).includes(INNER), {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+C with only the caret in the block never copied what is under it',
+    })
+    expect((await clipboardText()).trimEnd()).toBe(`- ${OUTER}\n  - ${INNER}`)
+    const blocks = await systemClipboardHtml()
+    expect(blocks).toContain('data-agaric-blocks="')
+    expect(blocks).toContain(`<ul><li>${OUTER}<ul><li>${INNER}</li></ul></li></ul>`)
+
+    // With text selected the key is the web view's own Copy, as its menu runs it.
+    await browser.keys(['Control', 'a'])
+    await browser.keys(['Control', 'c'])
+    await browser.waitUntil(async () => (await clipboardText()).trimEnd() === OUTER, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the web view’s Copy never copied the selected text',
+    })
+    const text = await systemClipboardHtml()
+    expect(text).toContain(OUTER)
+    expect(text).toContain('data-agaric-blocks="')
+    expect(text).not.toMatch(/ (?:class|style)=/)
+  })
+
+  it('copies the words highlighted over two blocks, and a word highlighted in one stays so', async () => {
+    // Out of the editor: the highlight is the page's own.
+    await browser.keys(['Escape'])
+    await $(EDITOR).waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
+    await browser.keys(['Escape'])
+    /** Where character `at` of the block showing `marker` is on screen. */
+    const pointAt = (marker: string, at: number) =>
+      browser.execute(
+        (words: string, offset: number) => {
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node.textContent !== words) continue
+            if (node.parentElement?.closest('.block-static') == null) continue
+            const range = document.createRange()
+            range.setStart(node, offset)
+            range.setEnd(node, offset + 1)
+            const box = range.getBoundingClientRect()
+            return { x: Math.round(box.left), y: Math.round(box.top + box.height / 2) }
+          }
+          throw new Error(`no block shows ${words}`)
+        },
+        marker,
+        at,
+      )
+    const highlighted = () =>
+      browser.execute(() => (getSelection()?.toString() ?? '').split(/\s+/).filter(Boolean))
+    const from = await pointAt(OUTER, 5)
+    const to = await pointAt(INNER, 9)
+    for (const [start, end] of [
+      [from, to],
+      [to, from],
+    ] as const) {
+      await browser.keys(['Escape'])
+      await browser
+        .action('pointer')
+        .move({ ...start, origin: 'viewport' })
+        .down()
+        .move({ ...end, origin: 'viewport', duration: 300 })
+        .up()
+        .perform()
+      expect(await highlighted()).toEqual([OUTER.slice(5), INNER.slice(0, 9)])
+      expect(await $(EDITOR).isExisting()).toBe(false)
+      await browser.keys(['Control', 'c'])
+      await browser.waitUntil(
+        async () =>
+          (await clipboardText()).trimEnd() === `- ${OUTER.slice(5)}\n  - ${INNER.slice(0, 9)}`,
+        {
+          timeout: ACTION_TIMEOUT,
+          timeoutMsg: 'Ctrl+C never copied the words highlighted over two blocks',
+        },
+      )
+      await invoke('plugin:clipboard-manager|write_text', { text: '' })
+    }
+
+    await browser.keys(['Escape'])
+    const word = await pointAt(OUTER, 7)
+    await browser
+      .action('pointer')
+      .move({ ...word, origin: 'viewport' })
+      .down()
+      .up()
+      .pause(80)
+      .down()
+      .up()
+      .perform()
+    await $(EDITOR).waitForExist({ timeout: ACTION_TIMEOUT })
+    await browser.waitUntil(async () => (await highlighted()).length === 1, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'a double-click opened the block with nothing highlighted',
+    })
+    const [chosen] = await highlighted()
+    await browser.keys(['Control', 'c'])
+    await browser.waitUntil(async () => (await clipboardText()).trimEnd() === chosen, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'Ctrl+C after a double-click never copied the word',
+    })
+    const pasted = await systemClipboardHtml()
+    expect(pasted).toContain(`>${chosen}<`)
   })
 
   it('pastes a web page’s list below a selected block, with its formatting and nesting (#7964)', async () => {

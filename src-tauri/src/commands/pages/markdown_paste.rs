@@ -923,13 +923,22 @@ pub(super) async fn move_cut_blocks_in_tx(
         return Ok(None);
     };
     let state = materializer.loro_state();
+    // Not `at.slot`: something above a cut block can be back among the anchor's siblings.
+    let parent = at.anchor.parent_id.as_ref().map(BlockId::as_str);
+    let siblings = move_ops::ordered_live_children(tx, parent).await?;
+    let slot = siblings
+        .iter()
+        .take_while(|id| id.as_str() != at.anchor.id.as_str())
+        .filter(|id| !cut.iter().any(|moved| moved.as_str() == id.as_str()))
+        .count();
     move_ops::move_blocks_batch_in_tx(
         tx,
         state,
         device_id,
         cut.to_vec(),
         at.anchor.parent_id.clone(),
-        at.slot + i64::from(at.landing == Landing::Below),
+        i64::try_from(slot).expect("a Vec index fits in i64")
+            + i64::from(at.landing == Landing::Below),
     )
     .await?;
     let cut_json = serde_json::to_string(cut)?;
@@ -957,6 +966,25 @@ pub(super) async fn move_cut_blocks_in_tx(
     for id in gone {
         deleted.push(crud::delete_block_in_tx(tx, state, device_id, id).await?);
     }
+    // Only the names that stay: a page above that went back to the Trash holds none.
+    let taken: HashSet<&str> = deleted
+        .iter()
+        .flat_map(|gone| gone.effects.deleted_cohort.iter().map(String::as_str))
+        .collect();
+    let kept: Vec<&String> = restored
+        .iter()
+        .filter(|id| !taken.contains(id.as_str()))
+        .collect();
+    crud::reject_taken_names(tx, &kept).await?;
+    let rows = live_content_under_in_tx(tx, &cut_json).await?;
+    Ok(Some((rows, CutMoved { restored, deleted })))
+}
+
+/// The live content blocks `ids_json` names and what is under them, in document order.
+async fn live_content_under_in_tx(
+    tx: &mut CommandTx,
+    ids_json: &str,
+) -> Result<Vec<BlockRow>, AppError> {
     // The recursion's ORDER BY makes it depth-first, so the rows come out in
     // document order; CROSS JOIN keeps it.
     let rows = sqlx::query_as!(
@@ -975,11 +1003,11 @@ pub(super) async fn move_cut_blocks_in_tx(
                   b.page_id AS "page_id: BlockId"
              FROM moved CROSS JOIN blocks b ON b.id = moved.id
             WHERE b.block_type = 'content'"#,
-        cut_json,
+        ids_json,
     )
     .fetch_all(&mut ***tx)
     .await?;
-    Ok(Some((rows, CutMoved { restored, deleted })))
+    Ok(rows)
 }
 
 /// What [`move_cut_blocks_in_tx`] restored and deleted, whose links and search

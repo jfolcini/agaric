@@ -1985,8 +1985,8 @@ pub(crate) async fn rederive_ids_of_restored(
 }
 
 /// Restore the blocks `ids` as [`restore_blocks_by_ids_inner`] does, inside the
-/// caller's transaction, which runs [`repair_restored`] on the returned ids once
-/// it has committed. `None`, and nothing written, unless `ids` names blocks that
+/// caller's transaction, which runs [`reject_taken_names`] on what stays of the
+/// returned ids, and [`repair_restored`] on them all once it has committed. `None`, and nothing written, unless `ids` names blocks that
 /// are all in the Trash.
 pub(crate) async fn restore_in_tx(
     tx: &mut CommandTx,
@@ -2002,7 +2002,6 @@ pub(crate) async fn restore_in_tx(
     let now = crate::db::now_ms();
     let restored = append_restores_in_tx(tx, device_id, materializer, &roots, now).await?;
     rederive_ids_of_restored(tx, &restored).await?;
-    reject_taken_names(tx, &restored).await?;
     Ok(Some(restored))
 }
 

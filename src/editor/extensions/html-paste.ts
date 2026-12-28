@@ -404,9 +404,11 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
  * so a line reads the same as it does pasted as a block: marks, links, images,
  * math and refs. Plain text, a task line and a bare URL are left to the
  * default paste, `TaskPaste` and `ExternalLink`, and so is a line whose nodes
- * this editor's schema cannot hold.
+ * this editor's schema cannot hold. Plain words copied in Agaric (`ours`) go in
+ * here: the default paste would read them from the HTML, less the spaces at
+ * their ends.
  */
-export function pasteOneLine(view: EditorView, text: string): boolean {
+export function pasteOneLine(view: EditorView, text: string, ours = false): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
   const nodes = parseLine(line)
@@ -423,7 +425,7 @@ export function pasteOneLine(view: EditorView, text: string): boolean {
     )
     return false
   }
-  if (fragment.eq(Fragment.from(schema.text(line)))) return false
+  if (!ours && fragment.eq(Fragment.from(schema.text(line)))) return false
   view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)))
   return true
 }
@@ -496,7 +498,7 @@ export const HtmlPaste = Extension.create({
               const text = own?.text ?? plainText
               if (isTaskPasteLine(text, view.state)) return false
               if (!isBlockPaste(text) && (inside || !needsBlockPath(text))) {
-                return pasteOneLine(view, text)
+                return pasteOneLine(view, text, own !== null)
               }
               dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
               return true
