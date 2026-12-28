@@ -8,7 +8,6 @@
  */
 
 import type { Node as PMNode, ResolvedPos, Schema } from '@tiptap/pm/model'
-import { Transform } from '@tiptap/pm/transform'
 import type { StoreApi } from 'zustand'
 
 import { deleteBlocks } from '@/components/block-tree/copy-blocks'
@@ -44,9 +43,12 @@ function around(pos: ResolvedPos): string | null {
 }
 
 /** The one text that is left of `first` and `last`; null where they do not join. */
-function joinedText(first: HighlightedPart, last: HighlightedPart): string | null {
+async function joinedText(first: HighlightedPart, last: HighlightedPart): Promise<string | null> {
   if (first.cutInto || last.cutInto) return null
-  if (first === last) return markdown(new Transform(first.doc).delete(first.from, first.to).doc)
+  if (first === last) {
+    const { Transform } = await import('@tiptap/pm/transform')
+    return markdown(new Transform(first.doc).delete(first.from, first.to).doc)
+  }
   const inFirst = around(first.doc.resolve(first.from))
   if (inFirst === null || inFirst !== around(last.doc.resolve(last.to))) return null
   const rest = last.doc.slice(last.to, last.doc.content.size)
@@ -98,7 +100,7 @@ export async function removeHighlight(
     if (top === first.block) pages.unshift({ pageId, store, top })
     else if (top !== undefined) pages.push({ pageId, store, top })
   })
-  const joined = pages.length === 1 ? joinedText(first, last) : null
+  const joined = pages.length === 1 ? await joinedText(first, last) : null
   // The new text of each end that stays, null where it stays as it is.
   const ends = new Map<HighlightedPart, string | null>()
   const trim = (end: HighlightedPart, rest: PMNode) => {

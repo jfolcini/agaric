@@ -1447,7 +1447,7 @@ export function BlockTree({
     zoomToRoot,
     zoomIn: handleZoomIn,
   })
-  useBlockPaste(pageStore, clearSelected)
+  useBlockPaste(pageStore, handleCopy)
 
   // ── Click on whitespace within block tree closes editor ──
   const handleContainerPointerDown = useCallback(

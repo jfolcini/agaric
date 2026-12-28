@@ -112,6 +112,31 @@ describe('useBlockCopy', () => {
     expect(day.getState().blocks).toHaveLength(1)
   })
 
+  it('a cut of selected blocks selects the one above, or else the one below', async () => {
+    const day = dayOf('DAY_0', 'A', 'B', 'C')
+    day.setState({ removeMany: vi.fn().mockResolvedValue({ failed: [] }) })
+    const { copy } = setup(day)
+    const afterCut = async (...ids: string[]) => {
+      useBlockStore.setState({ selectedBlockIds: ids })
+      await copy(ids, true)
+      return useBlockStore.getState().selectedBlockIds
+    }
+    expect(await afterCut('B', 'C')).toEqual(['A'])
+    expect(await afterCut('A', 'B')).toEqual(['C'])
+    // With none left it selects nothing: `clearSelected` is a spy here.
+    expect(await afterCut('A', 'B', 'C')).toEqual(['A', 'B', 'C'])
+
+    // Not where the user went on to edit, nor for a block that was not selected.
+    useBlockStore.setState({ selectedBlockIds: ['B'], focusedBlockId: null })
+    const cut = copy(['B'], true)
+    useBlockStore.setState({ selectedBlockIds: [], focusedBlockId: 'C' })
+    await cut
+    expect(useBlockStore.getState()).toMatchObject({ selectedBlockIds: [], focusedBlockId: 'C' })
+    useBlockStore.setState({ focusedBlockId: null })
+    await copy(['B'], true)
+    expect(useBlockStore.getState().selectedBlockIds).toEqual([])
+  })
+
   it('at the caret it takes the key, but not on a blank block', async () => {
     const day = dayOf('DAY_0', 'A')
     expect(setup(day, 'A', true).copyAtCaret(false)).toBe(false)

@@ -10,6 +10,7 @@ Issue #7964, row 13, the last one. Built on the pasting half (session 5403). A h
 - The undo store keeps a stack per page. `holdUndoWhile` now takes the other pages an action writes to and records those writes on the first page's entry, so one `Ctrl+Z` brings back both days of the journal. The cap of 200 refs on an entry is for typing; one action goes up to what one `undo_ops` call takes, or a cut of a few hundred blocks needed two undos.
 - With a highlight no editor has the focus, so a paste pressed right after `Ctrl+X` goes to the page's body. `copy-in-flight.ts` held only pastes into an editor. It holds that one too now, and sends it to the editor the cut left the caret in. Selected blocks have a paste of their own (`use-block-paste.ts`), so a held one is not sent to the body.
 - A highlight that is copied or cut clears what the last cut of whole blocks remembered: words paste as new blocks, also where they read the same.
+- A cut of selected blocks now selects the block above them, or the one below, as a cut with the caret puts the caret there: with nothing selected, a `Ctrl+V` right after it did nothing. The key goes through `useBlockCopy`'s `copy`, as the bar and the menu do. A held paste looks up what is selected once the cut is done, as the block it was pressed on is gone. A cut over two days selects in the day of the block selected last, where a paste went before the cut too.
 - A letter typed over such a highlight does nothing, as before.
 
 Traps:
@@ -25,6 +26,8 @@ The browser tests are in `e2e/copy-blocks.spec.ts`, *Removing a highlight over b
 - `highlight-copy.ts`: no `cutInto` (*an embed the highlight ends in*: the embed is gone).
 - `copy-in-flight.ts`: only a paste into an editor held (*a few hundred blocks*: nothing is pasted). It survived until the spec slowed the clipboard's write.
 - `undo.ts`: one action under the cap for typing (*a few hundred blocks*: one undo brings the blocks between back, but leaves the join).
+
+A cut of selected blocks: *of a selected block by the key* / *by the menu leaves a neighbour selected* and *on a selected block, after a cut* in `e2e/paste-lands.spec.ts` were red before the change (nothing selected; the block not pasted).
 
 The unit tests' reds are the killed mutants of `node scripts/run-mutation.mjs`, with the changed modules added to `stryker.modules.mjs` for the run. The first run found one test that could not fail for the table rule and gaps in the order of the moves; a bug in that order had already shown in the unit test of *what follows the highlight*. What still survives in the changed lines are guards for the type checker and default values. The rest is older code the browser specs cover.
 

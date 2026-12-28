@@ -153,6 +153,7 @@ A folded bulleted block shows a ring around its bullet instead of a chevron unti
 ## Copying blocks
 
 With only the caret in a block, `Ctrl+C` copies the block and everything under it, what a fold hides included, and `Ctrl+X` cuts it and leaves the caret in the block before it.
+A cut of selected blocks selects the block above them, or the one below if there is none above, so `Ctrl+V` right after it lands there.
 With text selected, both take the text, and so do *Cut* and *Copy* in the block menu.
 In an empty block with nothing under it they do nothing, and the clipboard keeps what it had.
 

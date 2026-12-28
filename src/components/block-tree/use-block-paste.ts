@@ -18,7 +18,8 @@
 import { useEffect } from 'react'
 import type { StoreApi } from 'zustand'
 
-import { cutBlocks, reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
+import { reportCopyFailed, selectionByPage } from '@/components/block-tree/copy-blocks'
+import type { BlockCopy } from '@/components/block-tree/use-block-copy'
 import { pastedInput } from '@/editor/pasted-input'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { readText } from '@/lib/clipboard'
@@ -100,10 +101,7 @@ export async function pasteFromClipboard(anchorId: string): Promise<void> {
   }
 }
 
-export function useBlockPaste(
-  pageStore: StoreApi<PageBlockState>,
-  clearSelected: () => void,
-): void {
+export function useBlockPaste(pageStore: StoreApi<PageBlockState>, copy: BlockCopy['copy']): void {
   useEffect(() => {
     /** The selection, if this tree's page holds its last block and `event` is not a field's. */
     const ownSelection = (event: Event): string[] | null => {
@@ -122,15 +120,19 @@ export function useBlockPaste(
       if (selected === null) return
       if (isCut) {
         e.preventDefault()
-        const cut = cutBlocks(selectionByPage(pageStore, selected), clearSelected)
-        void holdPastesUntil(cut).catch(reportCopyFailed)
+        holdPastesUntil(copy(selected, true)).catch(reportCopyFailed)
         return
       }
       clearTimeout(readInstead)
-      readInstead = setTimeout(
-        () => void pasteFromClipboard(anchorOf(selected)),
-        PASTE_EVENT_WAIT_MS,
-      )
+      const pasteBelowSelection = async () => {
+        await copyInFlight()
+        // A cut that was under way has selected another block.
+        const { selectedBlockIds } = useBlockStore.getState()
+        await pasteFromClipboard(
+          anchorOf(selectedBlockIds.length > 0 ? selectedBlockIds : selected),
+        )
+      }
+      readInstead = setTimeout(() => void pasteBelowSelection(), PASTE_EVENT_WAIT_MS)
     }
     const onPaste = (e: ClipboardEvent): void => {
       const selected = ownSelection(e)
@@ -152,5 +154,5 @@ export function useBlockPaste(
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('paste', onPaste)
     }
-  }, [pageStore, clearSelected])
+  }, [pageStore, copy])
 }
