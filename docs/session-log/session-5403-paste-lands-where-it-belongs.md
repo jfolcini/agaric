@@ -11,11 +11,27 @@ Issue #7964, "Pasting and moving", rows 6, 7, 8 and 11. Built on the one-documen
 - What a cut remembers is in memory. After a restart of the app a paste makes copies, and the cut blocks are in the Trash.
 - A paste on a selection takes the web view's own `paste` event. WebKitGTK fires it with no editor focused, before the fallback, and with the HTML, also of what the clipboard plugin wrote; its `clipboardData.types` can be empty while `getData` answers, so the code never asks `types`. `navigator.clipboard.read()` answers there for what Agaric copied, right after a key or click, and refuses another program's clipboard, so a paste from a menu reads another program's text alone on Linux. `enable_clipboard_access` would lift that, but only a window built in Rust takes it, and ours comes from `tauri.conf.json`.
 - The fixtures of Notion, Google Docs, Word, Logseq and Obsidian are written by hand after the known shape of their clipboard, not captured from the apps.
+- Built beside "Selecting and copying" (session 5402) and brought onto it once that had landed: `cutBlocks` in `copy-blocks.ts` is the one cut, `copiedDocumentText` in `pasted-input.ts` the one reader of an Agaric copy. Page mode's own cut keeps its blocks as a closed slice, so a paste cannot join them to the line.
 - The mock's clipboard plugin writes the browser's clipboard too. They are one on a real system, and a pressed `Ctrl+V` pastes from the browser's.
 
 ## Reds
 
-- `npx playwright test e2e/paste-lands.spec.ts` on `main`'s frontend and mock: 9 of 10 red, each on the block list it reads back (`Hello world- Food`, `HelloFood`, new ids where the cut ones belong). Paragraphs in the middle of a line split it before as well.
+- The first ten tests of `e2e/paste-lands.spec.ts`, run on the mock before the spec was listed in `REAL_BACKEND_SPECS`, with `main`'s frontend and mock: 9 red, each on the block list it reads back (`Hello world- Food`, `HelloFood`, new ids where the cut ones belong). Paragraphs in the middle of a line split it before as well.
 - `tests/commands/paste_blocks_tests.rs`: 6 of its first 7 red before the backend change. The two-device tests (`block_move_across_spaces_tests.rs`) were written after it and are red when a paste takes the text instead of the cut blocks.
 - `e2e-tauri/block-clipboard.e2e.ts`, the web page's list, red when `pasteBelow` gets no HTML. With the `paste` listener alone switched off it stays green, since the fallback then reads the HTML.
-- `clipboard-html.test.ts`: 5 of 6 fixtures red before `normalizeClipboardHtml`.
+- `clipboard-html.test.ts`: 5 of its first 6 fixtures red with `main`'s `html-to-blocks.ts`, 4 of 6 without `normalizeClipboardHtml` alone.
+
+## The independent review
+
+Fifteen findings. All are fixed but the last part of the second.
+
+- Blocks cut or copied in page mode joined the line they were pasted into, and a second paste lost their formatting.
+- Page mode's `Ctrl+Z` left a paste that had gone through the backend, and took back the typing before it. It takes the paste back now. A page the paste made for a `[[name]]` stays, as it does when the name was typed; the page's own undo takes that too.
+- The same nested list pasted twice went into the first one's last block.
+- A checkbox on one item of a mixed HTML list was lost, and a Word list that starts at an inner level nested wrongly.
+- Cut blocks came back as copies where their page had been deleted since and another page has its name now, and landed one place off where a deleted parent of theirs had stood above the caret.
+- Plain words copied with a space at an end lost it, and in page mode a line break inside them made blocks.
+- Blocks cut and pasted over several blocks in page mode were copies. They are the cut blocks now, and one undo brings back what they replaced.
+- Two reds in this log were described wrongly; corrected above.
+
+Each fix that shows in the app has a test in `e2e/paste-lands.spec.ts`; the two backend ones are in `paste_blocks_tests.rs` and the `paste_blocks` fixture.
