@@ -16,7 +16,7 @@ export function rememberPaste(text: string, last: string, top: string): void {
  */
 export function pasteAgainBelow(
   text: string,
-  blockId: string,
+  blockId: string | null,
   rows: readonly { id: string; depth: number }[],
 ): string | null {
   if (lastNested?.last !== blockId || lastNested.text !== text) return null

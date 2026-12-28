@@ -78,6 +78,7 @@ import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
 import { inlineSize, posBeforeTail } from '@/components/block-tree/paste-into-block'
 import { onlyBlockPathReads, pasteOneLine, spliceAround } from '@/editor/extensions/html-paste'
+import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import { parse } from '@/editor/markdown-serializer'
 import {
   blockIndex,
@@ -94,7 +95,7 @@ import {
   parseUsableHtmlBody,
 } from '@/editor/pasted-input'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
-import { blockIdOf, holdsId } from '@/editor/token-ids'
+import { blockIdOf, holdsContent, holdsId } from '@/editor/token-ids'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
@@ -174,34 +175,22 @@ export function pastedBlocks(text: string, written = false): PastedBlock[] {
   })
 }
 
-/** A list or task line with text, as block mode tells one: `-`, `*`, `+`, `1.` or `1)`. */
-const LIST_LINE = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/
-
 /** The lines of `text` that hold something. */
 function filledLines(text: string): string[] {
   return text.split(/\r\n?|\n/).filter((line) => line.trim() !== '')
 }
 
-const HEADING_LINE = /^#{1,6}\s+\S/
-const TASK_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\[.\]\s/
-/** What makes one line an item or a heading. */
-const LINE_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)]|#{1,6})\s+/
-
-/** Whether `node` holds nothing: no text, no chip, no rule. */
-function isBlank(node: PMNode): boolean {
-  let blank = true
-  node.descendants((child) => {
-    if (child.isLeaf && !child.isTextblock) blank = false
-    return blank
-  })
-  return blank
-}
+/**
+ * What makes one line with text a list item, as block mode tells one (`-`, `*`, `+`, `1.` or `1)`),
+ * or a heading, whose `#`s it captures.
+ */
+const LINE_MARKER = /^(?:\s*(?:[-*+]|\d{1,9}[.)])|(#{1,6}))\s+(?=\S)/
 
 /** Whether `selection` leaves nothing of the block it is in, or is of whole blocks. */
 function leavesBlank({ $from, $to }: Selection): boolean {
   if ($from.depth === 0) return true
   const before = $from.node(1).cut(0, $from.pos - $from.start(1))
-  return isBlank(before) && ($to.depth === 0 || isBlank($to.node(1).cut($to.pos - $to.start(1))))
+  return !holdsContent(before) && !holdsContent($to.node(1).cut($to.pos - $to.start(1)))
 }
 
 /**
@@ -210,14 +199,16 @@ function leavesBlank({ $from, $to }: Selection): boolean {
  * element as browsers copy it, unless it is a task. A heading is one where nothing else is.
  */
 function asBlocks(text: string, selection: Selection, fromHtml: boolean): PastedBlock[] | null {
-  const [line, ...more] = filledLines(text)
-  if (line === undefined || insideListOrTable(selection.$from)) return null
-  if (more.length === 0) {
-    const blank = leavesBlank(selection)
-    const isItem = LIST_LINE.test(line) && (blank || !fromHtml || TASK_ITEM.test(line))
-    if (!isItem && !(blank && HEADING_LINE.test(line))) return null
+  if (insideListOrTable(selection.$from)) return null
+  const isBlock = (line: string): boolean => {
+    const marker = LINE_MARKER.exec(line)
+    if (marker === null) return false
+    if (leavesBlank(selection)) return true
+    const isTask = pastedTaskParagraph(line.replace(LINE_MARKER, '- ')) !== null
+    return marker[1] === undefined && (!fromHtml || isTask)
   }
-  return pastedBlocks(text, fromHtml)
+  const lines = filledLines(text)
+  return lines.length > 1 || lines.some(isBlock) ? pastedBlocks(text, fromHtml) : null
 }
 
 /** `blocks` as new blocks under `depth`. */
@@ -236,15 +227,16 @@ type Landing = 'inText' | 'inPlace' | 'above' | 'below'
 
 /** Where `blocks` go at `pos` of `block`, as the backend's `PasteSplice::landing` has it. */
 function landingOf(blocks: readonly PastedBlock[], block: PMNode, pos: number): Landing {
-  const joins = blocks.length === 1 || !(isBlank(block.cut(0, pos)) || isBlank(block.cut(pos)))
+  const inside = holdsContent(block.cut(0, pos)) && holdsContent(block.cut(pos))
+  const joins = blocks.length === 1 || inside
   if (joins && blocks.every((pasted) => pasted.plain)) return 'inText'
   return landingBeside(block, pos)
 }
 
 /** Where blocks that join no text go at `pos` of `block`. */
 function landingBeside(block: PMNode, pos: number): Landing {
-  if (!isBlank(block.cut(0, pos))) return 'below'
-  return isBlank(block.cut(pos)) ? 'inPlace' : 'above'
+  if (holdsContent(block.cut(0, pos))) return 'below'
+  return holdsContent(block.cut(pos)) ? 'above' : 'inPlace'
 }
 
 /** The position after the block at `index` of `doc` and what is nested under it. */
@@ -259,11 +251,11 @@ function endOfOutline(doc: PMNode, index: number): number {
 }
 
 /** Whether `slice` is whole blocks cut from this page, as `page-copy.ts` hands them on. */
-const holdsWholeBlocks = ({ content, openStart, openEnd }: Slice): boolean =>
-  openStart === 0 && openEnd === 0 && content.firstChild?.type.name === PAGE_BLOCK
+const holdsWholeBlocks = ({ content, openStart }: Slice): boolean =>
+  openStart === 0 && content.firstChild?.type.name === PAGE_BLOCK
 
 /** What made room for a paste yet to land, whose undo takes both back. */
-const roomKey = new PluginKey<Transaction | null>('pagePasteRoom')
+const roomKey = new PluginKey<Transaction | null>()
 
 /** Mark `tr` as making room for the paste that follows it. */
 export const makeRoom = (tr: Transaction): Transaction => closeHistory(tr).setMeta(roomKey, tr)
@@ -279,28 +271,27 @@ function landNodes(
   nodesAt: (depth: number) => PMNode[],
   landing: (block: PMNode, pos: number) => Landing,
 ): number[] {
-  const { selection } = view.state
   const { tr } = view.state
   const room = roomKey.getState(view.state)
   // One undo with what made room for it, else its own, apart from what was typed just before.
   if (room) tr.setMeta('appendedTransaction', room).setMeta(roomKey, null)
   else closeHistory(tr)
-  if (!selection.empty) tr.deleteSelection()
   // Whole blocks deleted leave an empty one in their place.
-  const { $from } = TextSelection.near(tr.doc.resolve(tr.mapping.map(selection.from)))
+  const { $from } = tr.deleteSelection().selection
   const block = $from.node(1)
   const pos = $from.pos - $from.start(1)
   const place = landing(block, pos)
   const again =
-    place === 'below' && isBlank(block.cut(pos))
-      ? pasteAgainBelow(text, blockIdOf(block) ?? '', treeRows(tr.doc))
+    place === 'below' && !holdsContent(block.cut(pos))
+      ? pasteAgainBelow(text, blockIdOf(block), treeRows(tr.doc))
       : null
-  const index = blockIndex(tr.doc, again ?? '') ?? $from.index(0)
-  const depth = depthOf(place === 'below' ? tr.doc.child(index) : block)
+  const index = again === null ? $from.index(0) : (blockIndex(tr.doc, again) as number)
+  const depth = depthOf(tr.doc.child(index))
   const nodes = nodesAt(depth)
   if (place === 'inText') {
-    // Open at both ends, as ProseMirror leaves the slice of a text paste.
+    // The caret, and not a rule after what was deleted, which the deletion selects.
     tr.setSelection(TextSelection.create(tr.doc, $from.pos))
+    // Open at both ends, as ProseMirror leaves the slice of a text paste.
     view.dispatch(tr.replaceSelection(Slice.maxOpen(Fragment.from(nodes))).scrollIntoView())
     return []
   }
@@ -326,7 +317,8 @@ function landNodes(
   view.dispatch(tr.scrollIntoView())
   const pasted = places.map((p) => view.state.doc.nodeAt(p) as PMNode)
   const top = pasted.findLast((node) => depthOf(node) === depth)
-  rememberPaste(text, blockIdOf(pasted.at(-1) as PMNode) ?? '', blockIdOf(top as PMNode) ?? '')
+  const idOf = (node: PMNode | undefined): string => blockIdOf(node as PMNode) as string
+  rememberPaste(text, idOf(pasted.at(-1)), idOf(top))
   return places
 }
 
@@ -367,8 +359,8 @@ function pasteBlocksAt(
   if (places.length === 0) return
   const { doc } = view.state
   blocks.forEach(({ listStyle }, k) => {
-    const id = blockIdOf(doc.nodeAt(places[k] as number) as PMNode)
-    if (listStyle !== 'none' && id !== null) setStyle(id, listStyle)
+    const id = blockIdOf(doc.nodeAt(places[k] as number) as PMNode) as string
+    if (listStyle !== 'none') setStyle(id, listStyle)
   })
 }
 
@@ -512,7 +504,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     let pasting: boolean
     // Whether this paste is a plain-text one (Shift, or `pasteText`): set by the parse, which
     // ProseMirror runs before `handlePaste` for a paste it reads as text, and cleared by each
-    // paste's DOM event and by the `handlePaste` that reads it.
+    // paste's DOM event and by the `handlePaste` that reads it, as `pasteOwn` fires none.
     let plainPaste: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
@@ -520,7 +512,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       if (!view.isDestroyed) view.pasteHTML(html)
     }
     /** Paste `text`, what `html` holds as Document text. */
-    const pasteDocument = (view: EditorView, html: string, text: string, ours = false): void => {
+    const pasteDocument = (view: EditorView, html: string, text: string, ours: boolean): void => {
       const { selection } = view.state
       const blocks = asBlocks(text, selection, true)
       const line = leavesBlank(selection) ? text : text.replace(LINE_MARKER, '')
@@ -531,7 +523,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     const pasteConverted = async (view: EditorView, html: string, body: ParentNode) => {
       try {
         const text = await htmlToDocument(body)
-        if (!view.isDestroyed) pasteDocument(view, html, text)
+        if (!view.isDestroyed) pasteDocument(view, html, text, false)
       } catch (err) {
         logger.warn('pagePaste', 'HTML conversion failed; pasting it as it is', undefined, err)
         pasteOwn(view, html)
@@ -558,8 +550,10 @@ export const PagePaste = Extension.create<PagePasteOptions>({
         return read === null ? null : Slice.empty
       }
       // A drop, which ProseMirror lands itself.
-      const blocks = filledLines(text).length > 1 ? pastedBlocks(text) : []
-      if (blocks.length === 0 || insideListOrTable($context)) return null
+      if (filledLines(text).length < 2 || insideListOrTable($context)) return null
+      const blocks = pastedBlocks(text)
+      // Front matter reads as no block.
+      if (blocks.length === 0) return null
       const depth = $context.depth === 0 ? 0 : depthOf($context.node(1))
       const nodes = blockNodes($context.doc.type.schema, blocks, depth)
       return new Slice(Fragment.from(nodes), 0, 0)
@@ -574,7 +568,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       if (!takesBlockPath(selection)) return false
       const blockId = blockIdOf(selection.$from.node(1)) as string
       const { from, to } = selection
-      if (over) view.dispatch(view.state.tr.setMeta(roomKey, null))
+      view.dispatch(view.state.tr.setMeta(roomKey, null))
       blockPath({ blockId, input: own, from, to, over })
       return true
     }
@@ -650,7 +644,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
             if (inCode || html !== '' || clipboard.files.length > 0) return false
-            return filledLines(text).length === 1 && pasteOneLine(view, text)
+            return filledLines(text).length === 1 && pasteOneLine(view, text, false)
           },
         },
       }),

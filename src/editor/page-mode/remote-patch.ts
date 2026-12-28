@@ -340,8 +340,8 @@ export function remotePatch(
     written.set(id, markdown)
   }
   // The empty block ProseMirror put in for the last one removed, which those brought in replace.
-  const filled = tr.doc.childCount > 1 && blockIdOf(tr.doc.lastChild as PMNode) === null
-  if (filled) tr.delete(startOf(tr.doc, tr.doc.childCount - 1), tr.doc.content.size)
+  if (blockIdOf(tr.doc.lastChild as PMNode) === null)
+    tr.delete(startOf(tr.doc, tr.doc.childCount - 1), tr.doc.content.size)
   if (tr.docChanged) restoreSelection(tr, ends)
   patchTexts(tr, save, fresh.content, written)
   tr.setMeta('addToHistory', false).setMeta(REMOTE_PATCH, true)

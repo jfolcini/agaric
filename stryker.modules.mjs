@@ -442,7 +442,9 @@ export const MODULES = {
       'src/editor/page-mode/__tests__/page-mode-surface-parity.test.tsx',
     ],
   },
+  // `page-paste.test.ts`: page mode pastes one line through `pasteOneLine`.
   'html-paste': {
+    setup: true,
     src: 'src/editor/extensions/html-paste.ts',
     tests: [
       'src/editor/extensions/__tests__/html-paste.test.ts',
@@ -450,6 +452,7 @@ export const MODULES = {
       'src/editor/extensions/__tests__/html-paste-import-failure.test.ts',
       'src/editor/__tests__/html-to-blocks.test.ts',
       'src/editor/page-mode/__tests__/page-mode-surface-parity.test.tsx',
+      'src/editor/page-mode/__tests__/page-paste.test.ts',
     ],
   },
   'in-page-find-replace': {

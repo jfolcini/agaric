@@ -497,6 +497,22 @@ describe('cut and paste', () => {
     ])
   })
 
+  it('words cut from a block and pasted where another starts leave both their ids', () => {
+    const ed = build([
+      [A, 0, 'one'],
+      [B, 0, 'two words'],
+    ])
+    const html = cut(ed, posIn(ed, 1, 0), posIn(ed, 1, 4))
+    caret(ed, 0, 0)
+
+    pasteForms(ed.view, '', html)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'two one'],
+      [B, 0, 'words'],
+    ])
+  })
+
   it('a cut of a block’s start leaves the id on the rest of the block', () => {
     const ed = build([
       [A, 0, 'one'],

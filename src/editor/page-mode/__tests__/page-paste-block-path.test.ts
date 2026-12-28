@@ -10,7 +10,9 @@ import { Editor } from '@tiptap/core'
 import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { pasteForms } from '@/editor/extensions/copy-forms'
 import { idMinter, posIn, rowsOf } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
 import { pageDocContent } from '@/editor/page-mode/page-document'
 import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
 import {
@@ -18,12 +20,14 @@ import {
   caretAtJoin,
   goesToBlockPath,
   landOnBlockPath,
+  makeRoom,
   mapPaste,
   pageSplice,
   pasteAsText,
 } from '@/editor/page-mode/page-paste'
 import { copiedDocumentText } from '@/editor/pasted-input'
 import type { BlockRow, PasteInput } from '@/lib/bindings'
+import { lastCopied } from '@/lib/clipboard'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
@@ -447,6 +451,13 @@ describe('the splice of a range at its block’s edges', () => {
   })
 })
 
+/** Copy or cut `ed`'s selection, or paste, as the keys do, with the clipboard `data`. */
+function send(ed: Editor, type: 'copy' | 'cut' | 'paste', data: DataTransfer): void {
+  ed.view.dom.dispatchEvent(
+    new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true }),
+  )
+}
+
 describe('blocks of ours pasted in page mode (#7964)', () => {
   const PAGE = [
     { id: 'A', depth: 0, content: 'task' },
@@ -454,13 +465,6 @@ describe('blocks of ours pasted in page mode (#7964)', () => {
     { id: 'B', depth: 0, content: 'other' },
     { id: 'C', depth: 0, content: 'stays' },
   ]
-
-  /** Cut `ed`'s selection, or paste, as the keys do, with the clipboard `data`. */
-  function send(ed: Editor, type: 'cut' | 'paste', data: DataTransfer): void {
-    ed.view.dom.dispatchEvent(
-      new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }
 
   /** Cut from `from` to `to` in a page, then open another and paste there. */
   function cutThenPasteElsewhere(from: [number, number], to: [number, number]): DataTransfer {
@@ -512,6 +516,297 @@ describe('blocks of ours pasted in page mode (#7964)', () => {
     expect(rowsOf(ed.state.doc).map(([id]) => id)).toEqual(
       expect.arrayContaining(['A', 'A1', 'B', 'C']),
     )
+  })
+})
+
+describe('whole blocks cut and pasted in their page (#7964)', () => {
+  /** A page holding `rows` by name, which is also each block's text. */
+  function openRows(rows: ReadonlyArray<[name: string, depth: number]>) {
+    seedBlocks()
+    const pageId = dispatch('create_page_in_space', {
+      parentId: null,
+      content: 'Cut from',
+      spaceId: SCOPE.space_id,
+    }) as string
+    const above: string[] = [pageId]
+    const names = new Map<string, string>()
+    const blocks = rows.map(([content, depth]) => {
+      const block = dispatch('create_block', {
+        blockType: 'content',
+        content,
+        parentId: above[depth],
+        index: null,
+        scope: SCOPE,
+      }) as BlockRow
+      above[depth + 1] = block.id
+      names.set(block.id, content)
+      return { id: block.id, depth, content }
+    })
+    const ed = open(blocks)
+    const idOf = (name: string) => blocks.find(({ content }) => content === name)?.id as string
+    /** Each block by the name of the one it was, `new` for one it was not. */
+    const shown = (): Array<[string, number]> =>
+      rowsOf(ed.state.doc).map(([id, depth]) => [names.get(id) ?? 'new', depth])
+    return { ed, idOf, shown }
+  }
+
+  /** Cut the blocks `names`, with what is under them, as the menu does. */
+  async function cutBlocks({ ed, idOf }: ReturnType<typeof openRows>, names: string[]) {
+    await copyPageBlocks(ed.view, names.map(idOf), true)
+  }
+
+  /** Paste what is on the clipboard as Ctrl+V does. */
+  function pasteCopied(ed: Editor): void {
+    const { text, html } = lastCopied() as NonNullable<ReturnType<typeof lastCopied>>
+    pasteForms(ed.view, text, html)
+  }
+
+  it.each([
+    [
+      'at the end of a line, below what is under it',
+      5,
+      [
+        ['line', 1],
+        ['under', 2],
+        ['cut', 1],
+        ['kid', 2],
+        ['last', 0],
+      ],
+    ],
+    [
+      'inside a line, below it',
+      2,
+      [
+        ['line', 1],
+        ['under', 2],
+        ['cut', 1],
+        ['kid', 2],
+        ['last', 0],
+      ],
+    ],
+    [
+      'at the start of a line, above it',
+      0,
+      [
+        ['cut', 1],
+        ['kid', 2],
+        ['line', 1],
+        ['under', 2],
+        ['last', 0],
+      ],
+    ],
+  ])('move there under their ids, at its depth: %s', async (_, offset, moved) => {
+    const page = openRows([
+      ['top', 0],
+      ['line', 1],
+      ['under', 2],
+      ['cut', 0],
+      ['kid', 1],
+      ['last', 0],
+    ])
+    const { ed, shown } = page
+    await cutBlocks(page, ['cut'])
+    const left = shown()
+    ed.commands.setTextSelection(posIn(ed, 1, Math.min(offset, 'line'.length)))
+
+    pasteCopied(ed)
+
+    expect(shown()).toEqual([['top', 0], ...moved])
+    const { $head } = ed.state.selection
+    expect([$head.parent.textContent, $head.parentOffset]).toEqual(['kid', 'kid'.length])
+    ed.commands.undo()
+    expect(shown()).toEqual(left)
+    expect(routed).toEqual([])
+  })
+
+  it('take the place of an empty block under their ids, the first deeper than the next', async () => {
+    const page = openRows([
+      ['one', 0],
+      ['deep', 1],
+      ['two', 0],
+      ['', 0],
+      ['last', 0],
+    ])
+    const { ed, shown } = page
+    await cutBlocks(page, ['deep', 'two'])
+    ed.commands.setTextSelection(posIn(ed, 1, 0))
+
+    pasteCopied(ed)
+
+    expect(shown()).toEqual([
+      ['one', 0],
+      ['deep', 1],
+      ['two', 0],
+      ['last', 0],
+    ])
+  })
+
+  it('come from a deeper level to that of the line', async () => {
+    const page = openRows([
+      ['top', 0],
+      ['kid', 1],
+      ['last', 0],
+    ])
+    await cutBlocks(page, ['kid'])
+    page.ed.commands.setTextSelection(posIn(page.ed, 1, 'last'.length))
+
+    pasteCopied(page.ed)
+
+    expect(page.shown()).toEqual([
+      ['top', 0],
+      ['last', 0],
+      ['kid', 0],
+    ])
+  })
+
+  it('from the menu after a block: one undo takes back the paste and not what was typed before', async () => {
+    const page = openRows([
+      ['one', 0],
+      ['cut', 0],
+      ['last', 0],
+    ])
+    const { ed, idOf, shown } = page
+    await cutBlocks(page, ['cut'])
+    ed.commands.setTextSelection(posIn(ed, 0, 3))
+    ed.commands.insertContent('!')
+    vi.spyOn(navigator.clipboard, 'readText').mockResolvedValue(lastCopied()?.text as string)
+    // Each step past the time in which the history joins two by itself.
+    let now = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000))
+
+    await pasteAfterBlock(ed.view, idOf('one'))
+
+    expect(shown()).toEqual([
+      ['one', 0],
+      ['cut', 0],
+      ['last', 0],
+    ])
+    ed.commands.undo()
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual(['one!', 'last'])
+  })
+
+  it('go to the block path as a copy when pasted again', async () => {
+    const page = openRows([
+      ['cut', 0],
+      ['kid', 1],
+      ['last', 0],
+    ])
+    const { ed, idOf, shown } = page
+    await cutBlocks(page, ['cut'])
+    ed.commands.setTextSelection(posIn(ed, 0, 4))
+    pasteCopied(ed)
+    const moved = shown()
+    ed.commands.setTextSelection(posIn(ed, 0, 4))
+    pasteCopied(ed)
+
+    expect(shown()).toEqual(moved)
+    expect(routed.map(({ blockId, input }) => [blockId, input.kind])).toEqual([
+      [idOf('last'), 'blocks'],
+    ])
+  })
+})
+
+describe('blocks of ours pasted where the block path cannot take them, or needs room first (#7964)', () => {
+  /** Put `texts` on the clipboard as blocks copied in another page. */
+  function copyBlocksOf(...texts: string[]): DataTransfer {
+    const ed = open([...texts, 'end'].map((content, i) => ({ id: `S${i}`, depth: 0, content })))
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 0), to: posIn(ed, texts.length, 0) })
+    const data = new DataTransfer()
+    send(ed, 'copy', data)
+    ed.destroy()
+    return data
+  }
+
+  const TWO = [
+    { id: 'A', depth: 0, content: 'Hello world' },
+    { id: 'B', depth: 0, content: 'next' },
+  ]
+  const texts = (ed: Editor) => rowsOf(ed.state.doc).map(([, , markdown]) => markdown)
+
+  it('over words of a line, leave the document as it is until they land, with no room made', () => {
+    const data = copyBlocksOf('one', 'two')
+    const ed = open(TWO)
+    const range = { from: posIn(ed, 0, 6), to: posIn(ed, 0, 11) }
+    ed.commands.setTextSelection(range)
+
+    send(ed, 'paste', data)
+
+    expect(routed).toEqual([expect.objectContaining({ blockId: 'A', ...range })])
+    expect(routed[0]?.over).toBeFalsy()
+    expect(texts(ed)).toEqual(['Hello world', 'next'])
+  })
+
+  it('over several blocks, take those out first, and a paste made later has an undo of its own', () => {
+    const data = copyBlocksOf('one', 'two')
+    const ed = open(TWO)
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 5), to: posIn(ed, 1, 4) })
+
+    send(ed, 'paste', data)
+
+    const at = posIn(ed, 0, 5)
+    expect(routed).toEqual([
+      expect.objectContaining({ blockId: 'A', from: at, to: at, over: expect.anything() }),
+    ])
+    expect(texts(ed)).toEqual(['Hello'])
+    paste(ed, '- later')
+    expect(texts(ed)).toEqual(['Hello', 'later'])
+    ed.commands.undo()
+    expect(texts(ed)).toEqual(['Hello'])
+    ed.commands.undo()
+    expect(texts(ed)).toEqual(['Hello world', 'next'])
+  })
+
+  it('leave an undo of its own to a paste made after typing where room was made', () => {
+    const ed = open(TWO)
+    ed.view.dispatch(makeRoom(ed.state.tr.delete(posIn(ed, 0, 5), posIn(ed, 0, 11))))
+    ed.commands.setTextSelection(posIn(ed, 0, 5))
+    ed.commands.insertContent(' typed')
+
+    paste(ed, '- later')
+    ed.commands.undo()
+
+    expect(texts(ed)).toEqual(['Hello typed', 'next'])
+  })
+
+  it('over a rule, take its place in the document', () => {
+    const data = copyBlocksOf('one', 'two')
+    const ed = open([{ id: 'A', depth: 0, content: '---' }])
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, 1)))
+
+    send(ed, 'paste', data)
+
+    expect(routed).toEqual([])
+    expect(texts(ed)).toEqual(['one', 'two'])
+  })
+
+  it('in a list, go in as its lines, and one block as its text with its look', () => {
+    const lines = copyBlocksOf('one', '**two**')
+    const line = copyBlocksOf('**bold**')
+    const LIST = [{ id: 'A', depth: 0, content: '- item' }]
+    const ed = open(LIST)
+    ed.commands.setTextSelection(posIn(ed, 0, 2 + 'item'.length))
+    send(ed, 'paste', line)
+    expect(texts(ed)).toEqual(['- item**bold**'])
+    ed.destroy()
+
+    const other = open(LIST)
+    other.commands.setTextSelection(posIn(other, 0, 2 + 'item'.length))
+    send(other, 'paste', lines)
+
+    expect(texts(other).map((text) => text.trimEnd())).toEqual(['- itemone\n  two'])
+    expect(routed).toEqual([])
+  })
+
+  it('from a list to the next block, one undo takes the paste back', () => {
+    const data = copyBlocksOf('one', 'two')
+    const ed = open([{ id: 'A', depth: 0, content: '- item' }, ...TWO.slice(1)])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 4), to: posIn(ed, 1, 2) })
+
+    send(ed, 'paste', data)
+
+    expect(texts(ed)).toEqual(['- itone\n  two\n  \n  xt'])
+    ed.commands.undo()
+    expect(texts(ed)).toEqual(['- item', 'next'])
   })
 })
 
