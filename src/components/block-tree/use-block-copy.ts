@@ -15,6 +15,7 @@ import {
 import {
   copyHighlight,
   highlightedBlocks,
+  highlightedParts,
   highlightedWords,
 } from '@/components/block-tree/highlight-copy'
 import { removeHighlight } from '@/components/block-tree/highlight-remove'
@@ -132,7 +133,10 @@ export function useBlockCopy({
   useEffect(() => {
     const highlightFrom = (target: EventTarget | null) => {
       const blocks = isEditableTarget(target) ? [] : highlightedBlocks()
-      return storeOwnsBlock(pageStore, blocks[0]?.block.id ?? null) ? blocks : []
+      const schema = rovingEditorRef.current?.editor?.schema
+      // Less a first one that is only touched, which can be the last of the day before.
+      const [first] = schema === undefined ? blocks : highlightedParts(blocks, schema)
+      return storeOwnsBlock(pageStore, first?.block.id ?? null) ? blocks : []
     }
     const onCopy = (e: ClipboardEvent) => {
       if (e.defaultPrevented || isEditableTarget(e.target)) return

@@ -1160,6 +1160,26 @@ test.describe('Removing a highlight over blocks (#7964) @editor @markdown', () =
       [1, 'and its child'],
     ] as const
 
+    test('one that only touches the first day leaves the caret at the join in the second', async ({
+      page,
+    }) => {
+      const { upper, lower, both } = await twoDays(page, [[0, 'upper stays']], LOWER)
+      // From right after its last letter.
+      const lastLetter = await pointAt(text(page, upper.ids[0] as string), 10)
+      const to = await pointAt(text(page, lower.ids[1] as string), 6)
+      await pressAndDrag(page, { ...lastLetter, x: lastLetter.x + 40 }, to)
+      await page.mouse.up()
+      await expect.poll(() => highlighted(page)).toContain('lower goes')
+      await page.keyboard.press('Delete')
+      await expect(page.locator(EDITOR)).toBeFocused()
+      await page.keyboard.type('X')
+      await expect.poll(both).toEqual([
+        [upper.ids[0], 0, 'upper stays'],
+        [lower.ids[0], 0, 'Xkeeps this'],
+        [lower.ids[2], 1, 'and its child'],
+      ])
+    })
+
     test('each keeps its own rest, and one undo in either day brings both back', async ({
       page,
     }) => {

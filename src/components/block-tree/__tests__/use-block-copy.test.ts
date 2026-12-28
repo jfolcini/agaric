@@ -31,6 +31,7 @@ vi.mock('@/lib/clipboard', () => ({ writeCopy, writeText: vi.fn() }))
 vi.mock('@/components/block-tree/highlight-copy', () => ({
   copyHighlight: vi.fn(() => Promise.resolve()),
   highlightedBlocks: vi.fn(() => []),
+  highlightedParts: (blocks: unknown[]) => blocks,
   highlightedWords: () => '',
 }))
 vi.mock('@/components/block-tree/highlight-remove', () => ({ removeHighlight: vi.fn() }))

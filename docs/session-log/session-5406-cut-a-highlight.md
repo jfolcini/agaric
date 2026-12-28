@@ -35,6 +35,8 @@ Found in review, each red on the bridge before its fix: *a picture and a divider
 
 The second review's: *an undo or a redo in one day leaves what was written since in the other* (the words typed there were overwritten), the picture followed by words in *a picture and a divider the highlight stops before stay* (the picture was gone), and *a cut of blocks selected over them selects the block above the first* (nothing was selected).
 
+From the PR's review: *one that only touches the first day leaves the caret at the join in the second* (the first day's tree answered, and the caret went to the line's end: `keeps thisX`).
+
 The two-day tests first dragged under the page's header and to the window's bottom edge, where the browser scrolls and the highlight ends elsewhere than aimed; they now use a taller window.
 
 The unit tests' reds are the killed mutants of `node scripts/run-mutation.mjs`, with the changed modules added to `stryker.modules.mjs` for the run. The first run found one test that could not fail for the table rule and gaps in the order of the moves; a bug in that order had already shown in the unit test of *what follows the highlight*. What still survives in the changed lines are guards for the type checker and default values. The rest is older code the browser specs cover.
