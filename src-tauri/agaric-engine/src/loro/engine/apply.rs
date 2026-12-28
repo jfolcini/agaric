@@ -1002,7 +1002,7 @@ impl LoroEngine {
         Ok(())
     }
 
-    pub(super) fn clear_delete_mark(&self, node: TreeID) -> Result<(), AppError> {
+    fn clear_delete_mark(&self, node: TreeID) -> Result<(), AppError> {
         let failed = |e| AppError::validation(format!("loro: clear the delete of {node}: {e}"));
         let meta = self.tree().get_meta(node).map_err(failed)?;
         meta.insert(FIELD_DELETED_AT, LoroValue::Null)

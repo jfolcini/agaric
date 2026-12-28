@@ -311,28 +311,30 @@ async fn a_space_deleted_while_nobody_put_a_page_in_it_stays_deleted_7901() {
     }
 }
 
-/// C is paired with B alone, so A carries out its purge of the space once B
-/// has it. C had not heard of the purge when it made a page in the space: the
-/// space is back on all three.
+/// B was left in the space that A deleted. The next day its journal makes
+/// today's page there by itself, before the sync: the space stays deleted.
+/// Once B writes on that page, it is a page put in the space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_made_in_a_space_whose_purge_was_carried_out_brings_it_back_7901() {
-    let (a, b, space) = a_garden_on_two_devices().await;
-    let c = Device::new("device-C").await;
-    met(&b, &c).await;
+async fn a_day_the_journal_made_brings_the_space_back_once_it_is_written_on_7901() {
+    for for_good in [false, true] {
+        let (a, b, space) = a_garden_on_two_devices().await;
+        let today = crate::commands::today_journal_inner(&b.pool, b.id, &b.mat, space.as_str())
+            .await
+            .unwrap();
+        let line = b.block(&today.id, "").await;
 
-    a.purge(&space).await;
-    b.pull(&a).await;
-    let held = b.registry().loro_vv(&DocKey::vault());
-    b.tell(&a, held).await;
-    let registry = a.registry();
-    agaric_sync::sync_protocol::settle_purges::settle_purges(&a.pool, registry)
-        .await
-        .unwrap();
-    b.pull(&a).await;
-    c.page("Beds", space.as_str()).await;
-    c.pull(&b).await;
-    settle(&b, &c).await;
-    settle(&a, &b).await;
+        a.delete_space(&space, for_good).await;
+        settle(&a, &b).await;
 
-    assert_the_garden_is_back(&[&a, &b, &c], &space, "Beds", "three devices").await;
+        for device in [&a, &b] {
+            let on = format!("{}, for good: {for_good}", device.id);
+            assert_eq!(device.listed(&space).await, None, "{on}");
+        }
+
+        b.edit(&line, "sow beans").await;
+        settle(&a, &b).await;
+
+        let case = format!("for good: {for_good}");
+        assert_the_garden_is_back(&[&a, &b], &space, &today.content.unwrap(), &case).await;
+    }
 }

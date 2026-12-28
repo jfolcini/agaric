@@ -134,12 +134,13 @@ impl LoroEngine {
 
     /// A live page in a space that is in the Trash, or was deleted for good,
     /// brings the space back. A device deletes a space that holds no live
-    /// page, so the delete and the page did not know of each other. The mark
-    /// is cleared as a restore clears it: a write on the space, which a purge
-    /// of it gives way to like any other.
+    /// page, so the delete and the page did not know of each other. The space
+    /// is restored: a write on it, which a purge of it gives way to like any
+    /// other. A day's page with nothing written on it does not count: the
+    /// journal makes today's by itself.
     ///
     /// `touched` is what an import changed or took. Only the spaces among it,
-    /// and those its pages are in, are looked at. Returns whether one came
+    /// and those its blocks are in, are looked at. Returns whether one came
     /// back.
     pub(super) fn bring_back_spaces<'a>(
         &mut self,
@@ -148,7 +149,7 @@ impl LoroEngine {
         let mut deleted = HashMap::new();
         for block_id in touched {
             let node = self.node_in_tree(block_id);
-            let Some(space) = node.and_then(|node| self.space_of_node_itself(node)) else {
+            let Some(space) = node.and_then(|node| self.space_of_node(node)) else {
                 continue;
             };
             if let Some(node) = self.node_in_tree(&space)
@@ -166,27 +167,31 @@ impl LoroEngine {
             let is_page = tree
                 .get_meta(page)
                 .is_ok_and(|meta| read_string(&meta, FIELD_BLOCK_TYPE).is_ok_and(|t| t == "page"));
-            if !is_page || self.delete_mark(page)?.is_some() {
+            if !is_page || self.delete_mark(page)?.is_some() || self.is_blank_day(page) {
                 continue;
             }
             let space = self.own_placement(page).map(|placed| placed.space);
-            if let Some(space) = space.and_then(|space| deleted.remove_entry(&space)) {
+            if let Some(space) = space.and_then(|space| deleted.remove(&space).map(|_| space)) {
                 back.push(space);
             }
         }
-        for (space, node) in &back {
+        for space in &back {
             self.take_back(space);
-            self.clear_delete_mark(*node)?;
+            self.apply_restore_block(space)?;
         }
-        self.doc.commit();
         Ok(!back.is_empty())
     }
-}
 
-/// The space that the entry `value` under `key` of a page's meta puts it in.
-pub(super) fn placed_by(key: &str, value: &LoroValue) -> Option<String> {
-    let placed = read_placed(&loro::ValueOrContainer::Value(value.clone()))?;
-    key.starts_with(FIELD_SPACE_PREFIX).then_some(placed.space)
+    /// Whether `page` is a day of the journal with no text on it.
+    fn is_blank_day(&self, page: TreeID) -> bool {
+        let text = |(_, id): (TreeID, String)| {
+            let text = self.read_block_content(&id).ok().flatten();
+            text.unwrap_or_default()
+        };
+        let mut texts = self.subtree(page).into_iter().map(text);
+        let is_day = |title: String| chrono::NaiveDate::parse_from_str(&title, "%Y-%m-%d").is_ok();
+        texts.next().is_some_and(is_day) && texts.all(|text| text.trim().is_empty())
+    }
 }
 
 /// The placement an entry of a page's meta holds.
@@ -440,11 +445,11 @@ mod tests {
         }
     }
 
-    /// A tag stays where it is when its space is deleted, and a page in the
-    /// Trash is no page of the space.
+    /// A tag stays where it is when its space is deleted, a page in the Trash
+    /// is no page of the space, and the journal makes today's page unasked.
     #[test]
     fn a_deleted_space_stays_deleted_without_a_live_page_in_it_7901() {
-        let writes: [Write; 4] = [
+        let writes: [Write; 5] = [
             ("nothing", |_| {}),
             ("a page moved elsewhere", |b| {
                 b.place_in_space("P", S2, 20).unwrap();
@@ -456,6 +461,13 @@ mod tests {
             ("a page moved there and deleted", |b| {
                 b.place_in_space("P", GARDEN, 20).unwrap();
                 b.apply_delete_block("P", "100").unwrap();
+            }),
+            ("a day's page with nothing on it", |b| {
+                b.apply_create_block("DAY", "page", "2026-12-28", None, 0)
+                    .unwrap();
+                b.place_in_space("DAY", GARDEN, 20).unwrap();
+                b.apply_create_block("LINE", "content", " ", Some("DAY"), 0)
+                    .unwrap();
             }),
         ];
         for (what, write) in writes {
@@ -521,51 +533,24 @@ mod tests {
         }
     }
 
-    /// With no page put in it, a space this device wrote on stays in the
-    /// Trash from its purge, and the device is told.
+    /// The journal makes today's page by itself. What is typed on it later
+    /// comes in an import of its own.
     #[test]
-    fn a_space_kept_in_the_trash_from_its_purge_is_reported_7901() {
+    fn a_day_page_counts_once_something_is_written_on_it_7901() {
         let (mut a, mut b) = pair_with_a_garden();
-        delete_garden(&mut a, true);
-        b.apply_edit_via_diff_splice(GARDEN, "Orchard").unwrap();
+        delete_garden(&mut a, false);
+        b.apply_create_block("DAY", "page", "2026-12-28", None, 0)
+            .unwrap();
+        b.place_in_space("DAY", GARDEN, 20).unwrap();
+        b.apply_create_block("LINE", "content", "", Some("DAY"), 0)
+            .unwrap();
+        pull(&mut a, &b);
+        assert!(!garden_is_live(&a));
 
-        let delta = pull(&mut b, &a);
-
-        let kept: Vec<&str> = delta.kept.iter().map(|kept| kept.title.as_str()).collect();
-        assert_eq!(kept, ["Orchard"]);
-        assert!(!garden_is_live(&b));
-    }
-
-    #[test]
-    fn only_an_entry_under_a_space_key_places_a_page_7901() {
-        let entry = LoroValue::from(vec![LoroValue::from(GARDEN), LoroValue::from(20_i64)]);
-        assert_eq!(placed_by("space/7", &entry).as_deref(), Some(GARDEN));
-        assert_eq!(placed_by("moved_at", &entry), None);
-        assert_eq!(placed_by("space/7", &LoroValue::from(GARDEN)), None);
-    }
-
-    /// C is paired with B alone, so A carries its purge out without C's word.
-    /// C puts a page in the space before it hears of either.
-    #[test]
-    fn a_page_put_in_a_space_whose_purge_was_carried_out_brings_it_back_7901() {
-        let (mut a, mut b) = pair_with_a_garden();
-        let mut c = LoroEngine::with_peer_id("DEV-C").unwrap();
-        c.import(&a.export_snapshot().unwrap()).unwrap();
-        delete_garden(&mut a, true);
-        pull(&mut b, &a);
-        assert!(a.settle_purges(&[b.version_vector()]).unwrap());
-        pull(&mut b, &a);
-        assert!(!b.contains_block(GARDEN));
-        c.place_in_space("P", GARDEN, 20).unwrap();
-
-        pull(&mut c, &b);
-        pull(&mut b, &c);
+        b.apply_edit_via_diff_splice("LINE", "sow beans").unwrap();
         pull(&mut a, &b);
 
-        for engine in [&a, &b, &c] {
-            assert!(garden_is_live(engine));
-            assert_eq!(engine.version_vector(), c.version_vector());
-        }
+        assert!(garden_is_live(&a));
     }
 
     /// A page nested in one that leaves keeps the space it was in, without an

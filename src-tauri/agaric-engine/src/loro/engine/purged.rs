@@ -411,16 +411,7 @@ impl LoroEngine {
                         },
                         (_, written) => written,
                     };
-                    // A page put in a space is a write on the space as well:
-                    // a delete for good of the space that had not seen the
-                    // page gives way to it.
-                    let space = match &op.content {
-                        JsonOpContent::Map(JsonMapOp::Insert { key, value }) => {
-                            space::placed_by(key, value).map(Written::Block)
-                        }
-                        _ => None,
-                    };
-                    for written in written.into_iter().chain(space) {
+                    if let Some(written) = written {
                         let len = Counter::try_from(op.content.op_len()).unwrap_or(1);
                         let at = last.entry(written).or_default().entry(*peer).or_default();
                         *at = (*at).max(op.counter + len - 1);
