@@ -10,8 +10,8 @@ import { expect, ipc, navigateToView, seedSearchBlocks, test, waitForBoot } from
  * day. The grid is pure layout over the mock's pages and agenda counts, so the
  * mock lane shows it failing.
  *
- * The tasks are in next month, past every seeded task (due at most a week from
- * today), so the dotted day carries exactly the two seeded here.
+ * The day is two months ahead: next month's grid can begin with this week, whose
+ * seeded page and tasks (due at most a week from today) would count too.
  */
 
 const pixel = devices['Pixel 7']
@@ -24,7 +24,7 @@ const PHONE = {
 }
 
 const now = new Date()
-const DAY = new Date(now.getFullYear(), now.getMonth() + 1, 12)
+const DAY = new Date(now.getFullYear(), now.getMonth() + 2, 12)
 const DAY_ISO = `${DAY.getFullYear()}-${String(DAY.getMonth() + 1).padStart(2, '0')}-12`
 
 test.use(PHONE)
@@ -121,7 +121,9 @@ test('Month on a phone draws gridlines between weeks, marks a written day, puts 
   await navigateToView(page, 'Journal')
   await page.getByRole('button', { name: /^Journal view mode/ }).click()
   await page.getByRole('button', { name: 'Month', exact: true }).click()
-  await page.getByRole('button', { name: 'Next month' }).click()
+  const next = page.getByRole('button', { name: 'Next month' })
+  await next.click()
+  await next.click()
 
   const grid = page.getByRole('grid', { name: 'Monthly calendar' })
   const cell = grid.locator(`[role="gridcell"][data-date="${DAY_ISO}"]`)
