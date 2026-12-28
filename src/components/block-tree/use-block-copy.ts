@@ -1,6 +1,8 @@
 /** Copying and cutting blocks of one tree: by the keys with only the caret in a block, the menu and the bar. */
 
+import type { Schema } from '@tiptap/pm/model'
 import { type RefObject, useCallback, useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import type { StoreApi } from 'zustand'
 
 import {
@@ -15,9 +17,10 @@ import {
   highlightedBlocks,
   highlightedWords,
 } from '@/components/block-tree/highlight-copy'
+import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
-import { holdPastesUntil } from '@/lib/copy-in-flight'
-import { isEditableTarget } from '@/lib/keyboard-config'
+import { copyInFlight, holdPastesUntil } from '@/lib/copy-in-flight'
+import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { getDragDescendants } from '@/lib/tree-utils'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
@@ -51,6 +54,21 @@ export function useBlockCopy({
   setFocused,
   clearSelected,
 }: BlockCopyParams): BlockCopy {
+  /** The caret goes to the end of the block before `gone`, or to the one after. */
+  const putCaretBeside = useCallback(
+    (gone: ReadonlySet<string>) => {
+      const editor = rovingEditorRef.current
+      const at = visibleIds.findIndex((id) => gone.has(id))
+      const before = visibleIds[at - 1]
+      const next = before ?? visibleIds.find((id) => !gone.has(id)) ?? null
+      editor?.unmount()
+      setFocused(next)
+      if (next === null) return
+      const content = pageStore.getState().blocksById.get(next)?.content ?? ''
+      editor?.mount(next, content, before === undefined ? {} : { cursorPlacement: 'end' })
+    },
+    [pageStore, visibleIds, rovingEditorRef, setFocused],
+  )
   const copy = useCallback(
     async (ids: string[], cut: boolean) => {
       const view = rovingEditorRef.current?.editor?.view
@@ -72,21 +90,12 @@ export function useBlockCopy({
         clearSelected()
         // From the store: a dependency on it would render every row at each move of the caret.
         const { focusedBlockId } = useBlockStore.getState()
-        const editor = rovingEditorRef.current
         const gone = new Set(roots.flatMap((id) => [...getDragDescendants(state.blocks, id)]))
         for (const id of roots) gone.add(id)
-        if (editor === null || focusedBlockId === null || !gone.has(focusedBlockId)) return
-        const at = visibleIds.findIndex((id) => gone.has(id))
-        const before = visibleIds[at - 1]
-        const next = before ?? visibleIds.find((id) => !gone.has(id)) ?? null
-        editor.unmount()
-        setFocused(next)
-        if (next === null) return
-        const content = pageStore.getState().blocksById.get(next)?.content ?? ''
-        editor.mount(next, content, before === undefined ? {} : { cursorPlacement: 'end' })
+        if (focusedBlockId !== null && gone.has(focusedBlockId)) putCaretBeside(gone)
       })
     },
-    [pageStore, visibleIds, rovingEditorRef, setFocused, clearSelected],
+    [pageStore, rovingEditorRef, clearSelected, putCaretBeside],
   )
   const copyAtCaret = useCallback(
     (cut: boolean) => {
@@ -99,9 +108,10 @@ export function useBlockCopy({
     },
     [pageStore, rovingEditorRef, copy],
   )
-  // Text highlighted over blocks: `Ctrl+C` or the system's *Copy* takes it, Escape drops it, and a
-  // right-click on it keeps the web view's menu, as the block menu acts on whole blocks. The tree
-  // of its first block answers: a highlight can span the journal's days.
+  // Text highlighted over blocks: `Ctrl+C` or the system's *Copy* takes it, `Ctrl+X`, Delete and
+  // Backspace remove it, Escape drops it, and a right-click on it keeps the web view's menu, as the
+  // block menu acts on whole blocks. The tree of its first block answers: a highlight can span the
+  // journal's days.
   useEffect(() => {
     const highlightFrom = (target: EventTarget | null) => {
       const blocks = isEditableTarget(target) ? [] : highlightedBlocks()
@@ -124,10 +134,39 @@ export function useBlockCopy({
       e.preventDefault()
       copyHighlight(blocks, schema).catch(reportCopyFailed)
     }
+    const remove = async (blocks: ReturnType<typeof highlightedBlocks>, schema: Schema) => {
+      const editor = rovingEditorRef.current
+      const saved = await removeHighlight(blocks, schema, (at) => {
+        if ('id' in at) {
+          editor?.mount(at.id, at.content)
+          flushSync(() => setFocused(at.id))
+          editor?.editor?.commands.setTextSelection(at.pos)
+        } else flushSync(() => putCaretBeside(at))
+        // The commit moves the editor into its row, which drops its focus.
+        editor?.editor?.view.focus()
+      })
+      // The store has the old text again: what the editor shows must not be saved over it.
+      const { focusedBlockId } = useBlockStore.getState()
+      if (saved || !blocks.some(({ block }) => block.id === focusedBlockId)) return
+      editor?.unmount()
+      setFocused(null)
+    }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || highlightFrom(e.target).length === 0) return
+      const cut = matchesShortcutBinding(e, 'cutBlocks')
+      const removes = cut || e.key === 'Delete' || e.key === 'Backspace'
+      if ((!removes && e.key !== 'Escape') || e.defaultPrevented) return
+      const blocks = highlightFrom(e.target)
+      if (blocks.length === 0) return
       e.preventDefault()
-      getSelection()?.removeAllRanges()
+      if (!removes) getSelection()?.removeAllRanges()
+      const schema = rovingEditorRef.current?.editor?.schema
+      // A cut under way removes this highlight once it is copied.
+      if (!removes || schema === undefined || copyInFlight() !== null) return
+      if (!cut) void remove(blocks, schema)
+      else
+        holdPastesUntil(copyHighlight(blocks, schema).then(() => remove(blocks, schema))).catch(
+          reportCopyFailed,
+        )
     }
     const onContextMenu = (e: MouseEvent) => {
       if (!(e.target instanceof Element) || e.target.closest('.block-static') === null) return
@@ -142,6 +181,6 @@ export function useBlockCopy({
       document.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('contextmenu', onContextMenu, true)
     }
-  }, [pageStore, rovingEditorRef])
+  }, [pageStore, rovingEditorRef, setFocused, putCaretBeside])
   return { copy, copyAtCaret }
 }

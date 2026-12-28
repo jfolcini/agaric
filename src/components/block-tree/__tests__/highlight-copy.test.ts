@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
+import { ownCopy, rememberCut } from '@/editor/pasted-input'
 import { createPageBlockStore } from '@/stores/page-blocks'
 
 type PageStore = ReturnType<typeof createPageBlockStore>
@@ -18,7 +19,11 @@ vi.mock('@/stores/page-blocks', async (importOriginal) => ({
     mounted.forEach((store, i) => fn(`DAY_${i}`, store)),
 }))
 const writeCopy = vi.hoisted(() => vi.fn((_copy: { text: string }) => Promise.resolve()))
-vi.mock('@/lib/clipboard', () => ({ writeCopy, rememberCopy: vi.fn() }))
+vi.mock('@/lib/clipboard', () => ({
+  writeCopy,
+  rememberCopy: vi.fn(),
+  plainCopySource: () => null,
+}))
 
 const schema = getSchema([Document, Paragraph, Text])
 
@@ -89,5 +94,42 @@ describe('copyHighlight', () => {
     expect(highlightedBlocks()).toEqual([])
     await copyHighlight([], schema)
     expect(writeCopy).not.toHaveBeenCalled()
+  })
+
+  it('is words: they are not the blocks cut last, though they read the same', async () => {
+    show([
+      ['one', 0],
+      ['two', 0],
+    ])
+    await copied('one', 0, 'two', 8)
+    const [copy] = writeCopy.mock.calls[0] as unknown as [
+      { html: string; text: string; documentText: string },
+    ]
+    rememberCut(['one', 'two'], copy.documentText)
+    expect(ownCopy(copy.html, copy.text)).toMatchObject({ cut: ['one', 'two'] })
+    await copyHighlight(highlightedBlocks(), schema)
+    expect(ownCopy(copy.html, copy.text)).toMatchObject({ kind: 'blocks', cut: [] })
+  })
+})
+
+describe('highlightedBlocks', () => {
+  // `far` stands in for an embed: its row shows words that are not in its text.
+  it.each([
+    ['ends in the middle of', 'one', 2, 'far', 3, [false, true]],
+    ['ends after the last word of', 'one', 2, 'far', 5, [false, false]],
+    ['starts in the middle of', 'far', 2, 'two', 3, [true, false]],
+    ['starts before the first word of', 'far', 0, 'two', 3, [false, false]],
+    ['goes over', 'one', 2, 'two', 3, [false, false, false]],
+  ])('tells when it %s an embed', (_, from, offset, to, end, cutInto) => {
+    show([
+      ['one', 0],
+      ['far', 0],
+      ['two', 0],
+    ])
+    const row = document.querySelector('li[data-block-id="far"]') as HTMLElement
+    row.innerHTML = '<span> </span><p>words</p><span> </span>'
+    const words = (id: string) => document.querySelector(`li[data-block-id="${id}"] p`)?.firstChild
+    getSelection()?.setBaseAndExtent(words(from) as Node, offset, words(to) as Node, end)
+    expect(highlightedBlocks().map((highlighted) => highlighted.cutInto)).toEqual(cutInto)
   })
 })

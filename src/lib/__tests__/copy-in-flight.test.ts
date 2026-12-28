@@ -42,12 +42,13 @@ class FakeClipboardEvent extends Event {
   }
 }
 
-function pressPaste(target: Element): void {
+/** Whether the web view's own paste was stopped. */
+function pressPaste(target: Element): boolean {
   vi.stubGlobal('DataTransfer', FakeTransfer)
   vi.stubGlobal('ClipboardEvent', FakeClipboardEvent)
   const clipboardData = new FakeTransfer()
   clipboardData.setData('text/plain', 'from before')
-  target.dispatchEvent(
+  return !target.dispatchEvent(
     new FakeClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
   )
 }
@@ -59,7 +60,7 @@ it('sends a paste pressed meanwhile on once the copy is done, with what it copie
       done = resolve
     }),
   )
-  pressPaste(editor)
+  expect(pressPaste(editor)).toBe(true)
   await Promise.resolve()
   expect(pasted).toEqual([])
 
@@ -78,6 +79,32 @@ it('sends it on as it was when the copy fails', async () => {
   pressPaste(editor)
   await expect(copy).rejects.toThrow('refused')
   await vi.waitFor(() => expect(pasted).toEqual([['', 'from before']]))
+})
+
+it('holds a paste pressed with no field focused for the caret the cut puts in a block', async () => {
+  editor.blur()
+  const seen = vi.fn()
+  document.body.addEventListener('paste', seen)
+  const cut = Promise.resolve().then(() => {
+    rememberCopy(COPIED)
+    editor.focus()
+  })
+  const copy = holdPastesUntil(cut)
+  pressPaste(document.body)
+  expect(seen).not.toHaveBeenCalled()
+  await copy
+  await vi.waitFor(() => expect(pasted).toEqual([['<p>new</p>', 'new']]))
+
+  // Selected blocks: `use-block-paste.ts` reads the clipboard once the copy is done.
+  seen.mockClear()
+  editor.blur()
+  const next = holdPastesUntil(Promise.resolve())
+  pressPaste(document.body)
+  await next
+  await vi.waitFor(() => expect(copyInFlight()).toBeNull())
+  await Promise.resolve()
+  expect(seen).not.toHaveBeenCalled()
+  document.body.removeEventListener('paste', seen)
 })
 
 it('leaves a paste into a field alone', async () => {

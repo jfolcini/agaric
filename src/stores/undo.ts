@@ -47,7 +47,8 @@ export const MAX_REDO_STACK = 100
 export const MAX_UNDO_STACK = 100
 
 /**
- * Cap on the refs one coalesced entry may accumulate. Same-key
+ * Cap on the refs one coalesced entry may accumulate, but for the writes of
+ * one action (`holdUndoWhile`). Same-key
  * coalescing is time-unbounded, and the whole entry reverts in one `undoOps`
  * call, which the backend rejects above `MAX_REVERT_OPS`
  * (`src-tauri/src/commands/history.rs`), wedging Ctrl+Z on that page. Past
@@ -730,12 +731,13 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         }
       }).then((result) => result !== null),
 
-    onNewAction: (pageId, opRefs, coalesceKey, { merge = true } = {}) => {
+    onNewAction: (writtenPageId, opRefs, coalesceKey, { merge = true } = {}) => {
       // `op_refs: []` is an idempotent no-op: nothing to undo, redo stays valid.
       if (opRefs !== undefined && opRefs.length === 0) return
 
       const now = Date.now()
-      const action = merge ? openAction(pageId) : undefined
+      const action = merge ? openAction(writtenPageId) : undefined
+      const pageId = action?.pageId ?? writtenPageId
       set((state) => ({
         pages: setPageState(state.pages, pageId, (current) => {
           const base = current ?? emptyPageState()
@@ -759,7 +761,8 @@ export const useUndoStore = create<UndoStore>((set, get) => {
             top === undefined ||
             top.refs === null ||
             opRefs === undefined ||
-            top.refs.length + opRefs.length <= MAX_COALESCED_UNDO_REFS
+            top.refs.length + opRefs.length <=
+              (sameAction ? MAX_REVERT_OPS : MAX_COALESCED_UNDO_REFS)
           let undoStack: UndoStackEntry[]
           if (
             merge &&

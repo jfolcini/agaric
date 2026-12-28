@@ -2,7 +2,8 @@
  * Copying text highlighted over blocks that are not being edited. The browser
  * draws the highlight and holds it; its own copy would carry the app's markup
  * and lose the nesting. This takes the same words from the blocks' content, in
- * the forms every copy has (`block-clipboard.ts`).
+ * the forms every copy has (`block-clipboard.ts`). `highlight-remove.ts` removes
+ * the words it copies.
  */
 
 import type { Schema } from '@tiptap/pm/model'
@@ -11,6 +12,7 @@ import { rowsIn } from '@/components/block-tree/use-block-drag-select'
 import { highlightIn, posOfSpan, type TextSpan } from '@/editor/click-caret'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parse, serialize } from '@/editor/markdown-serializer'
+import { rememberCut } from '@/editor/pasted-input'
 import type { DocNode } from '@/editor/types'
 import { writeCopy } from '@/lib/clipboard'
 import type { ListStyle } from '@/lib/list-style'
@@ -21,9 +23,22 @@ interface HighlightedBlock {
   block: FlatBlock
   style: ListStyle
   span: TextSpan
+  /** Only a part of an embed, a query or a diagram is highlighted: `span` cannot tell which. */
+  cutInto: boolean
 }
 
 const WHOLE: TextSpan = { from: null, to: null }
+
+/** Whether `box` shows words before the start of `range`, or after its end. */
+function showsWordsOutside(range: Range, box: Node): boolean {
+  const [before, after] = [document.createRange(), document.createRange()]
+  before.selectNodeContents(box)
+  after.selectNodeContents(box)
+  // An end that is not in the box leaves nothing on its side.
+  before.setEnd(range.startContainer, range.startOffset)
+  after.setStart(range.endContainer, range.endOffset)
+  return (before.toString() + after.toString()).trim() !== ''
+}
 
 /** The blocks the page's highlight covers, in the order shown, each with its part of it. */
 export function highlightedBlocks(): HighlightedBlock[] {
@@ -43,7 +58,8 @@ export function highlightedBlocks(): HighlightedBlock[] {
     if (text === null && row.contains(range.commonAncestorContainer)) return []
     const span = text === null ? WHOLE : highlightIn(text, block.content ?? '')
     if (span === null) return []
-    return [{ block, style: row.dataset['list'] as ListStyle, span }]
+    const cutInto = span.from === null && span.to === null && showsWordsOutside(range, text ?? row)
+    return [{ block, style: row.dataset['list'] as ListStyle, span, cutInto }]
   })
 }
 
@@ -54,6 +70,20 @@ export function highlightedWords(): string {
   const root = selection.getRangeAt(0).commonAncestorContainer
   const inRow = rowsIn(document).some((row) => row.contains(root))
   return inRow ? selection.toString() : ''
+}
+
+/**
+ * `blocks` with their documents, and where the highlighted part of each is. Less a first or last
+ * one that is only touched: a highlight can end before a block's first letter, or start after its last.
+ */
+export function highlightedParts(blocks: readonly HighlightedBlock[], schema: Schema) {
+  const parts = blocks.map((highlighted) => {
+    const doc = schema.nodeFromJSON(parse(highlighted.block.content ?? ''))
+    return { ...highlighted, doc, ...posOfSpan(doc, highlighted.span) }
+  })
+  if (parts.length > 1 && parts.at(-1)?.from === parts.at(-1)?.to) parts.pop()
+  if (parts.length > 1 && parts[0]?.from === parts[0]?.to) parts.shift()
+  return parts
 }
 
 /** Copy `blocks`' highlighted words. */
@@ -67,13 +97,7 @@ export async function copyHighlight(
       import('@/editor/extensions/copy-forms'),
       import('@tiptap/pm/state'),
     ])
-  const parts = blocks.map(({ block, style, span }) => {
-    const doc = schema.nodeFromJSON(parse(block.content ?? ''))
-    return { block, style, doc, ...posOfSpan(doc, span) }
-  })
-  // A highlight can end before the first letter of a block, or start after the last.
-  if (parts.length > 1 && parts.at(-1)?.from === parts.at(-1)?.to) parts.pop()
-  if (parts.length > 1 && parts[0]?.from === parts[0]?.to) parts.shift()
+  const parts = highlightedParts(blocks, schema)
   const [only] = parts
   if (only === undefined) return
   if (parts.length === 1) {
@@ -89,4 +113,6 @@ export async function copyHighlight(
     doc: doc.cut(from, to).toJSON() as DocNode,
   }))
   await writeCopy(copiedForms(documentTextOf(shown)))
+  // These are words: a paste makes new blocks of them, also where they read as the blocks cut last.
+  rememberCut([], '')
 }

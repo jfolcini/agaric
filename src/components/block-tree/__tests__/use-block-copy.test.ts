@@ -1,4 +1,7 @@
-/** What each copy takes. Where a cut leaves the caret is `e2e/copy-blocks.spec.ts`'s. */
+/**
+ * What each copy takes, and which keys remove a highlight, once. Where a cut leaves the caret is
+ * `e2e/copy-blocks.spec.ts`'s.
+ */
 
 import { invoke } from '@tauri-apps/api/core'
 import { renderHook } from '@testing-library/react'
@@ -6,8 +9,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { copyHighlight, highlightedBlocks } from '@/components/block-tree/highlight-copy'
+import { removeHighlight } from '@/components/block-tree/highlight-remove'
 import { useBlockCopy } from '@/components/block-tree/use-block-copy'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { copyInFlight } from '@/lib/copy-in-flight'
 import type { MountedIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
@@ -22,6 +28,15 @@ vi.mock('@/stores/page-blocks', async (importOriginal) => ({
 const writeCopy = vi.hoisted(() => vi.fn((_copy: { documentText: string }) => Promise.resolve()))
 vi.mock('@/lib/clipboard', () => ({ writeCopy, writeText: vi.fn() }))
 
+vi.mock('@/components/block-tree/highlight-copy', () => ({
+  copyHighlight: vi.fn(() => Promise.resolve()),
+  highlightedBlocks: vi.fn(() => []),
+  highlightedWords: () => '',
+}))
+vi.mock('@/components/block-tree/highlight-remove', () => ({ removeHighlight: vi.fn() }))
+const notifyError = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/notify', () => ({ notify: Object.assign(vi.fn(), { error: notifyError }) }))
+
 const asked: unknown[] = []
 
 function dayOf(pageId: string, ...ids: string[]): PageStore {
@@ -32,19 +47,26 @@ function dayOf(pageId: string, ...ids: string[]): PageStore {
 }
 
 function setup(pageStore: PageStore, focusedBlockId: string | null = null, isEmpty = false) {
-  const editor = { editor: { isEmpty }, unmount: vi.fn(), mount: vi.fn() }
+  const tiptap = {
+    isEmpty,
+    schema: {},
+    commands: { setTextSelection: vi.fn() },
+    view: { focus: vi.fn(), state: { selection: { empty: true } } },
+  }
+  const editor = { editor: tiptap, unmount: vi.fn(), mount: vi.fn() }
   const clearSelected = vi.fn()
+  const setFocused = vi.fn((id: string | null) => useBlockStore.setState({ focusedBlockId: id }))
   useBlockStore.setState({ focusedBlockId })
   const { result } = renderHook(() =>
     useBlockCopy({
       pageStore,
       visibleIds: pageStore.getState().blocks.map((b) => b.id) as unknown as MountedIds,
       rovingEditorRef: { current: editor as unknown as RovingEditorHandle },
-      setFocused: vi.fn(),
+      setFocused,
       clearSelected,
     }),
   )
-  return { ...result.current, clearSelected }
+  return { ...result.current, clearSelected, editor, setFocused }
 }
 
 beforeEach(() => {
@@ -96,5 +118,140 @@ describe('useBlockCopy', () => {
     expect(setup(day, null).copyAtCaret(false)).toBe(false)
     expect(setup(day, 'A').copyAtCaret(false)).toBe(true)
     await vi.waitFor(() => expect(writeCopy).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('the keys on a highlight', () => {
+  const press = (key: string, init: KeyboardEventInit = {}, target: Element = document.body) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const highlight = (store: PageStore) =>
+    vi
+      .mocked(highlightedBlocks)
+      .mockReturnValue(
+        store.getState().blocks.map((block) => ({ block })) as unknown as ReturnType<
+          typeof highlightedBlocks
+        >,
+      )
+
+  beforeEach(() => {
+    vi.mocked(highlightedBlocks).mockReturnValue([])
+    vi.mocked(copyHighlight).mockClear().mockResolvedValue()
+    vi.mocked(removeHighlight).mockClear().mockResolvedValue(true)
+    notifyError.mockClear()
+  })
+
+  it('Delete and Backspace remove it, from the tree of its first block, outside a field', () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    setup(day)
+    setup(dayOf('DAY_1', 'C'))
+    expect(press('Delete')).toBe(false)
+    highlight(day)
+    const field = document.createElement('input')
+    document.body.append(field)
+    expect(press('Delete', {}, field)).toBe(false)
+    field.remove()
+    expect(press('a')).toBe(false)
+    expect(removeHighlight).not.toHaveBeenCalled()
+
+    expect(press('Delete')).toBe(true)
+    expect(press('Backspace')).toBe(true)
+    expect(removeHighlight).toHaveBeenCalledTimes(2)
+    expect(copyHighlight).not.toHaveBeenCalled()
+  })
+
+  it('Escape drops it, and removes nothing', () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    setup(day)
+    highlight(day)
+    const drop = vi.spyOn(getSelection() as Selection, 'removeAllRanges')
+    press('Delete')
+    expect(drop).not.toHaveBeenCalled()
+    expect(press('Escape')).toBe(true)
+    expect(drop).toHaveBeenCalledTimes(1)
+    expect(removeHighlight).toHaveBeenCalledTimes(1)
+    drop.mockRestore()
+  })
+
+  it('Ctrl+X removes it once, after the copy, though a key is pressed meanwhile', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    setup(day)
+    highlight(day)
+    let copied: () => void = () => {}
+    vi.mocked(copyHighlight).mockReturnValue(
+      new Promise((resolve) => {
+        copied = resolve
+      }),
+    )
+    expect(press('x', { ctrlKey: true })).toBe(true)
+    expect(press('x', { ctrlKey: true })).toBe(true)
+    expect(press('Delete')).toBe(true)
+    await Promise.resolve()
+    expect(removeHighlight).not.toHaveBeenCalled()
+    copied()
+    await vi.waitFor(() => expect(copyInFlight()).toBeNull())
+    expect(removeHighlight).toHaveBeenCalledTimes(1)
+    expect(copyHighlight).toHaveBeenCalledTimes(1)
+  })
+
+  it('Ctrl+X removes nothing when the copy fails, and tells', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    setup(day)
+    highlight(day)
+    vi.mocked(copyHighlight).mockRejectedValue(new Error('refused'))
+    press('x', { ctrlKey: true })
+    await vi.waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
+    expect(removeHighlight).not.toHaveBeenCalled()
+  })
+
+  it('puts the caret at the join, or at the end of the block before, or in the one after', async () => {
+    const day = dayOf('DAY_0', 'A', 'B', 'C')
+    const { editor, setFocused } = setup(day)
+    highlight(day)
+    const putCaretOn = async (at: Parameters<Parameters<typeof removeHighlight>[2]>[0]) => {
+      vi.mocked(removeHighlight).mockImplementation((_blocks, _schema, putCaret) => {
+        putCaret(at)
+        return Promise.resolve(true)
+      })
+      editor.editor.view.focus.mockClear()
+      press('Delete')
+      await Promise.resolve()
+      expect(editor.editor.view.focus).toHaveBeenCalledTimes(1)
+    }
+    await putCaretOn({ id: 'A', content: 'one two', pos: 5 })
+    expect(editor.mount).toHaveBeenLastCalledWith('A', 'one two')
+    expect(editor.editor.commands.setTextSelection).toHaveBeenLastCalledWith(5)
+    expect(setFocused).toHaveBeenLastCalledWith('A')
+
+    await putCaretOn(new Set(['B']))
+    expect(editor.mount).toHaveBeenLastCalledWith('A', 'Test block', { cursorPlacement: 'end' })
+    await putCaretOn(new Set(['A', 'B']))
+    expect(editor.mount).toHaveBeenLastCalledWith('C', 'Test block', {})
+    await putCaretOn(new Set(['A', 'B', 'C']))
+    expect(setFocused).toHaveBeenLastCalledWith(null)
+    expect(editor.mount).toHaveBeenCalledTimes(3)
+  })
+
+  it('drops the caret from the text that could not be saved, but not one moved on', async () => {
+    const day = dayOf('DAY_0', 'A', 'B')
+    dayOf('DAY_1', 'C')
+    const { editor, setFocused } = setup(day)
+    highlight(day)
+    for (const [id, dropped] of [
+      ['A', 1],
+      ['C', 0],
+    ] as const) {
+      vi.mocked(removeHighlight).mockResolvedValue(false)
+      useBlockStore.setState({ focusedBlockId: id })
+      editor.unmount.mockClear()
+      setFocused.mockClear()
+      press('Delete')
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(editor.unmount).toHaveBeenCalledTimes(dropped)
+      expect(setFocused.mock.calls).toEqual(dropped === 1 ? [[null]] : [])
+    }
   })
 })
