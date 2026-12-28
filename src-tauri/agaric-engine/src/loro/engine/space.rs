@@ -521,6 +521,21 @@ mod tests {
         }
     }
 
+    /// With no page put in it, a space this device wrote on stays in the
+    /// Trash from its purge, and the device is told.
+    #[test]
+    fn a_space_kept_in_the_trash_from_its_purge_is_reported_7901() {
+        let (mut a, mut b) = pair_with_a_garden();
+        delete_garden(&mut a, true);
+        b.apply_edit_via_diff_splice(GARDEN, "Orchard").unwrap();
+
+        let delta = pull(&mut b, &a);
+
+        let kept: Vec<&str> = delta.kept.iter().map(|kept| kept.title.as_str()).collect();
+        assert_eq!(kept, ["Orchard"]);
+        assert!(!garden_is_live(&b));
+    }
+
     #[test]
     fn only_an_entry_under_a_space_key_places_a_page_7901() {
         let entry = LoroValue::from(vec![LoroValue::from(GARDEN), LoroValue::from(20_i64)]);

@@ -416,10 +416,11 @@ impl LoroEngine {
             delta.rank_only = Vec::new();
             delta.tag_scope = TagScope::Global;
         }
-        // A space that is back is not in the Trash, whichever device took it
-        // out.
-        let in_trash = |id: &str| self.read_deleted_at(id).is_ok_and(|at| at.is_some());
-        delta.kept.retain(|kept| in_trash(kept.page_id.as_str()));
+        // A space that is back was kept from nothing, whichever device took
+        // it out.
+        let is_live = |id: &str| self.read_deleted_at(id).is_ok_and(|at| at.is_none());
+        let is_back = |id: &str| self.space_of(id).as_deref() == Some(id) && is_live(id);
+        delta.kept.retain(|kept| !is_back(kept.page_id.as_str()));
         Ok(delta)
     }
 
