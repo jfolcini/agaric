@@ -253,6 +253,20 @@ describe('the controls gate on a long page', () => {
     expect(frames.pending()).toBe(0)
   })
 
+  it('once the editor is gone, the window holds no print listener that keeps it alive', () => {
+    const added = vi.spyOn(window, 'addEventListener')
+    const removed = vi.spyOn(window, 'removeEventListener')
+    const forPrint = (spy: typeof added | typeof removed) =>
+      spy.mock.calls.filter(([type]) => type === PRINT_FILL).map(([, listener]) => listener)
+    const { editor, unmount } = mount(300)
+    expect(forPrint(added)).toHaveLength(1)
+
+    unmount()
+    editor.destroy()
+    teardown = null
+    expect(forPrint(removed)).toEqual(forPrint(added))
+  })
+
   it('on a page the window scrolls, measures from the viewport', () => {
     const editor: Editor = openPage(
       rowsOf(300),
