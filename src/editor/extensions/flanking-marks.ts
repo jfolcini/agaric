@@ -3,12 +3,13 @@
  * `__word__`, `~~word~~`, `==word==`, …) held to the flanking rule the parser
  * reads those delimiters with, so typing `5 * 3 = 15 and 2 *` stays
  * text and a typed `un*break*able` formats, as each would read back once
- * stored.
+ * stored. The typed ones wait while code before them is still open (`` `a*b*c ``).
  */
 
 import { InputRule, type Mark, markInputRule, markPasteRule, PasteRule } from '@tiptap/core'
 import type { EditorState } from '@tiptap/pm/state'
 
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import {
   codePointAt,
   codePointBefore,
@@ -65,6 +66,12 @@ function delimitersFlank(
   )
 }
 
+/** Whether `pos` is in a web address, whose own signs a mark would take out of it. */
+function inAddress(state: EditorState, pos: number): boolean {
+  const $pos = state.doc.resolve(pos)
+  return /https?:\/\/\S*$/i.test($pos.parent.textBetween(0, $pos.parentOffset, undefined, ' '))
+}
+
 /** `mark` with a typed and a pasted shortcut for each of its delimiter `runs` (`['**', '__']`). */
 export function withFlankingShortcuts<Options, Storage>(
   mark: Mark<Options, Storage>,
@@ -74,13 +81,16 @@ export function withFlankingShortcuts<Options, Storage>(
     addInputRules() {
       return runs.map((run) => {
         const rule = markInputRule({ find: new RegExp(`${spanPattern(run)}$`), type: this.type })
-        return new InputRule({
-          find: rule.find,
-          handler: (props) =>
-            delimitersFlank(props.state, props.range, run, props.match[1] ?? '')
-              ? rule.handler(props)
-              : null,
-        })
+        return outsideUnclosedCode(
+          new InputRule({
+            find: rule.find,
+            handler: (props) =>
+              !inAddress(props.state, props.range.from) &&
+              delimitersFlank(props.state, props.range, run, props.match[1] ?? '')
+                ? rule.handler(props)
+                : null,
+          }),
+        )
       })
     },
     addPasteRules() {

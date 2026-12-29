@@ -11,6 +11,7 @@ import type { StoreApi } from 'zustand'
 import type { DatePickerMode, TFn } from '@/components/block-tree/use-block-slash-commands/types'
 import type { PickerItem } from '@/editor/SuggestionList'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import type { ListStyleSyntaxHandler } from '@/hooks/useListStyleSyntax'
 import type { TodoState } from '@/lib/task-states'
 import type { PageBlockState } from '@/stores/page-blocks'
 
@@ -43,7 +44,7 @@ export interface UseBlockSlashCommandsReturn {
   handleTemplateSelect: (templatePageId: string) => Promise<void>
   handleCheckboxSyntax: (state: TodoState) => void
   /** #4552 — persist a `listStyle` set from the block-level `1. ` / `- ` input rule. */
-  handleListStyleSyntax: (style: 'bullet' | 'ordered') => void
+  handleListStyleSyntax: ListStyleSyntaxHandler
   templatePickerOpen: boolean
   templatePages: Array<{ id: string; content: string; preview: string | null }>
   setTemplatePickerOpen: (open: boolean) => void

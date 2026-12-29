@@ -127,12 +127,14 @@ test.describe('Slash structural inserts @editor', () => {
 
     // The horizontal rule renders with a dedicated test id in static view.
     const rule = page.locator('[data-testid="horizontal-rule"]')
-
-    await saveBlock(page)
     await expect(rule).toHaveCount(1)
+    // The caret is in the empty block below the rule, which goes as it is left.
+    await page.keyboard.press('Escape')
+    await expect(firstStatic(page)).toContainText('above the rule')
 
     await reopenPage(page, 'Getting Started')
-    await expect(page.locator('[data-testid="horizontal-rule"]')).toHaveCount(1)
+    await expect(rule).toHaveCount(1)
+    await expect(firstStatic(page)).toContainText('above the rule')
   })
 
   /**

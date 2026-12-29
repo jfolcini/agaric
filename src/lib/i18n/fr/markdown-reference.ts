@@ -53,10 +53,10 @@ export const markdownReference: Record<string, string> = {
     'Dans Modifier en Markdown, un encadré NOTE, INFO, TIP, WARNING ou ERROR, dont le titre est le texte qui suit. Dans l’éditeur, utilisez /callout.',
   'markdownReference.codeBlock.title': 'Bloc de code',
   'markdownReference.codeBlock.description':
-    'Trois accents graves suivis d’une espace ouvrent un bloc de code, qui conserve les lignes exactement telles qu’elles ont été saisies.',
+    'Trois accents graves suivis d’Entrée ou d’une espace ouvrent un bloc de code, qui conserve les lignes exactement telles qu’elles ont été saisies.',
   'markdownReference.codeLanguage.title': 'Langage du code',
   'markdownReference.codeLanguage.description':
-    'Un nom de langage après les accents graves, avant l’espace, colore le code.',
+    'Un nom de langage juste après les accents graves colore le code.',
   'markdownReference.diagram.title': 'Diagramme',
   'markdownReference.diagram.description':
     'Un bloc de code mermaid dessine un diagramme à partir du texte qu’il contient.',

@@ -24,6 +24,9 @@ import { t } from '@/lib/i18n'
 
 export const slashCommandPluginKey = new PluginKey('slashCommand')
 
+/** The editors `openSlashPicker` has the menu open in: a code block is turned into text there too. */
+const openedByCommand = new WeakSet<Editor>()
+
 /**
  * Open the slash picker on `query` without the user typing it (the
  * `turnIntoBlock` chord). The picker opens only for a `/` at a
@@ -40,6 +43,7 @@ export function openSlashPicker(editor: Editor, query: string): void {
   let from = $from.start()
   let to = from + trigger.length
   let caret = caretBefore + trigger.length
+  openedByCommand.add(editor)
   editor
     .chain()
     .focus()
@@ -58,6 +62,7 @@ export function openSlashPicker(editor: Editor, query: string): void {
     caret = mapping.map(caret)
     if (slashCommandPluginKey.getState(editor.state)?.active) return
     editor.off('transaction', onTransaction)
+    openedByCommand.delete(editor)
     const tr = editor.state.tr.delete(from, to)
     tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(caret)))
     editor.view.dispatch(tr.setMeta('addToHistory', false))
@@ -102,6 +107,7 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         // paragraph to NBSP (`\u00A0`), so we accept it alongside the
         // regular space; `\n` covers a preceding hard break.
         allowedPrefixes: [' ', '\u00A0', '\n'],
+        allowInCode: () => openedByCommand.has(editor),
         editor,
         items: (query) => extensionOptions.items(query),
         command: ({ editor: cmdEditor, range, props }) => {

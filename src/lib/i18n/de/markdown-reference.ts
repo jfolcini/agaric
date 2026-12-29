@@ -51,10 +51,10 @@ export const markdownReference: Record<string, string> = {
     'Im Modus "Als Markdown bearbeiten" ein NOTE-, INFO-, TIP-, WARNING- oder ERROR-Kasten mit dem nachfolgenden Text als Titel. Im Editor verwendest du /callout.',
   'markdownReference.codeBlock.title': 'Codeblock',
   'markdownReference.codeBlock.description':
-    'Drei Backticks und ein Leerzeichen beginnen einen Codeblock, der die Zeilen genau so übernimmt, wie du sie eingibst.',
+    'Drei Backticks und die Eingabetaste oder ein Leerzeichen beginnen einen Codeblock, der die Zeilen genau so übernimmt, wie du sie eingibst.',
   'markdownReference.codeLanguage.title': 'Sprache des Codes',
   'markdownReference.codeLanguage.description':
-    'Ein Sprachname nach den Backticks, vor dem Leerzeichen, färbt den Code ein.',
+    'Ein Sprachname direkt nach den Backticks färbt den Code ein.',
   'markdownReference.diagram.title': 'Diagramm',
   'markdownReference.diagram.description':
     'Ein mermaid-Codeblock zeichnet ein Diagramm aus dem Text darin.',

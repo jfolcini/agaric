@@ -77,6 +77,8 @@ export interface SlashCommandContext {
    * so a command that runs as it is picked can clear it too.
    */
   clearListStyle?: () => void
+  /** Puts a divider below the block's words, in place of the block store: page mode's, in its document. */
+  insertDivider?: () => void
 }
 
 export type SlashHandler = (ctx: SlashCommandContext, item: PickerItem) => Promise<void> | void

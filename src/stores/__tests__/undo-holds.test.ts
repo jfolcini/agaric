@@ -335,27 +335,41 @@ it.each(KIND_CHANGES)(
   },
 )
 
-it.each([
-  ['/h2', '## typed', slashCommand('h2')],
-  ['/divider', '---', slashCommand('divider')],
-  ['the toolbar’s divider', '---', busCommand('INSERT_DIVIDER')],
-])(
-  'one undo takes back %s and the typing it saved, however late the answer',
-  async (_, written, command) => {
-    const page = await loadedPage()
-    const before = await storedRows()
-    const answer = holdBack('edit_block', (args) => (args as { toText: string }).toText === written)
-    command(page, 'typed')
-    // The typing is stored; the command's own write, sent after it, is not answered yet.
-    await vi.waitFor(() => expect(entries()).toHaveLength(1))
-    answerAfterTheWindow(answer)
-    await Promise.all(undoHolds(PAGE))
-    expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
+it('one undo takes back /h2 and the typing it saved, however late the answer', async () => {
+  const written = '## typed'
+  const page = await loadedPage()
+  const before = await storedRows()
+  const answer = holdBack('edit_block', (args) => (args as { toText: string }).toText === written)
+  slashCommand('h2')(page, 'typed')
+  // The typing is stored; the command's own write, sent after it, is not answered yet.
+  await vi.waitFor(() => expect(entries()).toHaveLength(1))
+  answerAfterTheWindow(answer)
+  await Promise.all(undoHolds(PAGE))
+  expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
 
-    await useUndoStore.getState().undo(PAGE)
-    expect(await storedRows()).toEqual(before)
-  },
-)
+  await useUndoStore.getState().undo(PAGE)
+  expect(await storedRows()).toEqual(before)
+})
+
+it.each([
+  ['/divider', slashCommand('divider')],
+  ['the toolbar’s divider', busCommand('INSERT_DIVIDER')],
+])('one undo takes back both blocks of %s, however late the answer', async (_, command) => {
+  const page = await loadedPage()
+  const before = await storedRows()
+  // The block below the rule, whose create goes out after the rule's.
+  const answer = holdBack('create_block', (args) => (args as { content: string }).content === '')
+  command(page)
+  await vi.waitFor(() => expect(entries()).toHaveLength(1))
+  answerAfterTheWindow(answer)
+  await Promise.all(undoHolds(PAGE))
+  const texts = (await storedRows()).map(([, , text]) => text)
+  expect(texts.slice(1, 3)).toEqual(['---', ''])
+  expect(texts).toHaveLength(before.length + 2)
+
+  await useUndoStore.getState().undo(PAGE)
+  expect(await storedRows()).toEqual(before)
+})
 
 it('one undo takes back the text and the list style the editor’s undo gave back, however late the answer', async () => {
   // Saved as a heading, which took its style off.

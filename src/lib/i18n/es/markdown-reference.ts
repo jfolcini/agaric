@@ -52,10 +52,10 @@ export const markdownReference: Record<string, string> = {
     'En Editar como Markdown, un cuadro NOTE, INFO, TIP, WARNING o ERROR, con el texto que le sigue como título. En el editor, usa /callout.',
   'markdownReference.codeBlock.title': 'Bloque de código',
   'markdownReference.codeBlock.description':
-    'Tres comillas invertidas y un espacio inician un bloque de código, que mantiene las líneas tal cual se escriben.',
+    'Tres comillas invertidas y Intro o un espacio inician un bloque de código, que mantiene las líneas tal cual se escriben.',
   'markdownReference.codeLanguage.title': 'Lenguaje del código',
   'markdownReference.codeLanguage.description':
-    'El nombre de un lenguaje después de las comillas invertidas, antes del espacio, colorea el código.',
+    'El nombre de un lenguaje justo después de las comillas invertidas colorea el código.',
   'markdownReference.diagram.title': 'Diagrama',
   'markdownReference.diagram.description':
     'Un bloque de código mermaid dibuja un diagrama a partir del texto que contiene.',

@@ -17,6 +17,7 @@ import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
 import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
+import { inUnclosedCode } from '@/editor/extensions/code-context'
 import { MathBlockNodeView, MathInlineNodeView } from '@/editor/extensions/MathNodeView'
 import { openMathSource, selectedMath, writtenMath } from '@/editor/selected-math'
 
@@ -73,7 +74,8 @@ export const MathInline = Node.create({
     const type = this.type
     return [
       new InputRule({
-        find: /\$([^\s$0-9][^$]*?)\$$/,
+        // Not the second `$` of a `$$`, whose own closing pair makes it display math.
+        find: /(?<!\$)\$([^\s$0-9][^$]*?)\$$/,
         handler: ({ state, range, match }) => {
           // Keep `$…$` literal inside code contexts (a code block, or
           // text carrying the inline-code mark). Defense-in-depth: TipTap's
@@ -84,7 +86,8 @@ export const MathInline = Node.create({
           const codeMark = state.schema.marks['code']
           if (
             $from.parent.type.spec.code ||
-            (codeMark != null && codeMark.isInSet($from.marks()))
+            (codeMark != null && codeMark.isInSet($from.marks())) ||
+            inUnclosedCode(state, range.from)
           ) {
             return
           }

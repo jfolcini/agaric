@@ -15,10 +15,12 @@
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Editor } from '@tiptap/core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { LinkEditPopover } from '@/components/editor-toolbar/LinkEditPopover'
+import { blockId, openPage, rowsOf } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
@@ -76,7 +78,8 @@ vi.mock('@/lib/logger', () => ({
 // ── Editor mock helpers ──────────────────────────────────────────────────
 
 const mockRun = vi.fn()
-const mockSetLink = vi.fn(() => ({ run: mockRun }))
+const mockCaretAtEnd = vi.fn(() => ({ run: mockRun }))
+const mockSetLink = vi.fn(() => ({ run: mockRun, setTextSelection: mockCaretAtEnd }))
 const mockInsertContent = vi.fn(() => ({ run: mockRun }))
 const mockUnsetLink = vi.fn(() => ({ run: mockRun }))
 const mockSetTextSelection = vi.fn(() => ({
@@ -101,7 +104,7 @@ function makeEditor() {
     chain: mockChain,
     commands: { focus: mockCommandsFocus },
     schema: { marks: { link: mockLinkMarkType } },
-    state: { tr: mockTr, selection: { from: 0, to: 0 } },
+    state: { tr: mockTr, selection: { from: 0, to: 0 }, doc: { nodesBetween: vi.fn() } },
     view: { dispatch: mockDispatch },
   } as never
 }
@@ -719,7 +722,7 @@ describe('LinkEditPopover', () => {
         chain: mockChainWithSelection,
         commands: { focus: mockCommandsFocus },
         schema: { marks: { link: mockLinkMarkType } },
-        state: { tr: mockTr },
+        state: { tr: mockTr, doc: { nodesBetween: vi.fn() } },
         view: { dispatch: mockDispatch },
       } as never
 
@@ -741,14 +744,32 @@ describe('LinkEditPopover', () => {
       expect(mockChainWithSelection).toHaveBeenCalledWith()
       expect(mockFocusWithSelection).toHaveBeenCalledWith()
       expect(mockSetTextSelectionLocal).toHaveBeenCalledWith({ from: 5, to: 15 })
-      expect(mockInsertContentLocal).toHaveBeenCalledWith({
-        type: 'text',
-        text: 'https://example.com',
-        marks: [{ type: 'link', attrs: { href: 'https://example.com' } }],
-      })
+      expect(mockSetLink).toHaveBeenCalledWith({ href: 'https://example.com' })
+      expect(mockCaretAtEnd).toHaveBeenCalledWith(15)
+      expect(mockInsertContentLocal).not.toHaveBeenCalled()
       expect(mockRun).toHaveBeenCalledWith()
       expect(mockRemoveStoredMark).toHaveBeenCalledWith(mockLinkMarkType)
       expect(mockDispatch).toHaveBeenCalledWith(mockTr)
+    })
+
+    it('leaves an edited link selected, with no caret put after it', () => {
+      mockCaretAtEnd.mockClear()
+      render(
+        <LinkEditPopover
+          editor={makeEditor()}
+          isEditing
+          initialUrl="https://old.example"
+          initialLabel="words"
+          onClose={onClose}
+          savedSelection={{ from: 5, to: 10 }}
+        />,
+      )
+      const input = screen.getByTestId('link-url-input')
+      fireEvent.change(input, { target: { value: 'https://new.example' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      expect(mockSetLink).toHaveBeenCalledWith({ href: 'https://new.example' })
+      expect(mockCaretAtEnd).not.toHaveBeenCalled()
     })
 
     it('does not restore selection when savedSelection is null', () => {
@@ -1004,6 +1025,7 @@ describe('LinkEditPopover on a block_link chip (#5160 D9)', () => {
         tr: mockTr,
         selection: { from: at, to: at + 1 },
         doc: {
+          nodesBetween: vi.fn(),
           nodeAt: (pos: number) =>
             pos === at ? { type: { name: 'block_link' }, attrs: { id: 'PAGE', label } } : null,
         },
@@ -1114,5 +1136,49 @@ describe('LinkEditPopover on a block_link chip (#5160 D9)', () => {
       />,
     )
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('LinkEditPopover on selected words', () => {
+  let editor: Editor
+
+  const applyTo = (content: string, from: number, to: number) => {
+    editor = openPage(content.split('|').map((text, i) => [blockId(i + 1), 0, text]))
+    editor.commands.setTextSelection({ from, to })
+    render(
+      <LinkEditPopover
+        editor={editor as never}
+        isEditing={false}
+        initialUrl=""
+        initialLabel={editor.state.doc.textBetween(from, to)}
+        onClose={vi.fn()}
+        savedSelection={{ from, to }}
+      />,
+    )
+    const field = screen.queryByTestId('link-label-input')
+    fireEvent.change(screen.getByTestId('link-url-input'), {
+      target: { value: 'https://example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('linkEdit.apply') }))
+    return field
+  }
+  const stored = () => rowsOf(editor.state.doc).map(([, , text]) => text)
+
+  afterEach(() => editor.destroy())
+
+  it('keeps their bold, and goes on writing after them', () => {
+    expect(applyTo('a **b** c', 2, 7)).toBeInTheDocument()
+    expect(stored()).toEqual(['[a **b** c](https://example.com)'])
+    editor.commands.insertContent('!')
+    expect(stored()).toEqual(['[a **b** c](https://example.com)!'])
+  })
+
+  it.each([
+    ['a page link', `see [[${blockId(9)}]] now`, 2, 11, `[[${blockId(9)}]]`],
+    ['two blocks', 'one|two', 2, 12, '[two](https://example.com)'],
+  ])('keeps %s among them, and offers no link text', (_what, content, from, to, kept) => {
+    expect(applyTo(content, from, to)).toBeNull()
+    expect(stored().join('|')).toContain(kept)
+    expect(stored()).toHaveLength(content.split('|').length)
   })
 })

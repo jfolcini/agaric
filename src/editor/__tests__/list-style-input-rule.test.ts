@@ -9,7 +9,9 @@ import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
+import { ListMarkerDecoration, setListMarkerMeta } from '@/editor/extensions/list-marker-decoration'
 import { ListStyleInputRule } from '@/editor/extensions/list-style-input-rule'
+import type { ListStyle } from '@/lib/list-style'
 
 describe('ListStyleInputRule extension', () => {
   it('creates without error', () => {
@@ -26,25 +28,13 @@ describe('ListStyleInputRule extension', () => {
     const ext = ListStyleInputRule.configure({})
     expect(ext.options.onListStyle).toBeNull()
   })
-
-  it('exposes exactly 2 input rules (bullet unwrap + ordered unwrap)', () => {
-    const ext = ListStyleInputRule.configure({ onListStyle: null })
-    // biome-ignore lint: mirrors CheckboxInputRule's own test shape
-    const rules = ext.config.addInputRules?.call({ options: ext.options } as any)
-    expect(rules).toHaveLength(2)
-  })
 })
 
 // ── Real-editor integration ─────────────────────────────────────────────
 //
-// BulletList/OrderedList's OWN `- ` / `1. ` input rules stay enabled (see the
-// extension's file doc comment for why): they create a transient single-item
-// list exactly as they do today. ListStyleInputRule then watches for the
-// FIRST character typed into that fresh item and collapses it into a plain
-// paragraph, firing `onListStyle`. These tests drive the realistic
-// char-by-char typed path (mirrors checkbox-input-rule.test.ts's own
-// `typeChars` helper and its rationale for why the bulk `applyInputRules`
-// meta path is not equivalent for this shadowed-rule shape).
+// BulletList/OrderedList are here with their own `- ` / `1. ` rules, as in the app: this rule goes
+// first. `typeChars` is the path real keystrokes take, one character a call, or a whole piece of text as
+// a phone's keyboard sends it.
 describe('ListStyleInputRule real-editor integration', () => {
   let editor: Editor | null = null
 
@@ -54,7 +44,7 @@ describe('ListStyleInputRule real-editor integration', () => {
   })
 
   function buildEditor(
-    onListStyle: ((style: 'bullet' | 'ordered') => void) | null,
+    onListStyle: ((style: ListStyle) => void) | null,
     onCheckbox: ((state: string) => void) | null = null,
     content: Array<Record<string, unknown>> = [{ type: 'paragraph' }],
   ): Editor {
@@ -67,6 +57,7 @@ describe('ListStyleInputRule real-editor integration', () => {
         Bold,
         Blockquote,
         UndoRedo,
+        ListMarkerDecoration,
         BulletList,
         OrderedList,
         ListItem,
@@ -126,7 +117,7 @@ describe('ListStyleInputRule real-editor integration', () => {
     })
   })
 
-  it('the bullet rule fires on the first char and leaves the paragraph a plain (non-list) node', async () => {
+  it('fires once for a line, and leaves a plain (non-list) paragraph', async () => {
     const onListStyle = vi.fn()
     editor = buildEditor(onListStyle)
     typeChars(editor, '- hello')
@@ -137,36 +128,26 @@ describe('ListStyleInputRule real-editor integration', () => {
     expect(editor.state.doc.child(0).textContent).toBe('hello')
   })
 
-  // #1494-shaped regression guard: typing `- [ ] ` must still create a
-  // checkbox, not a bullet-styled paragraph holding literal `[ ] ` text. The
-  // bullet rule's `[^[]` exclusion is exactly what keeps this working — a
-  // leading `[` never matches it, so CheckboxInputRule's own unwrap rule gets
-  // first crack at the still-real single-item bulletList.
-  it('typing "- [ ] " still fires onCheckbox(TODO), NOT onListStyle', async () => {
+  // The style goes first and the task takes it off: a task is a list kind.
+  it.each([
+    ['- [ ] ', 'TODO'],
+    ['- [x] ', 'DONE'],
+  ])('typing "%s" makes the bullet it reads as so far a task', async (typed, state) => {
     const onListStyle = vi.fn()
     const onCheckbox = vi.fn()
     editor = buildEditor(onListStyle, onCheckbox)
-    typeChars(editor, '- [ ] ')
+    typeChars(editor, typed)
     await flush()
 
-    expect(onCheckbox).toHaveBeenCalledTimes(1)
-    expect(onCheckbox).toHaveBeenCalledWith('TODO')
-    expect(onListStyle).not.toHaveBeenCalled()
+    expect(onListStyle.mock.calls).toEqual([['bullet']])
+    expect(onCheckbox.mock.calls).toEqual([[state]])
+    expect(onListStyle.mock.invocationCallOrder[0]).toBeLessThan(
+      onCheckbox.mock.invocationCallOrder[0] as number,
+    )
     expect(editor.getJSON()).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] })
   })
 
-  it('typing "- [x] " still fires onCheckbox(DONE), NOT onListStyle', async () => {
-    const onListStyle = vi.fn()
-    const onCheckbox = vi.fn()
-    editor = buildEditor(onListStyle, onCheckbox)
-    typeChars(editor, '- [x] ')
-    await flush()
-
-    expect(onCheckbox).toHaveBeenCalledWith('DONE')
-    expect(onListStyle).not.toHaveBeenCalled()
-  })
-
-  it('does not fire outside a fresh single-item list (typing into an existing paragraph)', async () => {
+  it('does not fire on text with no marker', async () => {
     const onListStyle = vi.fn()
     editor = buildEditor(onListStyle, null, [
       { type: 'paragraph', content: [{ type: 'text', text: 'hello' }] },
@@ -284,22 +265,159 @@ describe('ListStyleInputRule real-editor integration', () => {
     })
   })
 
-  it.each(['- ', '1. '])(
-    'Enter right after "%s" lifts the empty item out of the list without setting a style',
-    async (marker) => {
+  it.each([
+    ['- ', 'bullet'],
+    ['* ', 'bullet'],
+    ['+ ', 'bullet'],
+    ['12. ', 'ordered'],
+  ])('"%s" sets the style on its space, and leaves no marker', (typed, style) => {
+    const onListStyle = vi.fn()
+    editor = buildEditor(onListStyle)
+    typeChars(editor, typed.trimEnd())
+    expect(onListStyle).not.toHaveBeenCalled()
+    typeChars(editor, ' ')
+    expect(onListStyle.mock.calls).toEqual([[style]])
+    expect(editor.getJSON()).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] })
+  })
+
+  describe('text that comes in pieces', () => {
+    /** `text` put in as a composition does: the rules run when it ends, with the text already there. */
+    async function compose(ed: Editor, text: string): Promise<void> {
+      const { view } = ed
+      view.dom.dispatchEvent(new Event('compositionstart'))
+      view.dispatch(view.state.tr.insertText(text))
+      view.dom.dispatchEvent(new Event('compositionend'))
+      await flush()
+    }
+
+    /** `text` as one piece of typed input. */
+    async function typePiece(ed: Editor, text: string): Promise<void> {
+      const { view } = ed
+      const { from, to } = view.state.selection
+      const insert = () => view.state.tr.insertText(text, from, to)
+      if (!view.someProp('handleTextInput', (f) => f(view, from, to, text, insert))) {
+        view.dispatch(insert())
+      }
+    }
+
+    it.each([
+      ['-', ' milk', 'bullet', 'milk'],
+      ['1', '. two eggs', 'ordered', 'two eggs'],
+      ['', '- [docs', 'bullet', '[docs'],
+    ])('%j then %j is a list item, typed or composed', async (first, second, style, text) => {
+      for (const put of [typePiece, compose]) {
+        const onListStyle = vi.fn()
+        editor?.destroy()
+        editor = buildEditor(onListStyle)
+        typeChars(editor, first)
+        await put(editor, second)
+        expect(onListStyle.mock.calls).toEqual([[style]])
+        expect(editor.state.doc.textContent).toBe(text)
+        expect(editor.state.selection.from).toBe(text.length + 1)
+      }
+    })
+
+    it('keeps a marker that was text before the piece came', async () => {
+      const onListStyle = vi.fn()
+      editor = buildEditor(onListStyle, null, [
+        { type: 'paragraph', content: [{ type: 'text', text: '- stored' }] },
+      ])
+      editor.commands.focus('end')
+      typeChars(editor, 'x')
+      await compose(editor, ' word')
+      expect(onListStyle).not.toHaveBeenCalled()
+      expect(editor.state.doc.textContent).toBe('- storedx word')
+    })
+
+    it('puts an item in front of text that starts with a marker', async () => {
+      for (const put of [typePiece, compose]) {
+        const onListStyle = vi.fn()
+        editor?.destroy()
+        editor = buildEditor(onListStyle, null, [
+          { type: 'paragraph', content: [{ type: 'text', text: '- stored' }] },
+        ])
+        editor.commands.focus('start')
+        await put(editor, '1. new ')
+        expect(onListStyle.mock.calls).toEqual([['ordered']])
+        expect(editor.state.doc.textContent).toBe('new - stored')
+      }
+    })
+
+    it('is a task when a whole checkbox comes, not a bullet', async () => {
+      const onListStyle = vi.fn()
+      const onCheckbox = vi.fn()
+      editor = buildEditor(onListStyle, onCheckbox)
+      await compose(editor, '- [ ] call')
+      expect(onListStyle).not.toHaveBeenCalled()
+      expect(onCheckbox.mock.calls).toEqual([['TODO']])
+      expect(editor.state.doc.textContent).toBe('call')
+    })
+  })
+
+  describe('undo and redo', () => {
+    it('give the marker back without the style, and the style again', async () => {
       const onListStyle = vi.fn()
       editor = buildEditor(onListStyle)
-      typeChars(editor, marker)
-      const { view } = editor
-      view.someProp('handleKeyDown', (f) => f(view, new KeyboardEvent('keydown', { key: 'Enter' })))
+      typeChars(editor, '- ')
+      editor.commands.undo()
       await flush()
+      expect(editor.state.doc.textContent).toBe('- ')
+      expect(onListStyle.mock.calls).toEqual([['bullet'], ['none']])
+      editor.commands.redo()
+      await flush()
+      expect(onListStyle.mock.calls).toEqual([['bullet'], ['none'], ['bullet']])
+      // The text goes on after a second undo, as text.
+      editor.commands.undo()
+      typeChars(editor, 'm')
+      await flush()
+      expect(editor.state.doc.textContent).toBe('- m')
+      expect(onListStyle).toHaveBeenLastCalledWith('none')
+      expect(onListStyle).toHaveBeenCalledTimes(4)
+    })
 
+    it('past the marker leave the style as it was before it', async () => {
+      const onListStyle = vi.fn()
+      editor = buildEditor(onListStyle)
+      typeChars(editor, '- ')
+      editor.commands.undo()
+      editor.commands.undo()
+      await flush()
+      expect(editor.state.doc.textContent).toBe('')
+      expect(onListStyle.mock.calls).toEqual([['bullet'], ['none']])
+      editor.commands.redo()
+      editor.commands.redo()
+      await flush()
+      expect(editor.state.doc.textContent).toBe('')
+      expect(onListStyle.mock.calls).toEqual([['bullet'], ['none'], ['bullet']])
+    })
+
+    it('give the style the block had before the marker', async () => {
+      const onListStyle = vi.fn()
+      editor = buildEditor(onListStyle)
+      editor.view.dispatch(setListMarkerMeta(editor.state.tr, { style: 'ordered', ordinal: 1 }))
+      typeChars(editor, '- ')
+      editor.commands.undo()
+      await flush()
+      expect(onListStyle.mock.calls).toEqual([['bullet'], ['ordered']])
+    })
+
+    it('of another change leave the style alone', async () => {
+      const onListStyle = vi.fn()
+      editor = buildEditor(onListStyle)
+      typeChars(editor, '- ')
+      editor.commands.undo()
+      await flush()
+      // The marker deleted by hand, and that undone and done again.
+      editor.commands.setContent('')
+      onListStyle.mockClear()
+      editor.commands.undo()
+      editor.commands.redo()
+      await flush()
       expect(onListStyle).not.toHaveBeenCalled()
-      expect(editor.getJSON()).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] })
-    },
-  )
+    })
+  })
 
-  it('rule with onListStyle=null still collapses the list without crashing', async () => {
+  it('takes the marker out with onListStyle=null too', async () => {
     editor = buildEditor(null)
     typeChars(editor, '- x')
     await flush()
