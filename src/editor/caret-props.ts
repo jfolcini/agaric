@@ -6,12 +6,8 @@
 import { Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
-import {
-  caretRoom,
-  pinnedToolbarCover,
-  viewToolbarCover,
-} from '@/components/FormattingToolbar/pinned-toolbar'
 import { onLineOfText } from '@/editor/click-caret'
+import { caretRoom, pinnedToolbarCover, viewToolbarCover } from '@/lib/toolbar-cover'
 
 /** The height of a press on `view`, moved onto the line of text nearest to it. */
 export function pressedLine(view: EditorView, event: MouseEvent): number {

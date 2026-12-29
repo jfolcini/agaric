@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  caretRoom,
-  pinnedToolbarCover,
-  viewToolbarCover,
-} from '@/components/FormattingToolbar/pinned-toolbar'
+import { caretRoom, pinnedToolbarCover, viewToolbarCover } from '@/lib/toolbar-cover'
 
 /** jsdom lays nothing out: the toolbar is 45 px at the window's foot, a row of chips 24 px. */
 function layOut(html: string): void {

@@ -11,12 +11,8 @@
 
 import { useEffect } from 'react'
 
-import {
-  caretRoom,
-  pinnedToolbarCover,
-  viewToolbarCover,
-} from '@/components/FormattingToolbar/pinned-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
+import { caretRoom, pinnedToolbarCover, viewToolbarCover } from '@/lib/toolbar-cover'
 
 /** Scroll `row` into view with the room its caret keeps (`caret-props.ts`). */
 function reveal(row: HTMLElement): void {
