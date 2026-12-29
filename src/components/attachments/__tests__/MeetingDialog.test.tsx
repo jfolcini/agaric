@@ -230,6 +230,21 @@ describe('MeetingDialog', () => {
     expect(onCreated).toHaveBeenCalledExactlyOnceWith(MEETING)
   })
 
+  it('stays until the caller has loaded the link, which the block then opens with', async () => {
+    const user = userEvent.setup()
+    let loaded = (): void => {}
+    const onClose = vi.fn()
+    const onCreated = vi.fn(() => new Promise<void>((resolve) => (loaded = resolve)))
+    render(<MeetingDialog open onClose={onClose} onCreated={onCreated} />)
+    await user.click(screen.getByRole('button', { name: t('meeting.create') }))
+    await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
+    await act(async () => {})
+    expect(onClose).not.toHaveBeenCalled()
+
+    await act(async () => loaded())
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   it('sends the summary as a file when asked to', async () => {
     const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')

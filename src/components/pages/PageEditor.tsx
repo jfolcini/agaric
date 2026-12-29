@@ -39,6 +39,7 @@ import { ModeSwap } from '@/editor/page-mode/ModeSwap'
 import { scrollPlace } from '@/editor/page-mode/page-mode-switch'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { usePageMode } from '@/editor/page-mode/use-page-mode'
+import { startTypeAhead } from '@/editor/type-ahead'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -93,11 +94,10 @@ function useWriteInText(
   const setFocused = useBlockStore((s) => s.setFocused)
   const hasText = pageModeOffered && !canvasShown
   const writeInText = useCallback((): boolean => {
-    const { loading, blocks: loaded } = pageStore.getState()
-    if (loading) return false
+    const { loading, loadFailed, blocks: loaded } = pageStore.getState()
     const first = scrollPlace()?.blockId
-    // Scrolled past the text, as down to the references: none of it is on the screen.
-    if (first === undefined && loaded.length > 0) return false
+    // No block on the screen is not an empty page: it can be scrolled past its text, or not loaded.
+    if (first === undefined && (loading || loadFailed || loaded.length > 0)) return false
     if (wanted) pageModeRef.current?.writeAt?.(first)
     else if (first === undefined) void handleAddBlock()
     else setFocused(first, 'start')
@@ -114,7 +114,11 @@ function useWriteInText(
       if (!nothing.some((el) => el === e.target) || isOverlayOpen()) return
       // The selection cursor's row opens on it (`useBlockTreeKeyboardShortcuts`).
       if (useBlockStore.getState().selectionFocusId !== null) return
+      // The block opens a frame later, and the first letters can come sooner.
+      const typeAhead = startTypeAhead()
+      typeAhead.handOver()
       if (writeInText()) e.preventDefault()
+      else typeAhead.drop()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)

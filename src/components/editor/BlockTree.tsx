@@ -1909,7 +1909,7 @@ export function BlockTree({
               setVoiceNoteBlockId={setVoiceNoteBlockId}
               meetingBlockId={meetingBlockId}
               setMeetingBlockId={setMeetingBlockId}
-              onMeetingCreated={() => void load()}
+              onMeetingCreated={load}
               moveToPage={
                 movingIds && {
                   excludedIds: rootParentId === null ? movingIds : [rootParentId, ...movingIds],

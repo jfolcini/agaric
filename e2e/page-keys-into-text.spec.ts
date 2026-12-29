@@ -139,6 +139,7 @@ test.describe('the title and the page by keyboard @pages @editor', () => {
 
     await page.keyboard.press('Enter')
     await page.keyboard.type('here ')
+    await expect(page.getByTestId('block-editor')).toContainText('here ')
     await page.keyboard.press('Escape')
     const written = async () =>
       (await backendTexts(page, garden.pageId)).findIndex((text) => text.startsWith('here '))

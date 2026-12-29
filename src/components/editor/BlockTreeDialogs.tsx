@@ -65,7 +65,7 @@ interface BlockTreeDialogsProps {
   meetingBlockId?: string | null
   setMeetingBlockId?: Dispatch<SetStateAction<string | null>>
   /** Reload the blocks once a meeting's link is written into one. */
-  onMeetingCreated?: () => void
+  onMeetingCreated?: () => Promise<void>
   /** What *Move to page…* asks with while it is open; a tree without it leaves this out. */
   moveToPage?: MoveToPageRequest | null
   historyBlockId: string | null

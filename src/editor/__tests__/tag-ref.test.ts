@@ -9,6 +9,7 @@ import Text from '@tiptap/extension-text'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TagRef } from '@/editor/extensions/tag-ref'
+import { useResolveStore } from '@/stores/resolve'
 
 describe('TagRef', () => {
   it('creates an extension with the correct name', () => {
@@ -396,5 +397,30 @@ describe('TagRef NodeView click activation', () => {
     onClick.mockClear()
     chip.click()
     expect(onClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('TagRef: a tag renamed while the block is open', () => {
+  it('shows its new name, until the editor is gone', () => {
+    let name = 'book/novel'
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [Document, Paragraph, Text, TagRef.configure({ resolveName: () => name })],
+      content: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'tag_ref', attrs: { id: 'TAG' } }] }],
+      },
+    })
+    const chip = editor.view.dom.querySelector('[data-testid="tag-ref-chip"]')
+    expect(chip).toHaveTextContent('book/novel')
+
+    name = 'read/novel'
+    useResolveStore.setState({})
+    expect(chip).toHaveTextContent('read/novel')
+
+    editor.destroy()
+    name = 'text/novel'
+    useResolveStore.setState({})
+    expect(chip).toHaveTextContent('read/novel')
   })
 })

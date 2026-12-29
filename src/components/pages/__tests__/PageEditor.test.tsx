@@ -72,6 +72,7 @@ interface CapturedPageHeaderProps {
   editMode?: 'blocks' | 'page'
   onEditModeChange?: (mode: 'blocks' | 'page') => void
   editModeBlocked?: string | null
+  onWriteInText?: () => boolean
 }
 let capturedPageHeaderProps: CapturedPageHeaderProps | null = null
 vi.mock('@/components/pages/PageHeader', () => ({
@@ -1052,6 +1053,57 @@ describe('PageEditor BlockTree auto-creation prop', () => {
     await waitFor(() => {
       expect(useBlockStore.getState().focusedBlockId).toBe('FIRST_BLOCK')
     })
+  })
+})
+
+describe('PageEditor, writing in the text from the title (#8039)', () => {
+  const A = makeBlock({ id: 'A', content: 'roses', parent_id: 'PAGE_1' })
+
+  /** What `onWriteInText` answers on a page whose first block, if drawn, is on the screen. */
+  async function write(page: { loading?: boolean; loadFailed?: boolean; blocks: (typeof A)[] }) {
+    stubInvoke({ create_block: () => withOps(makeBlockRow({ id: 'NEW', parent_id: 'PAGE_1' })) })
+    render(
+      <main id="main-content">
+        <PageEditor pageId="PAGE_1" title="My Page" />
+        {page.blocks.length > 0 && <li data-block-id="A" />}
+      </main>,
+    )
+    await markerRead()
+    getPageStore('PAGE_1')?.setState({ loading: false, loadFailed: false, ...page })
+    let wrote: boolean | undefined
+    await act(async () => {
+      wrote = capturedPageHeaderProps?.onWriteInText?.()
+    })
+    return wrote
+  }
+  const onScreen = (bottom: number) =>
+    vi
+      .spyOn(HTMLLIElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ top: 0, bottom } as DOMRect)
+
+  it.each([
+    ['a page at rest', false],
+    ['a page that reloads', true],
+  ])('goes into the first block on the screen of %s', async (_, loading) => {
+    onScreen(20)
+    expect(await write({ loading, blocks: [A] })).toBe(true)
+    expect(useBlockStore.getState().focusedBlockId).toBe('A')
+  })
+
+  it('makes a block on an empty page', async () => {
+    expect(await write({ blocks: [] })).toBe(true)
+    await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe('NEW'))
+  })
+
+  it.each([
+    ['still loads', { loading: true, blocks: [] }],
+    ['failed to load', { loadFailed: true, blocks: [] }],
+    ['is scrolled past its text', { blocks: [A] }],
+  ])('writes nothing on a page that %s', async (_, page) => {
+    onScreen(0)
+    expect(await write(page)).toBe(false)
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
   })
 })
 

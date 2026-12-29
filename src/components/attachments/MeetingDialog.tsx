@@ -75,7 +75,7 @@ export interface MeetingDialogProps {
   linkBlockId?: string
   onClose: () => void
   /** Called once the meeting exists, and again after its Undo, so the link's page reloads. */
-  onCreated: (created: MeetingResult) => void
+  onCreated: (created: MeetingResult) => void | Promise<void>
 }
 
 export function MeetingDialog({
@@ -129,7 +129,7 @@ export function MeetingDialog({
   const undo = async (created: WithOps<MeetingResult>) => {
     try {
       unwrap(await commands.revertOps(created.op_refs))
-      onCreated(created)
+      await onCreated(created)
     } catch (err) {
       reportIpcError('MeetingDialog', 'meeting.undoFailed', err, t)
     }
@@ -151,7 +151,8 @@ export function MeetingDialog({
         summary_file: summaryMode === 'file' ? await fileInput(summaryFile) : null,
       }
       const created = unwrap(await commands.addMeeting(input))
-      onCreated(created)
+      // Closed, the dialog gives the caret back to the block, which is to open with its link in it.
+      await onCreated(created)
       writePreference(PREFERENCES.meetingTemplate, templateId, spaceId)
       notify.success(
         t('meeting.created', { title: `${input.title || t('meeting.defaultTitle')} ${date}` }),

@@ -15,6 +15,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { openPageByTitle } from './page-mode'
 
 /**
  * Renaming a page asks once whether the pages under it follow, and renaming a tag whether the tags
@@ -306,5 +307,17 @@ test.describe('Rename the pages and tags under a renamed one @pages', () => {
     await expect(pageTitle(page)).toHaveText('read')
     await expect.poll(() => tagNames(page, 'read', 'text')).toEqual(['read', 'read/novel'])
     expect(await titles(page, 'Tag/')).toEqual(['Tag/read/novel'])
+  })
+  test('a tag in the block that Enter goes on in shows its new name', async ({ page }) => {
+    const book = await addBlock(page, null, 'book', 'tag')
+    const novel = await addBlock(page, null, 'book/novel', 'tag')
+    const notes = await ipc<{ id: string }>(page, 'create_tag_page', { tagId: book.id })
+    await addBlock(page, notes.id, `see #[${novel.id}] well`)
+    await openPageByTitle(page, 'Tag/book')
+    await rename(page, 'Tag/read')
+    await activeAlertDialog(page).getByRole('button', { name: 'Rename 1 tag', exact: true }).click()
+    await expect(page.getByTestId('block-editor').getByTestId('tag-ref-chip')).toHaveText(
+      'read/novel',
+    )
   })
 })
