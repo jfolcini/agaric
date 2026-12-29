@@ -1,7 +1,7 @@
 /** What a key does to the ticked blocks, and when it is not theirs (`e2e/ticked-blocks.spec.ts` has the writes). */
 
 import { fireEvent, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
 import { useTickedBlockKeys } from '@/components/block-tree/use-ticked-block-keys'
@@ -127,6 +127,23 @@ describe('a key on ticked blocks', () => {
     press({ key: 'Enter', ...CTRL })
     await waitFor(() => expect(tuesday.done()).toEqual([['onCycleTodo', ['C']]]))
     expect(monday.done()).toEqual([['onCycleTodo', ['B']]])
+  })
+
+  it('opens one menu for blocks ticked in two trees, on the cursor’s', () => {
+    mountTree(['A', 'B'])
+    mountTree(['C', 'D'])
+    const asked: unknown[] = []
+    const onMenu = (e: Event) => asked.push((e.target as Element).closest('li'))
+    document.addEventListener('contextmenu', onMenu)
+    onTestFinished(() => document.removeEventListener('contextmenu', onMenu))
+    for (const ids of [
+      ['A', 'C'],
+      ['C', 'A'],
+    ]) {
+      tick(...ids)
+      expect(press({ key: 'L', ...CTRL_SHIFT })).toBe(true)
+    }
+    expect(asked).toEqual([row('C'), row('A')])
   })
 
   it('held down, only a move repeats', async () => {

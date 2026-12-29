@@ -10,12 +10,6 @@ export class BlockMenuRequest extends MouseEvent {
   }
 }
 
-/** Open the menu of the block that `control`, its grip, is in, below that control. */
-export function requestMenuBelow(control: Element): void {
-  const { left, bottom } = control.getBoundingClientRect()
-  control.dispatchEvent(new BlockMenuRequest(false, { clientX: left, clientY: bottom }))
-}
-
 /** Open the menu of the block `row` (`li[data-block-id]`) holds, below the start of its text. */
 export function requestBlockMenu(row: Element, turnInto = false): void {
   const text = row.querySelector('[data-testid="block-content"]') ?? row

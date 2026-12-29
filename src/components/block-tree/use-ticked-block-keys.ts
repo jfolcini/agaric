@@ -150,8 +150,11 @@ export function useTickedBlockKeys(params: TickedBlockKeysParams): void {
       return () => run(() => inTurn(() => params.onTurnInto(ids, `h${level}` as BlockTypeToken)))
     }
     if (matchesShortcutBinding(e, 'turnIntoBlock')) {
-      const row = rowOf(ids.includes(cursorId ?? '') ? cursorId : (ids[0] ?? null))
-      return () => row && requestBlockMenu(row, true)
+      // One menu, whatever the number of days with ticked blocks: that of the cursor's.
+      const { selectedBlockIds } = useBlockStore.getState()
+      const at = selectedBlockIds.find((id) => id === cursorId) ?? selectedBlockIds[0] ?? null
+      const row = storeOwnsBlock(pageStore, at) ? rowOf(at) : null
+      return row && (() => requestBlockMenu(row, true))
     }
     const [only] = ids
     if (only === undefined || useBlockStore.getState().selectedBlockIds.length > 1) return null

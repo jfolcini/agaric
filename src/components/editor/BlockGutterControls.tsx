@@ -19,7 +19,7 @@ import { GripVertical } from 'lucide-react'
 import React, { useId } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
-import { requestMenuBelow } from '@/components/block-tree/block-menu-request'
+import { BlockMenuRequest } from '@/components/block-tree/block-menu-request'
 import { ShortcutHint } from '@/components/common/ShortcutHint'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Kbd } from '@/components/ui/kbd'
@@ -231,7 +231,11 @@ export const BlockGutterControls = React.memo(
         onPointerDown={handleDragHandlePointerDown}
         // Enter and Space pick the block up instead.
         onClick={(e) => {
-          if (e.detail > 0) requestMenuBelow(e.currentTarget)
+          if (e.detail === 0) return
+          const { left, bottom } = e.currentTarget.getBoundingClientRect()
+          e.currentTarget.dispatchEvent(
+            new BlockMenuRequest(false, { clientX: left, clientY: bottom }),
+          )
         }}
       />
     )
