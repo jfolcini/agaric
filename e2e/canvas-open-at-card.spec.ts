@@ -171,4 +171,28 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search @ed
     await expect.poll(() => offCentre(page, linkedCard)).toEqual([0, 0])
     await expect(page.locator('[aria-label="Page title"]')).toHaveText(LINK_BOARD)
   })
+
+  test('a middle click, a Ctrl+click and a Shift+click on a link in a card open its page beside the canvas, which stays', async ({
+    page,
+  }) => {
+    await seedLinkBoard(page)
+    await openPage(page, LINK_BOARD)
+    const chip = card(page, 'Chips').getByTestId('block-link-chip')
+    await expect(chip).toHaveText(LINK_TARGET)
+    const tabs = page.getByRole('tab', { name: LINK_TARGET })
+    await expect(tabs).toHaveCount(0)
+
+    await chip.click({ button: 'middle' })
+    await expect(tabs).toHaveCount(1)
+    await expect(viewport(page)).toBeVisible()
+
+    await chip.click({ modifiers: ['Control'] })
+    await expect(tabs).toHaveCount(2)
+    await expect(viewport(page)).toBeVisible()
+
+    await chip.click({ modifiers: ['Shift'] })
+    await expect(page.getByRole('complementary', { name: 'Side pane' })).toContainText(LINK_TARGET)
+    await expect(viewport(page)).toBeVisible()
+    await expect(tabs).toHaveCount(2)
+  })
 })

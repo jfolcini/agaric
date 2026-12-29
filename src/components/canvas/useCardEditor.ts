@@ -72,6 +72,8 @@ export interface CardEditor extends CardEditing {
   surface: EditorSurfaceComponent | null
   /** Follow the link to block or page `id` from a card. */
   navigate: (id: string) => void
+  /** The same, the page opened by `openPage`: in another tab or the side pane. */
+  navigateTo: (id: string, openPage: NavigateToPageFn) => Promise<void>
 }
 
 /** `text` as one block's inline content: each line's inline Markdown, a line break between lines. */
@@ -96,7 +98,7 @@ export function useCardEditor(
   const resolve = useBlockResolve()
   const save = useRef((): null => null)
   const noEditor = useRef<RovingEditorHandle | null>(null)
-  const { handleNavigateRef } = useBlockNavigateToLink({
+  const { handleNavigate, handleNavigateRef } = useBlockNavigateToLink({
     rovingEditorRef: noEditor,
     handleFlushRef: save,
     pageStore,
@@ -246,6 +248,7 @@ export function useCardEditor(
     host: editorHost,
     surface,
     navigate,
+    navigateTo: handleNavigate,
     editingId,
     begin,
     create,

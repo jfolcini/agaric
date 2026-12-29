@@ -18,6 +18,7 @@ import { flushSync } from 'react-dom'
 
 import { SNAP } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
+import { pinnedToolbarCover } from '@/components/FormattingToolbar/pinned-toolbar'
 import type { ZoomControlsTarget } from '@/components/rendering/ZoomControls'
 import {
   fitTransform,
@@ -209,6 +210,34 @@ export function useCanvasController(store: CanvasStore): CanvasController {
           .scale(k),
       )
     }
+    /** The viewport's room above the toolbar that touch pins over the screen's foot. */
+    const roomHeight = (): number => {
+      const { bottom } = viewport.getBoundingClientRect()
+      return viewport.clientHeight - Math.max(0, pinnedToolbarCover() - (innerHeight - bottom))
+    }
+    /** Pan `box`, in the viewport's pixels, into view. */
+    const panInto = (box: DOMRect): void => {
+      const { k } = zoomTransform(viewport)
+      behavior.translateBy(
+        selection,
+        intoView(box.left, box.right, viewport.clientWidth) / k,
+        intoView(box.top, box.bottom, roomHeight()) / k,
+      )
+    }
+    /** A tablet's keyboard lowers the viewport's foot over the card being edited: it follows. */
+    const keepEditedInView = (): void => {
+      const card = viewport.querySelector('[data-editing]')
+      if (card === null) return
+      let box = card.getBoundingClientRect()
+      const selected = getSelection()
+      if (box.height > roomHeight() && selected && card.contains(selected.focusNode)) {
+        const caret = selected.getRangeAt(0).getBoundingClientRect()
+        // On an empty line the caret has no box.
+        if (caret.height > 0) box = caret
+      }
+      const { left, top } = viewport.getBoundingClientRect()
+      panInto(new DOMRect(box.x - left, box.y - top, box.width, box.height))
+    }
     camera.current = {
       step: (direction) =>
         behavior.scaleBy(
@@ -228,14 +257,8 @@ export function useCanvasController(store: CanvasStore): CanvasController {
           centre(id)
           return
         }
-        const { clientWidth, clientHeight } = viewport
-        const t = zoomTransform(viewport)
-        const [left, top] = t.apply([card.x, card.y])
-        behavior.translateBy(
-          selection,
-          intoView(left, left + card.w * t.k, clientWidth) / t.k,
-          intoView(top, top + card.h * t.k, clientHeight) / t.k,
-        )
+        const { k, x, y } = zoomTransform(viewport)
+        panInto(new DOMRect(x + card.x * k, y + card.y * k, card.w * k, card.h * k))
       },
       centre,
     }
@@ -245,7 +268,10 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     const opening = refreshExtent()
     if (opening) behavior.transform(selection, opening)
     cull()
-    const resizes = new ResizeObserver(cull)
+    const resizes = new ResizeObserver(() => {
+      cull()
+      keepEditedInView()
+    })
     resizes.observe(viewport)
 
     // d3-zoom takes the wheel only with Ctrl held; without it the wheel pans.
