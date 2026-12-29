@@ -59,7 +59,12 @@ import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
 import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collapse'
 import { blockDocJson, PageBlock } from '@/editor/page-mode/page-document'
 import { PageGutter } from '@/editor/page-mode/page-gutter'
-import { pickerOpen, splitPageBlock } from '@/editor/page-mode/page-keys'
+import {
+  blockDeleteJoins,
+  inOwnTextblock,
+  pickerOpen,
+  splitPageBlock,
+} from '@/editor/page-mode/page-keys'
 import { fromBlockId, idsIn, type PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED, renderedText } from '@/editor/page-mode/page-rendered'
 import type { PageSaveApi, PageSaveState } from '@/editor/page-mode/page-save'
@@ -68,6 +73,7 @@ import {
   type PageBlockMetadataProps,
 } from '@/editor/page-mode/PageBlockMetadata'
 import { blockIdOf } from '@/editor/token-ids'
+import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import { attachmentRowsEqual } from '@/hooks/useBatchAttachments'
 import { arraysShallowEqual, type InlineProperty } from '@/hooks/useExtraBlockProperties'
 import { inlineImageIds } from '@/lib/attachment-ref'
@@ -722,6 +728,15 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
     const { tasks } = this.options
     // The tasks Enter made whose state waits for the save that makes the block.
     const pending = new Set<string>()
+    const isTask = (id: string): boolean =>
+      pending.has(id) || (tasks.blockOf(id)?.todo_state ?? null) !== null
+    /** Take block `id`'s checkbox off, leaving its date and priority; whether it had one. */
+    const leaveTask = (id: string | null): boolean => {
+      if (id === null || !isTask(id)) return false
+      pending.delete(id)
+      void tasks.setTask(id, null)
+      return true
+    }
     const setPriority =
       (level: '1' | '2' | '3') =>
       ({ editor }: { editor: Editor }): boolean => {
@@ -739,16 +754,11 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
       Enter: ({ editor }) => {
         const { state, view } = editor
         const id = fromBlockId(state)
-        if (pickerOpen(state) || id === null) return false
+        if (pickerHasChoice(view.dom) || id === null) return false
         const block = state.selection.$from.node(1)
         // A marker typed in the block counts: it becomes the task as the caret leaves.
-        if (!(tasks.blockOf(id)?.todo_state ?? (pending.has(id) || leadingTask(block))))
-          return false
-        if (serialize(blockDocJson(block)).trim() === '') {
-          pending.delete(id)
-          void tasks.setTask(id, null)
-          return true
-        }
+        if (!isTask(id) && leadingTask(block) === null) return false
+        if (serialize(blockDocJson(block)).trim() === '') return leaveTask(id)
         const before = idsIn(state)
         if (!splitPageBlock(state, view.dispatch, view)) return false
         // Ids follow the text, so the block without one before is the one Enter made.
@@ -759,6 +769,16 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
         }
         return true
       },
+      // At a task's start the first Backspace takes the checkbox alone off, as a
+      // list block's takes its marker, and so does the first Delete that would
+      // join the task to the line above it.
+      Backspace: ({ editor: { state } }) => {
+        const { $from, empty } = state.selection
+        const atStart = $from.parentOffset === 0 && $from.index(1) === 0
+        if (pickerOpen(state) || !empty || !inOwnTextblock($from) || !atStart) return false
+        return leaveTask(blockIdOf($from.node(1)))
+      },
+      Delete: ({ editor: { state } }) => !pickerOpen(state) && leaveTask(blockDeleteJoins(state)),
     }
   },
   addProseMirrorPlugins() {

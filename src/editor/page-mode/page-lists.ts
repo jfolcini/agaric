@@ -38,6 +38,7 @@ import { serialize } from '@/editor/markdown-serializer'
 import { blockDocJson, blockIndex, depthOf, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { inOwnTextblock, pickerOpen, splitPageBlock } from '@/editor/page-mode/page-keys'
 import { blockIdOf } from '@/editor/token-ids'
+import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import type { PropertyRow } from '@/lib/bindings'
 import { listMarkerText } from '@/lib/list-marker-glyph'
 import { computeListOrdinals } from '@/lib/list-ordinals'
@@ -338,7 +339,7 @@ const PageListKeys = Extension.create<
       Enter: () => {
         const { state, view } = editor
         const id = fromBlockId(state)
-        if (pickerOpen(state) || id === null) return false
+        if (pickerHasChoice(view.dom) || id === null) return false
         const style = source.lists.shownStyleOf(id)
         if (style === 'none') return false
         // An empty list block leaves the list, as block mode's Enter does.

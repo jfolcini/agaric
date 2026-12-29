@@ -6,9 +6,8 @@
 
 import { fireEvent } from '@testing-library/react'
 import { type Editor, Editor as TiptapEditor } from '@tiptap/core'
-import { NodeSelection } from '@tiptap/pm/state'
-import { TextSelection } from '@tiptap/pm/state'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   blockId,
@@ -25,6 +24,7 @@ import { listSource, mountNodeViews } from '@/editor/page-mode/__tests__/page-no
 import { toggleFold } from '@/editor/page-mode/page-collapse'
 import { pageDocContent, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
 import {
+  blockDeleteJoins,
   indentBlocks,
   outdentBlocks,
   pickerOpen,
@@ -37,6 +37,7 @@ import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
 import { announce } from '@/lib/announcer'
 import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
@@ -246,8 +247,117 @@ describe('Shift+Tab', () => {
   })
 })
 
-describe('the indent and dedent shortcuts', () => {
+describe('Enter', () => {
+  it('at the start of a heading leaves it whole under a new empty paragraph', () => {
+    const ed = build([[A, 0, '## Plans']])
+    caret(ed, 0, 0)
+
+    press(ed, 'Enter')
+
+    const [above, below] = rowsOf(ed.state.doc)
+    expect(above?.slice(1)).toEqual([0, ''])
+    expect(below).toEqual([A, 0, '## Plans'])
+    expect(ed.state.selection.from).toBe(posIn(ed, 1, 0))
+  })
+
+  it('on an empty block under another moves it out a level at a time, then makes another', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 1, 'b'],
+      [C, 2, ''],
+    ])
+    caret(ed, 2, 0)
+
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)[2]).toEqual([C, 1, ''])
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)[2]).toEqual([C, 0, ''])
+    press(ed, 'Enter')
+    expect(rowsOf(ed.state.doc)).toHaveLength(4)
+  })
+
+  it('on a block under another holding only spaces moves it out too', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 1, 'b'],
+    ])
+    ed.commands.insertContentAt({ from: posIn(ed, 1, 0), to: posIn(ed, 1, 1) }, '  ')
+    caret(ed, 1, 2)
+
+    press(ed, 'Enter')
+
+    expect(rowsOf(ed.state.doc).map(([id, depth]) => [id, depth])).toEqual([
+      [A, 0],
+      [B, 0],
+    ])
+  })
+
+  it('over a selection from an empty block under another replaces it, and moves no block', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 1, ''],
+      [C, 1, 'cd'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 1, 0), to: posIn(ed, 2, 1) })
+
+    press(ed, 'Enter')
+
+    expect(rowsOf(ed.state.doc).map(([, depth, text]) => [depth, text])).toEqual([
+      [0, 'a'],
+      [1, ''],
+      [1, 'd'],
+    ])
+  })
+
+  // The caret's DOM place does not change there, so the view would leave it in the line above.
+  it('at a block’s start has the view write the caret again, once the split is made', () => {
+    const ed = build([[A, 0, 'ab']])
+    const clear = vi.spyOn(Selection.prototype, 'removeAllRanges')
+    onTestFinished(() => clear.mockRestore())
+    caret(ed, 0, 1)
+    clear.mockClear()
+    splitPageBlock(ed.state, ed.view.dispatch, ed.view)
+    expect(clear).not.toHaveBeenCalled()
+
+    caret(ed, 1, 0)
+    clear.mockClear()
+    splitPageBlock(ed.state, undefined, ed.view)
+    expect(clear).not.toHaveBeenCalled()
+    splitPageBlock(ed.state, () => undefined, ed.view)
+    expect(clear).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the block Delete joins', () => {
+  const at = (ed: Editor, index: number, offset: number) => {
+    caret(ed, index, offset)
+    return blockDeleteJoins(ed.state)
+  }
+
+  it('is the next one, from the end of a block’s text', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+      [C, 0, ''],
+      [D, 0, 'd'],
+    ])
+    expect(at(ed, 0, 1)).toBe(B)
+    expect(at(ed, 0, 0)).toBeNull()
+    // An empty block goes and leaves the next one whole.
+    expect(at(ed, 2, 0)).toBeNull()
+    expect(at(ed, 3, 1)).toBeNull()
+  })
+})
+
+describe('the keys set for indent and dedent', () => {
   const CHORD = { ctrlKey: true, shiftKey: true }
+
+  beforeEach(() => {
+    setCustomShortcut('indentBlock', 'Ctrl + Shift + Arrow Right')
+    setCustomShortcut('dedentBlock', 'Ctrl + Shift + Arrow Left')
+  })
+
+  afterEach(resetAllShortcuts)
 
   it('indent and outdent the block at the cursor, as block mode’s do', () => {
     const ed = build([
@@ -269,7 +379,7 @@ describe('the indent and dedent shortcuts', () => {
     ])
   })
 
-  it('with Tab indents blocks off, Tab is left to the browser and the shortcuts still indent', () => {
+  it('with Tab indents blocks off, Tab is left to the browser and the keys set for it still indent', () => {
     writePreference(PREFERENCES.tabIndentsBlocks, false)
     const ed = build([
       [A, 0, 'a'],
@@ -326,7 +436,7 @@ describe('the heading chords', () => {
     ])
   })
 
-  it('take the signs of a quote, a callout and a list off, and leave the caret after the last', () => {
+  it('take the signs of a quote, a callout and a list off, and keep the text selected', () => {
     const ed = build([
       [A, 0, '> a'],
       [B, 1, '> [!TIP] b'],
@@ -336,7 +446,8 @@ describe('the heading chords', () => {
     ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: posIn(ed, 3, 3) })
 
     press(ed, ...heading(3))
-    expect(ed.state.selection.eq(TextSelection.atEnd(ed.state.doc))).toBe(true)
+    const { from, to } = ed.state.selection
+    expect([from, to]).toEqual([posIn(ed, 0, 0), posIn(ed, 3, 1)])
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, '### a'],
@@ -356,15 +467,19 @@ describe('the heading chords', () => {
     expect(rowsOf(ed.state.doc)[1]).toEqual([B, 0, '# d'])
   })
 
-  it('leave the caret at the end of a quote made a heading', () => {
+  it.each([
+    ['> ab', 2, '# a!b'],
+    ['> ab', 3, '# ab!'],
+    ['- ab', 4, '# ab!'],
+  ])('leave the caret where it is in the text of %s made a heading', (text, offset, typed) => {
     const ed = build([
-      [A, 0, '> a'],
+      [A, 0, text],
       [B, 0, 'b'],
     ])
-    caret(ed, 0, 1)
+    caret(ed, 0, offset)
     press(ed, ...heading(1))
     type(ed, '!')
-    expect(rowsOf(ed.state.doc)[0]).toEqual([A, 0, '# a!'])
+    expect(rowsOf(ed.state.doc)[0]).toEqual([A, 0, typed])
   })
 
   it('take a list block out of its list, as a heading does', () => {
@@ -932,6 +1047,41 @@ describe('the heading chords, past the selection', () => {
       [A, 0, 'a'],
       [B, 0, '## b'],
     ])
+  })
+
+  it.each([
+    ['the intro into the quote’s second line', [0, 2], [1, 'second', 3]],
+    ['inside the quote’s first line', [1, 'quoted'], [1, ' words']],
+    ['the quote to the end of the list', [1, 'words'], [2, 'two', 3]],
+    ['the list back to the intro', [2, 'one', 2], [0, 1]],
+  ] as const)('keep the selection: %s', (_name, from, to) => {
+    const ed = build([
+      [A, 0, 'intro'],
+      [B, 0, '> quoted words\n> \n> second line'],
+      [C, 0, '- one\n- two'],
+    ])
+    const place = ([block, where, past = 0]: readonly [number, number | string, number?]) => {
+      if (typeof where === 'number') return posIn(ed, block, where)
+      let found = -1
+      ed.state.doc.descendants((node, pos) => {
+        const index = node.isText ? (node.text as string).indexOf(where) : -1
+        if (index >= 0) found = pos + index + past
+      })
+      return found
+    }
+    const { doc } = ed.state
+    ed.view.dispatch(ed.state.tr.setSelection(TextSelection.create(doc, place(from), place(to))))
+    const selected = () => {
+      const { anchor, head } = ed.state.selection
+      const [start, end] = [Math.min(anchor, head), Math.max(anchor, head)]
+      return [anchor < head, ed.state.doc.textBetween(start, end, ' ').replaceAll(/\s+/g, ' ')]
+    }
+    const before = selected()
+
+    press(ed, '2', HEADING_2)
+
+    expect(rowsOf(ed.state.doc)[1]?.[2]).toMatch(/^## quoted words/)
+    expect(selected()).toEqual(before)
   })
 
   it('over blocks that all open with code change nothing, not even the state', () => {

@@ -61,6 +61,7 @@ import {
 import { readDomSelection } from '@/editor/read-dom-selection'
 import { linkAtCaret } from '@/editor/revealed-markers'
 import { blockIdOf } from '@/editor/token-ids'
+import { pickerHasChoice } from '@/editor/use-block-keyboard'
 import { announce } from '@/lib/announcer'
 import {
   computeDedentedBlocks,
@@ -86,7 +87,7 @@ const pickerKeys = [
   emojiPickerPluginKey,
 ]
 
-/** Whether a picker is open in `state`: its Enter, Tab and Escape are its own. */
+/** Whether a picker is open in `state`: its Escape is its own, and Enter and Tab too while it `pickerHasChoice`. */
 export function pickerOpen(state: EditorState): boolean {
   return pickerKeys.some(
     (key) => (key.getState(state) as { active?: boolean } | undefined)?.active === true,
@@ -98,8 +99,18 @@ export function inOwnTextblock($pos: ResolvedPos): boolean {
   return $pos.depth === 2 && $pos.parent.isTextblock
 }
 
-/** Enter: split the block at the cursor; past a heading's end the new block is a paragraph. A typed fence becomes code. */
-export const splitPageBlock: Command = (state, dispatch) => {
+/** Whether the caret is in an empty block under another one: Enter moves it out a level. */
+function inEmptyNestedBlock({ selection: { $from, empty } }: EditorState): boolean {
+  if (!empty || !inOwnTextblock($from)) return false
+  const block = $from.node(1)
+  return depthOf(block) > 0 && serialize(blockDocJson(block)).trim() === ''
+}
+
+/**
+ * Enter: split the block at the cursor; past a heading's end the new block is a
+ * paragraph, and at its start so is the empty one left above. A typed fence becomes code.
+ */
+export const splitPageBlock: Command = (state, dispatch, view) => {
   if (inOwnTextblock(state.selection.$from) && fenceToCode(state, dispatch)) return true
   const tr = state.tr.deleteSelection()
   const { $from } = tr.selection
@@ -110,7 +121,14 @@ export const splitPageBlock: Command = (state, dispatch) => {
     { type: $from.node(1).type, attrs: { blockId: null, depth: depthOf($from.node(1)) } },
     atEnd ? { type: paragraph } : null,
   ]
-  dispatch?.(tr.split($from.pos, 2, typesAfter).scrollIntoView())
+  tr.split($from.pos, 2, typesAfter)
+  if (!atEnd && $from.pos === firstTokenPos($from.node(1), $from.before(1))) {
+    tr.setNodeMarkup($from.before(), paragraph)
+    // The caret's place in the DOM is the same after, so ProseMirror would not
+    // set it again, and Chromium types in the line above when that is the page's first.
+    if (dispatch) view?.dom.ownerDocument.getSelection()?.removeAllRanges()
+  }
+  dispatch?.(tr.scrollIntoView())
   return true
 }
 
@@ -281,20 +299,39 @@ export const joinBackward: Command = (state, dispatch, view) => {
   )
 }
 
+/** The index of the block Delete at the caret would join to the caret's; null where it joins none. */
+function joinedByDelete(state: EditorState): number | null {
+  const { $from, empty } = state.selection
+  if (!empty || !inOwnTextblock($from)) return null
+  const atEnd = $from.parentOffset === $from.parent.content.size
+  if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return null
+  const index = $from.index(0)
+  const hides = isCollapsed(state, blockIdOf($from.node(1)) as string)
+  return hides ? subtreeEnd(state.doc, index) : index + 1
+}
+
+/**
+ * The block Delete at the end of the caret's text would join to it, whose
+ * checkbox the first Delete takes off. None from an empty block, which goes and
+ * leaves the block below whole.
+ */
+export function blockDeleteJoins(state: EditorState): string | null {
+  const next = joinedByDelete(state)
+  if (next === null || next >= state.doc.childCount) return null
+  if (state.selection.$from.node(1).textContent === '') return null
+  return blockIdOf(state.doc.child(next))
+}
+
 /**
  * Delete at the end of a block's last textblock: join the next block's text to
  * it; a collapsed block's, the next block shown, not the first it hides, as
  * Backspace at that block's start does.
  */
 const joinForward: Command = (state, dispatch, view) => {
-  const { $from, empty } = state.selection
-  if (!empty || !inOwnTextblock($from)) return false
-  const atEnd = $from.parentOffset === $from.parent.content.size
-  if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return false
-  const index = $from.index(0)
-  const hides = isCollapsed(state, blockIdOf($from.node(1)) as string)
-  const next = hides ? subtreeEnd(state.doc, index) : index + 1
-  if (next === index + 1) return joinTextblockForward(state, dispatch, view)
+  const next = joinedByDelete(state)
+  if (next === null) return false
+  if (next === state.selection.$from.index(0) + 1)
+    return joinTextblockForward(state, dispatch, view)
   if (next < state.doc.childCount) {
     const at = startOf(state.doc, next)
     const selection = TextSelection.create(state.doc, firstTokenPos(state.doc.child(next), at))
@@ -303,17 +340,43 @@ const joinForward: Command = (state, dispatch, view) => {
   return true
 }
 
+/** How much inline content `block` holds before `offset` in it. */
+function textBefore(block: PMNode, offset: number): number {
+  let size = 0
+  block.descendants((node, pos) => {
+    if (node.isTextblock) size += Math.max(0, Math.min(offset - pos - 1, node.content.size))
+    return !node.isTextblock
+  })
+  return size
+}
+
+/** The offset in `block` with `size` of its inline content before it, `textBefore`'s inverse. */
+function posAtText(block: PMNode, size: number): number {
+  let left = size
+  let found = -1
+  block.descendants((node, pos) => {
+    if (found < 0 && node.isTextblock) {
+      if (left <= node.content.size) found = pos + 1 + left
+      else left -= node.content.size
+    }
+    return !node.isTextblock
+  })
+  return found
+}
+
 /**
  * A heading chord: each block the selection touches whose text opens with a
  * paragraph or a heading opens with a heading of `level` instead, as block
  * mode's chord writes `# `. A list block's style goes with it (`leftTheirList`).
  */
 function headingBlocks(view: EditorView, level: number): void {
+  const ends = [view.state.selection.anchor, view.state.selection.head] as const
   const { state } = view
   const heading = state.schema.nodes['heading'] as NodeType
   const first = state.doc.resolve(state.selection.from).index(0)
   const last = state.doc.resolve(state.selection.to).index(0)
   const tr = state.tr
+  const replaced: { block: PMNode; pos: number; from: number }[] = []
   state.doc.forEach((block, pos, index) => {
     const opening = block.child(0)
     if (index < first || index > last) return
@@ -327,10 +390,22 @@ function headingBlocks(view: EditorView, level: number): void {
       const content = Fragment.fromJSON(state.schema, parse(text).content)
       const from = tr.mapping.map(pos + 1)
       tr.replaceWith(from, from + block.content.size, content)
-      tr.setSelection(TextSelection.near(tr.doc.resolve(from + content.size), -1))
+      replaced.push({ block, pos, from })
     }
   })
-  if (tr.docChanged) view.dispatch(tr.scrollIntoView())
+  if (!tr.docChanged) return
+  // A block written anew holds the same text in other nodes: the selection's ends
+  // in it stay on that text.
+  const [anchor, head] = ends.map((end) => {
+    const at = replaced.find(({ block, pos }) => end > pos && end < pos + block.nodeSize)
+    if (at === undefined) return tr.mapping.map(end)
+    const start = at.from - 1
+    return (
+      start + 1 + posAtText(tr.doc.nodeAt(start) as PMNode, textBefore(at.block, end - at.pos - 1))
+    )
+  }) as [number, number]
+  tr.setSelection(TextSelection.between(tr.doc.resolve(anchor), tr.doc.resolve(head)))
+  view.dispatch(tr.scrollIntoView())
 }
 
 /** The attribute on the box around page mode's text: where Escape leaves the focus. */
@@ -352,11 +427,16 @@ export const PageKeys = Extension.create<PageKeysOptions>({
   // Ahead of the base keymap and the list, table and code-block keys.
   priority: 1000,
   addKeyboardShortcuts() {
+    const picking = (_state: EditorState, view: EditorView) => pickerHasChoice(view.dom)
     const run =
-      (command: Command, when: (state: EditorState) => boolean = () => true) =>
+      (
+        command: Command,
+        when: (state: EditorState) => boolean = () => true,
+        busy: (state: EditorState, view: EditorView) => boolean = pickerOpen,
+      ) =>
       () => {
         const { state, view } = this.editor
-        if (pickerOpen(state) || !when(state)) return false
+        if (busy(state, view) || !when(state)) return false
         return command(state, view.dispatch, view)
       }
     const tabIndents = ({ selection: { $from, $to } }: EditorState) =>
@@ -364,11 +444,16 @@ export const PageKeys = Extension.create<PageKeysOptions>({
       !($from.parent.type.spec.code === true && $from.sameParent($to)) &&
       isTabIndentEnabled()
     return {
-      Enter: run(splitPageBlock),
+      Enter: run(
+        (state, dispatch, view) =>
+          (inEmptyNestedBlock(state) ? outdentBlocks : splitPageBlock)(state, dispatch, view),
+        undefined,
+        picking,
+      ),
       Backspace: run(joinBackward),
       Delete: run(joinForward),
-      Tab: run(indentBlocks, tabIndents),
-      'Shift-Tab': run(outdentBlocks, tabIndents),
+      Tab: run(indentBlocks, tabIndents, picking),
+      'Shift-Tab': run(outdentBlocks, tabIndents, picking),
       Escape: run((_state, _dispatch, view) => leaveText(view as EditorView)),
     }
   },

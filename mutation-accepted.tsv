@@ -36,7 +36,7 @@ frontend	src/editor/page-mode/page-gutter.ts	ObjectLiteral	55	1	view.dom.addEven
 frontend	src/editor/page-mode/page-gutter.ts	StringLiteral	26	1	export const GRIP_MENU = 'page-grip-menu'
 # page-lists: every block in the view has an id (the id rules mint one in the transaction that makes a block), so a null id is for the type: `styleOf` of no id is `'none'`, `due` holds no null, and a split makes exactly one new id
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	1	1	id !== null &&
-frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	26	1	if (pickerOpen(state) || id === null) return false
+frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	34	1	if (pickerHasChoice(view.dom) || id === null) return false
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	5	1	if (id !== null) ids.add(id)
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	5	1	if (id === null || lists.styleOf(id) === 'none' || docShowsListMarker(node)) return
 frontend	src/editor/page-mode/page-lists.ts	ConditionalExpression	5	1	if (id === null || source.lists.shownStyleOf(id) === 'none') return false
@@ -71,6 +71,14 @@ frontend	src/lib/tauri-mock/handlers/properties.ts	OptionalChaining	52	1	if (new
 # RepeatCancelDialog: the dialog's buttons and close events exist only while a question is open; the `?.` is for the type
 frontend	src/lib/repeat-cancel.ts	ArrowFunction	8	1	return () => listeners.delete(listener)
 frontend	src/components/dialogs/RepeatCancelDialog.tsx	OptionalChaining	48	1	const answer = (given: RepeatCancel | null) => question?.answer(given)
+# page-keys: a key's command always has its view, and the page's own document a selection; the `?.`s are for the types
+frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	15	1	if (dispatch) view?.dom.ownerDocument.getSelection()?.removeAllRanges()
+# page-keys: `<=`: a place found is past its textblock's opening, so never 0; the other arms are killed
+frontend	src/editor/page-mode/page-keys.ts	EqualityOperator	5	1	if (found < 0 && node.isTextblock) {
+# page-keys: a string in the list has no `pos`, so no selection's end is found in it
+frontend	src/editor/page-mode/page-keys.ts	ArrayDeclaration	66	1	const replaced: { block: PMNode; pos: number; from: number }[] = []
+# page-tasks: no source holds a task under a null id, so the test only narrows the type
+frontend	src/editor/page-mode/page-tasks.ts	ConditionalExpression	5	1	if (id === null || !isTask(id)) return false
 # page-tasks: a state cleared reaches `showState`'s null arm only after a state was shown, which made the checkbox; the `?.` is for the type
 frontend	src/editor/page-mode/page-tasks.ts	OptionalChaining	1	1	this.checkbox?.destroy()
 # page-tasks: the `''` id a view gives TipTap's empty document's block names nothing any source holds, nor does any other text in its place
