@@ -18,7 +18,58 @@ async function box(locator: Locator): Promise<{ x: number; y: number; w: number;
   return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }
 }
 
+interface TraceEvent {
+  name: string
+  args?: { elementCount?: number }
+}
+
+/** How many elements the browser restyles, on average, when a line is added to the text or taken away. */
+async function restyledPerLine(page: Page): Promise<number> {
+  const client = await page.context().newCDPSession(page)
+  let restyled = 0
+  let passes = 0
+  client.on('Tracing.dataCollected', ({ value }) => {
+    for (const event of value as unknown as TraceEvent[]) {
+      if (event.name !== 'UpdateLayoutTree' || event.args?.elementCount === undefined) continue
+      restyled += event.args.elementCount
+      passes++
+    }
+  })
+  await client.send('Tracing.start', {
+    transferMode: 'ReportEvents',
+    traceConfig: { includedCategories: ['devtools.timeline'] },
+  })
+  await page.evaluate(() => {
+    const list = document.querySelector('.block-tree')
+    if (!list) throw new Error('no text')
+    for (let i = 0; i < 5; i++) {
+      const line = document.createElement('li')
+      line.innerHTML = '<div><p>line</p></div>'
+      list.insertBefore(line, list.children[2] ?? null)
+      document.body.getBoundingClientRect()
+      line.remove()
+      document.body.getBoundingClientRect()
+    }
+  })
+  const done = new Promise((resolve) => client.once('Tracing.tracingComplete', resolve))
+  await client.send('Tracing.end')
+  await done
+  await client.detach()
+  expect(passes).toBeGreaterThanOrEqual(10)
+  return restyled / 10
+}
+
 test.describe('desktop chrome @mobile', () => {
+  // A `:has()` on the pane or the top bar restyles everything in it on every change in the text.
+  test('a new line restyles what is near it, not the whole window', async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Projects')
+    await openPage(page, 'Getting Started')
+    await expect(page.getByTestId('quick-access-bar')).toBeVisible()
+    await expect(page.getByTestId('block-static').nth(2)).toBeVisible()
+    expect(await restyledPerLine(page)).toBeLessThan(100)
+  })
+
   test('the app header is 48px tall on every sidebar view and on a page', async ({ page }) => {
     await waitForBoot(page)
     for (const view of ['Journal', 'Pages', 'Search', 'Tags', 'Settings']) {

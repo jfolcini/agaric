@@ -405,7 +405,7 @@ function AppHeader({ children }: { children: ReactNode }): ReactElement {
         // further in; a mouse window has none.
         phone && 'min-h-(--phone-header-h) py-1.5 pr-1',
         // A page's Back stands in the menu button's place.
-        'has-[[data-bar-back]]:[&>:not(:last-child)]:hidden',
+        'data-has-back:[&>:not(:last-child)]:hidden',
       )}
     >
       {children}

@@ -164,7 +164,7 @@ export function useViewHeaderOutlet(): HTMLElement | null | undefined {
  * Room in App's top bar, from the menu button or Forward to the bar's own controls, for
  * an open page's or a Settings section's part (`HeaderBar`), or after the journal's own for
  * its day's. While it holds something the bar hides the view's label, and while that
- * is a Back (`data-bar-back`) the menu button too.
+ * is a Back (`marksBack`) the menu button too.
  */
 export function HeaderBarSlot({ className }: { readonly className?: string }): React.ReactElement {
   const ctx = useContext(ViewHeaderOutletContext)
