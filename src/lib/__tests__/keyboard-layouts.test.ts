@@ -48,6 +48,7 @@ describe('a layout with other letters', () => {
     // The Control key of a Mac: Command makes such a layout send Latin letters itself.
     ['Russian', 'р', 'KeyH', 'C', ['replaceInPage']],
     ['Russian', 'т', 'KeyN', '', ['createJournalBlock', 'canvasNewCard']],
+    ['Arabic', 'لا', 'KeyB', 'C', ['toggleSidebar', 'bold']],
   ])('%s %s at %s with [%s] is the letter of that key', (_layout, key, code, mods, ids) => {
     expect(fired(press(mods, key, code))).toEqual(ids)
   })
@@ -120,8 +121,41 @@ describe('the digit row of a French keyboard', () => {
 it.each([
   ['+', 'Digit1', '', 'interfaceZoomIn'],
   ['=', 'Digit0', ' S', 'interfaceZoomIn'],
-])('Ctrl with the %s of a Czech or German digit key is a zoom, not a tab', (key, code, s, id) => {
-  expect(fired(press(`C${s}`, key, code))).toEqual([id])
+  ['+', 'Digit1', ' S', 'interfaceZoomIn'],
+  ['+', 'Digit3', ' S', 'interfaceZoomIn'],
+])(
+  'Ctrl with the %s of a Czech, German, Swiss or Hungarian digit key is a zoom, not a tab',
+  (key, code, s, id) => {
+    expect(fired(press(`C${s}`, key, code))).toEqual([id])
+  },
+)
+
+describe('Ctrl+Shift with a digit key is the digit, whatever Shift types there', () => {
+  it.each([
+    ['US', '@', 'Digit2', 'priority2'],
+    ['German', '"', 'Digit2', 'priority2'],
+    ['German', '§', 'Digit3', 'priority3'],
+    ['Spanish', '·', 'Digit3', 'priority3'],
+    ['Russian', '№', 'Digit3', 'priority3'],
+  ])('%s %s at %s', (_layout, key, code, id) => {
+    expect(fired(press('C S', key, code))).toEqual([id])
+  })
+})
+
+describe('Ctrl+Alt with a digit key that types something else without a modifier', () => {
+  it.each([
+    ['French', '&', 'Digit1', 'heading1'],
+    ['French', 'é', 'Digit2', 'heading2'],
+    ['French', '"', 'Digit3', 'heading3'],
+    ['French', "'", 'Digit4', 'heading4'],
+    ['French', '(', 'Digit5', 'heading5'],
+    ['French', '-', 'Digit6', 'heading6'],
+    ['Belgian', '§', 'Digit6', 'heading6'],
+    ['Czech', '+', 'Digit1', 'heading1'],
+    ['Czech', 'ě', 'Digit2', 'heading2'],
+  ])('%s %s at %s is the heading', (_layout, key, code, id) => {
+    expect(fired(press('C A', key, code))).toContain(id)
+  })
 })
 
 describe('Option on a Mac', () => {
@@ -153,10 +187,18 @@ describe('AltGr types its character', () => {
     ['€', 'KeyE', 'C A'],
     ['²', 'Digit2', 'C A'],
     ['~', 'Digit2', 'C A'],
+    ['#', 'Digit3', 'C A'],
+    ['¬', 'Digit6', 'C A'],
     ['ń', 'KeyN', 'C A'],
   ])('%s at %s with [%s] fires nothing', (key, code, mods) => {
     expect(fired(press(mods, key, code)).filter((id) => id !== 'tagPicker')).toEqual([])
   })
+})
+
+it('the µ of AltGr+M is typed also where Ctrl+Alt+M is a shortcut', () => {
+  setCustomShortcut('createNewPage', 'Ctrl + Alt + M')
+  expect(fired(press('C A', 'm', 'KeyM'))).toEqual(['createNewPage'])
+  expect(fired(press('C A', 'µ', 'KeyM'))).toEqual([])
 })
 
 describe('fillKeyCode', () => {
@@ -171,7 +213,18 @@ describe('fillKeyCode', () => {
     expect(filled({ key: 'и', code: 'KeyB', keyCode: 0, ctrlKey: true })).toBe(66)
   })
 
-  it('leaves a code the browser sent, and a key that needs none', () => {
+  it('gives a digit key that types a symbol the code of its digit', () => {
+    const shifted = { ctrlKey: true, shiftKey: true }
+    expect(filled({ key: '"', code: 'Digit2', keyCode: 222, ...shifted })).toBe(50)
+    expect(filled({ key: '§', code: 'Digit3', keyCode: 0, ...shifted })).toBe(51)
+  })
+
+  // As WebKitGTK sends Shift+Tab; React and ProseMirror know it by the code.
+  it('leaves the code of Shift+Tab', () => {
+    expect(filled({ key: 'Unidentified', code: 'Tab', keyCode: 9, shiftKey: true })).toBe(9)
+  })
+
+  it('leaves the code of an input method, and of a key that needs none', () => {
     expect(filled({ key: 'и', code: 'KeyB', keyCode: 229, ctrlKey: true })).toBe(229)
     expect(filled({ key: 'é', code: 'Digit2', keyCode: 0 })).toBe(0)
   })

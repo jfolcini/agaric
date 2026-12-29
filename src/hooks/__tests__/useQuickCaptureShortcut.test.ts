@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { logger } from '@/lib/logger'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { registerGlobalShortcut, unregisterGlobalShortcut } from '@/lib/platform/global-shortcut'
 import { QUICK_CAPTURE_SHORTCUT_STORAGE_KEY } from '@/lib/quick-capture-shortcut'
 
@@ -83,6 +84,23 @@ describe('the chord in the window, where the system does not send it (Wayland)',
 
     expect(fireEvent.keyDown(window, { ...chord, key: 'ń' })).toBe(true)
     expect(setOpen).not.toHaveBeenCalled()
+  })
+
+  it('on a Mac, ⌃N is not ⌘N', () => {
+    const mac = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    __resetPlatformCacheForTests()
+    try {
+      localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'Ctrl+N')
+      const setOpen = vi.fn()
+      renderHook(() => useQuickCaptureShortcut(setOpen))
+      fireEvent.keyDown(window, { key: 'n', code: 'KeyN', metaKey: true })
+      expect(setOpen).not.toHaveBeenCalled()
+      fireEvent.keyDown(window, { key: 'n', code: 'KeyN', ctrlKey: true })
+      expect(setOpen).toHaveBeenCalledTimes(1)
+    } finally {
+      mac.mockRestore()
+      __resetPlatformCacheForTests()
+    }
   })
 
   it('is not heard on a phone or tablet, which has no such chord', () => {

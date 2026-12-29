@@ -96,42 +96,52 @@ function matchesSingleBinding(e: ChordEvent, binding: string): boolean {
   return matchCtrl && matchShift && matchAlt && matchKey
 }
 
-/** A letter of another script than Latin: Russian `л`, Greek `κ`, Hebrew `ל`. */
-const OTHER_SCRIPT_LETTER = /^(?!\p{Script=Latin})\p{L}$/u
+/** What a letter key types in another script than Latin: Russian `л`, Greek `κ`, Arabic `لا`. */
+const OTHER_SCRIPT = /^(?:(?!\p{Script=Latin}|\p{Script=Common})[\p{L}\p{M}])+$/u
+
+/** What the digit row of a French or Czech keyboard types without a modifier. */
+const DIGIT_ROW_SYMBOL = /^(?:(?=\p{Script=Latin})\p{L}|[-+&"'(_§!])$/u
 
 /**
  * The key a chord names, which is the one typed, but for a layout that cannot type it:
  *
- * - A letter of another script is the letter that key has on a US keyboard (`л` is `K`).
+ * - A letter of another script is the letter that key has on a US keyboard (`л` is `k`).
  * - macOS's Option turns `Option+1` into `¡` and `Option+T` into `†`, so with Alt a key that is
  *   not ASCII is its digit or letter. Not with Ctrl too, which on Windows is AltGr typing a
  *   character (`²` is AltGr+2 on a German layout).
- * - A French digit row types `&`, `é`, `"` … without Shift, so with Ctrl alone it is its digit. Its
- *   `-` stays zoom out, as a Czech `+` stays zoom in.
+ * - With Ctrl a key of the digit row is its digit: a French one types `&`, `é`, `"` … without Shift,
+ *   and Shift types another symbol on each layout. The French `-` stays zoom out, as a Czech or
+ *   Swiss `+` stays zoom in. With Ctrl and Alt only what the row types without AltGr is.
  */
 export function chordKey(e: ChordEvent): string {
   if (isTabKey(e)) return 'Tab'
   const option = e.altKey && !e.ctrlKey
   const letter = /^Key([A-Z])$/.exec(e.code ?? '')?.[1]
   if (letter !== undefined) {
-    const isOther = OTHER_SCRIPT_LETTER.test(e.key) || (option && !/^[ -~]$/.test(e.key))
-    return isOther ? letter : e.key
+    const isOther = OTHER_SCRIPT.test(e.key) || (option && !/^[ -~]$/.test(e.key))
+    if (!isOther) return e.key
+    return e.shiftKey ? letter : letter.toLowerCase()
   }
   const digit = /^Digit(\d)$/.exec(e.code ?? '')?.[1]
-  const ctrlAlone = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
-  const isDigit = option || (ctrlAlone && !/^[\d+=-]$/.test(e.key))
-  return digit !== undefined && isDigit ? digit : e.key
+  if (digit === undefined) return e.key
+  const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey
+  const isDigit =
+    option ||
+    (ctrl && !/^[+=-]$/.test(e.key)) ||
+    (e.ctrlKey && e.altKey && DIGIT_ROW_SYMBOL.test(e.key))
+  return isDigit ? digit : e.key
 }
 
 /**
- * Gives `e` the `keyCode` of the key its chord names where WebKitGTK sends 0, as it does for a
- * letter of another script. ProseMirror's keymap finds Ctrl+B on a Russian layout by it.
+ * Gives `e` the `keyCode` of the key its chord names, by which ProseMirror's keymap finds Ctrl+B on
+ * a Russian layout and Ctrl+Shift+2 on a German one: WebKitGTK sends 0 or the symbol's own. 229
+ * marks an input method and stays, as does Tab's, by which Shift+Tab is known there.
  */
 export function fillKeyCode(e: KeyboardEvent): void {
   const key = chordKey(e)
   // oxlint-disable-next-line typescript/no-deprecated -- the field ProseMirror's keymap reads
-  if (e.keyCode === 0 && key !== e.key) {
-    Object.defineProperty(e, 'keyCode', { value: key.charCodeAt(0) })
+  if (key !== e.key && key !== 'Tab' && e.keyCode !== 229) {
+    Object.defineProperty(e, 'keyCode', { value: key.toUpperCase().charCodeAt(0) })
   }
 }
 

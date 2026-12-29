@@ -66,8 +66,10 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
   useEffect(() => {
     if (isMobilePlatform()) return
     const keys = acceleratorToKeys(quickCaptureChord)
+    // The matcher takes ⌃ for ⌘ on a Mac, where ⌘N is another shortcut than ⌃N.
+    const isControl = keys.split(' + ').includes('Control')
     function onKeyDown(e: KeyboardEvent) {
-      if (e.repeat || !matchesKeys(e, keys)) return
+      if (e.repeat || (isControl && e.metaKey) || !matchesKeys(e, keys)) return
       e.preventDefault()
       setQuickCaptureOpen(true)
     }

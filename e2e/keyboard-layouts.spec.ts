@@ -66,6 +66,18 @@ test.describe('Shortcuts on other keyboard layouts @editor @search @pages @space
     })
   }
 
+  test('German: Ctrl+Shift+2 is the priority; French: Ctrl+Alt with & the heading', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    await focusBlock(page)
+    expect(await press(page, 'Control Shift', '"', 'Digit2')).toBe(false)
+    await expect(page.getByTestId('priority-badge').first()).toHaveText('P2')
+    await focusBlock(page)
+    await press(page, 'Control Alt', '&', 'Digit1')
+    await expect(editor(page).locator('h1')).toBeVisible()
+  })
+
   test('French: Ctrl with the unshifted digit row selects a tab', async ({ page }) => {
     await openPage(page, 'Getting Started')
     await openPageInNewTab(page, 'Quick Notes')

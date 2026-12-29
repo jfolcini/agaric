@@ -2,7 +2,16 @@
 # Keyboard
 
 Every action in Agaric is keyboard-reachable.
-The shortcuts work on every keyboard layout: on a Russian or Greek one, `Ctrl` with the key that is `K` on a US keyboard is `Ctrl+K`, and on a French one `Ctrl` with a key of the digit row is its digit, without `Shift` (all but `Ctrl+6`, whose key is the `-` that zooms out).
+The shortcuts follow your keyboard layout.
+A letter is the key that types it; on a Russian or Greek keyboard, `Ctrl` with the key that is `K` on a US one is `Ctrl+K`.
+A digit is its key in the top row, also where that key types a symbol: on a French keyboard `Ctrl` with `&` is `Ctrl+1`, without `Shift`.
+A key that types a character goes on typing it, so some chords are not there on some keyboards:
+
+- on a French one `Ctrl+6`, whose key is the `-` that zooms out;
+- on a Swiss one `Ctrl+Shift+1`, and on a Hungarian one `Ctrl+Shift+3`, which type the `+` that zooms in;
+- on Windows `Ctrl+Alt` with a digit where AltGr types a character with that key (`²` on a German keyboard, `~` on a French one);
+- on a Hebrew one the letters `Q` and `W`, whose keys type `/` and `'`.
+
 The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`, `/help`, or Settings → About) show them with your own changes.
 
 ## Where to customise

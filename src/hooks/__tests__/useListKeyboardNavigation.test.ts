@@ -152,6 +152,19 @@ describe('useListKeyboardNavigation', () => {
       expect(result.current.focusedIndex).toBe(1)
     })
 
+    it('the J and K keys of a Greek keyboard move too', () => {
+      const { result } = renderHook(() => useListKeyboardNavigation({ itemCount: 5, vim: true }))
+      const press = (key: string, code: string) =>
+        act(() => {
+          result.current.handleKeyDown(new KeyboardEvent('keydown', { key, code }))
+        })
+      press('ξ', 'KeyJ')
+      press('ξ', 'KeyJ')
+      expect(result.current.focusedIndex).toBe(2)
+      press('κ', 'KeyK')
+      expect(result.current.focusedIndex).toBe(1)
+    })
+
     it('k moves up when vim: true', () => {
       const { result } = renderHook(() => useListKeyboardNavigation({ itemCount: 5, vim: true }))
 

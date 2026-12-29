@@ -4,9 +4,6 @@
  * and the pseudo-locale (`src/lib/i18n/en-XA/index.ts`) leaves them as they are.
  */
 export const ENGLISH_IN_EVERY_LOCALE: readonly string[] = [
-  // `aria-keyshortcuts` values: assistive tech parses the key names.
-  'block.reorderKeyshortcuts',
-  'block.collapseKeyshortcuts',
   // Example input for `parse-date.ts`, which reads English words only.
   'dateChip.placeholder',
   // Literal examples, notation, and names.
