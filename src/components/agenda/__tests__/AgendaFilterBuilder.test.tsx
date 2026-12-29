@@ -425,6 +425,25 @@ describe('AgendaFilterBuilder', () => {
     expect(within(group).getByRole('checkbox', { name: 'Last 30 days' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['the untouched State', ['TODO', 'DOING'], ['DONE']],
+    ['a State the user set', ['TODO'], ['TODO']],
+  ])('completedDate added to %s', async (_what, state, states) => {
+    const user = userEvent.setup()
+    const onFiltersChange = vi.fn()
+    renderBuilder({ filters: [{ dimension: 'status', values: state }], onFiltersChange })
+
+    await user.click(screen.getByRole('button', { name: 'Add filter' }))
+    await user.click(screen.getByText(t('agendaFilter.completedDate')))
+    await user.click(screen.getByRole('checkbox', { name: 'This week' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(onFiltersChange).toHaveBeenCalledWith([
+      expect.objectContaining({ dimension: 'status', values: states }),
+      expect.objectContaining({ dimension: 'completedDate', values: ['This week'] }),
+    ])
+  })
+
   it('completedDate does not show Overdue or Next N days choices', async () => {
     const user = userEvent.setup()
     renderBuilder()
