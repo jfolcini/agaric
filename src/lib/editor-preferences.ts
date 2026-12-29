@@ -32,7 +32,7 @@ export function isEmojiPickerEnabled(): boolean {
  * This is the accessibility opt-out: a keyboard-only or screen-reader user who
  * relies on Tab for focus traversal can turn it OFF, restoring Tab as the
  * browser's focus-navigation key (block indent/dedent then remains available
- * on `Ctrl/Cmd+Shift+Arrow`). Per WCAG 2.1.2, even with Tab-indent ON the
+ * in the block's menu, or on a key set for it). Per WCAG 2.1.2, even with Tab-indent ON the
  * editor is never a keyboard trap: Escape exits the block (focus returns to the
  * document), so Tab can move focus away again.
  */

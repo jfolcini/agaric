@@ -44,6 +44,19 @@ afterEach(() => {
 })
 
 describe('keyboard-config', () => {
+  /** Actions with no default key, for a user to set one: `Ctrl+Shift+←/→` selects words. */
+  const KEYLESS = new Set(['indentBlock', 'dedentBlock'])
+
+  it('an action without a key is on no chord and conflicts with nothing, until one is set', () => {
+    expect(DEFAULT_SHORTCUTS.filter((s) => s.keys === '').map((s) => s.id)).toEqual([...KEYLESS])
+    expect(findConflicts().filter((c) => c.ids.some((id) => KEYLESS.has(id)))).toEqual([])
+
+    setCustomShortcut('indentBlock', 'Ctrl + Alt + J')
+    expect(getShortcutKeys('indentBlock')).toBe('Ctrl + Alt + J')
+    resetShortcut('indentBlock')
+    expect(getShortcutKeys('indentBlock')).toBe('')
+  })
+
   it('DEFAULT_SHORTCUTS has entries', () => {
     expect(DEFAULT_SHORTCUTS.length).toBeGreaterThan(0)
     // Verify every entry has required fields with the expected shape
@@ -51,7 +64,7 @@ describe('keyboard-config', () => {
       // ids are camelCase identifiers (e.g. 'prevBlock', 'priority1')
       expect(s.id).toMatch(/^[a-z][a-zA-Z0-9]*$/)
       // keys are human-readable bindings (e.g. 'Ctrl + Shift + E', 'Escape')
-      expect(s.keys).toMatch(/\S/)
+      if (!KEYLESS.has(s.id)) expect(s.keys).toMatch(/\S/)
       // category is always under the 'keyboard.category.' namespace
       expect(s.category).toMatch(/^keyboard\.category\./)
       // description is a dotted i18n key; most start with 'keyboard.', a few
@@ -343,18 +356,18 @@ describe('keyboard-config', () => {
   })
 
   it('findConflicts detects actual conflict when custom shortcut duplicates another (both unconditional)', () => {
-    // saveBlock and indentBlock both have NO condition, so they are wildcards
+    // saveBlock and moveBlockUp both have NO condition, so they are wildcards
     // and fire unconditionally on the same (keys, category). Setting saveBlock
-    // to indentBlock's default keys should surface a real conflict.
-    const indentDefault = DEFAULT_SHORTCUTS.find((s) => s.id === 'indentBlock')
-    setCustomShortcut('saveBlock', indentDefault?.keys ?? '')
+    // to moveBlockUp's default keys should surface a real conflict.
+    const moveDefault = DEFAULT_SHORTCUTS.find((s) => s.id === 'moveBlockUp')
+    setCustomShortcut('saveBlock', moveDefault?.keys ?? '')
 
     const conflicts = findConflicts()
     const editingConflict = conflicts.find(
-      (c) => c.ids.includes('saveBlock') && c.ids.includes('indentBlock'),
+      (c) => c.ids.includes('saveBlock') && c.ids.includes('moveBlockUp'),
     )
     expect(editingConflict).toBeDefined()
-    expect(editingConflict?.keys).toBe(indentDefault?.keys)
+    expect(editingConflict?.keys).toBe(moveDefault?.keys)
     expect(editingConflict?.category).toBe('keyboard.category.editing')
   })
 
@@ -1953,7 +1966,7 @@ describe('keyboard-config', () => {
 
         it('#3308: every rebindable catalog default still validates clean', () => {
           for (const shortcut of DEFAULT_SHORTCUTS) {
-            if (shortcut.rebindable === false) continue
+            if (shortcut.rebindable === false || shortcut.keys === '') continue
             expect(validateBindingInput(shortcut.keys), shortcut.id).toBeNull()
           }
         })
@@ -2134,14 +2147,11 @@ describe('keyboard-config', () => {
       expect(matchesShortcutBinding(ev('Enter', { ctrlKey: true }), 'cycleTaskState')).toBe(false)
     })
 
-    it('moveBlockUp / indentBlock: spelled-out `Arrow Up` key names match real ArrowUp events', () => {
+    it('moveBlockUp: spelled-out `Arrow Up` key names match real ArrowUp events', () => {
       // The catalog stores `Ctrl + Shift + Arrow Up` — `normalizeKey` must
       // collapse the internal space so it equals `KeyboardEvent.key === 'ArrowUp'`.
       expect(
         matchesShortcutBinding(ev('ArrowUp', { ctrlKey: true, shiftKey: true }), 'moveBlockUp'),
-      ).toBe(true)
-      expect(
-        matchesShortcutBinding(ev('ArrowRight', { ctrlKey: true, shiftKey: true }), 'indentBlock'),
       ).toBe(true)
       // Without the modifiers, no match.
       expect(matchesShortcutBinding(ev('ArrowUp'), 'moveBlockUp')).toBe(false)

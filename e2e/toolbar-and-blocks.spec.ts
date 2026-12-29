@@ -90,7 +90,7 @@ test.describe('Formatting buttons — full cycle: edit → style → save → ve
     await expect(boldEl).toHaveText('bold')
 
     // Save and verify static render
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -114,7 +114,7 @@ test.describe('Formatting buttons — full cycle: edit → style → save → ve
     await expect(italicEl).toBeVisible()
     await expect(italicEl).toHaveText('italic')
 
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -145,7 +145,7 @@ test.describe('Formatting buttons — full cycle: edit → style → save → ve
     await expect(codeEl).toHaveCSS('border-radius', /\dpx/)
 
     // Save and verify static render has styled <code> pill
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()
@@ -255,7 +255,7 @@ test.describe('Formatting buttons — full cycle: edit → style → save → ve
     )
 
     // Save and verify static render has both <strong> and <em>
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()

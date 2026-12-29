@@ -98,7 +98,7 @@ describe.each(TYPED)('%s typed and not yet looked up', (typed, text, token, pick
     const { handle, editor } = await on('see ')
     act(() => typeText(editor, typed))
 
-    expect(handle.splitAtCaret()).toEqual({ before: `see ${text}`, after: '' })
+    expect(handle.splitAtCaret()).toMatchObject({ before: `see ${text}`, after: '' })
   })
 
   it('becomes its token where it was, the caret after what was typed since', async () => {

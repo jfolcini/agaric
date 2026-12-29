@@ -56,6 +56,7 @@ import {
   getPriorityLabel,
   getTodoLabel,
   priorityHint,
+  indentHint,
   shortcutHint,
 } from '@/components/editor/block-context-menu/hints'
 import { renderItem as renderMenuItem } from '@/components/editor/block-context-menu/menu-row'
@@ -234,7 +235,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       label: t('contextMenu.indent'),
       icon: <ArrowRightToLine />,
       action: onIndent ? () => dispatch(onIndent, batchMove('indent')) : undefined,
-      shortcut: shortcutHint('indentBlock'),
+      shortcut: indentHint('indentBlock'),
       indented: true,
       disclosureId: moveArrangeGroupId,
       disclosureLabel,
@@ -244,7 +245,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       label: t('contextMenu.dedent'),
       icon: <ArrowLeftToLine />,
       action: onDedent ? () => dispatch(onDedent, batchMove('dedent')) : undefined,
-      shortcut: shortcutHint('dedentBlock'),
+      shortcut: indentHint('dedentBlock'),
       indented: true,
       disclosureId: moveArrangeGroupId,
       disclosureLabel,

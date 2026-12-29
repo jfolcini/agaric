@@ -112,7 +112,7 @@ test.describe('Ctrl+B collision routing @editor', () => {
     await expect(sidebar).toHaveAttribute('data-state', 'expanded')
 
     // Blur to static and confirm the text actually rendered bold (<strong>).
-    await saveBlock(page)
+    await saveBlock(page, 'Escape')
     const staticBlock = page
       .locator('[data-testid="sortable-block"]')
       .first()

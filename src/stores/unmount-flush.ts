@@ -47,7 +47,7 @@ import { trackPageFlush } from '@/stores/page-blocks'
 import type { PageBlockState } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 
-// Saves that land only once an IPC answers (the checkbox and property
+// Saves that land only once an IPC answers (the split, checkbox and property
 // branches, a paste into the block), by block id. Until then a
 // new block can be blank with its task state or property not yet stored, so
 // the empty-block cleanup awaits this (`settlePendingSaves`) rather than
@@ -186,7 +186,11 @@ export function runUnmountFlush(deps: UnmountFlushDeps): UnmountFlushResult {
     bumpFlushSeq(blockId)
     onWillSplit?.()
     const outcome = invokeSync(() => splitBlock(blockId, changed, { baseText: base }))
-    if (outcome && deps.rootParentId !== null) trackPageFlush(deps.rootParentId, outcome)
+    if (outcome) {
+      // A new block stays blank in the store until the split has made the blocks after it.
+      void trackPendingSave(blockId, outcome)
+      if (deps.rootParentId !== null) trackPageFlush(deps.rootParentId, outcome)
+    }
     return { kind: 'split', outcome }
   }
 
