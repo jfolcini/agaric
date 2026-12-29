@@ -1,4 +1,4 @@
-# Session 5454 — you come back to where you were
+# Session 5459 — you come back to where you were
 
 Issue #8038: fourteen places where leaving a view and coming back lost the place. The aim was one way to keep a place, used by every entry.
 
