@@ -1594,6 +1594,148 @@ async fn a_short_term_in_a_resolved_name_marks_the_whole_token() {
     );
 }
 
+/// The snippet of each hit, its marks as `[` and `]`, by block id.
+async fn snippets(pool: &SqlitePool, query: &str, toggles: SearchToggles) -> Vec<Option<String>> {
+    let page = PageRequest::new(None, Some(50)).unwrap();
+    let mut rows = search_page(pool, query, toggles, &page).await.items;
+    rows.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
+    let brackets = |s: String| {
+        s.replace(SNIPPET_HL_OPEN, "[")
+            .replace(SNIPPET_HL_CLOSE, "]")
+    };
+    rows.into_iter()
+        .map(|row| row.snippet.map(brackets))
+        .collect()
+}
+
+#[tokio::test]
+async fn marks_stand_in_the_text_the_editor_shows_whatever_found_it() {
+    let (pool, _dir) = test_pool().await;
+    insert_block(&pool, TAG_ULID, "tag", "cafés", None, Some(0)).await;
+    insert_block(&pool, PAGE_ULID, "page", "Roadmap", None, Some(0)).await;
+    let content = format!("🚀 **AI** plan on [[{PAGE_ULID}]] with #[{TAG_ULID}] and ai");
+    seed_short_term_blocks(&pool, &[&content, "crème creme"]).await;
+    let one = |snippet: &str| vec![Some(snippet.to_owned())];
+    let off = SearchToggles::default();
+
+    assert_eq!(
+        snippets(&pool, "ai", off).await,
+        one("🚀 [AI] plan on Roadmap with cafés and [ai]"),
+        "a short word"
+    );
+    assert_eq!(
+        snippets(&pool, "es plan", off).await,
+        one("🚀 AI [plan] on Roadmap with caf[és] and ai"),
+        "a short word in a tag's name marks those letters, accent and all"
+    );
+    let case_sensitive = SearchToggles {
+        case_sensitive: true,
+        ..off
+    };
+    assert_eq!(
+        snippets(&pool, "AI", case_sensitive).await,
+        one("🚀 [AI] plan on Roadmap with cafés and ai"),
+        "case"
+    );
+    let whole_word = SearchToggles {
+        whole_word: true,
+        ..off
+    };
+    assert_eq!(
+        snippets(&pool, "plan", whole_word).await,
+        one("🚀 AI [plan] on Roadmap with cafés and ai"),
+        "whole word"
+    );
+    let is_regex = SearchToggles {
+        is_regex: true,
+        ..off
+    };
+    assert_eq!(
+        snippets(&pool, r"\*\*AI\*\* p|\[\[\w+\]\]", is_regex).await,
+        one("🚀 [AI p]lan on [Roadmap] with cafés and ai"),
+        "a regex matches the stored text, and what shows of it is marked"
+    );
+    assert_eq!(
+        snippets(&pool, r"\*\*$|\*\* ", is_regex).await,
+        one("🚀 AI[ ]plan on Roadmap with cafés and ai"),
+        "markup shows nothing to mark"
+    );
+    assert_eq!(
+        snippets(&pool, "creme", is_regex).await,
+        one("crème [creme]"),
+        "a regex tells accents apart"
+    );
+}
+
+#[tokio::test]
+async fn the_palettes_pages_and_blocks_are_marked_with_a_toggle_on() {
+    let (pool, _dir) = test_pool().await;
+    insert_block(&pool, PAGE_ULID, "page", "Plan B", None, Some(0)).await;
+    seed_short_term_blocks(&pool, &[&format!("Plan for [[{PAGE_ULID}]]")]).await;
+
+    let scan = search_with_toggles_partitioned(
+        &pool,
+        "Plan",
+        10,
+        10,
+        None,
+        None,
+        &SearchScope::AllSpaces,
+        &[],
+        &[],
+        SearchToggles {
+            case_sensitive: true,
+            ..SearchToggles::default()
+        },
+        &crate::fts::metadata_filter::MetadataPredicates::default(),
+        None,
+    )
+    .await
+    .unwrap();
+    let mark = format!("{SNIPPET_HL_OPEN}Plan{SNIPPET_HL_CLOSE}");
+    assert_eq!(scan.pages.len(), 1);
+    assert_eq!(scan.pages[0].snippet, Some(format!("{mark} B")));
+    let block = scan
+        .blocks
+        .iter()
+        .find(|row| row.id.as_str() == short_id(0))
+        .unwrap();
+    assert_eq!(block.snippet, Some(format!("{mark} for Plan B")));
+}
+
+/// A short block reads whole; a longer one is cut around the match, and more
+/// than the few words of old show on each side.
+#[tokio::test]
+async fn a_short_block_is_shown_whole_and_a_long_one_around_its_match() {
+    let (pool, _dir) = test_pool().await;
+    let sentence = "We agreed to paint the kitchen before the guests arrive on Friday, \
+                    with the two tins of white that are left over from the hall upstairs";
+    let filler = "lorem ".repeat(60);
+    let long = format!("{filler}kitchen xy {filler}");
+    seed_short_term_blocks(&pool, &[sentence, &long]).await;
+
+    let marked = sentence.replace("kitchen", "[kitchen]");
+    for (query, whole_word) in [("kitchen", false), ("kitchen", true)] {
+        let toggles = SearchToggles {
+            whole_word,
+            ..SearchToggles::default()
+        };
+        let found = snippets(&pool, query, toggles).await;
+        assert_eq!(found[0].as_deref(), Some(marked.as_str()));
+        let cut = found[1].as_deref().unwrap();
+        assert!(cut.starts_with('…') && cut.ends_with('…'), "{cut}");
+        assert!(cut.contains("[kitchen]"), "{cut}");
+        let length = cut.chars().count();
+        assert!((60..=210).contains(&length), "{length}: {cut}");
+    }
+    let short = snippets(&pool, "xy", SearchToggles::default()).await;
+    let cut = short[0].as_deref().unwrap();
+    assert!(
+        cut.starts_with('…') && cut.contains("kitchen [xy] lorem"),
+        "{cut}"
+    );
+}
+
 #[tokio::test]
 async fn a_longer_term_split_by_markup_is_marked_beside_a_short_term() {
     let (pool, _dir) = test_pool().await;
@@ -1612,10 +1754,9 @@ async fn a_longer_term_split_by_markup_is_marked_beside_a_short_term() {
         vec![(0, 8), (11, 13)],
         "`foo**bar` and `ab` are marked"
     );
-    assert_eq!(
-        rows.items[0].snippet, None,
-        "the offsets replace the snippet"
-    );
+    let expected =
+        format!("{SNIPPET_HL_OPEN}foobar{SNIPPET_HL_CLOSE} {SNIPPET_HL_OPEN}ab{SNIPPET_HL_CLOSE}");
+    assert_eq!(rows.items[0].snippet, Some(expected));
 }
 
 #[test]
@@ -6738,15 +6879,17 @@ async fn be_a10_sqla3_cursor_pagination_full_pages_no_drops_no_dupes() {
         }
 
         // Every returned row must be a real survivor (post-filter kept the
-        // right rows) and must carry match offsets / no snippet.
+        // right rows) and must carry match offsets and a marked snippet.
         for item in &result.items {
             assert!(
                 item.match_offsets.iter().any(|o| o.end > o.start),
                 "survivor must carry a non-empty match offset"
             );
             assert!(
-                item.snippet.is_none(),
-                "post-filter survivor must have its FTS snippet cleared"
+                item.snippet
+                    .as_deref()
+                    .is_some_and(|s| s.contains(SNIPPET_HL_OPEN)),
+                "post-filter survivor must show its match"
             );
             collected.push(item.id.clone().into());
         }

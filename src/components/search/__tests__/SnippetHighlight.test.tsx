@@ -124,6 +124,19 @@ describe('SnippetHighlight', () => {
     expect(Array.from(marks).map((m) => m.textContent)).toEqual(['a', 'b', 'c'])
   })
 
+  it('cuts a long text before the first mark to its last words, for a narrow row', () => {
+    const lead = 'We agreed to paint the walls before'
+    const shown = (snippet: string, maxLead?: number) =>
+      render(<SnippetHighlight snippet={snippet} maxLead={maxLead} />).container.textContent
+    const snippet = `${lead} the ${OPEN}guests${CLOSE} arrive on ${OPEN}Friday${CLOSE}`
+
+    expect(shown(snippet, 24)).toBe('…the walls before the guests arrive on Friday')
+    expect(shown(snippet, 40)).toBe(`${lead} the guests arrive on Friday`)
+    expect(shown(snippet)).toBe(`${lead} the guests arrive on Friday`)
+    expect(shown(`${'長'.repeat(30)}${OPEN}京${CLOSE}都`, 24)).toBe(`…${'長'.repeat(24)}京都`)
+    expect(shown(lead, 24)).toBe(lead)
+  })
+
   it('escapes literal `<` and `&` via React (text content, not parsed HTML)', () => {
     const { container } = render(<SnippetHighlight snippet={`a < b && c ${OPEN}x${CLOSE}`} />)
     expect(container.textContent).toBe('a < b && c x')

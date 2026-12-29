@@ -1,12 +1,12 @@
 /**
- * SnippetHighlight — render a FTS5 `snippet()` string with PUA
+ * SnippetHighlight — render a result's snippet with PUA
  * sentinel boundaries as React nodes (no `dangerouslySetInnerHTML`).
  *
- * The backend emits snippets shaped like
+ * The backend emits the whole text of a short block, and a window around the
+ * match of a longer one, shaped like
  *
  *   "kicked off the \u{E000}alpha\u{E001} review …"
  *
- * by calling `snippet(fts_blocks, 1, '\u{E000}', '\u{E001}', '…', 32)`.
  * The OPEN (U+E000) / CLOSE (U+E001) Unicode Private-Use-Area sentinels are
  * the *only* markup the parser recognises — any other character (including
  * a literal `<mark>` typed into a block, or any `<` or `&`) is rendered as
@@ -17,9 +17,7 @@
  * and gives us a zero-XSS-surface highlighter regardless of source content.
  *
  * The parser is exported separately (`parseSnippet`) so unit tests can hit
- * it without the React chrome, and so the `<mark>` rendering can be
- * Threaded through alternate consumers ('s offset path will sit
- * alongside this one). The MCP search tool converts the sentinels back to
+ * it without the React chrome. The MCP search tool converts the sentinels back to
  * literal `<mark>` / `</mark>` for its agent-facing output.
  *
  * Edge cases:
@@ -97,11 +95,24 @@ export function parseSnippet(snippet: string | null | undefined): SnippetFragmen
   })
 }
 
+/**
+ * `fragments` with a text before the first mark that is longer than `maxLead`
+ * letters cut to its last words, so a row that cuts at its edge still shows the match.
+ */
+function trimLead(fragments: SnippetFragment[], maxLead: number): SnippetFragment[] {
+  const [lead, ...rest] = fragments
+  if (!lead || lead.marked || rest.length === 0 || lead.text.length <= maxLead) return fragments
+  const tail = Array.from(lead.text).slice(-maxLead).join('')
+  return [{ text: `…${tail.slice(tail.indexOf(' ') + 1)}`, marked: false }, ...rest]
+}
+
 export interface SnippetHighlightProps {
-  /** The FTS5 `snippet()` string, or `null` when the row has no content match. */
+  /** The row's snippet, or `null` when the row has no content match. */
   snippet: string | null | undefined
   /** Optional className applied to the wrapping span (default: none). */
   className?: string
+  /** For a narrow row: the letters that may stand before the first mark. */
+  maxLead?: number | undefined
 }
 
 /**
@@ -112,8 +123,9 @@ export interface SnippetHighlightProps {
 export function SnippetHighlight({
   snippet,
   className,
+  maxLead = Infinity,
 }: SnippetHighlightProps): React.ReactElement {
-  const fragments = parseSnippet(snippet)
+  const fragments = trimLead(parseSnippet(snippet), maxLead)
   return (
     <span className={className}>
       {fragments.map((fragment, idx) => {

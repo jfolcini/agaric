@@ -11,6 +11,7 @@ import type { PaletteGroup } from '@/components/palette/types'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { SnippetHighlight } from '@/components/search/SnippetHighlight'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { displayPageTitle } from '@/lib/date-utils'
 
@@ -36,6 +37,7 @@ export function SearchModeGroups({
   t: ReturnType<typeof useTranslation>['t']
 }): React.ReactElement {
   const richCallbacks = useRichContentCallbacks()
+  const phoneLayout = usePhoneLayout()
   return (
     <>
       {groups.map((group) => (
@@ -87,6 +89,7 @@ export function SearchModeGroups({
                 {block.snippet != null && block.snippet.length > 0 ? (
                   <SnippetHighlight
                     snippet={block.snippet}
+                    maxLead={phoneLayout ? 24 : 48}
                     className="truncate font-note bidi-plaintext"
                   />
                 ) : (

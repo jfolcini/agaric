@@ -151,13 +151,8 @@ export function SearchResultGroups({
         formatCount={(g) => {
           // Recommendation: page-name-only hits show as
           // "1 match (in name)" so the user understands why the group
-          // is there. We detect those as a group with one block that
-          // matched on the page title rather than its content.
-          if (
-            g.has_page_name_match &&
-            g.blocks.length === 1 &&
-            !(g.blocks[0]?.snippet && g.blocks[0].snippet.length > 0)
-          ) {
+          // is there: a group whose one block is the page itself.
+          if (g.has_page_name_match && g.blocks.length === 1) {
             return t('search.matchCountInGroupNameOnly') as string
           }
           if (g.blocks.length === 1) return t('search.matchCountInGroupSingular') as string

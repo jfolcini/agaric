@@ -919,7 +919,7 @@ fn tool_desc_search() -> ToolDescription {
              `OR` and `NOT` between terms combine them. A word or phrase under 3 characters \
              is matched by a scan instead (the index is trigram), and is left \
              out beside `OR` or after `NOT`. Hits come best match first; a query of only \
-             short words comes newest first, without snippets. An empty `query` with at least one of \
+             short words comes newest first. An empty `query` with at least one of \
              `parent_id`, `tag_ids` or `filter` returns the blocks those match, newest \
              first; with none it returns nothing. Rows carry `page_title` (a page's own is its \
              `content`) and a `snippet` with <mark> around the matches; `content` is cut to \

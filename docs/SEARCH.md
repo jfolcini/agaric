@@ -9,7 +9,7 @@ Agaric has three search surfaces:
 - **Palette (`Ctrl+K`)**: quick navigation to a page or block ([Quick palette](#quick-palette)).
 
 Open the Search view from the sidebar or with `Ctrl+Shift+F`, type a query, and results appear grouped by page.
-Matches are highlighted in each snippet, and a page header opens that page.
+A result shows its block's text with the matches highlighted, a long text only around its first match, and a page header opens that page.
 Tags whose name matches stand together under *Tags*; one opens the tag's page.
 `Ctrl+click` (`Cmd+click` on macOS) on a result or a page header opens it in a background tab.
 `↓` goes from the box to the first result, and `↑` on the first result goes back to the box.
@@ -397,7 +397,7 @@ Search finds such a term by scanning the indexed text for it instead:
 - **Alone**, a query of short terms lists the blocks holding all of them, newest first; there is no relevance order.
 - **Beside longer words**, each short term narrows the full-text matches to the blocks that also hold it, in the usual relevance order.
 - The scan reads the text the editor shows: a link or tag is its name, and markup and the ids behind references are not text.
-- Matches are highlighted in the block's raw text, so a term found only in a link's or tag's name is found but not highlighted.
+- Matches are highlighted in that text, in a link's or tag's name too.
 - A short term in a query whose words hold `OR`, or after `NOT`, is left out: only a required term can be scanned for.
   An `OR` between filters does not count, so `ui (tag:#a OR tag:#b)` still requires *ui*.
   A bare `or` is read as the operator; quote it (`"or"`) to search for the word.

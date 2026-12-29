@@ -59,6 +59,8 @@ use regex::{Regex, RegexBuilder};
 use sqlx::SqlitePool;
 
 use super::metadata_filter::MetadataPredicates;
+use super::search::{SNIPPET_HL_CLOSE, SNIPPET_HL_OPEN, SNIPPET_WHOLE_CHARS};
+use super::strip::Shown;
 
 /// Bundle of the three search toggles.
 ///
@@ -181,6 +183,7 @@ async fn fts_page_with_toggles(
         |row| post_filter_row(row, &re),
     )
     .await?;
+    mark_toggle_rows(pool, &mut response.items, &re, false).await?;
     // P4 — the post-filter regex matched against FULL content (so
     // matches / offsets beyond `snippet_len` are correct), but the MCP
     // caller still wants the shipped `content` truncated. Apply the cut in
@@ -482,7 +485,7 @@ async fn fts_partitioned_with_toggles(
     // regex-mode `REGEX_PRE_FILTER_CAP`).
     let overfetch = u32::try_from(super::search::MAX_SEARCH_RESULTS).unwrap_or(u32::MAX);
 
-    // Snippets are clobbered to `None` by the post-filter,
+    // `mark_toggle_rows` makes the snippets on this path,
     // so omit the SQL `snippet()` call (skips the per-row tokenizer walk).
     //
     // P4 — pass `None` (FULL content), NOT the display cap.
@@ -528,6 +531,8 @@ async fn fts_partitioned_with_toggles(
     scan.blocks.truncate(block_limit_usize);
     scan.pages_has_more = pages_has_more;
     scan.blocks_has_more = blocks_has_more;
+    mark_toggle_rows(pool, &mut scan.pages, &re, false).await?;
+    mark_toggle_rows(pool, &mut scan.blocks, &re, false).await?;
     Ok(scan)
 }
 
@@ -546,7 +551,7 @@ async fn fts_partitioned_with_toggles(
 ///   of post-fetch `Vec::retain()`. Each scan asks for `limit + 1`.
 /// - `case_sensitive` / `whole_word` → FTS5 candidate set narrowed by
 ///   the post-filter regex pass. Snippets are omitted at SQL build
-///   Time because `apply_post_filter` clears them anyway.
+///   time because `mark_toggle_rows` makes them.
 /// - All toggles off → straight FTS5 partitioned scan, snippets kept.
 ///
 /// Returns a [`FtsPartitionedScan`](crate::fts::FtsPartitionedScan) with per-partition `has_more`.
@@ -715,13 +720,13 @@ fn apply_post_filter(rows: &mut Vec<SearchBlockRow>, re: &Regex) {
 
 /// Mark the matches of a query that has a short term. FTS5's
 /// `snippet()` marks only what the trigram index matched, so such a query's
-/// rows carry offsets for every term instead, and a row they mark drops its
-/// snippet as the toggle rows do. A query without a short term is untouched.
+/// rows get a snippet and offsets for every term instead. A query without a
+/// short term is untouched.
 ///
 /// The terms are matched in the text the editor shows, as the scan and FTS5
-/// match them, and each match maps back to the raw content. A match
+/// match them. `match_offsets` map each match back to the raw content; a match
 /// in a resolved name (a tag's, a link's page title, a block ref's first
-/// line) has no raw counterpart, so it marks the whole token.
+/// line) has no raw counterpart, so there it covers the whole token.
 async fn highlight_short_term_rows(
     pool: &SqlitePool,
     rows: &mut [SearchBlockRow],
@@ -739,6 +744,52 @@ async fn highlight_short_term_rows(
     let Ok(re) = build_regex(&format!("(?i)(?:{})", alternatives.join("|"))) else {
         return Ok(());
     };
+    mark_snippets(pool, rows, |row, shown| {
+        let raw = shown_matches(&shown.without_accents(), &re);
+        if let Some(content) = row.content.as_deref() {
+            row.match_offsets = byte_to_utf16_offsets(content, &raw);
+        }
+        shown_matches(&Shown::verbatim(&shown.text).without_accents(), &re)
+    })
+    .await
+}
+
+/// Mark what a toggle's `re` matched in each row's content: `accents` when it
+/// tells them apart. The matches are the ones that kept the row; what of them
+/// is markup shows nothing to mark.
+async fn mark_toggle_rows(
+    pool: &SqlitePool,
+    rows: &mut [SearchBlockRow],
+    re: &Regex,
+    accents: bool,
+) -> Result<(), AppError> {
+    mark_snippets(pool, rows, |row, shown| {
+        let content = Shown::verbatim(row.content.as_deref().unwrap_or_default());
+        let content = if accents {
+            content
+        } else {
+            content.without_accents()
+        };
+        let mut marks = Vec::new();
+        for raw in shown_matches(&content, re) {
+            let range = shown.range_showing(raw);
+            if !range.is_empty() {
+                push_range(&mut marks, (range.start, range.end));
+            }
+        }
+        marks
+    })
+    .await
+}
+
+/// Give each row a snippet of the text the editor shows for it, names in place
+/// of ids, with the ranges of that text `marks` returns marked. A row with none
+/// keeps the snippet it has.
+async fn mark_snippets(
+    pool: &SqlitePool,
+    rows: &mut [SearchBlockRow],
+    marks: impl Fn(&mut SearchBlockRow, &Shown) -> Vec<(usize, usize)>,
+) -> Result<(), AppError> {
     let contents: Vec<&str> = rows
         .iter()
         .filter_map(|row| row.content.as_deref())
@@ -749,35 +800,77 @@ async fn highlight_short_term_rows(
         let Some(content) = row.content.as_deref() else {
             continue;
         };
-        let shown = super::strip::shown_text(content, &tag_names, &page_titles, &block_titles)
-            .without_accents();
-        let byte_matches = shown_matches(&shown, &re);
-        if !byte_matches.is_empty() {
-            row.match_offsets = byte_to_utf16_offsets(content, &byte_matches);
-            row.snippet = None;
+        let shown = super::strip::shown_text(content, &tag_names, &page_titles, &block_titles);
+        let ranges = marks(row, &shown);
+        if !ranges.is_empty() {
+            row.snippet = Some(marked_snippet(&shown.text, &ranges));
         }
     }
     Ok(())
 }
 
+/// How much of a long text stands before its first match, in letters.
+const SNIPPET_LEAD_CHARS: usize = 32;
+
+/// `text` with the byte ranges `marks` between the snippet sentinels: whole
+/// when short, else `…` and [`SNIPPET_WHOLE_CHARS`] letters around the first.
+fn marked_snippet(text: &str, marks: &[(usize, usize)]) -> String {
+    let length = text.chars().count();
+    let from = if length <= SNIPPET_WHOLE_CHARS {
+        0
+    } else {
+        let first = marks.first().map_or(0, |mark| mark.0);
+        let before = text.char_indices().take_while(|&(at, _)| at < first);
+        before.count().saturating_sub(SNIPPET_LEAD_CHARS)
+    };
+
+    let mut snippet = String::new();
+    if from > 0 {
+        snippet.push('…');
+    }
+    let mut open = false;
+    for (at, letter) in text.char_indices().skip(from).take(SNIPPET_WHOLE_CHARS) {
+        let marked = marks.iter().any(|mark| (mark.0..mark.1).contains(&at));
+        if marked != open {
+            snippet.push(if marked {
+                SNIPPET_HL_OPEN
+            } else {
+                SNIPPET_HL_CLOSE
+            });
+            open = marked;
+        }
+        snippet.push(letter);
+    }
+    if open {
+        snippet.push(SNIPPET_HL_CLOSE);
+    }
+    if from + SNIPPET_WHOLE_CHARS < length {
+        snippet.push('…');
+    }
+    snippet
+}
+
 /// The raw-content byte ranges `re`'s matches in `shown` show, in order.
 /// Matches in one resolved name map to the same token, so ranges that
 /// overlap merge into one.
-fn shown_matches(shown: &super::strip::Shown, re: &Regex) -> Vec<(usize, usize)> {
+fn shown_matches(shown: &Shown, re: &Regex) -> Vec<(usize, usize)> {
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     for m in re.find_iter(&shown.text).filter(|m| m.end() > m.start()) {
-        let (start, end) = shown.raw_range(m.range());
-        if let Some(last) = ranges.last_mut()
-            && start < last.1
-        {
-            last.1 = last.1.max(end);
-        } else if ranges.len() == MAX_OFFSETS_PER_BLOCK {
+        push_range(&mut ranges, shown.raw_range(m.range()));
+        if ranges.len() > MAX_OFFSETS_PER_BLOCK {
+            ranges.pop();
             break;
-        } else {
-            ranges.push((start, end));
         }
     }
     ranges
+}
+
+/// Add `range`, which starts no earlier than the last of `ranges`, to it when they overlap.
+fn push_range(ranges: &mut Vec<(usize, usize)>, (start, end): (usize, usize)) {
+    match ranges.last_mut() {
+        Some(last) if start < last.1 => last.1 = last.1.max(end),
+        _ => ranges.push((start, end)),
+    }
 }
 
 /// Per-row post-filter predicate over the row's content without its accents,
@@ -794,19 +887,13 @@ fn post_filter_row(row: &mut SearchBlockRow, re: &Regex) -> bool {
         // No content → cannot match a post-filter regex. Drop.
         return false;
     };
-    let byte_matches = shown_matches(
-        &super::strip::Shown::verbatim(content).without_accents(),
-        re,
-    );
+    let byte_matches = shown_matches(&Shown::verbatim(content).without_accents(), re);
     if byte_matches.is_empty() {
         return false;
     }
     let utf16 = byte_to_utf16_offsets(content, &byte_matches);
     row.match_offsets = utf16;
-    // Clear the FTS snippet — the frontend prefers offsets when
-    // Present, but clearing the snippet means a pre-
-    // frontend bundle won't double-render the highlight via two
-    // paths.
+    // It marks what the plain search matched; `mark_toggle_rows` makes the toggles'.
     row.snippet = None;
     true
 }
@@ -1106,11 +1193,11 @@ async fn regex_mode_query(
             continue;
         }
         let offsets = byte_to_utf16_offsets(content, &byte_matches);
-        // P4 — matching is done; `into_search_row` truncates the SHIPPED
-        // content to `snippet_len` codepoints (codepoint-safe, same as SQL
-        // `substr`) and attaches the UTF-16 match offsets.
-        out.push(r.into_search_row(snippet_len, offsets));
+        out.push(r.into_search_row(offsets));
     }
+    mark_toggle_rows(pool, &mut out, &re, true).await?;
+    // P4 — matching is done; only the SHIPPED content is cut.
+    truncate_row_content(&mut out, snippet_len);
 
     // Regex-mode never emits a cursor — the candidate set is bounded
     // by `REGEX_PRE_FILTER_CAP`. Document the trade-off in
@@ -1143,35 +1230,14 @@ struct RegexScanRow {
 }
 
 impl RegexScanRow {
-    /// Map a raw scan row onto a [`SearchBlockRow`], applying the P4
-    /// codepoint-safe `content` truncation and attaching the supplied match
-    /// offsets. Shared by [`regex_mode_query`] (which passes its computed
-    /// UTF-16 offsets and the caller's `snippet_len`) and [`filter_only_scan`]
-    /// (which has no pattern, so passes `None` / `vec![]` — its `content` was
-    /// already truncated at the DB via `content_select_expr`).
-    ///
-    /// Truncation here mirrors SQL `substr(content, 1, n)`: keep the first `n`
-    /// Unicode scalar values. `None` is a no-op (full content). `snippet: None`
-    /// is always emitted — the frontend prefers explicit match offsets.
-    fn into_search_row(
-        self,
-        snippet_len: Option<usize>,
-        match_offsets: Vec<MatchOffset>,
-    ) -> SearchBlockRow {
-        let content = match snippet_len {
-            Some(n) => self.content.map(|c| {
-                if c.chars().count() > n {
-                    c.chars().take(n).collect()
-                } else {
-                    c
-                }
-            }),
-            None => self.content,
-        };
+    /// Map a raw scan row onto a [`SearchBlockRow`] with the supplied match
+    /// offsets. Shared by [`regex_mode_query`] and [`filter_only_scan`], which
+    /// has no pattern, so passes none.
+    fn into_search_row(self, match_offsets: Vec<MatchOffset>) -> SearchBlockRow {
         SearchBlockRow {
             id: agaric_core::ulid::ActiveBlockId::from_trusted_active(self.id.as_str()),
             block_type: self.block_type,
-            content,
+            content: self.content,
             parent_id: self.parent_id.map(agaric_core::ulid::BlockId::into_string),
             position: self.position,
             deleted_at: self.deleted_at,
@@ -1351,7 +1417,7 @@ async fn filter_only_scan(
     // the DB via `content_select_expr`, so pass `None`) and no match offsets.
     let out: Vec<SearchBlockRow> = rows
         .into_iter()
-        .map(|r| r.into_search_row(None, vec![]))
+        .map(|r| r.into_search_row(vec![]))
         .collect();
 
     Ok(out)
