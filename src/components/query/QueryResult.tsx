@@ -1,6 +1,6 @@
 import { Pencil, Search } from 'lucide-react'
 import type React from 'react'
-import { Fragment, lazy, Suspense, useCallback, useMemo, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -278,6 +278,7 @@ export function QueryResult({
 }: QueryResultProps): React.ReactElement {
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState(false)
+  const headerId = useId()
   const [builderOpen, setBuilderOpen] = useState(false)
 
   const pageId = usePageBlockStoreOptional((s) => s.rootParentId)
@@ -403,13 +404,10 @@ export function QueryResult({
     >
       {/* Header */}
       <div className="flex w-full items-center gap-0 text-xs font-medium text-muted-foreground">
-        <button
-          type="button"
-          className="flex flex-1 items-center gap-2 px-3 py-2 text-left hover:bg-muted/40 transition-colors focus-ring-visible"
-          onClick={(e) => {
-            e.stopPropagation()
-            setCollapsed(!collapsed)
-          }}
+        {/* No control of its own: a press here edits the block (`StaticQueryBlock`). */}
+        <div
+          id={headerId}
+          className="flex flex-1 cursor-text items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/40"
         >
           <Search className="h-3 w-3 shrink-0" />
           <QueryExpressionPills expression={expression} />
@@ -423,8 +421,20 @@ export function QueryResult({
                 ? t('query.resultCountPartial', { count: results.length })
                 : t('query.resultCount', { count: results.length })}
           </span>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="shrink-0 px-1.5"
+          onClick={(e) => {
+            e.stopPropagation()
+            setCollapsed(!collapsed)
+          }}
+          aria-expanded={!collapsed}
+          aria-labelledby={headerId}
+        >
           <ChevronToggle isExpanded={!collapsed} />
-        </button>
+        </Button>
         <ColumnPickerSlot blockId={blockId} tableMode={tableMode} {...picker} />
         {blockId && (
           <Button

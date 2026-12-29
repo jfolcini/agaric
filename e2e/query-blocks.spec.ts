@@ -491,7 +491,7 @@ test.describe('Query result interactions @editor @search', () => {
     // Results should be visible initially
     await expect(queryResult.locator('[data-testid="query-result-item"]').first()).toBeVisible()
 
-    // Click the header to collapse
+    // Click the chevron to collapse
     await queryResult.locator('button').first().click()
 
     // Results should be hidden after collapse
@@ -553,8 +553,8 @@ test.describe('Query result reactivity @editor @search', () => {
     // Should show 4 results for tag:work (one names it inline)
     await expect(queryResult).toContainText('4 result', { timeout: 5000 })
 
-    // Now click to re-enter edit mode and change to tag:personal
-    await firstBlock.locator('[data-testid="block-static"]').click()
+    // Now click the header to re-enter edit mode and change to tag:personal
+    await queryResult.getByText('tag: work', { exact: true }).click()
     const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
     await expect(editor).toBeFocused()
 
