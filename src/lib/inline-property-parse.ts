@@ -112,6 +112,11 @@ export function isInlinePropertyKey(key: string): boolean {
   return /^[A-Za-z0-9_-]{1,64}$/.test(key)
 }
 
+/** The key a name typed for a property makes: its spaces are hyphens (`Reading time` is `Reading-time`). */
+export function typedPropertyKey(name: string): string {
+  return name.trim().replace(/\s+/g, '-')
+}
+
 /**
  * Whether a serialized non-final line ends with a hard-break marker `\`: a
  * literal backslash is escaped to `\\` (see `ALWAYS_ESCAPE` in

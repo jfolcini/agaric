@@ -41,6 +41,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
+import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { formatPropertyName, valueTypeLabel } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -143,13 +144,15 @@ export function PropertyDefinitionSheet({
     }
   }
 
-  const nextName = name.trim()
+  const nextName = typedPropertyKey(name)
   const nameError =
     isInternalPropertyKey(nextName) || NON_DELETABLE_PROPERTIES.has(nextName)
       ? t('propertiesView.reservedKey', { key: nextName })
       : nextName !== key && definitions.some((d) => d.key === nextName)
         ? t('propertiesView.duplicateKey')
-        : null
+        : nextName !== '' && !isInlinePropertyKey(nextName)
+          ? t('propertiesView.keySigns')
+          : null
   const nameChanged = nextName !== key
   const nextDescription = description.trim()
   const descriptionChanged = nextDescription !== (definition.description ?? '')

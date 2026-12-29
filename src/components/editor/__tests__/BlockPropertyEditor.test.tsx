@@ -775,6 +775,48 @@ describe('BlockPropertyEditor', () => {
       expect(setEditingKey).toHaveBeenCalledWith(null)
     })
 
+    it('says which signs a key takes while it is typed, and Enter keeps the field open', async () => {
+      const setEditingKey = vi.fn()
+      render(
+        <BlockPropertyEditor
+          {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' }, setEditingKey })}
+        />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'año' } })
+      expect(input).toHaveAccessibleDescription(t('propertiesView.keySigns'))
+      expect(input).toBeInvalid()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(input).toHaveFocus()
+      expect(mockGetProperties).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: 'effort' } })
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(input).toBeValid()
+    })
+
+    it('renames to a key with hyphens for the spaces typed', async () => {
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [{ key: 'effort', value_text: '2h' }],
+      })
+      render(
+        <BlockPropertyEditor {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' } })} />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'time spent' } })
+      fireEvent.blur(input)
+
+      await waitFor(() =>
+        expect(mockSetProperty).toHaveBeenCalledWith(
+          'BLOCK_1',
+          'time-spent',
+          expect.objectContaining({ value_text: '2h' }),
+        ),
+      )
+      await waitFor(() => expect(mockDeleteProperty).toHaveBeenCalledWith('BLOCK_1', 'effort'))
+    })
+
     it('aborts the rename when getProperties returns an error result', async () => {
       mockGetProperties.mockResolvedValue({ status: 'error', error: { kind: 'db' } })
       const setEditingKey = vi.fn()

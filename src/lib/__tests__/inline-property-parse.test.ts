@@ -19,6 +19,7 @@ import {
   isInlinePropertyKey,
   parseInlineProperties,
   stripPropertyLines,
+  typedPropertyKey,
 } from '../inline-property-parse'
 
 /**
@@ -550,5 +551,12 @@ describe('parseInlineProperties — what opens a fence', () => {
     expect(parseInlineProperties('``` a`b\nstatus:: active')).toEqual([
       { key: 'status', value: 'active', lineIndex: 1 },
     ])
+  })
+})
+
+describe('typedPropertyKey', () => {
+  it('makes each run of spaces one hyphen, and none at the ends', () => {
+    expect(typedPropertyKey(' Reading  time spent ')).toBe('Reading-time-spent')
+    expect(typedPropertyKey('  ')).toBe('')
   })
 })

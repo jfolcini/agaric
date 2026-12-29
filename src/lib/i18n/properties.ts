@@ -534,6 +534,8 @@ export const properties: Record<string, string> = {
   // app keeps for itself.
   'propertiesView.renameDescription':
     'Every block in this space that has {{key}}, the Trash included, gets the new key.',
+  'propertiesView.keySigns':
+    'A name holds only the letters a to z, digits, “-” and “_”, 64 at most',
   'propertiesView.reservedKey': '{{key}} is used by the app',
   'propertiesView.renamed': 'Renamed {{from}} to {{to}}',
   'propertiesView.renameFailed': 'Failed to rename the property',

@@ -124,6 +124,21 @@ describe('PropertyDefinitionSheet', () => {
     expect(saveButton(dialog)).toBeEnabled()
   })
 
+  it('renames to a name with spaces as a key with hyphens, and refuses other signs', async () => {
+    const user = userEvent.setup()
+    render(<PropertyDefinitionsList />)
+    const dialog = await openRename('context')
+    await typeKey(dialog, 'año')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t('propertiesView.keySigns'))
+    expect(saveButton(dialog)).toBeDisabled()
+
+    await typeKey(dialog, 'where it is')
+    await user.click(saveButton(dialog))
+
+    await waitFor(() => expect(properties.get(MTG_1)?.has('context')).toBe(false))
+    expect(properties.get(MTG_1)?.get('where-it-is')?.['value_text']).toBe('@office')
+  })
+
   it("shows the backend's reason when it refuses the new key", async () => {
     const user = userEvent.setup()
     // A key a block of the space holds, though no definition declares it.

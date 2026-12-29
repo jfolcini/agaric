@@ -29,6 +29,7 @@ import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
+import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { formatPropertyName, selectOptionsJson, valueTypeLabel } from '@/lib/property-utils'
@@ -96,17 +97,22 @@ export function AddPropertyPopover({
     [isControlled, controlledOnOpenChange],
   )
 
-  const newKey = defSearch.trim()
+  const newKey = typedPropertyKey(defSearch)
 
   // Unicode-aware fold. Both the filter and the
   // "exists-exact-match" check must agree on Unicode equivalence
   // (`café-visits` matching `cafe`), otherwise the picker shows
   // the matching definition AND the `t('pageProperty.createButton')`
   // suggestion at the same time.
-  const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, defSearch))
+  const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, newKey))
 
-  const typedKey = foldForSearch(defSearch.trim())
+  const typedKey = foldForSearch(newKey)
   const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)
+  const keyError = isInternalPropertyKey(newKey)
+    ? t('propertiesView.reservedKey', { key: newKey })
+    : newKey !== '' && !searchMatchesExistingDef && !isInlinePropertyKey(newKey)
+      ? t('propertiesView.keySigns')
+      : null
 
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
@@ -119,7 +125,7 @@ export function AddPropertyPopover({
 
   const handleCreateDef = useCallback(async () => {
     if (spaceId === null) return
-    const key = defSearch.trim()
+    const key = newKey
     try {
       const def = unwrap(
         await commands.createPropertyDef(
@@ -149,7 +155,7 @@ export function AddPropertyPopover({
     setNewDefType('text')
     setNewDefOptions('')
     setNewDefSeveral(false)
-  }, [defSearch, newDefType, newDefOptionsJson, newDefMultiple, spaceId, onAdd, t, setPopoverOpen])
+  }, [newKey, newDefType, newDefOptionsJson, newDefMultiple, spaceId, onAdd, t, setPopoverOpen])
 
   const triggerButton = (
     <Button
@@ -198,8 +204,8 @@ export function AddPropertyPopover({
           void handleAddFromDef(match)
         }}
         aria-label={t('pageProperty.searchLabel')}
-        aria-invalid={isInternalPropertyKey(newKey)}
-        aria-describedby={isInternalPropertyKey(newKey) ? 'property-key-reserved' : undefined}
+        aria-invalid={keyError !== null}
+        aria-describedby={keyError === null ? undefined : 'property-key-error'}
       />
       <ScrollArea className="max-h-[min(240px,40vh)]">
         {filteredDefs.map((def) => (
@@ -218,15 +224,11 @@ export function AddPropertyPopover({
         ))}
       </ScrollArea>
 
-      {isInternalPropertyKey(newKey) && (
-        <FieldError id="property-key-reserved">
-          {t('propertiesView.reservedKey', { key: newKey })}
-        </FieldError>
-      )}
+      {keyError !== null && <FieldError id="property-key-error">{keyError}</FieldError>}
 
       {/* "Create new definition" prompt —  sub-fix 7: surface the
           default value type so users know what they get when clicking. */}
-      {newKey && !isInternalPropertyKey(newKey) && !searchMatchesExistingDef && !creatingDef && (
+      {newKey && keyError === null && !searchMatchesExistingDef && !creatingDef && (
         <Button
           variant="ghost"
           size="sm"

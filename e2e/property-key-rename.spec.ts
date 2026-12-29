@@ -52,6 +52,25 @@ test.describe('Rename and merge a property key @settings @editor', () => {
     await expect(panel(page).getByTestId('property-usage-context')).toHaveCount(0)
   })
 
+  test('a name with spaces becomes a key with hyphens, and other signs are refused as typed', async ({
+    page,
+  }) => {
+    await openProperties(page)
+    const sheet = await openPropertySheet(page, 'context')
+    const name = sheet.getByRole('textbox', { name: 'Name' })
+    await name.fill('año')
+    await expect(sheet.getByRole('alert')).toHaveText(
+      'A name holds only the letters a to z, digits, “-” and “_”, 64 at most',
+    )
+    await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await name.fill('where it is')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+
+    await navigateToView(page, 'Journal')
+    await openProperties(page)
+    await expect(panel(page).getByTestId('property-usage-where-it-is')).toHaveText('2 uses')
+  })
+
   test('a merge moves the values into the picked definition', async ({ page }) => {
     await openProperties(page)
     const sheet = await openPropertySheet(page, 'context')

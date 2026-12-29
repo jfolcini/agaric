@@ -171,7 +171,7 @@ Inline lines follow the same rules as imported files:
 
 - The whole line (after trimming) must be `key:: value`, a space or a tab after the `::`.
   A `::`-plus-space appearing mid-sentence, or `::` without a following space (`std::vector`), never matches.
-- Keys are 1–64 characters of letters, digits, `-` and `_`.
+- Keys are 1–64 characters of the letters a to z, digits, `-` and `_`.
   A key names the built-in key or definition it matches ignoring case and treating `-` and `_` alike, and is stored in that spelling: `Priority::` sets the priority, `due-date::` the due date.
   There are no aliases: `due::` is its own key, not `due_date`.
   A key that matches two definitions this way is kept as typed.
@@ -224,6 +224,7 @@ History lists it as *Property option renamed*, `key: old → new`.
 
 **Rename**, a new *Name* in the sheet, moves a definition and every value under it to a new key, and every tag that lists the key ([Properties for tagged blocks](tags-and-links.md)) lists the new one.
 The new key must be free in that space: not a built-in, not a key the app keeps for itself (`template`, `accent_color`, …; those are never renamed either), not declared, and not held by any block.
+Spaces in a name you type, for a new property or a renamed one, become hyphens (`Reading time` is `Reading-time`), and a name with any other sign a key cannot hold is refused under the field.
 **Merge into…** folds one definition into another of the same type: each value moves to the target key, a block that already holds the target keeps its own value and loses the merged one, and a select target gains the merged key's options it lacks; the merged definition goes away, and a tag that lists it lists the target.
 Undoing a merge restores each moved value as it was before the merge, so an edit made to it since is lost.
 A saved query or filter that names the old key in its text is not rewritten.

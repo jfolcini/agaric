@@ -326,6 +326,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyFailed': 'Impossible de copier la définition de propriété',
   'propertiesView.renameDescription':
     'Tous les blocs de cet espace qui ont {{key}}, y compris ceux de la corbeille, reçoivent la nouvelle clé.',
+  'propertiesView.keySigns':
+    'Un nom ne contient que les lettres a à z, des chiffres, “-” et “_”, 64 au maximum',
   'propertiesView.reservedKey': '{{key}} est une clé utilisée par l’application',
   'propertiesView.renamed': 'Propriété {{from}} renommée en {{to}}',
   'propertiesView.renameFailed': 'Impossible de renommer la propriété',

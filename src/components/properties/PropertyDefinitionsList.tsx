@@ -45,6 +45,7 @@ import type { PropertyDefinition, PropertyUsage } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
+import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PROPERTY_DEFS_QUERY_ROOT } from '@/lib/property-caches'
@@ -148,7 +149,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   }, [loadDefinitions])
 
   const handleCreate = useCallback(async () => {
-    const key = newKey.trim()
+    const key = typedPropertyKey(newKey)
     if (!key || spaceId === null) return
     setIsCreating(true)
     try {
@@ -224,7 +225,12 @@ export function PropertyDefinitionsList(): React.ReactElement {
     }
   }, [deleteTarget, handleDelete])
 
-  const duplicate = definitions.some((d) => d.key === newKey.trim())
+  const typedKey = typedPropertyKey(newKey)
+  const keyError = definitions.some((d) => d.key === typedKey)
+    ? t('propertiesView.duplicateKey')
+    : typedKey !== '' && !isInlinePropertyKey(typedKey)
+      ? t('propertiesView.keySigns')
+      : null
   // Hidden from the list only: the duplicate-key check still sees it.
   const visibleDefs = definitions.filter((d) => d.key !== SPACE_MARKER_KEY)
   // Unicode-aware fold.
@@ -382,9 +388,15 @@ export function PropertyDefinitionsList(): React.ReactElement {
           // the name to nothing.
           className="sm:min-w-48 sm:flex-1"
           aria-label={t('propertiesView.createKey')}
-          aria-invalid={duplicate}
-          aria-describedby={duplicate ? 'duplicate-key-warning' : undefined}
+          aria-invalid={keyError !== null}
+          aria-describedby={keyError === null ? undefined : 'new-key-error'}
         />
+        {/* Under its field in the phone's column, under the row where the fields share one. */}
+        {keyError !== null && (
+          <FieldError id="new-key-error" className="mt-0 sm:order-last sm:w-full">
+            {keyError}
+          </FieldError>
+        )}
         <Select value={newType} onValueChange={setNewType}>
           <SelectTrigger className="sm:w-36" aria-label={t('propertiesView.createType')}>
             <SelectValue />
@@ -423,20 +435,17 @@ export function PropertyDefinitionsList(): React.ReactElement {
           type="submit"
           variant="outline"
           disabled={
-            !newKey.trim() ||
+            typedKey === '' ||
             // A list still loading was read without the new definition, and would replace it.
             loading ||
             isCreating ||
-            duplicate ||
+            keyError !== null ||
             (newType === 'select' && newOptionsJson === null)
           }
         >
           <Plus /> {t('propertiesView.create')}
         </Button>
       </form>
-      {duplicate && (
-        <FieldError id="duplicate-key-warning">{t('propertiesView.duplicateKey')}</FieldError>
-      )}
 
       <ListViewState
         loading={loading}

@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 
 import { type RefPage, RefPageList } from '@/components/properties/RefPageList'
 import { useReferenceClasses } from '@/components/properties/use-reference-classes'
+import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
 import { unwrap } from '@/lib/app-error'
@@ -24,6 +25,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { applySafePosition } from '@/lib/floating-position'
+import { isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
@@ -116,6 +118,9 @@ export function BlockPropertyEditor({
   const propPopupRef = useRef<HTMLDivElement | null>(null)
   const keyAnchorRef = useRef<HTMLSpanElement | null>(null)
   const keyPopupRef = useRef<HTMLDivElement | null>(null)
+  // The key edit whose typed name holds a sign no key takes.
+  const [refusedKey, setRefusedKey] = useState<typeof editingKey>(null)
+  const keyRefused = refusedKey !== null && refusedKey === editingKey
   // Stable id base for select-options listbox so each option
   // can carry a unique `id` referenced by `aria-activedescendant`.
   const selectListboxId = useId()
@@ -673,10 +678,16 @@ export function BlockPropertyEditor({
         type="text"
         className="w-32"
         aria-label={t('block.editProperty')}
+        aria-invalid={keyRefused}
+        aria-describedby={keyRefused ? 'renamed-key-error' : undefined}
         defaultValue={editingKey.oldKey}
+        onChange={(e) => {
+          const typed = typedPropertyKey(e.target.value)
+          setRefusedKey(typed !== '' && !isInlinePropertyKey(typed) ? editingKey : null)
+        }}
         onBlur={(e) =>
           void (async () => {
-            const newKey = e.target.value.trim()
+            const newKey = typedPropertyKey(e.target.value)
             if (newKey && newKey !== editingKey.oldKey) {
               try {
                 // Read the OLD key's raw typed row instead of
@@ -821,10 +832,15 @@ export function BlockPropertyEditor({
           })()
         }
         onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          if (e.key === 'Enter' && !keyRefused) (e.target as HTMLInputElement).blur()
           if (e.key === 'Escape') setEditingKey(null)
         }}
       />
+      {keyRefused && (
+        <FieldError id="renamed-key-error" className="max-w-48">
+          {t('propertiesView.keySigns')}
+        </FieldError>
+      )}
     </div>
   ) : null
 
