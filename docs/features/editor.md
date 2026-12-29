@@ -334,6 +334,9 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A block that already has a size, an alignment or a caption shows the attached copy under the text too.
 - **A text or Markdown attachment** shows a rendered preview that folds and downloads from its header; any other file shows as a chip that downloads when clicked.
 - **PDF attachments** open in the PDF reader, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted.
+  `Space` and the up and down arrows scroll it from the moment it opens.
+  The buttons under the pages, `Ctrl+=`, `Ctrl+-` and `Ctrl+0`, `Ctrl` and the mouse wheel, or two fingers make the pages larger, smaller and as wide as the reader again.
+  `Ctrl+F`, or the magnifier, finds words in the PDF.
   *Save* is available as soon as there is a highlight or a comment has text.
   `Escape` first ends the tool in use, keeping the comment being typed; closing the reader with highlights or comments that are not saved asks whether to save or discard them, and until then the app's shortcuts do not leave the page.
   A link to it copied into another block still names the original.

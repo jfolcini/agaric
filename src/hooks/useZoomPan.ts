@@ -23,6 +23,15 @@ const PAN_KEY_STEP = 60
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
 
+/**
+ * What one wheel event multiplies the zoom by. One notch of a mouse wheel is a single event of 100
+ * or more, a trackpad pinch many small ones with Ctrl held, so a notch is held to a step. The graph
+ * has the same in `wheelStep`, whose module brings d3.
+ */
+export function wheelZoomFactor(e: WheelEvent): number {
+  return Math.exp(clamp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002), -0.2, 0.2))
+}
+
 interface Point {
   x: number
   y: number
