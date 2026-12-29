@@ -220,8 +220,7 @@ export const agenda: Record<string, string> = {
 
   // Translators: Preview line under a date input: "Parsed: <the understood date> (press Enter to
   // apply)". The second part goes inside the parentheses, lower case.
-  'datePicker.parsed': 'Parsed:',
-  'datePicker.pressEnter': 'press Enter to apply',
+  'datePicker.typed': '{{date}} · Enter',
 
   // Translators: Title of the date-picker dialog for a block's due date (deadline) or scheduled
   // date (planned start).

@@ -15,6 +15,7 @@ import {
   navigateToView,
   openFiltersSheet,
   openPage,
+  openPageMobile,
   pickFilterRow,
   reopenPage,
   runPaletteCommand,
@@ -59,28 +60,30 @@ async function seedBlock(page: Page, due?: string): Promise<string> {
   return id
 }
 
+async function taskRow(page: Page): Promise<Shown> {
+  await ipc(page, 'set_due_date', { blockId: SEED_IDS.BLOCK_OVERDUE_1, date: '2026-03-10' })
+  const openAgenda = async (): Promise<void> => {
+    await navigateToView(page, 'Journal')
+    await page.getByRole('tab', { name: 'Agenda view' }).click()
+  }
+  await openAgenda()
+  return {
+    date: page
+      .getByTestId('agenda-results-item')
+      .filter({ hasText: 'Submit report' })
+      .locator('.due-date-chip'),
+    editor: activePopover(page),
+    leaveAndReturn: async () => {
+      await navigateToView(page, 'Tags')
+      await expect(page.getByTestId('header-label')).toContainText('Tags')
+      await openAgenda()
+    },
+  }
+}
+
 /** Each seeds what it dates, and shows it. */
 const SURFACES: Record<string, (page: Page) => Promise<Shown>> = {
-  'a task row': async (page) => {
-    await ipc(page, 'set_due_date', { blockId: SEED_IDS.BLOCK_OVERDUE_1, date: '2026-03-10' })
-    const openAgenda = async (): Promise<void> => {
-      await navigateToView(page, 'Journal')
-      await page.getByRole('tab', { name: 'Agenda view' }).click()
-    }
-    await openAgenda()
-    return {
-      date: page
-        .getByTestId('agenda-results-item')
-        .filter({ hasText: 'Submit report' })
-        .locator('.due-date-chip'),
-      editor: activePopover(page),
-      leaveAndReturn: async () => {
-        await navigateToView(page, 'Tags')
-        await expect(page.getByTestId('header-label')).toContainText('Tags')
-        await openAgenda()
-      },
-    }
-  },
+  'a task row': taskRow,
   'a block': async (page) => {
     const id = await seedBlock(page, '2026-03-10')
     await openPage(page, PAGE)
@@ -132,6 +135,37 @@ const SURFACES: Record<string, (page: Page) => Promise<Shown>> = {
     }
   },
 }
+
+test('the calendar follows a typed date, and nothing moves while it is typed @editor @journal', async ({
+  page,
+}) => {
+  // Its chip is low in the window, so the editor opens over it.
+  await page.setViewportSize({ width: 1280, height: 560 })
+  const { date, editor } = await taskRow(page)
+  await date.click()
+  const field = editor.getByRole('textbox', { name: 'Type a date' })
+  await expect(field).toBeFocused()
+  await editor.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const places = () =>
+    Promise.all(
+      [field, editor.getByRole('button', { name: 'Tomorrow' }), editor.getByRole('grid')].map(
+        async (part) => (await part.boundingBox())?.y,
+      ),
+    )
+  const before = await places()
+  // May 2026 has six rows of days, March and December five.
+  for (const [text, says, day] of [
+    ['2026-12-24', 'Thu, Dec 24, 2026 · Enter', '2026-12-24'],
+    ['2026-05-05', 'Tue, May 5, 2026 · Enter', '2026-05-05'],
+    ['zz', 'Could not parse date', '2026-03-10'],
+  ] as const) {
+    await field.fill(text)
+    await expect(editor.getByText(says)).toBeVisible()
+    if (text !== 'zz')
+      await expect(editor.locator('[data-selected]')).toHaveAttribute('data-day', day)
+    expect(await places(), text).toEqual(before)
+  }
+})
 
 for (const [surface, open] of Object.entries(SURFACES)) {
   test(`${surface} takes a typed word, a quick pick and a calendar day @editor @journal`, async ({
@@ -268,6 +302,20 @@ test('New meeting takes a typed word as its date @pages @editor @attachments', a
 test.describe('on a phone @mobile @search @pages', () => {
   const { viewport, hasTouch, isMobile, deviceScaleFactor, userAgent } = devices['Pixel 7']
   test.use({ viewport, hasTouch, isMobile, deviceScaleFactor, userAgent })
+
+  test('a task’s date opens with the whole month to tap, and no keyboard over it', async ({
+    page,
+  }) => {
+    const id = await seedBlock(page, '2026-03-10')
+    await openPageMobile(page, PAGE)
+    const date = page.locator(`[data-block-id="${id}"] .due-date-chip`)
+    await date.tap()
+    const sheet = activeSheet(page)
+    await expect(typeADate(page)).toBeVisible()
+    await expect(sheet).toBeFocused()
+    await sheet.locator('[role="gridcell"][data-day="2026-03-31"]').getByRole('button').tap()
+    await expect(date).toHaveText('Mar 31')
+  })
 
   test('a date in a sheet opens over it, not in a sheet of its own', async ({ page }) => {
     await navigateToView(page, 'Search')

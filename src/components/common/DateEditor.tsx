@@ -6,7 +6,7 @@
  */
 
 import type React from 'react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -14,8 +14,10 @@ import { Calendar } from '@/components/ui/calendar'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
+import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useWeekStart } from '@/hooks/useWeekStart'
-import { dayFromToday, formatDate } from '@/lib/date-utils'
+import { dayFromToday, formatDate, formatDateDisplay } from '@/lib/date-utils'
 import { readDateField } from '@/lib/typed-day'
 import { parseISODate } from '@/stores/journal'
 
@@ -42,41 +44,53 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
   const [paused, setPaused] = useState<string>()
   const { schedule: judgeAfterPause } = useDebouncedCallback(setPaused)
   const typed = readDateField(text)
+  const typedDay = parseISODate(typed ?? '')
   const unreadable = typed === null && text.trim() !== '' && paused === text
-  const selected = parseISODate(value ?? '') ?? undefined
+  const ownDay = parseISODate(value ?? '')
+  const [month, setMonth] = useState(() => ownDay ?? new Date())
+  // A phone's keyboard would cover the last weeks of the month, so there the
+  // sheet it opened in takes the focus, and the keyboard comes with a tap.
+  const isTouch = useIsTouch()
+  const isPhone = usePhoneLayout() && isTouch
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (isPhone) ref.current?.closest<HTMLElement>('[data-slot="sheet-content"]')?.focus()
+  }, [isPhone])
 
   return (
-    <div className="space-y-2" data-testid="date-editor">
-      <div>
-        <Input
-          type="text"
-          placeholder={t('dateChip.placeholder')}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            judgeAfterPause(e.target.value)
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            e.preventDefault()
-            if (typed === null) setPaused(text)
-            else onPick(typed)
-          }}
-          aria-label={t('dateChip.inputLabel')}
-          aria-invalid={unreadable}
-          aria-describedby={unreadable ? errorId : undefined}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- it opens on demand in a popover, dialog or sheet, to type a date at once
-          autoFocus
-        />
-        {typed !== null && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t('datePicker.parsed')} <strong className="text-foreground">{typed}</strong> (
-            {t('datePicker.pressEnter')})
+    <div ref={ref} data-testid="date-editor">
+      <Input
+        type="text"
+        placeholder={t('dateChip.placeholder')}
+        value={text}
+        onChange={(e) => {
+          const day = e.target.value === '' ? value : readDateField(e.target.value)
+          setMonth(parseISODate(day ?? '') ?? month)
+          setText(e.target.value)
+          judgeAfterPause(e.target.value)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          if (typed === null) setPaused(text)
+          else onPick(typed)
+        }}
+        aria-label={t('dateChip.inputLabel')}
+        aria-invalid={unreadable}
+        aria-describedby={unreadable ? errorId : undefined}
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- it opens on demand in a popover, dialog or sheet, to type a date at once
+        autoFocus={!isPhone}
+      />
+      {/* As high without a word in it, so nothing moves while a date is typed. */}
+      <div className="mt-0.5 h-4 text-xs coarse:h-5 coarse:text-sm">
+        {typedDay && (
+          <p className="truncate text-muted-foreground">
+            {t('datePicker.typed', { date: formatDateDisplay(typedDay) })}
           </p>
         )}
         {unreadable && (
           // Comes and goes with every pause while a date is typed, so not announced.
-          <FieldError id={errorId} role={undefined}>
+          <FieldError id={errorId} role={undefined} className="mt-0">
             {t('property.dateParseError')}
           </FieldError>
         )}
@@ -98,13 +112,16 @@ export function DateEditor({ value, onPick, onClear }: DateEditorProps): React.R
           </Button>
         )}
       </div>
-      <div className="flex justify-center border-t border-border/60 pt-1">
+      <div className="mt-0.5 flex justify-center border-t border-border/60">
         <Calendar
           mode="single"
           // Picking the selected day again keeps it rather than deselecting it.
           required
-          selected={selected}
-          {...(selected !== undefined && { defaultMonth: selected })}
+          selected={typedDay ?? ownDay ?? undefined}
+          month={month}
+          onMonthChange={setMonth}
+          // As high in every month: it can stand over the date it edits.
+          fixedWeeks
           weekStartsOn={weekStartsOn}
           showOutsideDays
           onSelect={(day) => onPick(formatDate(day))}

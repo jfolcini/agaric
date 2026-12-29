@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { DateEditor } from '@/components/common/DateEditor'
-import { dayFromToday } from '@/lib/date-utils'
+import { dayFromToday, formatDateDisplay } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { parseISODate } from '@/stores/journal'
 
 const onPick = vi.fn()
 const onClear = vi.fn()
@@ -64,13 +65,34 @@ describe('DateEditor', () => {
     expect(field()).toHaveValue('')
     expect(field()).toHaveAttribute('placeholder', t('dateChip.placeholder'))
     expect(parseError()).toBeNull()
-    expect(screen.queryByText(new RegExp(t('datePicker.parsed')))).toBeNull()
     await user.keyboard('tom')
-    expect(screen.getByText(dayFromToday(1)).parentElement).toHaveTextContent(
-      `${t('datePicker.parsed')} ${dayFromToday(1)} (${t('datePicker.pressEnter')})`,
-    )
+    const tomorrow = parseISODate(dayFromToday(1)) as Date
+    expect(
+      screen.getByText(t('datePicker.typed', { date: formatDateDisplay(tomorrow) })),
+    ).toBeInTheDocument()
     expect(fireEvent.keyDown(field(), { key: 'Enter' }), 'the key does nothing else').toBe(false)
     expect(onPick.mock.calls).toEqual([[dayFromToday(1)]])
+  })
+
+  it('shows the typed day in the calendar, across a new year, and its own again once cleared', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<DateEditor value="2026-12-24" onPick={onPick} />)
+    const selected = () => container.querySelector('[data-selected]')?.getAttribute('data-day')
+    await user.type(field(), '2027-01-06')
+    expect(screen.getByText('Wed, Jan 6, 2027 · Enter')).toBeInTheDocument()
+    expect(selected()).toBe('2027-01-06')
+    // Text that reads as no date leaves the month where it is.
+    await user.type(field(), 'x')
+    expect(container.querySelector('[data-day="2027-01-06"]')).toBeInTheDocument()
+    await user.clear(field())
+    expect(selected()).toBe('2026-12-24')
+  })
+
+  it('pages to another month than the date’s own', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<DateEditor value="2026-12-24" onPick={onPick} />)
+    await user.click(screen.getByRole('button', { name: t('calendar.nextMonth') }))
+    expect(container.querySelector('[data-day="2027-01-20"]')).toBeInTheDocument()
   })
 
   it('says text is no date once the typing pauses, without interrupting', async () => {
