@@ -43,6 +43,7 @@ import {
   type Side,
   TOUCH_TARGET,
 } from '@/components/canvas/engine/geometry'
+import { nestedCounts } from '@/components/canvas/engine/scene'
 import {
   disconnected,
   DOUBLE_TAP,
@@ -78,6 +79,7 @@ import { notify } from '@/lib/notify'
 import { exceedsThreshold, LONG_PRESS_DELAY } from '@/lib/touch-press'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 /** A button or a finger held down that has not yet travelled far enough to be a drag. */
 interface Press {
@@ -394,13 +396,28 @@ export function useCanvasGestures(
     }
     const ids = store.order.filter((id) => store.selection.has(id))
     const spaceId = useSpaceStore.getState().currentSpaceId
+    const nested = nestedCounts(pageId, pageStore.getState().blocks)
     void pageStore
       .getState()
       .removeMany(ids)
-      .then(({ failed, affectedPageIds }) => {
+      .then(({ failed, affectedPageIds, opRefs }) => {
         // A page nested under a deleted card went with it: the `[[` picker hears of it only here.
         notifyPagesRemoved([], spaceId, affectedPageIds)
         if (failed.length < ids.length) announcer.deleted(ids.length - failed.length)
+        const gone = ids.filter((id) => !failed.includes(id))
+        const under = gone.reduce((count, id) => count + (nested.get(id) ?? 0), 0)
+        // The board shows only the cards go.
+        if (under > 0) {
+          notify.success(t('canvas.nestedDeleted', { count: under }), {
+            action: {
+              label: t('action.undo'),
+              onClick: () =>
+                void useUndoStore
+                  .getState()
+                  .undoDeleteOf(pageId, opRefs, () => pageStore.getState().load()),
+            },
+          })
+        }
         if (failed.length === 0) return
         notify.error(
           t('blockTree.deleteFailedMessage', {

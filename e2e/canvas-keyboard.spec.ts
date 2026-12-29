@@ -80,10 +80,90 @@ const viewport = (page: Page): Locator => page.getByTestId('canvas-viewport')
 const cards = (page: Page): Locator => page.getByRole('treeitem')
 const selectedCard = (page: Page): Locator => page.getByRole('treeitem', { selected: true })
 
+/** Open the page through `Ctrl+T`'s search, by its keys. */
+async function openWithKeys(page: Page, title: string): Promise<void> {
+  await page.keyboard.press('Control+t')
+  await page.getByTestId('command-palette-input').fill(title)
+  await expect(page.locator('[cmdk-item][data-value^="page:"][aria-selected="true"]')).toHaveText(
+    new RegExp(title),
+  )
+  await page.keyboard.press('Enter')
+}
+
 test.describe('Canvas cards from the keyboard (#7214) @canvas @pages', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)
+  })
+
+  for (const [how, open] of [
+    ['from the list', openPage],
+    ['with the keyboard alone', openWithKeys],
+  ] as const) {
+    test(`a canvas opened ${how} hears its keys at once, with no frame round it`, async ({
+      page,
+    }) => {
+      await seedBoard(page)
+      await open(page, BOARD)
+      await expect(cards(page)).toHaveCount(3)
+      await expect(viewport(page)).toBeFocused()
+      await expect(viewport(page)).toHaveCSS('outline-style', 'none')
+
+      await page.keyboard.press('n')
+      await expect(cards(page)).toHaveCount(4)
+      await expect(page.locator('[data-card-editor] .ProseMirror')).toBeFocused()
+    })
+  }
+
+  test('a zoom button pressed with the mouse gives the canvas its keys back, and one pressed with a key keeps the focus', async ({
+    page,
+  }) => {
+    await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    await page.keyboard.press('Tab')
+    await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
+
+    const zoomIn = page.getByTestId('canvas-zoom-in')
+    await zoomIn.click()
+    await expect(viewport(page)).toBeFocused()
+    await zoomIn.focus()
+    await page.keyboard.press('Enter')
+    await expect(zoomIn).toBeFocused()
+
+    await zoomIn.click()
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Delete')
+    await expect(cards(page)).toHaveCount(2)
+  })
+
+  test('the frame of the focused canvas shows while nothing is selected, and not round a selected card or connector', async ({
+    page,
+  }) => {
+    const ids = await seedBoard(page)
+    await ipc(page, 'set_canvas_properties', {
+      writes: [{ blockId: ids['Alpha card'], key: `canvas_edge_${ids['Beta card']}`, value: '{}' }],
+    })
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    const frame = (style: string): Promise<void> =>
+      expect(viewport(page)).toHaveCSS('outline-style', style)
+
+    await page.keyboard.press('Tab')
+    await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
+    await frame('none')
+    await page.keyboard.press('Escape')
+    await expect(selectedCard(page)).toHaveCount(0)
+    await frame('solid')
+
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+F10')
+    await page.getByRole('button', { name: 'Connections', exact: true }).click()
+    await page.getByRole('button', { name: 'To Beta card', exact: true }).click()
+    await expect(page.getByTestId('canvas-edge')).toHaveAttribute('data-selected', '')
+    await expect(viewport(page)).toBeFocused()
+    await frame('none')
   })
 
   test('Tab and Shift+Tab select the cards in reading order, and leave the canvas past either end', async ({
@@ -215,9 +295,10 @@ test.describe('Canvas cards from the keyboard (#7214) @canvas @pages', () => {
 
     await expect(menu).toHaveCount(0)
     await expect(viewport(page)).toBeFocused()
-    await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
+    await expect(selectedCard(page)).toHaveCount(0)
     const edge = page.getByTestId('canvas-edge')
     await expect(edge).toHaveCount(1)
+    await expect(edge).toHaveAttribute('data-selected', '')
     await expect(edge).toHaveAttribute('data-edge-source', alpha)
     await expect(edge).toHaveAttribute('data-edge-target', beta)
     await expect(page.locator('#sr-announcer')).toHaveText(
