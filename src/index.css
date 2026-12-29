@@ -4274,7 +4274,10 @@ body:has(
     transition: none !important;
   }
   :is(
+    /* What the app draws outside its root: the menu that *Print…* sits in. */
+    body > :not(#root),
     [data-slot='sidebar'],
+    [data-slot='side-pane'],
     [data-slot='sidebar-inset'] > :is(header, [data-recents]),
     [data-slot='scroll-area-scrollbar'],
     [data-sonner-toaster],
@@ -4291,7 +4294,7 @@ body:has(
   :is(
     [data-slot='sidebar-wrapper'],
     [data-slot='sidebar-inset'],
-    [data-testid='main-content'],
+    [data-slot='main-content'],
     [data-slot='scroll-area'],
     [data-slot='scroll-area-viewport']
   ) {
@@ -4303,6 +4306,18 @@ body:has(
     --recents-h: 0px !important;
     --recents-shift: 0px !important;
     --recents-foot: 0px !important;
+  }
+  /* A print dialog leaves backgrounds out unless told otherwise, and these are drawn as one.
+     Not the page's own ground, which would tint the whole sheet. */
+  :is(
+    .list-marker,
+    .task-checkbox,
+    .priority-badge,
+    .block-metadata-row,
+    :is(.block-static, .page-mode-editor) :is(mark, code, pre, blockquote)
+  ) {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   /* No heading is the last line of a sheet, and nothing atomic is cut in two. */
   :is(h1, h2, h3, h4, h5, h6) {
