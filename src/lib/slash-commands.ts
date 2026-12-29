@@ -365,7 +365,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
   {
     id: 'attach',
     label: 'ATTACH — Attach file to block',
-    aliases: ['image', 'photo', 'picture', 'pdf'],
+    aliases: ['image', 'photo', 'picture', 'pdf', 'camera', 'upload'],
     category: 'slashCommand.categories.references',
     icon: Paperclip,
   },

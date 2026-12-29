@@ -17,7 +17,7 @@ A click on the empty part of a page or a journal day below its blocks starts a n
 
 While you edit, a formatting toolbar sits under the view header (above the keyboard on touch), one for the whole view, the journal's week and stream views included.
 It holds *Format*, *Turn into*, *Internal link* and *Insert tag*; the task group (*Make this a task*, *Cycle priority*, a *Date* menu with *Insert date*, *Set due date* and *Set scheduled date*, and *Properties*); and *Undo* / *Redo*.
-*More* holds the rarer inserts (*Block reference*, *Insert query*, *Emoji*, *New line*, *Insert table*) and whatever does not fit when the bar is narrow.
+*More* holds the rarer inserts (*Block reference*, *Insert query*, *Emoji*, *New line*, *Attach file…*, *Insert table*) and whatever does not fit when the bar is narrow.
 On touch the bar adds *Indent* and *Outdent* and keeps *New line* on the bar, since a phone's keyboard has neither Tab nor `Shift+Enter`.
 On a phone the *Date* and *More* menus open as bottom sheets.
 Closing a toolbar menu leaves you in the block with the caret where it was; `Escape` closes only the menu.
@@ -318,6 +318,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 
 ## File attachments
 
+- **Attach files with `/attach`**, or *Attach file…* in the toolbar's *More* menu, which on a phone also takes photos; you can pick several at once.
 - **Drop or paste a file on a block** to attach it; an image also goes in at the cursor while the block is being edited.
   A `.webm` file is taken when it holds sound alone, as a voice note does; one with a picture is a video, which is refused.
   Images, audio, text, PDF, JSON, ZIP and tar files of up to 50 MB attach; anything else is refused with a toast that says why, and a large file shows its progress.

@@ -120,6 +120,7 @@ export function pageToolbarCommands(
     OPEN_BLOCK_PROPERTIES: (id) => actions.current.openPropertyDrawer(id),
     OPEN_QUERY_BUILDER: onCaret('query'),
     OPEN_EMOJI_PICKER: onCaret('emoji'),
+    ATTACH_FILE: onCaret('attach'),
   }
 }
 

@@ -8,6 +8,7 @@ import {
   activeSuggestionList,
   attachFile,
   blurEditors,
+  drawnPng,
   expect,
   expect44,
   focusBlockById,
@@ -470,6 +471,45 @@ test.describe('A recording in a long page @attachments @editor', () => {
     await page.getByRole('button', { name: 'Pause standup.wav' }).click()
     await outOfSight()
     expect(await state()).toEqual({ paused: true, begun: true })
+  })
+})
+
+test.describe('More’s Attach file… @attachments @editor @mobile', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 839 } })
+
+  test('attaches the photos picked to the block being edited, in block and page mode', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    const pick = async (names: string[]) => {
+      await page
+        .getByTestId('formatting-toolbar')
+        .getByRole('button', { name: 'More', exact: true })
+        .tap()
+      const opened = page.waitForEvent('filechooser')
+      await page
+        .getByTestId('toolbar-overflow-menu')
+        .getByRole('button', { name: 'Attach file…', exact: true })
+        .tap()
+      const chooser = await opened
+      expect(chooser.isMultiple()).toBe(true)
+      const buffer = await drawnPng(page, 40, 30)
+      await chooser.setFiles(names.map((name) => ({ name, mimeType: 'image/png', buffer })))
+    }
+    const names = async (id: string) =>
+      (await listAttachmentRows(page, id)).map(({ filename }) => filename)
+
+    await page.locator(`[data-testid="block-static"][data-block-id="${BLOCK_GS_1}"]`).tap()
+    await pick(['lake.png', 'boat.png'])
+    await expect.poll(() => names(BLOCK_GS_1)).toEqual(['lake.png', 'boat.png'])
+
+    await blurEditors(page)
+    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+    await page.getByRole('menuitem', { name: 'Edit as page', exact: true }).tap()
+    await page.locator(`[data-page-block-id="${SEED_IDS.BLOCK_GS_3}"] .page-block-content`).tap()
+    await pick(['shore.png', 'dusk.png'])
+    await expect.poll(() => names(SEED_IDS.BLOCK_GS_3)).toEqual(['shore.png', 'dusk.png'])
   })
 })
 

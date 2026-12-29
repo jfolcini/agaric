@@ -406,7 +406,14 @@ test.describe('the rarer inserts @editor', () => {
       await menu
         .getByRole('button')
         .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label'))),
-    ).toEqual(['Block reference', 'Insert query', 'Emoji', 'New line', 'Insert table'])
+    ).toEqual([
+      'Block reference',
+      'Insert query',
+      'Emoji',
+      'New line',
+      'Attach file…',
+      'Insert table',
+    ])
     // Each row shows its shortcut, as its button's tooltip on the bar did.
     await expect(
       menu.getByRole('button', { name: 'New line', exact: true }).locator('kbd'),
