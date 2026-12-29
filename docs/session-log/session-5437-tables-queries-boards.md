@@ -19,3 +19,16 @@ The root stays as it is: an empty query lists every block.
 The focus a moved card takes scrolled the board under a drop; a drop now focuses it with `preventScroll`.
 The spec helper `focusBlock` clicks a query block's header now, because its middle is a result.
 A run against the dev server fails the specs that insert a query on React's `flushSync` warning, which a production build does not print: run them on a build.
+
+**Red first.**
+Each new spec was run against a build of the unchanged `main` and failed on the fault it names:
+
+- `tag-page-table`: titles out of view, columns outside the pane, no editor on a click beside the text, no checkbox in the cell.
+- `query-blocks`, `background-tabs`: the page stayed where it was on a press; no tab behind and no menu in the list, the table and the board.
+- `advanced-query-board`: no *Moved to* message below a short column, the board back at its start, a card wider than its column.
+- `advanced-query-group`, `-saved-views`, `-happy-paths`: no *Show all 12*, no message under the refused name, every block listed for the empty group.
+
+`the_rows_of_a_group_are_all_of_it` fails without `in_groups_sql`; the store's test for empty groups fails without `filter(hasCondition)`.
+
+**Ran:** the vitest files of the changed components, `cargo nextest run -p agaric-store`, `just clippy`, every query, Advanced query, tag table, task row and page mode spec on the lane it belongs to, against a production build.
+Not run here: WebdriverIO and the whole Playwright lanes, which are CI's.
