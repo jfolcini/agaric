@@ -15,10 +15,11 @@ afterEach(() => {
   heard.mockClear()
 })
 
-/** Drag `from` over the text: a drag as Chromium starts it, which gives a picture as a file too. */
-function dragOverText(from: string): { taken: boolean; dropEffect: string } {
-  const types = ['text/uri-list', 'text/html', 'Files']
-  const dataTransfer = { types, setData: (type: string) => types.push(type), dropEffect: 'copy' }
+/** Drag `from` over the text; Chromium gives the file of a picture in its drag. */
+function dragOverText(from: string, files: File[]) {
+  const types = ['text/uri-list', 'text/html']
+  const setData = vi.fn((type: string) => types.push(type))
+  const dataTransfer = { types, files, setData, dropEffect: 'copy' }
   const fire = (at: string, type: string) => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true })
     Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
@@ -26,13 +27,24 @@ function dragOverText(from: string): { taken: boolean; dropEffect: string } {
   }
   fire(from, 'dragstart')
   fire('p', 'dragover')
-  return { taken: heard.mock.calls.length > 0, dropEffect: dataTransfer.dropEffect }
+  return {
+    taken: heard.mock.calls.length > 0,
+    dropEffect: dataTransfer.dropEffect,
+    marked: setData.mock.calls.length > 0,
+  }
 }
 
-it('takes a picture of the page nowhere', () => {
-  expect(dragOverText('img')).toEqual({ taken: false, dropEffect: 'none' })
+const PICTURE = new File(['x'], 'leaf.png')
+const LEFT_ALONE = { taken: true, dropEffect: 'copy', marked: false }
+
+it('takes a picture of the page that comes with its file nowhere', () => {
+  expect(dragOverText('img', [PICTURE])).toEqual({ taken: false, dropEffect: 'none', marked: true })
+})
+
+it('puts no data in a picture’s drag without its file, or WebKitGTK leaves the picture out', () => {
+  expect(dragOverText('img', [])).toEqual(LEFT_ALONE)
 })
 
 it('leaves every other drag to what it is over', () => {
-  expect(dragOverText('p')).toEqual({ taken: true, dropEffect: 'copy' })
+  expect(dragOverText('p', [PICTURE])).toEqual(LEFT_ALONE)
 })

@@ -10,11 +10,13 @@ const OWN_PICTURE_TYPE = 'application/x-agaric-picture'
 
 /**
  * Take a picture of the page nowhere in the window: Chromium gives it as a file too, so the line it
- * is let go on would attach it again. It can still be dragged out to another program.
+ * is let go on would attach it again. It can still be dragged out to another program: only a drag that
+ * has the file is marked, as WebKitGTK leaves the picture out of one that the page puts data in.
  */
 export function refuseOwnPictures(): void {
   window.addEventListener('dragstart', (e) => {
-    if (e.target instanceof HTMLImageElement) e.dataTransfer?.setData(OWN_PICTURE_TYPE, 'true')
+    if (e.target instanceof HTMLImageElement && e.dataTransfer?.files.length)
+      e.dataTransfer.setData(OWN_PICTURE_TYPE, 'true')
   })
   window.addEventListener(
     'dragover',
