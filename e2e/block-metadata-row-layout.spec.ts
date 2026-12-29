@@ -12,6 +12,7 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
@@ -22,6 +23,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { seedPage } from './page-mode'
 
 const PAGE = 'Projects'
 const TASK = 'Fix login bug'
@@ -155,22 +157,54 @@ test.describe('Block metadata row layout, phone (#5332) @editor @mobile', () => 
     expect(chipsBox.y).toBeGreaterThanOrEqual(textBox.y + textBox.height)
     expect(chipsBox.x).toBe(textBox.x)
   })
+
+  test('the room under a line does not depend on whether it wrapped, nor on a chip in it', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const words = 'words enough to wrap onto a second row on a phone of this width'
+    await seedPage(page, 'Rhythm', [
+      [0, `One: ${words}`],
+      [0, `Two: #[${SEED_IDS.TAG_WORK}] and ${words}`],
+      [0, 'Three.'],
+      [0, 'Four.'],
+    ])
+    await openPageMobile(page, 'Rhythm')
+    const rows = page.getByTestId('block-static')
+    await expect(rows).toHaveCount(4)
+    const centres = await Promise.all((await rows.all()).map(lineCentres))
+    const steps = centres.flatMap((lines, i) => {
+      const next = centres[i + 1]?.[0]
+      return next === undefined ? [] : [next - (lines.at(-1) as number)]
+    })
+    // A 24 px line between 10 px of room on both sides.
+    for (const step of steps) expect(Math.abs(step - 44)).toBeLessThanOrEqual(1)
+    const heights = await rows.evaluateAll((els) => els.map((el) => el.clientHeight))
+    expect(heights).toEqual([68, 68, 44, 44])
+
+    // Its text stays put as the editor takes its place.
+    const before = (await box(rows.nth(2))).height
+    await rows.nth(2).tap()
+    const editor = page.locator('[data-testid="block-editor"] .ProseMirror')
+    await expect(editor).toBeVisible()
+    expect((await box(editor)).height).toBe(before)
+  })
 })
 
 /**
- * The column's gaps to the content pane, the main scroll viewport's client box
- * (right of the sidebar, left of any scrollbar). One layout pass reads both, so
- * a sidebar still animating cannot skew them.
+ * The column's gaps to the content pane, the main scroll viewport with its
+ * scrollbar, which stands in the margin. One layout pass reads both, so a sidebar
+ * still animating cannot skew them.
  */
 function gapsInPane(column: Locator): Promise<{ left: number; right: number }> {
   return column.evaluate((el) => {
     const pane = document.querySelector(
       '[data-slot="main-content"] > [data-slot="scroll-area-viewport"]',
     )
-    if (!(pane instanceof HTMLElement)) throw new Error('main-content viewport not found')
-    const paneLeft = pane.getBoundingClientRect().left + pane.clientLeft
+    if (pane === null) throw new Error('main-content viewport not found')
+    const { left, right } = pane.getBoundingClientRect()
     const r = el.getBoundingClientRect()
-    return { left: r.left - paneLeft, right: paneLeft + pane.clientWidth - r.right }
+    return { left: r.left - left, right: right - r.right }
   })
 }
 
