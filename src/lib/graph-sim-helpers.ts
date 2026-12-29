@@ -25,6 +25,7 @@ import { LABEL_FONT_PX, LABEL_GAP, LABEL_HALO_PX, visibleLabels } from '@/lib/gr
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
 import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
+import { getPageDisplayName } from '@/lib/page-display'
 import { shouldReduceMotion } from '@/lib/preferences'
 import type { NodePosition, WorkerNode, WorkerOutboundMessage } from '@/workers/graph-worker-types'
 
@@ -179,11 +180,18 @@ function buildAdjacency(simEdges: GraphEdge[]): Map<string, Set<string>> {
   return neighbours
 }
 
-/** Only the selected node shows its full title. */
+function leafName(d: GraphNode): string {
+  return getPageDisplayName(d.label, 'leaf').label
+}
+
+/**
+ * Only the selected node shows its full title. Any other shows its own name
+ * without the namespace, or every page of an imported folder reads alike.
+ */
 function labelText(d: GraphNode, selectedId: string | null): string {
-  return d.id !== selectedId && d.label.length > LABEL_TRUNCATE_LEN
-    ? `${d.label.slice(0, LABEL_TRUNCATE_LEN)}…`
-    : d.label
+  if (d.id === selectedId) return d.label
+  const name = leafName(d)
+  return name.length > LABEL_TRUNCATE_LEN ? `${name.slice(0, LABEL_TRUNCATE_LEN)}…` : name
 }
 
 /**
@@ -395,8 +403,8 @@ function isTypeAheadKey(event: KeyboardEvent): boolean {
 }
 
 /**
- * The index of the node whose label starts with `typed`, ignoring case, or
- * `-1`. One letter, or the same letter repeated, searches from the node after
+ * The index of the node whose name or full title starts with `typed`, ignoring
+ * case, or `-1`. One letter, or the same letter repeated, searches from the node after
  * `from`, wrapping, so it cycles the nodes starting with it; a longer string
  * searches from `from` itself, so each further character narrows the match in
  * place.
@@ -408,7 +416,10 @@ function matchTypedPrefix(nodes: readonly GraphNode[], from: number, typed: stri
   const start = cycling ? 1 : 0
   for (let step = start; step < nodes.length + start; step++) {
     const i = (from + step) % nodes.length
-    if (nodes[i]?.label.toLocaleLowerCase().startsWith(prefix)) return i
+    const node = nodes[i]
+    if (!node) continue
+    const names = [leafName(node), node.label]
+    if (names.some((name) => name.toLocaleLowerCase().startsWith(prefix))) return i
   }
   return -1
 }

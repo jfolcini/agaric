@@ -673,6 +673,25 @@ describe('renderGraphElements —  native SVG <title> tooltip', () => {
     expect(text?.textContent).toBe(`${longLabel.slice(0, 20)}\u2026`)
     expect(title?.textContent).toBe(longLabel)
   })
+
+  it('labels a page in a namespace by its own name, and in full once selected or in the tooltip (#8028)', () => {
+    const svg = makeSvg()
+    const path = 'Private & Shared/Projects/Kitchen renovation'
+    const long = 'Areas/A very long page title that exceeds twenty characters'
+    const { node } = renderGraphElements(
+      svg,
+      [makeNode('a', path), makeNode('b', long)],
+      [],
+      NO_ACTIONS,
+    )
+    const labels = () => [...svg.querySelectorAll('g.node > text')].map((el) => el.textContent)
+    expect(labels()).toEqual(['Kitchen renovation', 'A very long page tit…'])
+    expect(svg.querySelector('g.node')).toHaveAttribute('aria-label', path)
+    expect(svg.querySelector('g.node > title')).toHaveTextContent(path)
+
+    markNodes(node, { currentPageId: null, selectedId: 'a' })
+    expect(labels()[0]).toBe(path)
+  })
 })
 
 describe('renderGraphElements \u2014 #1725 accessible name + roving tabindex', () => {
@@ -871,6 +890,21 @@ describe('renderGraphElements — type a name to move to a node (#5435)', () => 
     vi.advanceTimersByTime(600)
     press('c')
     expect(focused()).toBe('Charlie')
+  })
+
+  it('typing finds a page in a namespace by the name on its label, or by its full path (#8028)', () => {
+    const { group, press, focused } = setup(
+      ['Alpha', 'Work/Kitchen', 'Wood'].map((l) => makeNode(l, l)),
+    )
+    group('Alpha').focus()
+
+    press('k')
+    expect(focused()).toBe('Work/Kitchen')
+
+    group('Alpha').focus()
+    vi.advanceTimersByTime(600)
+    for (const key of 'work') press(key)
+    expect(focused()).toBe('Work/Kitchen')
   })
 
   it('typing the same letter again cycles through the nodes starting with it', () => {
