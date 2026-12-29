@@ -67,7 +67,10 @@ import {
   type SavedPagesView,
 } from '@/lib/saved-pages-views'
 import { cn } from '@/lib/utils'
-import { isExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
+import {
+  isExcludeJournalPagesFilter,
+  usePageBrowserFiltersStore,
+} from '@/stores/pageBrowserFilters'
 import { useSpaceStore } from '@/stores/space'
 
 const createUnder = (path: string): void => openNewPageDialog(`${path}/`)
@@ -236,6 +239,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     (view: SavedPagesView) => {
       void dropOtherSpacesTagChips(view.filters, currentSpaceId).then((viewFilters) => {
         setSortOption(view.sort)
+        usePageBrowserFiltersStore.getState().leaveFolder()
         handleClearAllFilters()
         for (const filter of viewFilters) handleAddFilter(filter)
       })

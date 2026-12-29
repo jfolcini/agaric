@@ -249,6 +249,66 @@ test.describe('Edit as Markdown keeps the place @editor @pages', () => {
   }
 })
 
+test('Back from a page the switcher opened gives the caret back @editor @pages @search', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const text = 'Water the tomatoes in the morning'
+  await makePage(page, 'Garden diary', ['Entry', text])
+  await openPage(page, 'Garden diary')
+  await page.locator(ROWS).filter({ hasText: text }).getByText(text).click()
+  const editor = page.getByRole('textbox', { name: 'Block editor' })
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Home')
+  for (const _ of 'Water') await page.keyboard.press('ArrowRight')
+
+  await page.keyboard.press('Control+o')
+  const field = page.getByRole('combobox', { name: 'Search pages and blocks' })
+  await expect(field).toBeFocused()
+  await field.fill('Getting Started')
+  await expect(page.getByRole('option', { name: 'Getting Started' }).first()).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await page.keyboard.press('Enter')
+  await expect(pageTitle(page)).toHaveText('Getting Started')
+
+  await goBack(page)
+  await expect(pageTitle(page)).toHaveText('Garden diary')
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('!')
+  await expect(editor).toHaveText(text.replace('Water', 'Water!'))
+})
+
+test('a folder of a page’s path shows in Pages without touching the filters set there @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await makePage(page, 'Finance/Taxes', ['a line'])
+  await makePage(page, 'Garden diary', ['a line'])
+  const rows = page.locator('[data-page-item]')
+  const chip = (name: string) => page.getByRole('button', { name: `Remove filter ${name}` })
+  await navigateToView(page, 'Pages')
+  await chip('Exclude journal pages').click()
+  await expect(chip('Exclude journal pages')).toHaveCount(0)
+
+  const lookIn = async () => {
+    await rows.getByText('Taxes', { exact: true }).click()
+    const path = page.getByRole('navigation', { name: 'Page breadcrumb' })
+    await path.getByRole('button', { name: 'Finance', exact: true }).click()
+    await expect(rows).toHaveText([/Taxes/])
+  }
+  await lookIn()
+  await navigateToView(page, 'Journal')
+  await navigateToView(page, 'Pages')
+  await expect(rows.filter({ hasText: 'Garden diary' })).toHaveCount(1)
+  await expect(chip('Exclude journal pages')).toHaveCount(0)
+
+  await lookIn()
+  await page.getByRole('button', { name: /^Remove filter .*Finance/ }).click()
+  await expect(rows.filter({ hasText: 'Garden diary' })).toHaveCount(1)
+})
+
 test.describe('Back from a day to the place in the journal @journal', () => {
   const day = (back: number): string => format(subDays(new Date(), back), 'yyyy-MM-dd')
   const section = (page: Page, iso: string) => page.locator(`section[id="journal-${iso}"]`)
