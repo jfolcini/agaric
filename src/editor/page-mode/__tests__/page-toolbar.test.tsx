@@ -28,6 +28,7 @@ import {
   type Row,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { listSource } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { toggleFold } from '@/editor/page-mode/page-collapse'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { PageToolbar, type PageToolbarActions } from '@/editor/page-mode/page-toolbar'
 import { t } from '@/lib/i18n'
@@ -58,22 +59,27 @@ afterEach(() => {
   editor = null
 })
 
-function mount(todo: Record<string, string> = {}, blockMenuOpen = false) {
+function mount(
+  todo: Record<string, string> = {},
+  blockMenuOpen = false,
+  rows: readonly Row[] = ROWS,
+) {
   const lists = new PageLists(
     {},
-    ROWS.map(([id, depth]) => ({ id, depth })),
+    rows.map(([id, depth]) => ({ id, depth })),
     () => false,
   )
-  editor = openPage(ROWS, idMinter(), undefined, listSource(lists))
+  editor = openPage(rows, idMinter(), undefined, listSource(lists))
   const pageStore = createPageBlockStore(PAGE)
   pageStore.setState({
-    blocks: ROWS.map(([id]) => makeBlock({ id, todo_state: todo[id] ?? null })),
+    blocks: rows.map(([id]) => makeBlock({ id, todo_state: todo[id] ?? null })),
   })
   const actions: { current: PageToolbarActions } = {
     current: {
       setTodo: vi.fn(),
       setListStyle: vi.fn(),
       cyclePriority: vi.fn(),
+      cyclePriorities: vi.fn(),
       openDatePicker: vi.fn(),
       openDateLinkPicker: vi.fn(),
       openPropertyDrawer: vi.fn(),
@@ -182,6 +188,31 @@ describe('PageToolbar', () => {
     select(second.editor, 0, 1)
     press(button(t('toolbar.todoToggle')))
     expect(second.actions.setTodo).toHaveBeenCalledWith([A, B], null)
+  })
+
+  it('priority steps each selected block’s', () => {
+    const { actions, editor: ed } = mount()
+    select(ed, 0, 1)
+    press(button(t('toolbar.cyclePriority')))
+    expect(actions.cyclePriorities).toHaveBeenCalledWith([A, B])
+    expect(actions.cyclePriority).not.toHaveBeenCalled()
+  })
+
+  it('the task and priority buttons leave alone what a collapsed block in the selection hides', () => {
+    const { actions, editor: ed } = mount({}, false, [
+      [A, 0, 'one'],
+      [B, 1, 'hidden'],
+      [C, 0, 'three'],
+    ])
+    act(() => {
+      caret(ed, 2, 0)
+      toggleFold(A)(ed.state, ed.view.dispatch)
+    })
+    select(ed, 0, 2)
+    press(button(t('toolbar.todoToggle')))
+    press(button(t('toolbar.cyclePriority')))
+    expect(actions.setTodo).toHaveBeenCalledWith([A, C], 'TODO')
+    expect(actions.cyclePriorities).toHaveBeenCalledWith([A, C])
   })
 
   it('priority, properties and the due date act on the caret block', () => {

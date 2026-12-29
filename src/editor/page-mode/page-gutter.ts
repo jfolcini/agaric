@@ -17,10 +17,11 @@
  * opens the block's menu (`PageBlockMenu`). It is no tab stop: with no pointer
  * it has no block, and the menu key and Shift+F10 open the menu at the
  * cursor's. A press on either keeps the editor's focus and caret, as block
- * mode's chevron does.
+ * mode's chevron does. A press beside them, left of the text, or between two
+ * blocks, is on the nearest line (`pressBeside`).
  */
 
-import type { EditorState } from '@tiptap/pm/state'
+import { type EditorState, Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { GUTTER_BUTTON_LOOK } from '@/components/editor/BlockGutterControls'
@@ -29,7 +30,8 @@ import {
   COLLAPSE_TOGGLE_HIDDEN_AT_REST,
 } from '@/components/editor/BlockInlineControls'
 import { chevronToggleVariants } from '@/components/ui/chevron-toggle'
-import { type Fold, hiddenBlocks } from '@/editor/page-mode/page-collapse'
+import { type Fold, HIDDEN_CLASS, hiddenBlocks } from '@/editor/page-mode/page-collapse'
+import { endsClosed, writeAtEnd } from '@/editor/page-mode/page-keys'
 import { t } from '@/lib/i18n'
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
@@ -205,7 +207,7 @@ export class PageGrip {
     view.dom.addEventListener('pointermove', this.move, { signal })
     view.dom.addEventListener('pointerleave', this.leave, { signal })
     // Ahead of ProseMirror's own, which a press already handled leaves alone.
-    view.dom.addEventListener('mousedown', this.pressLane, { capture: true, signal })
+    view.dom.addEventListener('mousedown', this.pressBeside, { capture: true, signal })
   }
 
   /** The block it is on; none while it is hidden. */
@@ -255,16 +257,87 @@ export class PageGrip {
     this.hide()
   }
 
-  /** A press in a block's lane beside the grip keeps the caret, as one on its gutter does. */
-  private readonly pressLane = (event: MouseEvent): void => {
+  /**
+   * A press on no text: in a block's lane beside the grip, or between two blocks, where the
+   * browser puts the caret at a block's start or nowhere. It goes to the nearest line, as far
+   * along it as the pointer, and a drag selects from there. Under a page that ends in a table or
+   * the like (`endsClosed`), it writes on.
+   */
+  private readonly pressBeside = (event: MouseEvent): void => {
     const { target } = event
-    if (
+    const { view } = this
+    const inLane =
       target instanceof Element &&
       target.hasAttribute('data-page-block') &&
       event.clientX < target.getBoundingClientRect().left
-    ) {
-      event.preventDefault()
+    if (!inLane && target !== view.dom) return
+    event.preventDefault()
+    const pressed = event.button === 0 ? this.nearestLine(event) : null
+    if (pressed === null) return
+    if (pressed.under && endsClosed(view.state)) {
+      writeAtEnd(view.state, view.dispatch)
+      view.focus()
+      return
     }
+    const { doc, selection } = view.state
+    const from = event.shiftKey ? selection.anchor : pressed.pos
+    const select = (to: number): void => {
+      const { tr } = view.state
+      // A change from elsewhere moved the text the press was on.
+      if (tr.doc !== doc) return
+      const $from = doc.resolve(from)
+      view.dispatch(
+        tr.setSelection(
+          to === from ? Selection.near($from) : TextSelection.between($from, doc.resolve(to)),
+        ),
+      )
+    }
+    select(pressed.pos)
+    view.focus()
+    // The browser extends no selection from a press handled here.
+    const drag = new AbortController()
+    const { signal } = drag
+    window.addEventListener(
+      'mousemove',
+      (move) => {
+        if (move.buttons === 0) drag.abort()
+        else select(this.nearestLine(move)?.pos ?? from)
+      },
+      { signal },
+    )
+    window.addEventListener('mouseup', () => drag.abort(), { signal })
+  }
+
+  /** The place in the page nearest the pointer, on the line it is level with or next to; `under` it all, or not. */
+  private nearestLine({ clientX, clientY }: MouseEvent): { pos: number; under: boolean } | null {
+    const { view } = this
+    let nearest: Element | null = null
+    let distance = Number.POSITIVE_INFINITY
+    let under = true
+    for (const block of view.dom.children) {
+      if (!block.hasAttribute('data-page-block') || block.classList.contains(HIDDEN_CLASS)) continue
+      const { top, bottom } = block.getBoundingClientRect()
+      under &&= clientY > bottom
+      const away = Math.max(top - clientY, clientY - bottom, 0)
+      if (away < distance) {
+        nearest = block
+        distance = away
+      }
+    }
+    const content = nearest?.querySelector(':scope > .page-block-content')
+    if (content == null) return null
+    const { left, right, top, bottom } = content.getBoundingClientRect()
+    // A query's or an embed's text, not drawn while the caret is out of it.
+    if (top === bottom) return { pos: view.posAtDOM(content, 0), under }
+    const within = (at: number, from: number, to: number): number =>
+      Math.min(Math.max(at, from + 1), to - 1)
+    const at = view.posAtCoords({
+      left: within(clientX, left, right),
+      top: within(clientY, top, bottom),
+    })
+    if (at === null) return null
+    const onNode = at.inside >= 0 && view.state.doc.nodeAt(at.inside)?.isAtom === true
+    return { pos: onNode ? at.inside : at.pos, under }
   }
 
   /**

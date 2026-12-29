@@ -9,7 +9,7 @@
  * chevron's collapse, which block mode shows too; Enter and Backspace around a
  * collapsed block; and the grip's block menu, with the menu key's at the
  * caret, the keys on a focused chevron left to it, and a press beside the grip
- * leaving the caret.
+ * putting the caret on its line.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -504,7 +504,7 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     await expect(chevron(page, ids[0])).toHaveAttribute('aria-expanded', 'false')
   })
 
-  test('a click on the grip opens the menu of the block under the pointer; the menu key opens the caret’s; a press beside the grip leaves the caret', async ({
+  test('a click on the grip opens the menu of the block under the pointer; the menu key opens the caret’s; a press beside the grip puts the caret on its line', async ({
     page,
   }) => {
     const { ids } = await seedRows(page, 'Gutter menu', [
@@ -540,8 +540,8 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     await page.mouse.click(handle.x - 2, second.y + second.height / 2)
     await page.keyboard.type('!')
     expect(await shown(page)).toEqual([
-      ['first!', 0],
-      ['second', 0],
+      ['first', 0],
+      ['!second', 0],
     ])
   })
 
