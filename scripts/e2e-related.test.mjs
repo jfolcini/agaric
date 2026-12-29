@@ -170,7 +170,7 @@ void test('a src/editor/ file the map lacks selects exactly the editor specs of 
   assert.deepEqual(select([UNMAPPED.editor]), editor)
 })
 
-// A scratch repo with its own specs, coverage map and `REAL_BACKEND_SPECS`.
+// A scratch repo with its own specs and coverage map; beta is on the bridge lane.
 const MAPPED_SPECS = {
   'e2e/alpha.spec.ts': '@graph',
   'e2e/beta.spec.ts': '@editor',
@@ -198,13 +198,10 @@ function withMap(paths, { map = JSON.stringify(MAP), flags = [] } = {}) {
     mkdirSync(join(dir, 'e2e'))
     mkdirSync(join(dir, 'e2e-tauri'))
     for (const [file, tag] of Object.entries(MAPPED_SPECS)) {
-      writeFileSync(join(dir, file), `test('it works ${tag}', () => {})\n`)
+      const lane = file === 'e2e/beta.spec.ts' ? '// @real-backend\n' : ''
+      writeFileSync(join(dir, file), `${lane}test('it works ${tag}', () => {})\n`)
     }
     if (map !== null) writeFileSync(join(dir, 'e2e/coverage-map.json'), map)
-    writeFileSync(
-      join(dir, 'playwright.config.ts'),
-      "const REAL_BACKEND_SPECS = [\n  'beta.spec.ts',\n]\n",
-    )
     const res = spawnSync('bash', [SCRIPT, '--stdin', ...flags], {
       input: paths.join('\n'),
       cwd: dir,
@@ -349,6 +346,7 @@ for (const path of [
   'src-tauri/migrations/0015_page_aliases.sql',
   'src-tauri/Cargo.toml',
   'e2e/helpers.ts',
+  'e2e/helpers/editor.ts',
 ]) {
   void test(`${path} picks the whole bridge lane`, () => {
     assert.equal(bridgePick([path]), 'ALL')
@@ -376,6 +374,7 @@ void test('a Rust test-only file picks nothing in any lane', () => {
 
 for (const { path, playwright, wdio } of [
   { path: 'e2e/helpers.ts', playwright: 'ALL', wdio: [] },
+  { path: 'e2e/helpers/editor.ts', playwright: 'ALL', wdio: [] },
   { path: 'src/lib/tauri-mock/seed.ts', playwright: 'ALL', wdio: [] },
   { path: 'e2e-tauri/helpers.ts', playwright: [], wdio: 'ALL' },
   { path: UNMAPPED.noArea, playwright: 'ALL', wdio: 'ALL' },
@@ -557,7 +556,7 @@ void test('E2E_DEFER_TO_CI leaves a pick to CI, saying its size, in both lanes',
 
 const BRIDGED = LISTED[0]
 
-void test('a picked spec REAL_BACKEND_SPECS lists also gets the bridge command', () => {
+void test('a picked @real-backend spec also gets the bridge command', () => {
   const unlisted = SOME_SPECS.find((spec) => !LISTED.includes(spec))
   assert.ok(BRIDGED !== undefined && unlisted !== undefined)
   assert.deepEqual(bridgePick([BRIDGED, unlisted]), [BRIDGED])

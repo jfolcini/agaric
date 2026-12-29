@@ -1,0 +1,457 @@
+/* ── Embed container (#4550) ───────────────────────────────────────── */
+/* Derived from existing semantic tokens rather than restated per theme.
+ * Every theme class (`.dark`, `.theme-*`) is applied to the SAME element as
+ * `:root` (see `useTheme`), so `var()` here substitutes the cascade-winning
+ * value of the referenced token — a new theme picks these up for free, and a
+ * `prefers-contrast` bump to `--block-ref-foreground` flows through
+ * automatically. */
+:root {
+  /* The full-height rail on its start side that says "this is somewhere else". */
+  --embed-rail: var(--block-ref-foreground);
+  /* Low-contrast ground beneath the embedded rows. */
+  --embed-surface: color-mix(in oklab, var(--muted) 45%, transparent);
+  /* The rail while this one embed is unlocked for editing.
+   * Colour is not the only cue: the strip text changes to "Editing {page}"
+   * and the toggle's `aria-pressed` flips, so the state survives both
+   * greyscale and a screen reader. */
+  --embed-rail-unlocked: var(--primary);
+}
+@media (prefers-contrast: more) {
+  :root {
+    /* Rail at full foreground contrast, and no tinted ground at all —
+     * a washed-out surface is exactly what high-contrast users asked not
+     * to get, and the rail alone carries the "elsewhere" signal. */
+    --embed-rail: var(--foreground);
+    --embed-surface: transparent;
+  }
+}
+
+/* ── Indent width (responsive) ─────────────────────────────────────── */
+:root {
+  --indent-width: 24px;
+  /* How far an indent guide (`.indent-guide`) reaches above its row. Block rows
+   * sit flush; the name stays because the custom CSS token list promises it
+   * (`docs/features/appearance.md`). */
+  --block-row-gap: 0.25rem;
+}
+:root {
+  @variant coarse {
+    --block-row-gap: 0.375rem;
+  }
+}
+/* A phone's window (`usePhoneLayout`'s width) spares less per level, but still
+ * room for a child's chevron between its parent's guide and its text. */
+@media (width < 48rem) {
+  :root {
+    --indent-width: 20px;
+  }
+}
+
+/* ── Pane gutter (responsive) ──────────────────────────────────────── */
+/* The view pane's padding (`App`'s scroller). The chrome above it and a sheet
+ * keep it too, so their text starts where the view's does. */
+:root {
+  --pane-gutter: 1rem;
+}
+@media (width >= 48rem) {
+  :root {
+    --pane-gutter: 1.5rem;
+  }
+}
+
+/* A block's leading controls, in block mode's row (`SortableBlock`) and page
+ * mode's gutter alike, so a line's text lands at one x in both. The text starts
+ * the column's edge, and what leads it hangs left of that edge
+ * (`--block-hang`): the lane, which holds the grip (a 1em glyph and `p-0.5`)
+ * and keeps 0.25rem clear of the box it starts; the gap; the text box's own
+ * inset (`.ProseMirror`, `StaticBlock`), where the chevron sits. A
+ * task's checkbox (`task-marker`) starts on the edge, its `p-0.5` hanging, so
+ * its text sits the checkbox, the gap and the inset further in
+ * (`--block-task-shift`), and so does each block under a task, once per task
+ * above it (`countTasksAtOrAbove`): a child starts one indent step past its
+ * parent's text. A coarse pointer has no lane, and block mode there adds no
+ * shift per task (`--block-tree-task-shift`): a phone's narrow column cannot
+ * spare it once per nested task. The column keeps room for what hangs
+ * (`--block-room`, `outline-column`): the lane, and the grip left of it while
+ * the selection checkbox takes the lane. */
+:root {
+  --block-lane: calc(var(--agaric-font-size, 1rem) + 0.5rem);
+  --block-checkbox: calc(var(--agaric-font-size, 1rem) + 0.25rem);
+  --block-chip-height: calc(var(--agaric-font-size, 1rem) * 1.25);
+  --block-gap: 0.25rem;
+  --block-inset: 0.75rem;
+  --block-hang: calc(var(--block-lane) + var(--block-gap) + var(--block-inset));
+  --block-room: calc(var(--block-hang) + var(--block-lane));
+  /* How far before the edge the checkbox's box (`BlockInlineControls`) starts. */
+  --block-controls-lead: var(--block-inset);
+  --block-task-shift: calc(
+    var(--block-checkbox) - 0.125rem + var(--block-gap) + var(--block-inset)
+  );
+  --block-tree-task-shift: var(--block-task-shift);
+  /* What the chevron leaves clear of the first glyph, a heading's or a bullet's. */
+  --chevron-clearance: 0.125rem;
+  /* A bullet's dot (`.list-marker`), and the x of its centre past the text's edge,
+   * which the indent guides drop from. */
+  --bullet-size: calc(var(--agaric-font-size, 1rem) * 0.375);
+  --bullet-lead: calc(var(--agaric-font-size, 1rem) * 0.1875);
+  --bullet-center: calc(var(--bullet-lead) + var(--bullet-size) / 2);
+  /* A list marker's box and the space after it, which a list item's lines hang past. */
+  --list-marker-width: 1.25em;
+  --list-marker-gap: 0.375rem;
+}
+:root {
+  @variant coarse {
+    --block-hang: calc(var(--block-gap) + var(--block-inset));
+    /* A top-level chevron's 44 px hit area, which ends `--chevron-clearance` short
+     * of its block's first glyph, so a tablet's pane does not clip it against the sidebar. */
+    --block-room: calc(var(--block-hang) + 1.75rem + var(--chevron-clearance));
+    --block-controls-lead: var(--block-hang);
+    --block-tree-task-shift: 0px;
+
+    /* A phone's top-level chevron ends its row instead (`SortableBlock`, `.page-mode-phone`). */
+    @media (width < 48rem) {
+      --block-room: var(--block-hang);
+    }
+  }
+}
+/* Block mode's checkbox sits on the text edge (`BlockInlineControls`); its hit
+ * area ends where the text box starts, so a tap just left of the text edits
+ * the block instead of ticking the task. */
+.inline-controls > .task-marker {
+  @variant coarse {
+    &::before {
+      left: auto;
+      right: calc(-1 * var(--block-gap));
+      transform: translateY(-50%);
+    }
+  }
+}
+/* The chevron's hit area ends with the chevron, short of the block's first glyph,
+ * so a tap there edits the text or ticks the task rather than folding. */
+.collapse-toggle {
+  @variant coarse {
+    &::before {
+      left: auto;
+      right: 0;
+      transform: translateY(-50%);
+    }
+  }
+}
+
+/* A faint line down each nesting level of block mode's tree (`SortableBlock`),
+ * from the bullet of the block it hangs from (`--bullet-center`). The border
+ * token's hairline, which `prefers-contrast` darkens. */
+.indent-guide {
+  @apply pointer-events-none absolute bottom-0 w-px bg-border/70;
+  top: calc(-1 * (var(--block-row-gap) + var(--heading-room, 0px)));
+}
+
+/* A column the outline's text starts (`PageHeader`, `PageEditor`, `JournalPage`):
+ * where it meets the pane's padding (`--pane-gutter`), it keeps room inside
+ * itself for what its blocks hang left of its edge (`--block-room`). A section
+ * heading's button hangs its own `px-3`, as a block's text box hangs its
+ * inset, so its chevron starts the edge, and its name starts where a task's
+ * text does (`--block-task-shift`), past the 1rem chevron. */
+@utility outline-column {
+  --outline-margin: max(0px, (100% - var(--container-reading)) / 2);
+  padding-left: max(0px, calc(var(--block-room) - var(--pane-gutter) - var(--outline-margin)));
+  & .collapsible-panel-header {
+    margin-left: -0.75rem;
+    width: calc(100% + 0.75rem);
+    gap: calc(var(--block-task-shift) - 1rem);
+  }
+}
+
+/* The room at the pane's right that the journal day's tasks stand in: a 48 px gap
+ * and a 360 px column. The header outlet, the formatting toolbar and the view
+ * each keep it as padding and centre the reading column in what is left, so the
+ * three stay on one axis. */
+:root {
+  --side-room: 0px;
+}
+[data-slot='sidebar-inset']:has([data-tasks-beside]) {
+  --side-room: 25.5rem;
+}
+
+/* The look's picture of a journal day (`DayPicture`), under everything in the pane:
+ * the pane gives up its own ground, which is the page's, or it would hide it. A spore
+ * print is full only where no text can stand; `--under-text` is as strong as it may
+ * be under the palest text of any weekday (`journal-day-picture.spec.ts`). */
+[data-slot='sidebar-inset']:has([data-day-picture]) {
+  background: none;
+}
+[data-day-picture] {
+  --under-text: rgb(0 0 0 / 0.2);
+  inset: 0 0 auto;
+  /* The hairline of what hangs in the heading's outlet. */
+  border: 0;
+}
+[data-day-picture] > canvas {
+  margin-left: auto;
+}
+/* Full past the reading column's right edge. */
+[data-day-picture='notes'] {
+  --column-end: calc(50% + var(--container-reading) / 2);
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(100% - 240px),
+    var(--under-text) calc(100% - 226px),
+    var(--under-text) var(--column-end),
+    #000 calc(var(--column-end) + 2rem)
+  );
+}
+/* The other looks' pictures are solid, so none lies under text: beside the notes the
+ * window's edge cuts off what the column leaves no room for, over the tasks and on a
+ * phone the picture ends above them, on an upright phone in room of its own. Only the
+ * last trace of Foxfire's threads may reach further. */
+:root:where([data-look='fly-agaric'], [data-look='foxfire']) {
+  & [data-day-picture] {
+    mask-image: none;
+  }
+  & [data-day-picture='notes'] {
+    overflow: hidden;
+  }
+  & [data-day-picture='notes'] > canvas {
+    margin-right: min(0px, calc(50% - var(--container-reading) / 2 - 240px));
+  }
+  @media (width < 48rem) {
+    & :has(> [data-day-picture='phone']) {
+      padding-top: 3.5rem;
+    }
+  }
+}
+/* The strip of the formatting toolbar hides the notes that scroll under it, and the
+ * print's faint part with them; past them it lets the print through, or it would cut
+ * it in two while a block is edited. */
+[data-slot='sidebar-inset']:has([data-day-picture='notes']) [data-view-toolbar] > div {
+  background: linear-gradient(
+    to right,
+    var(--background) calc(50% + var(--container-reading) / 2),
+    transparent 0
+  );
+}
+[data-slot='sidebar-inset']:has([data-day-picture='tasks']) [data-view-toolbar] > div {
+  background: linear-gradient(to left, transparent 264px, var(--background) 0);
+}
+/* Fades behind the head of the tasks column (`--tasks-head`, from the picture's top). */
+[data-day-picture='tasks'] {
+  mask-image:
+    linear-gradient(to right, transparent calc(100% - 264px), #000 calc(100% - 250px)),
+    linear-gradient(
+      #000 calc(var(--tasks-head) - 41px),
+      var(--under-text) calc(var(--tasks-head) + 5px),
+      var(--under-text) calc(var(--tasks-head) + 59px),
+      transparent calc(var(--tasks-head) + 103px)
+    );
+  mask-composite: intersect;
+}
+/* From the pane's corner, which on a phone's side is far past the centred column;
+ * full above the first note alone, which has the day's heading over it only where
+ * that is shown. */
+[data-day-picture='phone'] {
+  top: calc(-1 * var(--pane-gutter));
+  right: calc((100% - 100vw + var(--safe-area-left) + var(--safe-area-right)) / 2);
+  mask-image: linear-gradient(#000, var(--under-text) var(--pane-gutter));
+
+  @media (width >= 48rem) {
+    mask-image: linear-gradient(#000 3rem, var(--under-text) 4rem);
+  }
+}
+
+/* Settings' panel is centred on the page editor's axis, and its tab
+ * rail (`w-48` and the `gap-6` after it, `SettingsView`) hangs in the room the
+ * centring leaves; a pane too narrow for that pushes the column right. */
+@utility settings-column {
+  padding-left: max(0px, calc((100% - var(--container-settings)) / 2 - 13.5rem));
+}
+
+/* ── Responsive typography scale ───────────────────────────── */
+/* Under 768 px, where `usePhoneLayout` lays the app out as a phone. */
+@media (width < 48rem) {
+  :root {
+    --text-2xl: 1.25rem; /* 20px on mobile (down from 24px) */
+    --text-3xl: 1.5rem; /* 24px on mobile (down from 30px) */
+  }
+}
+
+/* ── Base resets ────────────────────────────────────────────────────── */
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  /* The theme's ink, or its accent, washed so the text under it stays readable. */
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 25%, transparent);
+  }
+
+  /* Safe-area insets, indirected through variables rather than read as
+   * `env()` directly at each call site. There is no live override today —
+   * the one override this indirection existed for (an Android JS injection of
+   * these same variables) is gone; see the "WHY NOT PUSH THE INSETS INTO CSS"
+   * note in `MainActivity.kt`. The indirection is kept anyway: every consumer
+   * goes through ONE definition, so if a future platform or a test seam ever
+   * needs to override these values again, that is a one-line change here
+   * instead of a hunt through every className that reads a safe-area value.
+   * Consumers should read `var(--safe-area-*)`, never `env(safe-area-inset-*)`
+   * directly — enforced by `App.test.tsx`.
+   *
+   * `env(safe-area-inset-*)` carries the iOS notch / home-indicator insets and
+   * resolves to `0px` on desktop, which is what these variables are for.
+   *
+   * Android is NOT one of the platforms this expresses, and cannot be: its
+   * WebView reports `env()` for display CUTOUTS only, never for the status or
+   * navigation bar, so on a handset without a notch every value is `0px` while
+   * the app paints under the system clock (#4301). That is fixed one layer
+   * down instead — `MainActivity.kt` insets the webview itself by the
+   * system-bar insets, so the webview never overlaps a bar and `env()` is
+   * legitimately `0px` here. Nothing on the web side needs an Android branch. */
+  :root {
+    --safe-area-top: env(safe-area-inset-top);
+    --safe-area-bottom: env(safe-area-inset-bottom);
+    --safe-area-left: env(safe-area-inset-left);
+    --safe-area-right: env(safe-area-inset-right);
+
+    /* Touch measurements, each named once (#7040 M6). In a class:
+     * `coarse:min-h-(--touch-target)`. */
+    /* The smallest side of a control a finger presses: 44 px. */
+    --touch-target: 2.75rem;
+    /* The phone header's height (`App.tsx`), where a bottom sheet stops. */
+    --phone-header-h: 3.5rem;
+    /* The phone's bottom bar (`PhoneNavBar`), and the room the views keep at
+     * their foot for it; 0 where there is none. The media queries are
+     * `usePhoneLayout`'s. A selection's bar standing in its place sets its own
+     * height here (`BatchActionToolbar`). */
+    --phone-nav-h: 0px;
+    @variant coarse {
+      @media (max-width: 767px) {
+        --phone-nav-h: 4rem;
+      }
+      @media (max-device-height: 499px) {
+        --phone-nav-h: 3rem;
+      }
+    }
+  }
+
+  /* In this layer, so a `font-mono` or `font-sans` on the same element wins. */
+  .ProseMirror,
+  .block-static {
+    font-family: var(--font-note);
+  }
+  /* Chips, attachments, embed frames and query results in that text are the app's, not the
+   * note's; the note text inside them says so with `text-block-sm`. */
+  .tag-ref-chip,
+  .block-ref-chip,
+  .page-block-metadata,
+  .block-metadata-row,
+  .embed-container,
+  .query-result {
+    font-family: var(--font-sans);
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    padding-top: var(--safe-area-top);
+    padding-bottom: var(--safe-area-bottom);
+    padding-left: var(--safe-area-left);
+    padding-right: var(--safe-area-right);
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  /* A mouse drag over blocks selects blocks, not their text (`use-block-drag-select.ts`). */
+  .block-drag-selecting,
+  .block-drag-selecting * {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* The bar comes above the rows, so not until the release: it would move them under the pointer. */
+  .block-drag-selecting .batch-toolbar {
+    /* Over its own `flex`, a later layer's. */
+    display: none !important;
+  }
+
+  /* ── Cross-webview normalization ─────────────────────────────────────
+   * Agaric ships on four OS webviews that reduce to two engines —
+   * WebKit (Linux WebKitGTK + macOS WKWebView) and Chromium (Windows
+   * WebView2 + Android System WebView). Tailwind Preflight unifies the
+   * structural baseline, but deliberately leaves a handful of UA-specific
+   * quirks alone. These are the ones that visibly diverge between the two
+   * engines; normalizing them here keeps the app consistent across
+   * platforms without layering a second, conflicting reset on top of
+   * Preflight. */
+  html {
+    /* WebKit auto-inflates text in some reflow paths; Chromium doesn't.
+     * Pin to 100% so font sizing is identical on both engines. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Chromium/Android paint a grey flash on tap; WebKit doesn't. The app
+     * provides its own active/pressed affordances, so suppress the
+     * engine-specific highlight for a consistent touch feel. */
+    -webkit-tap-highlight-color: transparent;
+    /* Prevent overscroll chaining / elastic bounce / pull-to-refresh at the
+     * document root (it differs between WebKit and Chromium). Inner
+     * ScrollArea viewports keep their own normal scrolling. */
+    overscroll-behavior: none;
+  }
+
+  :root {
+    /* Theme native form controls (checkbox / radio / range / progress) so
+     * the few native inputs match the per-theme accent on both engines
+     * instead of falling back to each UA's default blue/grey. */
+    accent-color: var(--primary);
+    color-scheme: light;
+  }
+
+  /* Chromium drops `accent-color` from a <progress> once it is sized, and
+   * paints a fixed green on grey; the bar takes the theme's tokens instead. */
+  progress {
+    appearance: none;
+    border: 0;
+    border-radius: 9999px;
+    overflow: hidden;
+    background-color: var(--muted);
+  }
+  progress::-webkit-progress-bar {
+    background-color: var(--muted);
+  }
+  progress::-webkit-progress-value {
+    background-color: var(--primary);
+  }
+  progress::-moz-progress-bar {
+    background-color: var(--primary);
+  }
+
+  /* Without this the UA paints native checkboxes, scrollbars and date
+   * inputs in its light palette on every dark theme. */
+  .dark {
+    color-scheme: dark;
+  }
+
+  /* Focus-outline policy. The app signals keyboard focus exclusively via the
+   * `focus-ring-visible` token (a `:focus-visible` ring); the browser's
+   * DEFAULT `:focus` outline must never paint on its own. WebKit and Chromium
+   * draw that default outline differently (and even on programmatic
+   * `.focus()` of non-interactive targets — see the journal panel,
+   * JournalPage.tsx / #1243). Suppress it for the non-focus-visible case only,
+   * so keyboard users still get the explicit ring while mouse / programmatic
+   * focus shows nothing. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  /* A focusable thing without `focus-ring-visible` still rings when more
+   * contrast is asked for. In this layer, so the utility's ring (and its
+   * inset offset and bare-phone rule) wins where it is set. */
+  @media (prefers-contrast: more) {
+    :focus-visible {
+      outline: 3px solid currentColor;
+      outline-offset: 2px;
+    }
+  }
+}

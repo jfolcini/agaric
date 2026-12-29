@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * The welcome's example page, on the real backend: its link, tag, task and date
  * are what the lines say they are, so each view they point at shows them, and

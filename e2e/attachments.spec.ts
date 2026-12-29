@@ -1,3 +1,4 @@
+// @real-backend
 import { readFile, truncate, writeFile } from 'node:fs/promises'
 
 import type { FileChooser, Page } from '@playwright/test'

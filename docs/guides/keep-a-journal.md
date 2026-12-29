@@ -46,7 +46,7 @@ Give something a page of its own when you come back to it: a person, a place, a 
 ## Go further
 
 - [Journal and Agenda](../features/journal-and-agenda.md): every view, and all the ways to capture.
-- [Templates](../features/views.md#templates): put the date, the weekday or the week number in a heading.
+- [Templates](../features/templates.md): put the date, the weekday or the week number in a heading.
 - [Spaces](../features/spaces.md): a second journal, for work, with a template of its own.
 - [Let structure grow from links and mentions](let-structure-grow-from-links.md) and [Plan your tasks](plan-your-tasks.md) are good next guides.
 

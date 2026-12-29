@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * OS voice typing (Gboard voice, macOS Dictation, Win+H) reaches the
  * webview as input-method composition: the interim words are a composition that

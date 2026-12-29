@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Text typed into a block whose save fails is kept, whichever way the block or
  * the page is left: it stays on screen marked "Not saved", a draft row holds it
