@@ -663,7 +663,10 @@ export function InPageFind({
       <div className="flex items-center gap-1.5" data-testid="in-page-find-toggles">
         {/* Search's mode toggles, then Replace, which opens a row instead. */}
         <SearchToggleRow toggles={toggles} onChange={setToggles} size="icon-xs" />
-        <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
+        <Separator
+          orientation="vertical"
+          className="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+        />
         <IconButton
           type="button"
           variant="ghost"

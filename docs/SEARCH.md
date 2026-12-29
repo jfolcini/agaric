@@ -417,7 +417,9 @@ Search finds such a term by scanning the indexed text for it instead:
 On a touch device one sheet holds both searches, as two segments:
 
 - **This page**: the find bar, with the same matching and highlights.
-- **All pages**: the palette, with your recent searches, and a *Filters & regex* button that opens the Search view with the query.
+- **All pages**: the palette, with your recent searches, and a *Filters & regex* button that opens the Search view with the query: above the list while the box is empty, below the results of what you typed.
+
+After you open a result, *All pages* has the same words again the next time, selected, so typing replaces them; closing the sheet yourself empties it.
 
 On a phone *Search* in the bottom bar opens it on All pages, and *Find in page* in the ⋮ menu of a page or a journal day on This page.
 On a tablet with no keyboard the header's search button opens it, on This page while you read a page or the journal and on All pages elsewhere; the button is hidden in the Search view.

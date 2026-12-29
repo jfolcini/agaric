@@ -17,13 +17,28 @@ describe('useSearchSheetStore', () => {
   })
 
   describe('open$', () => {
-    it('opens with the supplied default mode and clears the query', () => {
-      useSearchSheetStore.setState({ query: 'stale' })
+    it('opens on all pages with the words a result was opened from', () => {
       useSearchSheetStore.getState().open$('all-pages')
-      const state = useSearchSheetStore.getState()
-      expect(state.open).toBe(true)
-      expect(state.mode).toBe('all-pages')
-      expect(state.query).toBe('')
+      useSearchSheetStore.getState().setQuery('alpha')
+      useSearchSheetStore.getState().closeForResult()
+      expect(useSearchSheetStore.getState().open).toBe(false)
+
+      useSearchSheetStore.getState().open$('all-pages')
+
+      const { open, mode, query } = useSearchSheetStore.getState()
+      expect({ open, mode, query }).toEqual({ open: true, mode: 'all-pages', query: 'alpha' })
+    })
+
+    it('opens empty after a close, and on this page', () => {
+      useSearchSheetStore.setState({ open: true, query: 'alpha' })
+      useSearchSheetStore.getState().close()
+      useSearchSheetStore.getState().open$('all-pages')
+      expect(useSearchSheetStore.getState().query).toBe('')
+
+      useSearchSheetStore.getState().setQuery('alpha')
+      useSearchSheetStore.getState().closeForResult()
+      useSearchSheetStore.getState().open$('in-page')
+      expect(useSearchSheetStore.getState().query).toBe('')
     })
 
     it('respects the in-page default', () => {

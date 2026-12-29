@@ -12,7 +12,7 @@
  *  - Neither a phone's header nor a desktop's has a magnifier for it.
  */
 
-import { devices } from '@playwright/test'
+import { devices, type Locator } from '@playwright/test'
 
 import {
   expect,
@@ -29,6 +29,12 @@ import {
 // because it forces a new worker. Pick the per-context fields we need —
 // viewport + touch / mobile flags — and leave the browser type alone.
 const iPhone13 = devices['iPhone 13']
+
+const box = (locator: Locator) =>
+  locator.evaluate((el) => {
+    const { top, bottom, left, right, height } = el.getBoundingClientRect()
+    return { top, bottom, left, right, height }
+  })
 
 test.describe('Search sheet (mobile viewport) @search @mobile', () => {
   test.use({
@@ -107,6 +113,72 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
       await expect(page.locator('[data-testid="header-label"]')).toContainText('Search')
     },
   )
+
+  test('the words come back selected after a result was opened, and not after a close', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const field = page.getByTestId('command-palette-input')
+    await openSearchSheet(page)
+    await field.fill('Getting')
+    await page.locator('[data-testid^="palette-page-header-"]').first().click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
+    await expect(page.getByTestId('search-sheet')).toHaveCount(0)
+
+    await openSearchSheet(page)
+    await expect(field).toHaveValue('Getting')
+    await expect(page.locator('[data-testid^="palette-page-header-"]').first()).toBeVisible()
+    await expect(field).toBeFocused()
+    await page.keyboard.type('Quick')
+    await expect(field).toHaveValue('Quick')
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('search-sheet')).toHaveCount(0)
+    await openSearchSheet(page)
+    await expect(field).toHaveValue('')
+  })
+
+  test('the × is in the row of the switch, and the results come right below the field', async ({
+    page,
+  }) => {
+    // Chromium reports a keyboard layout even when emulating a phone; a bare phone has none.
+    await page.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, 'keyboard'))
+    await waitForBoot(page)
+    const sheet = await openSearchSheet(page)
+    const field = page.getByTestId('command-palette-input')
+    const card = page.getByTestId('palette-escalation-footer')
+    const list = sheet.getByRole('listbox')
+    const [close, toggle] = await Promise.all([
+      box(sheet.getByRole('button', { name: 'Close', exact: true })),
+      box(sheet.getByTestId('search-sheet-segment-all-pages')),
+    ])
+    expect(close.height).toBeGreaterThanOrEqual(44)
+    expect(close.top + close.height / 2).toBeCloseTo(toggle.top + toggle.height / 2, 0)
+    expect(close.left).toBeGreaterThanOrEqual(toggle.right)
+    await expect(page.getByTestId('palette-mode-row')).toHaveCount(0)
+    expect((await box(card)).bottom).toBeLessThanOrEqual((await box(list)).top)
+
+    await field.fill('Getting')
+    await expect(page.locator('[data-testid^="palette-group-"]').first()).toBeVisible()
+    await expect.poll(async () => (await box(card)).top).toBeGreaterThan((await box(list)).top)
+    expect((await box(card)).top).toBeGreaterThanOrEqual((await box(list)).bottom)
+    expect((await box(list)).top - (await box(field)).bottom).toBeLessThan(16)
+
+    // In another mode the row stays: it is the way back.
+    await field.fill('>')
+    await page.getByTestId('palette-mode-chip').click()
+    await expect(page.getByTestId('palette-mode-row')).toHaveCount(0)
+    await expect(field).toHaveAttribute('placeholder', 'Type to search a page or a block…')
+  })
+
+  test('the rule between the find tools stands in the middle of their row', async ({ page }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    await openFindInPageMobile(page)
+    const tools = page.getByTestId('in-page-find-toggles')
+    const [row, rule] = await Promise.all([box(tools), box(tools.locator('[data-slot=separator]'))])
+    expect(rule.top + rule.height / 2).toBeCloseTo(row.top + row.height / 2, 0)
+  })
 
   test('finding in the page marks every match behind the sheet', async ({ page }) => {
     await waitForBoot(page)

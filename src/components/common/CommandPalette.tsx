@@ -210,9 +210,12 @@ const MODE_PLACEHOLDER_KEYS: Partial<Record<PaletteMode, string>> = {
 // oxlint-disable-next-line eslint/complexity -- the orchestrator of the row types, the debounced IPC pipeline and the action-menu state, which share one set of closures; its pure helpers are already extracted
 export function PaletteBody({
   onClose,
+  onResultOpened = onClose,
   actionMenuOpenRef,
 }: {
   onClose: () => void
+  /** In place of `onClose`, once a page or a block of it was opened. */
+  onResultOpened?: () => void
   actionMenuOpenRef: React.RefObject<boolean>
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -579,7 +582,7 @@ export function PaletteBody({
       openInBackgroundTab(pageId, pageTitle, blockId)
     } else if (where === 'new-tab') openInNewTab(pageId, pageTitle, blockId)
     else navigateToPage(pageId, pageTitle, blockId)
-    onClose()
+    onResultOpened()
   }
 
   function openDay(day: string): void {
@@ -941,7 +944,13 @@ export function PaletteBody({
   // of query text / results: the full search view is where filters, regex, and
   // history live, and a cold-open user most needs to discover them. Mobile-only
   // — desktop keeps the query-gated inline cmdk footer (`showEscalationFooter`).
+  // Above the recents while the field is empty, to be found; below the results of typed words,
+  // which need the room. Those are waited for: rows that arrive would move it between the
+  // press and the release of a tap.
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
+  const mobileEscalation = showMobileEscalation && (
+    <MobileEscalationButton onEscalate={() => escalate(trimmedQuery)} t={t} />
+  )
 
   // The day and the commands wait for the first answer: before it, Enter would take one where a
   // page of the very name typed may be about to come. Such a page, or such a tag, stands above
@@ -1021,7 +1030,8 @@ export function PaletteBody({
       className="search-palette flex flex-col"
       onValueChange={handlePaletteValueChange}
     >
-      <ModeChipRow mode={mode} setMode={setMode} t={t} />
+      {/* In search it names the prefixes to type, for a keyboard; in another mode it is the way back. */}
+      {(keyboardHints || mode !== 'search') && <ModeChipRow mode={mode} setMode={setMode} t={t} />}
       <div className="relative">
         <CommandInput
           ref={inputRef}
@@ -1048,11 +1058,7 @@ export function PaletteBody({
           </span>
         )}
       </div>
-      {/* Above the results, not below: rows arriving after a keystroke would move it
-          between the press and the release of a tap. */}
-      {showMobileEscalation && (
-        <MobileEscalationButton onEscalate={() => escalate(trimmedQuery)} t={t} />
-      )}
+      {query === '' && mobileEscalation}
       {/* SR-only loading status — announced politely during refetch.
           Outside the input wrapper so screen readers don't read the
           input twice. */}
@@ -1162,6 +1168,7 @@ export function PaletteBody({
           </>
         )}
       </CommandList>
+      {query !== '' && query === debouncedQuery && !loading && mobileEscalation}
       {/* The footer surfaces the open / new-tab / close keyboard chips: not on a phone's search
           sheet, and only where there is a keyboard to press them (`useKeyboardHints`). */}
       {mode === 'search' && !linkMode && !phoneLayout && keyboardHints && (

@@ -65,6 +65,8 @@ test.describe('on a phone @mobile @search @pages @journal @editor', () => {
 
   async function openSearchSheetRecents(page: Page): Promise<void> {
     await openSearchSheet(page)
+    // It may open on the words that found the last page.
+    await page.getByTestId('command-palette-input').fill('')
     await expect(page.getByTestId('palette-recents-group')).toBeVisible()
   }
 
