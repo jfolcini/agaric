@@ -126,8 +126,8 @@ test.describe('Ctrl+B collision routing @editor', () => {
       .getByRole('button', { name: 'Pages', exact: true })
     await pagesNav.click()
     await expect(page.getByTestId('header-label')).toHaveText('Pages')
-    // The view puts the focus in its new-page field, which has no bold.
-    await expect(page.locator('input:focus')).toBeVisible()
+    // The view's search field has no bold.
+    await page.getByRole('textbox', { name: 'Search pages...' }).click()
 
     const sidebar = page.locator('[data-slot="sidebar"]')
     await expect(sidebar).toHaveAttribute('data-state', 'expanded')
