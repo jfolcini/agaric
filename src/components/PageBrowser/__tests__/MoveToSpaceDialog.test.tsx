@@ -33,6 +33,13 @@ describe('MoveToSpaceDialog', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('the arrow keys walk the spaces', async () => {
+    render(dialogFor('Plans'))
+    screen.getByRole('button', { name: 'Work' }).focus()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(onPick.mock.calls).toEqual([[HOME]])
+  })
+
   it('Escape closes it and moves nothing', async () => {
     render(dialogFor('Plans'))
     await userEvent.keyboard('{Escape}')

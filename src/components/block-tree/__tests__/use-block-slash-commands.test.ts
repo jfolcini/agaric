@@ -645,7 +645,7 @@ describe('useBlockSlashCommands handleTemplateSelect', () => {
       await result.current.handleTemplateSelect('TEMPLATE_1')
     })
 
-    expect(result.current.templatePickerOpen).toBe(false)
+    expect(result.current.TemplatePicker).toBeNull()
   })
 
   it('does nothing when focusedBlockId is null', async () => {

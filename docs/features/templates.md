@@ -10,7 +10,7 @@ Pages marked as templates, that is, whose `template` property is `true`.
 - **Start a page from a template**: *Start from* in the [New page dialog](pages.md).
   The page opens with the template's blocks, their task states, dates and properties included, and the caret where the template says `{{cursor}}`; the template page's own properties, tags and icon are not copied.
   One `Ctrl+Z` takes the blocks away and leaves the page; if they cannot be put in, the page opens empty and says so.
-- **Insert a template**: in any block, type `/template` and pick one; the picker's last row, *Manage templates…*, opens this view.
+- **Insert a template**: in any block, type `/template`, then part of a template's name, and press `Enter`; the list opens at the caret, or on a phone in a sheet, and its last row, *Manage templates…*, opens this view.
   The template's blocks, with their task states, priorities, dates and properties, go right after the current block, or in its place when it is empty; a failed insert adds nothing and says so, and one `Ctrl+Z` removes a whole insert.
 - **Variables**: `<% today %>`, `<% time %>`, `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`, `<% isoweek %>` and `<% date+N %>` / `<% date-N %>` are filled in as the template is inserted.
   A date or time name takes a `:FORMAT`, such as `<% today:EEEE, MMMM d %>`, in date-fns or Moment tokens; with `{{date}}`, `{{time}}` and `{{title}}` also read, Obsidian templates work.

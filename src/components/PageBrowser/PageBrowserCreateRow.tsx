@@ -14,22 +14,28 @@ import type { BlockRow } from '@/lib/bindings'
 import { openNewPageDialog } from '@/lib/overlay-events'
 
 interface PageBrowserCreateRowProps {
-  query: string
-  pages: readonly Pick<BlockRow, 'content'>[]
-  /** The page whose alias is exactly the query, if any (`usePageBrowserFilters`). */
-  aliasMatchId: string | null
+  /** `newPageName`: nothing is offered without one. */
+  name: string | null
 }
 
-export function PageBrowserCreateRow({
-  query,
-  pages,
-  aliasMatchId,
-}: PageBrowserCreateRowProps): React.ReactElement | null {
-  const { t } = useTranslation()
+/** The name a page can be created with from the search text, or null when it names a page. */
+export function newPageName(
+  query: string,
+  pages: readonly Pick<BlockRow, 'content'>[],
+  /** The page whose alias is exactly the query, if any (`usePageBrowserFilters`). */
+  aliasMatchId: string | null,
+): string | null {
   const name = query.trim()
   if (name === '' || aliasMatchId != null) return null
   const lowerName = name.toLowerCase()
-  if (pages.some((page) => (page.content ?? '').toLowerCase() === lowerName)) return null
+  return pages.some((page) => (page.content ?? '').toLowerCase() === lowerName) ? null : name
+}
+
+export function PageBrowserCreateRow({
+  name,
+}: PageBrowserCreateRowProps): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (name === null) return null
   return (
     <Button
       variant="outline"

@@ -41,8 +41,8 @@ export function activeSheet(page: Page): Locator {
 
 /**
  * Active `role="dialog"` node. Matches Radix Dialog / Sheet / AlertDialog
- * (all apply role="dialog" internally) as well as hand-rolled pickers such
- * as `TemplatePicker` that set the role manually. Use `activeDialog` /
+ * (all apply role="dialog" internally) as well as hand-rolled popups that set
+ * the role manually. Use `activeDialog` /
  * `activeSheet` when a tighter data-slot match is available.
  */
 export function activeRoleDialog(page: Page): Locator {

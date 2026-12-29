@@ -476,6 +476,105 @@ describe('PageBrowser', () => {
       expect(screen.queryByText('Apple')).not.toBeInTheDocument()
     })
   })
+  describe('keys in the search box', () => {
+    const SEARCH = 'Search pages...'
+
+    function renderPages(
+      pages: Array<[id: string, content: string]>,
+      paging: Partial<PageList> = {},
+    ) {
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList(
+            pages.map(([id, content]) => makePage({ id, content })),
+            paging,
+          ),
+      })
+      const onPageSelect = vi.fn()
+      render(<PageBrowser onPageSelect={onPageSelect} />)
+      return { user: userEvent.setup(), onPageSelect }
+    }
+
+    it('Enter opens the first page found, and the arrows choose another while typing goes on', async () => {
+      const { user, onPageSelect } = renderPages([
+        ['P1', 'Shopping list'],
+        ['P2', 'Meeting agenda'],
+        ['P3', 'Meeting notes'],
+      ])
+      await screen.findByText('Shopping list')
+      const search = screen.getByPlaceholderText(SEARCH)
+
+      await user.type(search, 'meet{Enter}')
+      expect(onPageSelect).toHaveBeenLastCalledWith('P2', 'Meeting agenda')
+
+      await user.keyboard('{ArrowDown}')
+      expect(search).toHaveFocus()
+      const row = document.getElementById(search.getAttribute('aria-activedescendant') ?? '')
+      expect(row).toHaveTextContent('Meeting notes')
+      await user.keyboard('{Enter}')
+      expect(onPageSelect).toHaveBeenLastCalledWith('P3', 'Meeting notes')
+
+      await user.keyboard('ing')
+      expect(search).toHaveValue('meeting')
+    })
+
+    it('Enter opens the page under a folder row, which has no page to open', async () => {
+      const { user, onPageSelect } = renderPages([
+        ['P1', 'Shopping list'],
+        ['P2', 'work/plan'],
+      ])
+      await screen.findByText('Shopping list')
+      await user.type(screen.getByPlaceholderText(SEARCH), 'plan{Enter}')
+      expect(onPageSelect.mock.calls).toEqual([['P2', 'work/plan']])
+    })
+
+    it('Enter in the empty box opens a page only once the arrows have chosen it', async () => {
+      const { user, onPageSelect } = renderPages([
+        ['P1', 'Alpha'],
+        ['P2', 'Beta'],
+      ])
+      await screen.findByText('Alpha')
+      await user.click(screen.getByPlaceholderText(SEARCH))
+      await user.keyboard('{Enter}')
+      expect(onPageSelect).not.toHaveBeenCalled()
+      await user.keyboard('{ArrowDown}{Enter}')
+      expect(onPageSelect.mock.calls).toEqual([['P2', 'Beta']])
+    })
+
+    it('Enter offers to create a page once every page is loaded and none matches', async () => {
+      const opened: string[] = []
+      const listener = (e: Event) => opened.push((e as CustomEvent<NewPageRequest>).detail.title)
+      window.addEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
+      const page2 = deferred<PageList>()
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: (args) =>
+          args['cursor'] === 'c2'
+            ? page2.promise
+            : pageList([makePage({ id: 'P1', content: 'Alpha' })], {
+                next_cursor: 'c2',
+                has_more: true,
+                total_count: 2,
+              }),
+      })
+      const user = userEvent.setup()
+      render(<PageBrowser />)
+      try {
+        await screen.findByText('Alpha')
+        await user.type(screen.getByPlaceholderText(SEARCH), 'zebra{Enter}')
+        expect(opened).toEqual([])
+
+        await act(async () => {
+          page2.resolve(pageList([makePage({ id: 'P2', content: 'Beta' })], { total_count: 2 }))
+          await page2.promise
+        })
+        await screen.findByText(t('pageBrowser.noMatches'))
+        await user.keyboard('{Enter}')
+        expect(opened).toEqual(['zebra'])
+      } finally {
+        window.removeEventListener(OPEN_NEW_PAGE_DIALOG_EVENT, listener)
+      }
+    })
+  })
   describe('SearchInput clear button', () => {
     it('filter-search input shows clear button when non-empty and clearing restores full list', async () => {
       const user = userEvent.setup()

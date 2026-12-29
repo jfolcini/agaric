@@ -4,8 +4,8 @@
  * once, or turns the popover into that filter's own small form with a back
  * arrow. Each view passes its own rows; the forms are in `forms/`.
  *
- * Plain buttons in the popover's dialog, not `role="menu"`, which would promise
- * arrow keys.
+ * Plain buttons in the popover's dialog, not `role="menu"`: a row can turn into
+ * a form.
  */
 
 import { ArrowLeft, Filter, type LucideIcon } from 'lucide-react'

@@ -66,6 +66,20 @@ test.describe('Slash menu basics @editor', () => {
     await expect(list.locator('#suggestion-date')).toBeVisible()
   })
 
+  test('a name typed as the menu shows it, spaces included, keeps the menu; other words close it', async ({
+    page,
+  }) => {
+    const editor = await focusBlock(page)
+    const list = await typeSlashCommand(page, 'heading 2')
+    await expect(list.locator('[data-testid="suggestion-item"]').first()).toContainText('Heading 2')
+    await page.keyboard.press('Enter')
+    await expect(editor.locator('h2')).toContainText('Welcome to Agaric!')
+
+    await page.keyboard.type(' /date night', { delay: 30 })
+    await expect(page.getByTestId('suggestion-popup')).toHaveCount(0)
+    await expect(editor.locator('h2')).toContainText('/date night')
+  })
+
   test('Escape closes slash menu', async ({ page }) => {
     await focusBlock(page)
     const list = await typeSlashCommand(page, '')

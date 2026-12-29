@@ -1,7 +1,7 @@
 /**
  * E2E — Settings › Keyboard refuses a binding the matcher could not fire: the
  * row says why, Save stays off, and Enter saves nothing. Bindings live in
- * `localStorage`, so the mock shows them.
+ * `localStorage`, so the mock shows them. And Escape in the app's search fields.
  */
 
 import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
@@ -49,5 +49,40 @@ test.describe('Settings › Keyboard binding validation @settings', () => {
     const before = await sidebar.getAttribute('data-state')
     await page.keyboard.press('Control+b')
     await expect(sidebar).not.toHaveAttribute('data-state', before ?? '')
+  })
+})
+
+test.describe('Escape in a search field @settings @pages @search', () => {
+  test('empties it, keeps the focus, and brings the whole list back', async ({ page }) => {
+    await waitForBoot(page)
+    for (const view of ['Pages', 'Tags', 'Search'] as const) {
+      await navigateToView(page, view)
+      const field = page.locator('[data-slot="search-input"] input').first()
+      await field.fill('getting')
+      // The first press may close the suggestions.
+      await expect(async () => {
+        await field.press('Escape')
+        expect(await field.inputValue()).toBe('')
+      }).toPass()
+      await expect(field).toBeFocused()
+    }
+
+    await navigateToView(page, 'Settings')
+    const settings = page.getByRole('combobox', { name: 'Find a setting' })
+    const general = page.getByRole('tab', { name: 'General', exact: true })
+    await settings.fill('import')
+    await expect(general).toBeHidden()
+    await settings.press('Escape')
+    await expect(settings).toHaveValue('')
+    await expect(general).toBeVisible()
+
+    await openSettingsTab(page, 'Keyboard')
+    const rows = page.getByTestId('kbd-keys-column')
+    const all = await rows.count()
+    const shortcuts = page.getByRole('textbox', { name: 'Filter shortcuts' })
+    await shortcuts.fill('sidebar')
+    await expect(rows).not.toHaveCount(all)
+    await shortcuts.press('Escape')
+    await expect(rows).toHaveCount(all)
   })
 })

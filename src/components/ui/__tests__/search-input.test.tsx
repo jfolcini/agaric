@@ -2,7 +2,7 @@
  * Tests for SearchInput — clear-button affordance.
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -50,6 +50,64 @@ describe('SearchInput', () => {
     const clear = screen.getByTestId('search-input-clear')
     expect(clear).toBeInTheDocument()
     expect(clear).toHaveAttribute('aria-label', t('action.clear'))
+  })
+
+  it('Escape empties the field, which keeps the focus; an empty one leaves the key alone', async () => {
+    const user = userEvent.setup()
+    const passed = vi.fn()
+    render(
+      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- hears what the field leaves
+      <div onKeyDown={(e) => e.defaultPrevented || passed(e.key)}>
+        <Controlled initial="hello" />
+      </div>,
+    )
+    const input = screen.getByPlaceholderText('Search')
+    await user.click(input)
+    await user.keyboard('{Escape}')
+    expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
+    expect(passed).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(passed).toHaveBeenCalledExactlyOnceWith('Escape')
+  })
+
+  it.each([
+    ['a dialog', { role: 'dialog' }],
+    ['a popover', { 'data-radix-popper-content-wrapper': '' }],
+  ])('Escape in %s is for closing it', async (_box, box) => {
+    const user = userEvent.setup()
+    render(
+      <div {...box}>
+        <Controlled initial="hello" />
+      </div>,
+    )
+    const input = screen.getByPlaceholderText('Search')
+    await user.click(input)
+    await user.keyboard('{Escape}')
+    expect(input).toHaveValue('hello')
+  })
+
+  it('leaves Escape to a view that answers it, and to an input method', () => {
+    const onClear = vi.fn()
+    const { rerender } = render(
+      <SearchInput
+        value="hello"
+        onChange={() => {}}
+        onClear={onClear}
+        placeholder="Search"
+        onKeyDown={(e) => e.preventDefault()}
+      />,
+    )
+    const input = screen.getByPlaceholderText('Search')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(onClear).not.toHaveBeenCalled()
+    rerender(
+      <SearchInput value="hello" onChange={() => {}} onClear={onClear} placeholder="Search" />,
+    )
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+    expect(onClear).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(onClear).toHaveBeenCalledOnce()
   })
 
   it('clicking the clear button fires onChange with an empty value', async () => {
