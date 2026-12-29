@@ -19,6 +19,7 @@ The trigger characters are **not user-rebindable**; [Keyboard](keyboard.md#whats
 | `:` | Emoji | The matching emoji, replacing the `:shortcode`. Needs at least two letters or digits after the colon, and a space or the start of the block before it, so `3:30`, `http://` and `::` stay plain text. Typing the closing colon of an exact name (`:joy:`) converts it without the popup. Can be turned off in Settings → Editor. | `:tada` → 🎉 |
 
 The popups share the same look and keys: `↑ ↓` to move, `Enter` or `Tab` (or a click) to pick, `Esc` to close; `Space` types into the query, so `[[multi word page` works.
+The first row is chosen until you move; a mouse left lying over the list chooses nothing until it moves.
 `Enter` or `Tab` pressed while the results still load picks the first one when they arrive, in the place it was pressed: you can keep typing after it. Leaving the block before then, or editing what you searched for, keeps the text as you typed it.
 The popup sits near the trigger and flips to stay on screen.
 
@@ -28,6 +29,7 @@ The popup sits near the trigger and flips to stay on screen.
 - Matching is forgiving: case and accents are ignored, and the tag, page and emoji lists match characters in order even when they are not adjacent; `((` searches block text the way Search does. The slash menu is stricter, because `Enter` runs what it highlights ([below](#slash-menu-commands)).
 - Each row shows a short breadcrumb (parent page or namespace) when relevant, so you can tell same-named pages apart; `[[Project/Roadmap]]` works for nested pages.
 - Before you type, `[[` lists the pages you used last (without the one you are on), then the named pages, then journal days from the newest.
+- As you type, `[[` puts the pages whose name starts with the text first, then those with a word that does, then those that hold it anywhere. From three letters on, those that only hold its letters in order come last, below *Create*, so `Enter` makes the page you named.
 - A journal day reads as its date (*Wed, Nov 4, 2026*) in `[[` and `((`.
 - In `[[`, a day in words (`tomorrow`, `fri`, `in 3 days`) offers that journal day first, *Create* below it. Picking a day that has no page yet makes its page.
 - Page, tag, block and property results come from the active space only.
@@ -37,7 +39,7 @@ The popup sits near the trigger and flips to stay on screen.
 
 Typing `/` opens the slash menu.
 What you type must start a word of the command's name, of what it does, or of another everyday word for it, so `/task` finds TODO, `/image` ATTACH and `/today` DATE.
-A space closes the menu, so type a longer name without its spaces: `/heading2`.
+Type a longer name as the menu shows it, `/heading 2`, or without its spaces, `/heading2`; a space after which no command's name goes on closes the menu, so `/date night` stays text.
 The best match is highlighted: the name counts before the other words.
 When nothing starts that way, the letters are looked for in order in the name's first word (`/hl` finds HIGHLIGHT); a word for something the menu cannot do finds nothing.
 Before you type, the commands you used recently come first, in a *Recent* group.

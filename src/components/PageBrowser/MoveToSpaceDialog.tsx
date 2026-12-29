@@ -8,6 +8,7 @@ import { DialogBody } from '@/components/ui/dialog'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
+import { moveMenuFocus } from '@/hooks/useListKeyboardNavigation'
 import type { SpaceRow } from '@/lib/bindings'
 
 export function MoveToSpaceDialog({
@@ -30,7 +31,7 @@ export function MoveToSpaceDialog({
   const Body = isMobile ? SheetBody : DialogBody
   return (
     <Root open={pageTitle !== null} onOpenChange={onClose}>
-      <Content aria-describedby={undefined}>
+      <Content aria-describedby={undefined} onKeyDown={moveMenuFocus}>
         <Header>
           <Title>{t('pageBrowser.moveDialog.title', { title: shownTitle })}</Title>
         </Header>

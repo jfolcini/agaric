@@ -5,6 +5,7 @@ Its filter chips are detailed in [../PAGES.md](../PAGES.md).
 The first row is search, then sort, saved views and a **New page** button, which shrinks to an icon in a narrow window.
 Search takes focus when you open the view with a mouse or trackpad, never on a touch screen, so a phone's keyboard does not cover the list.
 Search looks through every page, loading the rest of the list while it finds few or none.
+In the search box `Enter` opens the first page found, or the New page dialog with the name typed when no page matches, and `↑` / `↓` choose another page while the typing goes on.
 If a part of the list fails to load, an error card offers *Retry*.
 While the search text names no page, the results start with a **Create page "…"** row that opens the New page dialog with that title.
 A saved view keeps the list's sort and filters; like an Advanced Query saved view, it is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search, and a deleted one waits in the Trash.

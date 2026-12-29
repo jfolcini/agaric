@@ -145,7 +145,7 @@ describe('NewPageDialog', () => {
     await user.type(input, 'Meeting')
     await settleSearch()
 
-    expect(similarIds()).toEqual([SEED_IDS.PAGE_MEETINGS, SEED_IDS.PAGE_TMPL_MEETING])
+    expect(similarIds()).toEqual([SEED_IDS.PAGE_TMPL_MEETING, SEED_IDS.PAGE_MEETINGS])
     expect(
       screen.getByRole('region', { name: 'Similar pages: open one instead?' }),
     ).toBeInTheDocument()
@@ -182,9 +182,12 @@ describe('NewPageDialog', () => {
     expect(await spacePageTitles()).toEqual(before)
   })
 
-  it('says nothing of similar pages where there is none', async () => {
+  it.each([
+    ['holds none of the letters', 'Zzyzx'],
+    ['only holds the letters in order, as Meeting Notes Template does', 'mtpl'],
+  ])('says nothing of similar pages where every title %s', async (_case, name) => {
     const { user, input } = await openDialog()
-    await user.type(input, 'Zzyzx')
+    await user.type(input, name)
     await settleSearch()
 
     expect(similarSection()).toBeNull()

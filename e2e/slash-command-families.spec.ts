@@ -88,6 +88,8 @@ test.describe('slash parents without an action of their own @editor', () => {
       await focusBlockById(page, GS_1)
       const list = await typeSlashCommand(page, '')
       await row(list, parent).hover()
+      // A mouse that only appears on a row is at rest; moving on it chooses the row.
+      await row(list, parent).hover({ position: { x: 5, y: 5 } })
       await page.keyboard.press('Enter')
 
       const top = list.getByRole('option').first()

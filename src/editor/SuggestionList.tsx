@@ -170,6 +170,15 @@ export const SuggestionList = ({
     onSelect: selectItem,
   })
 
+  // A list that opens or scrolls under a resting pointer sends its rows pointer events too, at the
+  // place the last one had. Told by the place, since not every WebView fills in `movementX`.
+  const pointerAt = useRef<{ x: number; y: number } | null>(null)
+  const selectOnMove = ({ clientX: x, clientY: y }: React.PointerEvent, index: number) => {
+    const last = pointerAt.current
+    pointerAt.current = { x, y }
+    if (last && (last.x !== x || last.y !== y)) setSelectedIndex(index)
+  }
+
   // Each row's DOM id. An item listed twice (the slash menu's Recent band repeats
   // catalog items) keeps `suggestion-<id>` on its first row and adds `~<index>`
   // on a later one, which no item id contains, so the ids stay unique.
@@ -362,9 +371,7 @@ export const SuggestionList = ({
       id={optionIds[index]}
       className={cn(
         'suggestion-item flex w-full items-center rounded-sm px-2 py-1.5 text-left text-sm transition-colors coarse:py-3 coarse:min-h-(--touch-target) touch-target focus-ring-visible focus-visible:-outline-offset-3',
-        index === selectedIndex
-          ? 'bg-accent text-accent-foreground'
-          : 'hover:bg-accent hover:text-accent-foreground',
+        index === selectedIndex && 'bg-accent text-accent-foreground',
         item.isCreate && item.title === undefined && 'border-t border-border/50',
       )}
       data-testid="suggestion-item"
@@ -373,7 +380,7 @@ export const SuggestionList = ({
       // when an item is clicked (belt-and-suspenders with the portal blur-guard,
       // matching the bubble-menu mark buttons).
       onPointerDown={(e) => e.preventDefault()}
-      onPointerEnter={() => setSelectedIndex(index)}
+      onPointerMove={(e) => selectOnMove(e, index)}
       type="button"
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- role="option" on the clickable suggestion <button>; native <option> can't host the rich item content + click/pointer handlers
       role="option"

@@ -39,9 +39,15 @@ describe('linkItems', () => {
   })
 
   it('takes the first page found when none has the name yet', async () => {
-    const got = await list('Garde#to', [CREATE, PLANS, GARDEN], ['Tools'])
+    const got = await list('Garde#to', [PLANS, GARDEN, CREATE], ['Tools'])
     expect(got.searchHeadings).toHaveBeenCalledWith('P1', 'to')
     expect(got.ids).toEqual(['H-Tools'])
+  })
+
+  it('takes no page listed below Create, which only holds the letters', async () => {
+    const got = await list('Gdn#to', [CREATE, PLANS], ['Tools'])
+    expect(got.searchHeadings).not.toHaveBeenCalled()
+    expect(got.ids).toEqual(['__create__', 'P1'])
   })
 
   it('offers the page alone when no heading holds the text', async () => {

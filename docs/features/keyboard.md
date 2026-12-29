@@ -19,7 +19,7 @@ The tables below list the default shortcuts; Settings → Keyboard and the *Quic
 
 Settings → Keyboard.
 On a touch device the tab and the shortcut hints across the app appear once a hardware keyboard has been used; until then the Quick reference is the *Writing guide*, with the syntax part only.
-The search field finds a shortcut by its action, its keys or its section.
+The search field finds a shortcut by its action, its keys or its section, and `Escape` empties it, as it does any search field of a view.
 Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
 A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.

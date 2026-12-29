@@ -23,7 +23,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   Give it an `id`, point the field's `aria-describedby` at it and set `aria-invalid`, which paints the border; never paint one by hand.
   In a `gap` or `space-y` stack, wrap the field and its error in one plain `<div>`.
   An error that shows from the first letter of a value still being typed takes `role={undefined}`.
-- **SearchInput** (`src/components/ui/`) — input with built-in clear button, in the same two sizes.
+- **SearchInput** (`src/components/ui/`) — input with built-in clear button, in the same two sizes; `Escape` empties it and keeps the focus, except in a dialog or popover, which it closes.
 - **MenuPopoverContent** (`src/components/ui/`) — canonical popover content for menu-style popovers.
   Prefer this over plain `PopoverContent` for menu surfaces.
 - **menuRowVariants** (`src/components/ui/menu-row.tsx`) — the one menu row: the page ⋮ menu, `PopoverMenuItem`, the block menu and `ContextMenuItem` draw their rows with it (pressed fill, 44 px on a coarse pointer, icons sized as an icon button's).

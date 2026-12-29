@@ -1484,6 +1484,47 @@ describe('PageHeader editing-mode switch (#5691)', () => {
     expect(onEditModeChange.mock.calls).toEqual([['page'], ['page']])
   })
 
+  it.each([
+    ['Ctrl+E', { key: 'e' }],
+    ['Ctrl+Shift+G', { key: 'G', shiftKey: true }],
+  ])('%s saves a value half typed on the page, and waits under a window', (_chord, key) => {
+    const onEditModeChange = vi.fn()
+    useNavigationStore.setState({ currentView: 'page-editor' })
+    renderPageHeader(
+      <PageHeader
+        pageId="PAGE_1"
+        title="My Page"
+        editMode="blocks"
+        onEditModeChange={onEditModeChange}
+      />,
+    )
+    const field = document.createElement('input')
+    field.dataset['unsaved'] = 'true'
+    const saved = vi.fn()
+    field.addEventListener('blur', saved)
+    const overlay = document.createElement('div')
+    overlay.dataset['slot'] = 'alert-dialog-overlay'
+    overlay.dataset['state'] = 'open'
+    document.body.append(field, overlay)
+    const acted = () =>
+      onEditModeChange.mock.calls.length > 0 ||
+      useNavigationStore.getState().currentView === 'graph'
+    try {
+      field.focus()
+      fireEvent.keyDown(field, { ...key, ctrlKey: true })
+      expect(acted()).toBe(false)
+      expect(saved).not.toHaveBeenCalled()
+
+      overlay.remove()
+      fireEvent.keyDown(field, { ...key, ctrlKey: true })
+      expect(acted()).toBe(true)
+      expect(saved).toHaveBeenCalledTimes(1)
+    } finally {
+      field.remove()
+      overlay.remove()
+    }
+  })
+
   it('Ctrl+E does nothing where the switch is not offered (touch, Edit as Markdown)', () => {
     renderPageHeader(<PageHeader pageId="PAGE_1" title="My Page" />)
     const e = new KeyboardEvent('keydown', { key: 'e', ctrlKey: true, cancelable: true })

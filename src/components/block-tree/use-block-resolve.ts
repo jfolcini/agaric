@@ -40,6 +40,15 @@ import { compareUtf8Bytes, foldAsciiUppercase } from '@/lib/sqlite-collation'
 import { keyFor, shownTitle, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
+/** Whether a word of `name` starts with `query`, or the words' initials do (`qn`, `quick-notes`). */
+function startsAWord(name: string, query: string): boolean {
+  const spaced = (text: string) => ` ${foldForSearch(text).replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')}`
+  const words = spaced(name)
+  const wanted = spaced(query)
+  const initials = words.split(' ').map((word) => word.charAt(0))
+  return words.includes(wanted) || ` ${initials.join('')}`.startsWith(wanted)
+}
+
 function logSlowQuery(fn: string, query: string, t0: number, count: number): void {
   const durationMs = Math.round(performance.now() - t0)
   if (durationMs > 200) {
@@ -771,16 +780,20 @@ export function useBlockResolve(): UseBlockResolveReturn {
         }
       }
       const sorted = q ? matchSorter(tags, q, { keys: ['name'] }) : tags
-      const result: PickerItem[] = sorted.map((tag) => ({
+      const named: typeof sorted = []
+      const held: typeof sorted = []
+      for (const tag of sorted) (startsAWord(tag.name, q) ? named : held).push(tag)
+      const result: PickerItem[] = [...named, ...held].map((tag) => ({
         id: tag.tag_id,
         label: tag.name,
         icon: Tag,
       }))
 
-      // Append a create-new-tag option (`isCreate: true`) when the query
-      // doesn't exactly match an existing tag. Last, as in the page picker:
-      // Enter on a partial match picks the existing tag rather than creating
-      // a near-duplicate.
+      // Offer a create-new-tag option (`isCreate: true`) when the query
+      // doesn't exactly match an existing tag. Last, as in the page picker, so
+      // Enter on the start of a tag picks it rather than creating a
+      // near-duplicate; first when every tag only holds the letters somewhere,
+      // or Enter on a new `#ai` would write the tag `email`.
       if (q.length > 0) {
         // Fold both sides so Turkish / German / accented tag
         // names match their ASCII-typed queries the same way as pages do.
@@ -788,7 +801,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
         const exactMatch = tags.some((t) => foldForSearch(t.name) === qFolded)
         if (!exactMatch) {
           // The name `onCreateTag` creates, so the row shows it.
-          result.push({
+          result.splice(named.length > 0 ? result.length : 0, 0, {
             id: '__create__',
             label: dashedTagName(query.replace(/\]+$/, '')),
             isCreate: true,
@@ -818,7 +831,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
       // resolves after a space switch can't seed the resolve cache for the
       // wrong space (mirrors the captured-space guard).
       const requestSpaceId = useSpaceStore.getState().currentSpaceId ?? null
-      const { rows, items } = await matchPages(query, {
+      const { rows, loose, items } = await matchPages(query, {
         pagesListRef,
         generationRef: nameChangeGenerationRef,
         requestSeqRef: pagesRequestSeqRef,
@@ -826,7 +839,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
       // Seed from the ROWS (raw, un-split titles), never the rendered
       // items, so the resolve store keeps the full path. Alias-only hits are
       // not in `rows`, so they are not seeded.
-      populatePageResolveCache(rows, requestSpaceId)
+      populatePageResolveCache([...rows, ...loose], requestSpaceId)
       logSlowQuery('searchPages', query, t0, items.length)
       return items
     } catch (err) {
