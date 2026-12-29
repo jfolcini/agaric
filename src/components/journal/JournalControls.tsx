@@ -378,7 +378,7 @@ export function JournalControls(): React.ReactElement {
                 variant="outline"
                 size="xs"
                 className={cn(
-                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:h-(--touch-target) coarse:min-w-(--touch-target)',
+                  'max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:max-md:h-(--touch-target) coarse:min-w-(--touch-target)',
                   onToday && 'text-muted-foreground',
                 )}
                 aria-current={onToday ? 'date' : undefined}

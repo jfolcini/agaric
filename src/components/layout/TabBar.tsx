@@ -60,7 +60,7 @@ import { selectActiveTabIndexForSpace, selectTabsForSpace, useTabsStore } from '
 // background opens into the content. The strip's scroll viewport clips below
 // that line, so the focus ring is drawn inside the tab.
 const tabVariants = cva(
-  'flex items-center gap-1 px-3 py-1 -mb-px border-t-2 text-sm truncate max-w-[120px] md:max-w-[200px] cursor-pointer select-none focus-ring-visible focus-visible:-outline-offset-3',
+  'flex items-center gap-1 px-3 py-1 -mb-px border-t-2 text-sm truncate max-w-[120px] md:max-w-[200px] cursor-pointer select-none focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)',
   {
     variants: {
       state: {
@@ -180,7 +180,7 @@ function SortableTab({
       <TruncatedText text={fullPath}>{label}</TruncatedText>
       <span
         data-tab-close=""
-        className="ml-1 rounded-sm hover:bg-destructive/20 p-0.5 inline-flex"
+        className="ml-1 rounded-sm hover:bg-destructive/20 p-0.5 inline-flex coarse:-me-2 coarse:p-2.5"
         aria-hidden="true"
       >
         <X className="size-3" />

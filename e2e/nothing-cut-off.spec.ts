@@ -18,6 +18,7 @@ import {
   navigateToView,
   openMobileSidebar,
   openPage,
+  openPageInNewTab,
   openPageMobile,
   pairOnePeer,
   seedBulkPages,
@@ -503,5 +504,43 @@ test.describe('A long list in its view @pages @mobile', () => {
     await page.locator('#main-content').evaluate((el) => el.scrollTo(0, el.scrollHeight))
     const box = await list.boundingBox()
     expect((box?.y ?? 0) + (box?.height ?? 0), 'its last row is in the window').toBeLessThan(420)
+  })
+})
+
+/** A tablet's bars: what you aim at is as large as a finger, and nothing touches the bar's edges. */
+test.describe('The bars of a tablet @pages @journal @mobile', () => {
+  test.use({ ...pixel, viewport: { width: 820, height: 1180 } })
+
+  test('a tab and its × are finger sized, and the tab stands on the line of the strip', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await openPageInNewTab(page, 'Meetings')
+    const strip = page.locator('[data-slot="tab-bar"]')
+    const tab = strip.getByRole('tab').last()
+    const [tabBox, stripBox] = [await tab.boundingBox(), await strip.boundingBox()]
+    expect(tabBox?.height).toBeGreaterThanOrEqual(44)
+    const foot = (box: typeof tabBox) => (box?.y ?? 0) + (box?.height ?? 0)
+    expect(Math.abs(foot(tabBox) - foot(stripBox))).toBeLessThanOrEqual(1)
+
+    const close = tab.locator('[data-tab-close]')
+    const closeBox = await close.boundingBox()
+    expect(Math.min(closeBox?.width ?? 0, closeBox?.height ?? 0)).toBeGreaterThanOrEqual(32)
+    await close.click({ position: { x: 3, y: 3 } })
+    await expect(strip).toHaveCount(0)
+  })
+
+  test('Today keeps clear of the edges of the bar', async ({ page }) => {
+    await waitForBoot(page)
+    const today = page.getByRole('button', { name: 'Go to today', exact: true })
+    const [box, bar] = [
+      await today.boundingBox(),
+      await page.locator('[data-slot="app-header"]').boundingBox(),
+    ]
+    const above = (box?.y ?? 0) - (bar?.y ?? 0)
+    const below = (bar?.y ?? 0) + (bar?.height ?? 0) - (box?.y ?? 0) - (box?.height ?? 0)
+    expect(Math.min(above, below)).toBeGreaterThanOrEqual(4)
+    await expect44(today, 'Today')
   })
 })
