@@ -98,6 +98,16 @@ const roomAroundCaret = (page: Page) =>
     }
   })
 
+/** What the page sees of its window losing or regaining the focus: a headless browser keeps every page focused. */
+const windowFocus = (page: Page, focused: boolean) =>
+  page.evaluate((has) => {
+    document.hasFocus = () => has
+    const [own, bubbling] = has ? ['focus', 'focusin'] : ['blur', 'focusout']
+    document.activeElement?.dispatchEvent(new FocusEvent(own as string))
+    document.activeElement?.dispatchEvent(new FocusEvent(bubbling as string, { bubbles: true }))
+    window.dispatchEvent(new FocusEvent(own as string))
+  }, focused)
+
 /** A picture of 300 by 200. */
 async function png(page: Page): Promise<Buffer> {
   const base64 = await page.evaluate(() => {
@@ -128,19 +138,15 @@ test.describe('The caret stays where it was put @editor @pages', () => {
     const { pageId, ids } = await open(page, ['Hotel: ', 'Tail'])
     await focusBlockById(page, ids[0] as string)
     await page.keyboard.type('near ')
-    // Playwright keeps every tab focused, as no window manager does.
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false })
-    const other = await page.context().newPage()
-    await other.setContent('<p>the quay</p>')
-    await other.bringToFront()
-    await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false)
+    await windowFocus(page, false)
     // What was written is saved before the other window has it all.
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['Hotel: near ', 'Tail'])
+    const other = await page.context().newPage()
+    await other.setContent('<p>the quay</p>')
     await other.evaluate(() => getSelection()?.selectAllChildren(document.body))
     await other.keyboard.press('Control+c')
     await page.bringToFront()
-    await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true)
+    await windowFocus(page, true)
     await page.keyboard.press('Control+v')
     await expect(editor(page)).toHaveText('Hotel: near the quay')
   })
