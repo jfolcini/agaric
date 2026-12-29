@@ -2016,7 +2016,13 @@ describe('MarkdownReveal and a double click (#6694)', () => {
   beforeEach(() => {
     writePreference(PREFERENCES.revealMarkdownSyntax, true)
     vi.useFakeTimers()
+    // A browser queues `selectionchange`; happy-dom fires it at once, inside the press.
+    window.addEventListener('selectionchange', hold, { capture: true })
   })
+
+  afterEach(() => window.removeEventListener('selectionchange', hold, { capture: true }))
+
+  const hold = (event: Event): void => event.stopImmediatePropagation()
 
   /** Lay the text out on one line, position `i` at x `i`: happy-dom lays nothing out. */
   function layOutLine(ed: Editor): void {
@@ -2071,12 +2077,18 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     expect(range(ed)).toEqual([5, 9])
   })
 
-  it('leaves the double click to the browser where the first drew nothing new, and the triple click to the editor', () => {
+  it('holds the word and leaves the caret to the browser where the first click drew nothing new, and the triple click selects the line', () => {
     const ed = createEditor(BOLD)
     layOutLine(ed)
     ed.commands.setTextSelection(9)
+    const { node, offset } = ed.view.domAtPos(9)
     expect(doubleClick(ed, 9, 9)).toBe(false)
-    expect(range(ed)).toEqual([9, 9])
+    expect(range(ed)).toEqual([7, 11])
+    expect(getSelection()).toMatchObject({
+      isCollapsed: true,
+      anchorNode: node,
+      anchorOffset: offset,
+    })
     release()
     expect(press(ed, 9, 3)).toBe(true)
     expect(range(ed)).toEqual([1, 15])
@@ -2101,12 +2113,44 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     },
   )
 
-  it('selects nothing with no first click, or once the editor holds another document', () => {
+  it('keeps the word the browser selects when the editor writes its selection before reading it', () => {
     const ed = createEditor(BOLD)
     layOutLine(ed)
-    expect(press(ed, 8, 2)).toBe(false)
+    ed.commands.setTextSelection(3)
+    ed.view.dom.blur()
+    vi.runAllTimers()
+    ed.view.focus()
+    press(ed, 3, 2)
+    // The browser selects the word, then ProseMirror's timer from the focus runs.
+    const { node } = ed.view.domAtPos(3)
+    getSelection()?.setBaseAndExtent(node, 0, node, 5)
+    vi.advanceTimersByTime(20)
+    expect(getSelection()?.toString()).toBe('plain')
+  })
+
+  it('takes a press in the padding left of the text for one on the line’s first word', () => {
+    const ed = createEditor(BOLD)
+    layOutLine(ed)
+    // The browser answers the block there, not a place in its text.
+    ed.view.posAtCoords = ({ left }) => ({ pos: left < 1 ? 0 : Math.round(left), inside: -1 })
+    expect(press(ed, -6, 2)).toBe(false)
+    expect(range(ed)).toEqual([1, 6])
     release()
-    expect(range(ed)).toEqual([1, 1])
+
+    // The first click there draws the bold's markers.
+    ed.commands.setTextSelection(2)
+    expect(doubleClick(ed, -6, 9)).toBe(true)
+    expect(range(ed)).toEqual([1, 6])
+  })
+
+  it('holds the word under the second press where the first was not on this document’s text', () => {
+    // The first press was on the block's static render, which the editor then replaced.
+    const ed = createEditor(BOLD)
+    layOutLine(ed)
+    expect(press(ed, 3, 2)).toBe(false)
+    expect(range(ed)).toEqual([1, 6])
+    release()
+
     // A first click off the text, then into the bold.
     vi.advanceTimersByTime(1000)
     ed.view.posAtCoords = () => null
@@ -2115,8 +2159,8 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     release()
     layOutLine(ed)
     expect(press(ed, 8, 2)).toBe(false)
+    expect(range(ed)).toEqual([7, 11])
     release()
-    expect(range(ed)).toEqual([9, 9])
 
     ed.commands.setTextSelection(2)
     vi.advanceTimersByTime(1000)
@@ -2125,7 +2169,7 @@ describe('MarkdownReveal and a double click (#6694)', () => {
     ed.commands.setContent(parse('other **words** here') as unknown as Record<string, unknown>)
     ed.commands.setTextSelection(10)
     release()
-    expect(press(ed, 8, 2)).toBe(false)
-    expect(range(ed)).toEqual([10, 10])
+    expect(press(ed, 3, 2)).toBe(false)
+    expect(range(ed)).toEqual([1, 6])
   })
 })
