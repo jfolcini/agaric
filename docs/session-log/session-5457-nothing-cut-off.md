@@ -20,7 +20,7 @@ The fourteen boxes of #8042: what a row, a bar, a title, a sheet or a list shows
 
 ## Red first
 
-`e2e/nothing-cut-off.spec.ts` and the new test in `e2e/view-change.spec.ts` ran on a build of `main` first and failed on the numbers they measure: a chip's right edge at 1425 of 1080 px, 22 px of a field left over a keyboard, tabs 30 px tall, Pages 135 px longer than its window. `useToolbarOverflow.test.ts` has the bar whose More button was a few pixels short.
+`e2e/nothing-cut-off.spec.ts` and the new test in `e2e/view-change.spec.ts` ran on a build of `main` first and failed on the numbers they measure: a chip's right edge at 1425 of 1080 px, 22 px of a field left over a keyboard, tabs 30 px tall, the page round a long list 8 px longer than its window (135 px for Pages on a computer, measured by hand). `useToolbarOverflow.test.ts` has the bar whose More button was a few pixels short.
 
 `just falsify src/lib/lazy-with-preload.ts "const part = lazyWithPreload(load)" "const part = Object.assign(lazy(load), { preload: load })" -- npx playwright test e2e/view-change.spec.ts` goes red on the first frame of the calendar.
 
