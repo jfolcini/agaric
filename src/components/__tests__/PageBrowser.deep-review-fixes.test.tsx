@@ -329,14 +329,17 @@ describe('PageBrowser', () => {
       await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'apple')
       await user.click(screen.getByRole('button', { name: t('pageBrowser.savedViews.save') }))
 
+      const field = screen.getByRole('textbox', { name: 'Name' })
       await waitFor(() =>
-        expect(mockedToastError).toHaveBeenCalledWith(
+        expect(field).toHaveAccessibleDescription(
           t('pageBrowser.savedViews.nameTaken', { name: 'apple' }),
         ),
       )
+      expect(field).toHaveFocus()
+      expect(field).toHaveValue('apple')
     })
 
-    it('a saved view named like a date is refused with a toast saying why', async () => {
+    it('a saved view named like a date is refused under the name, saying why', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation(
         mockInvokeCommands(
@@ -367,11 +370,14 @@ describe('PageBrowser', () => {
       await user.type(await screen.findByRole('textbox', { name: 'Name' }), '2031-04-05')
       await user.click(screen.getByRole('button', { name: t('pageBrowser.savedViews.save') }))
 
+      const field = screen.getByRole('textbox', { name: 'Name' })
       await waitFor(() =>
-        expect(mockedToastError).toHaveBeenCalledWith(
+        expect(field).toHaveAccessibleDescription(
           t('pageBrowser.savedViews.nameIsDate', { name: '2031-04-05' }),
         ),
       )
+      expect(field).toHaveFocus()
+      expect(field).toHaveValue('2031-04-05')
     })
 
     it('a saved view the backend fails to save is reported', async () => {

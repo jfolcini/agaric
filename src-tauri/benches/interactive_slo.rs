@@ -2529,6 +2529,7 @@ fn bench_advanced_query_sorted(c: &mut Criterion) {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     };
 
     let observed = rt

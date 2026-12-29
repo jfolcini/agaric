@@ -232,7 +232,8 @@ function Heading(props: OneHeadingProps): React.ReactElement {
         setDropRef(el)
       }}
       className={cn(
-        'group/heading relative text-left font-medium text-muted-foreground',
+        'group/heading text-left font-medium text-muted-foreground',
+        index < 0 ? 'table-title-column' : 'relative',
         isDragging && 'opacity-50',
       )}
       aria-sort={onSort && (place < 0 ? 'none' : desc ? 'descending' : 'ascending')}

@@ -264,7 +264,7 @@ While you edit, the footer's *Supports Markdown* and *Type / for commands* each 
 - **Undo**: `Ctrl+Z` in the text undoes typing; outside it (after `Escape`) it undoes the page's saves, one block's text edits as one step and each structural change as its own.
 - **Everything block mode shows is here**: task checkboxes, priority and date chips, attached tags, property chips (on the block you point at or edit), list markers, attachments, reference counts, query results and embeds.
   Clicking them, and their keys (`Ctrl+Enter`, `Ctrl+Shift+1`–`3`, `Ctrl+Shift+P`, `Ctrl+Shift+D`), work as in block mode.
-  A query or embed shows its text while the cursor is in it; an embed cannot be unlocked in place.
+  A query or embed shows its text while the cursor is in it, and a click on a query's header puts it there; an embed cannot be unlocked in place.
   A reference count switches to block mode, zoomed on the block.
   Changes to these from other devices show when the page reloads, and the text's own `Ctrl+Z` does not undo them.
 - **Typed markers become metadata when you leave the block**: a `[ ]` / `[x]` task marker, a `key:: value` line and a `#tag`, as in block mode; `-`, `*`, `+` or `1.` and a space at a block's start set its list style at once.

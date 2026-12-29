@@ -5,9 +5,9 @@
  * links the page there (`page-drag.ts`); only where asked, since a draggable
  * element takes the press that would select its text. `items` stand above
  * "Open in new tab", or below it with `newTabFirst`; a phone shows them in a
- * bottom sheet. On touch the release of a hold opens them, as in the notes,
- * since moving on may drag the element. On a touch phone, which shows no tabs,
- * an element without `items` renders untouched.
+ * bottom sheet. Given `items`, even none, the release of a hold on touch opens
+ * the menu, as in the notes, since moving on may drag the element. On a touch
+ * phone, which shows no tabs, an element without `items` renders untouched.
  */
 
 import { Slot } from 'radix-ui'
@@ -41,7 +41,7 @@ export interface NewTabTargetProps {
   title: string
   /** Dragging the element carries the page (`page-drag.ts`). */
   dragsPage?: boolean
-  /** What else the element's menu offers. */
+  /** What else the element's menu offers; an element that varies in it passes none as `[]`. */
   items?: readonly TargetMenuItem[]
   /** Puts "Open in new tab" above `items` instead. */
   newTabFirst?: boolean
@@ -115,12 +115,13 @@ export function NewTabTarget({
   pageId,
   title,
   dragsPage = false,
-  items = NO_ITEMS,
+  items: own,
   newTabFirst = false,
   menuTitle,
   children,
 }: NewTabTargetProps): React.ReactElement {
   const { t } = useTranslation()
+  const items = own ?? NO_ITEMS
   const open = useOpenInBackgroundTab()
   const phoneLayout = usePhoneLayout()
   const [pick, runPicked] = usePickedItem()
@@ -129,8 +130,7 @@ export function NewTabTarget({
   const rows = newTabFirst ? [...newTab, ...items] : [...items, ...newTab]
   const isTouch = useIsTouch()
   const menuOnRelease = useMenuOnRelease()
-  const target =
-    isTouch && items.length > 0 ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
+  const target = isTouch && own ? <Slot.Root {...menuOnRelease}>{children}</Slot.Root> : children
   if (phoneLayout && items.length > 0) {
     return (
       <SheetTarget rows={rows} openPage={openPage} heading={menuTitle}>
