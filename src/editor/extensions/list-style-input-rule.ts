@@ -37,6 +37,12 @@ function markerOf(block: PMNode | null | undefined): RegExpExecArray | null {
 const blockAt = ({ selection: { $from } }: EditorState, depth: number): PMNode | null =>
   $from.depth === depth + 1 ? $from.node(depth) : null
 
+/** Whether the text before the caret starts with a marker, so what is typed there types none. */
+function pastMarker(state: EditorState, depth: number): boolean {
+  const marker = markerOf(blockAt(state, depth))
+  return marker !== null && state.selection.$from.parentOffset >= marker[0].length
+}
+
 /** What a surface's blocks are to the rule: page mode's document holds many, block mode's is one. */
 export interface MarkedBlocks {
   /** How deep in the document a block is. */
@@ -65,9 +71,7 @@ export class TypedListMarkers {
         const live = editor.state
         // Once a composition ends its text is in the document already; typed text comes with the rule.
         const marked =
-          state.doc === live.doc
-            ? this.markedBeforeComposition
-            : markerOf(blockAt(live, depth)) !== null
+          state.doc === live.doc ? this.markedBeforeComposition : pastMarker(live, depth)
         if (marked) return null
         state.tr.delete($from.start(), $from.start() + marker[0].length)
         const style = marker[1] === undefined ? 'bullet' : 'ordered'
@@ -84,7 +88,7 @@ export class TypedListMarkers {
       props: {
         handleDOMEvents: {
           compositionstart: ({ state }) => {
-            this.markedBeforeComposition = markerOf(blockAt(state, depth)) !== null
+            this.markedBeforeComposition = pastMarker(state, depth)
             return false
           },
         },

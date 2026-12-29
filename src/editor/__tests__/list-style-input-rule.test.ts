@@ -329,6 +329,20 @@ describe('ListStyleInputRule real-editor integration', () => {
       expect(editor.state.doc.textContent).toBe('- storedx word')
     })
 
+    it('puts an item in front of text that starts with a marker', async () => {
+      for (const put of [typePiece, compose]) {
+        const onListStyle = vi.fn()
+        editor?.destroy()
+        editor = buildEditor(onListStyle, null, [
+          { type: 'paragraph', content: [{ type: 'text', text: '- stored' }] },
+        ])
+        editor.commands.focus('start')
+        await put(editor, '1. new ')
+        expect(onListStyle.mock.calls).toEqual([['ordered']])
+        expect(editor.state.doc.textContent).toBe('new - stored')
+      }
+    })
+
     it('leaves a whole checkbox to the save, which makes it a task', async () => {
       const onListStyle = vi.fn()
       editor = buildEditor(onListStyle)
