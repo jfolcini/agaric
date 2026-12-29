@@ -743,8 +743,8 @@ fn text_between_two_rules_at_the_top_of_a_paste_is_pasted() {
     assert_eq!(pasted.warnings, Vec::<String>::new());
 }
 
-/// A fence that names a key is front matter, and a stray line in it is still
-/// skipped with a warning.
+/// A fence that names a key is front matter, and a stray line in it is kept as
+/// text with a warning.
 #[test]
 fn a_stray_line_beside_a_key_at_the_top_of_a_file_is_still_front_matter() {
     let output = parse_logseq_markdown("---\nstatus: draft\nstray\n---\n\n- Body block");
@@ -755,7 +755,34 @@ fn a_stray_line_beside_a_key_at_the_top_of_a_file_is_still_front_matter() {
     );
     let contents: Vec<&str> = output.blocks.iter().map(|b| b.content.as_str()).collect();
     assert_eq!(contents, vec!["Body block"]);
+    assert_eq!(output.frontmatter_text, ["stray"]);
     assert_eq!(output.warnings.len(), 1, "{:?}", output.warnings);
+}
+
+/// A name with spaces is a key at the top of a file when every line reads, and
+/// the start of a sentence when one does not. A paste drops front matter, so
+/// there it is text either way.
+#[test]
+fn a_fence_of_spaced_names_is_front_matter_only_where_nothing_is_lost() {
+    let read = parse_logseq_markdown("---\nReading time: 12\n---\nBody");
+    assert_eq!(
+        read.frontmatter,
+        [("Reading-time".to_owned(), "12".to_owned())]
+    );
+    assert_eq!(read.blocks.len(), 1);
+
+    let prose = "---\nNote to self: call\nand then rest\n---\nBody";
+    let kept = |blocks: &[ParsedBlock]| {
+        let mut texts = blocks.iter().map(|block| &block.content);
+        texts.any(|text| text.contains("Note to self: call"))
+    };
+    let read = parse_logseq_markdown(prose);
+    assert_eq!(read.frontmatter, []);
+    assert!(kept(&read.blocks), "{:?}", read.blocks);
+
+    let pasted = read_pasted_text("---\nNote to self: call\n---\nBody");
+    assert!(kept(&pasted.blocks), "{:?}", pasted.blocks);
+    assert_eq!(pasted.warnings, Vec::<String>::new());
 }
 
 #[test]
@@ -1237,6 +1264,7 @@ fn strip_frontmatter_after_heading_excises_fence_keeps_heading_1432() {
         "# My Title\n\n---\ncategory: notes\n---\n\n- body\n",
         &mut fm,
         &mut list_items,
+        &mut Vec::new(),
         &mut warns,
     );
     assert_eq!(fm, vec![("category".to_string(), "notes".to_string())]);
@@ -1262,7 +1290,7 @@ fn parse_frontmatter_value_with_colon_splits_on_first_only_1432() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, _) = parse_frontmatter(
         "homepage: https://example.com/path\nstart: 09:00",
         &mut list_items,
         &mut warns,
@@ -1291,7 +1319,7 @@ fn parse_frontmatter_quoted_value_is_unquoted_1432() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, _) = parse_frontmatter(
         "title: \"Quoted Value\"\nnickname: 'single quoted'",
         &mut list_items,
         &mut warns,
@@ -1315,7 +1343,7 @@ fn strip_frontmatter_unclosed_fence_is_content_1432() {
         std::collections::HashMap::new();
     let mut warns: Vec<String> = Vec::new();
     let input = "---\ncategory: notes\n- a bullet with no closing fence";
-    let body = strip_frontmatter(input, &mut fm, &mut list_items, &mut warns);
+    let body = strip_frontmatter(input, &mut fm, &mut list_items, &mut Vec::new(), &mut warns);
     assert!(
         fm.is_empty(),
         "an unclosed fence must yield no frontmatter; got {fm:?}"
@@ -1339,7 +1367,8 @@ fn parse_frontmatter_flow_sequence_is_preserved_as_joined_scalar_1917() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter("tags: [a, b]\ncategory: notes", &mut list_items, &mut warns);
+    let (pairs, _) =
+        parse_frontmatter("tags: [a, b]\ncategory: notes", &mut list_items, &mut warns);
     assert_eq!(
         pairs,
         vec![
@@ -1370,7 +1399,7 @@ fn parse_frontmatter_flow_sequence_quoted_items_split_top_level_only_1917() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, _) = parse_frontmatter(
         r#"aliases: [Alpha, "Beta, Inc", Gamma]"#,
         &mut list_items,
         &mut warns,
@@ -1421,7 +1450,7 @@ fn parse_frontmatter_block_sequence_is_preserved_as_joined_scalar_1917() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, _) = parse_frontmatter(
         "aliases:\n  - First\n  - Second\ncategory: notes",
         &mut list_items,
         &mut warns,
@@ -1445,34 +1474,39 @@ fn parse_frontmatter_block_sequence_is_preserved_as_joined_scalar_1917() {
     );
 }
 
-/// A flow MAPPING (`{a: b}`) is still skipped with a warning (no
-/// sensible scalar projection).
+/// A flow MAPPING (`{a: b}`) has no sensible scalar projection, so it is kept
+/// as text with a warning.
 #[test]
-fn parse_frontmatter_flow_mapping_is_ignored_with_warning_1917() {
+fn parse_frontmatter_flow_mapping_is_kept_as_text_with_warning_1917() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter("meta: {a: 1}\ncategory: notes", &mut list_items, &mut warns);
+    let (pairs, text) =
+        parse_frontmatter("meta: {a: 1}\ncategory: notes", &mut list_items, &mut warns);
     assert_eq!(
         pairs,
         vec![("category".to_string(), "notes".to_string())],
-        "a flow mapping must be ignored; only the scalar survives; got {pairs:?}"
+        "a flow mapping is no property; only the scalar is; got {pairs:?}"
     );
-    assert!(
-        warns.iter().any(|w| w.contains("array/collection syntax")),
-        "a mapping-syntax warning must be emitted; got {warns:?}"
+    assert_eq!(text, ["meta: {a: 1}"]);
+    assert_eq!(
+        warns,
+        [
+            "front matter `meta: {a: 1}` was kept as text: it is a mapping, which a property \
+             cannot hold"
+        ]
     );
 }
 
 /// A `key: |` literal block scalar with indented continuation
-/// lines parses without incrementing `skipped_invalid`, and the joined
+/// lines parses with no line kept as text, and the joined
 /// (newline-separated) value is captured.
 #[test]
 fn parse_frontmatter_literal_block_scalar_captured_no_invalid_1590() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, _) = parse_frontmatter(
         "summary: |\n  first line\n  second line\ncategory: notes",
         &mut list_items,
         &mut warns,
@@ -1499,7 +1533,7 @@ fn parse_frontmatter_folded_block_scalar_captured_no_invalid_1590() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, _) = parse_frontmatter(
         "desc: >\n  one\n  two\n  three",
         &mut list_items,
         &mut warns,
@@ -1522,7 +1556,7 @@ fn parse_frontmatter_block_scalar_chomping_indicators_1590() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, _) = parse_frontmatter(
         "lit: |-\n  alpha\n  beta\nfold: >+\n  gamma\n  delta",
         &mut list_items,
         &mut warns,
@@ -1542,14 +1576,13 @@ fn parse_frontmatter_block_scalar_chomping_indicators_1590() {
 }
 
 /// A genuinely invalid line (non-indented, no colon, not a
-/// continuation of any block) is STILL counted as `skipped_invalid` and
-/// surfaced via the aggregate warning.
+/// continuation of any block) is kept as text with a warning naming it.
 #[test]
 fn parse_frontmatter_invalid_non_indented_line_still_warns_1590() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter(
+    let (pairs, text) = parse_frontmatter(
         "category: notes\nthis is not yaml",
         &mut list_items,
         &mut warns,
@@ -1557,14 +1590,28 @@ fn parse_frontmatter_invalid_non_indented_line_still_warns_1590() {
     assert_eq!(
         pairs,
         vec![("category".to_string(), "notes".to_string())],
-        "the scalar must parse; the stray line must be dropped; got {pairs:?}"
+        "the scalar must parse; the stray line is none; got {pairs:?}"
     );
-    assert!(
-        warns
-            .iter()
-            .any(|w| w.contains("were not a valid `key: value` scalar")),
-        "a non-indented no-colon line must still be counted invalid; got {warns:?}"
+    assert_eq!(text, ["this is not yaml"]);
+    assert_eq!(
+        warns,
+        ["front matter `this is not yaml` was kept as text: it is not a `key: value` line"]
     );
+}
+
+/// A `#` line inside an entry kept as text is the entry's own; one outside is a
+/// comment, which says nothing.
+#[test]
+fn a_hash_line_of_an_entry_kept_as_text_is_kept_with_it() {
+    let mut list_items = std::collections::HashMap::new();
+    let mut warns = Vec::new();
+    let (pairs, text) = parse_frontmatter(
+        "# comment\nGröße: |\n  first\n  # heading\n\n  last\ncategory: notes",
+        &mut list_items,
+        &mut warns,
+    );
+    assert_eq!(text, ["Größe: |", "  first", "  # heading", "  last"]);
+    assert_eq!(pairs, [("category".to_owned(), "notes".to_owned())]);
 }
 
 /// Normal `key: value` scalars are unaffected by the block-scalar
@@ -1574,7 +1621,7 @@ fn parse_frontmatter_plain_scalars_unaffected_by_block_handling_1590() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter("title: Hello\nstatus: draft", &mut list_items, &mut warns);
+    let (pairs, _) = parse_frontmatter("title: Hello\nstatus: draft", &mut list_items, &mut warns);
     assert_eq!(
         pairs,
         vec![
@@ -1629,7 +1676,7 @@ fn parse_frontmatter_duplicate_scalar_key_keeps_first_and_warns_1922() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter("title: A\ntitle: B", &mut list_items, &mut warns);
+    let (pairs, _) = parse_frontmatter("title: A\ntitle: B", &mut list_items, &mut warns);
     assert_eq!(
         pairs,
         vec![("title".to_string(), "A".to_string())],
@@ -1654,7 +1701,7 @@ fn parse_frontmatter_duplicate_block_scalar_key_keeps_first_and_warns_1922() {
     let mut warns: Vec<String> = Vec::new();
     let mut list_items: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
-    let pairs = parse_frontmatter("note: |\n  x\nnote: |\n  y", &mut list_items, &mut warns);
+    let (pairs, _) = parse_frontmatter("note: |\n  x\nnote: |\n  y", &mut list_items, &mut warns);
     assert_eq!(
         pairs,
         vec![("note".to_string(), "x".to_string())],
@@ -1755,6 +1802,7 @@ fn output_shape(output: ParseOutput) -> serde_json::Value {
         blocks,
         frontmatter,
         frontmatter_list_items,
+        frontmatter_text,
         frontmatter_lines,
         frontmatter_refusal,
         collapsed,
@@ -1770,6 +1818,9 @@ fn output_shape(output: ParseOutput) -> serde_json::Value {
     });
     // Only a Logseq file folds blocks, so the other snapshots stay as
     // they were.
+    if !frontmatter_text.is_empty() {
+        shape["frontmatter_text"] = serde_json::json!(frontmatter_text);
+    }
     if !collapsed.is_empty() {
         shape["collapsed"] = serde_json::json!(collapsed);
     }

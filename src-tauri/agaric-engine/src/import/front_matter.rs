@@ -7,9 +7,9 @@ use agaric_core::text_utils::strip_yaml_quotes;
 /// markdown and parse it into page-property pairs.
 ///
 /// Returns the markdown with the fenced block removed; `frontmatter`,
-/// `list_items` (real item boundaries for sequence-valued keys) and
-/// `warnings` are appended in place. Two fence positions are accepted (see
-/// the call site): the very top of the file, or immediately after a single
+/// `list_items` (real item boundaries for sequence-valued keys), `text` (the
+/// lines no property can hold) and `warnings` are appended in place. Two fence
+/// positions are accepted (see the call site): the very top of the file, or immediately after a single
 /// leading `# Heading` line (Agaric's older export shape). In the latter case
 /// the heading line is left in the returned body. An unterminated fence is
 /// treated as plain content (returns the input unchanged, no properties), and
@@ -18,6 +18,7 @@ pub(super) fn strip_frontmatter<'a>(
     normalized: &'a str,
     frontmatter: &mut Vec<(String, String)>,
     list_items: &mut std::collections::HashMap<String, Vec<String>>,
+    text: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) -> std::borrow::Cow<'a, str> {
     use std::borrow::Cow;
@@ -27,16 +28,19 @@ pub(super) fn strip_frontmatter<'a>(
     let parse_fence = |slice: &str,
                        frontmatter: &mut Vec<(String, String)>,
                        list_items: &mut std::collections::HashMap<String, Vec<String>>,
+                       text: &mut Vec<String>,
                        warnings: &mut Vec<String>|
      -> Option<usize> {
-        let (yaml, consumed) = foreign_front_matter_fence(slice)?;
-        frontmatter.extend(parse_frontmatter(yaml, list_items, warnings));
+        let (yaml, consumed) = foreign_front_matter_fence(slice, true)?;
+        let (pairs, unread) = parse_frontmatter(yaml, list_items, warnings);
+        frontmatter.extend(pairs);
+        text.extend(unread);
         Some(consumed)
     };
 
     // Case 1: fence at the very top of the file.
     if normalized.starts_with("---") {
-        if let Some(after_fence) = parse_fence(normalized, frontmatter, list_items, warnings)
+        if let Some(after_fence) = parse_fence(normalized, frontmatter, list_items, text, warnings)
             .and_then(|consumed| normalized.get(consumed..))
         {
             return Cow::Owned(after_fence.to_string());
@@ -69,11 +73,13 @@ pub(super) fn strip_frontmatter<'a>(
             let mut scratch_fm: Vec<(String, String)> = Vec::new();
             let mut scratch_list_items: std::collections::HashMap<String, Vec<String>> =
                 std::collections::HashMap::new();
+            let mut scratch_text: Vec<String> = Vec::new();
             let mut scratch_warn: Vec<String> = Vec::new();
             if let Some(after_fence) = parse_fence(
                 trimmed_rest,
                 &mut scratch_fm,
                 &mut scratch_list_items,
+                &mut scratch_text,
                 &mut scratch_warn,
             )
             .and_then(|consumed| trimmed_rest.get(consumed..))
@@ -81,6 +87,7 @@ pub(super) fn strip_frontmatter<'a>(
             {
                 frontmatter.extend(scratch_fm);
                 list_items.extend(scratch_list_items);
+                text.extend(scratch_text);
                 warnings.extend(scratch_warn);
                 // Reassemble: heading line + the body after the fence.
                 let mut out = String::with_capacity(heading.len() + after_fence.len());
@@ -108,12 +115,15 @@ pub fn front_matter_fence(slice: &str) -> Option<(&str, usize)> {
 
 /// [`front_matter_fence`] for text from outside Agaric, where two rules around
 /// the page's own text look like one: `None` too when a line of the fence is
-/// unread and none names a key.
-pub fn foreign_front_matter_fence(slice: &str) -> Option<(&str, usize)> {
+/// unread and none names a key. A name with spaces may be the start of a
+/// sentence, so it counts as a key only when every line is read and
+/// `spaced_names` says so: a paste, which drops front matter, does not.
+pub fn foreign_front_matter_fence(slice: &str, spaced_names: bool) -> Option<(&str, usize)> {
     let (yaml, len) = front_matter_fence(slice)?;
     let (mut list_items, mut warnings) = (std::collections::HashMap::new(), Vec::new());
     let scan = scan_frontmatter(yaml, &mut list_items, &mut warnings, true);
-    (scan.named_a_key || scan.unread.is_none()).then_some((yaml, len))
+    let all_read = scan.unread.is_none() && (spaced_names || !scan.named_with_spaces);
+    (scan.named_a_key || all_read).then_some((yaml, len))
 }
 
 /// Parse a YAML inline flow sequence (`[a, b, "c, d"]`) into its individual
@@ -231,7 +241,7 @@ fn front_matter_scalar(raw: &str) -> String {
 /// belonging to that key — valid YAML, NOT invalid top-level lines. They are
 /// captured here, joined into a single scalar value, and committed on the
 /// first line that dedents out of the block (or at end of input) by
-/// [`commit_block`]. Lifted to module scope (de-nested from
+/// [`FrontmatterScan::commit_block`]. Lifted to module scope (de-nested from
 /// [`parse_frontmatter`]) for readability; kept private to this module.
 struct BlockScalar {
     key: String,
@@ -252,34 +262,6 @@ fn frontmatter_indent_of(raw: &str) -> usize {
     raw.chars().take_while(|c| *c == ' ' || *c == '\t').count()
 }
 
-/// Commit a finished block scalar into `pairs` (de-dup aware), joining its
-/// captured continuation lines. Literal (`|`) joins with newlines; folded
-/// (`>`) joins with spaces. Chomping (`-`/`+`) is accepted at parse time but
-/// has no effect on the joined value: it is never given a trailing newline
-/// (we never append one), so clip/keep/strip all yield the same newline-free
-/// text. De-dup keeps the FIRST value and warns byte-for-byte identically to
-/// the scalar / sequence paths.
-fn commit_block(
-    b: BlockScalar,
-    pairs: &mut Vec<(String, String)>,
-    seen: &mut std::collections::HashSet<String>,
-    warnings: &mut Vec<String>,
-) {
-    let joined = if b.folded {
-        b.lines.join(" ")
-    } else {
-        b.lines.join("\n")
-    };
-    if seen.insert(b.key.clone()) {
-        pairs.push((b.key, joined));
-    } else {
-        warnings.push(format!(
-            "frontmatter key '{}' appears more than once; keeping the first value",
-            b.key
-        ));
-    }
-}
-
 /// One open YAML block-style sequence: a `key:` line with no inline
 /// value, followed by `- item` lines. Items are collected here and committed
 /// as a single comma-joined scalar — the same canonical representation the
@@ -291,8 +273,9 @@ struct PendingSeq {
 }
 
 /// State threaded through the [`parse_frontmatter`] line scan: the parsed
-/// pairs plus the de-dup set, the two skip counters, and whichever multi-line
-/// construct (block scalar, block sequence) is currently open. Grouped into
+/// pairs plus the de-dup set, the lines kept as text, and whichever multi-line
+/// construct (block scalar, block sequence, entry kept as text) is currently
+/// open. Grouped into
 /// one value so each step of the scan is a method instead of a free function
 /// taking eight `&mut` arguments.
 pub(super) struct FrontmatterScan<'a> {
@@ -302,17 +285,22 @@ pub(super) struct FrontmatterScan<'a> {
     warnings: &'a mut Vec<String>,
     block: Option<BlockScalar>,
     pending_seq: Option<PendingSeq>,
-    skipped_array: usize,
-    skipped_invalid: usize,
+    /// The lines no property can hold, which an import keeps as text.
+    pub(super) text: Vec<String>,
+    /// The indentation of the entry last kept as text, while its own list
+    /// items and deeper lines may follow.
+    text_entry: Option<usize>,
     /// The line being scanned, counted from 0.
     line: usize,
     /// The line each key was read from.
     pub(super) key_lines: std::collections::HashMap<String, usize>,
-    /// The first line no page property is read from, and why: an import
-    /// skips it, and a source buffer's save refuses it.
+    /// The first line no page property is read from, and why, which a source
+    /// buffer's save refuses.
     pub(super) unread: Option<(usize, String)>,
-    /// Whether a line named a property key, read or not.
-    pub(super) named_a_key: bool,
+    /// Whether a line named a property key as it is, read or not.
+    named_a_key: bool,
+    /// Whether a line named one but for its spaces.
+    named_with_spaces: bool,
     /// A file's front matter, which reads the [`FILE_KEYS`].
     file: bool,
 }
@@ -330,12 +318,13 @@ impl<'a> FrontmatterScan<'a> {
             warnings,
             block: None,
             pending_seq: None,
-            skipped_array: 0,
-            skipped_invalid: 0,
+            text: Vec::new(),
+            text_entry: None,
             line: 0,
             key_lines: std::collections::HashMap::new(),
             unread: None,
             named_a_key: false,
+            named_with_spaces: false,
             file,
         }
     }
@@ -345,25 +334,71 @@ impl<'a> FrontmatterScan<'a> {
         self.unread.get_or_insert((self.line, why));
     }
 
-    /// Commit a finished block-style sequence into `pairs` (de-dup aware),
-    /// joining its items into a comma-separated scalar. A sequence with no
-    /// items (`key:` with nothing following) commits as an empty scalar,
-    /// matching the prior `key:` (empty value) behaviour. The unjoined items
-    /// are ALSO recorded into `list_items` so a consumer needing exact
-    /// item boundaries (an item may itself contain a literal comma) doesn't
-    /// have to re-split the lossy joined scalar.
+    /// Keep `line`, untrimmed `raw`, as text: `why` is what it is instead of a
+    /// property. The lines that belong to it follow it
+    /// ([`Self::absorb_text_line`]).
+    fn keep_as_text(&mut self, line: &str, raw: &str, why: &str) {
+        self.note_unread(format!("`{line}` {why}"));
+        self.warnings
+            .push(format!("front matter `{line}` was kept as text: it {why}"));
+        self.text.push(line.to_string());
+        self.text_entry = Some(frontmatter_indent_of(raw));
+    }
+
+    /// Append the untrimmed `raw` to the entry kept as text before it when it
+    /// is one of its list items or indented below it.
+    fn absorb_text_line(&mut self, raw: &str) -> bool {
+        let line = raw.trim();
+        let belongs = self
+            .text_entry
+            .is_some_and(|indent| is_sequence_item(line) || frontmatter_indent_of(raw) > indent);
+        if belongs {
+            self.text.push(raw.trim_end().to_string());
+        } else {
+            self.text_entry = None;
+        }
+        belongs
+    }
+
+    /// Commit `key`'s value into `pairs`. A key keeps its FIRST value: a later
+    /// one is kept as text, with a warning. Returns whether it was the first.
+    fn commit(&mut self, key: String, value: String) -> bool {
+        if self.seen.insert(key.clone()) {
+            self.pairs.push((key, value));
+            return true;
+        }
+        let kept = if value.is_empty() {
+            ""
+        } else {
+            self.text.push(format!("{key}: {value}"));
+            ", and the other as text"
+        };
+        self.warnings.push(format!(
+            "frontmatter key '{key}' appears more than once; keeping the first value{kept}"
+        ));
+        false
+    }
+
+    /// Commit a finished block scalar, joining its captured continuation
+    /// lines. Literal (`|`) joins with newlines; folded (`>`) joins with
+    /// spaces. Chomping (`-`/`+`) is accepted at parse time but has no effect on
+    /// the joined value: it is never given a trailing newline (we never append
+    /// one), so clip/keep/strip all yield the same newline-free text.
+    fn commit_block(&mut self, b: BlockScalar) {
+        let joined = b.lines.join(if b.folded { " " } else { "\n" });
+        self.commit(b.key, joined);
+    }
+
+    /// Commit a finished block-style sequence, joining its items into a
+    /// comma-separated scalar. A sequence with no items (`key:` with nothing
+    /// following) commits as an empty scalar. The unjoined items are ALSO
+    /// recorded into `list_items` so a consumer needing exact item boundaries
+    /// (an item may itself contain a literal comma) doesn't have to re-split
+    /// the lossy joined scalar.
     fn commit_seq(&mut self, seq: PendingSeq) {
         let joined = seq.items.join(", ");
-        if self.seen.insert(seq.key.clone()) {
-            if !seq.items.is_empty() {
-                self.list_items.insert(seq.key.clone(), seq.items);
-            }
-            self.pairs.push((seq.key, joined));
-        } else {
-            self.warnings.push(format!(
-                "frontmatter key '{}' appears more than once; keeping the first value",
-                seq.key
-            ));
+        if self.commit(seq.key.clone(), joined) && !seq.items.is_empty() {
+            self.list_items.insert(seq.key, seq.items);
         }
     }
 
@@ -390,19 +425,18 @@ impl<'a> FrontmatterScan<'a> {
             return true;
         }
         let finished = self.block.take().expect("block present");
-        commit_block(finished, &mut self.pairs, &mut self.seen, self.warnings);
+        self.commit_block(finished);
         false
     }
 
     /// Append a `- item` block-sequence element to the open sequence, so
     /// block-style `aliases:` / `tags:` round-trip exactly as the inline
     /// `[a, b]` form does. A `- item` with NO open sequence (a stray bullet)
-    /// is parse-and-ignored with a warning. A bare `-` (empty element) is a
+    /// is kept as text. A bare `-` (empty element) is a
     /// no-op element.
-    fn absorb_sequence_item(&mut self, line: &str) {
+    fn absorb_sequence_item(&mut self, line: &str, raw: &str) {
         let Some(seq) = self.pending_seq.as_mut() else {
-            self.skipped_array += 1;
-            self.note_unread(format!("`{line}` is a list item under no key"));
+            self.keep_as_text(line, raw, "is a list item under no key");
             return;
         };
         let item = strip_yaml_quotes(line.strip_prefix("- ").unwrap_or("").trim());
@@ -418,24 +452,32 @@ impl<'a> FrontmatterScan<'a> {
     fn parse_entry_line(&mut self, line: &str, raw: &str) {
         let Some((key_raw, value_raw)) = line.split_once(':') else {
             // No colon: not a `key: value` scalar (e.g. a stray scalar or
-            // malformed line). Surface it rather than silently swallow.
-            self.skipped_invalid += 1;
-            self.note_unread(format!("`{line}` is not a `key: value` line"));
+            // malformed line).
+            self.keep_as_text(line, raw, "is not a `key: value` line");
             return;
         };
+        // A name's spaces are hyphens: `Reading time` is `Reading-time`.
+        let spaced = key_raw.trim().contains(char::is_whitespace);
+        let name = key_raw.split_whitespace().collect::<Vec<_>>().join("-");
         // Obsidian's older singular keys name the page's aliases and tags.
-        let key = match key_raw.trim() {
+        let key = match name.as_str() {
             "alias" => "aliases",
             "tag" => "tags",
             key => key,
         };
         if !is_property_key(key) {
-            self.skipped_invalid += 1;
-            self.note_unread(format!("`{line}` is not a `key: value` line"));
+            self.keep_as_text(line, raw, UNREADABLE_NAME);
             return;
         }
-        self.named_a_key = true;
+        self.named_a_key |= !spaced;
+        self.named_with_spaces |= spaced;
         if is_reserved_line_key(key) && !(self.file && file_reads(key, true)) {
+            // Only its own spelling is the exporter's: `Created at` is a name
+            // another app gave.
+            if spaced {
+                self.keep_as_text(line, raw, "names a property the app keeps for itself");
+                return;
+            }
             // Exporter-managed key — silently filtered (it is never meant
             // to round-trip as a user property).
             self.note_unread(format!("`{key}` is kept by the app, not the front matter"));
@@ -472,8 +514,8 @@ impl<'a> FrontmatterScan<'a> {
         // (`set_property_in_tx` stamps one row per key; duplicate keys would
         // collapse under its INSERT-OR-REPLACE, so multiple pairs are NOT a
         // viable representation — one joined value is). A flow MAPPING
-        // (`{a: b}`) has no single sensible scalar projection and stays
-        // skipped-with-warning.
+        // (`{a: b}`) has no single sensible scalar projection and is kept
+        // as text.
         if value_trimmed.starts_with('[') && value_trimmed.ends_with(']') {
             self.commit_seq(PendingSeq {
                 key: key.to_string(),
@@ -482,10 +524,7 @@ impl<'a> FrontmatterScan<'a> {
             return;
         }
         if value_trimmed.starts_with('{') && value_trimmed.ends_with('}') {
-            self.skipped_array += 1;
-            self.note_unread(format!(
-                "`{line}` is a mapping, which a property cannot hold"
-            ));
+            self.keep_as_text(line, raw, "is a mapping, which a property cannot hold");
             return;
         }
 
@@ -503,47 +542,38 @@ impl<'a> FrontmatterScan<'a> {
             });
             return;
         }
-        if !self.seen.insert(key.to_string()) {
-            self.warnings.push(format!(
-                "frontmatter key '{key}' appears more than once; keeping the first value"
-            ));
-            return;
-        }
-        self.pairs.push((key.to_string(), value));
+        self.commit(key.to_string(), value);
     }
 
-    /// Flush whatever is still open at end of input and append the aggregate
-    /// skip warnings.
+    /// Flush whatever is still open at end of input.
     fn finish(&mut self) {
         if let Some(b) = self.block.take() {
-            commit_block(b, &mut self.pairs, &mut self.seen, self.warnings);
+            self.commit_block(b);
         }
         if let Some(seq) = self.pending_seq.take() {
             self.commit_seq(seq);
         }
-        let (skipped_array, skipped_invalid) = (self.skipped_array, self.skipped_invalid);
-        if skipped_array > 0 {
-            self.warnings.push(format!(
-                "{skipped_array} frontmatter line(s) used array/collection syntax \
-                 (not yet supported) and were ignored"
-            ));
-        }
-        if skipped_invalid > 0 {
-            self.warnings.push(format!(
-                "{skipped_invalid} frontmatter line(s) were not a valid `key: value` scalar \
-                 and were ignored"
-            ));
-        }
     }
 }
 
-/// Parse a leading YAML frontmatter block into page-property pairs.
+/// Why a front matter line whose name no property key can be is text.
+const UNREADABLE_NAME: &str =
+    "has a name that is not 1 to 64 of the letters a to z, digits, `-` and `_`";
+
+/// Whether the trimmed `line` is a YAML block-sequence element.
+fn is_sequence_item(line: &str) -> bool {
+    line.starts_with("- ") || line == "-"
+}
+
+/// Parse a leading YAML frontmatter block into page-property pairs, and the
+/// lines no property can hold.
 ///
 /// This is a deliberately HAND-ROLLED parser over a fixed YAML *subset* — not
 /// a general YAML implementation — chosen to avoid pulling in a YAML crate for
 /// the narrow round-trip the exporter produces. The supported (parsed) grammar
 /// is frozen as:
-///   * top-level `key: value` scalars (split on the FIRST `:` only);
+///   * top-level `key: value` scalars (split on the FIRST `:` only), the
+///     spaces inside a key read as hyphens;
 ///   * single- or double-quoted scalar values (one matching layer stripped);
 ///   * inline flow sequences `key: [a, b]` (joined to a comma-separated
 ///     scalar; quoted items split on top-level commas only);
@@ -552,18 +582,18 @@ impl<'a> FrontmatterScan<'a> {
 ///     a one-digit indent indicator (`|2`, `>2-`, …) — literal blocks join
 ///     with newlines, folded blocks with spaces.
 ///
-/// Explicitly REJECTED shapes are parse-and-warn (counted, never crash, never
-/// imported): stray block-sequence items `- item` with no owning `key:`,
-/// inline flow MAPPINGS `{a: b}`, nested maps, and anchors/aliases (`&a`/`*a`,
+/// Explicitly REJECTED shapes are kept as text, each with a warning naming it:
+/// stray block-sequence items `- item` with no owning `key:`, inline flow MAPPINGS `{a: b}`, nested maps, and anchors/aliases (`&a`/`*a`,
 /// which fail the `key: value` scalar test). Reserved/exporter-managed keys
 /// (see [`FRONTMATTER_RESERVED_KEYS`]) are silently filtered. Duplicate keys
-/// keep the FIRST value and warn.
+/// keep the FIRST value, warn, and keep the others as text.
 pub(super) fn parse_frontmatter(
     yaml: &str,
     list_items: &mut std::collections::HashMap<String, Vec<String>>,
     warnings: &mut Vec<String>,
-) -> Vec<(String, String)> {
-    scan_frontmatter(yaml, list_items, warnings, true).pairs
+) -> (Vec<(String, String)>, Vec<String>) {
+    let scan = scan_frontmatter(yaml, list_items, warnings, true);
+    (scan.pairs, scan.text)
 }
 
 /// [`parse_frontmatter`]'s scan, finished, so a source buffer can read which
@@ -582,13 +612,13 @@ pub(super) fn scan_frontmatter<'a>(
             continue;
         }
         let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') {
+        if line.is_empty() || scan.absorb_text_line(raw) || line.starts_with('#') {
             continue;
         }
         // A bare `- item` line is a YAML block-sequence element belonging to a
         // preceding `key:` with no inline value.
-        if line.starts_with("- ") || line == "-" {
-            scan.absorb_sequence_item(line);
+        if is_sequence_item(line) {
+            scan.absorb_sequence_item(line, raw);
             continue;
         }
         // Any non-sequence line ends an open block-style sequence: commit it

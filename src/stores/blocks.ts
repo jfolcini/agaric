@@ -6,6 +6,7 @@
 
 import { create } from 'zustand'
 
+import type { TextSpan } from '@/editor/click-caret'
 import { announce } from '@/lib/announcer'
 import { t } from '@/lib/i18n'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -24,6 +25,8 @@ export type ExtendDirection = 'up' | 'down'
 interface BlockStore {
   /** ID of the currently focused/editing block, or null. */
   focusedBlockId: string | null
+  /** The text to select once `focusedBlockId`'s editor opens; null for the editor's own caret. */
+  focusedSpan: TextSpan | null
   /** IDs of currently selected blocks (multi-select). */
   selectedBlockIds: string[]
   /**
@@ -40,8 +43,8 @@ interface BlockStore {
    */
   selectionFocusId: string | null
 
-  /** Set which block is focused (clears selection). */
-  setFocused: (blockId: string | null) => void
+  /** Set which block is focused (clears selection), and which of its text its editor opens on. */
+  setFocused: (blockId: string | null, span?: TextSpan) => void
 
   /** Toggle a block in/out of the selection (Ctrl+Click). */
   toggleSelected: (blockId: string) => void
@@ -102,13 +105,15 @@ export function selectIsPicking(
 
 export const useBlockStore = create<BlockStore>((set) => ({
   focusedBlockId: null,
+  focusedSpan: null,
   selectedBlockIds: [],
   selectionAnchorId: null,
   selectionFocusId: null,
 
-  setFocused: (blockId: string | null) => {
+  setFocused: (blockId, span) => {
     set({
       focusedBlockId: blockId,
+      focusedSpan: span ?? null,
       selectedBlockIds: [],
       selectionAnchorId: null,
       selectionFocusId: null,

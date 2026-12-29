@@ -13,6 +13,7 @@ import {
   markdownReferenceGroupKey,
   markdownReferenceKey,
 } from '@/editor/markdown-reference'
+import { shortcutText } from '@/lib/keyboard-config'
 
 interface MarkdownReferenceSheetProps {
   open: boolean
@@ -31,7 +32,9 @@ export function MarkdownReferenceSheet({
       id: entry.id,
       name: t(markdownReferenceKey(entry.id, 'title')),
       syntax: entry.typed,
-      description: t(markdownReferenceKey(entry.id, 'description')),
+      description: t(markdownReferenceKey(entry.id, 'description'), {
+        underlineKeys: shortcutText('underline'),
+      }),
     })),
   }))
   return (

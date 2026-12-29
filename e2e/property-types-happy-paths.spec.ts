@@ -209,7 +209,7 @@ test.describe('Chip row overflow @editor', () => {
     // `INLINE_PROPERTY_LIMITS.desktop` chips, then the rest as one badge.
     await expect(row.getByTestId('property-chip')).toHaveText(['K1:v1', 'K2:v2', 'K3:v3'])
     await expect(
-      row.getByRole('button', { name: 'Show all 8 properties (Ctrl+Shift+P)', exact: true }),
+      row.getByRole('button', { name: 'Show all 8 properties', exact: true }),
     ).toHaveText('+5')
   })
 })

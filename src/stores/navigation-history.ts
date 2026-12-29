@@ -29,6 +29,7 @@ import {
   type NavLocation,
   selectNavHistory,
   useNavigationStore,
+  type View,
 } from '@/stores/navigation'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -213,6 +214,13 @@ export function canStep(history: NavHistory, delta: -1 | 1): boolean {
 /** Whether Back has somewhere to go in the active space. */
 export function canNavigateBack(): boolean {
   return canStep(selectNavHistory(useNavigationStore.getState(), activeSpaceKey()), -1)
+}
+
+/** Whether Back or Forward opened the view on screen, unless Forward reached the newest entry. */
+export function steppedBackTo(view: View): boolean {
+  const { entries, index } = selectNavHistory(useNavigationStore.getState(), activeSpaceKey())
+  const here = entries[index]
+  return index < entries.length - 1 && here?.kind === 'view' && here.view === view
 }
 
 useNavigationStore.subscribe(scheduleRecord)

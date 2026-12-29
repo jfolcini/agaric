@@ -17,7 +17,7 @@ use crate::search_types::SearchScope;
 use agaric_core::error::AppError;
 
 use super::super::metadata_filter::MetadataPredicates;
-use super::constants::{FTS_QUERY_INFO_MS, FTS_QUERY_WARN_MS, SNIPPET_SQL_PROJECTION};
+use super::constants::{FTS_QUERY_INFO_MS, FTS_QUERY_WARN_MS, snippet_select_expr};
 use super::row::{FtsSearchRow, content_select_expr};
 use super::sanitizer::ParsedQuery;
 
@@ -147,20 +147,19 @@ pub(super) fn build_fts_fetch(
     // Additional parameters are appended after ?5 for parent_id, tag_ids,
     // and the space scope.
     // `snippet()` carries PUA sentinel boundaries (U+E000 open / U+E001 close,
-    // see SNIPPET_SQL_PROJECTION) around each match span. Column index 1 = the
+    // see `snippet_select_expr`) around each match span. Column index 1 = the
     // `stripped` column of `fts_blocks` (migration `0143_fts_ignore_accents.sql`).
-    // The window is 32 trigrams (≈ a few words); the leading / trailing `…`
-    // flag truncation. The frontend renders the result as React nodes, NEVER
-    // `dangerouslySetInnerHTML`.
+    // A leading / trailing `…` flags truncation. The frontend renders the
+    // result as React nodes, NEVER `dangerouslySetInnerHTML`.
     //
     // When the downstream pipeline will clear
     // `row.snippet` (toggle post-filter paths), project `NULL` instead
     // of calling `snippet()` so we don't pay the per-row tokenizer
     // walk just to throw the result away.
     let snippet_select = if with_snippet {
-        SNIPPET_SQL_PROJECTION
+        snippet_select_expr()
     } else {
-        "NULL as snippet"
+        "NULL as snippet".to_owned()
     };
     // The cursor tiebreak uses a RELATIVE epsilon.
     // Two ranks are treated as "equal" (and disambiguated by the

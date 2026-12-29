@@ -273,19 +273,14 @@ pub struct MatchOffset {
 ///
 /// Mirrors `ActiveBlockRow` column-for-column so the wire format is a
 /// strict superset (every field in `ActiveBlockRow` is reproduced
-/// verbatim) and adds `snippet` — the FTS5 [`snippet`] window with
+/// verbatim) and adds `snippet` — the text the editor shows, with
 /// #828 PUA sentinel boundaries (U+E000 open / U+E001 close) on every
 /// match span. The web UI parses the sentinels into React nodes (no
 /// `dangerouslySetInnerHTML`); the MCP search tool converts them back to
 /// `<mark>` / `</mark>` so the agent-facing contract is unchanged. See
 /// For the renderer contract.
 ///
-/// Appends `match_offsets: Vec<MatchOffset>` for the
-/// regex/whole-word offset rendering path; `#[serde(default)]` keeps
-/// The wire shape additive (pre-existing frontends see an empty array
-/// from absent payloads and fall through to the snippet path).
-///
-/// [`snippet`]: https://www.sqlite.org/fts5.html#the_snippet_function
+/// `match_offsets` index the raw `content`, for the MCP search tool.
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct SearchBlockRow {
     pub id: agaric_core::ulid::ActiveBlockId,
@@ -302,7 +297,8 @@ pub struct SearchBlockRow {
     pub due_date: Option<String>,
     pub scheduled_date: Option<String>,
     pub page_id: Option<String>,
-    /// FTS5 `snippet()` window for the matched block. `None` when the
+    /// The matched block's text as the editor shows it, names in place of
+    /// ids: whole when short, else a window around the match. `None` when the
     /// match has no content snippet (e.g. a page-title-only hit on a
     /// block with `content IS NULL`). Contains #828 PUA sentinel
     /// boundaries (U+E000 open / U+E001 close) around each match span —
@@ -311,13 +307,10 @@ pub struct SearchBlockRow {
     /// to `<mark>` / `</mark>`.
     #[serde(default)]
     pub snippet: Option<String>,
-    /// UTF-16 code-unit match offsets for the toggle
-    /// pipeline. Populated when any of the three search toggles
-    /// (`case_sensitive` / `whole_word` / `is_regex`) is on and the
-    /// post-FTS regex pass produced matches; empty otherwise. The
-    /// frontend prefers offsets over the snippet when both are
-    /// present, splitting `content` into React nodes (no
-    /// `dangerouslySetInnerHTML`). Capped at
+    /// UTF-16 code-unit offsets of the matches in the raw `content`, when
+    /// one of the three search toggles (`case_sensitive` / `whole_word` /
+    /// `is_regex`) is on or the query has a term under the trigram floor;
+    /// empty otherwise. Capped at
     /// `MAX_OFFSETS_PER_BLOCK` per row to bound IPC payload size on
     /// pathological patterns (e.g. `.` against a long block).
     #[serde(default)]

@@ -73,12 +73,16 @@ pub struct Ingest {
     /// Told the space folders that hold reading back, each time they change
     /// ([`super::MirrorState::hold_mass_change`]); none once the hold ends.
     pub notify_held: Arc<dyn Fn(Vec<String>) + Send + Sync>,
+    /// Told why the mirror is paused, each time that changes; none once it
+    /// writes again.
+    pub notify_paused: Arc<dyn Fn(Option<super::Pause>) + Send + Sync>,
 }
 
 impl Ingest {
     /// The app's: each ingest is sent to the webview as
     /// [`EVENT_MIRROR_INGESTED`], and its page as changed; the folders that
-    /// hold reading back as [`super::EVENT_MIRROR_HELD`].
+    /// hold reading back as [`super::EVENT_MIRROR_HELD`], and a pause as
+    /// [`super::EVENT_MIRROR_PAUSED`].
     pub fn for_app<R: tauri::Runtime>(
         handle: tauri::AppHandle<R>,
         pool: SqlitePool,
@@ -86,6 +90,7 @@ impl Ingest {
     ) -> Self {
         use crate::mcp::view_notify::{TauriViewChangeEmitter, ViewChangeEmitter};
         let held = handle.clone();
+        let paused = handle.clone();
         let notify = move |event: MirrorIngested| {
             let page_id = event.page_id.clone();
             crate::main_thread::emit(&handle, EVENT_MIRROR_INGESTED, event);
@@ -97,6 +102,9 @@ impl Ingest {
             notify: Arc::new(notify),
             notify_held: Arc::new(move |folders: Vec<String>| {
                 crate::main_thread::emit(&held, super::EVENT_MIRROR_HELD, folders);
+            }),
+            notify_paused: Arc::new(move |pause: Option<super::Pause>| {
+                crate::main_thread::emit(&paused, super::EVENT_MIRROR_PAUSED, pause);
             }),
         }
     }

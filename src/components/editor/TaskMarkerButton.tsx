@@ -6,8 +6,9 @@
 import { Check, X } from 'lucide-react'
 import type React from 'react'
 import { useId, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 
+import { Kbd } from '@/components/ui/kbd'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { MenuSheet } from '@/components/ui/menu-sheet'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
@@ -16,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useLongPress } from '@/hooks/useLongPress'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { haptic } from '@/lib/haptics'
+import { getShortcutKeys } from '@/lib/keyboard-config'
 import { shouldReduceMotion } from '@/lib/preferences'
 import {
   clickedTaskState,
@@ -295,9 +297,15 @@ export function TaskMarkerButton({
           </button>
         </TooltipTrigger>
         <TooltipContent side="bottom" sideOffset={4}>
-          {t(clicked === 'DONE' ? 'block.taskCompleteTip' : 'block.taskReopenTip', {
-            state: todoState,
-          })}
+          {clicked === 'DONE' ? (
+            <Trans
+              i18nKey="block.taskCompleteTip"
+              values={{ state: todoState }}
+              components={{ keys: <Kbd keys={getShortcutKeys('cycleTaskState')} /> }}
+            />
+          ) : (
+            t('block.taskReopenTip', { state: todoState })
+          )}
         </TooltipContent>
       </Tooltip>
       {menuOpen && (

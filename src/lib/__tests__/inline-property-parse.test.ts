@@ -15,10 +15,12 @@ import type { PropertyDefinition } from '@/lib/bindings'
 import {
   buildInlinePropertySetParams,
   foldPropertyKey,
+  knownSpelling,
   INLINE_PROPERTY_RESERVED_KEYS,
   isInlinePropertyKey,
   parseInlineProperties,
   stripPropertyLines,
+  typedPropertyKey,
 } from '../inline-property-parse'
 
 /**
@@ -550,5 +552,23 @@ describe('parseInlineProperties — what opens a fence', () => {
     expect(parseInlineProperties('``` a`b\nstatus:: active')).toEqual([
       { key: 'status', value: 'active', lineIndex: 1 },
     ])
+  })
+})
+
+describe('knownSpelling', () => {
+  it('is the key spelled so, else the one key that folds alike, else what was typed', () => {
+    const keys = ['due_date', 'Read-by', 'read_by', 'Team']
+    expect(knownSpelling('Due-Date', keys)).toBe('due_date')
+    expect(knownSpelling('Read-by', keys)).toBe('Read-by')
+    expect(knownSpelling('READ-BY', keys)).toBe('READ-BY')
+    expect(knownSpelling('other', keys)).toBe('other')
+    expect(knownSpelling('team', [...keys, 'Team'])).toBe('Team')
+  })
+})
+
+describe('typedPropertyKey', () => {
+  it('makes each run of spaces one hyphen, and none at the ends', () => {
+    expect(typedPropertyKey(' Reading  time spent ')).toBe('Reading-time-spent')
+    expect(typedPropertyKey('  ')).toBe('')
   })
 })

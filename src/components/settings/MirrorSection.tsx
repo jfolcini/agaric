@@ -28,10 +28,10 @@
  * and in the question a button moves focus to the switch, which sits in this
  * card, for a workflow such as renaming well-linked notes that wants it off.
  *
- * A tick that reads a file back emits `mirror:ingested`, and one that starts
- * or ends a hold `mirror:held`; the card reads its status again on either. A
- * tick that only writes emits nothing, so that shows the next time the card
- * mounts.
+ * A tick that reads a file back emits `mirror:ingested`, one that starts or
+ * ends a hold `mirror:held`, and one that pauses or resumes `mirror:paused`; the
+ * card reads its status again on each. A tick that only writes emits nothing,
+ * so that shows the next time the card mounts.
  *
  * Where the backend cannot mirror (`supported: false`, the mobile builds) the
  * card says so and offers no folder picker, which would only fail there.
@@ -52,7 +52,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SettingRow } from '@/components/ui/setting-row'
 import { ToggleRow } from '@/components/ui/toggle-row'
-import { MIRROR_HELD_EVENT, MIRROR_INGESTED_EVENT } from '@/hooks/useMirrorIngestEvents'
+import {
+  MIRROR_HELD_EVENT,
+  MIRROR_INGESTED_EVENT,
+  MIRROR_PAUSED_EVENT,
+} from '@/hooks/useMirrorIngestEvents'
 import { useTauriEventListener } from '@/hooks/useTauriEventListener'
 import { unwrap } from '@/lib/app-error'
 import {
@@ -128,6 +132,7 @@ export function MirrorSection(): React.ReactElement | null {
   }
   useTauriEventListener(MIRROR_INGESTED_EVENT, reload, { enabled: inTauri })
   useTauriEventListener(MIRROR_HELD_EVENT, reload, { enabled: inTauri })
+  useTauriEventListener(MIRROR_PAUSED_EVENT, reload, { enabled: inTauri })
 
   const run = useCallback(
     async (action: Action) => {

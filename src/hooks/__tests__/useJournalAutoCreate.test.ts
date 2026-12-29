@@ -116,6 +116,21 @@ describe('useJournalAutoCreate', () => {
       expect(probeCalls()).toHaveLength(1)
     })
 
+    it('hears its key on a Russian keyboard, and not in a chord', async () => {
+      const opts = makeOptions({ pageMapFetchedThisMount: true, hasJournalTemplate: true })
+      renderHook(() => useJournalAutoCreate(opts))
+      const press = (init: KeyboardEventInit) =>
+        act(() => {
+          document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
+        })
+      press({ key: 'n', code: 'KeyN', ctrlKey: true })
+      expect(probeCalls()).toHaveLength(0)
+      press({ key: 'т', code: 'KeyN' })
+      await waitFor(() => {
+        expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+      })
+    })
+
     it('a create from the fresh map claims the date, so the shortcut does not create again', async () => {
       const opts = makeOptions({ pageMapFetchedThisMount: true })
       renderHook(() => useJournalAutoCreate(opts))

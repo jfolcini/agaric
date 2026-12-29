@@ -51,6 +51,8 @@ pub use constants::{MAX_QUERY_LEN, MAX_SEARCH_RESULTS};
 // search tool).
 pub use constants::{SNIPPET_HL_CLOSE, SNIPPET_HL_OPEN};
 
+pub(in crate::fts) use constants::SNIPPET_WHOLE_CHARS;
+
 // Shared `content` SELECT-expression builder (used by `toggle_filter`).
 pub(in crate::fts) use row::content_select_expr;
 

@@ -14,11 +14,20 @@
 /// contract is unchanged.
 pub const SNIPPET_HL_OPEN: char = '\u{E000}';
 pub const SNIPPET_HL_CLOSE: char = '\u{E001}';
-/// The `snippet(...)` SQL projection, shared by the production query and the
-/// test mirror so the two never drift. Keep the inline sentinels in sync
-/// with SNIPPET_HL_OPEN / SNIPPET_HL_CLOSE above.
-pub(crate) const SNIPPET_SQL_PROJECTION: &str =
-    "snippet(fts_blocks, 1, '\u{E000}', '\u{E001}', '…', 32) as snippet";
+/// The longest text, in letters, a row shows whole; a longer one is cut around its match.
+pub(in crate::fts) const SNIPPET_WHOLE_CHARS: usize = 200;
+
+/// The SQL projection of a row's snippet: a short block whole with its matches
+/// marked, a longer one in the widest window `snippet()` takes, which counts
+/// the index's trigrams, so about as many letters.
+pub(super) fn snippet_select_expr() -> String {
+    format!(
+        "CASE WHEN length(fts.stripped) <= {SNIPPET_WHOLE_CHARS} \
+         THEN highlight(fts_blocks, 1, '{SNIPPET_HL_OPEN}', '{SNIPPET_HL_CLOSE}') \
+         ELSE snippet(fts_blocks, 1, '{SNIPPET_HL_OPEN}', '{SNIPPET_HL_CLOSE}', '…', 64) \
+         END as snippet"
+    )
+}
 
 // ---------------------------------------------------------------------------
 // Per-FTS-query timing thresholds
