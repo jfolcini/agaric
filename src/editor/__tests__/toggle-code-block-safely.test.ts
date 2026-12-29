@@ -19,6 +19,7 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { describe, expect, it } from 'vitest'
 
+import { openPage, rowsOf } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
 
 /**
@@ -97,6 +98,25 @@ describe('toggleCodeBlockSafely', () => {
     const toggle = calls.find((c) => c.method === 'toggleCodeBlock')
     // `undefined` (a bare attributes arg) — TipTap treats this as "no attrs".
     expect(toggle?.args).toEqual([undefined])
+  })
+
+  it.each([
+    ['> one\n> two', '```js\none\ntwo\n```'],
+    ['> [!TIP] run *it*', '```js\nrun it\n```'],
+    ['> see [[01J00000000000000000000009]]', '```js\nsee [[01J00000000000000000000009]]\n```'],
+  ])('makes all of %j one code block, the caret at its end', (stored, code) => {
+    const editor = openPage([
+      ['01J00000000000000000000001', 0, stored],
+      ['01J00000000000000000000002', 0, 'next'],
+    ])
+    editor.commands.setTextSelection(4)
+
+    toggleCodeBlockSafely(editor, { language: 'js' })
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual([code, 'next'])
+    editor.commands.insertContent('!')
+    expect(rowsOf(editor.state.doc)[0]?.[2]).toBe(code.replace('\n```', '!\n```'))
+    editor.destroy()
   })
 
   it('passes the language attribute through to toggleCodeBlock', () => {

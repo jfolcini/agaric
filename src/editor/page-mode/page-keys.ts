@@ -23,7 +23,7 @@ import {
   joinTextblockBackward,
   joinTextblockForward,
 } from '@tiptap/pm/commands'
-import type { Node as PMNode, NodeType, ResolvedPos } from '@tiptap/pm/model'
+import { Fragment, type Node as PMNode, type NodeType, type ResolvedPos } from '@tiptap/pm/model'
 import {
   type Command,
   EditorState,
@@ -40,6 +40,7 @@ import { emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
 import { propertyPickerPluginKey } from '@/editor/extensions/property-picker'
 import { queryPickerPluginKey } from '@/editor/extensions/query-picker'
 import { openSlashPicker, slashCommandPluginKey } from '@/editor/extensions/slash-command'
+import { parse, serialize } from '@/editor/markdown-serializer'
 import {
   hiddenBlocks,
   isCollapsed,
@@ -47,6 +48,7 @@ import {
   withSections,
 } from '@/editor/page-mode/page-collapse'
 import {
+  blockDocJson,
   depthOf,
   firstTokenPos,
   insideListOrTable,
@@ -65,6 +67,7 @@ import {
   findPrevSiblingAt,
   indentTooDeep,
 } from '@/lib/block-tree-ops'
+import { type BlockTypeToken, convertBlockContent } from '@/lib/block-type-convert'
 import { isTabIndentEnabled } from '@/lib/editor-preferences'
 import { t } from '@/lib/i18n'
 import { headingChordLevel, matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -313,7 +316,17 @@ function headingBlocks(view: EditorView, level: number): void {
     const opening = block.child(0)
     if (index < first || index > last) return
     if (opening.type.name === 'paragraph' || opening.type === heading) {
-      tr.setNodeMarkup(pos + 1, heading, { level })
+      tr.setNodeMarkup(tr.mapping.map(pos + 1), heading, { level })
+    } else if (['blockquote', 'bulletList', 'orderedList'].includes(opening.type.name)) {
+      const text = convertBlockContent(
+        serialize(blockDocJson(block)),
+        `h${level}` as BlockTypeToken,
+      )
+      const content = Fragment.fromJSON(state.schema, parse(text).content)
+      const from = tr.mapping.map(pos + 1)
+      tr.replaceWith(from, from + block.content.size, content)
+      if (state.selection.empty)
+        tr.setSelection(TextSelection.near(tr.doc.resolve(from + content.size), -1))
     }
   })
   if (tr.docChanged) view.dispatch(tr.scrollIntoView())

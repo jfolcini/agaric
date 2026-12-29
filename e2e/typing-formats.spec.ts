@@ -228,14 +228,20 @@ for (const mode of MODES) {
       })
     }
 
-    test('the callout menu wraps every line and unwraps code', async ({ page }) => {
-      const pageId = await edit(page, mode, ['first line\nsecond line', '```js\nlet a\n```'])
+    test('the callout menu wraps every line', async ({ page }) => {
+      const pageId = await edit(page, mode, ['first line\nsecond line'])
       await turnInto(page, 'Callout', 'callout-type-tip')
       await expect(page.locator('[data-callout-type="tip"], .callout-tip').first()).toBeVisible()
       await page.keyboard.press('Escape')
       await expect
         .poll(async () => (await backendTexts(page, pageId))[0])
         .toBe('> [!TIP] first line\n> second line')
+    })
+
+    test('code made a callout is plain lines in it', async ({ page }) => {
+      const pageId = await edit(page, mode, ['```js\nlet a\nlet b\n```'])
+      await turnInto(page, 'Callout', 'callout-type-tip')
+      await expectStored(page, mode, pageId, ['> [!TIP] let a\n> let b'])
     })
 
     test('a quote made code is code, not a quote around it', async ({ page }) => {
@@ -246,7 +252,7 @@ for (const mode of MODES) {
         .first()
         .click()
       await expect(page.locator(`${editorOf(mode)} pre`)).toBeVisible()
-      await expectStored(page, mode, pageId, ['```\nrun it\n```'])
+      await expectStored(page, mode, pageId, ['```\nrun it \n```'])
     })
 
     test('editing a line keeps the address of a link on code', async ({ page }) => {

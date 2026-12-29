@@ -31,7 +31,6 @@ import {
   type BlockTypeToken,
   convertBlockContent,
   detectBlockType,
-  stripBlockMarker,
   turnIdToBlockType,
 } from '@/lib/block-type-convert'
 import { EMBED_TOKEN_PREFIX } from '@/lib/embed-token'
@@ -69,17 +68,16 @@ async function clearListStyleFor(ctx: SlashCommandContext, failKey: string): Pro
 
 function handleHeading(ctx: SlashCommandContext, level: number): Promise<void> {
   return holdUndoWhile(ctx.rootParentId, async () => {
-    const stripped = readCurrentContent(ctx).replace(/^#{1,6}\s/, '')
-    const newContent = `${'#'.repeat(level)} ${stripped}`
+    const newContent = convertBlockContent(readCurrentContent(ctx), `h${level}` as BlockTypeToken)
     if (!(await applyContentEdit(ctx, newContent, 'blockTree.setHeadingFailed'))) return
     await clearListStyleFor(ctx, 'blockTree.clearListStyleFailed')
   })
 }
 
-function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
+/** `/callout` and the toolbar's callout picker. A callout's new type replaces the one it had. */
+export function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
   return holdUndoWhile(ctx.rootParentId, async () => {
-    // A callout's variant replaces the marker it had, as the toolbar's does.
-    const newContent = `> [!${calloutType.toUpperCase()}] ${stripBlockMarker(readCurrentContent(ctx))}`
+    const newContent = convertBlockContent(readCurrentContent(ctx), 'callout', calloutType)
     if (!(await applyContentEdit(ctx, newContent, 'slash.calloutFailed'))) return
     await clearListStyleFor(ctx, 'slash.calloutFailed')
   })

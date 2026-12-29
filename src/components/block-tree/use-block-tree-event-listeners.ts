@@ -39,14 +39,13 @@ import {
   readCurrentContent,
 } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type { SlashCommandContext } from '@/components/block-tree/use-block-slash-commands/types'
-import { handleDivider } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
+import {
+  handleCallout,
+  handleDivider,
+} from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
-import {
-  type BlockTypeToken,
-  convertBlockContent,
-  stripBlockMarker,
-} from '@/lib/block-type-convert'
+import { type BlockTypeToken, convertBlockContent } from '@/lib/block-type-convert'
 import {
   contentShowsListMarker,
   type ListStyle,
@@ -210,25 +209,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       // stray payload can't inject arbitrary `[!TEXT]`.
       const raw = (detail as { type?: string } | undefined)?.type
       const type = raw && CALLOUT_TYPES.has(raw) ? raw : 'info'
-      const ctx = buildCtx(blockId)
-      void holdUndoWhile(rootParentId, async () => {
-        // Strip any existing block marker first so re-applying a callout
-        // (e.g. changing an existing callout's type via the Turn-into contextual
-        // picker) REPLACES the marker rather than nesting `> [!X] > [!Y] …`.
-        const written = await applyContentEdit(
-          ctx,
-          `> [!${type.toUpperCase()}] ${stripBlockMarker(readCurrentContent(ctx))}`,
-          'slash.calloutFailed',
-        )
-        if (!written) return
-        try {
-          // In the edit's undo entry.
-          notifyUndo(rootParentId, await setListStyle(blockId, listStyleForBlockType('callout')))
-        } catch (err) {
-          logger.error('BlockTree', 'setListStyle (callout) failed', { blockId }, err)
-          notify.error(t('slash.calloutFailed'))
-        }
-      })
+      void handleCallout(buildCtx(blockId), type)
     }
 
     // Turn-into menu: convert the focused block to `detail.type`

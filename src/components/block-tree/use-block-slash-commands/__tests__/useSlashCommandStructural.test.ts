@@ -114,7 +114,11 @@ describe('useSlashCommandStructural — headings', () => {
   it.each([
     ['### already-h3', '# already-h3'],
     ['Issue # 12', '# Issue # 12'],
-  ])('h1 replaces only a heading marker the block starts with: %s', async (content, toText) => {
+    ['> A quote', '# A quote'],
+    ['> [!TIP] A tip', '# A tip'],
+    ['- An item', '# An item'],
+    ['```js\nlet a\n```', '# let a'],
+  ])('h1 replaces only the marker the block starts with: %s', async (content, toText) => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
     ctx.pageStore.setState({
@@ -181,6 +185,19 @@ describe('useSlashCommandStructural — callouts, and the list style they and he
       toText: expected,
       baseText: 'careful',
     })
+  })
+
+  it.each([
+    ['one\ntwo', '> [!INFO] one\n> two'],
+    ['> [!TIP] one\n> two', '> [!INFO] one\n> two'],
+    ['```js\nlet a\nlet b\n```', '> [!INFO] let a\n> let b'],
+  ])('/callout takes every line of %j', async (content, toText) => {
+    const { result } = renderHook(() => useSlashCommandStructural())
+    const { ctx, pageStore } = makeSyntheticCtx({
+      blocks: [{ id: 'BLOCK_1', content, parent_id: 'PAGE_1' }],
+    })
+    await result.current.exact['callout']?.(ctx, { id: 'callout', label: 'Callout' })
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.content).toBe(toText)
   })
 
   // A heading or a callout is not a list: like every Turn into target but the two

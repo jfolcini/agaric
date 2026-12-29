@@ -1,4 +1,9 @@
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { TextSelection } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
+
+import { serialize } from '@/editor/markdown-serializer'
+import type { DocNode } from '@/editor/types'
 
 /**
  * Shared "toggle code block" chain used by the keyboard shortcut, toolbar
@@ -35,6 +40,7 @@ import type { Editor } from '@tiptap/react'
  * (where doc-end is no longer the toggled node's end).
  */
 export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: string }): void {
+  if (quoteToCode(editor, attributes)) return
   const chain = editor.chain().focus().toggleCodeBlock(attributes)
   // Single-node doc: doc-end is the toggled node's end, so the workaround is
   // safe. Multi-node doc: skip it — toggleCodeBlock keeps the caret inside
@@ -46,4 +52,36 @@ export function toggleCodeBlockSafely(editor: Editor, attributes?: { language: s
     chain.focus('end')
   }
   chain.run()
+}
+
+/** A chip or an image, which code holds as it is stored; a line break. */
+function leafSource(leaf: PMNode): string {
+  if (leaf.type.name === 'hardBreak') return '\n'
+  const paragraph = { type: 'paragraph', content: [leaf.toJSON()] }
+  return serialize({ type: 'doc', content: [paragraph] } as DocNode)
+}
+
+/** Make the quote or callout the caret is in one code block of its lines: toggled inside it, only the caret's would be. */
+function quoteToCode(editor: Editor, attributes?: { language: string }): boolean {
+  const $from = editor.state?.selection?.$from
+  if (!$from || $from.parent.type.spec.code) return false
+  for (let depth = 1; depth < $from.depth; depth += 1) {
+    const quote = $from.node(depth)
+    if (quote.type.name !== 'blockquote') continue
+    const from = $from.before(depth)
+    const text = quote.textBetween(0, quote.content.size, '\n', leafSource)
+    return editor
+      .chain()
+      .focus()
+      .command(({ tr, state }) => {
+        const { codeBlock } = state.schema.nodes
+        if (!codeBlock) return false
+        const code = codeBlock.create(attributes, text === '' ? null : state.schema.text(text))
+        tr.replaceWith(from, from + quote.nodeSize, code)
+        tr.setSelection(TextSelection.create(tr.doc, from + 1 + text.length))
+        return true
+      })
+      .run()
+  }
+  return false
 }

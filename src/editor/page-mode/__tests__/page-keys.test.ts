@@ -325,6 +325,36 @@ describe('the heading chords', () => {
     ])
   })
 
+  it('take the signs of a quote, a callout and a list off', () => {
+    const ed = build([
+      [A, 0, '> a'],
+      [B, 1, '> [!TIP] b'],
+      [C, 0, '- c'],
+      [D, 0, 'd'],
+    ])
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: posIn(ed, 2, 3) })
+
+    press(ed, ...heading(3))
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '### a'],
+      [B, 1, '### b'],
+      [C, 0, '### c'],
+      [D, 0, 'd'],
+    ])
+  })
+
+  it('leave the caret at the end of a quote made a heading', () => {
+    const ed = build([
+      [A, 0, '> a'],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 0, 1)
+    press(ed, ...heading(1))
+    type(ed, '!')
+    expect(rowsOf(ed.state.doc)[0]).toEqual([A, 0, '# a!'])
+  })
+
   it('take a list block out of its list, as a heading does', () => {
     const rows: Row[] = [[A, 0, 'a']]
     const bullet: PropertyRow = {
