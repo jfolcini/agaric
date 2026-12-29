@@ -529,7 +529,8 @@ export function useBlockActionOrchestration({
       if (idx > 0) {
         const prevBlock = collapsedVisible[idx - 1] as (typeof collapsedVisible)[number]
         focusNeighbour(prevBlock, caretX, 'last')
-      } else if (idx === 0) {
+      } else if (idx === 0 && caretX !== undefined) {
+        // Up, not Left: the title is the line above.
         const editor = rovingEditorRef.current.editor
         if (editor) focusTitleAbove(editor.view.dom)
       }
