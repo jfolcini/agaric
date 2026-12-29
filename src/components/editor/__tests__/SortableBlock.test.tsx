@@ -4419,7 +4419,7 @@ describe('SortableBlock error paths', () => {
     expect(screen.queryByTestId('ref-picker')).not.toBeInTheDocument()
   })
 
-  it('a failed page read for a ref property shows an empty ref picker', async () => {
+  it('a failed page read for a ref property says so, and its picker offers no new page', async () => {
     const user = userEvent.setup()
 
     // listPropertyDefs succeeds, returning a ref-type definition
@@ -4451,8 +4451,12 @@ describe('SortableBlock error paths', () => {
       expect(screen.getByTestId('ref-picker')).toBeInTheDocument()
     })
 
-    expect(await screen.findByText(t('properties.refPickerEmptyTitle'))).toBeInTheDocument()
+    await waitFor(() =>
+      expect(mockNotify.error).toHaveBeenCalledWith(t('pageProperty.loadPagesFailed')),
+    )
     expect(mockListAllPages).toHaveBeenCalledWith({ kind: 'active', space_id: 'SPACE_1' }, null)
+    await user.type(screen.getByRole('textbox', { name: t('block.searchPages') }), 'Meet')
+    expect(screen.queryByTestId('ref-picker-create-page')).not.toBeInTheDocument()
   })
 
   // Replaces the previous `listAttachments rejection does not

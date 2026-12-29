@@ -15,15 +15,18 @@ import {
   afterFrame,
   expect,
   ipc,
+  keepBackChannel,
   openPage,
   openPageMobile,
   openPageProperties,
   pageTitle,
+  pressBack,
   settleBackend,
   test,
   waitForBoot,
   writeQueryBlock,
 } from './helpers'
+import { openInPageMode, seedPage } from './page-mode'
 
 const BLOCK = SEED_IDS.BLOCK_GS_5
 const PAGE = 'Getting Started'
@@ -401,6 +404,36 @@ test.describe('Property fields keep what is typed @editor @search', () => {
     expect(await stored(page, 'memo')).toBe('call back')
   })
 
+  test('a chip renamed by keys keeps the focus under its new name', async ({ page }) => {
+    await set(page, 'memo', { value_text: 'call back' })
+    await open(page)
+    await chipName(page, 'Memo').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('textbox', { name: 'Rename property', exact: true })).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('note')
+    await page.keyboard.press('Enter')
+    await expect(chipName(page, 'Note')).toBeFocused()
+    expect(await stored(page, 'note')).toBe('call back')
+  })
+
+  test('page mode stays where it was scrolled to after a chip’s edit', async ({ page }) => {
+    const lines = Array.from({ length: 40 }, (_, i) => [0, `line ${i}`] as const)
+    const { ids } = await seedPage(page, 'Long page', lines)
+    await set(page, 'memo', { value_text: 'call back' }, ids[30])
+    await openInPageMode(page, 'Long page', lines.length)
+    const line = page.getByText('line 30', { exact: true })
+    await line.click()
+    const top = async () => Math.round((await line.boundingBox())?.y ?? -1)
+    const before = await top()
+    await page.getByRole('button', { name: 'Memo: call back', exact: true }).click()
+    await chipField(page).fill('call Ana')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Memo: call Ana', exact: true })).toBeVisible()
+    await afterFrame(page)
+    expect(await top()).toBe(before)
+  })
+
   test('the editor of a chip opens under the chip', async ({ page }) => {
     await set(page, 'memo', { value_text: 'call back' })
     await set(page, 'website', { value_text: 'somewhere' })
@@ -459,7 +492,28 @@ test.describe('Property chips on a phone @editor @mobile', () => {
   })
 
   test.beforeEach(async ({ page }) => {
+    await keepBackChannel(page)
     await waitForBoot(page)
+  })
+
+  test('Android’s Back keeps what is typed in a chip and in a list', async ({ page }) => {
+    await define(page, 'people', 'text', { multiple: true })
+    await set(page, 'people', { value_list: ['Ana'] }, PAGE_ID)
+    await set(page, 'memo', { value_text: 'call back' })
+    await settleBackend(page)
+    await openPageMobile(page, PAGE)
+    await chipValue(page, 'Memo: call back').tap()
+    const sheet = activeSheet(page)
+    await sheet.getByRole('textbox').fill('call Ana')
+    await pressBack(page)
+    await expect(sheet).toHaveCount(0)
+    await expect.poll(() => stored(page, 'memo')).toBe('call Ana')
+
+    const dialog = await openPageProperties(page)
+    await dialog.getByPlaceholder('Add an item').fill('Bob')
+    await pressBack(page)
+    await expect(dialog).toHaveCount(0)
+    await expect.poll(() => stored(page, 'people', PAGE_ID)).toEqual(['Ana', 'Bob'])
   })
 
   test('a long address stays inside the page with its open button', async ({ page }) => {

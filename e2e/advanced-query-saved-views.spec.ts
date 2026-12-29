@@ -398,7 +398,7 @@ test('a view shown as a table keeps its order, columns and filters, and its copy
   await table.getByRole('button', { name: 'Options for Rating' }).click()
   await page.getByRole('button', { name: 'Filter…' }).click()
   await chooseSelectOption(page, 'What to ask', '≥')
-  await page.getByRole('spinbutton', { name: 'Value' }).fill('7')
+  await page.getByRole('textbox', { name: 'Value', exact: true }).fill('7')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   const expectBest = async (where: Locator) => {
     await expect(rowsOf(where)).toHaveText([/book0.*9/, /book1.*8/, /book2.*7/])

@@ -141,7 +141,7 @@ It is a side sheet on the focused block, a bottom sheet on a phone.
 
 - The due and scheduled dates, when set, come first, each with a date field and a clear button.
 - Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, the date editor for a date, a date and a time for a date and time, the options for a select, item chips for a list, and a field for a number or text, saved on Enter or when you leave it.
-  Escape puts back what the field held, and the next one closes the drawer; clearing the field removes the property.
+  Escape puts back what the field held, and the next one closes the drawer (Android's Back saves what is typed); clearing the field removes the property.
   A number takes a comma or a point (`1,5` is 1.5), and what is not a number is refused with a message and the old value comes back.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
   Values the app keeps for itself, such as a bookmark's place, a page's icon or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
@@ -161,7 +161,7 @@ Set properties appear as chips on the block:
 - A long value is cut with *…*, and its tooltip has all of it; the open-link button stays.
 - Click a chip's key to rename the key, and its value to open the inline editor for that property: the options for a select, the page picker for a ref, the date editor for a date, a date and a time for a date and time, and a text field for the rest.
   It opens under the chip, or in a sheet on a phone.
-  Enter or a click elsewhere saves what you typed; Escape drops it.
+  Enter, a click elsewhere or Android's Back saves what you typed; Escape drops it.
   What cannot be saved stays in the field with the reason under it; a second click elsewhere drops it.
   A key the block already has is refused as a new name, so no value is overwritten.
 - Priority, due and scheduled dates have their own chips: the priority label, and a date chip per kind, a flag for the due date (red once past, amber today, neutral once the task is finished or cancelled) and a calendar with a clock for the scheduled date (neutral: colour is for urgency).

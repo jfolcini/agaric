@@ -73,7 +73,8 @@ export interface RefPickerEditorState {
   setOpen: (v: boolean) => void
   search: string
   setSearch: (v: string) => void
-  pages: PageHeading[]
+  /** `null` until they are read. */
+  pages: PageHeading[] | null
   savingRefPageId: string | null
   handleOpen: () => void
   handleSelectPage: (page: RefPage) => Promise<void>
@@ -126,7 +127,10 @@ export function usePropertyRowEditor({
     if (number === null) {
       notify.error(t('property.invalidNumber'))
       setLocalValue(currentValue)
-    } else onSave(String(number))
+      return
+    }
+    setLocalValue(String(number))
+    if (forceSaveOnBlur || String(number) !== currentValue) onSave(String(number))
   }, [localValue, currentValue, onSave, forceSaveOnBlur, valueType, t])
 
   const handleChange = useCallback(
@@ -201,7 +205,8 @@ export function usePropertyRowEditor({
 
   // --- Ref picker popover state ---
   const [refPickerOpen, setRefPickerOpen] = useState(false)
-  const [refPages, setRefPages] = useState<PageHeading[]>([])
+  /** `null` until they are read. */
+  const [refPages, setRefPages] = useState<PageHeading[] | null>(null)
   const [refSearch, setRefSearch] = useState('')
   /** sub-fix 8 — id of the page currently being saved, or null. */
   const [savingRefPageId, setSavingRefPageId] = useState<string | null>(null)
@@ -238,7 +243,7 @@ export function usePropertyRowEditor({
       .catch((err: unknown) => {
         logger.error('PropertyRowEditor', 'Failed to load pages for ref picker', undefined, err)
         notify.error(t('pageProperty.loadPagesFailed'))
-        setRefPages([])
+        setRefPages(null)
         setRefPickerOpen(false)
       })
   }, [t, currentSpaceId])

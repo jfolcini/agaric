@@ -258,6 +258,25 @@ describe('PropertyRowEditor editing', () => {
     expect(onSave).toHaveBeenCalledWith('Bob')
   })
 
+  it('a number typed another way is no change, and shows as it is stored', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makeProp('guests', { value_num: 12 })}
+        def={makeDef('guests', 'number')}
+        onSave={onSave}
+        onDelete={vi.fn()}
+      />,
+    )
+    const input = screen.getByLabelText(t('pageProperty.valueLabel', { key: 'guests' }))
+    await user.type(input, ',0{Enter}')
+    expect(input).toHaveValue('12')
+    expect(input).not.toHaveAttribute('data-unsaved')
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
   it('does not call onSave on blur when value is unchanged', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()

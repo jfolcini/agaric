@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { readNumber } from '@/lib/property-save-utils'
 import { unsavedField } from '@/lib/unsaved-field'
 import { cn } from '@/lib/utils'
 
@@ -41,6 +42,8 @@ export interface PropertyFieldProps {
   value: string
   /** HTML input type, or "date" for the date editor. Defaults to the browser default (text). */
   inputType?: string
+  /** The value is a number, typed in a text field. */
+  number?: boolean | undefined
   /** Accessible label for the input element. */
   ariaLabel: string
   /** Optional stable selector applied as `data-testid` on the value input (for E2E specs). */
@@ -63,6 +66,7 @@ export function PropertyField({
   label,
   value,
   inputType,
+  number = false,
   ariaLabel,
   testId,
   onSave,
@@ -94,18 +98,27 @@ export function PropertyField({
       size="sm"
       className={cn((isRepeat || unfit) && 'flex-1')}
       type={inputType}
+      inputMode={number ? 'decimal' : undefined}
       aria-label={ariaLabel}
       {...(testId !== undefined ? { 'data-testid': testId } : {})}
       value={draft}
       onBlur={() => {
         setEditing(false)
-        save(draft)
+        const typed = number && value !== '' && draft.trim() !== '' ? readNumber(draft) : undefined
+        const isSame = typed !== undefined && typed === readNumber(value)
+        // The stored text comes back over "12,0", which changes nothing, and over no number.
+        if (isSame || typed === null) setDraft(value)
+        if (!isSame) save(draft)
       }}
       onChange={(e) => {
         setEditing(true)
         setDraft(e.target.value)
       }}
-      {...unsavedField(draft !== value, () => setDraft(value))}
+      {...unsavedField(draft !== value, () => {
+        // Untouched again, so a save still running shows its value here.
+        setEditing(false)
+        setDraft(value)
+      })}
     />
   )
   const mark = unfit && propKey !== undefined && <UnfitValueMark propKey={propKey} value={value} />

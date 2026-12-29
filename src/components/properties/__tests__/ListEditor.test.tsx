@@ -250,6 +250,23 @@ describe('ListEditor', () => {
     await waitFor(() => expect(writtenList()).toEqual(['Sam']))
   })
 
+  it('writes the list as it changed elsewhere, not as it was opened', async () => {
+    stubInvoke({ set_property: () => written })
+    const user = userEvent.setup()
+    const list = (items: PropertyList) => (
+      <PropertyRowEditor
+        blockId="BLOCK_1"
+        prop={makePropertyRow({ key: 'tags', value_list: items })}
+        def={listDef('text')}
+        onSave={vi.fn()}
+      />
+    )
+    const { rerender } = render(list(['Ana', 'Sam']))
+    rerender(list(['Sam']))
+    await user.type(addInput(), 'Bob{Enter}')
+    await waitFor(() => expect(writtenList()).toEqual(['Sam', 'Bob']))
+  })
+
   it('text that is no number stays in the field, and says so', async () => {
     stubInvoke({ set_property: () => written })
     const user = userEvent.setup()

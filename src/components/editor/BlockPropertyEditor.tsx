@@ -58,7 +58,8 @@ export interface BlockPropertyEditorProps {
   setEditingKey: (keyInfo: { oldKey: string; value: string } | null) => void
   selectOptions: string[] | null
   isRefProp: boolean
-  refPages: RefPage[]
+  /** `null` until they are read. */
+  refPages: RefPage[] | null
   refSearch: string
   setRefSearch: (search: string) => void
   /**
@@ -311,6 +312,10 @@ export function BlockPropertyEditor({
     if (reason !== null) notify.error(reason)
   }
 
+  const renamedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (editingKey) renamedRef.current = null
+  }, [editingKey])
   const renameKey = async (newKey: string): Promise<UiCopy | null> => {
     if (!editingKey || newKey === '') return null
     try {
@@ -449,6 +454,7 @@ export function BlockPropertyEditor({
       }
       // Remove the OLD key, now that the new one holds the value.
       unwrap(await commands.deleteProperty(blockId, editingKey.oldKey))
+      renamedRef.current = newKey
     } catch (err) {
       logger.error(
         'BlockPropertyEditor',
@@ -593,7 +599,7 @@ export function BlockPropertyEditor({
           label={t('block.editProperty')}
           // A short list stays by the chip.
           sheetTitle={kind === 'select' ? undefined : formatPropertyName(editingProp.key)}
-          contentKey={`${kind} ${refPages.length} ${refClasses !== undefined} ${dateLoaded}`}
+          contentKey={`${kind} ${refPages?.length} ${refClasses !== undefined} ${dateLoaded}`}
           className={
             kind === 'select'
               ? undefined
@@ -619,6 +625,7 @@ export function BlockPropertyEditor({
           sheetTitle={t('property.rename')}
           contentKey=""
           className={cn('property-key-editor', FIELD_POPUP_CLASS)}
+          renamedRef={renamedRef}
           onDismiss={dismissKey}
         >
           <ChipTextField

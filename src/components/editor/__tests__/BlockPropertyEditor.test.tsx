@@ -2302,6 +2302,32 @@ describe('BlockPropertyEditor', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
+    it('Enter in a chip saves while another chip’s save still runs', async () => {
+      const answers: (() => void)[] = []
+      mockSetProperty.mockImplementation(
+        () => new Promise((resolve) => answers.push(() => resolve({ status: 'ok', data: {} }))),
+      )
+      const setEditingProp = vi.fn()
+      const chip = (key: string, value: string) => (
+        <BlockPropertyEditor {...makeProps({ editingProp: { key, value }, setEditingProp })} />
+      )
+      const type = (value: string) => {
+        fireEvent.change(screen.getByRole('textbox'), { target: { value } })
+        fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+      }
+      const { rerender } = render(chip('effort', '2h'))
+      type('4h')
+      rerender(chip('room', 'A1'))
+      type('B2')
+      expect(mockSetProperty.mock.calls.map(([, key]) => key)).toEqual(['effort', 'room'])
+      // The first answer leaves the second chip's own save in charge of its popup.
+      await act(async () => answers[0]?.())
+      fireEvent.pointerDown(document.body)
+      expect(setEditingProp).not.toHaveBeenCalled()
+      await act(async () => answers[1]?.())
+      expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
+    })
+
     it('text typed before its definition lands stays in its field', () => {
       const editingProp = { key: 'deadline', value: '2026-08-01' }
       const { rerender } = render(

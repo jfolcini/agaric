@@ -127,7 +127,7 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     await expect(blockRow(page, PROJ_1).getByTestId('property-chip')).toContainText(['Effort:1h'])
     sheet = await openBlockDrawer(page, PROJ_1)
     await expect(sheet.getByTestId('suggested-property-effort')).toHaveCount(0)
-    await expect(sheet.getByTestId('property-value-input-effort')).toHaveValue('1h')
+    await expect(sheet.getByRole('combobox', { name: 'effort value' })).toHaveText('1h')
   })
 
   test('properties created on the tag are its fields, and Tab goes from one to the next', async ({

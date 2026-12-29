@@ -11,11 +11,13 @@
  */
 
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { unwrap } from '@/lib/app-error'
 import type { PageHeading } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 import { pageIndexQuery } from '@/lib/page-index'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
@@ -23,7 +25,8 @@ import { useSpaceStore } from '@/stores/space'
 export interface UsePropertyDefForEditReturn {
   selectOptions: string[] | null
   isRefProp: boolean
-  refPages: PageHeading[]
+  /** `null` until they are read. */
+  refPages: PageHeading[] | null
   refSearch: string
   setRefSearch: (search: string) => void
   /**
@@ -65,10 +68,11 @@ export interface UsePropertyDefForEditReturn {
 export function usePropertyDefForEdit(
   editingProp: { key: string; value: string } | null,
 ): UsePropertyDefForEditReturn {
+  const { t } = useTranslation()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [selectOptions, setSelectOptions] = useState<string[] | null>(null)
   const [isRefProp, setIsRefProp] = useState(false)
-  const [refPages, setRefPages] = useState<PageHeading[]>([])
+  const [refPages, setRefPages] = useState<PageHeading[] | null>(null)
   const [refSearch, setRefSearch] = useState('')
   // The resolved type is stored WITH the key it was
   // resolved for. Storing a bare `valueType` string let a key switch expose the
@@ -91,7 +95,7 @@ export function usePropertyDefForEdit(
       // oxlint-disable-next-line react/set-state-in-effect -- resets the editor state fetched for the previous property when editing stops; those values came from `getPropertyDef`, not from render input; see #4407
       setSelectOptions(null)
       setIsRefProp(false)
-      setRefPages([])
+      setRefPages(null)
       setRefSearch('')
       setResolvedType(null)
       return
@@ -107,7 +111,7 @@ export function usePropertyDefForEdit(
       // plain text.
       setSelectOptions(null)
       setIsRefProp(false)
-      setRefPages([])
+      setRefPages(null)
       setResolvedType({ key, spaceId, valueType: 'text' })
       return
     }
@@ -155,7 +159,9 @@ export function usePropertyDefForEdit(
             })
             .catch((err) => {
               logger.warn('SortableBlock', 'ref page resolution failed', undefined, err)
-              if (!stale) setRefPages([])
+              if (stale) return
+              setRefPages(null)
+              notify.error(t('pageProperty.loadPagesFailed'))
             })
         } else {
           setSelectOptions(null)
@@ -184,7 +190,7 @@ export function usePropertyDefForEdit(
     return () => {
       stale = true
     }
-  }, [editingProp, currentSpaceId])
+  }, [editingProp, currentSpaceId, t])
 
   // Derived during RENDER, not stored: neither a key switch nor a space switch
   // can expose the previous type for even a single render, no matter how the

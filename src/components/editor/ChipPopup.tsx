@@ -36,14 +36,39 @@ function blurFieldIn(popup: HTMLElement | null): void {
   if (field instanceof HTMLElement && popup?.contains(field)) field.blur()
 }
 
-/** The chip of `propKey` in the row `anchor` stands in, or `anchor` where there is none. */
-function chipBeside(anchor: HTMLElement, propKey: string): HTMLElement {
-  for (let row = anchor.parentElement; row !== null; row = row.parentElement) {
-    const chips = row.querySelectorAll<HTMLElement>('[data-property-chip]')
-    const chip = [...chips].find((c) => c.dataset['propertyChip'] === propKey)
-    if (chip) return chip
+const chipIn = (row: HTMLElement, propKey: string): HTMLElement | undefined =>
+  [...row.querySelectorAll<HTMLElement>('[data-property-chip]')].find(
+    (chip) => chip.dataset['propertyChip'] === propKey,
+  )
+
+/** The row `anchor` stands in that holds the chip of `propKey`, or `null` where there is none. */
+function chipRow(anchor: HTMLElement, propKey: string): HTMLElement | null {
+  let row = anchor.parentElement
+  while (row !== null && !chipIn(row, propKey)) row = row.parentElement
+  return row
+}
+
+const isFocusFree = (): boolean =>
+  document.activeElement === null || document.activeElement === document.body
+
+/** How long the chip of a new name may take to be drawn, once its save has answered. */
+const RENAMED_CHIP_MS = 2000
+
+/** Puts the focus on the chip of `propKey`, or, where a rename has still to draw it, once it is there. */
+function focusChip(row: HTMLElement, propKey: string, part: ChipPopupProps['part']): void {
+  const focus = (): boolean => {
+    const button = chipIn(row, propKey)?.querySelector<HTMLElement>(
+      part === 'key' ? 'button.property-key-label' : 'button.property-chip-value',
+    )
+    button?.focus({ preventScroll: true })
+    return button != null
   }
-  return anchor
+  if (focus()) return
+  const drawn = new MutationObserver(() => {
+    if (!isFocusFree() || focus()) drawn.disconnect()
+  })
+  drawn.observe(row, { childList: true, subtree: true })
+  setTimeout(() => drawn.disconnect(), RENAMED_CHIP_MS)
 }
 
 export interface ChipPopupProps {
@@ -56,19 +81,24 @@ export interface ChipPopupProps {
   /** Changes as the content loads: the side it opens on is chosen again. */
   contentKey: string
   className?: string | undefined
+  /** The name the chip has been given meanwhile, which the focus goes back to. */
+  renamedRef?: React.RefObject<string | null> | undefined
   /** Closes it: Escape, a press outside, or the sheet's ✕. A field in it has been left first. */
   onDismiss: () => void
   children: React.ReactNode
 }
 
 export function ChipPopup(props: ChipPopupProps): React.ReactElement {
-  const { propKey, part, label, sheetTitle, className, onDismiss, children } = props
+  const { propKey, part, label, sheetTitle, className, renamedRef, onDismiss, children } = props
   const asSheet = usePhoneLayout() && sheetTitle !== undefined
   const anchorRef = useRef<HTMLSpanElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const chipRef = useRef<HTMLElement | null>(null)
+  const rowRef = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    chipRef.current = anchorRef.current && chipBeside(anchorRef.current, propKey)
+    const anchor = anchorRef.current
+    rowRef.current = anchor && chipRow(anchor, propKey)
+    chipRef.current = (rowRef.current && chipIn(rowRef.current, propKey)) ?? anchor
   }, [propKey])
 
   // Back to the editor the caret was in, or to the chip, only when the focus
@@ -77,16 +107,17 @@ export function ChipPopup(props: ChipPopupProps): React.ReactElement {
   const holdsFocus = useRef(false)
   useEffect(
     () => () => {
-      const focused = document.activeElement
-      if (!holdsFocus.current || (focused !== null && focused !== document.body)) return
-      const button = chipRef.current?.querySelector<HTMLElement>(
-        part === 'key' ? 'button.property-key-label' : 'button.property-chip-value',
-      )
-      const editor =
-        opener instanceof HTMLElement && opener.isConnected && opener.matches('[contenteditable]')
-      ;(editor ? opener : button)?.focus()
+      if (!holdsFocus.current || !isFocusFree()) return
+      if (
+        opener instanceof HTMLElement &&
+        opener.isConnected &&
+        opener.matches('[contenteditable]')
+      ) {
+        // Page mode's editor is as tall as its page, and would scroll to its top.
+        opener.focus({ preventScroll: true })
+      } else if (rowRef.current) focusChip(rowRef.current, renamedRef?.current ?? propKey, part)
     },
-    [opener, part],
+    [opener, part, propKey, renamedRef],
   )
 
   const body = (

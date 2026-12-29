@@ -2838,3 +2838,39 @@ export async function holdAnswer(page: Page, command: string, toText = ''): Prom
 
 export const answerHeld = (page: Page) =>
   page.evaluate(() => (window as unknown as HeldAnswerWindow).__answerHeld?.())
+
+/** Lets `pressBack` send Android's Back down the channel the app hands the plugin at launch. */
+export async function keepBackChannel(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    type Invoke = (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown>
+    const scope = window as unknown as { __pressBack?: () => void }
+    let internals: object | undefined
+    Object.defineProperty(window, '__TAURI_INTERNALS__', {
+      get: () => internals,
+      set: (value: object) => {
+        if (value === internals) return
+        internals = value
+        let invoke: Invoke | undefined
+        Object.defineProperty(value, 'invoke', {
+          get: () => invoke,
+          set: (real: Invoke) => {
+            invoke = (cmd, args, opts) => {
+              const { event, handler } = (args ?? {}) as {
+                event?: string
+                handler?: { onmessage: () => void }
+              }
+              if (cmd === 'plugin:app|register_listener' && event === 'back-button') {
+                scope.__pressBack = () => handler?.onmessage()
+              }
+              return real(cmd, args, opts)
+            }
+          },
+        })
+      },
+    })
+  })
+}
+
+/** Android's Back; needs `keepBackChannel` before the boot. */
+export const pressBack = (page: Page): Promise<void> =>
+  page.evaluate(() => (window as unknown as { __pressBack: () => void }).__pressBack())

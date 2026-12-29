@@ -35,7 +35,8 @@ export type RefPage = Pick<PageHeading, 'id' | 'content'>
 
 export interface RefPageListProps {
   propKey: string
-  pages: readonly RefPage[]
+  /** `null` until they are read: a name nobody has yet cannot be told, so nothing is offered. */
+  pages: readonly RefPage[] | null
   /** Those of `pages` a list already holds, which are not offered. */
   held?: PropertyList | null | undefined
   search: string
@@ -60,7 +61,10 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
   const name = search.trim()
   // What was refused is the name typed then.
   useEffect(clearCreateError, [name, clearCreateError])
-  const stored = useMemo(() => pages.map((page) => ({ ...page, title: titleOf(page) })), [pages])
+  const stored = useMemo(
+    () => pages?.map((page) => ({ ...page, title: titleOf(page) })) ?? [],
+    [pages],
+  )
   // Fetches the names the store lacks, and shows them once they are there.
   const inTitles = useRefTitles(
     useMemo(() => stored.flatMap(({ title }) => titleRefIds(title)), [stored]),
@@ -79,7 +83,7 @@ export function RefPageList(props: RefPageListProps): React.ReactElement {
       named: matching.some((page) => foldForSearch(page.title) === foldForSearch(name)),
     }
   }, [classes, titled, held, search, name])
-  const loaded = classes !== undefined
+  const loaded = classes !== undefined && pages !== null
   const rows = loaded ? [...ofClass, ...others] : []
   const offersCreate = loaded && name !== '' && !named
   const busy = savingId !== null || creating

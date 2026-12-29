@@ -1909,6 +1909,51 @@ describe('PropertyField', () => {
     })
   })
 
+  it('after Escape, a save that answers late is shown and not written over', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const field = (value: string) => (
+      <PropertyField label="Name" value={value} ariaLabel="Name value" onSave={onSave} />
+    )
+    const { rerender } = render(field('one'))
+    const input = screen.getByLabelText('Name value')
+    await user.clear(input)
+    await user.type(input, 'two{Enter}')
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('two')
+    await user.type(input, 'x{Escape}')
+    rerender(field('two'))
+    expect(input).toHaveValue('two')
+    await user.tab()
+    expect(onSave).toHaveBeenCalledOnce()
+  })
+
+  it('a number typed another way is no change, and shows as it is stored', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <PropertyField label="Guests" value="12" number ariaLabel="Guests value" onSave={onSave} />,
+    )
+    const input = screen.getByLabelText('Guests value')
+    expect(input).toHaveAttribute('inputmode', 'decimal')
+    await user.type(input, ',0{Enter}')
+    expect(input).toHaveValue('12')
+    expect(onSave).not.toHaveBeenCalled()
+    await user.type(input, ',5{Enter}')
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('12,5')
+  })
+
+  it('text that is no number is handed on to be refused, and the stored one comes back', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <PropertyField label="Guests" value="12" number ariaLabel="Guests value" onSave={onSave} />,
+    )
+    const input = screen.getByLabelText('Guests value')
+    await user.type(input, 'h{Enter}')
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('12h')
+    expect(input).toHaveValue('12')
+  })
+
   it('writes an edit again when left again, as after a save that failed', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()

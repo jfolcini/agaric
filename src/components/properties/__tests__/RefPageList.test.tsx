@@ -113,6 +113,24 @@ describe('RefPageList', () => {
     expect(screen.queryByText(t('properties.refOtherPages'))).not.toBeInTheDocument()
   })
 
+  it('offers nothing before the pages are read, so an early Enter creates none', async () => {
+    const onPick = vi.fn()
+    const list = (pages: typeof PAGES | null) => (
+      <Searched propKey="author" pages={pages} search="" savingId={null} onPick={onPick} />
+    )
+    const { rerender } = render(list(null))
+    await waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('list_reference_classes', expect.anything()),
+    )
+    await userEvent.type(searchField(), 'Quick{Enter}')
+    expect(screen.getByRole('status', { name: t('common.loading') })).toBeInTheDocument()
+    expect(screen.queryByTestId('ref-picker-create-page')).not.toBeInTheDocument()
+    rerender(list(PAGES))
+    await userEvent.type(searchField(), '{Enter}')
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(PAGES[1])
+    expect(mockedInvoke).not.toHaveBeenCalledWith('create_page_in_space', expect.anything())
+  })
+
   it('creates a page with the tag and picks it', async () => {
     await authorTakesWork()
     const user = userEvent.setup()

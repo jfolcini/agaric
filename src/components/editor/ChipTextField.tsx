@@ -17,7 +17,7 @@ export interface ChipTextFieldProps {
   inputMode?: 'decimal' | undefined
   /** Writes the changed text; answers why it is refused, or `null` once it is written. */
   save: (text: string) => Promise<UiCopy | null>
-  /** True while a save runs, whose answer then closes the popup or keeps it. */
+  /** True while the open field's save runs, whose answer then closes the popup or keeps it. */
   savingRef: React.RefObject<boolean>
   onDone: () => void
   /** Told of the first change, which a definition that lands later must not replace. */
@@ -36,6 +36,8 @@ export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
     inputRef.current?.setSelectionRange(stored.length, stored.length)
     return () => {
       isOpen.current = false
+      // The next chip's field, not this one's answer, decides over the popup now.
+      savingRef.current = false
     }
     // oxlint-disable-next-line react/exhaustive-deps -- the caret goes behind the text once, as the field opens
   }, [])
@@ -49,7 +51,7 @@ export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
     if (savingRef.current || typed === refused?.text) return
     savingRef.current = true
     const reason = await save(typed)
-    savingRef.current = false
+    if (isOpen.current) savingRef.current = false
     if (reason === null) onDone()
     else if (isOpen.current) setRefused({ text: typed, reason })
     // Escape or another chip has closed it meanwhile.
@@ -71,6 +73,7 @@ export function ChipTextField(props: ChipTextFieldProps): React.ReactElement {
         value={text}
         aria-label={label}
         aria-invalid={isRefused}
+        data-unsaved={text.trim() !== stored || undefined}
         aria-describedby={isRefused ? errorId : undefined}
         onChange={(e) => {
           setText(e.target.value)

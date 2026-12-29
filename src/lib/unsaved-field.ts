@@ -19,9 +19,8 @@ export function unsavedField(unsaved: boolean, revert: () => void) {
 }
 
 /**
- * The `onPointerDownOutside` of a popover that holds such fields: it can take
- * them out before the browser blurs them, and React hears no blur from an
- * element that is gone.
+ * Leaves such a field ahead of what takes it out of the page, a press outside
+ * its popover or Android's Back: React hears no blur from an element that is gone.
  */
 export function leaveUnsavedField(): void {
   const field = document.activeElement
