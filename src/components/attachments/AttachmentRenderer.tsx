@@ -12,9 +12,11 @@ import {
 } from '@/components/editor-toolbar/ImageResizeToolbar'
 import { MimeIcon } from '@/components/rendering/MimeIcon'
 import { renderRichContent } from '@/components/RichContentRenderer'
+import { IconButton } from '@/components/ui/icon-button'
 import { useAttachmentObjectUrl } from '@/hooks/useAttachmentObjectUrl'
 import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { unwrap } from '@/lib/app-error'
 import {
   bytesToBlob,
@@ -135,6 +137,7 @@ function AttachmentImage({
   // Viewport gate: don't read the attachment bytes over IPC
   // until the placeholder actually approaches the viewport.
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
+  const isTouch = useIsTouch()
   const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
   // The batch this image's properties came from reads them again once one is written: page
   // mode hears of the write no other way.
@@ -359,8 +362,13 @@ function AttachmentImage({
       aria-label={t('attachment.toggleResizeToolbar')}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- image container needs keyboard focus to expose the inner resize toolbar
       tabIndex={0}
-      onPointerEnter={() => onImageHoveredChange(true)}
-      onPointerLeave={() => onImageHoveredChange(false)}
+      // A finger enters and leaves with each tap, before its click: the arrows open the bar for it.
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch') onImageHoveredChange(true)
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== 'touch') onImageHoveredChange(false)
+      }}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         // Only toggle the resize toolbar when the group itself is focused —
@@ -370,7 +378,9 @@ function AttachmentImage({
           onImageHoveredChange(!imageHovered)
         }
       }}
-      onFocus={() => onImageHoveredChange(true)}
+      onFocus={() => {
+        if (!isTouch) onImageHoveredChange(true)
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           onImageHoveredChange(false)
@@ -386,18 +396,33 @@ function AttachmentImage({
           onAlignmentChange={onImageAlignmentChange}
         />
       )}
+      {/* On touch, with no hover, the arrows open and close the toolbar. */}
+      {isTouch && (
+        <IconButton
+          variant="outline"
+          size="icon-xs"
+          tooltip={t('attachment.toggleResizeToolbar')}
+          ariaLabel={t('attachment.toggleResizeToolbar')}
+          aria-expanded={imageHovered}
+          // Opaque in the dark theme too: it lies on a picture of any colour. Over the grip,
+          // whose touch area reaches it on a small one.
+          className="absolute top-1 right-1 z-[7] bg-background dark:bg-background dark:hover:bg-accent dark:active:bg-accent"
+          onClick={() => onImageHoveredChange(!imageHovered)}
+        >
+          <MoveHorizontal />
+        </IconButton>
+      )}
       {/* #218: faint resize-affordance hint. Discoverability
           only — it signals the already-working resize toolbar exists. CSS-only
           so it adds no render churn: hidden at rest, fades in on hover/focus
-          of the group (desktop). On touch (no hover) it stays faintly
-          visible so touch users get the cue too. Suppressed once the toolbar is
+          of the group. Suppressed once the toolbar is
           actually open (`imageHovered`) to avoid two overlapping affordances.
           `pointer-events-none` so it never intercepts the image/lightbox click. */}
-      {!imageHovered && (
+      {!isTouch && !imageHovered && (
         <span
           aria-hidden="true"
           data-testid="image-resize-hint"
-          className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50 coarse:opacity-50"
+          className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50"
         >
           <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
@@ -438,7 +463,7 @@ function AttachmentImage({
         <span
           data-testid="image-resize-handle"
           aria-hidden="true"
-          className={`absolute bottom-1 z-[6] h-3.5 w-3.5 touch-none rounded-sm border border-white/70 bg-popover/80 opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-70 group-hover:opacity-70 coarse:opacity-60 ${
+          className={`touch-hit-area absolute bottom-1 z-[6] h-3.5 w-3.5 touch-none rounded-sm border border-white/70 bg-popover/80 opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-70 group-hover:opacity-70 coarse:opacity-60 ${
             handleOnLeft ? 'left-1 cursor-nesw-resize' : 'right-1 cursor-nwse-resize'
           }`}
           onPointerDown={handleResizeStart}

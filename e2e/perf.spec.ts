@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Opt-in performance run: `AGARIC_PERF=1 npx playwright test e2e/perf.spec.ts`.
  *

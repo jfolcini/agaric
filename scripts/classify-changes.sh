@@ -64,9 +64,9 @@ set -euo pipefail
 #   playwright_shards  the shard matrix for that lane, a JSON list: every
 #                shard for the whole lane, the pick's share of them otherwise.
 #   bridge       the bridge lane (`bridge-build`, `bridge-specs`), which runs
-#                the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`
-#                on the real commands: `rust_build`, the Playwright lane run
-#                whole, or a spec of `playwright_specs` that the list names.
+#                the specs with a `// @real-backend` line on the real commands:
+#                `rust_build`, the Playwright lane run whole, or such a spec in
+#                `playwright_specs`.
 #   bridge_specs  when non-empty, that lane runs only these: the listed specs
 #                among `playwright_specs`. A Rust build path runs the lane whole.
 #   bridge_shards  its shard matrix, as `playwright_shards`.
@@ -397,7 +397,7 @@ for f in "${changed[@]}"; do
       rust_tests=true
       docs_only=false
     fi
-    # `custom-css-tokens.test.ts` compares its token list with `src/index.css`.
+    # `custom-css-tokens.test.ts` compares its token list with `src/styles/`.
     if [ "$f" = docs/features/appearance.md ]; then
       frontend=true
       vitest_full=true
@@ -583,7 +583,7 @@ bridge_shards=$(shard_matrix "$BRIDGE_SHARDS")
 if [ "$rust_build" = "true" ] || [ "$pw_full" = "true" ]; then
   bridge=true
 elif [ "${#pw_specs[@]}" -gt 0 ]; then
-  if listed=$(bash "$(dirname "$0")/real-backend-specs.sh" playwright.config.ts); then
+  if listed=$(bash "$(dirname "$0")/real-backend-specs.sh" e2e); then
     mapfile -t mine < <(printf '%s\n' "${pw_specs[@]}" | grep -xFf <(printf '%s\n' "$listed") || true)
     if [ "${#mine[@]}" -gt 0 ]; then
       bridge=true
@@ -593,7 +593,7 @@ elif [ "${#pw_specs[@]}" -gt 0 ]; then
       bridge_shards=$(shard_matrix "$((legs < ${#mine[@]} ? legs : ${#mine[@]}))")
     fi
   else
-    echo "REAL_BACKEND_SPECS unreadable: running the bridge lane (fail-closed)." >&2
+    echo "No @real-backend spec found: running the bridge lane (fail-closed)." >&2
     bridge=true
   fi
 fi

@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Page mode takes in what block mode does, against the mock backend:
  * Markdown text pasted from outside comes in as blocks at their depths, with

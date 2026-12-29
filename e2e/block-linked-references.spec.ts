@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * The linked-references panel retargets onto the zoomed block.
  *

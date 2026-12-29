@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * The journal's daily view in page mode against the mock backend: with
  * *Edit pages as* on Page, today's seeded day opens as one document, and what is

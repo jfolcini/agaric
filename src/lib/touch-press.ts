@@ -22,9 +22,17 @@ export function exceedsThreshold(dx: number, dy: number): boolean {
   return Math.abs(dx) > LONG_PRESS_MOVE_THRESHOLD || Math.abs(dy) > LONG_PRESS_MOVE_THRESHOLD
 }
 
-/** Whether a touch landed inside the mounted editor's contenteditable. */
+/** Whether a touch landed in text being edited: the mounted editor's, or a field's (a caption). */
 export function isInsideEditableText(target: EventTarget | null): boolean {
   return (
-    target instanceof Element && target.closest('.ProseMirror, [contenteditable="true"]') !== null
+    target instanceof Element &&
+    target.closest('.ProseMirror, [contenteditable="true"], input, textarea') !== null
   )
+}
+
+/** Whether `el` takes a sideways drag itself: it scrolls that way, or handles every drag on it. */
+export function takesSidewaysDrag(el: Element): boolean {
+  const { overflowX, touchAction } = getComputedStyle(el)
+  if (touchAction === 'none') return true
+  return el.scrollWidth > el.clientWidth && (overflowX === 'auto' || overflowX === 'scroll')
 }

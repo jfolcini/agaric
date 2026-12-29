@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * A repeating task with neither a due nor a scheduled date, ticked to DONE, is
  * done, makes no next occurrence, and a toast says the repeat needs a date.

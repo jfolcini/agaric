@@ -12,7 +12,7 @@
 
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import type React from 'react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusPanel, SyncStatusCard } from '@/components/agenda/StatusPanel'
@@ -179,6 +179,15 @@ export function SettingsView(): React.ReactElement {
     setListOpen(false)
     setLanding({ tab, label: t(labelKey) })
   }
+
+  const pendingSetting = useNavigationStore((s) => s.pendingSetting)
+  const takeSetting = useEffectEvent(chooseSetting)
+  useEffect(() => {
+    if (pendingSetting === null) return
+    // oxlint-disable-next-line react/set-state-in-effect -- consumes the navigation store's one-shot handoff slot, as `pendingSettingsTab` below; see #4407
+    takeSetting(pendingSetting)
+    useNavigationStore.getState().setPendingSetting(null)
+  }, [pendingSetting])
 
   // Android's system back leaves a section for the list before it leaves Settings.
   useEffect(() => {

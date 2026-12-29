@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { readAppCss } from '@/__tests__/helpers/app-css'
 import {
   DIAGRAM_TOKENS,
   type DiagramColors,
@@ -86,10 +87,7 @@ describe('theme OKLCH contrast (WCAG AA)', () => {
 // document.
 // ─────────────────────────────────────────────────────────────────────────
 
-// Resolved from the project root (vitest cwd) so it stays valid regardless of
-// how `import.meta.url` is exposed under the test transform.
-const CSS_PATH = resolve(process.cwd(), 'src/index.css')
-const CSS_SOURCE = readFileSync(CSS_PATH, 'utf8')
+const CSS_SOURCE = readAppCss()
 
 /** `read`, asked once for each argument: thousands of cases read the same few blocks. */
 function once<T>(read: (key: string) => T): (key: string) => T {

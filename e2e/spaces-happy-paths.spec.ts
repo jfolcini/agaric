@@ -1,3 +1,4 @@
+// @real-backend
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
@@ -137,11 +138,8 @@ test('switching spaces restores each space its own tabs, recent pages and journa
   await expect(editorTabs(page)).toHaveText([/Projects/, /Quick Notes/])
   await expect(editorTabs(page).first()).toHaveAttribute('aria-selected', 'true')
   await expect(pageTitle(page)).toHaveText('Projects')
-  await expect(await paletteRecents(page)).toHaveText([
-    /Projects/,
-    /Quick Notes/,
-    /Getting Started/,
-  ])
+  // Without Projects, the page on screen.
+  await expect(await paletteRecents(page)).toHaveText([/Quick Notes/, /Getting Started/])
   await closePalette(page)
 })
 

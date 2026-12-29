@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * `Alt+ArrowDown` on a focused `((ULID))` chip must put focus INSIDE
  * the peek, so its `Open` / `Copy reference` actions are reachable without a
