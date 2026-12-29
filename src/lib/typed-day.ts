@@ -1,5 +1,5 @@
 import { formatDate } from '@/lib/date-utils'
-import { parseDate } from '@/lib/parse-date'
+import { parseDate, parseDottedDay } from '@/lib/parse-date'
 
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 
@@ -34,12 +34,17 @@ function nextDayOfMonth(day: number): string | null {
 
 /**
  * The ISO day a date field's text names, or null. On top of `typedDay`, `tom`,
- * `eow`, `eom`, `3d`, `3 days` and `15th`. `typedDay` must not take those: the
+ * `eow`, `eom`, `3d`, `3 days`, `15th` and `1.12.`. `typedDay` must not take those: the
  * palette and the link picker would offer a day for the page or tag "tom".
  */
 export function readDateField(text: string): string | null {
   const word = text.trim().toLowerCase()
   const nth = /^(\d{1,2})(?:st|nd|rd|th)$/.exec(word)
   if (nth) return nextDayOfMonth(Number(nth[1]))
-  return typedDay(SHORT_WORDS.get(word) ?? word) ?? parseDate(`+${word}`) ?? parseDate(`in ${word}`)
+  return (
+    typedDay(SHORT_WORDS.get(word) ?? word) ??
+    parseDottedDay(word) ??
+    parseDate(`+${word}`) ??
+    parseDate(`in ${word}`)
+  )
 }
