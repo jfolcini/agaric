@@ -399,7 +399,7 @@ test('a view shown as a table keeps its order, columns and filters, and its copy
   await table.getByRole('button', { name: 'Options for Rating' }).click()
   await page.getByRole('button', { name: 'Filter…' }).click()
   await chooseSelectOption(page, 'What to ask', '≥')
-  await page.getByRole('spinbutton', { name: 'Value' }).fill('7')
+  await page.getByRole('textbox', { name: 'Value', exact: true }).fill('7')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   const expectBest = async (where: Locator) => {
     await expect(rowsOf(where)).toHaveText([/book0.*9/, /book1.*8/, /book2.*7/])
@@ -453,7 +453,7 @@ test('a press on the next cell opens it, though the last one is being saved @sea
   await page.getByRole('radio', { name: 'Table', exact: true }).click()
   const rows = page.getByTestId('advanced-query-table').locator('[data-query-result]')
   const cell = (n: number) => rows.nth(n).getByRole('button', { name: /^Edit Rating/ })
-  const editor = (n: number) => rows.nth(n).getByRole('spinbutton')
+  const editor = (n: number) => rows.nth(n).getByRole('textbox')
   await cell(0).click()
   for (const n of [0, 1, 2, 3, 4]) {
     await editor(n).fill('3')

@@ -16,7 +16,7 @@
  * Decomposition history: split out of a 575-LOC monolith.
  */
 
-import { X } from 'lucide-react'
+import { type LucideIcon, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
@@ -47,6 +47,7 @@ export interface PropertyRowEditorProps {
   blockId: string
   prop: PropertyRow
   def: PropertyDefinition | undefined
+  icon?: LucideIcon | undefined
   onSave: (rawValue: string) => void
   onDelete?: (() => void) | undefined
   onDefUpdated?: (updatedDef: PropertyDefinition) => void
@@ -69,6 +70,7 @@ export function PropertyRowEditor({
   blockId,
   prop,
   def,
+  icon,
   onSave,
   onDelete,
   onDefUpdated,
@@ -92,7 +94,7 @@ export function PropertyRowEditor({
 
   return (
     <div className="property-row flex items-center gap-2 text-sm">
-      <PropertyFieldLabel label={formatPropertyName(prop.key)} />
+      <PropertyFieldLabel icon={icon} label={formatPropertyName(prop.key)} />
       <div className="min-w-0 flex-1">
         {listDef ? (
           <ListEditor
@@ -183,7 +185,7 @@ export function EditorSlot({
       )
     }
     case 'number': {
-      return <NumberEditor state={bag.textLike} ariaLabel={valueLabel} unfit={unfit} />
+      return <NumberEditor state={bag.textLike} ariaLabel={valueLabel} />
     }
     case 'date': {
       return <DateField value={bag.currentValue} ariaLabel={valueLabel} onPick={onSave} />

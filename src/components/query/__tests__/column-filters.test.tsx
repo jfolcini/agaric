@@ -84,9 +84,9 @@ describe('the form', () => {
     await define('rating', 'number')
     await show('rating')
     await choose(user, 'What to ask', 'is between')
-    await user.type(screen.getByRole('spinbutton', { name: 'From' }), '10')
+    await user.type(screen.getByRole('textbox', { name: 'From' }), '10')
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
-    await user.type(screen.getByRole('spinbutton', { name: 'To' }), '9')
+    await user.type(screen.getByRole('textbox', { name: 'To' }), '9')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(onAdd).toHaveBeenCalledWith({ column: 'rating', op: 'between', values: ['9', '10'] })
   })
@@ -166,7 +166,7 @@ describe('a query block', () => {
     await user.click(await screen.findByRole('button', { name: 'Options for Rating' }))
     await user.click(screen.getByRole('button', { name: 'Filter…' }))
     await choose(user, 'What to ask', '≥')
-    await user.type(screen.getByRole('spinbutton', { name: 'Value' }), value)
+    await user.type(screen.getByRole('textbox', { name: 'Value' }), value)
     await user.click(screen.getByRole('button', { name: 'Add' }))
   }
   const rows = () => screen.getAllByRole('row').length - 1
@@ -198,7 +198,7 @@ describe('a query block', () => {
     const options = await screen.findByRole('button', { name: 'Options for Rating' })
     await user.click(options)
     await user.click(screen.getByRole('button', { name: 'Filter…' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Value' }), '5{Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'Value' }), '5{Enter}')
     await user.click(options)
     expect(await screen.findByRole('button', { name: 'Hide' })).toBeInTheDocument()
 

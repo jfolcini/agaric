@@ -1,15 +1,16 @@
 /**
  * ListEditor — the items of a property whose definition holds several values:
  * each item a removable chip, then an add control of the item type
- * (text and url an input, number a number input, date the date editor, datetime
+ * (text and url an input, number one for a number, date the date editor, datetime
  * that and a time input, its items shown in local time, select
  * the options not yet in the list, ref the page picker). Every change writes
- * the whole list (`savePropertyList`); removing the last item deletes the
- * property. A ref item shows its target's title.
+ * the whole list (`savePropertyList`), after the one before it; removing the
+ * last item deletes the property. An item the list holds is not added again. A
+ * ref item shows its target's title.
  */
 
 import type React from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateField } from '@/components/properties/DateField'
@@ -31,7 +32,8 @@ import type { OpRef, PropertyDefinition, PropertyList, PropertyRow } from '@/lib
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { savePropertyList } from '@/lib/property-save-utils'
+import { readNumber, savePropertyList } from '@/lib/property-save-utils'
+import { unsavedField } from '@/lib/unsaved-field'
 
 export interface ListEditorProps {
   blockId: string
@@ -54,23 +56,36 @@ export function ListEditor({
   const { t } = useTranslation()
   const items = prop.value_list ?? []
   const [busy, setBusy] = useState(false)
-  const writing = useRef(false)
+  const writes = useRef(0)
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve())
+  // The list as last written: a change made before `prop` shows it builds on it.
+  const held = useRef(items)
+  useEffect(() => {
+    if (writes.current === 0) held.current = prop.value_list ?? []
+  }, [prop.value_list])
 
-  const write = async (next: PropertyList): Promise<boolean> => {
-    if (writing.current) return false
-    writing.current = true
+  const write = async (change: (list: PropertyList) => PropertyList): Promise<boolean> => {
+    const before = lastWrite.current
+    writes.current += 1
     setBusy(true)
+    const written = before.then(() => save(change(held.current)))
+    lastWrite.current = written
+    const ok = await written
+    writes.current -= 1
+    if (writes.current === 0) setBusy(false)
+    return ok
+  }
+  const save = async (next: PropertyList): Promise<boolean> => {
+    if (next === held.current) return true
     try {
       const refs = await savePropertyList(blockId, prop.key, next)
+      held.current = next
       onWritten?.(refs)
       return true
     } catch (err) {
       logger.error('ListEditor', 'Failed to save list property', { blockId, key: prop.key }, err)
       notify.error(t('pageProperty.saveFailed'))
       return false
-    } finally {
-      writing.current = false
-      setBusy(false)
     }
   }
 
@@ -86,7 +101,12 @@ export function ListEditor({
           key={`${index}:${String(item)}`}
           item={item}
           isRef={def.value_type === 'ref'}
-          onRemove={() => void write(items.filter((_, i) => i !== index))}
+          onRemove={() =>
+            void write((list) => {
+              const at = list[index] === item ? index : list.indexOf(item)
+              return at === -1 ? list : list.filter((_, i) => i !== at)
+            })
+          }
         />
       ))}
       <AddItemControl
@@ -95,7 +115,7 @@ export function ListEditor({
         refPicker={refPicker}
         ariaLabel={addLabel}
         disabled={busy}
-        onAdd={(item) => write([...items, item])}
+        onAdd={(item) => write((list) => (list.includes(item) ? list : [...list, item]))}
       />
     </fieldset>
   )
@@ -197,26 +217,31 @@ function AddTypedItem({
   const add = async (): Promise<void> => {
     const text = draft.trim()
     if (text === '') return
-    const item = number ? Number(text) : text
-    if (number && Number.isNaN(item)) {
+    const item = number ? readNumber(text) : text
+    if (item === null) {
       notify.error(t('property.invalidNumber'))
       return
     }
     if (await onAdd(item)) setDraft('')
   }
+  const unsaved = unsavedField(draft !== '', () => setDraft(''))
   return (
     <Input
+      {...unsaved}
       size="sm"
       className="min-w-24 flex-1"
-      type={number ? 'number' : 'text'}
+      type="text"
+      inputMode={number ? 'decimal' : undefined}
       value={draft}
       placeholder={t('property.addListItemPlaceholder')}
       // Read-only, not disabled: a disabled field drops the focus, and the next
       // item could not follow.
       readOnly={busy}
       onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => void add()}
       onKeyDown={(e) => {
-        if (e.key !== 'Enter') return
+        // The field keeps the focus for the next item.
+        if (e.key !== 'Enter') return unsaved.onKeyDown(e)
         e.preventDefault()
         void add()
       }}

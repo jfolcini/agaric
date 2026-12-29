@@ -396,6 +396,14 @@ export function buildInitParams(
   }
 }
 
+/** A typed number, its decimal point a dot or one comma; `null` for text that is no number. */
+export function readNumber(text: string): number | null {
+  const typed = text.trim()
+  if (typed === '') return null
+  const number = Number(typed.includes('.') ? typed : typed.replace(',', '.'))
+  return Number.isFinite(number) ? number : null
+}
+
 /**
  * Build setProperty params based on the property value type.
  *
@@ -411,10 +419,8 @@ export function buildPropertyParams(
   valueType: string,
 ): BuildResult {
   if (valueType === 'number') {
-    const num = Number(value)
-    if (value.trim() && !Number.isNaN(num)) {
-      return { ok: true, params: { blockId, key, valueNum: num } }
-    }
+    const num = readNumber(value)
+    if (num !== null) return { ok: true, params: { blockId, key, valueNum: num } }
     if (value.trim()) {
       return { ok: false, error: 'invalidNumber' }
     }
