@@ -43,7 +43,7 @@ import {
   selectedBlockIds,
   shownOf,
 } from '@/editor/page-mode/page-block-actions'
-import { type Fold, foldOf, toggleFold } from '@/editor/page-mode/page-collapse'
+import { type Fold, foldOf, isCollapsed, toggleFold } from '@/editor/page-mode/page-collapse'
 import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
 import { indentIds, outdentIds, treeRows } from '@/editor/page-mode/page-keys'
@@ -337,6 +337,11 @@ function menuActions(
     onCopy: (ids, cut) => copyPageBlocks(view, ids, cut),
     onPaste: (id) => pasteAfterBlock(view, id),
     onToggleCollapse: (id) => run(toggleFold(id)),
+    onBatchToggleCollapse: (ids, fold) => {
+      for (const id of shownOf(view.state, ids)) {
+        if (isCollapsed(view.state, id) !== fold) run(toggleFold(id))
+      }
+    },
     onTurnInto: (id, blockType, calloutType) => {
       const itemId = calloutType === undefined ? `turn-${blockType}` : `callout-${calloutType}`
       const item = [...TURN_INTO_COMMANDS, ...CALLOUT_COMMANDS].find((c) => c.id === itemId)
