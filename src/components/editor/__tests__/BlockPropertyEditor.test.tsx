@@ -852,6 +852,25 @@ describe('BlockPropertyEditor', () => {
       )
     })
 
+    it('aborts the rename to a key the block already has, whose value it would replace', async () => {
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [
+          { key: 'helper', value_text: 'Bo' },
+          { key: 'review_by', value_text: 'Ana' },
+        ],
+      })
+      const editingKey = { oldKey: 'helper', value: 'Bo' }
+      render(<BlockPropertyEditor {...makeProps({ editingKey })} />)
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'review_by' } })
+      fireEvent.blur(input)
+
+      await waitFor(() => expect(mockToastError).toHaveBeenCalledWith('Failed to rename property'))
+      expect(mockSetProperty).not.toHaveBeenCalled()
+      expect(mockDeleteProperty).not.toHaveBeenCalled()
+    })
+
     it('aborts the rename when getProperties returns an error result', async () => {
       mockGetProperties.mockResolvedValue({ status: 'error', error: { kind: 'db' } })
       const setEditingKey = vi.fn()

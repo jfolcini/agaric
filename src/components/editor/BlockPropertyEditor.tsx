@@ -728,6 +728,10 @@ export function BlockPropertyEditor({
                     `rename aborted: no property row for key "${editingKey.oldKey}" on block ${blockId}`,
                   )
                 }
+                // The write below would replace a value the block already has there.
+                if (rows.some((r) => r.key === newKey)) {
+                  throw new Error(`rename aborted: block ${blockId} already has "${newKey}"`)
+                }
                 // Carry the property DEFINITION to the new key as well.
                 // `set_property` never inserts a `property_definitions` row, so
                 // without this the renamed key is undeclared: the next chip

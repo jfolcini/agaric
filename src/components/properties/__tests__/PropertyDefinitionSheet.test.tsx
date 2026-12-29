@@ -135,6 +135,23 @@ describe('PropertyDefinitionSheet', () => {
     expect(saveButton(dialog)).toBeEnabled()
   })
 
+  it('takes no offence at the name a property has, though the app uses another spelling', async () => {
+    await dispatch('create_property_def', {
+      spaceId: PERSONAL.id,
+      key: 'Icon',
+      valueType: 'text',
+      options: null,
+    })
+    render(<PropertyDefinitionsList />)
+    const dialog = await openRename('Icon')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    await typeKey(dialog, 'journal template')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      t('propertiesView.reservedKey', { key: 'journal-template' }),
+    )
+  })
+
   it('renames to a name with spaces as a key with hyphens, and refuses other signs', async () => {
     const user = userEvent.setup()
     render(<PropertyDefinitionsList />)

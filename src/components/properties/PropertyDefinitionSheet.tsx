@@ -40,8 +40,13 @@ import { useSelectOptionsDraft } from '@/hooks/useSelectOptionsDraft'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { isInternalPropertyKey } from '@/lib/block-utils'
-import { foldPropertyKey, isInlinePropertyKey, typedPropertyKey } from '@/lib/inline-property-parse'
+import { INTERNAL_PROPERTY_KEYS, isInternalPropertyKey } from '@/lib/block-utils'
+import {
+  foldPropertyKey,
+  isInlinePropertyKey,
+  knownSpelling,
+  typedPropertyKey,
+} from '@/lib/inline-property-parse'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { formatPropertyName, valueTypeLabel } from '@/lib/property-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -147,7 +152,8 @@ export function PropertyDefinitionSheet({
   const nextName = typedPropertyKey(name)
   const nextFold = foldPropertyKey(nextName)
   const nameError =
-    isInternalPropertyKey(nextFold) || NON_DELETABLE_PROPERTIES.has(nextName)
+    (nextName !== key && isInternalPropertyKey(knownSpelling(nextName, INTERNAL_PROPERTY_KEYS))) ||
+    NON_DELETABLE_PROPERTIES.has(nextName)
       ? t('propertiesView.reservedKey', { key: nextName })
       : nextName !== key &&
           definitions.some((d) => d.key !== key && foldPropertyKey(d.key) === nextFold)

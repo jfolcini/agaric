@@ -560,6 +560,12 @@ describe('AddPropertyPopover', () => {
     expect(search).toHaveAccessibleDescription(
       t('propertiesView.reservedKey', { key: 'Saved-view' }),
     )
+
+    await user.clear(search)
+    await user.type(search, 'journal template')
+    expect(search).toHaveAccessibleDescription(
+      t('propertiesView.reservedKey', { key: 'journal-template' }),
+    )
   })
 
   it('says which signs a name takes while it is typed, before the type is asked', async () => {

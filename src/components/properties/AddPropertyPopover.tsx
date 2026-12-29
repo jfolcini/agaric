@@ -27,14 +27,9 @@ import {
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { isInternalPropertyKey } from '@/lib/block-utils'
+import { INTERNAL_PROPERTY_KEYS, isInternalPropertyKey } from '@/lib/block-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
-import {
-  foldPropertyKey,
-  isInlinePropertyKey,
-  knownSpelling,
-  typedPropertyKey,
-} from '@/lib/inline-property-parse'
+import { isInlinePropertyKey, knownSpelling, typedPropertyKey } from '@/lib/inline-property-parse'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
@@ -119,7 +114,7 @@ export function AddPropertyPopover({
 
   const typedKey = foldForSearch(newKey)
   const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)
-  const keyError = isInternalPropertyKey(foldPropertyKey(newKey))
+  const keyError = isInternalPropertyKey(knownSpelling(newKey, INTERNAL_PROPERTY_KEYS))
     ? t('propertiesView.reservedKey', { key: newKey })
     : newKey !== '' && !searchMatchesExistingDef && !isInlinePropertyKey(newKey)
       ? t('propertiesView.keySigns')
