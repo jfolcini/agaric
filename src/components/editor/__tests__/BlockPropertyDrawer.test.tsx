@@ -202,7 +202,7 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('status')).toBeInTheDocument()
     })
 
-    const deleteBtn = screen.getByRole('button', { name: 'Delete property' })
+    const deleteBtn = screen.getByRole('button', { name: /^Delete property/ })
     await user.click(deleteBtn)
 
     expect(mockedInvoke).toHaveBeenCalledWith('delete_property', {
@@ -480,7 +480,7 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('Created At')).toBeInTheDocument()
     })
 
-    expect(screen.queryByRole('button', { name: 'Delete property' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Delete property/ })).not.toBeInTheDocument()
   })
 
   it('shows delete button for custom properties', async () => {
@@ -493,7 +493,7 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('my_custom')).toBeInTheDocument()
     })
 
-    expect(screen.getByRole('button', { name: 'Delete property' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Delete property/ })).toBeInTheDocument()
   })
 
   it('shows the delete button for the repeat rule, the user’s to remove', async () => {
@@ -506,7 +506,7 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('Repeat')).toBeInTheDocument()
     })
 
-    expect(screen.getByRole('button', { name: 'Delete property' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Delete property/ })).toBeInTheDocument()
   })
 
   // The button follows what `delete_property` refuses, so a repeat
@@ -527,7 +527,7 @@ describe('BlockPropertyDrawer', () => {
 
     renderWithProvider(<BlockPropertyDrawer blockId={blockId} open onOpenChange={vi.fn()} />)
     await screen.findByTestId('property-value-input-repeat-seq')
-    const deletes = screen.getAllByRole('button', { name: 'Delete property' })
+    const deletes = screen.getAllByRole('button', { name: /^Delete property/ })
     expect(deletes).toHaveLength(1)
     // The Sheet portals out of the render container; its focus guards are Radix's.
     const sheet = document.querySelector('[data-slot="sheet-content"]') as HTMLElement
@@ -852,7 +852,7 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('my_custom')).toBeInTheDocument()
     })
 
-    const deleteBtn = screen.getByRole('button', { name: 'Delete property' })
+    const deleteBtn = screen.getByRole('button', { name: /^Delete property/ })
     await user.click(deleteBtn)
 
     await waitFor(() => {
@@ -873,7 +873,7 @@ describe('BlockPropertyDrawer', () => {
       expect(screen.getByText('my_custom')).toBeInTheDocument()
     })
 
-    const deleteBtn = screen.getByRole('button', { name: 'Delete property' })
+    const deleteBtn = screen.getByRole('button', { name: /^Delete property/ })
     await user.click(deleteBtn)
 
     await waitFor(() => {
@@ -1175,7 +1175,7 @@ describe('BlockPropertyDrawer', () => {
     await user.click(await screen.findByText('Assignee'))
     expect(await screen.findByTestId('property-value-input-assignee')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Delete property' }))
+    await user.click(screen.getByRole('button', { name: /^Delete property/ }))
 
     await waitFor(() => {
       expect(screen.queryByTestId('property-value-input-assignee')).not.toBeInTheDocument()

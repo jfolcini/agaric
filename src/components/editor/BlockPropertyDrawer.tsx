@@ -11,7 +11,7 @@
  */
 
 import type React from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
@@ -20,6 +20,7 @@ import { PropertyField } from '@/components/properties/PropertyField'
 import { PropertyRowEditor, listDefinition } from '@/components/properties/PropertyRowEditor'
 import { readCurrentValue } from '@/components/properties/PropertyRowEditor/shared'
 import { SuggestedPropertyRows } from '@/components/properties/SuggestedPropertyRows'
+import { focusRow, useFocusAddedRow } from '@/components/properties/use-focus-added-row'
 import { useRefTitle } from '@/components/properties/useRefTitle'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import {
@@ -51,6 +52,7 @@ import {
 } from '@/lib/property-save-utils'
 import { BUILTIN_PROPERTY_ICONS, formatPropertyName } from '@/lib/property-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { keepOpenForUnsavedField } from '@/lib/unsaved-field'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 
 const NO_DEFINITIONS: PropertyDefinition[] = []
@@ -72,19 +74,6 @@ function emptyRow(key: string): PropertyRow {
     value_ref: null,
     value_bool: null,
   }
-}
-
-/**
- * A callback ref: put the caret in the row's field as it mounts, over what it
- * holds. A list's items are pills, each with a button that removes it: its
- * field is the one that adds an item.
- */
-function focusRow(row: HTMLElement | null): void {
-  const control = [...(row?.querySelectorAll<HTMLElement>('input, button') ?? [])].find(
-    (el) => el.closest('[data-slot="filter-pill"]') === null,
-  )
-  control?.focus()
-  if (control instanceof HTMLInputElement) control.select()
 }
 
 export function BlockPropertyDrawer({
@@ -251,6 +240,9 @@ export function BlockPropertyDrawer({
 
   const hasBuiltinDates = dueDate !== null || scheduledDate !== null
 
+  const rowsRef = useRef<HTMLDivElement>(null)
+  const focusAddedRow = useFocusAddedRow(rowsRef)
+
   // Add property from definition
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
@@ -271,6 +263,7 @@ export function BlockPropertyDrawer({
           return next
         })
         setProperties((prev) => [...prev, emptyRow(def.key)])
+        focusAddedRow(def.key)
         return
       }
       try {
@@ -279,6 +272,7 @@ export function BlockPropertyDrawer({
         await setProperty(params)
         const updated = await getProperties(blockId)
         setProperties((shown) => withUnfilledRows(Array.isArray(updated) ? updated : [], shown))
+        focusAddedRow(def.key)
       } catch (err) {
         logger.error(
           'BlockPropertyDrawer',
@@ -292,7 +286,7 @@ export function BlockPropertyDrawer({
         notify.error(t('property.saveFailed'))
       }
     },
-    [blockId, properties, t, setProperty, getProperties],
+    [blockId, properties, t, setProperty, getProperties, focusAddedRow],
   )
 
   const forgetDraft = useCallback((key: string) => {
@@ -361,13 +355,14 @@ export function BlockPropertyDrawer({
       <SheetContent
         side={phoneLayout ? 'bottom' : 'right'}
         className={phoneLayout ? undefined : 'sm:max-w-lg'}
+        onEscapeKeyDown={keepOpenForUnsavedField}
       >
         <SheetHeader>
           <SheetTitle>{t('property.drawerTitle')}</SheetTitle>
           <SheetDescription>{t('property.drawerDescription')}</SheetDescription>
         </SheetHeader>
         <SheetBody>
-          <div className="space-y-3">
+          <div ref={rowsRef} className="space-y-3">
             {/* Built-in date fields from the blocks table */}
             {!loading && (
               <BuiltinDateFields
@@ -392,19 +387,24 @@ export function BlockPropertyDrawer({
               listed.map((prop) => {
                 const propType = getType(prop.key)
                 const def = definitions.find((d) => d.key === prop.key)
-                // A ref's page picker, a boolean's checkbox, a datetime's date and time
-                // and a list's items, declared or not, are the page
+                // A ref's page picker, a boolean's checkbox, a datetime's date and time,
+                // a select's choices and a list's items, declared or not, are the page
                 // Properties table's.
                 const list = listDefinition(prop, def) !== null
-                const typed = ['ref', 'boolean', 'datetime'].includes(propType)
+                const typed = ['ref', 'boolean', 'datetime', 'select'].includes(propType)
                 return (
-                  <div key={prop.key} ref={prop.key === focusKey ? focusRow : undefined}>
+                  <div
+                    key={prop.key}
+                    ref={prop.key === focusKey ? focusRow : undefined}
+                    data-property-row={prop.key}
+                  >
                     {(typed || list) && blockId ? (
                       <PropertyRowEditor
                         blockId={blockId}
                         prop={prop}
                         def={def}
-                        onSave={(v) => void handleSave(prop.key, v, propType)}
+                        icon={BUILTIN_PROPERTY_ICONS[prop.key]}
+                        onSave={(v) => void handleSaveField(prop.key, v, propType)}
                         onDelete={
                           !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
                             ? () => handleRemove(prop.key)
@@ -503,7 +503,7 @@ function ValueField({
       forceSaveOnBlur={isDraft}
       onSave={onSave}
       onRemove={onRemove}
-      removeAriaLabel={t('property.delete')}
+      removeAriaLabel={t('pageProperty.deletePropertyLabel', { key: prop.key })}
     />
   )
 }

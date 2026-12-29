@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { PropertyRowEditor } from '@/components/properties/PropertyRowEditor'
 import { SuggestedPropertyRows } from '@/components/properties/SuggestedPropertyRows'
+import { useFocusAddedRow } from '@/components/properties/use-focus-added-row'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { DialogBody } from '@/components/ui/dialog'
 import { SheetBody } from '@/components/ui/sheet'
@@ -39,6 +40,7 @@ import {
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
+import { keepOpenForUnsavedField } from '@/lib/unsaved-field'
 import { useSpaceStore } from '@/stores/space'
 
 // Properties designed for task blocks (content blocks with todo_state).
@@ -233,6 +235,9 @@ export function PagePropertyTable({
     )
   }, [])
 
+  const rowsRef = useRef<HTMLDivElement>(null)
+  const focusAddedRow = useFocusAddedRow(rowsRef)
+
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
       // Mirrors `BlockPropertyDrawer.handleAddFromDef`. A key the page holds
@@ -240,6 +245,7 @@ export function PagePropertyTable({
       if (properties.some((p) => p.key === def.key)) return
       if (opensDraftRow(def)) {
         addDraftRow(def)
+        focusAddedRow(def.key)
         return
       }
       try {
@@ -256,6 +262,7 @@ export function PagePropertyTable({
         )
         const updated = unwrap(await commands.getProperties(pageId))
         setProperties((shown) => withUnfilledRows(updated, shown))
+        focusAddedRow(def.key)
       } catch (err) {
         reportIpcErrorWithReason('PagePropertyTable', 'pageProperty.addFailed', err, t, {
           pageId,
@@ -263,7 +270,7 @@ export function PagePropertyTable({
         })
       }
     },
-    [pageId, t, addDraftRow, properties],
+    [pageId, t, addDraftRow, properties, focusAddedRow],
   )
 
   const listed = properties.filter((p) => isListedPropertyKey(p.key))
@@ -289,6 +296,7 @@ export function PagePropertyTable({
       <Root open={open} onOpenChange={onOpenChange}>
         <Content
           className="page-property-table"
+          onEscapeKeyDown={keepOpenForUnsavedField}
           // Focus the surface, not its first value: a phone's keyboard would cover the sheet,
           // and a keystroke would land in that value.
           onOpenAutoFocus={(event: Event) => {
@@ -307,7 +315,7 @@ export function PagePropertyTable({
             <Description>{t('pageProperty.dialogDescription')}</Description>
           </Header>
           <Body>
-            <div className="space-y-1.5">
+            <div ref={rowsRef} className="space-y-1.5">
               {loading && (
                 <div aria-busy="true">
                   <LoadingSkeleton count={2} height="h-6" data-testid="property-loading" />
@@ -319,27 +327,28 @@ export function PagePropertyTable({
                   const def = findDef(prop.key)
                   const canDelete = !SYSTEM_MANAGED_PROPERTY_KEYS.has(prop.key)
                   return (
-                    <PropertyRowEditor
-                      key={prop.key}
-                      blockId={pageId}
-                      prop={prop}
-                      def={def}
-                      onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
-                      forceSaveOnBlur={draftKeys.has(prop.key)}
-                      onDelete={canDelete ? () => setDeleteTarget(prop.key) : undefined}
-                      onDefUpdated={(updatedDef) => {
-                        updateDefinitions((prev) =>
-                          prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
-                        )
-                      }}
-                      onRefSaved={() =>
-                        void (async () => {
-                          forgetDraft(prop.key)
-                          const updated = unwrap(await commands.getProperties(pageId))
-                          setProperties((shown) => withUnfilledRows(updated, shown))
-                        })()
-                      }
-                    />
+                    <div key={prop.key} data-property-row={prop.key}>
+                      <PropertyRowEditor
+                        blockId={pageId}
+                        prop={prop}
+                        def={def}
+                        onSave={(rawValue) => void doSaveProperty(prop.key, def, rawValue)}
+                        forceSaveOnBlur={draftKeys.has(prop.key)}
+                        onDelete={canDelete ? () => setDeleteTarget(prop.key) : undefined}
+                        onDefUpdated={(updatedDef) => {
+                          updateDefinitions((prev) =>
+                            prev.map((d) => (d.key === updatedDef.key ? updatedDef : d)),
+                          )
+                        }}
+                        onRefSaved={() =>
+                          void (async () => {
+                            forgetDraft(prop.key)
+                            const updated = unwrap(await commands.getProperties(pageId))
+                            setProperties((shown) => withUnfilledRows(updated, shown))
+                          })()
+                        }
+                      />
+                    </div>
                   )
                 })}
 
