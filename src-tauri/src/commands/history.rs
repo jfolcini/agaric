@@ -2508,8 +2508,11 @@ pub async fn redo_page_op_inner(
 
     // Retain the identity fields the UndoResult needs after the tx
     // consumes its owned clone.
-    let new_op_device_id = op_record.device_id.clone();
-    let new_op_seq = op_record.seq;
+    let new_op_ref = OpRef {
+        device_id: op_record.device_id.clone(),
+        seq: op_record.seq,
+    };
+    refuse_taking_a_shown_file(&mut tx, &new_op_type, &new_op_ref).await?;
     tx.enqueue_background(op_record);
     tx.commit_and_dispatch(materializer).await?;
 
@@ -2522,10 +2525,7 @@ pub async fn redo_page_op_inner(
         reversed_op: undo_ref,
         reversed_op_type: undo_op_type,
         block_id: reverse_payload.block_id().map(str::to_owned),
-        new_op_ref: OpRef {
-            device_id: new_op_device_id,
-            seq: new_op_seq,
-        },
+        new_op_ref,
         new_op_type,
         is_redo: true,
     })
@@ -2798,6 +2798,9 @@ pub async fn undo_page_group_inner(
         app_data_dir.as_deref(),
     )
     .await?;
+    for r in &results {
+        refuse_taking_a_shown_file(&mut tx, &r.new_op_type, &r.new_op_ref).await?;
+    }
 
     // Commit, then fire queued dispatches in enqueue order. If commit fails, no
     // dispatches fire.
@@ -3023,6 +3026,9 @@ pub async fn undo_ops_inner(
         app_data_dir.as_deref(),
     )
     .await?;
+    for r in &results {
+        refuse_taking_a_shown_file(&mut tx, &r.new_op_type, &r.new_op_ref).await?;
+    }
 
     // Commit, then fire queued dispatches in enqueue order. If commit
     // fails, no dispatches fire.
@@ -3033,6 +3039,37 @@ pub async fn undo_ops_inner(
     cohort_fanout.apply(pool).await;
 
     Ok(results)
+}
+
+/// Refuse an undo or a redo that deletes a file which a block still names: the
+/// picture was copied there since. Checked once every reverse of the step is
+/// applied, for the step may take that text back too. The Trash does not count:
+/// an undone split or duplicate leaves its new block there.
+async fn refuse_taking_a_shown_file(
+    tx: &mut CommandTx,
+    op_type: &str,
+    op: &OpRef,
+) -> Result<(), AppError> {
+    if op_type != "delete_attachment" {
+        return Ok(());
+    }
+    let shown_in = sqlx::query_scalar!(
+        r#"SELECT b.id AS "id!: String" FROM op_log deleted
+           JOIN blocks b ON instr(b.content, 'attachment:' || deleted.attachment_id) > 0
+             AND b.deleted_at IS NULL
+           WHERE deleted.device_id = ?1 AND deleted.seq = ?2
+           LIMIT 1"#,
+        op.device_id,
+        op.seq,
+    )
+    .fetch_optional(&mut ***tx)
+    .await?;
+    match shown_in {
+        Some(block_id) => Err(AppError::validation(format!(
+            "the file this would delete is shown in block '{block_id}'"
+        ))),
+        None => Ok(()),
+    }
 }
 
 /// Ref-addressed single undo. [`UndoResult`] contract (`is_redo:

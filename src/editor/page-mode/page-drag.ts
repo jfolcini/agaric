@@ -1,6 +1,7 @@
 /**
  * Page mode's drag: the grip (`PageGrip`, on the block under the
- * pointer) drags its block with the blocks under it, as block mode's does.
+ * pointer) drags its block with the blocks under it, as block mode's does, or
+ * every selected block where its own is one of several.
  * Pointer events, as block mode's pointer sensor: a press becomes a drag only
  * past `MOUSE_DRAG_ACTIVATION_DISTANCE`, so a click on the grip still opens its
  * menu. The drop lands before or after the block under the pointer, as the
@@ -19,8 +20,8 @@ import { type EditorState, Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { resolveIndentWidth } from '@/components/block-tree/use-block-dnd'
-import { dropBlock } from '@/editor/page-mode/page-block-actions'
-import { carriedEnd, hiddenBlocks } from '@/editor/page-mode/page-collapse'
+import { draggedRun, dropBlock } from '@/editor/page-mode/page-block-actions'
+import { hiddenBlocks } from '@/editor/page-mode/page-collapse'
 import { blockIndex, depthOf, startOf } from '@/editor/page-mode/page-document'
 import { PageGrip } from '@/editor/page-mode/page-gutter'
 import { blockIdOf } from '@/editor/token-ids'
@@ -38,11 +39,11 @@ export interface Drop {
 }
 
 /**
- * Where the block at `from`, with the blocks under it, lands when dropped on
+ * Where a drag of the block at `pressed` (`draggedRun`) lands when dropped on
  * the block at `over` (`after`: on its lower half), `dx` pixels right of where
  * the drag started. After a collapsed block is after what it hides; among the
- * dragged blocks, or just past them, is where they are. The depth follows the
- * pointer one level per `indentWidth`, past block mode's dead zone, and is
+ * dragged blocks, or just past them, is where they are. The depth starts from the
+ * pressed block's, follows the pointer one level per `indentWidth`, past block mode's dead zone, and is
  * held as block mode's projection holds it: at most one deeper than the block
  * shown before, at least as deep as the block after, so that block stays where
  * it is, and shallow enough for the deepest dragged block to stay within
@@ -51,7 +52,7 @@ export interface Drop {
  */
 export function dropTarget(
   state: EditorState,
-  from: number,
+  pressed: number,
   over: number,
   after: boolean,
   dx: number,
@@ -60,7 +61,7 @@ export function dropTarget(
   const { doc } = state
   const hidden = hiddenBlocks(state)
   const shown = (index: number): boolean => !hidden.has(blockIdOf(doc.child(index)) ?? '')
-  const end = carriedEnd(state, from)
+  const { from, end, roots, depth: activeDepth } = draggedRun(state, pressed)
   let slot = over
   if (after) {
     slot = over + 1
@@ -70,9 +71,13 @@ export function dropTarget(
   let previous = slot - 1
   while (previous >= 0 && ((previous >= from && previous < end) || !shown(previous))) previous -= 1
   const next = slot === from ? end : slot
-  const root = depthOf(doc.child(from))
+  let root = 0
   let height = 0
-  for (let i = from + 1; i < end; i += 1) height = Math.max(height, depthOf(doc.child(i)) - root)
+  for (let i = from; i < end; i += 1) {
+    const depth = depthOf(doc.child(i))
+    if (roots.has(blockIdOf(doc.child(i)) as string)) root = depth
+    height = Math.max(height, depth - root)
+  }
   const item = (index: number): TreeItem => ({
     id: blockIdOf(doc.child(index)) ?? '',
     parent_id: null,
@@ -86,7 +91,7 @@ export function dropTarget(
       projectedIndex: 0,
       previousItem: previous < 0 ? undefined : item(previous),
       nextItem: next < doc.childCount ? item(next) : undefined,
-      activeItem: item(from),
+      activeItem: { ...item(from), depth: activeDepth },
       depthCeiling: Math.max(0, MAX_BLOCK_DEPTH - 1 - height),
       rootParentId: null,
     },
@@ -99,12 +104,12 @@ export function dropTarget(
 
 /**
  * The block a drop goes under: the nearest before its slot one level up, past
- * the dragged blocks, from `from` to the end of what it carries; none at the top.
+ * the blocks a drag of the one at `pressed` carries; none at the top.
  */
-function dropParent(state: EditorState, drop: Drop, from: number): number | null {
+function dropParent(state: EditorState, drop: Drop, pressed: number): number | null {
   if (drop.depth === 0) return null
   const { doc } = state
-  const end = carriedEnd(state, from)
+  const { from, end } = draggedRun(state, pressed)
   for (let i = drop.slot - 1; i >= 0; i -= 1) {
     if ((i < from || i >= end) && depthOf(doc.child(i)) === drop.depth - 1) return i
   }
@@ -194,8 +199,8 @@ class DragController {
     this.indentWidth = resolveIndentWidth()
     window.addEventListener('click', swallowClick, { capture: true, once: true })
     window.addEventListener('keydown', this.escape, true)
-    const end = carriedEnd(this.view.state, from)
-    for (let index = from; index < end; index += 1) {
+    const run = draggedRun(this.view.state, from)
+    for (let index = run.from; index < run.end; index += 1) {
       const dom = blockDom(this.view, index)
       if (dom === null) continue
       dom.classList.add(DRAGGING)

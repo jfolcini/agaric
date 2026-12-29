@@ -273,3 +273,31 @@ export const test = baseTest.extend<
 })
 
 export { expect }
+
+/** A PNG of `width` × `height` that the page draws: a square of its own colour in each corner. */
+export async function drawnPng(page: Page, width: number, height: number): Promise<Buffer> {
+  const base64 = await page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const pen = canvas.getContext('2d')
+      if (!pen) throw new Error('no 2d context')
+      pen.fillStyle = '#dbe7d3'
+      pen.fillRect(0, 0, w, h)
+      const side = Math.min(w, h) / 5
+      for (const [colour, x, y] of [
+        ['#a4262c', 0, 0],
+        ['#1f5fa8', w - side, 0],
+        ['#c98a00', 0, h - side],
+        ['#5b2e91', w - side, h - side],
+      ] as const) {
+        pen.fillStyle = colour
+        pen.fillRect(x, y, side, side)
+      }
+      return canvas.toDataURL('image/png').split(',')[1] ?? ''
+    },
+    [width, height] as const,
+  )
+  return Buffer.from(base64, 'base64')
+}

@@ -167,8 +167,13 @@ export function renderRichContent(
         continue
       }
     } else if (bIdx > 0) {
-      // Space separator between blocks
-      elements.push(<span key={`sep-${bIdx}`}> </span>)
+      // A space between blocks, which breaks the line between two paragraphs.
+      const breaks = block.type === 'paragraph' && doc.content[bIdx - 1]?.type === 'paragraph'
+      elements.push(
+        <span key={`sep-${bIdx}`} className={breaks ? 'paragraph-break' : undefined}>
+          {' '}
+        </span>,
+      )
     }
     const rendered = renderBlock(block, `b-${bIdx}`, ctx)
     if (Array.isArray(rendered)) {

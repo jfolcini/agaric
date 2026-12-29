@@ -248,44 +248,49 @@ async function handleRepeat(ctx: SlashCommandContext, value: string): Promise<vo
   }
 }
 
-function handleAttach(ctx: SlashCommandContext): void {
+async function attachFile(ctx: SlashCommandContext, file: File): Promise<void> {
+  const { filename, mimeType, sizeBytes } = await extractFileInfo(file)
+  const allowed = isAttachmentAllowed(mimeType, sizeBytes)
+  if (!allowed.ok) {
+    notify.error(ctx.t(allowed.reason, allowed.i18nContext))
+    return
+  }
+  const showProgress = sizeBytes >= 1_048_576
+  const progressToastId = showProgress
+    ? notify.loading(ctx.t('blockTree.attachingFileMessage', { filename }))
+    : undefined
+  try {
+    unwrap(
+      await commands.addAttachmentWithBytes(
+        ctx.blockId,
+        filename,
+        mimeType,
+        await blobToBase64(file),
+      ),
+    )
+    if (progressToastId !== undefined) notify.dismiss(progressToastId)
+    notify.success(ctx.t('blockTree.attachedFileMessage', { filename }))
+  } catch {
+    if (progressToastId !== undefined) notify.dismiss(progressToastId)
+    notify.error(ctx.t('blockTree.attachFileFailed'))
+  }
+}
+
+/** Ask for files and attach each to the block: `/attach`, and More's *Attach file…*. */
+export function handleAttach(ctx: SlashCommandContext): void {
   const input = document.createElement('input')
   input.type = 'file'
+  input.multiple = true
   input.addEventListener(
     'change',
     () =>
       void (async () => {
-        const file = input.files?.[0]
-        if (!file) return
+        const files = [...(input.files ?? [])]
         if (ctx.attachFiles) {
-          ctx.attachFiles([file])
+          if (files.length > 0) ctx.attachFiles(files)
           return
         }
-        const { filename, mimeType, sizeBytes } = await extractFileInfo(file)
-        const allowed = isAttachmentAllowed(mimeType, sizeBytes)
-        if (!allowed.ok) {
-          notify.error(ctx.t(allowed.reason, allowed.i18nContext))
-          return
-        }
-        const showProgress = sizeBytes >= 1_048_576
-        const progressToastId = showProgress
-          ? notify.loading(ctx.t('blockTree.attachingFileMessage', { filename }))
-          : undefined
-        try {
-          unwrap(
-            await commands.addAttachmentWithBytes(
-              ctx.blockId,
-              filename,
-              mimeType,
-              await blobToBase64(file),
-            ),
-          )
-          if (progressToastId !== undefined) notify.dismiss(progressToastId)
-          notify.success(ctx.t('blockTree.attachedFileMessage', { filename }))
-        } catch {
-          if (progressToastId !== undefined) notify.dismiss(progressToastId)
-          notify.error(ctx.t('blockTree.attachFileFailed'))
-        }
+        for (const file of files) await attachFile(ctx, file)
       })(),
   )
   // `input.click()` can throw on some platforms (e.g. when the user

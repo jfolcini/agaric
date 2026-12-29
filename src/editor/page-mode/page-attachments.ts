@@ -14,6 +14,7 @@ const NONE: AttachmentRow[] = []
 export class PageAttachments {
   private held = new Map<string, AttachmentRow[]>()
   private readonly listeners = new Set<() => void>()
+  private readonly drawn = new Map<string, Set<string>>()
 
   constructor(rows: Record<string, AttachmentRow[]>) {
     this.take(rows)
@@ -21,6 +22,23 @@ export class PageAttachments {
 
   of(id: string): AttachmentRow[] {
     return this.held.get(id) ?? NONE
+  }
+
+  /**
+   * The attachments block `id`'s text has drawn as pictures since page mode opened, `now` among
+   * them. One taken out of the text goes as page mode closes (`removed-pictures.ts`): until then the
+   * editor's undo can bring it back.
+   */
+  drawnIn(id: string, now: readonly string[]): string[] {
+    const drawn = this.drawn.get(id) ?? new Set()
+    this.drawn.set(id, drawn)
+    for (const picture of now) drawn.add(picture)
+    return [...drawn]
+  }
+
+  /** The pictures drawn since page mode opened, by block, but for those `named` still. */
+  removed(named: ReadonlySet<string>): [id: string, pictures: string[]][] {
+    return [...this.drawn].map(([id, drawn]) => [id, [...drawn].filter((p) => !named.has(p))])
   }
 
   /** Hold what a read of the page found, and tell the listeners. */

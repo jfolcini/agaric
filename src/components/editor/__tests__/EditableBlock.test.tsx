@@ -227,6 +227,7 @@ vi.mock('@/stores/page-blocks', () => ({
     getState: () => _mockPageStore,
     setState: applyMockPageStoreUpdate,
   }),
+  forEachPageStore: () => undefined,
   trackPageFlush: vi.fn(),
 }))
 

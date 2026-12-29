@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.id AS \"id!: AttachmentId\" FROM attachments a\n           WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.block_id = ?2\n             AND NOT EXISTS (\n                 SELECT 1 FROM blocks b WHERE instr(b.content, 'attachment:' || a.id) > 0\n             )\n             AND NOT EXISTS (\n                 SELECT 1 FROM block_properties p WHERE p.block_id = a.block_id\n                   AND p.key IN ('image_width', 'image_alignment', 'image_caption')\n             )\n             AND EXISTS (\n                 SELECT 1 FROM op_log o\n                 WHERE o.op_type = 'add_attachment' AND o.attachment_id = a.id\n             )\n           ORDER BY a.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: AttachmentId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "attachments",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dbd311942449ea6975b1f5ebe48af896c31f7c8a9481d55d53d45d6d2b74713f"
+}

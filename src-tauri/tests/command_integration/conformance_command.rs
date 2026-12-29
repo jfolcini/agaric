@@ -340,6 +340,8 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // `list_attachments` step is what observes them.
     ("delete_attachment", HEADED_ID_KEY, &[], &[]),
     ("rename_attachment", HEADED_ID_KEY, &[], &[]),
+    // Answers its op refs alone; the same step observes it.
+    ("delete_removed_pictures", HEADED_ID_KEY, &[], &[]),
     // The bytes writer, whose `AttachmentRow` is HALF stack-local:
     // `id`, `fs_path` and `content_hash` are minted per stack (two fresh
     // ULIDs and a real blake3) and `created_at` is `now_ms()`. The shape names

@@ -725,47 +725,11 @@ pub async fn delete_attachment_inner(
     // Single IMMEDIATE transaction: validation + op_log + delete.
     // CommandTx couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "delete_attachment").await?;
-    let state = materializer.loro_state();
-    tx.arm_engine_rollback(state);
-
-    // Validate attachment exists AND fetch its delete-time state in one query.
-    // The fs_path goes into the op-log payload (so remote peers / future
-    // GC passes can reconcile). Byte reclamation is NOT done here — see the
-    // post-commit comment below.
-    //
-    // `filename` is captured here for the same reason, and it MUST be
-    // read from the live row inside this IMMEDIATE transaction rather than
-    // from the original `add_attachment` op. `rename_attachment` is a
-    // first-class op, so the add payload's name is the name the row was BORN
-    // with; only the row itself knows the name it is being deleted under.
-    // `reverse::attachment_ops::adopt_delete_time_state` reads both fields
-    // back so an undo restores the row exactly as it stood the instant before
-    // the delete.
-    let attachment_id_str = attachment_id.as_str();
-    let row = sqlx::query!(
-        r#"SELECT fs_path, filename FROM attachments WHERE id = ?"#,
-        attachment_id_str
-    )
-    .fetch_optional(&mut **tx)
-    .await?;
-    let Some(row) = row else {
-        return Err(AppError::NotFound(format!("attachment '{attachment_id}'")));
-    };
-    let fs_path = row.fs_path;
-    let filename = row.filename;
-
-    let payload = OpPayload::DeleteAttachment(agaric_store::op::DeleteAttachmentPayload {
-        attachment_id: attachment_id.clone(),
-        fs_path: fs_path.clone(),
-        filename,
-    });
-
-    let op_record = op_log::append_local_op_in_tx(&mut tx, device_id, payload, now_ms()).await?;
-    crate::materializer::apply_op_projected(&mut tx, &op_record, state, false).await?;
+    tx.arm_engine_rollback(materializer.loro_state());
+    delete_attachment_in_tx(&mut tx, device_id, materializer, attachment_id).await?;
 
     // Commit + fire-and-forget background cache dispatch. The materializer
     // reads from the committed op_log entry, not from the filesystem.
-    tx.enqueue_background(op_record);
     tx.commit_and_dispatch(materializer).await?;
 
     // Byte reclamation is deferred to the GC pass
@@ -788,6 +752,101 @@ pub async fn delete_attachment_inner(
     // a storage-reclamation concern, not a correctness invariant (the op-log
     // entry already records the delete authoritatively).
 
+    Ok(())
+}
+
+/// [`delete_attachment_inner`] inside the caller's rollback-armed transaction,
+/// the op enqueued for the caller's commit.
+async fn delete_attachment_in_tx(
+    tx: &mut CommandTx,
+    device_id: &str,
+    materializer: &Materializer,
+    attachment_id: AttachmentId,
+) -> Result<(), AppError> {
+    // Validate attachment exists AND fetch its delete-time state in one query.
+    // The fs_path goes into the op-log payload (so remote peers / future
+    // GC passes can reconcile). Byte reclamation is NOT done here — see the
+    // post-commit comment below.
+    //
+    // `filename` is captured here for the same reason, and it MUST be
+    // read from the live row inside this IMMEDIATE transaction rather than
+    // from the original `add_attachment` op. `rename_attachment` is a
+    // first-class op, so the add payload's name is the name the row was BORN
+    // with; only the row itself knows the name it is being deleted under.
+    // `reverse::attachment_ops::adopt_delete_time_state` reads both fields
+    // back so an undo restores the row exactly as it stood the instant before
+    // the delete.
+    let attachment_id_str = attachment_id.as_str();
+    let row = sqlx::query!(
+        r#"SELECT fs_path, filename FROM attachments WHERE id = ?"#,
+        attachment_id_str
+    )
+    .fetch_optional(&mut ***tx)
+    .await?;
+    let Some(row) = row else {
+        return Err(AppError::NotFound(format!("attachment '{attachment_id}'")));
+    };
+
+    let payload = OpPayload::DeleteAttachment(agaric_store::op::DeleteAttachmentPayload {
+        attachment_id: attachment_id.clone(),
+        fs_path: row.fs_path,
+        filename: row.filename,
+    });
+
+    let op_record = op_log::append_local_op_in_tx(tx, device_id, payload, now_ms()).await?;
+    crate::materializer::apply_op_projected(tx, &op_record, materializer.loro_state(), false)
+        .await?;
+    tx.enqueue_background(op_record);
+    Ok(())
+}
+
+/// Delete those of `attachment_ids`, pictures taken out of the text of
+/// `block_id`, that nothing shows any more.
+///
+/// The others stay, without an error:
+///
+/// - one a block's text still names, on any page or in the Trash;
+/// - one attached to another block, which shows it whatever the text says;
+/// - one the block shows with a width, an alignment or a caption of its own;
+/// - one whose `add_attachment` was compacted away: an undo could not bring it
+///   back, and with it nothing else of its undo step.
+#[instrument(skip(pool, device_id, materializer), err(level = "info"))]
+pub async fn delete_removed_pictures_inner(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    block_id: BlockId,
+    attachment_ids: Vec<AttachmentId>,
+) -> Result<(), AppError> {
+    super::ensure_batch_within_cap("attachment ids", attachment_ids.len())?;
+    let ids_json = serde_json::to_string(&attachment_ids)?;
+    let block_id_str = block_id.as_str();
+    let mut tx = CommandTx::begin_immediate(pool, "delete_removed_pictures").await?;
+    tx.arm_engine_rollback(materializer.loro_state());
+    let unshown = sqlx::query_scalar!(
+        r#"SELECT a.id AS "id!: AttachmentId" FROM attachments a
+           WHERE a.id IN (SELECT value FROM json_each(?1)) AND a.block_id = ?2
+             AND NOT EXISTS (
+                 SELECT 1 FROM blocks b WHERE instr(b.content, 'attachment:' || a.id) > 0
+             )
+             AND NOT EXISTS (
+                 SELECT 1 FROM block_properties p WHERE p.block_id = a.block_id
+                   AND p.key IN ('image_width', 'image_alignment', 'image_caption')
+             )
+             AND EXISTS (
+                 SELECT 1 FROM op_log o
+                 WHERE o.op_type = 'add_attachment' AND o.attachment_id = a.id
+             )
+           ORDER BY a.id"#,
+        ids_json,
+        block_id_str,
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    for id in unshown {
+        delete_attachment_in_tx(&mut tx, device_id, materializer, id).await?;
+    }
+    tx.commit_and_dispatch(materializer).await?;
     Ok(())
 }
 
@@ -1029,13 +1088,13 @@ pub async fn add_attachment_with_bytes<R: tauri::Runtime>(
     filename: String,
     mime_type: String,
     bytes: Base64Bytes,
-) -> Result<AttachmentRow, AppError> {
+) -> Result<WithOps<AttachmentRow>, AppError> {
     // Via the `app_paths` seam so attachment bytes land in the SAME
     // directory boot opened `notes.db` in. A direct `app.path().app_data_dir()`
     // here would write into the real vault while a sandboxed run's database
     // lived elsewhere: rows pointing at files nobody sandboxed.
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
-    add_attachment_with_bytes_inner(
+    capture_op_refs(add_attachment_with_bytes_inner(
         ctx.pool(),
         ctx.device_id(),
         ctx.materializer(),
@@ -1044,7 +1103,7 @@ pub async fn add_attachment_with_bytes<R: tauri::Runtime>(
         filename,
         mime_type,
         bytes.0,
-    )
+    ))
     .await
     .map_err(sanitize_internal_error)
 }
@@ -1118,6 +1177,33 @@ pub async fn delete_attachment<R: tauri::Runtime>(
         attachment_id,
     )
     .await
+    .map_err(sanitize_internal_error)
+}
+
+/// The deletes [`delete_removed_pictures`] made, for the undo step of the edit
+/// that took the pictures out of the text; empty when it deleted none.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct RemovedPictures {
+    pub op_refs: Vec<agaric_store::op::OpRef>,
+}
+
+/// Tauri command: delete pictures taken out of a block's text. Delegates to
+/// [`delete_removed_pictures_inner`].
+#[tauri::command]
+pub async fn delete_removed_pictures(
+    ctx: State<'_, WriteCtx>,
+    block_id: BlockId,
+    attachment_ids: Vec<AttachmentId>,
+) -> Result<RemovedPictures, AppError> {
+    capture_op_refs(delete_removed_pictures_inner(
+        ctx.pool(),
+        ctx.device_id(),
+        ctx.materializer(),
+        block_id,
+        attachment_ids,
+    ))
+    .await
+    .map(|WithOps { op_refs, .. }| RemovedPictures { op_refs })
     .map_err(sanitize_internal_error)
 }
 

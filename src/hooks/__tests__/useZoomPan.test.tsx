@@ -23,6 +23,38 @@ function Surface(props: Partial<ZoomPanOptions>): React.ReactElement {
 
 const transform = () => screen.getByTestId('surface').style.transform
 
+function shown(): { x: number; y: number; zoom: number } {
+  const [x, y, zoom] = [...transform().matchAll(/-?[\d.]+(?:e-?\d+)?/g)].map(Number)
+  return { x: x ?? Number.NaN, y: y ?? Number.NaN, zoom: zoom ?? Number.NaN }
+}
+
+/** happy-dom's WheelEvent init drops the position and the modifier keys. */
+function wheelAt(at: { x: number; y: number }, deltaY: number, ctrlKey = false): WheelEvent {
+  const event = new WheelEvent('wheel', { deltaY, cancelable: true })
+  Object.defineProperties(event, {
+    clientX: { value: at.x },
+    clientY: { value: at.y },
+    ctrlKey: { value: ctrlKey },
+  })
+  return event
+}
+
+/** A 400 × 200 surface in the middle of an area that covers 100..900 × 50..450. */
+function layOut(): HTMLElement {
+  const surface = screen.getByTestId('surface')
+  Object.defineProperty(surface, 'clientWidth', { value: 400 })
+  Object.defineProperty(surface, 'clientHeight', { value: 200 })
+  const area = screen.getByTestId('area')
+  area.getBoundingClientRect = () => new DOMRect(100, 50, 800, 400)
+  return area
+}
+
+/** The spot of the surface at `at`, in its own unscaled pixels from its middle. */
+function spot(at: { x: number; y: number }): { x: number; y: number } {
+  const { x, y, zoom } = shown()
+  return { x: (at.x - 500 - x) / zoom, y: (at.y - 250 - y) / zoom }
+}
+
 describe('useZoomPan', () => {
   it('starts at minZoom and returns to it on 0', () => {
     render(<Surface minZoom={0.5} />)
@@ -51,13 +83,11 @@ describe('useZoomPan', () => {
     Object.defineProperty(surface, 'clientWidth', { value: 400 })
     Object.defineProperty(surface, 'clientHeight', { value: 400 })
     const area = screen.getByTestId('area')
-    const ctrlWheel = new WheelEvent('wheel', { deltaY: -100, cancelable: true })
-    // happy-dom's WheelEvent init drops modifier keys.
-    Object.defineProperty(ctrlWheel, 'ctrlKey', { value: true })
-    fireEvent(area, ctrlWheel)
-    expect(transform()).toContain('scale(1.25)')
-    fireEvent.wheel(area, { deltaY: 20, deltaX: 0 })
-    expect(transform()).toContain('translate(0px, -20px) scale(1.25)')
+    fireEvent(area, wheelAt({ x: 0, y: 0 }, -10, true))
+    expect(shown().zoom).toBeCloseTo(1.105, 3)
+    fireEvent.wheel(area, { deltaY: 15, deltaX: 0 })
+    expect(shown()).toMatchObject({ x: 0, y: -15 })
+    expect(shown().zoom).toBeCloseTo(1.105, 3)
   })
 
   it('zooms by the ratio two pointers spread apart', () => {
@@ -70,5 +100,47 @@ describe('useZoomPan', () => {
     fireEvent.pointerUp(area, { pointerId: 2 })
     fireEvent.pointerUp(area, { pointerId: 1 })
     expect(transform()).toContain('scale(2)')
+  })
+
+  it('keeps what the wheel is on, up to the last zoom and back to the fitted view', () => {
+    render(<Surface />)
+    const area = layOut()
+    const at = { x: 620, y: 190 }
+    for (let i = 0; i < 4; i++) fireEvent(area, wheelAt(at, -100))
+    expect(shown().zoom).toBeCloseTo(Math.exp(0.8), 5)
+    expect(spot(at).x).toBeCloseTo(120, 5)
+    expect(spot(at).y).toBeCloseTo(-60, 5)
+    for (let i = 0; i < 10; i++) fireEvent(area, wheelAt(at, -100))
+    expect(shown().zoom).toBe(4)
+    expect(spot(at).x).toBeCloseTo(120, 5)
+    for (let i = 0; i < 20; i++) fireEvent(area, wheelAt(at, 100))
+    expect(shown()).toEqual({ x: 0, y: 0, zoom: 1 })
+  })
+
+  it('keeps what two fingers are on, and carries it along with them', () => {
+    render(<Surface />)
+    const area = layOut()
+    fireEvent.pointerDown(area, { pointerId: 1, clientX: 600, clientY: 200 })
+    fireEvent.pointerDown(area, { pointerId: 2, clientX: 640, clientY: 200 })
+    fireEvent.pointerMove(area, { pointerId: 1, clientX: 580, clientY: 200 })
+    fireEvent.pointerMove(area, { pointerId: 2, clientX: 660, clientY: 200 })
+    expect(shown().zoom).toBe(2)
+    expect(spot({ x: 620, y: 200 })).toEqual({ x: 120, y: -50 })
+    fireEvent.pointerMove(area, { pointerId: 1, clientX: 550, clientY: 210 })
+    fireEvent.pointerMove(area, { pointerId: 2, clientX: 630, clientY: 210 })
+    expect(spot({ x: 590, y: 210 })).toEqual({ x: 120, y: -50 })
+  })
+
+  it('keeps the middle of the view on a key, wherever the surface was moved to', () => {
+    render(<Surface />)
+    layOut()
+    fireEvent.keyDown(window, { key: '+' })
+    fireEvent.keyDown(window, { key: '+' })
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    const middle = { x: 500, y: 250 }
+    const before = spot(middle)
+    expect(before).toEqual({ x: 40, y: 0 })
+    fireEvent.keyDown(window, { key: '+' })
+    expect(spot(middle).x).toBeCloseTo(before.x, 5)
   })
 })
