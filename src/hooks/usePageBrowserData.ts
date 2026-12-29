@@ -25,6 +25,7 @@
 import { type InfiniteData, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { PAGE_BROWSER_QUERY_ROOT } from '@/hooks/derived-caches'
 import { pageSortWireFor, type SortOption } from '@/hooks/usePageBrowserSort'
 import { usePageDelete } from '@/hooks/usePageDelete'
 import {
@@ -77,19 +78,6 @@ async function withCursorRecovery<T>(
  */
 function isInvalidFilterError(err: unknown): err is TypedAppError {
   return isAppError(err) && validationCode(err) === ValidationCode.InvalidFilter
-}
-
-const PAGE_BROWSER_QUERY_ROOT = 'pageBrowserData'
-
-/**
- * Mark the Pages list stale: after any local write (the change feed's
- * `blocks:changed`) or an out-of-band one (a synced peer or an MCP
- * agent). A mounted list refetches now, an unmounted one on its next
- * mount; TanStack refetches every loaded page in order from page 1,
- * recomputing each cursor from the fresh rows.
- */
-export function invalidatePageBrowserData(): void {
-  void queryClient.invalidateQueries({ queryKey: [PAGE_BROWSER_QUERY_ROOT] })
 }
 
 interface UsePageBrowserDataParams {

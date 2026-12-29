@@ -19,6 +19,7 @@ import {
   mockInvokeCommands,
   refuseInvoke,
 } from '@/__tests__/helpers/invoke'
+import { heldDuring } from '@/__tests__/helpers/undo-holds'
 import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
 import { TAG_FIELDS_KEY } from '@/components/pages/use-tag-fields'
 import type { BlockRow, PropertyRow, ResolvedBlock, TagCacheRow } from '@/lib/bindings'
@@ -29,6 +30,7 @@ import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -107,6 +109,7 @@ const findField = () =>
 beforeEach(async () => {
   vi.clearAllMocks()
   queryClient.clear()
+  useUndoStore.setState({ pages: new Map(), undone: new Set(), viewStart: 0 })
   useSpaceStore.setState({
     currentSpaceId: SPACE,
     availableSpaces: [{ id: SPACE, name: 'Personal', accent_color: null }],
@@ -507,7 +510,11 @@ describe('a tag with fields', () => {
     const effort = await screen.findByRole('button', { name: 'Sort by Effort' })
     expect(askedSort()).toEqual([{ source: { type: 'Column', name: 'created' }, desc: true }])
 
+    // It sorts before it is written, so a Ctrl+Z pressed then waits.
+    const held = heldDuring(mockedInvoke, 'set_property')
     await user.click(effort)
+    await waitFor(() => expect(held).toEqual([true]))
+    await waitFor(() => expect(useUndoStore.getState().pages.get(book)?.undoStack).toHaveLength(1))
     await user.click(effort)
     await user.keyboard('{Shift>}')
     await user.click(screen.getByRole('button', { name: 'Sort by Title' }))

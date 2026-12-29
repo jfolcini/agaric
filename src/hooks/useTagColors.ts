@@ -13,6 +13,7 @@ import { commands } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { clearTagColor, getTagColors, setTagColor } from '@/lib/tag-colors'
 import { useResolveStore } from '@/stores/resolve'
+import { withoutStep } from '@/stores/undo'
 
 export interface TagColors {
   /** Tag id → an accent token or a custom `#rrggbb`. */
@@ -35,14 +36,16 @@ export function useTagColors(): TagColors {
     setTagColor(tagId, color)
     setLocalColors((prev) => ({ ...prev, [tagId]: color }))
     try {
-      unwrap(
-        await commands.setProperty(tagId, 'color', {
-          value_text: color,
-          value_num: null,
-          value_date: null,
-          value_ref: null,
-          value_bool: null,
-        }),
+      await withoutStep(
+        commands
+          .setProperty(tagId, 'color', {
+            value_text: color,
+            value_num: null,
+            value_date: null,
+            value_ref: null,
+            value_bool: null,
+          })
+          .then(unwrap),
       )
       useResolveStore.getState().setSyncedTagColor(tagId, color)
     } catch (err) {
@@ -63,7 +66,7 @@ export function useTagColors(): TagColors {
       return next
     })
     try {
-      unwrap(await commands.deleteProperty(tagId, 'color'))
+      await withoutStep(commands.deleteProperty(tagId, 'color').then(unwrap))
       useResolveStore.getState().setSyncedTagColor(tagId, null)
     } catch (err) {
       logger.warn('useTagColors', 'failed to clear tag color via deleteProperty', { tagId }, err)

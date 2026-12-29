@@ -71,6 +71,7 @@ import {
 import type { CanvasAnnouncer } from '@/components/canvas/useCanvasAnnouncer'
 import type { NewCard, NewConnectedCard } from '@/components/canvas/useNewCard'
 import { type TextPoint, textPointAtClick } from '@/editor/click-caret'
+import { offerUndo, takeBack } from '@/hooks/undo-message'
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { haptic } from '@/lib/haptics'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -79,7 +80,6 @@ import { notify } from '@/lib/notify'
 import { exceedsThreshold, LONG_PRESS_DELAY } from '@/lib/touch-press'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
-import { useUndoStore } from '@/stores/undo'
 
 /** A button or a finger held down that has not yet travelled far enough to be a drag. */
 interface Press {
@@ -408,15 +408,8 @@ export function useCanvasGestures(
         const under = gone.reduce((count, id) => count + (nested.get(id) ?? 0), 0)
         // The board shows only the cards go.
         if (under > 0) {
-          notify.success(t('canvas.nestedDeleted', { count: under }), {
-            action: {
-              label: t('action.undo'),
-              onClick: () =>
-                void useUndoStore
-                  .getState()
-                  .undoDeleteOf(pageId, opRefs, () => pageStore.getState().load()),
-            },
-          })
+          const message = t('canvas.nestedDeleted', { count: under })
+          offerUndo(message, opRefs, () => void takeBack([pageId], opRefs), { kind: 'success' })
         }
         if (failed.length === 0) return
         notify.error(

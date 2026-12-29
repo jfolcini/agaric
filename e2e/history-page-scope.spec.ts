@@ -1,10 +1,12 @@
 // @real-backend
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   expect,
   focusBlock,
+  ipc,
   openPage,
   replaceEditorText,
   saveBlock,
@@ -17,6 +19,9 @@ async function revisitPage(page: Page, title: string) {
   await page.getByTestId('quick-access-bar').getByRole('button', { name: title }).click()
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
 }
+
+const textOf = async (page: Page) =>
+  (await ipc<{ content: string }>(page, 'get_block', { blockId: SEED_IDS.BLOCK_GS_1 })).content
 
 async function editFirstBlock(page: Page, text: string) {
   await focusBlock(page, 0)
@@ -56,7 +61,15 @@ test.describe('History scoped to one page (#6535) @pages', () => {
 
     await rows.filter({ hasText: 'Alpha first' }).locator('.restore-to-here-btn').click()
     await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
-    await expect(page.getByText('1 operation reverted successfully')).toBeVisible()
+    const message = page.locator('[data-sonner-toast]').filter({ hasText: '1 operation reverted' })
+    // Its Undo brings Alpha's second edit back; the restore is then made again.
+    await message.getByRole('button', { name: 'Undo' }).click()
+    await expect(page.getByText('Restore undone')).toBeVisible()
+    await expect.poll(() => textOf(page)).toBe('Alpha second')
+    await rows.filter({ hasText: 'Alpha first' }).last().locator('.restore-to-here-btn').click()
+    await expect(activeAlertDialog(page)).toContainText('on the page “Getting Started” is undone')
+    await activeAlertDialog(page).getByRole('button', { name: 'Go back', exact: true }).click()
+    await expect.poll(() => textOf(page)).toBe('Alpha first')
 
     // The way back to the whole vault's history.
     await page.getByRole('button', { name: 'Show all pages' }).click()

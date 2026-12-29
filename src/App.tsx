@@ -104,6 +104,7 @@ import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { type PeerInfo, type SyncState, useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { newestInView } from '@/stores/undo'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
@@ -603,7 +604,10 @@ function App() {
       // The arrow keys go on from tab to tab; after a click that left another view, they are the page's.
       const byPointer = document.documentElement.hasAttribute('data-pointer')
       if (!(byPointer && viewChanged) && focused?.closest('[role="tablist"]')) return
-      const focusedPrimary = focusRegistry?.focus() ?? false
+      // The change that brought the view up, a page delete, is the next Ctrl+Z's: a search field
+      // would keep that key.
+      const undoIsNext = newestInView('undo') !== null
+      const focusedPrimary = !undoIsNext && (focusRegistry?.focus() ?? false)
       if (!focusedPrimary) {
         main?.focus({ preventScroll: true, focusVisible: false })
       }

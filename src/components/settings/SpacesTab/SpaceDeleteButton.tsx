@@ -36,6 +36,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { loadSavedViews } from '@/lib/saved-views'
 import { requireActiveScope } from '@/lib/space-scope'
+import { withoutStep } from '@/stores/undo'
 
 const LOG_MODULE = 'components/settings/SpacesTab/SpaceDeleteButton'
 
@@ -80,7 +81,7 @@ export function SpaceDeleteButton({
 
   const handleDeleteConfirm = useCallback(async () => {
     try {
-      unwrap(await commands.deleteBlock(spaceId))
+      await withoutStep(commands.deleteBlock(spaceId).then(unwrap))
     } catch (err) {
       logger.error(LOG_MODULE, 'delete failed', { spaceId }, err)
       notify.error(t('space.deleteFailed'))

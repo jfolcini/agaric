@@ -10,6 +10,7 @@
 import type { StoreApi } from 'zustand'
 
 import type { PagePick } from '@/components/block-tree/MoveToPageDialog'
+import { offerUndo } from '@/hooks/undo-message'
 import { reloadChangedPageStores } from '@/hooks/useSyncEvents'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { retryOnPoolBusy, unwrap, validationCode } from '@/lib/app-error'
@@ -91,6 +92,7 @@ export async function moveToPage({
   const first = blocksById.get(ids[0] ?? '')
   if (first === undefined || rootParentId === null || currentSpaceId === null) return false
 
+  let refs: OpRef[]
   const recorded = holdUndo(rootParentId)
   try {
     // A slot past the last child is the end of the page.
@@ -98,9 +100,8 @@ export async function moveToPage({
       commands.moveBlocksBatch([...ids], target.id, Number.MAX_SAFE_INTEGER).then(unwrap),
     )
     const link = leaveLink ? await leaveLinkAt(blocks, first, currentSpaceId, target) : []
-    notifyUndoNewAction(rootParentId, [...moved.op_refs, ...link], undefined, {
-      merge: false,
-    })
+    refs = [...moved.op_refs, ...link]
+    notifyUndoNewAction(rootParentId, refs, undefined, { merge: false })
   } catch (err) {
     logger.error('move-to-page', 'Failed to move blocks', { ids, target: target.id }, err)
     // A coded refusal says why; any other failure has only the backend's English.
@@ -114,18 +115,13 @@ export async function moveToPage({
   await load()
   reloadChangedPageStores([target.id], { reanchorUndo: false })
 
-  notify(t('moveToPage.moved', { count, title: displayPageTitle(target.title) }), {
-    cancel: {
-      label: t('moveToPage.openPage'),
-      onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
-    },
-    ...(entry !== undefined && {
-      action: {
-        label: t('action.undo'),
-        onClick: () => void takeBack(rootParentId, entry),
-      },
-    }),
-  })
+  const message = t('moveToPage.moved', { count, title: displayPageTitle(target.title) })
+  const cancel = {
+    label: t('moveToPage.openPage'),
+    onClick: () => useTabsStore.getState().navigateToPage(target.id, target.title),
+  }
+  if (entry === undefined) notify(message, { cancel })
+  else offerUndo(message, refs, () => void takeBack(rootParentId, entry), { cancel })
   return true
 }
 

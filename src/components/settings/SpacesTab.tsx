@@ -27,6 +27,7 @@ import { listBlocksLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { accentTokenSwatches } from '@/lib/tag-colors'
 import { useSpaceStore } from '@/stores/space'
+import { withoutStep } from '@/stores/undo'
 
 const LOG_MODULE = 'components/settings/SpacesTab'
 
@@ -56,7 +57,7 @@ function CreateSpaceForm({ onCreated }: CreateSpaceFormProps) {
     if (!trimmed || submitting) return
     setSubmitting(true)
     try {
-      unwrap(await commands.createSpace(trimmed, accent ?? null))
+      await withoutStep(commands.createSpace(trimmed, accent ?? null).then(unwrap))
       setName('')
       setAccent(undefined)
       setOpen(false)

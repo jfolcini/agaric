@@ -47,13 +47,11 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.back': 'Zurück zu den gespeicherten Ansichten',
   'pageBrowser.savedViews.changesSaved': 'Änderungen in "{{name}}" gespeichert',
   'pageBrowser.savedViews.deleted': 'Ansicht "{{name}}" gelöscht',
-  'pageBrowser.savedViews.restored': 'Ansicht "{{name}}" wiederhergestellt',
   'pageBrowser.savedViews.nameTaken':
     'In diesem Bereich gibt es bereits eine Seite oder Ansicht namens "{{name}}"',
   'pageBrowser.savedViews.nameIsDate': 'Eine Ansicht darf nicht wie ein Datum heißen: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'Die Ansicht konnte nicht gespeichert werden',
   'pageBrowser.savedViews.deleteFailed': 'Die Ansicht konnte nicht gelöscht werden',
-  'pageBrowser.savedViews.restoreFailed': 'Die Ansicht konnte nicht wiederhergestellt werden',
   'pageBrowser.savedViews.dialogTitle': 'Aktuelle Ansicht speichern',
   'pageBrowser.savedViews.dialogDescription':
     'Speichert die aktuelle Ansicht, damit du später zu ihr zurückkehren kannst.',
@@ -100,9 +98,6 @@ export const pageBrowser: Record<string, string> = {
     'Nichts ausgewählt – wähle die Seiten erneut aus, um es noch einmal zu versuchen',
   'pageBrowser.batch.trashConfirmTitle_one': '{{count}} Seite in den Papierkorb verschieben?',
   'pageBrowser.batch.trashConfirmTitle_other': '{{count}} Seiten in den Papierkorb verschieben?',
-  'pageBrowser.batch.trashUndone_one': '{{count}} Seite wiederhergestellt',
-  'pageBrowser.batch.trashUndone_other': '{{count}} Seiten wiederhergestellt',
-  'pageBrowser.batch.trashUndoFailed': 'Die Seiten konnten nicht wiederhergestellt werden',
   'pageBrowser.batch.tagged_one': '{{count}} Seite getaggt',
   'pageBrowser.batch.tagged_other': '{{count}} Seiten getaggt',
   'pageBrowser.batch.addTagFailed': 'Die ausgewählten Seiten konnten nicht getaggt werden',

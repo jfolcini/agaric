@@ -15,8 +15,10 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
 - **What `Escape` does**, one thing a press, the first that applies: end a drag; close the open menu, dialog, suggestion list or link preview, or the find bar or side pane the focus is in, or *Edit as Markdown*; empty the search field the focus is in; leave the block (it stays selected), or the page title, taking back what was typed; clear the selection; zoom out; in Focus mode, close the find bar, then leave the mode.
   A new handler takes its place in that order: it returns on `defaultPrevented`, prevents the default when it acts, and yields to `isPopupOpen` (`src/lib/overlay-events.ts`).
 - **Under a dialog or a sheet** no shortcut of the app acts, so the page a question is about stays the one behind it: `isPageCovered` (`src/stores/back-handlers.ts`).
-  The interface zoom still works, and so does the command palette, except over a question or over unsaved PDF marks or a recording.
-- **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor on a PageEditor view.
+  The interface zoom still works, and so does the command palette, except over a question or over unsaved PDF marks or a recording; undo and redo work beside a side panel, whose change they may take back.
+- **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor, in every view.
+  Outside the editor the newest change since the view came up goes first, whichever page it is on (`newestInView`, `src/stores/undo.ts`); a write made away from its page is put there by `recordOffPage` (`src/hooks/undo-message.ts`).
+  A write that can show before its answer is here holds the press meanwhile (`holdUndo`, `src/stores/undo-holds.ts`), and one that is no step of undo is wrapped in `withoutStep` or calls `passOver`, so nothing older is taken in its place.
   The page level stops at the start of the visit to the page.
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).

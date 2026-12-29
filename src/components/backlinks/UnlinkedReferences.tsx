@@ -32,12 +32,14 @@ import { Button } from '@/components/ui/button'
 import { SectionCount } from '@/components/ui/section-count'
 import { Spinner } from '@/components/ui/spinner'
 import { blockLinkToken, storableLinkLabel } from '@/editor/markdown-common'
+import { offerUndo, recordOffPage, takeBack } from '@/hooks/undo-message'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { useFocusedRowEffect } from '@/hooks/useFocusedRowEffect'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useReferenceControls } from '@/hooks/useReferenceControls'
+import { shownText } from '@/hooks/useUndoShortcuts'
 import { useUnlinkedReferences } from '@/hooks/useUnlinkedReferences'
 import { unwrap } from '@/lib/app-error'
 import type {
@@ -56,6 +58,7 @@ import { queryClient } from '@/lib/query-client'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { holdUndo } from '@/stores/undo-holds'
 
 /** Stable, unique DOM id for an unlinked-reference row (aria-activedescendant target). */
 function unlinkedRowDomId(blockId: string): string {
@@ -355,8 +358,17 @@ export function UnlinkedReferences({
         notify.error(t('unlinkedRefs.linkFailed'))
         return
       }
+      // The edit can reach the view, and the row go, before its answer is here.
+      const recorded = holdUndo(null)
       try {
-        unwrap(await editBlock(blockId, newContent, { base: content }))
+        const { page_id, op_refs } = unwrap(await editBlock(blockId, newContent, { base: content }))
+        const pageIds = page_id === null ? [] : [page_id]
+        recordOffPage(pageIds, op_refs)
+        offerUndo(
+          t('unlinkedRefs.linked', { text: shownText(content) }),
+          op_refs,
+          () => void takeBack(pageIds, op_refs),
+        )
         // Optimistic removal. `groups`/`totalCount` are derived from the query
         // cache, so rewrite the cached pages in place: strip the linked
         // block from every group, drop groups that become empty, and decrement
@@ -414,6 +426,8 @@ export function UnlinkedReferences({
       } catch (err) {
         logger.error('UnlinkedReferences', 'Failed to link block to page', { blockId, pageId }, err)
         notify.error(t('unlinkedRefs.linkFailed'))
+      } finally {
+        recorded()
       }
     },
     [pageId, pageTitle, t, queryKeyPrefix],

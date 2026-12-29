@@ -13,7 +13,6 @@
  * load of its store), and the space list, which only a peer changes.
  */
 
-import { invalidatePageBrowserData } from '@/hooks/usePageBrowserData'
 import { recordAttachmentInvalidation } from '@/lib/attachment-invalidation'
 import type { ChangeDomain } from '@/lib/bindings'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
@@ -24,10 +23,28 @@ import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
 
 // Defined here, not in their components: those are UI this module must not load.
+export const PAGE_BROWSER_QUERY_ROOT = 'pageBrowserData'
 export const TRASH_QUERY_ROOT = 'trash'
 export const TRASH_COUNT_QUERY_ROOT = 'trashCount'
 export const BLOCK_REF_PEEK_QUERY_ROOT = 'blockRefPeek'
 export const SUGGESTED_PROPERTIES_QUERY_ROOT = 'suggestedProperties'
+export const TAG_FIELDS_QUERY_ROOT = 'tagProperties'
+
+/**
+ * Mark the Pages list stale: after any local write (the change feed's
+ * `blocks:changed`) or an out-of-band one (a synced peer or an MCP
+ * agent). A mounted list refetches now, an unmounted one on its next
+ * mount; TanStack refetches every loaded page in order from page 1,
+ * recomputing each cursor from the fresh rows.
+ */
+export function invalidatePageBrowserData(): void {
+  void queryClient.invalidateQueries({ queryKey: [PAGE_BROWSER_QUERY_ROOT] })
+}
+
+/** The fields and defaults a tag gives, which are properties of the tag. */
+function invalidateTagFields(): void {
+  void queryClient.invalidateQueries({ queryKey: [TAG_FIELDS_QUERY_ROOT] })
+}
 
 function invalidateBlockQueries(): void {
   for (const root of [
@@ -58,7 +75,12 @@ const DOMAIN_INVALIDATIONS: Record<ChangeDomain, ReadonlyArray<() => void>> = {
   ],
   // Task state and dates: the agenda, Due, Done and Unfinished panels, search;
   // and the property key and value lists, and the open page's own properties.
-  properties: [recordBlockPropertyChange, invalidatePropertyCaches, invalidatePageBrowserData],
+  properties: [
+    recordBlockPropertyChange,
+    invalidatePropertyCaches,
+    invalidatePageBrowserData,
+    invalidateTagFields,
+  ],
   // The space's definitions, which `invalidatePropertyCaches` also drops.
   property_defs: [invalidatePropertyCaches],
   // Page and tag names: the `[[` and `#` pickers, tag views, and the bookmark

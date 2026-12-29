@@ -46,6 +46,7 @@ import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 // jsdom gives the scroll viewport no height, so the real virtualizer mounts no
 // rows. Every row renders unless a test sets `virtualWindow.size`.
@@ -266,6 +267,7 @@ describe('TagList', () => {
   })
 
   it('creates a tag via the form', async () => {
+    useUndoStore.setState({ passedOver: false })
     const user = userEvent.setup()
     // Initial load — empty.
     // `create_block` returns `WithOps<BlockRow>`; the literal here was
@@ -312,6 +314,7 @@ describe('TagList', () => {
     expect(input).toHaveValue('my-new-tag')
     expect(input).toHaveFocus()
     expect(screen.queryByRole('button', { name: /^Create "#/ })).not.toBeInTheDocument()
+    expect(useUndoStore.getState().passedOver).toBe(true)
   })
 
   // The backend answers a name it already has with THAT tag, which a list
@@ -571,6 +574,7 @@ describe('TagList', () => {
     })
 
     it('confirming the dialog deletes the tag', async () => {
+      useUndoStore.setState({ passedOver: false })
       const user = userEvent.setup()
       // `delete_block` returns `WithOps<DeleteResponse>`; `deleted_at`
       // is epoch ms, not an ISO string, and `affected_page_ids` is required.
@@ -600,6 +604,7 @@ describe('TagList', () => {
       await waitFor(() => {
         expect(screen.queryByText('to-delete')).not.toBeInTheDocument()
       })
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
 
     // The delete dialog must be wired through the i18n ConfirmDialog
@@ -724,6 +729,7 @@ describe('TagList', () => {
     })
 
     it('shows success toast after rename', async () => {
+      useUndoStore.setState({ passedOver: false })
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'before')], {
         edit_block: () => withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'after' })),
@@ -744,6 +750,7 @@ describe('TagList', () => {
       await waitFor(() => {
         expect(mockedToastSuccess).toHaveBeenCalledWith('Tag renamed successfully.')
       })
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
 
     it('asks whether the tags under it follow, and lists them renamed', async () => {
@@ -1157,6 +1164,35 @@ describe('TagList', () => {
       await act(async () => options.action.onClick())
       expect(mockedToastError).toHaveBeenCalledExactlyOnceWith(message)
       expect(mockedToastSuccess).toHaveBeenCalledOnce()
+    })
+
+    it('Undo of a delete is newer for Ctrl+Z than what was done since the delete', async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'design')], {
+        delete_block: () =>
+          withOps({
+            block_id: 'T1',
+            deleted_at: 1736899200000,
+            descendants_affected: 1,
+            affected_page_ids: [],
+          }),
+        restore_blocks_by_ids: () => ({ affected_count: 1, affected_page_ids: [] }),
+        batch_resolve: () => [],
+      })
+      render(<TagList />)
+      const tag = await screen.findByText('design')
+      await pickRowAction(user, tag.closest('li') as HTMLElement, 'deleteTagLabel')
+      await user.click(await screen.findByRole('button', { name: 'Delete tag' }))
+      await waitFor(() => expect(mockedToastSuccess).toHaveBeenCalled())
+      useUndoStore.setState({ passedOver: false })
+
+      const [, options] = mockedToastSuccess.mock.calls[0] as unknown as [
+        unknown,
+        { action: { onClick: () => void } },
+      ]
+      await act(async () => options.action.onClick())
+      expect(mockedToastError).not.toHaveBeenCalled()
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
   })
 

@@ -40,13 +40,13 @@ const originalOnNewAction = useUndoStore.getState().onNewAction
 // name-cache fan-out `performPageUndo` runs AFTER it settles). Restored here
 // alongside `onNewAction` so a stub can never leak into a later file.
 const originalUndo = useUndoStore.getState().undo
-const originalUndoDeleteOf = useUndoStore.getState().undoDeleteOf
+const originalTakeBack = useUndoStore.getState().takeBack
 afterEach(() => {
   useUndoStore.setState({
     ...useUndoStore.getState(),
     onNewAction: originalOnNewAction,
     undo: originalUndo,
-    undoDeleteOf: originalUndoDeleteOf,
+    takeBack: originalTakeBack,
     pages: new Map(),
   })
 })
@@ -94,6 +94,14 @@ function stubMultiSelectInvoke(overrides: TypedInvokeHandlers = {}): void {
     }),
     ...overrides,
   })
+}
+
+/** What an undo from a message reads again. */
+const REREAD: TypedInvokeHandlers = {
+  batch_resolve: () => [],
+  list_all_tags_in_space: () => [],
+  list_all_pages_in_space: () => [],
+  list_spaces: () => [],
 }
 
 beforeEach(() => {
@@ -631,13 +639,15 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     // The toast carries the Undo, as a single block's delete does.
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
       'blockTree.deletedMessageUndo',
-      expect.objectContaining({ action: expect.objectContaining({ label: 'action.undo' }) }),
+      expect.objectContaining({
+        action: expect.objectContaining({ label: i18n.t('action.undo') }),
+      }),
     )
   })
 
   // The Undo takes back exactly the deletes this batch appended, by
   // the refs the delete returned.
-  it("the toast's Undo takes back the batch's deletes by their refs and reloads the page", async () => {
+  it("the toast's Undo takes back the batch's deletes by their refs", async () => {
     pageStore.setState({
       blocks: [
         makeBlock({ id: 'P1', depth: 0 }),
@@ -656,10 +666,17 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
         deleted_at: 1,
         op_refs: refs,
       }),
+      undo_ops: ({ ops }) =>
+        (ops as OpRef[]).map((ref) => ({
+          reversed_op: ref,
+          reversed_op_type: 'delete_block',
+          block_id: 'P1',
+          new_op_ref: { device_id: 'dev1', seq: ref.seq + 10 },
+          new_op_type: 'restore_block',
+          is_redo: false,
+        })),
+      get_block: () => makeBlock({ id: 'PAGE_1' }),
     })
-    const undoDeleteOf = vi.fn().mockResolvedValue(undefined)
-    useUndoStore.setState({ undoDeleteOf })
-    const load = vi.spyOn(pageStore.getState(), 'load').mockResolvedValue(undefined)
     const params = makeDefaultParams({ selectedBlockIds: ['P1', 'P1_C', 'P2'] })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
@@ -671,10 +688,9 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     }
     opts.action.onClick()
 
-    expect(undoDeleteOf).toHaveBeenCalledExactlyOnceWith('PAGE_1', refs, expect.any(Function))
-    const [, , reloadPage] = undoDeleteOf.mock.calls[0] as [string, OpRef[], () => Promise<void>]
-    await reloadPage()
-    expect(load).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() =>
+      expect(mockedInvoke).toHaveBeenCalledWith('undo_ops', { ops: refs.toReversed() }),
+    )
   })
 
   // The backend recursive CTE soft-deletes every selected root AND its
@@ -888,6 +904,7 @@ describe('useBlockMultiSelect past the backend id cap', () => {
     const ids = seedParents(OVER_CAP)
     const sent: string[][] = []
     stubMultiSelectInvoke({
+      ...REREAD,
       delete_blocks_by_ids: (args) => {
         const chunk = capped(args, sent)
         return {
@@ -898,8 +915,8 @@ describe('useBlockMultiSelect past the backend id cap', () => {
         }
       },
     })
-    const undoDeleteOf = vi.fn().mockResolvedValue(undefined)
-    useUndoStore.setState({ undoDeleteOf })
+    const takeBack = vi.fn().mockResolvedValue(undefined)
+    useUndoStore.setState({ takeBack })
     const params = makeDefaultParams({ selectedBlockIds: ids })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
@@ -922,11 +939,10 @@ describe('useBlockMultiSelect past the backend id cap', () => {
       action: { onClick: () => void }
     }
     opts.action.onClick()
-    expect(undoDeleteOf).toHaveBeenCalledExactlyOnceWith(
-      'PAGE_1',
-      [...refsFor(sent[0] ?? [], 1), ...refsFor(sent[1] ?? [], 2)],
-      expect.any(Function),
-    )
+    expect(takeBack).toHaveBeenCalledExactlyOnceWith([
+      ...refsFor(sent[0] ?? [], 1),
+      ...refsFor(sent[1] ?? [], 2),
+    ])
   })
 
   it('a refused later chunk keeps its rows, leaves the landed chunk undoable and counts what failed', async () => {
@@ -1079,6 +1095,7 @@ describe('useBlockMultiSelect a failed task state', () => {
         total: 2,
       }),
     })
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     const { result } = renderHook(() => useBlockMultiSelect(makeDefaultParams()), { wrapper })
 
     await act(async () => {
@@ -1802,9 +1819,8 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
   // the two: the user can see a page they cannot link to.
   //
   // `performPageUndo` is the shared helper every undo route funnels through
-  // (the Ctrl+Z handler, `performActivePageUndo`, and the swipe-to-delete
-  // toast action), so driving it directly covers all three; the fix itself
-  // lives one level deeper in `refreshAfterUndoRedo`, which the redo branch
+  // (the Ctrl+Z handler and the delete's message), so driving it directly covers
+  // both; the fix itself lives one level deeper in `refreshAfterUndoRedo`, which the redo branch
   // calls too. The undo IPC is stubbed at the store because what is under
   // test is the fan-out AFTER the reversal settles, not the ref-addressed
   // op-log machinery that produces it.
@@ -1821,6 +1837,7 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
   // fixture instead and the assertion passes over the live bug.
   it('offers an undone page again on the ≤2-char cache path', async () => {
     stubMultiSelectInvoke({
+      batch_resolve: () => [],
       list_all_pages_in_space: () => [
         pageRow('P_ROOT', 'Root Page'),
         pageRow('P_STAYS', 'Stays Page'),
@@ -1886,6 +1903,7 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
   // ≤2-char test above is no longer the only cache-path guard.
   it('would have found the undone page anyway once the query is long enough (FTS, not the cache)', async () => {
     stubMultiSelectInvoke({
+      batch_resolve: () => [],
       list_all_pages_in_space: () => [
         pageRow('P_ROOT', 'Root Page'),
         pageRow('P_STAYS', 'Stays Page'),

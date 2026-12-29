@@ -211,7 +211,7 @@ describe.each([
     act(() => {
       editor.commands.undo()
     })
-    expect(read()).toBe('see ')
+    expect(read()).toBe('see \\[\\[Quick')
   })
 
   it('makes the page of a Create row, the caret after what was typed since', async () => {

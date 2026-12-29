@@ -928,7 +928,7 @@ describe('PageEditor undo/redo integration', () => {
   it('clears undo state for the page on unmount', () => {
     // Seed undo state for the page
     const pages = new Map()
-    pages.set('PAGE_1', { redoStack: [] })
+    pages.set('PAGE_1', { undoStack: [], redoStack: [] })
     useUndoStore.setState({ pages })
 
     const { unmount } = render(<PageEditor pageId="PAGE_1" title="My Page" />)
@@ -945,8 +945,8 @@ describe('PageEditor undo/redo integration', () => {
   it('clears undo state for the old page when pageId changes', () => {
     // Seed undo state for both pages
     const pages = new Map()
-    pages.set('PAGE_A', { redoStack: [] })
-    pages.set('PAGE_B', { redoStack: [] })
+    pages.set('PAGE_A', { undoStack: [], redoStack: [] })
+    pages.set('PAGE_B', { undoStack: [], redoStack: [] })
     useUndoStore.setState({ pages })
 
     const { rerender } = render(<PageEditor pageId="PAGE_A" title="Page A" />)

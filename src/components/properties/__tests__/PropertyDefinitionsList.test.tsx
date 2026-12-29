@@ -27,6 +27,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks, spacePropertyDefs } from '@/lib/tauri-mock/seed'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
 // (see src/__tests__/mocks/ui-select.tsx).
@@ -1325,6 +1326,7 @@ describe('Undo after a definition write', () => {
 
   it('reports an Undo the backend refuses', async () => {
     const user = userEvent.setup()
+    useUndoStore.setState({ viewStart: 0 })
     stubInvoke({
       list_property_defs: () => pageOf([makePropDef('to-delete', 'text')]),
       delete_property_def: () =>
@@ -1341,6 +1343,8 @@ describe('Undo after a definition write', () => {
       expect(vi.mocked(toast.success)).toHaveBeenCalled()
     })
 
+    // It is no step of undo, so what was done before it is none of this view's now.
+    expect(useUndoStore.getState().viewStart).toBeGreaterThan(0)
     pressToastUndo(t('propertiesView.deleted'))
 
     await waitFor(() => {

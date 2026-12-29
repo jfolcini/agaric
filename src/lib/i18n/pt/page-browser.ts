@@ -47,13 +47,11 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.back': 'Voltar às visualizações salvas',
   'pageBrowser.savedViews.changesSaved': 'Alterações salvas em "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Visualização "{{name}}" excluída',
-  'pageBrowser.savedViews.restored': 'Visualização "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':
     'Já existe uma página ou visualização chamada "{{name}}" neste espaço',
   'pageBrowser.savedViews.nameIsDate': 'Uma visualização não pode ter nome de data: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'Não foi possível salvar a visualização',
   'pageBrowser.savedViews.deleteFailed': 'Não foi possível excluir a visualização',
-  'pageBrowser.savedViews.restoreFailed': 'Não foi possível restaurar a visualização',
   'pageBrowser.savedViews.dialogTitle': 'Salvar visualização atual',
   'pageBrowser.savedViews.dialogDescription':
     'Salva a visualização atual para você voltar a ela depois.',
@@ -99,9 +97,6 @@ export const pageBrowser: Record<string, string> = {
     'Nada selecionado — selecione as páginas novamente para tentar de novo',
   'pageBrowser.batch.trashConfirmTitle_one': 'Mover {{count}} página para a Lixeira?',
   'pageBrowser.batch.trashConfirmTitle_other': 'Mover {{count}} páginas para a Lixeira?',
-  'pageBrowser.batch.trashUndone_one': '{{count}} página restaurada',
-  'pageBrowser.batch.trashUndone_other': '{{count}} páginas restauradas',
-  'pageBrowser.batch.trashUndoFailed': 'Não foi possível restaurar as páginas',
   'pageBrowser.batch.tagged_one': '{{count}} página etiquetada',
   'pageBrowser.batch.tagged_other': '{{count}} páginas etiquetadas',
   'pageBrowser.batch.addTagFailed': 'Não foi possível etiquetar as páginas selecionadas',

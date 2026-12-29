@@ -33,6 +33,7 @@ import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -494,6 +495,7 @@ describe('TemplatesView', () => {
     })
 
     it('removes template after confirming dialog', async () => {
+      useUndoStore.setState({ passedOver: false })
       const user = userEvent.setup()
       setupSingleTemplate()
 
@@ -519,6 +521,7 @@ describe('TemplatesView', () => {
         blockId: 'T1',
         key: 'template',
       })
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
 
     it('does not remove template when dialog is cancelled', async () => {
@@ -923,6 +926,7 @@ describe('TemplatesView', () => {
     })
 
     it('valid submit calls create_page_in_space then setProperty with template=true', async () => {
+      useUndoStore.setState({ passedOver: false })
       const user = userEvent.setup()
       // TemplatesView routes page creation through
       // `create_page_in_space` (returns the new ULID as a plain string).
@@ -979,6 +983,7 @@ describe('TemplatesView', () => {
           cmd === 'create_block' && (args as { blockType?: string }).blockType === 'page',
       )
       expect(legacyCreateBlockPageCalls).toHaveLength(0)
+      expect(useUndoStore.getState().passedOver).toBe(true)
     })
 
     // `create_page_in_space` resolves an existing title to that page,

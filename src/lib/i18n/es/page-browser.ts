@@ -47,13 +47,11 @@ export const pageBrowser: Record<string, string> = {
   'pageBrowser.savedViews.back': 'Volver a las vistas guardadas',
   'pageBrowser.savedViews.changesSaved': 'Cambios guardados en "{{name}}"',
   'pageBrowser.savedViews.deleted': 'Vista "{{name}}" eliminada',
-  'pageBrowser.savedViews.restored': 'Vista "{{name}}" restaurada',
   'pageBrowser.savedViews.nameTaken':
     'Ya existe una página o vista llamada "{{name}}" en este espacio',
   'pageBrowser.savedViews.nameIsDate': 'Una vista no puede llamarse como una fecha: "{{name}}"',
   'pageBrowser.savedViews.saveFailed': 'No se ha podido guardar la vista',
   'pageBrowser.savedViews.deleteFailed': 'No se ha podido eliminar la vista',
-  'pageBrowser.savedViews.restoreFailed': 'No se ha podido restaurar la vista',
   'pageBrowser.savedViews.dialogTitle': 'Guardar la vista actual',
   'pageBrowser.savedViews.dialogDescription':
     'Guarda la vista actual para que puedas volver a ella más tarde.',
@@ -99,9 +97,6 @@ export const pageBrowser: Record<string, string> = {
     'No hay nada seleccionado — vuelve a seleccionar las páginas para reintentarlo',
   'pageBrowser.batch.trashConfirmTitle_one': '¿Mover {{count}} página a la papelera?',
   'pageBrowser.batch.trashConfirmTitle_other': '¿Mover {{count}} páginas a la papelera?',
-  'pageBrowser.batch.trashUndone_one': '{{count}} página restaurada',
-  'pageBrowser.batch.trashUndone_other': '{{count}} páginas restauradas',
-  'pageBrowser.batch.trashUndoFailed': 'No se han podido restaurar las páginas',
   'pageBrowser.batch.tagged_one': '{{count}} página etiquetada',
   'pageBrowser.batch.tagged_other': '{{count}} páginas etiquetadas',
   'pageBrowser.batch.addTagFailed': 'No se han podido etiquetar las páginas seleccionadas',

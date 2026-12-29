@@ -142,9 +142,9 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     // 220 px left swipe > AUTO_DELETE_THRESHOLD (200) → immediate delete.
     await touchSwipe(page, `[data-testid="sortable-block"][data-block-id="${gs1}"]`, -220)
 
-    // The Gmail-style undo toast ("Block deleted" + "Undo") is the recoverability net.
+    // The Gmail-style undo toast ("Deleted …" + "Undo") is the recoverability net.
     const toasts = page.getByLabel('Notifications alt+T')
-    await expect(toasts.getByText('Block deleted')).toBeVisible()
+    await expect(toasts.getByText('Deleted “Welcome to Agaric!')).toBeVisible()
     await expect(toasts.getByRole('button', { name: 'Undo' })).toBeVisible()
 
     // The backend no longer lists it under its page.

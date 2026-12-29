@@ -268,7 +268,7 @@ test('Undo on a batch Trash brings the pages back, and the Trash holds none of t
   await activeAlertDialog(page).getByRole('button', { name: 'Move to Trash', exact: true }).click()
   // The trash itself is the test above's; the toast lasts a few seconds.
   await toast(page, 'Moved 2 pages to Trash').getByRole('button', { name: 'Undo' }).click()
-  await expect(toast(page, 'Restored 2 pages')).toBeVisible()
+  await expect(toast(page, 'Undid 2 changes')).toBeVisible()
   await expect(flatPageTitles(page)).toHaveCount(5)
 
   await navigateToView(page, 'Trash')
@@ -298,7 +298,7 @@ test('Undo on a deleted saved view brings it back to the list of views @pages', 
   await savedViews.click()
   await activePopover(page).getByRole('button', { name: 'Delete view By size' }).click()
   await toast(page, 'Deleted view "By size"').getByRole('button', { name: 'Undo' }).click()
-  await expect(toast(page, 'Restored view "By size"')).toBeVisible()
+  await expect(toast(page, 'Undid delete')).toBeVisible()
 
   await navigateToView(page, 'Trash')
   await expect(page.getByTestId('trash-item').filter({ hasText: 'By size' })).toHaveCount(0)
@@ -318,8 +318,8 @@ test('a page deleted from the list comes back on Undo, and a failed delete goes 
   await deleteRow('Projects')
   await confirm.getByRole('button', { name: 'Move to Trash', exact: true }).click()
   await expect(grid(page).getByText('Projects', { exact: true })).toHaveCount(0)
-  await toast(page, 'Page deleted').getByRole('button', { name: 'Undo', exact: true }).click()
-  await expect(toast(page, 'Page restored')).toBeVisible()
+  await toast(page, 'Deleted “Projects”').getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(toast(page, 'Undid delete')).toBeVisible()
   await navigateToView(page, 'Trash')
   await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
   await openPagesView(page)
@@ -338,7 +338,7 @@ test('a page deleted from the list comes back on Undo, and a failed delete goes 
   await expect(grid(page).getByText('Meetings', { exact: true })).toBeVisible()
 
   await failed.getByRole('button', { name: 'Retry', exact: true }).click()
-  await expect(toast(page, 'Page deleted')).toBeVisible()
+  await expect(toast(page, 'Deleted “Meetings”')).toBeVisible()
   await navigateToView(page, 'Trash')
   await expect(page.getByTestId('trash-item').filter({ hasText: 'Meetings' })).toHaveCount(1)
   await openPagesView(page)

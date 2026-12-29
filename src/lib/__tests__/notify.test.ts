@@ -14,6 +14,7 @@ import { PREFERENCES, removePreference, writePreference } from '@/lib/preference
 
 const SYNC_FAILED = 'Sync failed' as UiCopy
 const SAVE_FAILED = 'Save failed' as UiCopy
+const DELETED = 'Deleted' as UiCopy
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -69,6 +70,17 @@ describe('notify.retry', () => {
     expect(call?.[0]).toBe('network unreachable')
     // notifyError logs the original Error so a debugger can stack-trace.
     expect(consoleSpy).toHaveBeenCalledWith(err)
+  })
+})
+
+describe('notify.undo', () => {
+  it('stays long enough to read what went and to reach Undo', () => {
+    const onUndo = vi.fn()
+    notify.undo(DELETED, onUndo)
+    expect(vi.mocked(toast)).toHaveBeenCalledExactlyOnceWith('Deleted', {
+      duration: 8000,
+      action: { label: t('action.undo'), onClick: onUndo },
+    })
   })
 })
 

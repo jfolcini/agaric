@@ -84,7 +84,7 @@ export function codedSyncErrorMessage(payload: SyncError): string | null {
  * touched by an out-of-band write (a remote sync session or an MCP write),
  * reload and undo-re-anchor (unless `reanchorUndo: false`) ONLY the mounted
  * page stores whose id is in the set, then run one resolve-cache preload and
- * `invalidateDerivedCaches`. `QuickCaptureDialog` calls it for its own write too.
+ * `invalidateDerivedCaches`. `recordOffPage` calls it for a write made outside its pages.
  *
  * FALLBACK: when `changedPageIds` is absent or empty (an older peer, the
  * snapshot-catch-up path, or an MCP write whose block had no resolvable page

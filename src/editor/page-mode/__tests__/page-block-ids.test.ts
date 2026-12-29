@@ -922,7 +922,7 @@ describe('what a paste brings in', () => {
 
     pasteForms(ed.view, '', html)
 
-    expect(metas[0]).toEqual([true, 'paste'])
+    expect(metas.at(-1)).toEqual([true, 'paste'])
   })
 })
 

@@ -107,16 +107,14 @@ test.describe('Pasting text into a block splices blocks (#5160 D4) @editor', () 
     const top = await childrenOf(page, PAGE_ID)
     expect(top.map((r) => r.id)).toEqual(before.map((r) => r.id))
     // The block holds the lines as they were pasted: one block, a line each.
-    await expect(
-      page.locator(`[data-testid="block-static"][data-block-id="${GS1}"]`),
-    ).toContainText('## Plan')
-    const reopened = await focusBlockById(page, GS1)
-    await expect(reopened).toHaveText(
+    // It is being edited again, as before the paste.
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText(
       'Hello Here is a plan:## Plan1. First step   - detail2. Second stepGood luck!world',
     )
     // One hard break per line break of the pasted text.
-    await expect(reopened.locator('br')).toHaveCount(8)
-    await expect(reopened.locator('h2')).toHaveCount(0)
+    await expect(editor.locator('br')).toHaveCount(8)
+    await expect(editor.locator('h2')).toHaveCount(0)
   })
 
   // The editor's own draft flush runs after the paste, so what the backend
@@ -135,12 +133,11 @@ test.describe('Pasting text into a block splices blocks (#5160 D4) @editor', () 
     await expect.poll(() => contentsOf(page, PAGE_ID)).toEqual(before.map((r) => r.content))
     expect((await childrenOf(page, PAGE_ID)).map((r) => r.id)).toEqual(before.map((r) => r.id))
 
-    await focusBlockById(page, GS1)
+    // The line pasted into is being edited again.
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText('Hello world')
     await selectEditorRange(page, 'Hello '.length, 'Hello '.length)
-    await pasteText(
-      page.locator('[data-testid="block-editor"] [contenteditable="true"]'),
-      LLM_ANSWER,
-    )
+    await pasteText(editor, LLM_ANSWER)
     await expect.poll(() => contentsOf(page, PAGE_ID)).toContain('## Plan')
     await reopenPage(page, PAGE)
 

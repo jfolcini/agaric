@@ -16,13 +16,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { addDays, addMonths, addWeeks, subDays, subMonths, subWeeks } from 'date-fns'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makePageHeading } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { App } from '@/App'
 import { getPaletteCommand } from '@/hooks/palette-commands'
+import { recordOffPage } from '@/hooks/undo-message'
 import { FocusModeProvider } from '@/hooks/useFocusMode'
 import { _resetHardwareKeyboardLatchForTests } from '@/hooks/useHasHardwareKeyboard'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -50,6 +51,7 @@ import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useSyncStore } from '@/stores/sync'
 import { selectPageStack, useTabsStore } from '@/stores/tabs'
+import { useUndoStore } from '@/stores/undo'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
@@ -1717,6 +1719,23 @@ describe('App', () => {
       await waitFor(() =>
         expect(screen.getByLabelText(t('pageBrowser.searchPlaceholder'))).toHaveFocus(),
       )
+    })
+
+    it('keeps out of the search field when a page delete brought the view up', async () => {
+      render(
+        <PrimaryFocusProvider>
+          <App />
+        </PrimaryFocusProvider>,
+      )
+      await screen.findByRole('combobox', { name: /Switch space/ })
+      onTestFinished(() => useUndoStore.setState({ pages: new Map(), undone: new Set() }))
+      act(() => {
+        useNavigationStore.getState().setView('pages')
+        recordOffPage(['DELETED'], [{ device_id: 'dev', seq: 1 }])
+      })
+      // Ctrl+Z is to bring the page back, and a field keeps that key.
+      await waitFor(() => expect(document.getElementById('main-content')).toHaveFocus())
+      expect(screen.getByLabelText(t('pageBrowser.searchPlaceholder'))).not.toHaveFocus()
     })
 
     it('stays in a menu open over it', async () => {

@@ -32,6 +32,7 @@ import { readNumber, savePropertyList } from '@/lib/property-save-utils'
 import { queryClient } from '@/lib/query-client'
 import { unsavedField } from '@/lib/unsaved-field'
 import { useSpaceStore } from '@/stores/space'
+import { withoutStep } from '@/stores/undo'
 
 export interface UsePropertyRowEditorArgs {
   blockId: string
@@ -154,8 +155,10 @@ export function usePropertyRowEditor({
     async (next: string[]) => {
       if (!def || currentSpaceId === null) return false
       try {
-        const updatedDef = unwrap(
-          await commands.updatePropertyDefOptions(currentSpaceId, def.key, JSON.stringify(next)),
+        const updatedDef = await withoutStep(
+          commands
+            .updatePropertyDefOptions(currentSpaceId, def.key, JSON.stringify(next))
+            .then(unwrap),
         )
         onDefUpdated?.(updatedDef)
         return true

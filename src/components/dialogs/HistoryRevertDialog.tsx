@@ -21,6 +21,7 @@ import { takenNameReason } from '@/lib/error-display'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
+import { withoutStep } from '@/stores/undo'
 
 export interface HistoryRevertDialogProps {
   open: boolean
@@ -46,7 +47,7 @@ export function HistoryRevertDialog({
     setReverting(true)
     try {
       const ops = selectedEntries.map((e) => ({ device_id: e.device_id, seq: e.seq }))
-      unwrap(await commands.revertOps(ops))
+      await withoutStep(commands.revertOps(ops).then(unwrap))
       announce(t('announce.opsReverted', { count: ops.length }))
       await onSuccess()
     } catch (err) {

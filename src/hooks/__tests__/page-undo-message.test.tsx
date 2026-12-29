@@ -8,14 +8,15 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { Toaster } from '@/components/ui/sonner'
 import { performPageRedo, performPageUndo } from '@/hooks/useUndoShortcuts'
-import type { OpRef } from '@/lib/bindings'
+import type { BlockRow, OpRef } from '@/lib/bindings'
+import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { getPageStore, PageBlockStoreProvider, type PageBlockState } from '@/stores/page-blocks'
@@ -26,6 +27,8 @@ import { useUndoStore } from '@/stores/undo'
 vi.mock('sonner', async (importActual) => await importActual<typeof import('sonner')>())
 
 const { PAGE_GETTING_STARTED: PAGE, PAGE_QUICK_NOTES: OTHER, SPACE_PERSONAL } = SEED_IDS
+/** A block of a page that no test opens. */
+const IDEAS_ELSEWHERE = SEED_IDS.BLOCK_QN_1
 const scope = { kind: 'active', space_id: SPACE_PERSONAL }
 
 let store: StoreApi<PageBlockState>
@@ -100,7 +103,7 @@ describe('the message of a page undo or redo (#7599)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     seedBlocks()
-    useUndoStore.setState({ pages: new Map() })
+    useUndoStore.setState({ pages: new Map(), undone: new Set() })
     useSpaceStore.setState({ currentSpaceId: SPACE_PERSONAL })
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({}, { fallback: async (cmd, args) => dispatch(cmd, args) }),
@@ -126,6 +129,9 @@ describe('the message of a page undo or redo (#7599)', () => {
     await expectNoMessage()
     vi.useRealTimers()
   })
+
+  // Sonner lets go of a dismissed message 200 ms later, which needs a window still there.
+  afterAll(() => new Promise((resolve) => setTimeout(resolve, 200)))
 
   it('names the block that came back, and Redo and Undo go back and forth', async () => {
     await act(() => store.getState().remove(idOf('Second idea')))
@@ -198,7 +204,8 @@ describe('the message of a page undo or redo (#7599)', () => {
   })
 
   it('says only the kind of change for the page itself', async () => {
-    dispatch('set_property', {
+    const warn = vi.spyOn(logger, 'warn')
+    const { op_refs } = dispatch('set_property', {
       blockId: PAGE,
       key: 'source',
       value: {
@@ -208,13 +215,39 @@ describe('the message of a page undo or redo (#7599)', () => {
         value_ref: null,
         value_bool: null,
       },
-    })
+    }) as { op_refs: OpRef[] }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
 
     await undo()
     await expectMessage('Undid property change')
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 
-  it('says only the kind of change for a block of a page that is not open', async () => {
+  it.each([
+    ['whose text cannot be read', () => Promise.reject({ kind: 'internal', message: 'no answer' })],
+    [
+      'without text',
+      () =>
+        Promise.resolve({
+          ...(dispatch('get_block', { blockId: PAGE }) as BlockRow),
+          content: null,
+        }),
+    ],
+  ])('says only the kind of change for a block %s', async (_what, get_block) => {
+    const { op_refs } = dispatch('edit_block', { blockId: IDEAS_ELSEWHERE, toText: 'Other' }) as {
+      op_refs: OpRef[]
+    }
+    act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({ get_block }, { fallback: async (cmd, args) => dispatch(cmd, args) }),
+    )
+
+    await undo()
+    await expectMessage('Undid edit')
+  })
+
+  it('names the block of a page that is not open too', async () => {
     const id = idOf('First idea')
     act(unmountPage)
     const { op_refs } = dispatch('edit_block', { blockId: id, toText: 'Reworded' }) as {
@@ -224,7 +257,7 @@ describe('the message of a page undo or redo (#7599)', () => {
     act(() => useUndoStore.getState().onNewAction(PAGE, op_refs))
 
     expect(await undo()).toBe(true)
-    await expectMessage('Undid edit')
+    await expectMessage('Undid edit: “First idea”')
     expect(stored()).toEqual(['First idea', 'Second idea', 'Third idea'])
   })
 

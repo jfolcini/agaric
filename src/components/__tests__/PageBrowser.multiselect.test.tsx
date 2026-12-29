@@ -215,10 +215,7 @@ describe('PageBrowser multi-select', () => {
     await waitFor(() => {
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
     })
-    expect(mockedToastSuccess).toHaveBeenCalledWith(
-      t('pageBrowser.batch.trashed', { count: 2 }),
-      expect.objectContaining({ action: expect.objectContaining({ label: t('action.undo') }) }),
-    )
+    expect(mockedToastSuccess).toHaveBeenCalledWith(t('pageBrowser.batch.trashed', { count: 2 }))
   })
 
   it('bulk Add tag fires add_tags_by_ids with the chosen tag and clears', async () => {
