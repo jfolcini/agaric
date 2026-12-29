@@ -46,7 +46,7 @@ async function createInOpenDialog(page: Page, title: string): Promise<void> {
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
 }
 
-test.describe('New page dialog (desktop) @pages @mobile @search @settings', () => {
+test.describe('New page dialog (desktop) @pages @editor @mobile @search @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -172,7 +172,7 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
   })
 
   for (const mode of ['blocks', 'one text'] as const) {
-    test(`what is typed straight after Enter is the first line, a page being ${mode} @editor @mock-only`, async ({
+    test(`what is typed straight after Enter is the first line, a page being ${mode} @mock-only`, async ({
       page,
     }) => {
       const asText = mode === 'one text'
