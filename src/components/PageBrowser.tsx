@@ -24,7 +24,7 @@ import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { ViewHeader } from '@/components/layout/ViewHeader'
-import { PageBrowserCreateRow } from '@/components/PageBrowser/PageBrowserCreateRow'
+import { newPageName, PageBrowserCreateRow } from '@/components/PageBrowser/PageBrowserCreateRow'
 import { PageBrowserHeader } from '@/components/PageBrowser/PageBrowserHeader'
 import {
   pageBrowserRowId,
@@ -41,7 +41,7 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { listCardVariants } from '@/components/ui/list-item'
 import { ViewListScrollArea } from '@/components/ui/scroll-area'
-import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
+import { isListCursorShown, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useListMultiSelect } from '@/hooks/useListMultiSelect'
 import { usePageBrowserAutoLoad } from '@/hooks/usePageBrowserAutoLoad'
 import { usePageBrowserData } from '@/hooks/usePageBrowserData'
@@ -71,8 +71,15 @@ import { useSpaceStore } from '@/stores/space'
 
 const createUnder = (path: string): void => openNewPageDialog(`${path}/`)
 
+/** The keys of the search box that move the list's cursor. */
+const SEARCH_CURSOR_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'])
+
 const HEADER_ROW_HEIGHT = 36
 const PAGE_ROW_HEIGHT = 44
+
+/** The row the search box names as active: none while it is empty and the cursor has not moved. */
+const searchActiveRow = (typed: boolean, index: number, rowId: string | undefined) =>
+  typed || index > 0 ? rowId : undefined
 
 /**
  * Grid-role ARIA attrs for the list viewport. In the no-match state the only
@@ -266,6 +273,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // Stable id base for section header `aria-labelledby` wiring. Two
   // headers (`starred` and `other`) share the same prefix.
   const sectionLabelId = useId()
+  const listId = useId()
   const listRef = useRef<HTMLDivElement>(null)
 
   // Track load-more announcements for screen readers
@@ -392,6 +400,12 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
   const virtualItemCount = groupedRows.length
 
+  const openRow = (index: number) => {
+    const row = groupedRows[pageIndexToRowIndex[index] ?? -1]
+    if (row?.kind === 'page') onPageSelect?.(row.page.id, row.page.content ?? undefined)
+    else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
+  }
+
   const { focusedIndex, handleKeyDown: navHandleKeyDown } = useListKeyboardNavigation({
     itemCount: filteredPages.length,
     // A new space, filter or sort resets the cursor; loading more only clamps it.
@@ -399,11 +413,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     homeEnd: true,
     pageUpDown: true,
     listRef,
-    onSelect: (idx) => {
-      const row = groupedRows[pageIndexToRowIndex[idx] ?? -1]
-      if (row?.kind === 'page') onPageSelect?.(row.page.id, row.page.content ?? undefined)
-      else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
-    },
+    onSelect: openRow,
   })
 
   // Append the settled result count to the pending filter
@@ -561,6 +571,30 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // matches none. Drives both the body branch and the grid-role suppression.
   const showNoMatch = isFiltering && allLoaded && filteredPages.length === 0
 
+  const createName = newPageName(filterText, pages, aliasMatchId)
+
+  // The search box's keys: they move the list's cursor and open its row while
+  // the focus stays in the box. Home, End and Space are the text's own.
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
+    if (SEARCH_CURSOR_KEYS.has(e.key)) {
+      if (navHandleKeyDown(e)) e.preventDefault()
+      return
+    }
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    if (showNoMatch) {
+      if (createName !== null) openNewPageDialog(createName)
+      return
+    }
+    if (!hasTextQuery && !isListCursorShown()) return
+    // A folder row found by a page in it opens the first of those pages.
+    const target = isFiltering
+      ? filteredPages.findIndex((page, index) => index >= focusedIndex && page !== null)
+      : focusedIndex
+    openRow(target)
+  }
+
   // Keep the free-text count chip basis-consistent. The text box
   // narrows only the LOADED set client-side, so its numerator
   // (`matchedPageCount`) is loaded-basis. Pairing it with the server
@@ -607,6 +641,9 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
             showSortAndViews={pages.length > 0}
             filterText={filterText}
             onFilterTextChange={setFilterText}
+            onSearchKeyDown={handleSearchKeyDown}
+            searchListId={listId}
+            activeRowId={searchActiveRow(hasTextQuery, focusedIndex, activeDescendantId)}
             filters={<PageFilters place="header" {...filterProps} />}
             sortOption={sortOption}
             onSortChange={setSortOption}
@@ -631,7 +668,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
       <PageFilters place="body" {...filterProps} />
 
-      <PageBrowserCreateRow query={filterText} pages={pages} aliasMatchId={aliasMatchId} />
+      <PageBrowserCreateRow name={createName} />
 
       {batchToolbar}
 
@@ -675,6 +712,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
           // buttons receiving DOM focus. The grid role/attrs are dropped in the
           // no-match state (see `viewportGridAttrs`).
           ...viewportGridAttrs({ showNoMatch, hasStarred, activeDescendantId, t }),
+          id: listId,
           tabIndex: 0,
           onFocus: (e) => {
             const row = (e.target as HTMLElement).closest('[data-index]')

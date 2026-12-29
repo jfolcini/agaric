@@ -38,11 +38,14 @@ import {
   activePopover,
   activeSheet,
   attachFile,
+  centerOf,
+  drawnPng,
   expect,
   focusBlock,
   focusBlockById,
   ipc,
   openPage,
+  renderedFrame,
   reopenPage,
   saveBlock,
   test,
@@ -98,6 +101,33 @@ test.describe('Always-visible toolbar buttons (#1170) @editor', () => {
       timeout: 5000,
     })
     await expect(editor).toBeVisible()
+  })
+
+  test('the arrow keys walk the rows of More, and Enter runs the one they stop on', async ({
+    page,
+  }) => {
+    await focusBlock(page)
+    await page.keyboard.press('End')
+    await page
+      .getByTestId('formatting-toolbar')
+      .getByRole('button', { name: 'More', exact: true })
+      .click()
+    const menu = page.getByTestId('toolbar-overflow-menu')
+    const rows = menu.getByRole('button')
+    await expect(rows.first()).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(rows.last()).toBeFocused()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(1)).toBeFocused()
+    const reference = menu.getByRole('button', { name: 'Block reference', exact: true })
+    for (let i = 1; i < (await rows.count()); i++) {
+      if (await reference.evaluate((el) => el === document.activeElement)) break
+      await page.keyboard.press('ArrowDown')
+    }
+    await expect(reference).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('suggestion-popup').last()).toBeVisible()
   })
 
   test('Cycle priority button cycles the inline priority badge', async ({ page }) => {
@@ -403,7 +433,14 @@ test.describe('the rarer inserts @editor', () => {
       await menu
         .getByRole('button')
         .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label'))),
-    ).toEqual(['Block reference', 'Insert query', 'Emoji', 'New line', 'Insert table'])
+    ).toEqual([
+      'Block reference',
+      'Insert query',
+      'Emoji',
+      'New line',
+      'Attach file…',
+      'Insert table',
+    ])
     // Each row shows its shortcut, as its button's tooltip on the bar did.
     await expect(
       menu.getByRole('button', { name: 'New line', exact: true }).locator('kbd'),
@@ -641,6 +678,36 @@ test.describe('Inline controls — gutter (#1170) @editor @attachments', () => {
 // gated by an IntersectionObserver, and GS_1 is the first block (in view), so
 // the wrapper should mount. If this group proves flaky in a real run it can be
 // skipped; it is the most harness-dependent of the five.
+
+test('the mouse gets from a picture to its size bar, wide or narrow @editor @attachments', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await attachFile(page, BLOCK_GS_1, 'wide.png', 'image/png', await drawnPng(page, 1200, 700))
+  await openPage(page, 'Getting Started')
+  const picture = page.getByTestId('image-resize-wrapper')
+  const bar = page.getByTestId('image-resize-toolbar')
+  const goToBar = async () => {
+    await expect(picture.locator('img')).toBeVisible()
+    const at = await picture.boundingBox()
+    if (!at) throw new Error('picture: no bounding box')
+    await page.mouse.move(5, 5)
+    await page.mouse.move(at.x + 20, at.y + at.height - 20)
+    const to = await centerOf(bar, 'size bar')
+    await page.mouse.move(to.x, to.y, { steps: 30 })
+    await renderedFrame(page)
+    await expect(bar).toBeVisible()
+  }
+  await goToBar()
+  await bar.getByRole('radio', { name: 'Small (25%)' }).click()
+  await expect(bar.getByRole('radio', { name: 'Small (25%)' })).toBeChecked()
+  // The bar stays under the mouse while the picture shrinks. Next time it is too narrow for it.
+  await page.mouse.move(5, 5)
+  await expect(bar).toHaveCount(0)
+  await goToBar()
+  await bar.getByRole('radio', { name: 'Full (100%)' }).click()
+  await expect(bar.getByRole('radio', { name: 'Full (100%)' })).toBeChecked()
+})
 
 test.describe('Image resize / align toolbar (#1170) @editor @attachments', () => {
   test.beforeEach(async ({ page }) => {

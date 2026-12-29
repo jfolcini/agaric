@@ -50,6 +50,7 @@ const IN_MORE: ReadonlySet<string> = new Set([
   'toolbar.insertQuery',
   'toolbar.emoji',
   'toolbar.insertTable',
+  'toolbar.attachFile',
   'toolbar.newLine',
 ])
 
@@ -58,6 +59,7 @@ const BLOCK_COMMANDS: ReadonlySet<string> = new Set([
   'toolbar.turnInto',
   'toolbar.insertQuery',
   'toolbar.emoji',
+  'toolbar.attachFile',
 ])
 
 export function buildToolbarItems(

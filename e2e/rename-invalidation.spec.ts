@@ -204,7 +204,9 @@ test.describe('Rename and create invalidation @pages @graph @editor', () => {
     await page.keyboard.type(' [[Meetings', { delay: 20 })
     // The create item names the query, so once it reads the whole old title the items answer it.
     await expect(page.locator('#suggestion-__create__')).toContainText('Meetings')
-    await expect(existing).toHaveCount(0)
+    // Below it, another page may hold the letters of the old title.
+    await expect(items.first()).toHaveAttribute('id', 'suggestion-__create__')
+    await expect(existing.filter({ hasText: /Velvet lantern|^Meetings$/ })).toHaveCount(0)
   })
 
   test('a [[Parent/Child]] page created from the picker appears in the parent Pages section (#5253)', async ({

@@ -165,6 +165,10 @@ export const toolbar: Record<string, string> = {
   // The toolbar table insert grid-picker.
   'toolbar.insertTable': 'Insert table',
   'toolbar.insertTableTip': 'Insert table (/table)',
+  // Translators: Row in the toolbar's "More" menu that opens the system's file chooser for the
+  // block (on a phone, photos too), then its tooltip; keep "(/attach)".
+  'toolbar.attachFile': 'Attach file…',
+  'toolbar.attachFileTip': 'Attach files (/attach)',
   'toolbar.tableInsertHint': 'Drag to size',
   'toolbar.tableDimensionsCell': '{{rows}} by {{cols}} table',
 

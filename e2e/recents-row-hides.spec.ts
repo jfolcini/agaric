@@ -396,16 +396,17 @@ test('the template picker covers the window: a click beside it closes it and not
   page,
 }) => {
   await openLongPage(page)
-  await focusBlock(page, 1)
-  await typeSlashCommand(page, 'template')
-  await page.keyboard.press('Enter')
-  const picker = page.getByRole('dialog', { name: 'Select template' })
-  await expect(picker).toBeVisible()
+  // Measured first: the open picker takes the page behind it out of the accessibility tree.
   const search = await page
     .locator('[data-slot="sidebar"]')
     .getByRole('button', { name: 'Search', exact: true })
     .boundingBox()
   if (!search) throw new Error('no Search')
+  await focusBlock(page, 1)
+  await typeSlashCommand(page, 'template')
+  await page.keyboard.press('Enter')
+  const picker = page.getByRole('dialog', { name: 'Select template' })
+  await expect(picker).toBeVisible()
   await page.mouse.click(search.x + 20, search.y + search.height / 2)
   await expect(picker).toBeHidden()
   await expect(page.getByText('line 5', { exact: true })).toBeVisible()

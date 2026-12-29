@@ -16,6 +16,7 @@ describe('BLOCK_EVENTS', () => {
       'TOGGLE_TODO_STATE',
       'OPEN_BLOCK_PROPERTIES',
       'OPEN_EMOJI_PICKER',
+      'ATTACH_FILE',
       'OPEN_QUERY_BUILDER',
       'PASTE_BLOCKS',
       'CYCLE_PRIORITY',
