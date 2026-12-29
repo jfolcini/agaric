@@ -215,6 +215,7 @@ A search box filters the list, and you can create a definition from there.
 The `agaric://settings/properties` deep link opens it too.
 Tapping a definition you created opens its sheet (a dialog on a wide screen, a bottom sheet on a phone): its name, its description and, for a select, its options, saved together, then *Change type…*, *Merge into another property…*, *Copy to another space…* and *Delete property*.
 A built-in definition shows a lock and opens no sheet.
+Its name is in the app's language wherever the property shows; a query and an import still take its key.
 A delete is refused while a block of that space uses the key, one in the Trash included, so a definition showing 0 uses can still be refused, and the refusal says so.
 Copying keeps a definition the target already has under that key and says so.
 Each create, options edit, description, delete and copy offers Undo on its toast.

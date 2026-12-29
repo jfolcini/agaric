@@ -1,4 +1,5 @@
 import { readLinkLabels } from '@/editor/markdown-common'
+import { t } from '@/lib/i18n'
 
 /**
  * Strip markdown formatting and wiki-link brackets (a stored `[[ULID|label]]`
@@ -7,7 +8,7 @@ import { readLinkLabels } from '@/editor/markdown-common'
 export function truncateContent(
   content: string | null,
   max = 120,
-  emptyFallback = '(empty)',
+  emptyFallback: string = t('common.empty'),
 ): string {
   if (!content) return emptyFallback
   const plain = readLinkLabels(content)

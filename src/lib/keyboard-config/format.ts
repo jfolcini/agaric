@@ -6,6 +6,7 @@ const ARROW_GLYPHS: Record<string, string> = {
   'Arrow Down': '↓',
   'Arrow Left': '←',
   'Arrow Right': '→',
+  'Arrow keys': '↑↓←→',
 }
 
 // `Ctrl` is the catalog's mod key; `Control` is the Control key itself.

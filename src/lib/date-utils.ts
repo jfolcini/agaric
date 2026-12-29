@@ -179,13 +179,10 @@ export function getWeekDays(d: Date): Date[] {
   return eachDayOfInterval({ start, end })
 }
 
-/** Format the week range for display: "Mar 24 - Mar 30, 2025" */
+/** The week of `d` as the app's language writes a range: "Mar 24 – 30, 2025", "24.–30. März 2025". */
 export function formatWeekRange(d: Date): string {
   const { start, end } = getWeekRange(d)
-  const locale = getDateLocale()
-  const startStr = format(start, 'MMM d', { locale })
-  const endStr = format(end, 'MMM d, yyyy', { locale })
-  return `${startStr} - ${endStr}`
+  return dateFormatter({ month: 'short', day: 'numeric', year: 'numeric' }).formatRange(start, end)
 }
 
 /**

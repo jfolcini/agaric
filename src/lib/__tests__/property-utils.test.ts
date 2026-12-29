@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { BUILTIN_PROPERTY_DEFS } from '@/lib/property-save-utils'
 import {
   BUILTIN_PROPERTY_ICONS,
@@ -38,6 +38,20 @@ describe('formatPropertyName', () => {
 
   it('handles empty string', () => {
     expect(formatPropertyName('')).toBe('')
+  })
+
+  it('takes a built-in’s name from the catalog, which has one for every built-in', () => {
+    const missing = BUILTIN_PROPERTY_DEFS.map((def) => formatPropertyName(def.key)).filter((name) =>
+      name.startsWith('propertiesView.'),
+    )
+    expect(missing).toEqual([])
+
+    i18n.addResource('en', 'translation', 'propertiesView.builtinName.createdAt', 'Erstellt')
+    try {
+      expect(formatPropertyName('created_at')).toBe('Erstellt')
+    } finally {
+      i18n.addResource('en', 'translation', 'propertiesView.builtinName.createdAt', 'Created At')
+    }
   })
 })
 

@@ -17,7 +17,8 @@
 
 import type { Page } from '@playwright/test'
 
-import { expect, focusBlock, navigateToView, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { expect, focusBlock, ipc, navigateToView, test, waitForBoot } from './helpers'
 
 /**
  * The labels this spec navigates by, per language: the option that picks it,
@@ -178,4 +179,62 @@ test.describe('Language preference @settings @editor @journal', () => {
     await openGeneral(page, LABELS.en)
     await expect(language).toHaveText('System')
   })
+})
+
+test('in German, the lists, menus and dates of every day hold no English @settings @journal @pages @history @editor', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('agaric-language', 'de'))
+  await page.goto('/')
+  const sidebar = page.locator('[data-slot="sidebar"]:visible')
+  await expect(sidebar.getByRole('button', { name: 'Seiten', exact: true })).toBeVisible()
+  const { id: blockId } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: 'Reisepass verlängern',
+    parentId: SEED_IDS.PAGE_GETTING_STARTED,
+    index: null,
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+  })
+  await ipc(page, 'set_todo_state', { blockId, state: 'TODO' })
+
+  // Agenda: the group of the tasks without a priority.
+  await navigateToView(page, 'Agenda')
+  await page.getByRole('button', { name: /^Ansicht/ }).click()
+  await page.getByText('Priorität', { exact: true }).first().click()
+  await page.keyboard.press('Escape')
+  await expect(
+    page.getByTestId('agenda-group-header').filter({ hasText: 'Keine Priorität' }),
+  ).toBeVisible()
+
+  // Pages, eleven months on: how long ago each one changed, the longest German age whole.
+  await page.clock.setFixedTime(Date.now() + 340 * 24 * 60 * 60_000)
+  await navigateToView(page, 'Seiten')
+  const ages = page.locator('[data-metadata-relative]')
+  await expect(ages.filter({ hasText: 'vor 11 Monaten' }).first()).toBeVisible()
+  const cut = await ages.evaluateAll(
+    (els) => els.filter((el) => el.scrollWidth > el.clientWidth || el.clientHeight > 20).length,
+  )
+  expect(cut).toBe(0)
+
+  // A block's menu: when its keys do that, and the slash menu's name.
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Getting Started' })
+    .getByRole('button')
+    .first()
+    .click()
+  const block = page.locator(`[data-block-id="${blockId}"]`)
+  await block.getByTestId('block-static').click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: /^Löschen/ })).toContainText('(wenn leer)')
+  await page.keyboard.press('Escape')
+  await focusBlock(page, 0)
+  await page.keyboard.press('End')
+  await page.keyboard.type(' /')
+  await expect(page.getByTestId('suggestion-popup')).toHaveAccessibleName('Slash-Befehle')
+  await page.keyboard.press('Escape')
+
+  // History: a property by its name.
+  await navigateToView(page, 'Papierkorb')
+  await page.getByRole('button', { name: 'Bearbeitungsverlauf', exact: true }).click()
+  await expect(page.getByText('Status → TODO')).toBeVisible()
 })

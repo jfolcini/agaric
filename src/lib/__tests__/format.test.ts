@@ -8,7 +8,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { formatTimestamp, truncateId, ulidToDate } from '@/lib/format'
+import { formatBytes, formatTimestamp, truncateId, ulidToDate } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 
 // ── Fake-timer anchor ────────────────────────────────────────────────────
@@ -177,5 +177,32 @@ describe('ulidToDate', () => {
     const date = ulidToDate(ulid)
     expect(date).not.toBeNull()
     expect(date?.getTime()).toBe(0)
+  })
+})
+
+describe('formatBytes', () => {
+  it.each([
+    [-1, '0 B'],
+    [0, '0 B'],
+    [1023, '1023 B'],
+    [1024, '1.0 KB'],
+    [1024 * 1023, '1023.0 KB'],
+    [5_242_880, '5.0 MB'],
+    [3 * 1024 ** 3, '3.0 GB'],
+    [2048 * 1024 ** 3, '2048.0 GB'],
+  ])('%d bytes read %s', (bytes, expected) => {
+    expect(formatBytes(bytes)).toBe(expected)
+  })
+
+  it.each([
+    ['de', '512 B', '1,5 KB', '5,0 MB'],
+    ['fr', '512 o', '1,5 Ko', '5,0 Mo'],
+  ])('writes the number and the unit as %s does', async (language, bytes, kilo, mega) => {
+    await i18n.changeLanguage(language)
+    try {
+      expect([512, 1536, 5_242_880].map(formatBytes)).toEqual([bytes, kilo, mega])
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 })
