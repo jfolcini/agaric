@@ -3043,7 +3043,8 @@ pub async fn undo_ops_inner(
 
 /// Refuse an undo or a redo that deletes a file which a block still names: the
 /// picture was copied there since. Checked once every reverse of the step is
-/// applied, for the step may take that text back too.
+/// applied, for the step may take that text back too. The Trash does not count:
+/// an undone split or duplicate leaves its new block there.
 async fn refuse_taking_a_shown_file(
     tx: &mut CommandTx,
     op_type: &str,
@@ -3055,6 +3056,7 @@ async fn refuse_taking_a_shown_file(
     let shown_in = sqlx::query_scalar!(
         r#"SELECT b.id AS "id!: String" FROM op_log deleted
            JOIN blocks b ON instr(b.content, 'attachment:' || deleted.attachment_id) > 0
+             AND b.deleted_at IS NULL
            WHERE deleted.device_id = ?1 AND deleted.seq = ?2
            LIMIT 1"#,
         op.device_id,

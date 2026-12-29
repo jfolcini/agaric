@@ -261,6 +261,23 @@ async fn undoing_a_paste_keeps_a_picture_copied_to_another_block_since_8034() {
     assert!(!notes.opens(&picture).await);
 }
 
+/// The undo of a split leaves the new line in the Trash, with the picture in its text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paste_is_undone_though_a_block_in_the_trash_names_its_picture_8034() {
+    let notes = Notes::new().await;
+    let line = notes.line("").await;
+    let (picture, mut step) = notes.attach(&line).await;
+    step.extend(notes.write(&line, &shown(&picture)).await);
+    let split_off = notes.line(&shown(&picture)).await;
+    delete_block_inner(&notes.pool, DEV, &notes.mat, split_off)
+        .await
+        .unwrap();
+
+    notes.undo(&step).await.unwrap();
+    assert_eq!(notes.text(&line).await, "");
+    assert!(!notes.opens(&picture).await);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn redoing_a_removal_keeps_a_picture_copied_to_another_block_since_8034() {
     let notes = Notes::new().await;

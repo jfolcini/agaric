@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT b.id AS \"id!: String\" FROM op_log deleted\n           JOIN blocks b ON instr(b.content, 'attachment:' || deleted.attachment_id) > 0\n           WHERE deleted.device_id = ?1 AND deleted.seq = ?2\n           LIMIT 1",
+  "query": "SELECT b.id AS \"id!: String\" FROM op_log deleted\n           JOIN blocks b ON instr(b.content, 'attachment:' || deleted.attachment_id) > 0\n             AND b.deleted_at IS NULL\n           WHERE deleted.device_id = ?1 AND deleted.seq = ?2\n           LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "ad19d6dffc0caa2e35e2483ac3270245d19c4f7c0bdce9f3387ab8fc6125a50d"
+  "hash": "cef6861c23f9918c56fa8cde16f6b0c095390529be82bb3733f6bde56394d2fa"
 }

@@ -9,9 +9,13 @@
 import type { Page } from '@playwright/test'
 
 import {
+  answerHeld,
   attachFile,
+  clearConsoleErrors,
   expect,
+  failNext,
   focusBlockById,
+  holdAnswer,
   ipc,
   pasteFile,
   saveBlock,
@@ -62,6 +66,14 @@ async function backspacePicture(page: Page, within: string): Promise<void> {
   }).toPass()
 }
 
+/** A picture pasted at the end of `line`, the caret after it. */
+async function pasteInto(page: Page, line: string): Promise<void> {
+  await focusBlockById(page, line)
+  await page.keyboard.press('End')
+  await pasteFile(editor(page), { name: 'a cat', type: 'image/png', base64: PNG_BASE64 })
+  await expect(editor(page).locator('img[alt="a cat"]')).toHaveCount(1)
+}
+
 test.describe('A picture taken out of the text @attachments @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -98,20 +110,14 @@ test.describe('A picture taken out of the text @attachments @editor @pages', () 
     ])
     const [one, two] = ids as [string, string]
     await openPageByTitle(page, 'Pasted')
-    const paste = async (line: string) => {
-      await focusBlockById(page, line)
-      await page.keyboard.press('End')
-      await pasteFile(editor(page), { name: 'a cat', type: 'image/png', base64: PNG_BASE64 })
-      await expect(editor(page).locator('img[alt="a cat"]')).toHaveCount(1)
-    }
 
-    await paste(one)
+    await pasteInto(page, one)
     await page.keyboard.press('Control+z')
     await expect(editor(page).locator('img[alt="a cat"]')).toHaveCount(0)
     await saveBlock(page, 'Escape')
     await expect.poll(() => files(page, one)).toEqual([])
 
-    await paste(two)
+    await pasteInto(page, two)
     await saveBlock(page, 'Escape')
     await expect(pictures(page)).toHaveCount(1)
     await page.keyboard.press('Control+z')
@@ -152,6 +158,69 @@ test.describe('A picture taken out of the text @attachments @editor @pages', () 
       page.locator(`[data-testid="block-static"][data-block-id="${below}"] img[alt="a cat"]`),
     ).toHaveAttribute('src', /^blob:/)
     expect(await files(page, line)).toEqual([picture])
+  })
+
+  test('stays when its line joins one that is still being saved', async ({ page }) => {
+    const { ids } = await seedPage(page, 'Joined', [
+      [0, 'one'],
+      [0, 'two'],
+    ])
+    const [one, two] = ids as [string, string]
+    await openPageByTitle(page, 'Joined')
+    await focusBlockById(page, one)
+    await holdAnswer(page, 'edit_block', 'onex')
+    await page.keyboard.press('End')
+    await page.keyboard.type('x')
+    await pasteInto(page, two)
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Backspace')
+    await expect(editor(page)).toHaveText('onextwo')
+    // A delete sent for the line that went is answered before this is.
+    expect(await files(page, two)).toHaveLength(1)
+    await answerHeld(page)
+    await saveBlock(page, 'Escape')
+
+    await expect.poll(() => text(page, one)).toContain('attachment:')
+    await expect(pictures(page)).toHaveAttribute('src', /^blob:/)
+  })
+
+  test('stays when the line it was split off into could not be made', async ({ page }) => {
+    const { ids } = await seedPage(page, 'Split', [[0, 'one']])
+    const [one] = ids as [string]
+    await openPageByTitle(page, 'Split')
+    await pasteInto(page, one)
+    await failNext(page, 'split_block', 'database is locked')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Failed to create block')).toBeVisible()
+    clearConsoleErrors(page)
+    await saveBlock(page, 'Escape')
+
+    await expect.poll(() => text(page, one)).toContain('attachment:')
+    await expect.poll(() => files(page, one)).toHaveLength(1)
+    await expect(pictures(page)).toHaveAttribute('src', /^blob:/)
+  })
+
+  test('goes when its paste is undone after a split of its line was', async ({ page }) => {
+    const { ids } = await seedPage(page, 'Split and undone', [[0, 'one']])
+    const [one] = ids as [string]
+    await openPageByTitle(page, 'Split and undone')
+    await pasteInto(page, one)
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('sortable-block')).toHaveCount(2)
+    await saveBlock(page, 'Escape')
+
+    // One step or two, as the paste was saved before the split or not.
+    await expect(async () => {
+      await page.keyboard.press('Control+z')
+      await expect(page.getByTestId('sortable-block')).toHaveCount(1, { timeout: 1000 })
+      await expect.poll(() => text(page, one), { timeout: 1000 }).toBe('one')
+    }).toPass({ timeout: 10_000 })
+    await expect.poll(() => files(page, one)).toEqual([])
+    await expect(pictures(page)).toHaveCount(0)
   })
 
   test('goes as page mode closes, whose own undo can still bring it back', async ({ page }) => {

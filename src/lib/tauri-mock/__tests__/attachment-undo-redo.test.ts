@@ -167,6 +167,17 @@ describe('attachment add → undo → redo (mock-internal)', () => {
     expect(dispatch('list_attachments', { blockId })).toEqual([])
   })
 
+  it('undoes an add whose file only a block in the Trash names', () => {
+    const { blockId, text, add } = shownPicture()
+    const splitOff = newLineId()
+    dispatch('edit_block', { blockId: splitOff, toText: text })
+    dispatch('delete_block', { blockId: splitOff })
+    dispatch('edit_block', { blockId, toText: 'gone' })
+
+    dispatch('undo_op', { opRef: add })
+    expect(dispatch('list_attachments', { blockId })).toEqual([])
+  })
+
   it('refuses to undo the delete of an attachment no op ever added', () => {
     const blockId = newPageId()
     const seeded = addMockAttachment(blockId, 'seeded.txt', 'text/plain', 12)

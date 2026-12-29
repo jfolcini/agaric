@@ -130,6 +130,7 @@ function refusingShownFiles<R extends Record<string, unknown>>(results: R[]): R[
     if (op?.op_type !== 'delete_attachment') continue
     const { attachment_id: id } = JSON.parse(op.payload) as { attachment_id: string }
     for (const [blockId, block] of blocks) {
+      if (block['deleted_at']) continue
       if (((block['content'] as string | null) ?? '').includes(`attachment:${id}`)) {
         throw validationRejection(`the file this would delete is shown in block '${blockId}'`)
       }

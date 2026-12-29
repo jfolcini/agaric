@@ -44,11 +44,12 @@ export function pictureInserted(blockId: string, picture: { id: string; op_refs:
 }
 
 /**
- * The block leaves its editor, and its text is about to be saved. An undo pressed from now on waits,
- * so that it takes back the text and the file together.
+ * The block leaves its editor, which shows the pictures `shown`, and its text is about to be saved,
+ * maybe into another block. An undo pressed from now on waits, so that it takes back the text and
+ * the file together.
  */
-export function picturesLeft(blockId: string): void {
-  const held = [...(heldPictures.get(blockId) ?? [])]
+export function picturesLeft(blockId: string, shown: readonly string[]): void {
+  const held = [...(heldPictures.get(blockId) ?? [])].filter((id) => !shown.includes(id))
   heldPictures.delete(blockId)
   if (held.length === 0) return
   forPageOf(blockId, (pageId, store) => {

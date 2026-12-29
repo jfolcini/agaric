@@ -1341,8 +1341,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     cleanupOrphanedPopups()
 
     let delta: ContentDelta | null = null
+    let pictures: string[] = []
     try {
       const json = editor.getJSON() as DocNode
+      pictures = inlineImageIds(json)
       delta = computeLeaveDelta(storedMarkdownRef.current, originalMarkdownRef.current, json)
     } catch (err) {
       // Serialization failed — try plain text fallback to avoid data loss.
@@ -1371,7 +1373,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       originalMarkdownRef.current = ''
       storedMarkdownRef.current = ''
     }
-    if (unmountBlockId !== null) picturesLeft(unmountBlockId)
+    if (unmountBlockId !== null) picturesLeft(unmountBlockId, pictures)
 
     logger.debug('editor', 'unmounted', {
       blockId: unmountBlockId,

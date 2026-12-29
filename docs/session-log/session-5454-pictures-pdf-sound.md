@@ -14,4 +14,8 @@ Traps:
 - On the real backend the removed picture is drawn under its line for a few frames, until its delete returns; the mock is too fast to show it.
 - An undo pressed as the line is left runs in the same tick, so `picturesLeft` takes its undo hold synchronously, inside `unmount()`, not in an effect.
 - An undo or a redo can delete a file too. `refuse_taking_a_shown_file` refuses one that another block names by then, after every reverse of the step is applied, as the step may take that text back as well.
+- The text of a line that is left may go to another line (a merge, a split that fails), so the store and the database can both lack a picture that is still on screen. What the editor showed as it was left decides, not the stored text. The review found this as a lost file.
+- The two backend rules differ about the Trash on purpose. A removal spares a picture a trashed block names. An undo does not count it, as an undone split leaves its new line there, and the next undo would be refused.
 - A fixture cannot name an op-added picture in a block's text: each stack mints its own id. Those rules are in `removed_picture_tests.rs` and `attachment-undo-redo.test.ts`.
+
+Red first, each seen failing before its fix: `removed-picture.spec.ts` on the bridge (`AGARIC_E2E_BRIDGE=… npx playwright test e2e/removed-picture.spec.ts`), and `npx vitest run` on `highlight-remove.test.ts` and `attachment-undo-redo.test.ts`. Each backend condition was then taken out in turn, and its case in `removed_picture_tests` went red (`cargo nextest run --workspace -E 'test(removed_picture_tests)'`).

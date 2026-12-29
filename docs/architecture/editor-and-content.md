@@ -223,7 +223,7 @@ Reverse-op table (canonical):
 | `remove_tag` | `add_tag` |
 | `add_page_alias` | `remove_page_alias` |
 | `remove_page_alias` | `add_page_alias`; refused while another page holds the alias |
-| `add_attachment` | `delete_attachment`; an undo or a redo that ends in one is refused while a block names the file |
+| `add_attachment` | `delete_attachment`; an undo or a redo that ends in one is refused while a block outside the Trash names the file |
 | `delete_attachment` | conditional: `add_attachment` with captured metadata if available; otherwise non-reversible |
 | `set_property_def` | `set_property_def` with `def` and `prior` swapped |
 | `rename_property_key` | `rename_property_key` back; refused while the space declares or holds the old key |

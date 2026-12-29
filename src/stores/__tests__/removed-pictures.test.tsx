@@ -69,7 +69,7 @@ describe('a picture taken out of the text', () => {
     const { store, picture, text } = await openLine()
 
     // As a line is left: the editor first, then its save, then the key.
-    picturesLeft(LINE)
+    picturesLeft(LINE, [])
     void store.getState().edit(LINE, 'gone')
     const undone = useUndoStore.getState().undo(PAGE)
     await undone
@@ -83,14 +83,14 @@ describe('a picture taken out of the text', () => {
   it('stays on the clipboard until something else is copied', async () => {
     const { store, picture, text } = await openLine()
     rememberCopy({ documentText: text, html: '', text: '' })
-    picturesLeft(LINE)
+    picturesLeft(LINE, [])
     await store.getState().edit(LINE, 'cut')
     await settled()
     expect(files()).toEqual([picture.id])
 
     await writeText('other').catch(() => undefined)
     picturesEntered(LINE, [picture.id])
-    picturesLeft(LINE)
+    picturesLeft(LINE, [])
     await settled()
     expect(files()).toEqual([])
   })
@@ -104,7 +104,7 @@ describe('a picture taken out of the text', () => {
         { fallback: (cmd, args) => answer(cmd, args as InvokeArgs) },
       ),
     )
-    picturesLeft(LINE)
+    picturesLeft(LINE, [])
     await store.getState().edit(LINE, 'gone')
     await settled()
     expect(files()).toEqual([picture.id])
@@ -123,7 +123,7 @@ describe('a picture taken out of the text', () => {
         { fallback: (cmd, args) => answer(cmd, args as InvokeArgs) },
       ),
     )
-    picturesLeft(LINE)
+    picturesLeft(LINE, [])
     void store.getState().edit(LINE, 'gone')
     await new Promise((resolve) => setTimeout(resolve))
     save()
@@ -133,7 +133,7 @@ describe('a picture taken out of the text', () => {
 
   it('asks for no delete while the text still shows it', async () => {
     const { store, text } = await openLine()
-    picturesLeft(LINE)
+    picturesLeft(LINE, [])
     await store.getState().edit(LINE, `${text} at noon`)
     await settled()
     expect(mockedInvoke.mock.calls.map(([cmd]) => cmd)).not.toContain('delete_removed_pictures')
@@ -149,7 +149,7 @@ describe('a picture taken out of the text', () => {
         { fallback: (cmd, args) => answer(cmd, args as InvokeArgs) },
       ),
     )
-    picturesLeft(LINE)
+    picturesLeft(LINE, [])
     await store.getState().edit(LINE, 'gone')
     await useUndoStore.getState().undo(PAGE)
     expect([stored(), files()]).toEqual([text, [picture.id]])
@@ -175,11 +175,21 @@ it('one undo takes back a pasted picture and its file', async () => {
   expect([stored(), files()]).toEqual([before, kept])
 })
 
+it('a picture whose text went to another line, unsaved, keeps its file', async () => {
+  const { store } = await openLine()
+  const pasted = attach()
+  pictureInserted(LINE, pasted)
+  picturesLeft(LINE, [pasted.id])
+  await store.getState().edit(LINE, 'gone')
+  await settled()
+  expect(files()).toContain(pasted.id)
+})
+
 it('a picture pasted and taken out in one go leaves no file', async () => {
   const { store } = await openLine()
   const kept = files()
   pictureInserted(LINE, attach())
-  picturesLeft(LINE)
+  picturesLeft(LINE, [])
   await store.getState().edit(LINE, `${stored()} at noon`)
   await settled()
   expect(files()).toEqual(kept)
