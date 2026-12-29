@@ -84,6 +84,9 @@ function sameLocation(a: NavLocation, b: NavLocation): boolean {
 /** Set by a replay or `recordNextAsReplace`; the next record replaces instead of pushing. */
 let replaying = false
 
+/** Where the last Back or Forward went; `null` once the user goes elsewhere. */
+let steppedTo: NavLocation | null = null
+
 /** The next location recorded replaces the current entry instead of pushing a new one. */
 export function recordNextAsReplace(): void {
   replaying = true
@@ -105,6 +108,7 @@ function record(): void {
     nav.setNavHistory(space, { entries: replaced, index })
     return
   }
+  steppedTo = null
   const pushed = [...entries.slice(0, index + 1), loc].slice(-MAX_NAV_HISTORY)
   nav.setNavHistory(space, { entries: pushed, index: pushed.length - 1 })
 }
@@ -194,6 +198,7 @@ function step(delta: -1 | 1): void {
   const loc = history.entries[target]
   if (loc === undefined) return
   replaying = true
+  steppedTo = loc
   nav.setNavHistory(space, { entries: history.entries, index: target })
   replay(loc)
 }
@@ -214,6 +219,12 @@ export function canStep(history: NavHistory, delta: -1 | 1): boolean {
 /** Whether Back has somewhere to go in the active space. */
 export function canNavigateBack(): boolean {
   return canStep(selectNavHistory(useNavigationStore.getState(), activeSpaceKey()), -1)
+}
+
+/** Whether Back or Forward opened what is on screen. */
+export function arrivedByStep(): boolean {
+  const here = currentNavLocation()
+  return steppedTo !== null && here !== null && sameLocation(steppedTo, here)
 }
 
 /** Whether Back or Forward opened the view on screen, unless Forward reached the newest entry. */

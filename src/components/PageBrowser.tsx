@@ -50,6 +50,7 @@ import { pageBrowserRowKey, usePageBrowserGrouping } from '@/hooks/usePageBrowse
 import { usePageBrowserKeyboard } from '@/hooks/usePageBrowserKeyboard'
 import { usePageBrowserScrollRestoration } from '@/hooks/usePageBrowserScrollRestoration'
 import { usePageBrowserSort } from '@/hooks/usePageBrowserSort'
+import { rememberOpenedRow, useReturnToRow } from '@/hooks/useReturnToRow'
 import { useSavedPagesViews } from '@/hooks/useSavedPagesViews'
 import { useDeleteSavedView } from '@/hooks/useSavedViews'
 import { useStarredPages } from '@/hooks/useStarredPages'
@@ -386,7 +387,11 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
   const virtualItemCount = groupedRows.length
 
-  const { focusedIndex, handleKeyDown: navHandleKeyDown } = useListKeyboardNavigation({
+  const {
+    focusedIndex,
+    setFocusedIndex,
+    handleKeyDown: navHandleKeyDown,
+  } = useListKeyboardNavigation({
     itemCount: filteredPages.length,
     // A new space, filter or sort resets the cursor; loading more only clamps it.
     resetKey: `${currentSpaceId ?? ''}|${filterText}|${sortOption}|${wireFiltersKey}`,
@@ -395,8 +400,10 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     listRef,
     onSelect: (idx) => {
       const row = groupedRows[pageIndexToRowIndex[idx] ?? -1]
-      if (row?.kind === 'page') onPageSelect?.(row.page.id, row.page.content ?? undefined)
-      else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
+      if (row?.kind === 'page') {
+        rememberOpenedRow('pages', pageBrowserRowKey(row))
+        onPageSelect?.(row.page.id, row.page.content ?? undefined)
+      } else if (row?.kind === 'folder' && !isFiltering) toggleFolder(row.folder.path)
     },
   })
 
@@ -520,6 +527,20 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     const rowIndex = pageIndexToRowIndexRef.current[focusedIndex] ?? focusedIndex
     virtualizer.scrollToIndex(rowIndex, { align: 'auto' })
   }, [focusedIndex, virtualizer])
+
+  const cursorRowKeys = useMemo(
+    () =>
+      pageIndexToRowIndex.map((rowIndex) => {
+        const row = groupedRows[rowIndex]
+        return row ? pageBrowserRowKey(row) : ''
+      }),
+    [pageIndexToRowIndex, groupedRows],
+  )
+  useReturnToRow('pages', cursorRowKeys, (index) => {
+    setFocusedIndex(index)
+    listRef.current?.focus({ preventScroll: true })
+    return true
+  })
 
   // Wire `aria-activedescendant` so screen readers can track
   // arrow-key focus moves.

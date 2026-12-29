@@ -1,14 +1,17 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LOADING_FRAMES, useScrollRestore } from '@/hooks/useScrollRestore'
+import { useScrollRestore } from '@/hooks/useScrollRestore'
+import { LOADING_FRAMES } from '@/lib/while-loading'
 
 /**
  * Create a container element with a writable `scrollTop` property.
  * jsdom doesn't support real scrolling, so we simulate it.
  */
 function createScrollContainer(): HTMLDivElement {
+  document.getElementById('main-content')?.remove()
   const el = document.createElement('div')
+  el.id = 'main-content'
   document.body.append(el)
   let _scrollTop = 0
   Object.defineProperty(el, 'scrollTop', {
@@ -23,7 +26,9 @@ function createScrollContainer(): HTMLDivElement {
 
 /** A container whose scrollTop clamps at `max()`, as a browser's does at the content's end. */
 function createClampingContainer(max: () => number): HTMLDivElement {
+  document.getElementById('main-content')?.remove()
   const el = document.createElement('div')
+  el.id = 'main-content'
   document.body.append(el)
   let _scrollTop = 0
   Object.defineProperty(el, 'scrollTop', {
@@ -242,8 +247,11 @@ describe('useScrollRestore', () => {
         },
       )
 
-      // Trigger the view-change branch that schedules the rAF.
+      // Coming back to a place schedules the rAF.
+      container.scrollTop = 200
+      container.dispatchEvent(new Event('scroll'))
       rerender({ viewKey: 'pages' })
+      rerender({ viewKey: 'journal' })
 
       expect(rafMock).toHaveBeenCalledTimes(1)
 
@@ -417,14 +425,65 @@ describe('useScrollRestore', () => {
     el.remove()
   })
 
-  it('is done once the place holds: dragging the scrollbar up then stays', () => {
+  it('holds the place until a press, as on the scrollbar, and then leaves it to the reader', () => {
     const { el, load } = reopened()
     load()
     frames(3)
     expect(el.scrollTop).toBe(600)
+    window.dispatchEvent(new Event('pointerdown'))
     el.scrollTop = 200
     frames(3)
     expect(el.scrollTop).toBe(200)
+    el.remove()
+  })
+
+  it('leaves a view that scrolled up by itself there, unless its content got shorter', () => {
+    const { el, load } = reopened()
+    let height = 1100
+    Object.defineProperty(el, 'clientHeight', { get: () => 100 })
+    Object.defineProperty(el, 'scrollHeight', { get: () => height })
+    load()
+    frames(3)
+    height = 300
+    el.scrollTop = 200
+    frames(1)
+    expect(el.scrollTop).toBe(600)
+    height = 1100
+    el.scrollTop = 200
+    frames(3)
+    expect(el.scrollTop).toBe(200)
+    el.remove()
+  })
+
+  it('comes back to the block that was at the top, wherever it now is, with no scroll anchoring meanwhile', () => {
+    const el = createClampingContainer(() => 5000)
+    el.innerHTML = '<li data-block-id="A"></li>'
+    const row = el.firstElementChild as HTMLElement
+    let blockAt = 620
+    row.getBoundingClientRect = () => new DOMRect(0, blockAt - el.scrollTop, 300, 40)
+    const { rerender } = renderHook(({ viewKey }) => useScrollRestore(el, viewKey), {
+      initialProps: { viewKey: 'page' },
+    })
+    el.scrollTop = 600
+    el.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(100)
+    rerender({ viewKey: 'pages' })
+
+    row.remove()
+    rerender({ viewKey: 'page' })
+    expect(el.scrollTop).toBe(600)
+    expect(el.style.getPropertyValue('overflow-anchor')).toBe('none')
+    el.append(row)
+    blockAt = 900
+    frames(1)
+    expect(el.scrollTop).toBe(880)
+    frames(LOADING_FRAMES)
+    expect(el.style.getPropertyValue('overflow-anchor')).toBe('')
+
+    // What it was held at is where it is left.
+    rerender({ viewKey: 'pages' })
+    rerender({ viewKey: 'page' })
+    expect(el.scrollTop).toBe(880)
     el.remove()
   })
 })
