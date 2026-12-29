@@ -31,7 +31,6 @@ import { useSpaceStore } from '@/stores/space'
 
 // ── Mock useBatchCounts ─────────────────────────────────────────────
 const mockBatchCounts = vi.hoisted(() => ({
-  agendaCounts: {} as Record<string, number>,
   agendaCountsBySource: {} as Record<string, Record<string, number>>,
   backlinkCounts: {} as Record<string, number>,
 }))
@@ -129,7 +128,6 @@ function makeDayEntry(d: Date): DayEntry {
 beforeEach(() => {
   vi.clearAllMocks()
   Object.assign(openTasks, { tasks: [], loading: false, failed: false })
-  mockBatchCounts.agendaCounts = {}
   mockBatchCounts.agendaCountsBySource = {}
   mockBatchCounts.backlinkCounts = {}
   useJournalStore.setState({ currentDate: FIXED_DATE })

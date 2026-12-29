@@ -72,7 +72,6 @@ export function DayTaskList({
             <BlockListItem
               key={task.id}
               blockId={task.id}
-              contentClassName="wrap-anywhere"
               content={task.content}
               emptyContentFallback={t('duePanel.emptyContent')}
               taskState={task.todo_state}

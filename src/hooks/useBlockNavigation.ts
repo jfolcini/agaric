@@ -19,6 +19,7 @@
 import type React from 'react'
 import { useCallback, useMemo } from 'react'
 
+import { hasModifier } from '@/hooks/useListKeyboardNavigation'
 import type { BlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 
@@ -70,7 +71,8 @@ export function useBlockNavigation({
 
   const handleBlockKeyDown = useCallback(
     (e: React.KeyboardEvent, block: BlockRow) => {
-      if (e.key === 'Enter' || e.key === ' ') {
+      // Ctrl+Enter and the like are other keys.
+      if ((e.key === 'Enter' && !hasModifier(e)) || e.key === ' ') {
         e.preventDefault()
         handleBlockClick(block)
       }

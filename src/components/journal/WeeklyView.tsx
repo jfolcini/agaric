@@ -1,7 +1,7 @@
 /**
  * WeeklyView — the week's notes and open tasks, any of which can be dragged to
  * another day. A wide pane has seven columns (`WeekColumns`); a narrower one a
- * list: each day's notes and, under them, the open tasks from other pages dated
+ * list: each day's notes and, under them, the open tasks from other pages under
  * that day; then what is overdue from before the week and what has no date.
  */
 
@@ -84,8 +84,8 @@ export function WeeklyView({
   )
   const { tasks, titles, loading, failed } = useOpenTasks(true)
   const lists = useMemo(
-    () => weekTasks(tasks, { days: entries.map((e) => e.dateStr), today }),
-    [tasks, entries, today],
+    () => weekTasks(tasks, { weekStart: entries[0]?.dateStr ?? today, today, titles }),
+    [tasks, entries, today, titles],
   )
   const shared = { entries, today, titles, anyTasks: tasks.length > 0, ...lists, ...handlers }
   return columns ? (

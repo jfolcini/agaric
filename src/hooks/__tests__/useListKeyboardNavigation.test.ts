@@ -437,6 +437,17 @@ describe('useListKeyboardNavigation', () => {
       expect(handled).toBe(false)
     })
 
+    it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'])(
+      'does not call onSelect on Enter with %s',
+      (modifier) => {
+        const onSelect = vi.fn()
+        const { result } = renderHook(() => useListKeyboardNavigation({ itemCount: 5, onSelect }))
+        const event = new KeyboardEvent('keydown', { key: 'Enter', [modifier]: true })
+        expect(result.current.handleKeyDown(event)).toBe(false)
+        expect(onSelect).not.toHaveBeenCalled()
+      },
+    )
+
     // A row that acted on the key itself has prevented its default; selecting the
     // cursor row too would act twice.
     it.each(['Enter', ' '])('does not call onSelect on %j once its default is prevented', (key) => {
