@@ -1,0 +1,103 @@
+/** Code still being typed keeps every sign, and no picker opens in code, over page mode's real extensions. */
+
+import { Editor } from '@tiptap/core'
+import CodeBlock from '@tiptap/extension-code-block'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { atTagPickerPluginKey } from '@/editor/extensions/at-tag-picker'
+import {
+  openSlashPicker,
+  SlashCommand,
+  slashCommandPluginKey,
+} from '@/editor/extensions/slash-command'
+import {
+  blockId,
+  caret,
+  openPage,
+  rowsOf,
+  type,
+} from '@/editor/page-mode/__tests__/page-mode-fixtures'
+
+let editor: Editor
+
+const stored = () => rowsOf(editor.state.doc).map(([, , text]) => text)
+const typedInto = (content: string, text: string) => {
+  editor = openPage([[blockId(1), 0, content]])
+  editor.commands.focus('end')
+  type(editor, text)
+}
+
+afterEach(() => editor.destroy())
+
+describe('typing inside an open backtick', () => {
+  it.each([
+    '`a *b* c`',
+    '`__init__`',
+    '`a ==b== c`',
+    '`~~x~~`',
+    '`$x$`',
+    '`[a](https://b.example)`',
+    'see `one` and `__two__`',
+  ])('keeps %s as typed', (text) => {
+    typedInto('', text)
+    expect(stored()).toEqual([text])
+  })
+
+  it('formats again once the code is closed', () => {
+    typedInto('', '`one` *two*')
+    expect(stored()).toEqual(['`one` *two*'])
+    expect(editor.getHTML()).toContain('<em>two</em>')
+  })
+})
+
+describe('typed math', () => {
+  it('waits for the second pair of a $$', () => {
+    typedInto('', '$$x^2$$')
+    expect(stored()).toEqual(['$$\nx^2\n$$'])
+    expect(editor.state.doc.child(0).firstChild?.type.name).toBe('math_block')
+  })
+
+  it('is inline between single $', () => {
+    typedInto('', 'so $x^2$')
+    expect(stored()).toEqual(['so $x^2$'])
+    expect(editor.state.doc.child(0).firstChild?.lastChild?.type.name).toBe('math_inline')
+  })
+})
+
+describe('the pickers', () => {
+  const active = (key: typeof slashCommandPluginKey) =>
+    (key.getState(editor.state) as { active: boolean }).active
+
+  it.each([
+    ['in text', '', 'see @t', true],
+    ['in a code block', '```\n\n```', '@t', false],
+    ['in inline code', '', '`a` b', false],
+    ['in code still being typed', '', '`see @t', false],
+    ['after closed code', '', '`see` @t', true],
+  ])('%s', (_where, content, text, open) => {
+    typedInto(content, text)
+    if (text === '`a` b') {
+      caret(editor, 0, 1)
+      type(editor, ' @t')
+    }
+    expect(active(atTagPickerPluginKey)).toBe(open)
+  })
+
+  it('leaves a typed / in code alone, but opens the menu a chord asks for', () => {
+    editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [Document, Paragraph, Text, CodeBlock, SlashCommand],
+      content: '<pre><code></code></pre>',
+    })
+    type(editor, '/')
+    expect(active(slashCommandPluginKey)).toBe(false)
+    openSlashPicker(editor, 'turn')
+    expect(active(slashCommandPluginKey)).toBe(true)
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+    type(editor, ' /')
+    expect(active(slashCommandPluginKey)).toBe(false)
+  })
+})

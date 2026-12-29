@@ -16,9 +16,14 @@
  * `allow` / `items` / `command` callbacks directly.
  */
 
+import { Schema } from '@tiptap/pm/model'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { EMOJI_PICKER_ENABLED_KEY } from '@/lib/editor-preferences'
+
+const schema = new Schema({
+  nodes: { doc: { content: 'paragraph' }, paragraph: { content: 'text*' }, text: {} },
+})
 
 type CapturedOptions = Record<string, unknown>
 
@@ -42,13 +47,11 @@ async function loadWithCapturedOptions(): Promise<CapturedOptions> {
   return captured.current
 }
 
-/** Build a fake editor `state` whose `textBetween` returns `text`. */
+/** An editor `state` whose one paragraph holds `text` where `textBetween` reads it from 0. */
 function stateReturning(text: string) {
-  return {
-    doc: {
-      textBetween: () => text,
-    },
-  }
+  const paragraph = schema.node('paragraph', null, [schema.text(text)])
+  const doc = schema.node('doc', null, [paragraph])
+  return { doc: { resolve: (pos: number) => doc.resolve(pos), textBetween: () => text } }
 }
 
 beforeEach(() => {

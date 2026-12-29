@@ -21,6 +21,7 @@
 import Link from '@tiptap/extension-link'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { unwrap } from '@/lib/app-error'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
@@ -61,6 +62,10 @@ export const ExternalLink = Link.extend({
       )
       return true
     })
+  },
+
+  addInputRules() {
+    return (this.parent?.() ?? []).map(outsideUnclosedCode)
   },
 
   addProseMirrorPlugins() {

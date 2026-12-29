@@ -27,7 +27,7 @@
  */
 
 import { type Editor, Extension, getTextContentFromNodes, InputRule } from '@tiptap/core'
-import { type EditorState, PluginKey } from '@tiptap/pm/state'
+import { PluginKey } from '@tiptap/pm/state'
 
 import {
   createPickerPlugin,
@@ -83,13 +83,6 @@ export function completedTag(text: string): CompletedTag | null {
     }
   }
   return null
-}
-
-/** Whether `pos` is in a code block or inline code, where TipTap runs no input rule either. */
-function inCode(state: EditorState, pos: number): boolean {
-  const $pos = state.doc.resolve(pos)
-  if ($pos.parent.type.spec.code) return true
-  return ($pos.nodeBefore ?? $pos.nodeAfter)?.marks.some((mark) => mark.type.spec.code) ?? false
 }
 
 /** The `@` or `#` picker: one search, create and insertion for both triggers. */
@@ -235,9 +228,8 @@ export const AtTagPicker = Extension.create<AtTagPickerOptions>({
         // The tag rule below decides, whitespace of every kind included.
         allowedPrefixes: null,
         allow: ({ state, range }) =>
-          !inCode(state, range.to) &&
           completedTag(`${getTextContentFromNodes(state.doc.resolve(range.to))} `)?.typed ===
-            state.doc.textBetween(range.from, range.to),
+          state.doc.textBetween(range.from, range.to),
       }),
     ]
   },

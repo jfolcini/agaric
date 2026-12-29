@@ -3,12 +3,13 @@
  * `__word__`, `~~word~~`, `==word==`, …) held to the flanking rule the parser
  * reads those delimiters with, so typing `5 * 3 = 15 and 2 *` stays
  * text and a typed `un*break*able` formats, as each would read back once
- * stored.
+ * stored. The typed ones wait while code before them is still open (`` `a*b*c ``).
  */
 
 import { InputRule, type Mark, markInputRule, markPasteRule, PasteRule } from '@tiptap/core'
 import type { EditorState } from '@tiptap/pm/state'
 
+import { outsideUnclosedCode } from '@/editor/extensions/code-context'
 import {
   codePointAt,
   codePointBefore,
@@ -74,13 +75,15 @@ export function withFlankingShortcuts<Options, Storage>(
     addInputRules() {
       return runs.map((run) => {
         const rule = markInputRule({ find: new RegExp(`${spanPattern(run)}$`), type: this.type })
-        return new InputRule({
-          find: rule.find,
-          handler: (props) =>
-            delimitersFlank(props.state, props.range, run, props.match[1] ?? '')
-              ? rule.handler(props)
-              : null,
-        })
+        return outsideUnclosedCode(
+          new InputRule({
+            find: rule.find,
+            handler: (props) =>
+              delimitersFlank(props.state, props.range, run, props.match[1] ?? '')
+                ? rule.handler(props)
+                : null,
+          }),
+        )
       })
     },
     addPasteRules() {

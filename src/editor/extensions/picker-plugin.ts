@@ -17,6 +17,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import type { PluginKey, Transaction } from '@tiptap/pm/state'
 import { Suggestion, type SuggestionOptions } from '@tiptap/suggestion'
 
+import { inCode, inUnclosedCode } from '@/editor/extensions/code-context'
 import { createSuggestionRenderer } from '@/editor/suggestion-renderer'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { logger } from '@/lib/logger'
@@ -42,6 +43,8 @@ export interface PickerPluginConfig {
    */
   allow?: SuggestionOptions<PickerItem>['allow']
   /** Editor reference (passed via this.editor at the call site). */
+  /** Whether the sign opens the popup in code too, where it is otherwise typed as it stands. */
+  allowInCode?: () => boolean
   editor: Editor
   /** Items callback wrapped by the helper with try/catch + logger.warn. */
   items: (query: string) => PickerItem[] | Promise<PickerItem[]>
@@ -72,8 +75,13 @@ export function createPickerPlugin(cfg: PickerPluginConfig) {
     char: cfg.char,
     ...(cfg.allowSpaces !== undefined ? { allowSpaces: cfg.allowSpaces } : {}),
     ...(cfg.allowedPrefixes !== undefined ? { allowedPrefixes: cfg.allowedPrefixes } : {}),
-    // Text already being made a token opens no picker, though it still reads as one's query.
-    allow: (props) => !isPending(cfg.editor, props.range) && (cfg.allow?.(props) ?? true),
+    // Code is typed as it stands, and text already being made a token opens no picker, though it
+    // still reads as one's query.
+    allow: (props) =>
+      (cfg.allowInCode?.() === true ||
+        !(inCode(props.state, props.range.to) || inUnclosedCode(props.state, props.range.from))) &&
+      !isPending(cfg.editor, props.range) &&
+      (cfg.allow?.(props) ?? true),
     items: ({ query }) => (fetched = fetchItems(query)),
     command: cfg.command,
     render:
