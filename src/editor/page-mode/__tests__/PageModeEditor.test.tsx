@@ -1497,6 +1497,29 @@ describe('PageModeEditor', () => {
     }
   })
 
+  it('opens another page while the save of the one left is still out', async () => {
+    const from = renderPageMode(seedPage(['first']).pageId)
+    const left = await editorIn(from.container)
+    act(() => {
+      left.view.focus()
+      left.view.dispatch(left.state.tr.insertText('x', 2))
+    })
+    let answer: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'edit_block') await held
+      return dispatch(cmd, args)
+    })
+    from.unmount()
+
+    const editor = await editorIn(renderPageMode(seedPage([''], 'Empty').pageId).container)
+
+    expect(document.activeElement).toBe(editor.view.dom)
+    await act(async () => answer())
+  })
+
   it('does not open a page over the block cap, and says how many blocks it holds', async () => {
     lowerPageModeCap(2)
     const { pageId } = seedPage(['a', 'b', 'c'])

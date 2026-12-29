@@ -235,7 +235,7 @@ export function DayPageEditor({
     afterMenuClose.current = action
     setMenuOpen(false)
   }
-  const pageMode = usePageMode(pageId)
+  const pageMode = usePageMode(pageId, formatDate(date))
   useEditModeShortcut(pageMode.mode, pageMode.changeMode)
   // Page mode's reference count opens block mode zoomed on its block.
   const [zoomOnMount, setZoomOnMount] = useState<string | null>(null)
@@ -392,6 +392,7 @@ export function DayPageEditor({
         blocks={
           <>
             <BlockTree
+              key={pageId}
               parentId={pageId}
               onNavigateToPage={onNavigateToPage}
               autoCreateFirstBlock

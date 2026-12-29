@@ -132,6 +132,7 @@ const DAY_ENTRY = runScopedMarker('wdio-peer-day-entry')
 const PEER_HALF = runScopedMarker('wdio-peer-half-day')
 const APP_HALF = runScopedMarker('wdio-own-half-day')
 const APP_MORE = runScopedMarker('wdio-own-more-day')
+const PEER_PAGE_HALF = runScopedMarker('wdio-peer-page-half')
 const LATE_BLOCK = runScopedMarker('wdio-peer-late-block')
 const TASKS_PAGE = 'peer tasks'
 const LATE_PAGE = 'peer late tasks'
@@ -1488,6 +1489,104 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         device,
         (await blockStaticByMarker(APP_MORE).getAttribute('data-block-id')) ?? '',
         APP_MORE,
+      )
+    })
+
+    // Page mode saves a line still being typed as a new block, which the merged page's
+    // Trash refuses: it goes to the surviving page, and the caret goes on in it.
+    it('a day both devices made keeps every line typed in page mode as they merge', async () => {
+      if (peer === undefined) throw new Error('the pairing test failed')
+      const device = peer
+      await openJournalMode('weekly')
+      const date = await emptyWeekDay(await localDate(0))
+      const day = `section[id="journal-${date}"]`
+      await holdPeer(device)
+      const older = await device.createInSpace('page', date)
+      await device.createBlock(older, PEER_PAGE_HALF)
+
+      const openDay = $(day).$('button[aria-label^="Go to daily view"]')
+      await openDay.waitForClickable({ timeout: ACTION_TIMEOUT })
+      await openDay.click()
+      const addFirst = $(day).$('button*=Add your first block')
+      await addFirst.waitForClickable({ timeout: ACTION_TIMEOUT })
+      await addFirst.click()
+      await $(EDITOR).waitForDisplayed({ timeout: ACTION_TIMEOUT })
+      await chooseEditMode('Page')
+      await pageModeCaret(0, 'end')
+      // The editor of the page merged away, told from the one of the page it goes to.
+      await browser.execute((selector: string) => {
+        document.querySelector(selector)?.setAttribute('data-merged-away', '')
+      }, PAGE_MODE)
+
+      // Lines short enough that one is always new, no key repeated and no line like another.
+      const keys = (function* () {
+        for (let line = 0; ; line += 1) {
+          yield* ['w', 'abcdefghij'.charAt(line / 10), 'klmnopqrst'.charAt(line % 10), 'x', 'y']
+          yield 'Enter'
+        }
+      })()
+      await device.releaseSync()
+      let typed: string[] = []
+      await browser
+        .waitUntil(
+          async () => {
+            await browser.keys([keys.next().value ?? ''])
+            const at = await browser.execute(
+              (editor: string, sync: string) => {
+                // Not `click()`, which takes the focus out of the editor.
+                const button = document.querySelector<HTMLElement>(sync)
+                if (button?.getAttribute('aria-disabled') === 'false') button.click()
+                const dom = document.querySelector(editor)
+                if (dom?.hasAttribute('data-merged-away') === true) return 'merged away'
+                return dom !== null && document.activeElement === dom ? 'surviving' : 'neither'
+              },
+              PAGE_MODE,
+              SYNC_BUTTON,
+            )
+            if (at === 'merged away') typed = (await pageModeBlocks()).map(({ text }) => text)
+            return at === 'surviving'
+          },
+          { timeout: NAV_TIMEOUT, interval: 30 },
+        )
+        .catch(() => {
+          throw new Error(`the caret never came to the surviving page after ${typed.join(' | ')}`)
+        })
+      await browser.keys(['-', 'e', 'n', 'd'])
+      const shown = (await pageModeBlocks()).map(({ text }) => text)
+      expect(shown.at(-1)).toMatch(/-end$/)
+      expect(await textOf('[data-sonner-toaster]')).not.toContain('could not be saved')
+
+      await openJournalMode('weekly')
+      // A week day below the fold mounts its blocks as it comes into view.
+      await $(day).scrollIntoView()
+      let stored: string[] = []
+      await browser
+        .waitUntil(
+          async () => {
+            stored = await browser.execute(
+              (selector: string) =>
+                [...document.querySelectorAll(selector)].map((el) => el.textContent ?? ''),
+              `${day} [data-testid="block-static"]`,
+            )
+            return stored.length === shown.length
+          },
+          { timeout: NAV_TIMEOUT },
+        )
+        .catch(() => undefined)
+      expect(stored).toEqual(shown)
+      // The other device's line, then each line as far as it was typed when the page changed.
+      const [others, ...own] = stored
+      expect(others).toBe(PEER_PAGE_HALF)
+      typed
+        .filter((text) => text !== PEER_PAGE_HALF)
+        .forEach((text, i) => expect(own[i]?.slice(0, text.length)).toBe(text))
+      // A line stored twice, the second time with what was typed after the move, starts the same.
+      expect(new Set(own.map((text) => text.slice(0, 3))).size).toBe(own.length)
+      const last = shown.at(-1) ?? ''
+      await waitPeerHolds(
+        device,
+        (await blockStaticByMarker(last).getAttribute('data-block-id')) ?? '',
+        last,
       )
     })
 

@@ -26,7 +26,12 @@ import {
   useCalendarPageDates,
 } from '@/hooks/useCalendarPageDates'
 import type { BlockRow } from '@/lib/bindings'
-import { fetchPageMap } from '@/lib/calendar-page-dates-cache'
+import {
+  fetchPageMap,
+  journalPageMap,
+  mergedDayPage,
+  sameDay,
+} from '@/lib/calendar-page-dates-cache'
 import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
 
@@ -714,6 +719,52 @@ describe('useCalendarPageDates', () => {
     expect(fetchCallCount()).toBe(2)
     expect(result.current.pageMap).toBe(before)
     debugSpy.mockRestore()
+  })
+})
+
+describe('mergedDayPage', () => {
+  const DAY = '2025-06-15'
+
+  async function named(id: string): Promise<void> {
+    journalPagesResponse = () => [makePage({ id, content: DAY })]
+    await fetchPageMap(SPACE_ID, DAY, DAY)
+  }
+
+  it.each([
+    ['the page left of its day once it is gone', ['P_KEPT'], 'P_KEPT'],
+    ['none while it is live beside another', ['P_KEPT', 'P_OWN'], null],
+    ['none when its day has no page left', [], null],
+  ])('names %s', async (_, live, expected) => {
+    await named('P_OWN')
+    journalPagesResponse = () => live.map((id) => makePage({ id, content: DAY }))
+
+    expect(await mergedDayPage('P_OWN', SPACE_ID)).toBe(expected)
+    expect(mockedInvoke).toHaveBeenLastCalledWith('list_journal_pages_in_range', {
+      startDate: DAY,
+      endDate: DAY,
+      scope: { kind: 'active', space_id: SPACE_ID },
+    })
+  })
+
+  it('asks nothing for a page no day was shown on', async () => {
+    expect(await mergedDayPage('P_NOTES', SPACE_ID)).toBeNull()
+    expect(mockedInvoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('sameDay', () => {
+  it('joins two pages one day has been shown on, and no others', () => {
+    for (const [id, content] of [
+      ['P_OWN', '2025-06-15'],
+      ['P_KEPT', '2025-06-15'],
+      ['P_NEXT', '2025-06-16'],
+    ] as const) {
+      journalPageMap([makePage({ id, content })])
+    }
+
+    expect(sameDay('P_OWN', 'P_KEPT')).toBe(true)
+    expect(sameDay('P_OWN', 'P_NEXT')).toBe(false)
+    expect(sameDay('P_NOTES', 'P_OTHER')).toBe(false)
   })
 })
 

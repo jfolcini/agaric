@@ -13,7 +13,9 @@
  * into the document by id (`remote-patch.ts`); one that overlapped a save may
  * predate it, so the store is read again first. A save a write refused reads
  * the page again and saves once more: a block deleted elsewhere while edited
- * here is then kept as a new block, with a notice.
+ * here is then kept as a new block, with a notice. One refused because a sync
+ * merged the journal day's page onto another goes to that page (`saveMerged`),
+ * whose editor goes on from the caret left here.
  *
  * A task marker, a `key:: value` line or a `#name` left as text in a block
  * becomes the block's task state, property or tag once the caret leaves that
@@ -67,6 +69,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -132,6 +135,7 @@ import {
   planEdits,
   planMoves,
   savePage,
+  type SaveResult,
   type TreeRow,
 } from '@/editor/page-mode/page-save'
 import {
@@ -144,7 +148,12 @@ import { PageToolbar } from '@/editor/page-mode/page-toolbar'
 import { PageBlockMenu } from '@/editor/page-mode/PageBlockMenu'
 import { PageBubbleMenus } from '@/editor/page-mode/PageBubbleMenus'
 import { PageFooterHint } from '@/editor/page-mode/PageFooterHint'
-import { applyRemote, type OwnChange } from '@/editor/page-mode/remote-patch'
+import {
+  adoptPatch,
+  applyRemote,
+  type OwnChange,
+  remotePatch,
+} from '@/editor/page-mode/remote-patch'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { blockIdOf } from '@/editor/token-ids'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
@@ -158,11 +167,12 @@ import { tagsBesideText, usePageBlockTags } from '@/hooks/usePageBlockTags'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
-import { retryOnPoolBusy, unwrap } from '@/lib/app-error'
+import { isNotFound, retryOnPoolBusy, unwrap } from '@/lib/app-error'
 import { subscribeToAttachmentInvalidation } from '@/lib/attachment-invalidation'
 import { type AttachmentRow, commands, type OpRef, type PropertyRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { newBlockId } from '@/lib/block-id'
+import { mergedDayPage, sameDay } from '@/lib/calendar-page-dates-cache'
 import { editBlock } from '@/lib/edit-block'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { t } from '@/lib/i18n'
@@ -198,8 +208,46 @@ const BlockPropertyDrawer = lazy(() =>
 /** The User Timing measure each save leaves, the latest only: the perf harness reads it. */
 export const SAVE_MEASURE = 'page-mode-save'
 
-/** The save each page's last page-mode session left running, which the next one waits for. */
-const savesInFlight = new Map<string, Promise<void>>()
+/**
+ * The save each page's last page-mode session left running, which the next one waits for, and
+ * the caret it was left with while the text had the focus.
+ */
+const savesInFlight = new Map<string, { saved: Promise<void>; caret: BlockCaret | null }>()
+
+/**
+ * The caret of a page left with it as `pageId` opens: a sync that merges a journal day's page
+ * shows the day's other page, whose blocks may be the ones just written in. Their save lands first.
+ */
+async function caretLeft(pageId: string): Promise<BlockCaret | null> {
+  const left = [...savesInFlight].find(
+    ([from, { caret }]) => from !== pageId && caret !== null && sameDay(from, pageId),
+  )?.[1]
+  await left?.saved
+  return left?.caret ?? null
+}
+
+/**
+ * Load `store` and resolve its rows; throws when no load landed. A load that lands sets the rows
+ * as a new array, and only the newest one started lands: so rows unchanged with the store still
+ * loading mean a newer load overtook this one, and its rows are waited for; unchanged and done
+ * mean the load failed.
+ */
+async function loadRows(store: ReturnType<typeof usePageBlockStoreApi>): Promise<FlatBlock[]> {
+  const was = store.getState().blocks
+  await store.getState().load()
+  if (store.getState().blocks === was && store.getState().loading) {
+    await new Promise<void>((landed) => {
+      const unsubscribe = store.subscribe((state) => {
+        if (state.loading) return
+        unsubscribe()
+        landed()
+      })
+    })
+  }
+  const now = store.getState().blocks
+  if (now === was) throw new Error('page mode could not read the page')
+  return now
+}
 
 export interface PageModeEditorHandle {
   /** Save whatever is not saved yet; resolves once that save has run, whether it saved all. */
@@ -249,6 +297,8 @@ export function PageModeEditor({
     blocks: readonly FlatBlock[]
     properties: Record<string, PropertyRow[]>
     attachments: Record<string, AttachmentRow[]>
+    /** The caret to go on from, brought from the page a sync merged into this one. */
+    caret: BlockCaret | null
   } | null>(null)
   // Whoever holds block mode's tree up while page mode opens lets it go: nothing will show.
   const failed = useEffectEvent(() => onShown?.())
@@ -256,10 +306,12 @@ export function PageModeEditor({
   useEffect(() => {
     let cancelled = false
     const open = async (): Promise<void> => {
-      await savesInFlight.get(pageId)
+      await savesInFlight.get(pageId)?.saved
+      const caret = await caretLeft(pageId)
       const store = pageStore.getState()
       // Nothing has loaded the store yet when the page opened in page mode.
-      if (store.loading && store.blocks.length === 0) await store.load()
+      if (caret !== null) await loadRows(pageStore)
+      else if (store.loading && store.blocks.length === 0) await store.load()
       if (cancelled) return
       const { blocks, truncatedTotal } = pageStore.getState()
       const { blocker, properties, attachments } = await readPageFit(
@@ -272,7 +324,7 @@ export function PageModeEditor({
         return
       }
       await resolveLinks(blocks, () => cancelled)
-      if (!cancelled) setOpened({ blocks, properties, attachments })
+      if (!cancelled) setOpened({ blocks, properties, attachments, caret })
     }
     open().catch((err: unknown) => {
       logger.error('PageModeEditor', 'Failed to open page mode', { pageId }, err)
@@ -293,7 +345,7 @@ export function PageModeEditor({
       attachments={opened.attachments}
       onBlocked={onBlocked}
       onNavigateToPage={onNavigateToPage}
-      opening={opening ?? null}
+      opening={opened.caret === null ? (opening ?? null) : { cursor: opened.caret, place: null }}
       onEditSource={onEditSource}
       onOpenReferences={onOpenReferences}
       onShown={onShown}
@@ -313,7 +365,7 @@ function treeRows(blocks: readonly FlatBlock[]): TreeRow[] {
  * gets those blocks, and `undrafted` the ones whose draft could not be written either.
  */
 function commandsApi(
-  pageId: string,
+  save: PageSaveState,
   read: () => Promise<TreeRow[]>,
   refusedEdits: Set<string>,
   undrafted: Set<string>,
@@ -387,7 +439,7 @@ function commandsApi(
     liveRows: async () =>
       (
         await retryOnPoolBusy(() =>
-          commands.loadPageSubtree(pageId, { kind: 'active', space_id: space() }).then(unwrap),
+          commands.loadPageSubtree(save.pageId, { kind: 'active', space_id: space() }).then(unwrap),
         )
       ).blocks,
   }
@@ -795,6 +847,15 @@ function PageModeDocument({
     return () => window.removeEventListener('resize', revealCaret)
   }, [editor])
 
+  // The caret as the page is left, read while the text is still in the document to have the focus.
+  const caretAtLeave = useRef<BlockCaret | null>(null)
+  useLayoutEffect(
+    () => () => {
+      caretAtLeave.current = editor?.view.hasFocus() ? caretOf(editor) : null
+    },
+    [editor],
+  )
+
   // Once per editor: the save state is built from the page as the document opened on it.
   useEffect(() => {
     if (editor === null) return
@@ -805,6 +866,10 @@ function PageModeDocument({
     const undrafted = new Set<string>()
     // Set by the cleanup: the save it starts outlives the document.
     let pageLeft = false
+    // The document of a page left as `saveMerged` brought the merged page into it: the editor's own
+    // lacks that page's blocks, which a save of it would delete.
+    let leftDoc: PMNode | null = null
+    const docToSave = (): PMNode => leftDoc ?? editor.state.doc
     let chain = Promise.resolve()
     let timer: ReturnType<typeof setTimeout> | undefined
     // When the oldest change not yet saved must be, however long the typing runs.
@@ -815,36 +880,15 @@ function PageModeDocument({
     }
     // The store's own reads, which the save and the patch make, are not changes from elsewhere.
     let reading = false
-    /**
-     * The page as a load started by this read, or after it, left the store; throws when none
-     * landed. A load that lands sets the rows as a new array, and only the newest one started
-     * lands: so rows unchanged with the store still loading mean a newer load overtook this one
-     * (block mode's, as page mode closes), and its rows are waited for; unchanged and done
-     * mean the load failed. It reads the store itself, not through the editor's own store
-     * subscription, which the closing save outlives.
-     */
     const read = async (): Promise<FlatBlock[]> => {
-      const was = pageStore.getState().blocks
       reading = true
       try {
-        await pageStore.getState().load()
-        if (pageStore.getState().blocks === was && pageStore.getState().loading) {
-          await new Promise<void>((landed) => {
-            const unsubscribe = pageStore.subscribe((state) => {
-              if (state.loading) return
-              unsubscribe()
-              landed()
-            })
-          })
-        }
+        return await loadRows(pageStore)
       } finally {
         reading = false
       }
-      const now = pageStore.getState().blocks
-      if (now === was) throw new Error('page mode could not read the page')
-      return now
     }
-    const api = commandsApi(pageId, async () => treeRows(await read()), refusedEdits, undrafted)
+    const api = commandsApi(save, async () => treeRows(await read()), refusedEdits, undrafted)
     const cursorBlock = (): string | null => caretOf(editor)?.blockId ?? null
     // The blocks changed whose task markers and `#name`s are not committed yet,
     // each as it was before (`commitPageTask`), and the caret's block.
@@ -906,12 +950,40 @@ function PageModeDocument({
       return refs
     }
 
+    /**
+     * Save again on the page a sync merged this day's onto while it was written on: beside that
+     * page's own blocks, with the block the caret was left in, also an empty one, for the day's
+     * editor to go on in. False when nothing was merged, or nothing is left to save.
+     */
+    const saveMerged = async (result: SaveResult): Promise<boolean> => {
+      const at = pageLeft ? caretAtLeave.current : null
+      const caretUnsaved = at !== null && !save.saved.has(at.blockId)
+      if (leftDoc !== null || (!caretUnsaved && !isNotFound(result.error))) return false
+      const to = await mergedDayPage(pageId, save.spaceId ?? '')
+      if (to === null) return false
+      save.pageId = to
+      const rows = await api.liveRows()
+      if (pageLeft) {
+        const patch = remotePatch(editor.state, save, rows, newBlockId)
+        leftDoc = patch.tr.doc
+        adoptPatch(leftDoc, save, patch)
+        // Read again: the page can be left during the reads above.
+        if (caretAtLeave.current !== null) save.keep.add(caretAtLeave.current.blockId)
+      } else {
+        applyRemote(editor.view, save, rows, newBlockId)
+      }
+      result.error = undefined
+      result.failed = null
+      await savePage(docToSave(), save, api, result)
+      return true
+    }
+
     /** Save the page; whether all of it was. */
     const runSave = async (closing: boolean): Promise<boolean> => {
       const start = performance.now()
-      const result = await savePage(editor.state.doc, save, api)
+      const result = await savePage(docToSave(), save, api)
       try {
-        if (result.error !== undefined && !editor.isDestroyed) {
+        if (!(await saveMerged(result)) && result.error !== undefined && !editor.isDestroyed) {
           // A refused write: the page may have changed elsewhere (a block deleted
           // under the text typed in it). Read it again, bring that in, save once more.
           logger.warn('PageModeEditor', 'A page mode write was refused', { pageId }, result.error)
@@ -947,7 +1019,7 @@ function PageModeDocument({
           result.structural || result.edited.size !== 1 ? undefined : `edit:${edited}`
         // A restore never joins the delete it takes back: undoing that pair would undo nothing.
         if (result.refs.length > 0) {
-          notifyUndoNewAction(pageId, result.refs, coalesce, { merge: !result.restored })
+          notifyUndoNewAction(save.pageId, result.refs, coalesce, { merge: !result.restored })
         }
         if (result.error === undefined) {
           // Every text this document could not save is saved now, also one taken back to what
@@ -1348,10 +1420,10 @@ function PageModeDocument({
       // Leaving the page: the save outlives the editor, and the page's next
       // page-mode session waits for it before it reads the page.
       pageLeft = true
-      const leaving = flush(true)
-      savesInFlight.set(pageId, leaving)
-      void leaving.then(() => {
-        if (savesInFlight.get(pageId) === leaving) savesInFlight.delete(pageId)
+      const left = { saved: flush(true), caret: caretAtLeave.current }
+      savesInFlight.set(pageId, left)
+      void left.saved.then(() => {
+        if (savesInFlight.get(pageId) === left) savesInFlight.delete(pageId)
       })
     }
   }, [editor, pageId, blocks, pageStore, properties, lists, attachments, clearLists])
