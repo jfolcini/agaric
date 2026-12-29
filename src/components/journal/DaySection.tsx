@@ -474,9 +474,10 @@ function DaySectionInner({
               // The day is where its notes' tasks are lifted from (`useBlockDnD`).
               <div ref={contentRef} data-day={entry.dateStr}>
                 <RestingDayContext value={isToday ? entry.dateStr : null}>
-                  {/* Keyed: a sync can move the day to another page under an open editor, whose
-                  tree must then leave as on any page change, saving what was typed once. */}
-                  <PageBlockStoreProvider key={entry.pageId} pageId={entry.pageId}>
+                  {/* The trees are keyed: a sync can move the day to another page under an open
+                  editor, which must then leave as on any page change, saving what was typed once.
+                  Not the day itself, which stays in the mode chosen for it. */}
+                  <PageBlockStoreProvider pageId={entry.pageId}>
                     {mode === 'daily' ? (
                       <DayPageEditor
                         pageId={entry.pageId}
@@ -490,6 +491,7 @@ function DaySectionInner({
                       />
                     ) : (
                       <BlockTree
+                        key={entry.pageId}
                         parentId={entry.pageId}
                         onNavigateToPage={onNavigateToPage}
                         autoCreateFirstBlock={firstBlockRequested}

@@ -26,12 +26,15 @@ import { invoke } from '@tauri-apps/api/core'
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { Editor } from '@tiptap/core'
 import { format } from 'date-fns'
 import type React from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { emptyPage, makeBlock } from '@/__tests__/fixtures'
+import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
 
 // ── BlockTree-internal mocks ────────────────────────────────────────
 // These mirror `BlockTree.test.tsx` and stub the editor + DnD layers
@@ -113,6 +116,7 @@ vi.mock('@/components/backlinks/LinkedReferences', () => ({
 }))
 
 import { JournalControls, JournalPage } from '@/components/JournalPage'
+import { editorIn } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { invalidateDomains } from '@/hooks/derived-caches'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import { DEFAULT_JOURNAL_DATE_FORMAT } from '@/hooks/useJournalDateFormat'
@@ -121,12 +125,15 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatJournalTitle } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
+import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { _resetPrefetchPageSubtreeForTest } from '@/lib/prefetch-page-subtree'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useBlockStore } from '@/stores/blocks'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
+import { getPageStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -483,6 +490,264 @@ describe('JournalPage — a sync merges the day page this journal created', () =
       expect(await within(day).findByTestId(`sortable-block-${written.id}`)).toBeInTheDocument()
     },
   )
+
+  describe('in page mode', () => {
+    beforeEach(() => {
+      writePreference(PREFERENCES.editMode, 'page')
+      vi.stubGlobal('IntersectionObserver', EnteringIntersectionObserver)
+    })
+    afterEach(() => {
+      removePreference(PREFERENCES.editMode)
+      vi.unstubAllGlobals()
+    })
+
+    /** Today, as the journal made it, in page mode, its text focused. */
+    async function openToday(): Promise<{ editor: Editor; own: string }> {
+      unwrap(await commands.deleteBlock(SEED_IDS.PAGE_DAILY))
+      renderJournal()
+      const editor = await editorIn(await waitFor(todaySection))
+      const own = unwrap(await commands.getJournalPageByDate(todayStr, scope))?.id ?? ''
+      act(() => {
+        editor.view.focus()
+      })
+      return { editor, own }
+    }
+
+    /** What the merge leaves in the backend: the older page, with `own`'s blocks after its own. */
+    async function merge(own: string): Promise<void> {
+      const mine = unwrap(await commands.loadPageSubtree(own, scope)).blocks
+      for (const { id } of mine) unwrap(await commands.moveBlock(id, SEED_IDS.PAGE_PROJECTS, 0))
+      unwrap(await commands.deleteBlock(own))
+      unwrap(await commands.restoreBlocksByIds([SEED_IDS.PAGE_DAILY]))
+      for (const { id } of mine) unwrap(await commands.moveBlock(id, SEED_IDS.PAGE_DAILY, 9))
+    }
+
+    /** The day's next editor, once the sync's reload has moved the view. */
+    async function moved(from: Editor): Promise<Editor> {
+      act(() => reloadChangedPageStores())
+      await waitFor(() => expect(from.isDestroyed).toBe(true))
+      const editor = await editorIn(todaySection())
+      await waitFor(() => expect(editor.view.hasFocus()).toBe(true))
+      return editor
+    }
+
+    function type(editor: Editor, text: string): void {
+      act(() => {
+        editor.view.dispatch(editor.state.tr.insertText(text))
+      })
+    }
+
+    async function stored(): Promise<Array<string | null>> {
+      const { blocks } = unwrap(await commands.loadPageSubtree(SEED_IDS.PAGE_DAILY, scope))
+      return blocks.map(({ content }) => content)
+    }
+
+    let peers: Array<string | null> = []
+    beforeEach(async () => {
+      peers = await stored()
+    })
+
+    it('stores the new line being typed on the surviving page, once, and goes on in it', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'my li')
+      await merge(own)
+
+      const next = await moved(editor)
+      type(next, 'ne')
+
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line']))
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('goes on in the new line when the surviving page was read before it was stored', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'my li')
+      await merge(own)
+      let store: () => void = () => {}
+      const held = new Promise<void>((resolve) => {
+        store = resolve
+      })
+      mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+        if (cmd === 'create_block') await held
+        return dispatch(cmd, args)
+      })
+
+      act(() => reloadChangedPageStores())
+      await waitFor(() => expect(getPageStore(SEED_IDS.PAGE_DAILY)).toBeDefined())
+      await act(async () => getPageStore(SEED_IDS.PAGE_DAILY)?.getState().load())
+      act(() => store())
+
+      const next = await editorIn(todaySection())
+      expect(next.view.hasFocus()).toBe(true)
+      type(next, 'ne')
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line']))
+    })
+
+    it('offers the text to copy when the surviving page refuses it too, and leaves the rest', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'my line')
+      await merge(own)
+      mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+        if (cmd.startsWith('create_block'))
+          throw Object.assign(new Error('refused'), { kind: 'not_found' })
+        return dispatch(cmd, args)
+      })
+      const saving = vi.mocked(toast.error).mock.calls
+
+      // A save the leave overtakes, and the leave's own.
+      act(() => {
+        editor.view.dom.blur()
+        editor.view.focus()
+        reloadChangedPageStores()
+      })
+      await waitFor(() => expect(editor.isDestroyed).toBe(true))
+      await waitFor(() => expect(saving).toHaveLength(2))
+
+      expect(saving.map(([message]) => message)).toEqual([
+        t('pageMode.saveFailedCopyNow'),
+        t('pageMode.saveFailedCopyNow'),
+      ])
+      expect(await stored()).toEqual(peers)
+    })
+
+    it('takes the new line back with an undo after the move', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'my line')
+      await merge(own)
+      await moved(editor)
+      expect(await stored()).toEqual([...peers, 'my line'])
+      expect(useUndoStore.getState().pages.get(SEED_IDS.PAGE_DAILY)?.undoStack).toHaveLength(1)
+
+      await act(() => useUndoStore.getState().undo(SEED_IDS.PAGE_DAILY))
+
+      expect(await stored()).toEqual(peers)
+    })
+
+    it.each([
+      ['with its save still running', []],
+      ['with its save done', ['first']],
+    ])('goes on in the empty line an Enter made just before the move, %s', async (_, saved) => {
+      const { editor, own } = await openToday()
+      type(editor, 'first')
+      await merge(own)
+      act(() => {
+        editor.commands.keyboardShortcut('Enter')
+      })
+      if (saved.length > 0)
+        await waitFor(async () => expect(await stored()).toEqual([...peers, ...saved]))
+
+      const next = await moved(editor)
+      type(next, 'second')
+
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'first', 'second']))
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('stores a line its pause saves before the view has moved', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'my line')
+      await merge(own)
+
+      act(() => {
+        editor.view.dom.blur()
+      })
+
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line']))
+      expect(toast.error).not.toHaveBeenCalled()
+      act(() => {
+        editor.view.focus()
+      })
+      const next = await moved(editor)
+      type(next, ' more')
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line more']))
+    })
+
+    it('goes on in a block already stored', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'stored')
+      act(() => {
+        editor.view.dom.blur()
+      })
+      await waitFor(async () => {
+        const { blocks } = unwrap(await commands.loadPageSubtree(own, scope))
+        expect(blocks.map(({ content }) => content)).toEqual(['stored'])
+      })
+      act(() => {
+        editor.view.focus()
+      })
+      type(editor, ' and')
+      await merge(own)
+
+      const next = await moved(editor)
+      type(next, ' more')
+
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'stored and more']))
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('writes each block of a selection typed over once', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'one')
+      act(() => {
+        editor.commands.keyboardShortcut('Enter')
+      })
+      type(editor, 'two')
+      act(() => {
+        editor.view.dom.blur()
+      })
+      await waitFor(async () => {
+        const { blocks } = unwrap(await commands.loadPageSubtree(own, scope))
+        expect(blocks.map(({ content }) => content)).toEqual(['one', 'two'])
+      })
+      await merge(own)
+      act(() => {
+        editor.view.focus()
+        editor.commands.selectAll()
+      })
+      type(editor, 'over')
+
+      const next = await moved(editor)
+      type(next, ' both')
+
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'over both']))
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('leaves the focus where it is when the text did not have it', async () => {
+      const { editor, own } = await openToday()
+      type(editor, 'my line')
+      await merge(own)
+      act(() => {
+        editor.view.dom.blur()
+      })
+
+      act(() => reloadChangedPageStores())
+      await waitFor(() => expect(editor.isDestroyed).toBe(true))
+      const next = await editorIn(todaySection())
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line']))
+
+      expect(next.view.hasFocus()).toBe(false)
+    })
+
+    it('stays in the mode the switch chose for the day', async () => {
+      const user = userEvent.setup()
+      removePreference(PREFERENCES.editMode)
+      const day = await createToday(user, 'daily')
+      await user.click(screen.getByRole('radio', { name: t('pageMode.page') }))
+      const editor = await editorIn(day)
+      const own = unwrap(await commands.getJournalPageByDate(todayStr, scope))?.id ?? ''
+      act(() => {
+        editor.view.focus()
+      })
+      type(editor, 'my line')
+      await merge(own)
+
+      const next = await moved(editor)
+      type(next, ' more')
+
+      await waitFor(async () => expect(await stored()).toEqual([...peers, 'my line more']))
+    })
+  })
 
   it('keeps the day created while a fetch that cannot know it was out', async () => {
     const user = userEvent.setup()

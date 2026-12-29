@@ -53,6 +53,12 @@ export interface PageModeState {
 
 type ForPage<T> = { pageId: string } & T
 
+/** The mode the switch chose, for a page or a journal day. */
+interface ChosenMode {
+  chosenFor: string
+  mode: EditMode
+}
+
 /** Block mode's caret in block `id`, which it is editing; none when its editor is elsewhere. */
 function blockModeCaret(id: string): BlockCaret | null {
   const editor = getActiveEditor()
@@ -72,10 +78,11 @@ function placeOnFocus(caret: BlockCaret): void {
   document.addEventListener('focusin', onFocusIn)
 }
 
-export function usePageMode(pageId: string): PageModeState {
+/** `chosenFor`: what the switch chooses a mode for, a journal day, whose page a sync can replace. */
+export function usePageMode(pageId: string, chosenFor = pageId): PageModeState {
   const [setting] = usePreference(PREFERENCES.editMode)
-  const [chosen, setChosen] = useState<ForPage<{ mode: EditMode }> | null>(null)
-  const mode = chosen?.pageId === pageId ? chosen.mode : setting
+  const [chosen, setChosen] = useState<ChosenMode | null>(null)
+  const mode = chosen?.chosenFor === chosenFor ? chosen.mode : setting
   const blockCount = usePageBlockStore((s) => s.blocks.length)
   const total = usePageBlockStore((s) => s.truncatedTotal)
   const blocker = useMemo(() => blockerIn(total ?? blockCount), [blockCount, total])
@@ -146,11 +153,11 @@ export function usePageMode(pageId: string): PageModeState {
         notify.info(t('pageMode.switchedToBlocks', { reason: blockerMessage(next) }))
         // Page mode's text first, then the store the block tree reads, fresh after it.
         void saved().then(() => pageStore.getState().load())
-      } else if (chosen?.pageId === pageId && chosen.mode === 'page') {
+      } else if (chosen?.chosenFor === chosenFor && chosen.mode === 'page') {
         notify.info(blockerMessage(next))
       }
     },
-    [saved, chosen, pageId, pageStore],
+    [saved, chosen, chosenFor, pageStore],
   )
 
   const changeMode = useCallback(
@@ -164,7 +171,7 @@ export function usePageMode(pageId: string): PageModeState {
           return
         }
         takeCursor()
-        setChosen({ pageId, mode: 'page' })
+        setChosen({ chosenFor, mode: 'page' })
         return
       }
       if (switching.current) return
@@ -183,14 +190,14 @@ export function usePageMode(pageId: string): PageModeState {
           .finally(() => {
             switching.current = false
             if (place !== null) placeInBlocks.current = { place, read: false }
-            setChosen({ pageId, mode: 'blocks' })
+            setChosen({ chosenFor, mode: 'blocks' })
             if (at === null) return
             placeOnFocus(at)
             setFocused(at.blockId)
           })
       })
     },
-    [saved, pageId, pageStore, setFocused, takeCursor],
+    [saved, chosenFor, pageStore, setFocused, takeCursor],
   )
 
   const wanted = mode === 'page' && blocker === null

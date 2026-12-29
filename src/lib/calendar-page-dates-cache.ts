@@ -120,10 +120,10 @@ export function claimSettled(spaceId: string, startDate: string, endDate: string
 }
 
 /**
- * Pages a map has named for their day. While a day has two, which two devices
- * made apart and the sync's merge has yet to join, it stays on the one shown.
+ * Pages a map has named for their day, with that day. While a day has two, which two
+ * devices made apart and the sync's merge has yet to join, it stays on the one shown.
  */
-const namedPages = new Set<string>()
+const namedPages = new Map<string, string>()
 
 /** The page of each day in `rows`. */
 export function journalPageMap(rows: readonly BlockRow[]): Map<string, string> {
@@ -131,8 +131,18 @@ export function journalPageMap(rows: readonly BlockRow[]): Map<string, string> {
   for (const { id, content } of rows) {
     if (content && (!map.has(content) || namedPages.has(id))) map.set(content, id)
   }
-  for (const id of map.values()) namedPages.add(id)
+  for (const [day, id] of map) namedPages.set(id, day)
   return map
+}
+
+/** The page a sync merged the day page `pageId` onto; null while it is live, or for another page. */
+export async function mergedDayPage(pageId: string, spaceId: string): Promise<string | null> {
+  const day = namedPages.get(pageId)
+  if (day === undefined) return null
+  const rows = unwrap(
+    await commands.listJournalPagesInRange(day, day, { kind: 'active', space_id: spaceId }),
+  )
+  return rows.some(({ id }) => id === pageId) ? null : (rows[0]?.id ?? null)
 }
 
 async function doFetch(
@@ -162,7 +172,7 @@ async function doFetch(
  * a chronological one.
  */
 export function mergeIntoCache(spaceId: string, dateStr: string, pageId: string): void {
-  namedPages.add(pageId)
+  namedPages.set(pageId, dateStr)
   for (const [key, entry] of resultByKey) {
     if (entry.spaceId !== spaceId) continue
     if (dateStr < entry.startDate || dateStr > entry.endDate) continue

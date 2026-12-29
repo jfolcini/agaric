@@ -1497,6 +1497,19 @@ describe('PageModeEditor', () => {
     }
   })
 
+  it('an empty page opened from one still being saved takes typing at once', async () => {
+    const from = renderPageMode(seedPage(['first']).pageId)
+    const left = await editorIn(from.container)
+    act(() => {
+      left.view.focus()
+    })
+    from.unmount()
+
+    const editor = await editorIn(renderPageMode(seedPage([''], 'Empty').pageId).container)
+
+    await waitFor(() => expect(document.activeElement).toBe(editor.view.dom))
+  })
+
   it('does not open a page over the block cap, and says how many blocks it holds', async () => {
     lowerPageModeCap(2)
     const { pageId } = seedPage(['a', 'b', 'c'])
