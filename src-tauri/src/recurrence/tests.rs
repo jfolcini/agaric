@@ -47,7 +47,7 @@ fn plus_plus_with_very_old_origin_returns_err() {
     let very_old = today - chrono::Duration::days(11_000);
     let very_old_str = very_old.format("%Y-%m-%d").to_string();
 
-    let result = shift_date(&very_old_str, "++1d");
+    let result = shift_date(&very_old_str, "++1d", None);
     let err = result.expect_err("11 000 days under +1d must blow the 10 000 cap");
     let msg = err.to_string();
     assert!(
@@ -79,7 +79,7 @@ fn plus_plus_overflow_returns_err() {
     // that exceeds `MAX_CALENDAR_YEAR`. This pins the N3 path
     // (`shift_date_once` returning `None` mid-`++` loop) regardless of
     // what `today` is when the test runs.
-    let result = shift_date("2150-01-15", "++100y");
+    let result = shift_date("2150-01-15", "++100y", None);
     let err =
         result.expect_err("++100y from 2150 must overflow the 2200 calendar guard on iteration 1");
     let msg = err.to_string();
@@ -106,7 +106,7 @@ fn plus_plus_boundary_success_under_cap() {
     let expected = today + chrono::Duration::days(1);
     let expected_str = expected.format("%Y-%m-%d").to_string();
 
-    let result = shift_date(&recent_str, "++1d")
+    let result = shift_date(&recent_str, "++1d", None)
         .expect("5-day origin under +1d is well within the cap")
         .expect("`++1d` parses cleanly so the inner Option is Some");
     assert_eq!(
@@ -143,6 +143,7 @@ fn projection_plus_plus_cap_exhaustion_emits_no_stale_date() {
     crate::recurrence::project_block_dates(
         Some(&very_old_str), // due_date
         None,                // scheduled_date
+        [None, None],        // first_dates
         "++1d",              // repeat_rule
         None,                // repeat_until
         None,                // remaining (unbounded)
@@ -179,6 +180,7 @@ fn projection_plus_plus_overflow_emits_no_stale_date() {
     crate::recurrence::project_block_dates(
         Some("2150-01-15"), // due_date — ++100y targets 2250 > guard
         None,
+        [None, None], // first_dates
         "++100y",
         None,
         None,
@@ -211,6 +213,7 @@ fn projection_plus_plus_caught_up_still_emits() {
     crate::recurrence::project_block_dates(
         Some(&recent_str),
         None,
+        [None, None], // first_dates
         "++1d",
         None,
         None,
@@ -270,6 +273,7 @@ fn projection_remaining_counts_pre_range_occurrences() {
     crate::recurrence::project_block_dates(
         Some(&base_str), // due_date
         None,            // scheduled_date
+        [None, None],    // first_dates
         "1w",            // default-mode weekly rule
         None,            // repeat_until
         Some(3),         // remaining = repeat_count - repeat_seq
@@ -306,6 +310,7 @@ fn projection_remaining_in_range_emits_unchanged() {
     crate::recurrence::project_block_dates(
         Some(&base_str),
         None,
+        [None, None], // first_dates
         "1w",
         None,
         Some(3), // exactly three in-range occurrences expected
@@ -1399,7 +1404,7 @@ mod parser_proptest {
             base in arb_date_in_rail(),
             interval in arb_interval(),
         ) {
-            if let Some(next) = shift_date_once(base, &interval) {
+            if let Some(next) = shift_date_once(base, &interval, None) {
                 prop_assert!(
                     next > base,
                     "occurrence must be strictly after base: base={base} interval={interval} next={next}"
@@ -1419,7 +1424,7 @@ mod parser_proptest {
             let Some(n_months) = months_in_interval(&interval) else {
                 return Ok(()); // day/week intervals: no month clamp to check
             };
-            if let Some(next) = shift_date_once(base, &interval) {
+            if let Some(next) = shift_date_once(base, &interval, None) {
                 // Result is always a real calendar date.
                 prop_assert!(
                     NaiveDate::from_ymd_opt(next.year(), next.month(), next.day()).is_some(),
@@ -1462,7 +1467,7 @@ mod parser_proptest {
             years in 1u32..=5,
         ) {
             let base = NaiveDate::from_ymd_opt(leap_year, 2, 29).unwrap();
-            let next = shift_date_once(base, &format!("+{years}y"))
+            let next = shift_date_once(base, &format!("+{years}y"), None)
                 .expect("Feb-29 + whole years stays in rail");
             let target_year = leap_year + i32::try_from(years).unwrap();
             prop_assert_eq!(next.year(), target_year, "year mismatch");
@@ -1503,7 +1508,7 @@ mod parser_proptest {
             // are the documented non-success channels and need no assertion
             // here beyond "the call returned at all".
             let today = Local::now().date_naive();
-            if let Ok(Some(out)) = shift_date(&date_str, &interval) {
+            if let Ok(Some(out)) = shift_date(&date_str, &interval, None) {
                 let parsed = NaiveDate::parse_from_str(&out, "%Y-%m-%d")
                     .expect("`++` output is a YYYY-MM-DD date");
                 prop_assert!(
@@ -1562,7 +1567,7 @@ mod parser_proptest {
         ) {
             // Must not panic — the call itself is the assertion. Catching the
             // value lets us also check the guard rail when it returns Some.
-            if let Some(next) = shift_date_once(base, &interval) {
+            if let Some(next) = shift_date_once(base, &interval, None) {
                 prop_assert!(
                     (GUARD_MIN_YEAR..=GUARD_MAX_YEAR).contains(&next.year()),
                     "result year must stay in guard rail [{GUARD_MIN_YEAR}, {GUARD_MAX_YEAR}]: next={next} interval={interval}"
@@ -1581,7 +1586,7 @@ mod parser_proptest {
             interval in "\\+?[0-9]{0,4}[a-z]?",
         ) {
             // The call returning at all (Some or None) proves no panic.
-            let _ = shift_date_once(base, &interval);
+            let _ = shift_date_once(base, &interval, None);
         }
     }
 
@@ -1612,7 +1617,7 @@ mod parser_proptest {
         // Guard-rail leak via the week arm (no panic, just an out-of-rail
         // date):
         assert_eq!(
-            shift_date_once(NaiveDate::from_ymd_opt(1900, 1, 1).unwrap(), "20000w"),
+            shift_date_once(NaiveDate::from_ymd_opt(1900, 1, 1).unwrap(), "20000w", None),
             None,
             "EXPECTED: +20000w from 1900-01-01 should return None (out of [1900,2200] rail); \
              currently returns Some(2283-04-23)."
@@ -1620,7 +1625,11 @@ mod parser_proptest {
 
         // Guard-rail leak via the `monthly` keyword arm:
         assert_eq!(
-            shift_date_once(NaiveDate::from_ymd_opt(2200, 12, 1).unwrap(), "monthly"),
+            shift_date_once(
+                NaiveDate::from_ymd_opt(2200, 12, 1).unwrap(),
+                "monthly",
+                None
+            ),
             None,
             "EXPECTED: monthly from 2200-12-01 should return None (rolls to 2201, out of rail); \
              currently returns Some(2201-01-01)."
@@ -1629,7 +1638,11 @@ mod parser_proptest {
         // Overflow panic: an astronomically large day count must return
         // None, not panic with `NaiveDate + TimeDelta overflowed`.
         assert_eq!(
-            shift_date_once(NaiveDate::from_ymd_opt(2000, 1, 1).unwrap(), "+9999999999d"),
+            shift_date_once(
+                NaiveDate::from_ymd_opt(2000, 1, 1).unwrap(),
+                "+9999999999d",
+                None
+            ),
             None,
             "EXPECTED: an overflowing day count should return None, not panic"
         );

@@ -386,6 +386,48 @@ async fn projected_agenda_cache_oracle_matches_on_the_fly() {
     }
 }
 
+/// The on-the-fly projection takes the month's day from the first task of the
+/// series, as the cache does (#8023).
+#[tokio::test]
+async fn on_the_fly_projection_keeps_the_day_a_month_end_series_began_on_8023() {
+    let (pool, _dir) = test_pool().await;
+    let day = |month, day| chrono::NaiveDate::from_ymd_opt(2027, month, day).unwrap();
+    for (id, due, scheduled) in [
+        ("MEFIRST", "2027-01-31", "2027-01-30"),
+        ("MENEXT", "2027-02-28", "2027-02-28"),
+    ] {
+        insert_repeating_block(&pool, id, due, Some(scheduled), "monthly", None, None, None).await;
+    }
+    sqlx::query(
+        "INSERT INTO block_properties (block_id, key, value_text) \
+         VALUES ('MENEXT', 'repeat-origin', 'MEFIRST')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (today, end) = (day(2, 10), day(4, 30));
+    let page = agaric_lib::commands::list_projected_agenda_on_the_fly(
+        &pool, today, end, 500, today, None, None,
+    )
+    .await
+    .unwrap();
+    let next: Vec<(&str, &str)> = page
+        .items
+        .iter()
+        .filter(|e| e.block.id.as_str() == "MENEXT")
+        .map(|e| (e.projected_date.as_str(), e.source.as_str()))
+        .collect();
+    assert_eq!(
+        next,
+        [
+            ("2027-03-30", "scheduled_date"),
+            ("2027-03-31", "due_date"),
+            ("2027-04-30", "due_date"),
+            ("2027-04-30", "scheduled_date"),
+        ]
+    );
+}
+
 #[tokio::test]
 async fn page_link_cache_read_path_matches_legacy_query() {
     let (pool, _dir) = test_pool().await;

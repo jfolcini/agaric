@@ -461,10 +461,14 @@ interface Occurrence {
   originId: string
 }
 
-/** A date column shifted by `rule`, refused as `shift_date`'s `Err` refuses. */
-function shiftedColumn(date: unknown, rule: string): string | null {
+/**
+ * A date column shifted by `rule`, refused as `shift_date`'s `Err` refuses.
+ * `firstDate` is that column of the first task of the series.
+ */
+function shiftedColumn(date: unknown, rule: string, firstDate: unknown): string | null {
   if (typeof date !== 'string') return null
-  const shifted = shiftDate(date, rule, new Date())
+  const first = typeof firstDate === 'string' ? firstDate : null
+  const shifted = shiftDate(date, rule, new Date(), first)
   if ('err' in shifted) throw validationRejection(shifted.err)
   return shifted.ok
 }
@@ -486,8 +490,10 @@ function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null 
   const rule = read('repeat', 'value_text') as string | null
   const original = blocks.get(blockId)
   if (rule === null || !original) return null
-  const due = shiftedColumn(original['due_date'], rule)
-  const scheduled = shiftedColumn(original['scheduled_date'], rule)
+  const originId = seriesOrigin(blockId)
+  const first = blocks.get(originId)
+  const due = shiftedColumn(original['due_date'], rule, first?.['due_date'])
+  const scheduled = shiftedColumn(original['scheduled_date'], rule, first?.['scheduled_date'])
   const reference = due ?? scheduled
   const until = read('repeat-until', 'value_date') as string | null
   if (until !== null && reference !== null && (!isIsoDate(until) || reference > until)) return null
@@ -497,7 +503,6 @@ function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null 
   if (count !== null && Math.trunc(seq ?? 0) >= Math.trunc(count)) return null
   if (original['due_date'] == null && original['scheduled_date'] == null) return NEEDS_DATE
   if (seriesHasOpenTaskOn(blockId, reference)) return null
-  const originId = seriesOrigin(blockId)
   return { original, rule, due, scheduled, until, count, seq, originId }
 }
 

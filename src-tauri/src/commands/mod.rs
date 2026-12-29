@@ -1142,6 +1142,9 @@ struct RepeatingBlockRow {
     repeat_until: Option<String>,
     repeat_count: Option<f64>,
     repeat_seq: Option<f64>,
+    /// The dates of the first task of the series, which may be this one.
+    first_due_date: Option<String>,
+    first_scheduled_date: Option<String>,
 }
 
 impl RepeatingBlockRow {

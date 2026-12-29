@@ -124,7 +124,15 @@ pub fn validate_repeat_rule(rule: &str) -> Result<(), AppError> {
 ///   **cap:** the 10 000-iteration safety budget elapsed
 ///   without `current > today` (e.g. `+1d` against an `original` ~30
 ///   years in the past); returning the stale past date would be silent.
-pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
+///
+/// `first_date` is the date of the first task of the series, `None` when that is
+/// gone. A series of months that began on the 31st goes back to it after a
+/// shorter month; `.+`, which starts over from today, does not.
+pub fn shift_date(
+    date: &str,
+    rule: &str,
+    first_date: Option<&str>,
+) -> Result<Option<String>, AppError> {
     let parts: Vec<&str> = date.split('-').collect();
     if parts.len() != 3 {
         return Ok(None);
@@ -143,6 +151,9 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
         return Ok(None);
     };
     let today = chrono::Local::now().date_naive();
+    let month_day = first_date
+        .and_then(|first| chrono::NaiveDate::parse_from_str(first, "%Y-%m-%d").ok())
+        .map(|first| chrono::Datelike::day(&first));
 
     let trimmed = normalize_repeat_rule(rule);
 
@@ -157,7 +168,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
             // Shift from today, not from the original date.
             // Parse failures stay on the `Ok(None)` channel (existing
             // contract); the compute caller treats this as "no shift".
-            let Some(s) = shift_date_once(today, interval) else {
+            let Some(s) = shift_date_once(today, interval, None) else {
                 return Ok(None);
             };
             s
@@ -186,7 +197,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
             let mut current = original;
             let mut hit_cap = true;
             for _ in 0..10_000 {
-                let next = match try_shift_date_once(current, interval) {
+                let next = match try_shift_date_once(current, interval, month_day) {
                     Ok(next) => next,
                     // A MALFORMED interval is user-input shape, not an
                     // arithmetic dead-end. Rejoin the `Ok(None)` channel the
@@ -235,7 +246,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
         _ => {
             // Default: shift from original date once. Parse failures
             // stay on the `Ok(None)` channel (existing contract).
-            let Some(s) = shift_date_once(original, interval) else {
+            let Some(s) = shift_date_once(original, interval, month_day) else {
                 return Ok(None);
             };
             s
@@ -314,7 +325,7 @@ mod yearly_recurrence_tests {
             // cases exercise the `++` arm, so all rows expect `Ok(_)`;
             // the `Option` then captures the parse-success vs
             // parse-failure split that the table was designed around.
-            let actual = shift_date(date, rule).expect("non-`++` rules never return Err");
+            let actual = shift_date(date, rule, None).expect("non-`++` rules never return Err");
             let expected_owned = expected.map(std::string::ToString::to_string);
             assert_eq!(actual, expected_owned, "{desc}");
         }
@@ -417,7 +428,7 @@ mod repeat_rule_validation_tests_3647 {
     /// Does the completion-time shifter produce a next occurrence?
     fn shifter_honours(rule: &str) -> bool {
         let base_str = base().format("%Y-%m-%d").to_string();
-        matches!(shift_date(&base_str, rule), Ok(Some(_)))
+        matches!(shift_date(&base_str, rule, None), Ok(Some(_)))
     }
 
     /// Does the read-time projector emit at least one occurrence?
@@ -428,6 +439,7 @@ mod repeat_rule_validation_tests_3647 {
         project_block_dates(
             Some(&base_str),
             None,
+            [Some(&base_str), None],
             rule,
             None,
             None,

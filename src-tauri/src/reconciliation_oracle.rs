@@ -3387,6 +3387,15 @@ fn fold_projected_agenda_from_base(
 
         let remaining = remaining_occurrences(repeat_count, repeat_seq);
 
+        let first_id = prop(&block.id, "repeat-origin")
+            .and_then(|p| p.value_text.as_deref())
+            .unwrap_or(&block.id);
+        let first = blocks.iter().find(|b| b.id == first_id);
+        let first_dates = [
+            first.and_then(|b| b.due_date.as_deref()),
+            first.and_then(|b| b.scheduled_date.as_deref()),
+        ];
+
         let mut insert = |projected: chrono::NaiveDate, source: &'static str| {
             out.insert((
                 block.id.clone(),
@@ -3397,6 +3406,7 @@ fn fold_projected_agenda_from_base(
         agaric_store::recurrence_math::project_block_dates(
             block.due_date.as_deref(),
             block.scheduled_date.as_deref(),
+            first_dates,
             rule,
             repeat_until,
             remaining,
@@ -3409,6 +3419,7 @@ fn fold_projected_agenda_from_base(
         agaric_store::recurrence_math::project_block_dates(
             block.due_date.as_deref(),
             block.scheduled_date.as_deref(),
+            first_dates,
             rule,
             repeat_until,
             remaining,
