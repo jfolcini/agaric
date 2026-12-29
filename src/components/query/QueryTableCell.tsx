@@ -130,18 +130,19 @@ function CellEditor({
   const multiple = listDef !== null
 
   // A ref's picker loads its pages and opens; a select opens by itself; the
-  // other controls take the focus the cell's button had, a list's its add
-  // control, which follows its items' remove buttons.
+  // date editor places its own focus; the other controls take the focus the
+  // cell's button had, a list's its add control, which follows its items'
+  // remove buttons.
   useEffect(() => {
     if (multiple) {
       ;[...(wrapperRef.current?.querySelectorAll<HTMLElement>('input, button') ?? [])]
         .at(-1)
         ?.focus()
     } else if (valueType === 'ref') openPicker()
-    else if (valueType !== 'select') {
+    else if (valueType !== 'select' && !isDate) {
       wrapperRef.current?.querySelector<HTMLElement>('input, button')?.focus()
     }
-  }, [valueType, multiple, openPicker])
+  }, [valueType, multiple, isDate, openPicker])
 
   // The picker closing, on a pick or a dismissal, closes the cell with it; a
   // list stays open for its next page.

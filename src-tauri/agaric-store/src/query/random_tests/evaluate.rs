@@ -442,12 +442,13 @@ impl Vault {
                 };
                 day.map(|day| {
                     let day: chrono::NaiveDate = day.parse().unwrap();
-                    let format = match unit {
-                        DateBucketUnit::Day => "%Y-%m-%d",
-                        DateBucketUnit::Week => "%Y-W%W",
-                        DateBucketUnit::Month => "%Y-%m",
-                    };
-                    day.format(format).to_string()
+                    match unit {
+                        DateBucketUnit::Day => day.to_string(),
+                        DateBucketUnit::Week => {
+                            day.week(chrono::Weekday::Mon).first_day().to_string()
+                        }
+                        DateBucketUnit::Month => day.format("%Y-%m").to_string(),
+                    }
                 })
                 .into_iter()
                 .collect()

@@ -277,7 +277,9 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
     const today = await page.evaluate(() =>
       new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     )
-    await expect(page.locator('[data-testid="date-display"]')).toHaveText(today)
+    await expect(page.locator('[data-testid="date-display"]')).toHaveText(today, {
+      useInnerText: true,
+    })
     await expect(page.locator('[data-testid="block-tree"]').first()).toBeVisible()
     await expect(page.getByText('No page open', { exact: true })).toHaveCount(0)
   })

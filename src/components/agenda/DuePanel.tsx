@@ -54,6 +54,7 @@ import { useListScroller } from '@/hooks/useListScroller'
 import { useToday } from '@/hooks/useToday'
 import { useVirtualizedGroupedRows } from '@/hooks/useVirtualizedGroupedRows'
 import { useWeekStart } from '@/hooks/useWeekStart'
+import { isUnderItsDay } from '@/lib/agenda-projection'
 import type { BlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { formatDate, formatNearDay } from '@/lib/date-utils'
@@ -180,9 +181,9 @@ export function DuePanel({
   // A projected occurrence of one of the day's own rows is that row. An open task
   // dated another day is not: its next occurrence still lists on this day.
   const uniqueProjected = useMemo(() => {
-    const listed = new Set(blocks.map((b) => b.id))
-    return projectedEntries.filter((e) => !listed.has(e.block.id))
-  }, [blocks, projectedEntries])
+    const listed = new Set(dayRows.map((b) => b.id))
+    return projectedEntries.filter((e) => !listed.has(e.block.id) && isUnderItsDay(e))
+  }, [dayRows, projectedEntries])
 
   /** The rows under *Today*, whose heading or tab says their date. */
   const underToday = useMemo(

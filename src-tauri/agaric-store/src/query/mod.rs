@@ -193,7 +193,7 @@ pub struct GroupSort {
 /// Every variant resolves to a fixed SQL group-key expression built from
 /// STATIC column literals; the only user-controlled inputs are bound as `?`
 /// parameters ([`GroupKey::Property`]'s `key`, [`GroupKey::DateBucket`]'s
-/// `source`/`unit` — and `unit` maps to a literal `strftime` format, never
+/// `source`/`unit` — and `unit` maps to a literal date function, never
 /// interpolated). No user string is ever spliced in as an identifier, so
 /// grouping cannot inject SQL.
 ///
@@ -223,12 +223,12 @@ pub enum GroupKey {
         key: String,
     },
     /// Group by a calendar bucket over a date column. `source` selects the
-    /// column / op-log timestamp; `unit` selects the `strftime` granularity.
+    /// column / op-log timestamp; `unit` selects the granularity.
     /// Blocks with no date in the source → the `"none"` bucket.
     DateBucket {
         /// Which date the bucket is computed over.
         source: DateField,
-        /// The calendar granularity (day / ISO-week / month).
+        /// The calendar granularity (day / week / month).
         unit: DateBucketUnit,
     },
 }
@@ -255,7 +255,7 @@ pub enum DateField {
 pub enum DateBucketUnit {
     /// One bucket per calendar day, rendered `YYYY-MM-DD`.
     Day,
-    /// One bucket per ISO-ish week, rendered `YYYY-Www` (`strftime('%Y-W%W')`).
+    /// One bucket per week, rendered as its Monday, `YYYY-MM-DD`.
     Week,
     /// One bucket per calendar month, rendered `YYYY-MM`.
     Month,
@@ -460,8 +460,8 @@ pub struct QueryResultRow {
 /// One group bucket of a grouped advanced query.
 ///
 /// `key` is the RENDERED group key — a tag id, page id, todo state /
-/// priority string, block type, date-bucket label (`YYYY-MM-DD` /
-/// `YYYY-Www` / `YYYY-MM`), or the literal `"none"` for the NULL/absent
+/// priority string, block type, date-bucket label (`YYYY-MM-DD`, a week's
+/// being its Monday, or `YYYY-MM`), or the literal `"none"` for the NULL/absent
 /// bucket. `count` is the FULL bucket size (every matched row in the group,
 /// not just the previewed members). `members` is a BOUNDED preview — the
 /// first N members in the engine's default sort — so a huge bucket cannot

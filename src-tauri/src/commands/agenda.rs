@@ -649,12 +649,16 @@ async fn fetch_repeating_blocks(
                 bp.value_text AS repeat_rule,
                 bp_until.value_date AS repeat_until,
                 bp_count.value_num AS repeat_count,
-                bp_seq.value_num AS repeat_seq
+                bp_seq.value_num AS repeat_seq,
+                origin.due_date AS "first_due_date?",
+                origin.scheduled_date AS "first_scheduled_date?"
          FROM blocks b
          JOIN block_properties bp ON bp.block_id = b.id AND bp.key = 'repeat'
          LEFT JOIN block_properties bp_until ON bp_until.block_id = b.id AND bp_until.key = 'repeat-until'
          LEFT JOIN block_properties bp_count ON bp_count.block_id = b.id AND bp_count.key = 'repeat-count'
          LEFT JOIN block_properties bp_seq ON bp_seq.block_id = b.id AND bp_seq.key = 'repeat-seq'
+         LEFT JOIN block_properties bp_origin ON bp_origin.block_id = b.id AND bp_origin.key = 'repeat-origin'
+         LEFT JOIN blocks origin ON origin.id = COALESCE(bp_origin.value_text, b.id)
          WHERE b.deleted_at IS NULL
            AND (b.todo_state IS NULL OR b.todo_state NOT IN ('DONE', 'CANCELLED'))
            AND bp.value_text IS NOT NULL
@@ -854,6 +858,10 @@ fn project_repeating_block_into_map(
     crate::recurrence::project_block_dates(
         due_date_valid.as_deref(),
         scheduled_date_valid.as_deref(),
+        [
+            block.first_due_date.as_deref(),
+            block.first_scheduled_date.as_deref(),
+        ],
         rule,
         until_date,
         remaining,

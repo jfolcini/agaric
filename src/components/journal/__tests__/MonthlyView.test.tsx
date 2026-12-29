@@ -23,7 +23,7 @@ import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlockRow, makeProjectedEntry } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { DayEntry } from '@/lib/date-utils'
 import { i18n, t } from '@/lib/i18n'
@@ -450,6 +450,19 @@ describe('MonthlyView', () => {
             'page-2025-01-08': makeBlockRow({ id: 'QUERY', content: '{{query todo:TODO}}' }),
           }),
           list_template_page_ids_in_space: () => [],
+          list_projected_agenda: () => ({
+            items: [
+              ...['2025-01-21', '2025-01-28'].map((projected_date) =>
+                makeProjectedEntry({ projected_date, block: { id: 'TASK', content: 'Bins' } }),
+              ),
+              ...['2025-01-27', '2025-01-28', '2025-01-29'].map((projected_date) =>
+                makeProjectedEntry({ projected_date, block: { id: 'BLANK', content: 'Pills' } }),
+              ),
+            ],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
           query_by_property: () => ({
             items: [
               makeBlockRow({
@@ -491,7 +504,7 @@ describe('MonthlyView', () => {
       )
       expect(detailOf('2025-01-11').firstBlock).toEqual({ id: 'EMPTY', text: '' })
       expect(detailOf('2025-01-08').firstBlock).toEqual({ id: 'QUERY', text: '' })
-      expect(detailOf('2025-01-12')).toEqual({ tasks: [], otherCounts: {} })
+      expect(detailOf('2025-01-12')).toEqual({ tasks: [], projected: [], otherCounts: {} })
       // Late, so under the day it was due and not also under the one it was planned for.
       await waitFor(() =>
         expect(detailOf('2025-01-14').tasks).toEqual([
@@ -559,6 +572,12 @@ describe('MonthlyView', () => {
         mockInvokeCommands({
           first_child_for_blocks: () => ({}),
           list_template_page_ids_in_space: () => [],
+          list_projected_agenda: () => ({
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
           query_by_property: () => ({
             items: [
               makeBlockRow({
@@ -583,6 +602,16 @@ describe('MonthlyView', () => {
       render(<MonthlyView makeDayEntry={makeDayEntry} />)
       await waitFor(() => expect(detailOf(day).tasks).toHaveLength(1))
       expect(detailOf(day).otherCounts).toEqual({ 'column:scheduled_date': 1 })
+    })
+
+    it('gives each day its repeating tasks to come, less the daily ones (#8023)', async () => {
+      mountPane(768)
+      render(<MonthlyView makeDayEntry={makeDayEntry} />)
+      const bins = [{ id: 'TASK', text: 'Bins' }]
+      await waitFor(() => expect(detailOf('2025-01-21').projected).toEqual(bins))
+      expect(detailOf('2025-01-28').projected).toEqual(bins)
+      expect(detailOf('2025-01-27').projected).toEqual([])
+      expect(detailOf('2025-01-29').projected).toEqual([])
     })
 
     it('counts a task without a date on its page’s day, under neither date', async () => {
