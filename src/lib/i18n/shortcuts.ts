@@ -157,7 +157,7 @@ export const shortcuts: Record<string, string> = {
 
   // Translators: Undo / redo section: undo and redo, outside the text editor, of the newest
   // change made in the view (a task ticked, a value set, a block moved or deleted).
-  'keyboard.undoLastPageOp': 'Undo your last change',
+  'keyboard.undoLastPageOp': 'Undo the last thing you did',
   'keyboard.redoLastUndoneOp': 'Redo what you undid last',
 
   // Translators: List selection section: selecting rows in lists such as Pages, Trash or History

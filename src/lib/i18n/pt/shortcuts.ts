@@ -106,7 +106,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.cutBlocks':
     'Recortar os blocos selecionados, ou o bloco do cursor com tudo o que ele contém',
   'keyboard.pasteBlocks': 'Colar abaixo dos blocos selecionados',
-  'keyboard.undoLastPageOp': 'Desfazer sua última alteração',
+  'keyboard.undoLastPageOp': 'Desfazer a última coisa que você fez',
   'keyboard.redoLastUndoneOp': 'Refazer a última alteração desfeita',
   'keyboard.listToggleSelection': 'Alternar seleção do item',
   'keyboard.listSelectAll': 'Selecionar todos os itens',
