@@ -1355,11 +1355,13 @@ describe('AdvancedQueryView — saved views (#1460)', () => {
     render(<AdvancedQueryView />)
     await saveViewNamed('Projects')
 
+    const field = within(screen.getByTestId('save-view-dialog')).getByRole('textbox')
     await waitFor(() =>
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      expect(field).toHaveAccessibleDescription(
         t('advancedQuery.savedViews.nameTaken', { name: 'Projects' }),
       ),
     )
+    expect(field).toHaveFocus()
     expect(await loadSavedViews(SEED_IDS.SPACE_PERSONAL)).toEqual([])
   })
 
@@ -1367,11 +1369,13 @@ describe('AdvancedQueryView — saved views (#1460)', () => {
     render(<AdvancedQueryView />)
     await saveViewNamed('2031-04-05')
 
+    const field = within(screen.getByTestId('save-view-dialog')).getByRole('textbox')
     await waitFor(() =>
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      expect(field).toHaveAccessibleDescription(
         t('advancedQuery.savedViews.nameIsDate', { name: '2031-04-05' }),
       ),
     )
+    expect(field).toHaveFocus()
     expect(await loadSavedViews(SEED_IDS.SPACE_PERSONAL)).toEqual([])
   })
 

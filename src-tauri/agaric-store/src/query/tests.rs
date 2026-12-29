@@ -165,6 +165,7 @@ fn req(filter: FilterExpr) -> AdvancedQueryRequest {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     }
 }
 
@@ -508,6 +509,7 @@ async fn sort_by_position_ascending_with_cursor_resume() {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     };
 
     let p1 = compile_and_run(&pool, make(None)).await.unwrap();
@@ -586,6 +588,7 @@ async fn sort_by_last_edited_desc() {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     };
     let resp = compile_and_run(&pool, request).await.unwrap();
     let order: Vec<String> = resp
@@ -673,6 +676,7 @@ async fn sort_by_title_ascending_with_keyset_pagination() {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     };
 
     // Page 1: the two lowest titles, in order — Apple then Banana.
@@ -861,6 +865,7 @@ async fn cursor_sort_mismatch_is_rejected() {
             fulltext: None,
             group_by: None,
             aggregates: Vec::new(),
+            in_groups: Vec::new(),
         },
     )
     .await
@@ -890,6 +895,7 @@ async fn cursor_sort_mismatch_is_rejected() {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     };
     assert!(matches!(
         compile_and_run(&pool, resumed).await.unwrap_err(),
@@ -966,6 +972,7 @@ fn ft_req(fulltext: &str) -> AdvancedQueryRequest {
         fulltext: Some(fulltext.to_string()),
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     }
 }
 
@@ -1179,6 +1186,7 @@ async fn relevance_sort_rejected_without_fulltext() {
         fulltext: None, // no rank channel to sort on.
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     };
     assert!(matches!(
         compile_and_run(&pool, request).await.unwrap_err(),
@@ -1420,6 +1428,7 @@ fn group_req(filter: FilterExpr, key: GroupKey) -> AdvancedQueryRequest {
             sort: None,
         }),
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     }
 }
 
@@ -3319,6 +3328,7 @@ async fn relational_predicate_paginates_correctly() {
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     };
 
     // One big page = ground truth order.
@@ -4446,4 +4456,83 @@ async fn a_trashed_page_passes_no_filter() {
         .unwrap();
     let found = ids(&compile_and_run(&pool, request()).await.unwrap());
     assert_eq!(found, set(&[]));
+}
+
+/// The rows of a group are as many as its count and begin with its preview,
+/// whatever it is grouped by, under a filter that binds values and a text.
+#[tokio::test]
+async fn the_rows_of_a_group_are_all_of_it() {
+    use super::InGroup;
+    let (pool, _d) = test_pool().await;
+    seed(&pool).await;
+    for i in 0..12 {
+        let id = format!("01G{i:023}");
+        insert_block(&pool, &id, Some(SPACE), "content", Some("WAIT"), None, None).await;
+        set_property(&pool, &id, "kind", if i % 4 == 0 { "odd" } else { "even" }).await;
+        set_property(&pool, &id, "seen", "yes").await;
+    }
+    for i in [1, 2, 5] {
+        let id = format!("01G{i:023}");
+        sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?1, ?2), (?1, ?3)")
+            .bind(&id)
+            .bind(TAG_RED)
+            .bind(TAG_BLUE)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE blocks SET priority = '2', due_date = '2026-03-02' WHERE id = ?")
+            .bind(&id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let kind = || GroupKey::Property { key: "kind".into() };
+    let bucket = |source, unit| GroupKey::DateBucket { source, unit };
+    let filter = || {
+        leaf(FilterPrimitive::HasProperty {
+            key: "seen".into(),
+            predicate: crate::filters::primitive::PropertyPredicate::Exists,
+        })
+    };
+    for (by, inner) in [
+        (GroupKey::Tag, None),
+        (GroupKey::Page, None),
+        (GroupKey::State, None),
+        (GroupKey::BlockType, None),
+        (GroupKey::Priority, None),
+        (kind(), None),
+        (bucket(DateField::Due, DateBucketUnit::Week), None),
+        (bucket(DateField::Created, DateBucketUnit::Month), None),
+        (kind(), Some(GroupKey::Tag)),
+        (GroupKey::Priority, Some(kind())),
+    ] {
+        let mut request = group_req(filter(), by.clone());
+        request.group_by.as_mut().unwrap().inner.clone_from(&inner);
+        let outer = compile_and_run(&pool, request).await.unwrap();
+        assert!(!outer.groups.is_empty(), "{by:?} has groups");
+        for group in &outer.groups {
+            let at = |by: &GroupKey, key: &str| InGroup {
+                by: by.clone(),
+                key: key.to_owned(),
+            };
+            let own = [at(&by, &group.key)];
+            let nested = group.groups.iter().map(|g| {
+                let path = own.iter().cloned();
+                (
+                    g,
+                    path.chain([at(inner.as_ref().unwrap(), &g.key)]).collect(),
+                )
+            });
+            for (group, path) in [(group, own.to_vec())].into_iter().chain(nested) {
+                let mut rows = req(filter());
+                rows.in_groups = path;
+                let rows = compile_and_run(&pool, rows).await.unwrap();
+                let where_ = format!("{by:?} › {inner:?}: {}", group.key);
+                assert_eq!(rows.total_count, Some(group.count), "{where_}");
+                let ids: Vec<_> = rows.rows.iter().map(|r| r.block.id.as_str()).collect();
+                let preview: Vec<_> = group.members.iter().map(|r| r.block.id.as_str()).collect();
+                assert_eq!(ids[..preview.len()], preview, "{where_}");
+            }
+        }
+    }
 }

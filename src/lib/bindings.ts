@@ -1543,6 +1543,12 @@ export type AdvancedQueryRequest = {
 	 *  the response's `aggregates` slots stay empty (full backward compat).
 	 */
 	aggregates?: AggregateSpec[],
+	/**
+	 *  Only the rows in each of these groups: all of one group's rows, for a
+	 *  group whose preview has the first of them, a nested one's by the pair on
+	 *  each level.
+	 */
+	inGroups?: InGroup[],
 };
 
 /**
@@ -2931,6 +2937,12 @@ export type ImportResult = {
 	 *  the blocks it added.
 	 */
 	merged: OpRef[] | null,
+};
+
+/**  One group, by what it is grouped by and its [`QueryGroup::key`]. */
+export type InGroup = {
+	by: GroupKey,
+	key: string,
 };
 
 /**  A configured host as the frontend sees it: never its token. */

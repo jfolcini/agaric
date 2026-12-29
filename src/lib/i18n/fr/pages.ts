@@ -446,6 +446,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.triggerActive': 'Vues enregistrées — {{name}} appliquée',
   'pageBrowser.savedViews.empty': 'Aucune vue enregistrée pour l’instant',
   'pageBrowser.savedViews.saveCurrentView': 'Enregistrer la vue actuelle…',
+  'pageBrowser.savedViews.saveChanges': 'Enregistrer les modifications dans {{name}}',
   'pageBrowser.savedViews.apply': 'Appliquer la vue {{name}}',
   'pageBrowser.savedViews.delete': 'Supprimer la vue {{name}}',
   'pageBrowser.savedViews.actions': 'Actions pour {{name}}',

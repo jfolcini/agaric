@@ -54,16 +54,22 @@ export type BuilderNode = BuilderLeafNode | BuilderGroupNode
  */
 export type BuilderPath = readonly number[]
 
+/** Whether `node` has a condition: a group just added has none, nor has one of only such groups. */
+function hasCondition(node: BuilderNode): boolean {
+  return node.kind === 'leaf' || node.children.some(hasCondition)
+}
+
 /**
  * Compile one node: a leaf to `Leaf`, a group to `And`/`Or` over its compiled
- * children (an empty one is the engine's TRUE or FALSE), and `negated` wraps
- * the result in `Not`, outermost.
+ * children, and `negated` wraps the result in `Not`, outermost. A group with no
+ * condition is left out: the engine's TRUE for it would let every block into an
+ * `Or`.
  */
 function compileNode(node: BuilderNode): FilterExpr {
   const inner: FilterExpr =
     node.kind === 'leaf'
       ? { type: 'Leaf', primitive: node.primitive }
-      : { type: node.op, children: node.children.map(compileNode) }
+      : { type: node.op, children: node.children.filter(hasCondition).map(compileNode) }
   return node.negated ? { type: 'Not', child: inner } : inner
 }
 
@@ -202,6 +208,8 @@ interface AdvancedQueryState {
   buildersBySpace: Record<string, BuilderGroupNode>
   /** Per-space non-chip controls (fulltext/sort/groupBy/aggregates). */
   controlsBySpace: Record<string, AdvancedQueryControls>
+  /** Per-space id of the saved view last opened or saved, which the query's changes can go back into. */
+  viewBySpace: Record<string, string>
   /** Monotonic source of chip `_addId`s and node ids, so React keys stay unique. */
   nextAddId: number
   /** Append a chip to the space's list, de-duping structurally-identical chips. */
@@ -239,6 +247,8 @@ interface AdvancedQueryState {
    * minting fresh node ids so they never collide with existing keys.
    */
   loadView: (spaceKey: string, spec: SavedQuerySpec) => void
+  /** Say which saved view the query on screen comes from. */
+  setLoadedView: (spaceKey: string, viewId: string) => void
 }
 
 /** Stable empty fallback: a fresh `[]` per call would fail `Object.is` and re-render every consumer. */
@@ -419,6 +429,7 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
   filtersBySpace: {},
   buildersBySpace: {},
   controlsBySpace: {},
+  viewBySpace: {},
   nextAddId: 0,
   addFilter: (spaceKey, filter) =>
     set((state) => {
@@ -560,4 +571,6 @@ export const useAdvancedQueryStore = create<AdvancedQueryState>()((set) => ({
         controlsBySpace: { ...state.controlsBySpace, [spaceKey]: controls },
       }
     }),
+  setLoadedView: (spaceKey, viewId) =>
+    set((state) => ({ viewBySpace: { ...state.viewBySpace, [spaceKey]: viewId } })),
 }))

@@ -121,6 +121,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.group.sortCount': 'Number of blocks',
   'advancedQuery.group.more_one': '{{count}} more group',
   'advancedQuery.group.more_other': '{{count}} more groups',
+  'advancedQuery.group.showAll': 'Show all {{total}}',
   'advancedQuery.group.none': 'None',
   'advancedQuery.group.tag': 'Tag',
   'advancedQuery.group.page': 'Page',
@@ -257,11 +258,12 @@ export const properties: Record<string, string> = {
   'advancedQuery.builder.kindLeaf': 'condition',
 
   // Translators: Builder buttons. "Remove {{kind}}" is the remove button of a nested group and
-  // the screen-reader label of a condition's remove icon. The empty texts show in a group with no
-  // conditions.
+  // the screen-reader label of a condition's remove icon. The empty texts show with no
+  // conditions: emptyGroup in a group inside the query, the other two in the query itself.
   'advancedQuery.builder.addFilter': 'Add filter',
   'advancedQuery.builder.addGroup': 'Add group',
   'advancedQuery.builder.removeNode': 'Remove {{kind}}',
+  'advancedQuery.builder.emptyGroup': 'No conditions yet: this group changes nothing',
   'advancedQuery.builder.emptyGroupAnd': 'No conditions yet: every block matches',
   'advancedQuery.builder.emptyGroupOr': 'No conditions yet: no block matches',
 

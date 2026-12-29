@@ -3,7 +3,8 @@
  *
  * Lists the active space's saved queries, view pages that sync
  * (`src/lib/saved-views.ts`). Applying one parses its spec and hydrates the
- * builder store; saving stores the current query's (`serializeQuerySpec`);
+ * builder store; saving stores the current query's (`serializeQuerySpec`), under
+ * a new name or, once an opened view was changed, in that view;
  * rename retitles the view page, and delete moves it to the Trash. *Copy as query
  * block* copies a view as a `{{query …}}` line (`viewQueryBlock`).
  */
@@ -25,10 +26,11 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { useDeleteSavedView, useSavedViews } from '@/hooks/useSavedViews'
 import { writeText } from '@/lib/clipboard'
 import { isDateFormattedPage } from '@/lib/date-utils'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { reportIpcError } from '@/lib/report-ipc-error'
-import { renameSavedView, saveView } from '@/lib/saved-views'
+import { renameSavedView, saveView, updateSavedView } from '@/lib/saved-views'
 import { parseQuerySpec, type SavedQuerySpec, useAdvancedQueryStore } from '@/stores/advancedQuery'
 
 /** A saved query: its view page's id, its name, and its unchecked spec. */
@@ -120,6 +122,8 @@ function CopyAsBlockItem({
 export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.ReactElement {
   const { t } = useTranslation()
   const loadView = useAdvancedQueryStore((s) => s.loadView)
+  const setLoadedView = useAdvancedQueryStore((s) => s.setLoadedView)
+  const loadedId = useAdvancedQueryStore((s) => s.viewBySpace[spaceKey])
   const { spaceId, views: all } = useSavedViews()
   const views = useMemo(
     () =>
@@ -132,6 +136,7 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
     const current = JSON.stringify(spec)
     return views.find((view) => JSON.stringify(view.spec) === current) ?? null
   }, [views, spec])
+  const changedView = activeView === null ? views.find((view) => view.id === loadedId) : null
 
   const [renameTarget, setRenameTarget] = useState<SavedQueryView | null>(null)
   const handleDelete = useDeleteSavedView()
@@ -140,37 +145,42 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
     try {
       // The results show the loaded query; a toast would cover them.
       loadView(spaceKey, parseQuerySpec(view.spec))
+      setLoadedView(spaceKey, view.id)
       onLoad?.()
     } catch (err) {
       notifyUnreadable(err, t)
     }
   }
 
-  const refuseName = (name: string): void => {
-    notify.error(
-      t(
-        isDateFormattedPage(name)
-          ? 'advancedQuery.savedViews.nameIsDate'
-          : 'advancedQuery.savedViews.nameTaken',
-        { name },
-      ),
+  const refusal = (name: string): UiCopy =>
+    t(
+      isDateFormattedPage(name)
+        ? 'advancedQuery.savedViews.nameIsDate'
+        : 'advancedQuery.savedViews.nameTaken',
+      { name },
     )
-  }
 
-  const handleSave = (name: string): void => {
+  const handleSave = async (name: string): Promise<string | null> => {
     // No active space means no space to save the view in.
     if (spaceId == null) {
       notify.error(t('advancedQuery.savedViews.saveError'))
-      return
+      return null
     }
-    saveView(spaceId, name, { kind: 'query', spec })
-      .then((saved) => {
-        // The menu's button takes the view's name; only a refusal needs saying.
-        if (!saved) refuseName(name)
-      })
-      .catch((err: unknown) => {
-        reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { name })
-      })
+    try {
+      const saved = await saveView(spaceId, name, { kind: 'query', spec })
+      if (!saved) return refusal(name)
+      // The menu's button takes the view's name; only a refusal needs saying.
+      setLoadedView(spaceKey, saved.id)
+    } catch (err) {
+      reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { name })
+    }
+    return null
+  }
+
+  const handleSaveChanges = ({ id }: SavedQueryView): void => {
+    updateSavedView(id, { kind: 'query', spec }).catch((err: unknown) => {
+      reportIpcError('SavedViews', 'advancedQuery.savedViews.saveError', err, t, { id })
+    })
   }
 
   const handleRename = (name: string): void => {
@@ -179,7 +189,7 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
     renameSavedView(spaceId, id, name)
       .then((renamed) => {
         // The row shows the new name; only a refusal needs saying.
-        if (!renamed) refuseName(name)
+        if (!renamed) notify.error(refusal(name))
       })
       .catch((err: unknown) => {
         reportIpcError('SavedViews', 'advancedQuery.savedViews.renameError', err, t, { id })
@@ -194,6 +204,8 @@ export function SavedViews({ spaceKey, spec, onLoad }: SavedViewsProps): React.R
         onApply={handleLoad}
         onDelete={handleDelete}
         onSaveCurrentView={handleSave}
+        changedView={changedView}
+        onSaveChanges={handleSaveChanges}
         renderViewActions={(view, close) => (
           <>
             <PopoverMenuItem

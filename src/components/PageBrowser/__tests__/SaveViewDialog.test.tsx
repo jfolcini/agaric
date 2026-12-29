@@ -24,12 +24,14 @@ import {
 
 describe('SaveViewDialog', () => {
   it('renders nothing when not open', () => {
-    render(<SaveViewDialog open={false} onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
+    render(
+      <SaveViewDialog open={false} onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />,
+    )
     expect(screen.queryByText('Save current view')).not.toBeInTheDocument()
   })
 
   it('renders title, description, input, buttons when open', () => {
-    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
+    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />)
     expect(screen.getByText('Save current view')).toBeInTheDocument()
     expect(
       screen.getByText('Saves the current view so you can come back to it later.'),
@@ -40,21 +42,25 @@ describe('SaveViewDialog', () => {
   })
 
   it('starts with an empty input and Save disabled', () => {
-    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
+    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />)
     expect(screen.getByRole('textbox', { name: /name/i })).toHaveValue('')
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
   })
 
   it('resets the input across a close/reopen cycle', () => {
-    const { rerender } = render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
-    rerender(<SaveViewDialog open={false} onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
-    rerender(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
+    const { rerender } = render(
+      <SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />,
+    )
+    rerender(
+      <SaveViewDialog open={false} onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />,
+    )
+    rerender(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />)
     expect(screen.getByRole('textbox', { name: /name/i })).toHaveValue('')
   })
 
   it('enables Save once a non-empty name is typed and calls onConfirm with the trimmed name', async () => {
     const user = userEvent.setup()
-    const onConfirm = vi.fn()
+    const onConfirm = vi.fn(async () => null)
     const onOpenChange = vi.fn()
     render(<SaveViewDialog open onOpenChange={onOpenChange} onConfirm={onConfirm} />)
 
@@ -69,7 +75,7 @@ describe('SaveViewDialog', () => {
 
   it('submits via Enter-key form submission', async () => {
     const user = userEvent.setup()
-    const onConfirm = vi.fn()
+    const onConfirm = vi.fn(async () => null)
     render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={onConfirm} />)
 
     const input = screen.getByRole('textbox', { name: /name/i })
@@ -79,7 +85,7 @@ describe('SaveViewDialog', () => {
 
   it('shows an inline error and does not confirm when Save is clicked while empty', async () => {
     const user = userEvent.setup()
-    const onConfirm = vi.fn()
+    const onConfirm = vi.fn(async () => null)
     render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={onConfirm} />)
 
     const input = screen.getByRole('textbox', { name: /name/i })
@@ -92,7 +98,7 @@ describe('SaveViewDialog', () => {
 
   it('shows a tooLong error once the name exceeds the cap', async () => {
     const user = userEvent.setup()
-    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
+    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />)
 
     const input = screen.getByRole('textbox', { name: /name/i })
     await user.type(input, 'a'.repeat(MAX_SAVED_VIEW_NAME_LENGTH + 1))
@@ -105,7 +111,7 @@ describe('SaveViewDialog', () => {
 
   it('strips control characters as the user types', async () => {
     const user = userEvent.setup()
-    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
+    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />)
 
     const input = screen.getByRole('textbox', { name: /name/i }) as HTMLInputElement
     await user.click(input)
@@ -120,7 +126,7 @@ describe('SaveViewDialog', () => {
 
   it('closes without confirming when Cancel is clicked', async () => {
     const user = userEvent.setup()
-    const onConfirm = vi.fn()
+    const onConfirm = vi.fn(async () => null)
     const onOpenChange = vi.fn()
     render(<SaveViewDialog open onOpenChange={onOpenChange} onConfirm={onConfirm} />)
 
@@ -132,7 +138,7 @@ describe('SaveViewDialog', () => {
   })
 
   it('has no a11y violations while open', async () => {
-    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
+    render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn(async () => null)} />)
     const results = await axe(document.body)
     expect(results).toHaveNoViolations()
   })

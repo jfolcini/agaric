@@ -75,14 +75,18 @@ async function openTable(page: Page): Promise<Locator> {
   return page.locator('[data-testid="query-result"] table')
 }
 
-/** Every column's edges and every row's, from the table's own corner. */
+/**
+ * Every column's edges and every row's, from the table's own corner. The title
+ * column stays put while the table scrolls to a cell, so its edge is its width.
+ */
 function edges(table: Locator): Promise<{ columns: number[]; rows: number[] }> {
   return table.evaluate((el) => {
     const at = el.getBoundingClientRect()
     return {
-      columns: [...el.querySelectorAll('th')].map(
-        (th) => th.getBoundingClientRect().right - at.left,
-      ),
+      columns: [...el.querySelectorAll('th')].map((th, n) => {
+        const box = th.getBoundingClientRect()
+        return n === 0 ? box.width : box.right - at.left
+      }),
       rows: [...el.querySelectorAll('tr')].map((tr) => tr.getBoundingClientRect().bottom - at.top),
     }
   })
@@ -105,9 +109,14 @@ for (const [where, viewport] of [
     )
     for (const column of ['state', 'due date', ...KEYS.map(({ key }) => key)]) {
       const cell = row.getByRole('cell').nth(columns.indexOf(column))
-      const closed = cell.getByRole('button', { name: new RegExp(`^Edit ${column}`, 'i') })
-      await closed.press('Enter')
-      await expect(closed.and(page.locator(':focus'))).toHaveCount(0)
+      // A yes/no cell opens nothing: it is ticked in place.
+      const ticked = column === 'owned'
+      const closed = ticked
+        ? cell.getByRole('checkbox', { name: 'Owned', exact: true })
+        : cell.getByRole('button', { name: new RegExp(`^Edit ${column}`, 'i') })
+      await closed.press(ticked ? 'Space' : 'Enter')
+      if (ticked) await expect(closed).not.toBeChecked()
+      else await expect(closed.and(page.locator(':focus'))).toHaveCount(0)
       const opened = await edges(table)
       for (const side of ['columns', 'rows'] as const) {
         for (const [n, edge] of opened[side].entries()) {
@@ -117,6 +126,7 @@ for (const [where, viewport] of [
           ).toBeLessThanOrEqual(1)
         }
       }
+      if (ticked) continue
       const field = cell.locator('input')
       if ((await field.count()) > 0) {
         const cut = await field.evaluate((el) => el.scrollWidth - el.clientWidth)

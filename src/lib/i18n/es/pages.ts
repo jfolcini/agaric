@@ -445,6 +445,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.savedViews.triggerActive': 'Vistas guardadas — {{name}} aplicada',
   'pageBrowser.savedViews.empty': 'Aún no hay vistas guardadas',
   'pageBrowser.savedViews.saveCurrentView': 'Guardar la vista actual…',
+  'pageBrowser.savedViews.saveChanges': 'Guardar los cambios en {{name}}',
   'pageBrowser.savedViews.apply': 'Aplicar la vista {{name}}',
   'pageBrowser.savedViews.delete': 'Eliminar la vista {{name}}',
   'pageBrowser.savedViews.actions': 'Acciones de {{name}}',

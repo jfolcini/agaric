@@ -93,7 +93,7 @@ export interface PageBrowserHeaderProps {
   activeSavedView: SavedPagesView | null
   onApplySavedView: (view: SavedPagesView) => void
   onDeleteSavedView: (view: SavedPagesView) => void
-  onSaveCurrentView: (name: string) => void
+  onSaveCurrentView: (name: string) => Promise<string | null>
 }
 
 export function PageBrowserHeader({

@@ -47,7 +47,7 @@
 //! keyset pagination, and attaches a bounded per-group member PREVIEW (the
 //! first N members in the default sort, via a `ROW_NUMBER()` window) so a
 //! huge bucket cannot blow the payload. The full member list of one bucket
-//! is a follow-up "expand group" flat query scoped to that key.
+//! is the flat query with that bucket in [`AdvancedQueryRequest::in_groups`].
 //!
 //! **Tag multiplicity (documented):** grouping by [`GroupKey::Tag`] joins
 //! `block_tags`, so a block with K tags appears in K tag groups and is
@@ -137,6 +137,19 @@ pub struct AdvancedQueryRequest {
     /// the response's `aggregates` slots stay empty (full backward compat).
     #[serde(default)]
     pub aggregates: Vec<AggregateSpec>,
+    /// Only the rows in each of these groups: all of one group's rows, for a
+    /// group whose preview has the first of them, a nested one's by the pair on
+    /// each level.
+    #[serde(default)]
+    pub in_groups: Vec<InGroup>,
+}
+
+/// One group, by what it is grouped by and its [`QueryGroup::key`].
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InGroup {
+    pub by: GroupKey,
+    pub key: String,
 }
 
 /// The default `filter` — `And { children: [] }` is the TRUE expression

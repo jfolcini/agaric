@@ -18,12 +18,14 @@
  * `AdvancedQueryView.test.tsx`.
  */
 
-import { render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { invoke } from '@tauri-apps/api/core'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { seedPageIcons } from '@/__tests__/helpers/page-icons'
-import { GroupedResults } from '@/components/AdvancedQuery/GroupedResults'
+import { type GroupedQuery, GroupedResults } from '@/components/AdvancedQuery/GroupedResults'
 import type { ActiveBlockRow, GroupSpec, QueryGroup } from '@/lib/bindings'
 import { useSpaceStore } from '@/stores/space'
 
@@ -52,6 +54,8 @@ function makeGroup(over: Partial<QueryGroup> = {}): QueryGroup {
   return { key: 'none', count: 1, members: [makeRow()], ...over }
 }
 
+const QUERY: GroupedQuery = { filterExpr: { type: 'And', children: [] }, fulltext: '', sort: [] }
+
 /** Read the rendered header-key label of the (single) group section. */
 function groupKeyText(): string {
   return screen.getByTestId('advanced-query-group-key').textContent ?? ''
@@ -66,6 +70,7 @@ describe('GroupedResults header labels (#1447)', () => {
     const tagId = '01J000000000000000000TAG00'
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: tagId, count: 3 })]}
         groupBy={{ key: { type: 'Tag' } } satisfies GroupSpec}
         pageTitles={new Map([[tagId, 'project']])}
@@ -82,6 +87,7 @@ describe('GroupedResults header labels (#1447)', () => {
     seedPageIcons('SPACE_1', { [pageId]: '🌱' })
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: pageId, count: 2 })]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         pageTitles={new Map([[pageId, 'Roadmap']])}
@@ -95,6 +101,7 @@ describe('GroupedResults header labels (#1447)', () => {
     const pageId = '01J000000000000000000PAGE0'
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: pageId, count: 2 })]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         pageTitles={new Map([[pageId, '2026-11-11']])}
@@ -107,6 +114,7 @@ describe('GroupedResults header labels (#1447)', () => {
     const pageId = '01J0000000000000000FOREIGN'
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: pageId, count: 1 })]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         // Empty map ⇒ unresolved (foreign-space / deleted target).
@@ -119,6 +127,7 @@ describe('GroupedResults header labels (#1447)', () => {
   it('renders a State group key verbatim (already a display label)', () => {
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: 'TODO', count: 4 })]}
         groupBy={{ key: { type: 'State' } } satisfies GroupSpec}
         pageTitles={new Map()}
@@ -130,6 +139,7 @@ describe('GroupedResults header labels (#1447)', () => {
   it('renders a Priority group key as its P-badge label (1 → P1)', () => {
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: '1', count: 7 })]}
         groupBy={{ key: { type: 'Priority' } } satisfies GroupSpec}
         pageTitles={new Map()}
@@ -141,6 +151,7 @@ describe('GroupedResults header labels (#1447)', () => {
   it('maps a BlockType enum code to its display label (content → Content)', () => {
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: 'content', count: 9 })]}
         groupBy={{ key: { type: 'BlockType' } } satisfies GroupSpec}
         pageTitles={new Map()}
@@ -153,6 +164,7 @@ describe('GroupedResults header labels (#1447)', () => {
   it('renders the "none" key as the friendly "(none)" label', () => {
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: 'none', count: 5 })]}
         groupBy={{ key: { type: 'State' } } satisfies GroupSpec}
         pageTitles={new Map()}
@@ -166,6 +178,7 @@ describe('GroupedResults header labels (#1447)', () => {
     // as an id to resolve, regardless of the grouping dimension.
     render(
       <GroupedResults
+        query={QUERY}
         groups={[makeGroup({ key: 'none', count: 2 })]}
         groupBy={{ key: { type: 'Page' } } satisfies GroupSpec}
         pageTitles={new Map([['none', 'WRONG']])}
@@ -178,6 +191,7 @@ describe('GroupedResults header labels (#1447)', () => {
     const tagId = '01J000000000000000000TAG00'
     const { container } = render(
       <GroupedResults
+        query={QUERY}
         groups={[
           makeGroup({ key: tagId, count: 3, members: [makeRow({ content: 'A member' })] }),
           makeGroup({ key: 'none', count: 1, members: [makeRow({ content: 'B member' })] }),
@@ -196,6 +210,7 @@ describe('GroupedResults header labels (#1447)', () => {
     const pageId = '01J000000000000000000PAGE0'
     const { container } = render(
       <GroupedResults
+        query={QUERY}
         groups={[
           makeGroup({
             key: pageId,
@@ -217,6 +232,41 @@ describe('GroupedResults header labels (#1447)', () => {
     const inside = screen.getByRole('list', { name: 'Roadmap' })
     expect(within(inside).getByText('Urgent row')).toBeInTheDocument()
     expect(screen.getByText('1 more group')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('asks for all the rows of a group inside a group by the key on each level', async () => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    const rows = ['one', 'two', 'three'].map((content) => makeRow({ id: content, content }))
+    const answer = { rows, nextCursor: null, hasMore: false, totalCount: 3 }
+    vi.mocked(invoke).mockRejectedValueOnce(new Error('busy')).mockResolvedValue(answer)
+    const inner = makeGroup({ key: '1', count: 3, members: rows.slice(0, 1) })
+    const { container } = render(
+      <GroupedResults
+        query={{ ...QUERY, fulltext: 'budget' }}
+        groups={[makeGroup({ key: 'none', count: 3, members: [], groups: [inner], groupCount: 1 })]}
+        groupBy={{ key: { type: 'Page' }, inner: { type: 'Priority' } } satisfies GroupSpec}
+        pageTitles={new Map()}
+      />,
+    )
+    const user = userEvent.setup()
+    const showAll = screen.getByRole('button', { name: 'Show all 3' })
+    await user.click(showAll)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getAllByTestId('query-result-item')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Show all 3' }))
+    await waitFor(() => expect(screen.getAllByTestId('query-result-item')).toHaveLength(3))
+    expect(screen.queryByRole('button', { name: 'Show all 3' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(invoke).toHaveBeenLastCalledWith('run_advanced_query', {
+      request: expect.objectContaining({
+        fulltext: 'budget',
+        inGroups: [
+          { by: { type: 'Page' }, key: 'none' },
+          { by: { type: 'Priority' }, key: '1' },
+        ],
+      }),
+    })
     expect(await axe(container)).toHaveNoViolations()
   })
 })

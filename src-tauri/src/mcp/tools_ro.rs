@@ -2372,6 +2372,7 @@ async fn handle_query(pool: &SqlitePool, args: Value) -> Result<Value, AppError>
                 sort: None,
             }),
             aggregates: args.aggregate,
+            in_groups: Vec::new(),
         },
     )
     .await?;

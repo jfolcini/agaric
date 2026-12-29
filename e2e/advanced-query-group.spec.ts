@@ -219,3 +219,27 @@ test(
     await expect(page.getByText('grouped by Page › State · groups sorted by')).toBeVisible()
   },
 )
+
+test(
+  'a group shows its first ten blocks and then all of them @search',
+  { tag: '@real-only' },
+  async ({ page }) => {
+    await seedSearchBlocks(
+      page,
+      Array.from({ length: 12 }, (_, i) => ({ content: `allword ${i}`, todo: 'TODO' as const })),
+    )
+    await seedSearchBlocks(page, [{ content: 'allword done', todo: 'DONE' }])
+    await scopeTo(page, 'allword', 13)
+    await chooseSelectOption(page, 'Group by', 'State')
+    const group = page.getByTestId('advanced-query-group-section')
+    const rows = group.first().getByTestId('query-result-item')
+    await expect(rows).toHaveCount(10)
+    await group.first().getByRole('button', { name: 'Show all 12', exact: true }).click()
+    await expect(rows).toHaveCount(12)
+    await expect(group.getByRole('button', { name: /Show all|Load more/ })).toHaveCount(0)
+
+    // A ticked task leaves the open group's rows as it leaves its count.
+    await rows.last().getByRole('button', { name: /To do/ }).click()
+    await expect(rows).toHaveCount(11)
+  },
+)

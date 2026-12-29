@@ -54,8 +54,8 @@ use agaric_core::error::AppError;
 use super::projection::{QUERY_ALLOWED_KEYS, QueryProjection};
 use super::{
     AdvancedQueryRequest, AdvancedQueryResponse, AggOp, AggregateColumn, AggregateResult,
-    AggregateSpec, AggregateTarget, DateBucketUnit, DateField, GroupKey, GroupSpec, QueryGroup,
-    QueryResultRow, SortColumn, SortKey, SortSource,
+    AggregateSpec, AggregateTarget, DateBucketUnit, DateField, GroupKey, GroupSpec, InGroup,
+    QueryGroup, QueryResultRow, SortColumn, SortKey, SortSource,
 };
 
 /// Default page size when the request leaves `limit` unset.
@@ -849,6 +849,19 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
         filter_binds.extend(patterns.into_iter().map(Bind::Text));
         format!(" AND {sql}")
     };
+    let mut in_groups_sql = String::new();
+    for InGroup { by, key } in &request.in_groups {
+        let (key_expr, join, bind) = group_key_expr(by, 1, next_pos);
+        filter_binds.extend(bind);
+        filter_binds.push(Bind::Text(key.clone()));
+        next_pos = space_pos + 1 + filter_binds.len();
+        let key_pos = next_pos - 1;
+        // The one-row FROM gives the key's join a table to hang from.
+        in_groups_sql.push_str(&format!(
+            " AND EXISTS (SELECT 1 FROM (SELECT 1){join} \
+             WHERE COALESCE({key_expr}, 'none') = ?{key_pos})"
+        ));
+    }
 
     let from_clause = if has_fulltext {
         "fts_blocks fts JOIN blocks b ON b.id = fts.block_id"
@@ -876,7 +889,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
         from_clause,
         predicate: format!(
             "{match_prefix}b.space_id = ?{space_pos} AND b.deleted_at IS NULL{template_guard} \
-             AND {} AND ({filter_sql}){short_terms_sql}",
+             AND {} AND ({filter_sql}){short_terms_sql}{in_groups_sql}",
             crate::filters::NOT_SAVED_VIEW
         ),
         space_id: request.space_id.clone(),
