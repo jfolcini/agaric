@@ -1059,3 +1059,47 @@ describe('Escape', () => {
     }
   })
 })
+
+describe('ArrowUp', () => {
+  const underTitle = (rows: Row[]): Editor => {
+    const ed = build(rows)
+    const page = document.createElement('div')
+    page.className = 'page-editor'
+    page.append(ed.options.element as HTMLElement)
+    document.body.innerHTML = '<h1><div role="textbox" tabindex="0">Garden</div></h1>'
+    document.body.append(page)
+    return ed
+  }
+  const title = () => document.querySelector('h1 [role="textbox"]')
+  afterEach(() => document.body.replaceChildren())
+
+  it.each([
+    ['on the first line of the first block', 0, true, true],
+    ['on a later line of it', 0, false, false],
+    ['in another block', 1, true, false],
+  ])('%s, goes to the title: %s', (_, index, onFirstLine, goes) => {
+    const ed = underTitle([
+      [A, 0, 'abc'],
+      [B, 0, 'def'],
+    ])
+    caret(ed, index, 1)
+    const edge = vi.spyOn(ed.view, 'endOfTextblock').mockImplementation(() => onFirstLine)
+    expect(press(ed, 'ArrowUp')).toBe(goes)
+    expect(document.activeElement === title()).toBe(goes)
+    if (index === 0) expect(edge).toHaveBeenCalledWith('up')
+  })
+
+  it('keeps a selection, whose start the arrow goes to', () => {
+    const ed = underTitle([[A, 0, 'abc']])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    ed.commands.selectAll()
+    expect(press(ed, 'ArrowUp')).toBe(false)
+  })
+
+  it('is the editor’s own where there is no title', () => {
+    const ed = build([[A, 0, 'abc']])
+    vi.spyOn(ed.view, 'endOfTextblock').mockReturnValue(true)
+    caret(ed, 0, 1)
+    expect(press(ed, 'ArrowUp')).toBe(false)
+  })
+})
