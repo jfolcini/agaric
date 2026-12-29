@@ -7,6 +7,7 @@
 import { fireEvent } from '@testing-library/react'
 import { type Editor, Editor as TiptapEditor } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
+import { TextSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -325,22 +326,23 @@ describe('the heading chords', () => {
     ])
   })
 
-  it('take the signs of a quote, a callout and a list off', () => {
+  it('take the signs of a quote, a callout and a list off, and leave the caret after the last', () => {
     const ed = build([
       [A, 0, '> a'],
       [B, 1, '> [!TIP] b'],
       [C, 0, '- c'],
-      [D, 0, 'd'],
+      [D, 0, '1. d'],
     ])
-    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: posIn(ed, 2, 3) })
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 1), to: posIn(ed, 3, 3) })
 
     press(ed, ...heading(3))
+    expect(ed.state.selection.eq(TextSelection.atEnd(ed.state.doc))).toBe(true)
 
     expect(rowsOf(ed.state.doc)).toEqual([
       [A, 0, '### a'],
       [B, 1, '### b'],
       [C, 0, '### c'],
-      [D, 0, 'd'],
+      [D, 0, '### d'],
     ])
   })
 

@@ -327,8 +327,7 @@ function headingBlocks(view: EditorView, level: number): void {
       const content = Fragment.fromJSON(state.schema, parse(text).content)
       const from = tr.mapping.map(pos + 1)
       tr.replaceWith(from, from + block.content.size, content)
-      if (state.selection.empty)
-        tr.setSelection(TextSelection.near(tr.doc.resolve(from + content.size), -1))
+      tr.setSelection(TextSelection.near(tr.doc.resolve(from + content.size), -1))
     }
   })
   if (tr.docChanged) view.dispatch(tr.scrollIntoView())

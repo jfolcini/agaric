@@ -16,9 +16,9 @@
  */
 
 import { type Editor, Extension, InputRule } from '@tiptap/core'
-import { isHistoryTransaction } from '@tiptap/pm/history'
+import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { type EditorState, Plugin } from '@tiptap/pm/state'
+import { type EditorState, Plugin, type Transaction } from '@tiptap/pm/state'
 
 import { listMarkerOf } from '@/editor/extensions/list-marker-decoration'
 import type { ListStyle } from '@/lib/list-style'
@@ -56,6 +56,8 @@ export interface MarkedBlocks {
 export class TypedListMarkers {
   private readonly given = new Map<string, { was: ListStyle; is: ListStyle; undone: boolean }>()
   private markedBeforeComposition = false
+  /** The editor's undo depth after the last change: an undo lowers it, a redo raises it. */
+  private depth = 0
 
   rule(editor: Editor, { depth, idOf, styleOf, setStyle }: MarkedBlocks): InputRule {
     return new InputRule({
@@ -99,25 +101,31 @@ export class TypedListMarkers {
   /** The editor's history is gone. */
   forget(): void {
     this.given.clear()
+    this.depth = 0
   }
 
-  /** The styles an undo or a redo sets, `blockIn` finding a block in the document before it and in the one after. */
+  /** The styles `tr`, which led to `state`, sets if it is an undo or a redo; `blockIn` finds a block in a document. */
   changed(
-    history: boolean,
-    blockIn: (when: 'before' | 'after', id: string) => PMNode | null,
+    tr: Transaction,
+    state: EditorState,
+    blockIn: (doc: PMNode, id: string) => PMNode | null,
   ): [id: string, style: ListStyle][] {
     const styles: [id: string, style: ListStyle][] = []
+    const history = isHistoryTransaction(tr)
+    const undoing = undoDepth(state) < this.depth
+    this.depth = undoDepth(state)
     for (const [id, given] of this.given) {
       if (!history) {
         // There is no redo past an edit.
         if (given.undone) this.given.delete(id)
         continue
       }
-      const was = markerOf(blockIn('before', id)) !== null
-      const is = markerOf(blockIn('after', id)) !== null
-      if (was === is || is === given.undone) continue
-      given.undone = is
-      styles.push([id, is ? given.was : given.is])
+      // An undo gives the marker back once, and a redo takes it again; one that goes further is neither.
+      const was = markerOf(blockIn(tr.before, id)) !== null
+      const is = markerOf(blockIn(state.doc, id)) !== null
+      if (was === is || is !== undoing || given.undone === undoing) continue
+      given.undone = undoing
+      styles.push([id, undoing ? given.was : given.is])
     }
     return styles
   }
@@ -162,15 +170,13 @@ export const ListStyleInputRule = Extension.create<
   },
 
   onTransaction({ transaction }) {
-    const history = isHistoryTransaction(transaction)
     const { typed } = this.storage
     if (!transaction.docChanged) {
       // How `mount` empties the history: what this held was the last block's.
-      if (history) typed.forget()
+      if (isHistoryTransaction(transaction)) typed.forget()
       return
     }
-    const docs = { before: transaction.before, after: this.editor.state.doc }
-    for (const [, style] of typed.changed(history, (when) => docs[when])) {
+    for (const [, style] of typed.changed(transaction, this.editor.state, (doc) => doc)) {
       // Out of this dispatch: the marker the write shows is one too.
       queueMicrotask(() => this.options.onListStyle?.(style))
     }

@@ -40,6 +40,7 @@ import {
   blockId,
   caret,
   idMinter,
+  markdownOf,
   openPage,
   posIn,
   press,
@@ -59,6 +60,7 @@ import { REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { blockText } from '@/editor/page-mode/page-slash-commands'
+import { blockIdOf } from '@/editor/token-ids'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -329,6 +331,33 @@ describe('the list keys and input rules', () => {
       'dfour',
     ])
     expect(styles(editor, lists)).toEqual(['bullet', 'bullet', 'bullet', 'ordered'])
+  })
+
+  it('undo and redo of a typed marker set the style too, also once its block is gone', () => {
+    const { editor, lists } = open(
+      [
+        [A, 0, 'one'],
+        [B, 0, 'two'],
+      ],
+      { [B]: style('ordered') },
+    )
+    const undo = () => editor.commands.undo()
+    const redo = () => editor.commands.redo()
+    caret(editor, 1, 0)
+    typeText(editor, '- ')
+    expect(styles(editor, lists)).toEqual(['none', 'bullet'])
+    undo()
+    expect(styles(editor, lists)).toEqual(['none', 'ordered'])
+    expect(markdownOf(editor.state.doc.child(1))).toBe('\\- two')
+    redo()
+    expect(styles(editor, lists)).toEqual(['none', 'bullet'])
+
+    caret(editor, 0, 3)
+    press(editor, 'Enter')
+    typeText(editor, '- ')
+    const made = blockIdOf(editor.state.doc.child(1)) as string
+    while (editor.state.doc.childCount === 3) undo()
+    expect(lists.styleOf(made)).toBe('none')
   })
 
   it('`- ` is a bullet whatever follows it; a prefix after the block’s first paragraph stays text', () => {

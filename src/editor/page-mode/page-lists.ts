@@ -393,10 +393,9 @@ const PageListKeys = Extension.create<
       else source.lists.leave(id, depth)
       source.setStyle(id, 'none')
     }
-    const docs = { before: transaction.before, after: state.doc }
-    const typed = this.storage.typed.changed(history, (when, id) => {
-      const index = blockIndex(docs[when], id)
-      return index === null ? null : docs[when].child(index)
+    const typed = this.storage.typed.changed(transaction, state, (doc, id) => {
+      const index = blockIndex(doc, id)
+      return index === null ? null : doc.child(index)
     })
     for (const [id, style] of typed) source.setStyle(id, style)
     // Only an undo or a redo can give a style back: a key typed does no more here.

@@ -37,7 +37,6 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
 
     await openTurnInto(page)
     await page.getByRole('menuitem', { name: 'Divider' }).click()
-    await saveBlock(page)
 
     const blocks = page.locator('[data-testid="sortable-block"]')
     await expect(blocks.nth(0)).toContainText('divider test')

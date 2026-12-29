@@ -373,6 +373,22 @@ describe('ListStyleInputRule real-editor integration', () => {
       expect(onListStyle).toHaveBeenCalledTimes(4)
     })
 
+    it('past the marker leave the style as it was before it', async () => {
+      const onListStyle = vi.fn()
+      editor = buildEditor(onListStyle)
+      typeChars(editor, '- ')
+      editor.commands.undo()
+      editor.commands.undo()
+      await flush()
+      expect(editor.state.doc.textContent).toBe('')
+      expect(onListStyle.mock.calls).toEqual([['bullet'], ['none']])
+      editor.commands.redo()
+      editor.commands.redo()
+      await flush()
+      expect(editor.state.doc.textContent).toBe('')
+      expect(onListStyle.mock.calls).toEqual([['bullet'], ['none'], ['bullet']])
+    })
+
     it('give the style the block had before the marker', async () => {
       const onListStyle = vi.fn()
       editor = buildEditor(onListStyle)
