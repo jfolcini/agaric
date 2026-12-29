@@ -54,7 +54,7 @@
     .priority-badge,
     .block-metadata-row,
     :is(.block-static, .page-mode-editor) :is(mark, code, pre, blockquote),
-    .block-static [data-slot='scroll-area']:has(pre)
+    .block-static .bg-muted:has(pre)
   ) {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

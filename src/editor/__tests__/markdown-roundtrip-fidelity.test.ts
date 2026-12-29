@@ -82,7 +82,14 @@ describe('finding 5: hardBreak inside a table cell must not destroy the table', 
     const md = serialize(d)
     const reparsed = parse(md)
     expect(reparsed).toEqual(
-      doc(table(tableRow(tableHeader(paragraph(text('a'))), { type: 'tableHeader', content: [] }))),
+      doc(
+        table(
+          tableRow(tableHeader(paragraph(text('a'))), {
+            type: 'tableHeader',
+            content: [{ type: 'paragraph' }],
+          }),
+        ),
+      ),
     )
     expect(serialize(reparsed)).toBe(md)
   })

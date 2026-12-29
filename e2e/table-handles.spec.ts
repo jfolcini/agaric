@@ -9,7 +9,7 @@ import type { Locator, Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, focusBlockById, ipc, openPageMobile, test, waitForBoot } from './helpers'
+import { expect, focusBlockById, ipc, test, waitForBoot } from './helpers'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const PAGE_EDITOR = '[data-testid="page-mode-editor"]'
@@ -306,13 +306,14 @@ for (const mode of ['Blocks', 'Page'] as const) {
   })
 }
 
-test.describe('table handles on a touch phone @editor @mobile', () => {
-  const iPhone13 = devices['iPhone 13']
+// A phone draws none (`table-math-code-edit.spec.ts`).
+test.describe('table handles on a touch tablet @editor @mobile', () => {
+  const iPad = devices['iPad (gen 7) landscape']
   test.use({
-    viewport: iPhone13.viewport,
-    userAgent: iPhone13.userAgent,
-    isMobile: iPhone13.isMobile,
-    hasTouch: iPhone13.hasTouch,
+    viewport: iPad.viewport,
+    userAgent: iPad.userAgent,
+    isMobile: iPad.isMobile,
+    hasTouch: iPad.hasTouch,
   })
 
   test.beforeEach(async ({ page }) => {
@@ -324,18 +325,19 @@ test.describe('table handles on a touch phone @editor @mobile', () => {
   }) => {
     const title = 'Handles touch'
     const id = await seedPage(page, title, MOVES)
-    await openPageMobile(page, title)
-    await focusBlockById(page, id)
-    const table = page.locator('[data-testid="block-editor"] table')
+    const table = await editTable(page, title, id, 'Blocks')
     await cell(table, 'b').tap()
 
-    // 36 px framed buttons, as everywhere on touch, with a 44 px hit area.
+    // 36 px framed buttons, as everywhere on touch, with a 44 px hit area that stops at the table.
+    const edge = await table.boundingBox()
+    const rowBox = await rowHandle(page).boundingBox()
+    if (edge === null || rowBox === null) throw new Error('no layout box')
+    expect(edge.x - (rowBox.x + rowBox.width)).toBeGreaterThanOrEqual(4)
     for (const name of ['Row actions', 'Column actions', 'Add row', 'Add column']) {
       const button = page.getByRole('button', { name })
       const box = await button.boundingBox()
       expect(box?.width, name).toBe(36)
       expect(box?.height, name).toBe(36)
-      // The row handle overhangs the screen's edge, so measure the hit area itself.
       const hitArea = await button.evaluate((n) => {
         const before = getComputedStyle(n, '::before')
         return [before.width, before.height]

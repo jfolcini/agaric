@@ -2,8 +2,8 @@
  * TableOpsSelector — the table row/column operations as a menu.
  *
  * The toolbar's table button (shown only when the selection is inside a table
- * cell) and page mode's table bubble show every operation; the table's own row
- * and column handles (`TableHandles`) show the row's or the column's. Each acts
+ * cell) shows every operation; the table's own row and column handles
+ * (`TableHandles`) show the row's or the column's. Each acts
  * on the cell the caret is in: TipTap's table commands insert and delete, and
  * `table-edit.ts` moves and sorts. A move with nowhere to go is disabled, and
  * the header row neither moves nor is sorted.

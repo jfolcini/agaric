@@ -83,7 +83,6 @@ export const pageSource: Record<string, string> = {
     '{{count}} bloques que estabas editando se han eliminado en otro lugar. Tu texto se conserva como bloques nuevos.',
   'pageMode.switchedToBlocks': '{{reason}} Esta página ha vuelto al modo bloques.',
   'pageMode.linkActions': 'Acciones del enlace',
-  'pageMode.tableActions': 'Acciones de la tabla',
   'pageMode.codeActions': 'Acciones del bloque de código',
   'pageMode.codeCopy': 'Copiar código',
   'pageMode.codeCopied': 'Código copiado al portapapeles',

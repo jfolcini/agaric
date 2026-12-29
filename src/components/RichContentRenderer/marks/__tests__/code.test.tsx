@@ -187,6 +187,13 @@ describe('renderCodeBlock — highlight size cap (#747 item 3)', () => {
     await waitFor(() => expect(hljsSpans(container).length).toBeGreaterThan(0))
   })
 
+  it('wraps a long line, left to right in any text', () => {
+    const { container } = render(<>{renderCodeBlock(codeBlock('x', 'js'), 'k')}</>)
+    expect(container.firstElementChild).toHaveAttribute('dir', 'ltr')
+    expect(container.querySelector('pre')).toHaveClass('whitespace-pre-wrap', 'wrap-anywhere')
+    expect(container.querySelector('[data-slot^="scroll-area"]')).toBeNull()
+  })
+
   it('has no axe violations (highlighted block after upgrade)', async () => {
     const block = codeBlock('const x = 1', 'typescript')
     const { container } = render(<>{renderCodeBlock(block, 'k')}</>)
