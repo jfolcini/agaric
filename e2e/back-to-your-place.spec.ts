@@ -483,6 +483,7 @@ test.describe('Back to a list is back on the row opened with the keyboard @pages
       numbered(5, (n) => `wombat ${n}`).map((content) => ({ content })),
     )
     await submitSearch(page, 'wombat')
+    await expect(page.getByRole('option')).toHaveCount(5)
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')

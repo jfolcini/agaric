@@ -129,7 +129,7 @@ export function holdScroll(place: ScrollPlace | null, top: number, onEnd?: () =>
   return whileLoading(
     () => {
       if (box === null || scrolledAway(box)) return false
-      const row = place && findRow(place.blockId)
+      const row = place?.blockId != null && findRow(place.blockId)
       const day = place?.day && document.getElementById(place.day.id)
       if (row) scrollRowTo(box, row, place.top)
       // Not yet as tall as it was, it could end above the view, where its tree never mounts.
