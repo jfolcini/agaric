@@ -14,6 +14,6 @@ Eight faults of the UX review where a value, a date, a letter or a name was lost
 ## Checks
 
 - Each fault was shown red before its fix; the notice, the card, the option's case, the adopted file's pairing and the logged refusal of a date key by breaking the code after it.
-- `cargo nextest run --workspace`, `just test-fe-related --range origin/main...HEAD` (every test file), `just clippy`, `npm run typecheck`.
+- `cargo nextest run --workspace`, the vitest files the branch relates to, `just clippy`, `npm run typecheck`, on the tree with `main` merged.
 - `node scripts/run-mutation.mjs inline-property-parse vault-import import-runner adopt-folder`: the survivors left are the accepted ones.
 - On the mock and on the real commands: the import, mirror and property specs. The whole lanes are CI's.
