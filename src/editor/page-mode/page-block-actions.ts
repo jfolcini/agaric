@@ -14,6 +14,7 @@ import { type Command, type EditorState, Plugin, TextSelection } from '@tiptap/p
 import { carriedEnd, moveStep, unfoldLanded, withSections } from '@/editor/page-mode/page-collapse'
 import {
   blockIndex,
+  depthOf,
   firstTokenPos,
   restoreSelection,
   selectionEnds,
@@ -117,46 +118,81 @@ export const moveBlocks =
     return true
   }
 
+/** The blocks a drag carries, from index `from` to before `end`; `roots` are those under no other of them. */
+export interface DraggedRun {
+  from: number
+  end: number
+  roots: ReadonlySet<string>
+}
+
 /**
- * The page with the blocks from `from` to `end` (a block and what it carries,
- * `carriedEnd`) moved to `slot`, the index of the block they then go before
- * (the page's length for its end), the first at `depth` and the others as deep
- * against it as they were. A slot among them, or just past them, is where they
- * are. Null where nothing changes.
+ * What a drag of the block at `index` carries: the block and what that carries (`carriedEnd`: the
+ * blocks under it, a collapsed heading's section), or, where it is one of several blocks selected,
+ * what they all do.
+ */
+export function draggedRun(state: EditorState, index: number): DraggedRun {
+  const id = blockIdOf(state.doc.child(index)) as string
+  const selected = selectedBlockIds(state)
+  const several = selected.length > 1 && selected.includes(id)
+  const roots = several ? selectedRoots(state, treeRows(state.doc)) : [id]
+  const at = (root: string | undefined) => blockIndex(state.doc, root as string) as number
+  return { from: at(roots[0]), end: carriedEnd(state, at(roots.at(-1))), roots: new Set(roots) }
+}
+
+/** `rows` with each of `roots` at `depth`, and the blocks under one as deep against it as they were. */
+function rerooted(
+  rows: readonly TreeItem[],
+  roots: ReadonlySet<string>,
+  depth: number,
+): TreeItem[] {
+  let shift = 0
+  return rows.map((row) => {
+    if (roots.has(row.id)) shift = depth - row.depth
+    return { ...row, depth: row.depth + shift }
+  })
+}
+
+/**
+ * The page with a drag's blocks moved to `slot`, the index of the block they then go before
+ * (the page's length for its end), its top blocks at `depth`. A slot among them, or just past
+ * them, is where they are. Null where nothing changes.
  */
 function droppedRows(
   rows: readonly TreeItem[],
-  from: number,
-  end: number,
+  { from, end, roots }: DraggedRun,
   slot: number,
   depth: number,
 ): TreeItem[] | null {
   const at = slot > from && slot <= end ? from : slot
-  const shift = depth - (rows[from] as TreeItem).depth
-  if (at === from && shift === 0) return null
-  const moved = rows
-    .slice(from, end)
-    .map((row) => ({ id: row.id, parent_id: row.parent_id, depth: row.depth + shift }))
+  const carried = rows.slice(from, end)
+  const moved = rerooted(carried, roots, depth)
+  if (at === from && moved.every((row, i) => row.depth === carried[i]?.depth)) return null
   const rest = [...rows.slice(0, from), ...rows.slice(end)]
   const into = at <= from ? at : at - moved.length
   return [...rest.slice(0, into), ...moved, ...rest.slice(into)]
 }
 
 /**
- * Move block `id` with what it carries (`carriedEnd`: the blocks under it, a
- * collapsed heading's section) to `slot` at `depth` (`droppedRows`), and the
- * caret to its start, as block mode's drop focuses the block dragged.
+ * Move block `id` with what its drag carries (`draggedRun`) to `slot` at `depth`
+ * (`droppedRows`), and the caret to its start, as block mode's drop focuses the
+ * block dragged; several blocks stay selected.
  */
 export const dropBlock =
   (id: string, slot: number, depth: number): Command =>
   (state, dispatch) => {
     const from = blockIndex(state.doc, id)
     if (from === null) return false
-    const rows = droppedRows(treeRows(state.doc), from, carriedEnd(state, from), slot, depth)
+    const run = draggedRun(state, from)
+    const rows = droppedRows(treeRows(state.doc), run, slot, depth)
     if (rows === null) return false
     if (dispatch) {
       const tr = state.tr
+      const ends = selectionEnds(state.doc, state.selection)
       applyRows(tr, rows)
+      if (run.roots.size > 1) {
+        dispatch(unfoldLanded(state, restoreSelection(tr, ends).scrollIntoView()))
+        return true
+      }
       const at = startOf(
         tr.doc,
         rows.findIndex((row) => row.id === id),
@@ -176,17 +212,28 @@ function subtreeRange(doc: PMNode, id: string): { start: number; end: number } |
   return { start: startOf(doc, index), end: startOf(doc, subtreeEnd(rows, index)) }
 }
 
-/** A copy of the block `id` with the blocks under it, right after them, at the same depth, each with no id yet. */
-export const duplicateBlock =
-  (id: string): Command =>
+/**
+ * A copy of each block of `ids` with the blocks under it, in one run right after the last one's,
+ * at its depth, each with no id yet.
+ */
+export const duplicateBlocks =
+  (ids: readonly string[]): Command =>
   (state, dispatch) => {
-    const range = subtreeRange(state.doc, id)
-    if (range === null) return false
+    const last = subtreeRange(state.doc, ids.at(-1) ?? '')
+    if (last === null) return false
+    const depth = depthOf(state.doc.nodeAt(last.start) as PMNode)
     const copies: PMNode[] = []
-    state.doc.slice(range.start, range.end).content.forEach((node) => {
-      copies.push(node.type.create({ ...node.attrs, blockId: null }, node.content))
-    })
-    dispatch?.(state.tr.insert(range.end, copies).scrollIntoView())
+    for (const id of ids) {
+      const range = subtreeRange(state.doc, id)
+      if (range === null) continue
+      const { content } = state.doc.slice(range.start, range.end)
+      const shift = depth - depthOf(content.child(0))
+      content.forEach((node) => {
+        const attrs = { ...node.attrs, blockId: null, depth: depthOf(node) + shift }
+        copies.push(node.type.create(attrs, node.content))
+      })
+    }
+    dispatch?.(state.tr.insert(last.end, copies).scrollIntoView())
     return true
   }
 
@@ -222,7 +269,12 @@ function atStartOf(state: EditorState, id: string): EditorState | null {
 /** Whether `mergeBlock` would join the block `id` to the one before it. */
 export function canMerge(state: EditorState, id: string): boolean {
   const there = atStartOf(state, id)
-  return there !== null && joinBackward(there)
+  if (there === null) return false
+  let joins = false
+  joinBackward(there, (tr) => {
+    joins = tr.docChanged
+  })
+  return joins
 }
 
 /** Backspace at the start of the block `id`: its text joins the block before, which keeps its id. */
@@ -234,11 +286,11 @@ export const mergeBlock =
     return joinBackward(there, dispatch, view)
   }
 
-/** The id of each block in the `from`..`to` positions of `doc`, in order. */
-export function blockIdsBetween(doc: PMNode, from: number, to: number): string[] {
+/** The id of each block the selection touches, in order. */
+export function selectedBlockIds({ doc, selection }: EditorState): string[] {
   const ids: string[] = []
-  const last = doc.resolve(to).index(0)
-  for (let i = doc.resolve(from).index(0); i <= last && i < doc.childCount; i += 1) {
+  const last = selection.$to.index(0)
+  for (let i = selection.$from.index(0); i <= last && i < doc.childCount; i += 1) {
     ids.push(blockIdOf(doc.child(i)) as string)
   }
   return ids
@@ -246,7 +298,7 @@ export function blockIdsBetween(doc: PMNode, from: number, to: number): string[]
 
 /**
  * Block mode's move and duplicate chords: the selected blocks a place up or
- * down, and a copy of the caret's block, as the block menu's rows do. Here,
+ * down, and a copy of them after the last, as the block menu's rows do. Here,
  * not in `PageKeys`, which these commands build on.
  */
 export const PageBlockKeys = Extension.create({
@@ -264,8 +316,7 @@ export const PageBlockKeys = Extension.create({
             } else if (matchesShortcutBinding(event, 'moveBlockDown')) {
               command = moveBlocks(selectedRoots(state, treeRows(state.doc)), 1)
             } else if (matchesShortcutBinding(event, 'duplicateBlock')) {
-              const id = blockIdOf(state.doc.child(state.selection.$head.index(0)))
-              if (id !== null) command = duplicateBlock(id)
+              command = duplicateBlocks(selectedRoots(state, treeRows(state.doc)))
             }
             return command !== null && command(state, view.dispatch, view)
           },

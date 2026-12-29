@@ -211,7 +211,8 @@ describe('PageModeEditor', () => {
       const button = document.createElement('button')
       frame.append(button)
       expect(fireEvent.mouseDown(button)).toBe(true)
-      expect(fireEvent.mouseDown(editor.view.dom)).toBe(true)
+      const text = editor.view.dom.querySelector('.page-block-content') as HTMLElement
+      expect(fireEvent.mouseDown(text)).toBe(true)
       expect(editor.state.selection.from).toBe(kept)
       button.remove()
     },
@@ -2678,6 +2679,37 @@ describe('PageModeEditor priorities and dates (#5743)', () => {
     })
     expect(backendRow(ids[0] as string).priority).toBeNull()
     expect(container.querySelector(`[data-page-block-id="${ids[0]}"] ${BADGE}`)).toBeNull()
+  })
+
+  it('over several blocks, Ctrl+Shift+2 and Ctrl+Enter set each one’s priority and TODO', async () => {
+    const { pageId, ids } = seedPage(['first', 'second', 'third'])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+    const rows = () =>
+      ids.map((id) => {
+        const { priority, todo_state } = backendRow(id)
+        return [priority, todo_state]
+      })
+
+    act(() => {
+      editor.commands.setTextSelection({ from: at(editor, 0, 1), to: at(editor, 1, 1) })
+    })
+    press(editor, '2', { ctrlKey: true, shiftKey: true })
+    await waitFor(() => {
+      expect(rows()).toEqual([
+        ['2', null],
+        ['2', null],
+        [null, null],
+      ])
+    })
+    press(editor, 'Enter', { ctrlKey: true })
+    await waitFor(() => {
+      expect(rows()).toEqual([
+        ['2', 'TODO'],
+        ['2', 'TODO'],
+        [null, null],
+      ])
+    })
   })
 
   it('a chip opens block mode’s date picker, and the date chosen is the block’s', async () => {

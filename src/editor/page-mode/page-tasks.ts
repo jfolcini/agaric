@@ -55,6 +55,7 @@ import {
 } from '@/components/editor/BlockInlineControls'
 import { StaticBlock, type StaticBlockProps } from '@/components/editor/StaticBlock'
 import { serialize } from '@/editor/markdown-serializer'
+import { selectedBlockIds } from '@/editor/page-mode/page-block-actions'
 import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
 import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collapse'
 import { blockDocJson, PageBlock } from '@/editor/page-mode/page-document'
@@ -102,6 +103,10 @@ export interface PageTaskActions {
   cyclePriority: (id: string) => void | Promise<void>
   /** Set block `id`'s priority, as block mode's priority keys do. */
   setPriority: (id: string, level: '1' | '2' | '3') => void
+  /** Set one task state, or none, on every block of `ids`, as block mode's batch toolbar does. */
+  setTodo: (ids: string[], state: string | null) => void
+  /** Set one priority on every block of `ids`, as block mode's batch toolbar does. */
+  setPriorities: (ids: string[], level: '1' | '2' | '3') => void
   /** Open block mode's date picker on block `id`'s due or scheduled date. */
   openDatePicker: (id: string, mode: 'due' | 'schedule') => void
   /** Open block mode's date picker to link a date's page at the caret. */
@@ -463,11 +468,10 @@ class PageBlockView implements NodeView {
 
   /** Block mode's list marker, before the text on its first line; none for a plain block. */
   private showMarker(text: string): void {
-    // Spaces list items closer than paragraphs (`index.css`).
-    this.dom.toggleAttribute('data-list-item', text !== '')
     if (text === '') {
       this.marker?.remove()
       this.marker = null
+      this.spaceAsItem()
       return
     }
     if (this.marker === null) {
@@ -480,6 +484,12 @@ class PageBlockView implements NodeView {
     }
     this.marker.textContent = text
     this.marker.setAttribute('data-list-style', text === BULLET_GLYPH ? 'bullet' : 'ordered')
+    this.spaceAsItem()
+  }
+
+  /** Space a list item or a task closer to the next than a paragraph (`editor.css`). */
+  private spaceAsItem(): void {
+    this.dom.toggleAttribute('data-list-item', this.marker !== null || this.shownState !== null)
   }
 
   /** Mount the controls, and from now on every control the block gains. */
@@ -515,6 +525,7 @@ class PageBlockView implements NodeView {
   private showState(id: string, state: string | null): void {
     if (state === this.shownState) return
     this.shownState = state
+    this.spaceAsItem()
     if (state === null) {
       this.checkbox?.destroy()
       this.checkbox = null
@@ -702,8 +713,17 @@ function pasteBlockId(state: EditorState): string | null {
   return caretBlockId(state) ?? blockIdOf(state.selection.$from.nodeAfter as PMNode)
 }
 
+/** What the task button and key set on a selection of several blocks: none where each is a task, else TODO. */
+export function selectionTodo(
+  ids: readonly string[],
+  stateOf: (id: string) => string | null | undefined,
+): 'TODO' | null {
+  return ids.every((id) => stateOf(id) != null) ? null : 'TODO'
+}
+
 /**
- * Block mode's task keys, on the block the caret is in: Enter in a task makes
+ * Block mode's task keys, on the block the caret is in, the task and priority ones on every
+ * block of a selection of several: Enter in a task makes
  * the block it makes a task, unchecked, `cycleTaskState` (Ctrl+Enter) cycles
  * its task, `priority1`–`priority3` (Ctrl+Shift+1–3) set its priority, bound
  * as block mode's `PriorityShortcuts` binds them,
@@ -727,7 +747,9 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
       ({ editor }: { editor: Editor }): boolean => {
         const id = caretBlockId(editor.state)
         if (id === null) return false
-        tasks.setPriority(id, level)
+        const ids = selectedBlockIds(editor.state)
+        if (ids.length > 1) tasks.setPriorities(ids, level)
+        else tasks.setPriority(id, level)
         return true
       }
     return {
@@ -778,7 +800,13 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
             const id = caretBlockId(view.state)
             if (id === null) return false
             if (matchesShortcutBinding(event, 'cycleTaskState')) {
-              void tasks.cycle(id)
+              const ids = selectedBlockIds(view.state)
+              if (ids.length > 1) {
+                tasks.setTodo(
+                  ids,
+                  selectionTodo(ids, (one) => tasks.blockOf(one)?.todo_state),
+                )
+              } else void tasks.cycle(id)
               return true
             }
             if (matchesShortcutBinding(event, 'openDatePicker')) {

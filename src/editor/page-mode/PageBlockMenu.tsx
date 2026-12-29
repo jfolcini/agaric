@@ -35,12 +35,12 @@ import {
 import { BlockContextMenu } from '@/components/editor/BlockContextMenu'
 import { takesEmoji } from '@/editor/insert-emoji'
 import {
-  blockIdsBetween,
   canMerge,
   deleteBlocks,
-  duplicateBlock,
+  duplicateBlocks,
   mergeBlock,
   moveBlocks,
+  selectedBlockIds,
 } from '@/editor/page-mode/page-block-actions'
 import { type Fold, foldOf, toggleFold } from '@/editor/page-mode/page-collapse'
 import { copyPageBlocks, pasteAfterBlock } from '@/editor/page-mode/page-copy'
@@ -129,8 +129,7 @@ function caretIn(view: EditorView, blockId: string): number {
 
 /** The blocks the menu acts on: the selection's, if it spans several and holds `blockId`. */
 function selectedBlocks(view: EditorView, blockId: string): string[] {
-  const { from, to } = view.state.selection
-  const ids = blockIdsBetween(view.state.doc, from, to)
+  const ids = selectedBlockIds(view.state)
   return ids.length > 1 && ids.includes(blockId) ? ids : [blockId]
 }
 
@@ -329,7 +328,7 @@ function menuActions(
     onMoveDown: once('moveDown', () => run(moveBlocks(roots, 1))),
     onMoveToPage: (ids) => actions.current.openMoveToPage(ids),
     onDelete: once('delete', () => run(deleteBlocks(roots))),
-    onDuplicate: (id) => run(duplicateBlock(id)),
+    onDuplicate: (id) => run(duplicateBlocks([id])),
     onCopy: (ids, cut) => copyPageBlocks(view, ids, cut),
     onPaste: (id) => pasteAfterBlock(view, id),
     onToggleCollapse: (id) => run(toggleFold(id)),

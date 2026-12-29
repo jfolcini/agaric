@@ -17,6 +17,7 @@ import {
   idMinter,
   openPage,
   PAGE,
+  posIn,
   type Row,
   rowsOf,
   treeRows,
@@ -115,6 +116,79 @@ describe('dropBlock', () => {
     expect(result.error).toBeUndefined()
     expect(backend.calls).toEqual([`move ${B}`])
     expect(backend.live()).toEqual(rowsOf(ed.state.doc))
+  })
+})
+
+describe('a drag of one of several selected blocks', () => {
+  const ROWS: Row[] = [
+    [A, 0, 'a'],
+    [B, 1, 'b'],
+    [C, 0, 'c'],
+    [D, 1, 'd'],
+    [E, 0, 'e'],
+  ]
+  /** The page with `b` and `c` selected, `d` under `c`. */
+  function selected(): Editor {
+    const ed = build(ROWS)
+    ed.commands.setTextSelection({ from: posIn(ed, 1, 0), to: posIn(ed, 2, 1) })
+    return ed
+  }
+
+  it('drops each at the drop’s depth, with the blocks under it, and leaves them selected', () => {
+    const ed = selected()
+
+    expect(dropBlock(C, 5, 0)(ed.state, ed.view.dispatch)).toBe(true)
+    expect(shape(ed)).toEqual([
+      [A, 0],
+      [E, 0],
+      [B, 0],
+      [C, 0],
+      [D, 1],
+    ])
+    const { from, to } = ed.state.selection
+    expect([from, to]).toEqual([posIn(ed, 2, 0), posIn(ed, 3, 1)])
+  })
+
+  it('among them, or just past them, evens their depths and moves nothing', () => {
+    const ed = selected()
+
+    expect(dropBlock(B, 4, 0)(ed.state, ed.view.dispatch)).toBe(true)
+    expect(shape(ed)).toEqual([
+      [A, 0],
+      [B, 0],
+      [C, 0],
+      [D, 1],
+      [E, 0],
+    ])
+    expect(dropBlock(B, 4, 0)(ed.state, ed.view.dispatch)).toBe(false)
+  })
+
+  it('of a block outside the selection carries that block alone', () => {
+    const ed = selected()
+
+    expect(dropBlock(D, 1, 1)(ed.state, ed.view.dispatch)).toBe(true)
+    expect(shape(ed)).toEqual([
+      [A, 0],
+      [D, 1],
+      [B, 1],
+      [C, 0],
+      [E, 0],
+    ])
+  })
+
+  it('lands where a drag of the first of them would, whichever is dragged, and no deeper than the tallest lets it', () => {
+    const deep: Row[] = Array.from({ length: MAX_BLOCK_DEPTH - 1 }, (_, i) => [
+      blockId(10 + i),
+      i,
+      'x',
+    ])
+    const ed = build([...ROWS, ...deep])
+    ed.commands.setTextSelection({ from: posIn(ed, 1, 0), to: posIn(ed, 2, 1) })
+
+    expect(dropTarget(ed.state, 2, 4, true, 0, INDENT)).toEqual({ slot: 5, depth: 1 })
+    expect(dropTarget(ed.state, 2, 3, true, 0, INDENT)).toEqual({ slot: 1, depth: 1 })
+    const last = ed.state.doc.childCount - 1
+    expect(dropTarget(ed.state, 1, last, true, 10_000, INDENT)?.depth).toBe(MAX_BLOCK_DEPTH - 2)
   })
 })
 

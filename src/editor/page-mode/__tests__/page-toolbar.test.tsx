@@ -74,6 +74,7 @@ function mount(todo: Record<string, string> = {}, blockMenuOpen = false) {
       setTodo: vi.fn(),
       setListStyle: vi.fn(),
       cyclePriority: vi.fn(),
+      cyclePriorities: vi.fn(),
       openDatePicker: vi.fn(),
       openDateLinkPicker: vi.fn(),
       openPropertyDrawer: vi.fn(),
@@ -182,6 +183,14 @@ describe('PageToolbar', () => {
     select(second.editor, 0, 1)
     press(button(t('toolbar.todoToggle')))
     expect(second.actions.setTodo).toHaveBeenCalledWith([A, B], null)
+  })
+
+  it('priority steps each selected block’s', () => {
+    const { actions, editor: ed } = mount()
+    select(ed, 0, 1)
+    press(button(t('toolbar.cyclePriority')))
+    expect(actions.cyclePriorities).toHaveBeenCalledWith([A, B])
+    expect(actions.cyclePriority).not.toHaveBeenCalled()
   })
 
   it('priority, properties and the due date act on the caret block', () => {

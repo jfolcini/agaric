@@ -1034,6 +1034,16 @@ describe('the list marker', () => {
     expect(blockEl(container, B)).toHaveAttribute('data-list-item')
   })
 
+  it('marks a task as a list item for as long as it is one', () => {
+    const tasks = new FakeTasks()
+    const { container } = mount([[A, 0, 'one']], tasks)
+    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
+    act(() => tasks.setBlock(A, { todo_state: 'TODO' }))
+    expect(blockEl(container, A)).toHaveAttribute('data-list-item')
+    act(() => tasks.setBlock(A, { todo_state: null }))
+    expect(blockEl(container, A)).not.toHaveAttribute('data-list-item')
+  })
+
   it('a block’s view deleted stops listening to its marker', () => {
     const lists = new PageLists(
       { [B]: listStyle('bullet') },
@@ -1215,6 +1225,30 @@ describe('the task keys', () => {
     expect(tasks.openPropertyDrawer.mock.calls).toEqual([[B]])
     expect(tasks.openHistory.mock.calls).toEqual([[B]])
     expect(tasks.cycle).not.toHaveBeenCalled()
+  })
+
+  it('over several blocks act on each: a priority, TODO, and none once all are tasks', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'DONE' })
+    const { editor } = mount(
+      [
+        [A, 0, 'one'],
+        [B, 0, 'two'],
+        [C, 0, 'three'],
+      ],
+      tasks,
+    )
+    act(() => {
+      editor.commands.setTextSelection({ from: posIn(editor, 0, 1), to: posIn(editor, 1, 1) })
+    })
+    const states = () => [A, B, C].map((id) => tasks.blocks.get(id)?.todo_state ?? null)
+
+    expect(pressIn(editor, '2', { ctrlKey: true, shiftKey: true })).toBe(true)
+    expect([A, B, C].map((id) => tasks.blocks.get(id)?.priority ?? null)).toEqual(['2', '2', null])
+    expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
+    expect(states()).toEqual(['TODO', 'TODO', null])
+    expect(pressIn(editor, 'Enter', { ctrlKey: true })).toBe(true)
+    expect(states()).toEqual([null, null, null])
   })
 
   it('act on the block whose child the caret selects', () => {
