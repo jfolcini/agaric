@@ -114,6 +114,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   A page reached from somewhere has Back in the menu button's place (`PhoneBackButton`); the two never stand side by side.
   The journal's targets stand edge to edge, and what gives way goes in this order: under 412 px a week over two months shows numeric dates (9/28–10/4), under 400 px the bookmark moves into ⋮, under 380 px the mode loses its ▾, under 360 px the two arrows are 36 px wide, the one exception to the 44 px floor, the date is 12 px, and a week shows its days alone.
   A week over two years is numeric on every phone.
+  A day is "Wed 25" in this month; in another it is "Tue, Oct 13" where the row has room for it, else "Oct 13".
   *Today* never goes.
   On a phone on its side the bar hides while a block is typed in.
 - **One place for a page's bookmark and ⋮** (`PageBar`, #7610).

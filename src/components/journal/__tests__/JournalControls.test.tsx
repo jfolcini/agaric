@@ -12,7 +12,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
@@ -37,6 +37,12 @@ const mockedInvoke = vi.mocked(invoke)
 function pageRangeFetchCount(): number {
   return mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_journal_pages_in_range').length
 }
+
+/** The texts of the date chip; CSS shows one of them. */
+const shownTexts = () =>
+  [...screen.getByTestId('date-display').children].map((el) =>
+    el.textContent?.replaceAll(/\s/g, ' '),
+  )
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -354,19 +360,31 @@ describe('JournalControls', () => {
   // and the picker verb, so every `/open calendar picker/i` query still
   // resolves and a SR user still hears the unabbreviated date.
   it.each([
-    ['daily', 'Jun 15', 'Sun, Jun 15, 2025'],
-    ['monthly', 'Jun 2025', 'June 2025'],
-  ] as const)('in %s mode the calendar trigger shows %s and is named %s', (mode, short, full) => {
+    ['daily', ['Sun, Jun 15', 'Jun 15'], 'Sun, Jun 15, 2025'],
+    ['monthly', ['Jun 2025'], 'June 2025'],
+  ] as const)('in %s mode the calendar trigger shows %s and is named %s', (mode, texts, full) => {
     useJournalStore.setState({ mode, currentDate: new Date(2025, 5, 15) })
     render(<JournalControls />)
 
     const chip = screen.getByRole('button', { name: /open calendar picker/i })
     expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
-    expect(chip.textContent?.replaceAll(/\s/g, ' ')).toBe(short)
+    expect(shownTexts()).toEqual(texts)
     expect(chip).toHaveAccessibleName(`${full} · Open calendar picker`)
   })
 
-  // CSS shows one of the two; `e2e/phone-top-bar.spec.ts` measures which.
+  it('a day of this month needs no month on a phone, across a new year too', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 31, 23, 59) })
+    onTestFinished(() => void vi.useRealTimers())
+    useJournalStore.setState({ mode: 'daily', currentDate: new Date(2026, 11, 2) })
+    render(<JournalControls />)
+    expect(shownTexts()).toEqual(['Wed 2', 'Wed, Dec 2', 'Dec 2'])
+    act(() => {
+      useJournalStore.setState({ currentDate: new Date(2027, 0, 1) })
+    })
+    expect(shownTexts()).toEqual(['Fri, Jan 1', 'Jan 1'])
+  })
+
+  // CSS shows one of the texts; `e2e/phone-top-bar.spec.ts` measures which.
   it.each([
     ['within a month', new Date(2025, 5, 15), 'Jun 9–15', '9–15', 'max-[360px]'],
     ['across two', new Date(2026, 8, 30), 'Sep 28–Oct 4', '9/28–10/4', 'max-[412px]'],
@@ -390,7 +408,7 @@ describe('JournalControls', () => {
     try {
       useJournalStore.setState({ mode: 'daily', currentDate: new Date(2025, 10, 15) })
       render(<JournalControls />)
-      expect(screen.getByTestId('date-display')).toHaveTextContent(/^15\. Nov\.$/)
+      expect(screen.getByTestId('date-display')).toHaveTextContent(/15\. Nov\.$/)
     } finally {
       await i18n.changeLanguage('en')
     }
