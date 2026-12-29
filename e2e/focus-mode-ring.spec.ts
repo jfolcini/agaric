@@ -19,7 +19,7 @@ test('Focus mode started from the sidebar gives the notes the keys, without a ri
   await expect(notes).toHaveCSS('outline-style', 'none')
 })
 
-test('Focus mode started from the command palette draws no ring round the notes @editor @palette', async ({
+test('Focus mode started from the command palette draws no ring round the notes @editor @search', async ({
   page,
 }) => {
   await waitForBoot(page)

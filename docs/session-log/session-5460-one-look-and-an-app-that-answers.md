@@ -23,8 +23,8 @@ Traps:
 Review, all in what the fixes touched:
 
 - An embedded task's checkbox slot had grown on touch and its text had not: the row takes `--block-pad` too. Fixed.
-- Built-ins were shown by a translated name and searched by key: `matchesPropertyName` looks in both. A user can still create a property under the translated name of a built-in that the picker does not list. Fixed.
+- Built-ins were shown by a translated name and searched by key: `matchesPropertyName` looks in both. A translated name finds a property that is listed or held; one that is neither does not block it, so "Status" can still be created in German. Fixed.
 - Sizes in a bug report followed the app's language, and the report is English. Fixed.
 - `formatSize` is a second name of `formatBytes`. Kept: it was there before, and its tests hold it.
 
-Suites: whole Vitest and mock Playwright, the changed areas on the bridge, the smoke spec on WebKitGTK, and mutation of `agenda-sort`, `date-utils` and `history-utils` without a survivor.
+Suites: whole Vitest and mock Playwright, 20 bridge specs of the changed areas, the smoke spec on WebKitGTK, and mutation of `agenda-sort`, `date-utils` and `history-utils` without a survivor.

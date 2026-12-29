@@ -114,13 +114,14 @@ export function AddPropertyPopover({
     [isControlled, controlledOnOpenChange],
   )
 
-  // A name that is another spelling of a property's, or the one a listed property
-  // shows under, is that property.
-  const knownKeys = [...definitions.map((d) => d.key), ...heldKeys, ...NON_DELETABLE_PROPERTIES]
+  // A name that is another spelling of a property's, or the one a property listed
+  // or held shows under, is that property.
+  const inUse = [...definitions.map((d) => d.key), ...heldKeys]
+  const knownKeys = [...inUse, ...NON_DELETABLE_PROPERTIES]
   const spelled = knownSpelling(typedPropertyKey(defSearch), knownKeys)
   const typedName = foldForSearch(defSearch.trim())
-  const shown = definitions.find((d) => foldForSearch(formatPropertyName(d.key)) === typedName)
-  const newKey = shown && !knownKeys.includes(spelled) ? shown.key : spelled
+  const shown = inUse.find((key) => foldForSearch(formatPropertyName(key)) === typedName)
+  const newKey = shown !== undefined && !knownKeys.includes(spelled) ? shown : spelled
 
   // Unicode-aware fold. Both the filter and the
   // "exists-exact-match" check must agree on Unicode equivalence

@@ -111,15 +111,16 @@ describe('AddPropertyPopover', () => {
     )
     try {
       const user = userEvent.setup()
-      render(
+      const picker = (heldKeys: string[], keys: string[]) => (
         <AddPropertyPopover
-          heldKeys={[]}
-          definitions={[makeDef('meeting_date'), makeDef('rate')]}
+          heldKeys={heldKeys}
+          definitions={keys.map((key) => makeDef(key))}
           onAdd={vi.fn()}
           open
           onOpenChange={vi.fn()}
-        />,
+        />
       )
+      const { rerender } = render(picker([], ['meeting_date', 'rate']))
       const search = screen.getByLabelText(t('pageProperty.searchLabel'))
       for (const typed of ['tag des', 'Tag des Treffens', 'meeting']) {
         await user.clear(search)
@@ -131,6 +132,11 @@ describe('AddPropertyPopover', () => {
           typed === 'Tag des Treffens' ? 0 : 1,
         )
       }
+
+      rerender(picker(['meeting_date'], ['rate']))
+      await user.clear(search)
+      await user.type(search, 'Tag des Treffens')
+      expect(screen.getByRole('button', { name: /^Create/ })).toHaveTextContent('meeting_date')
     } finally {
       i18n.addResource('en', 'translation', 'propertiesView.builtinName.meetingDate', english)
     }

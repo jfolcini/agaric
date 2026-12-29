@@ -181,7 +181,7 @@ test.describe('Language preference @settings @editor @journal', () => {
   })
 })
 
-test('in German, the lists, menus and dates of every day hold no English @settings @journal @pages @history @editor', async ({
+test('in German, the lists, menus and dates of every day hold no English @settings @journal @pages @editor', async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('agaric-language', 'de'))
