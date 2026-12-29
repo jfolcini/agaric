@@ -80,6 +80,38 @@ test.describe('desktop chrome @mobile', () => {
     expect((await box(appHeader(page))).h, 'page header').toBe(48)
   })
 
+  test('a right click opens the browser’s menu, with its Reload, only on what it can copy or paste', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    const opensBrowserMenu = async (on: Locator): Promise<boolean> => {
+      const prevented = page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const heard = (e: Event) => setTimeout(() => resolve(e.defaultPrevented))
+            window.addEventListener('contextmenu', heard, { capture: true, once: true })
+          }),
+      )
+      await on.click({ button: 'right', position: { x: 12, y: 12 } })
+      return !(await prevented)
+    }
+    expect(await opensBrowserMenu(appHeader(page))).toBe(false)
+    expect(await opensBrowserMenu(page.locator('[data-slot="sidebar-footer"]'))).toBe(false)
+
+    await page.keyboard.press('Control+k')
+    const field = page.getByRole('dialog').getByRole('combobox')
+    await expect(field).toBeFocused()
+    expect(await opensBrowserMenu(field)).toBe(true)
+    await page.keyboard.press('Escape')
+
+    await navigateToView(page, 'Settings')
+    const heading = page.getByRole('heading', { level: 1 })
+    expect(await opensBrowserMenu(heading)).toBe(false)
+    await heading.selectText()
+    expect(await opensBrowserMenu(heading)).toBe(true)
+  })
+
   test('the space stripe is 2px', async ({ page }) => {
     await waitForBoot(page)
     expect((await box(page.getByTestId('space-top-stripe'))).h).toBe(2)

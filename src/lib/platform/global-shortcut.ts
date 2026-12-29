@@ -28,12 +28,25 @@ export async function registerGlobalShortcut(
   callback: () => void,
 ): Promise<void> {
   if (isMobilePlatform()) return
-  const { register } = await import('@tauri-apps/plugin-global-shortcut')
-  await register(accelerator, (event) => {
-    // The plugin emits both `Pressed` and `Released` — fire the user
-    // callback once per logical activation only.
-    if (event.state === 'Pressed') callback()
-  })
+  const { register, unregister } = await import('@tauri-apps/plugin-global-shortcut')
+  const bind = () =>
+    register(accelerator, (event) => {
+      // The plugin emits both `Pressed` and `Released` — fire the user
+      // callback once per logical activation only.
+      if (event.state === 'Pressed') callback()
+    })
+  try {
+    await bind()
+  } catch (conflict) {
+    // A page loaded again finds the chord held by the page before it, whose callback is gone.
+    // Held by another app, it fails again.
+    try {
+      await unregister(accelerator)
+    } catch {
+      throw conflict
+    }
+    await bind()
+  }
 }
 
 /**
