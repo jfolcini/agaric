@@ -220,7 +220,7 @@ Changing the scanned column (stripped vs raw) is a deliberate out-of-scope behav
 
 ### Frontend rendering
 
-`SearchResultBlockRow` and the palette's `SearchModeGroups` draw `row.snippet` through `SnippetHighlight`, never `dangerouslySetInnerHTML`. A palette row is one line and a phone's Search row two, so there `maxLead` cuts a long text before the first match to its last words, which keeps the match in sight. `match_offsets` index the raw `content`, ids and markup included: they are for the MCP `search` tool, whose callers edit that text.
+`SearchResultBlockRow` and the palette's `SearchModeGroups` draw `row.snippet` through `SnippetHighlight`, never `dangerouslySetInnerHTML`. A palette row is one line and a Search row two, so `maxLead` cuts a long text before the first match to its last words, which keeps the match in sight; a result list wide enough for the whole text shows it (`wholeWhenWide`). `match_offsets` index the raw `content`, ids and markup included: they are for the MCP `search` tool, whose callers edit that text.
 
 ### History store
 

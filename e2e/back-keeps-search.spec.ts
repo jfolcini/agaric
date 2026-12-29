@@ -91,4 +91,32 @@ test.describe('A return to Search is ready for the next words @search @pages', (
     await expect(page.getByRole('combobox', { name: 'Search blocks' })).toHaveValue(picked)
     await expect(page.getByTestId('search-result-count-summary')).toBeVisible()
   })
+
+  test('text selected over two blocks is searched for on one line', async ({ page }) => {
+    await page.evaluate(() => {
+      const [a, b] = document.querySelectorAll('[data-testid="block-static"]')
+      if (a && b) getSelection()?.setBaseAndExtent(a, 0, b, b.childNodes.length)
+    })
+    const picked = await page.evaluate(() => String(getSelection()).trim())
+    expect(picked).toContain('\n')
+
+    await page.keyboard.press('Control+Shift+f')
+
+    await expect(page.getByRole('combobox', { name: 'Search blocks' })).toHaveValue(
+      picked.replace(/\s+/g, ' '),
+    )
+  })
+
+  test('the shortcut goes back to the field from the results', async ({ page }) => {
+    await page.keyboard.press('Control+Shift+f')
+    await expect(page.locator('[data-testid^="search-result-row-"]').first()).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    const field = page.getByRole('combobox', { name: 'Search blocks' })
+    await expect(field).not.toBeFocused()
+
+    await page.keyboard.press('Control+Shift+f')
+    await expect(field).toBeFocused()
+    await page.keyboard.type('bread')
+    await expect(field).toHaveValue('bread')
+  })
 })

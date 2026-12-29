@@ -205,6 +205,14 @@ test.describe('Search sheet (mobile viewport) @search @mobile', () => {
     await expect.poll(() => marked('find-match')).toEqual(['block', 'block'])
   })
 
+  test('closing find gives the focus to the page', async ({ page }) => {
+    await waitForBoot(page)
+    await openPageMobile(page, 'Getting Started')
+    await openFindInPageMobile(page)
+    await page.getByTestId('search-sheet').getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('#main-content')).toBeFocused()
+  })
+
   test('Find in page in a journal day’s ⋮ opens it on the day, ready to type', async ({ page }) => {
     await waitForBoot(page)
     await openFindInPageMobile(page)

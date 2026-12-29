@@ -142,6 +142,13 @@ export function SearchSheet(): React.ReactElement {
         // Suppress Radix's default first-focus — both embedded
         // surfaces auto-focus their own inputs.
         onOpenAutoFocus={(e: Event) => e.preventDefault()}
+        // The menu row that opened find is gone, so the page takes the focus. The match is not
+        // selected in its block, as it is on a desktop: that would bring the keyboard up.
+        onCloseAutoFocus={(e: Event) => {
+          if (mode !== 'in-page') return
+          e.preventDefault()
+          document.getElementById('main-content')?.focus({ preventScroll: true })
+        }}
         // Preserve action-menu Escape semantics for the embedded
         // palette: when the menu is open, Escape goes to the menu,
         // not the sheet.

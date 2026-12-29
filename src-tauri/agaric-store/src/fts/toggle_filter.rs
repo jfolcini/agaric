@@ -821,7 +821,8 @@ fn marked_snippet(text: &str, marks: &[(usize, usize)]) -> String {
     } else {
         let first = marks.first().map_or(0, |mark| mark.0);
         let before = text.char_indices().take_while(|&(at, _)| at < first);
-        before.count().saturating_sub(SNIPPET_LEAD_CHARS)
+        let lead = before.count().saturating_sub(SNIPPET_LEAD_CHARS);
+        lead.min(length - SNIPPET_WHOLE_CHARS)
     };
 
     let mut snippet = String::new();

@@ -133,8 +133,20 @@ describe('SnippetHighlight', () => {
     expect(shown(snippet, 24)).toBe('…the walls before the guests arrive on Friday')
     expect(shown(snippet, 40)).toBe(`${lead} the guests arrive on Friday`)
     expect(shown(snippet)).toBe(`${lead} the guests arrive on Friday`)
-    expect(shown(`${'長'.repeat(30)}${OPEN}京${CLOSE}都`, 24)).toBe(`…${'長'.repeat(24)}京都`)
+    expect(shown(`${'長'.repeat(30)}${OPEN}京${CLOSE}都`, 24)).toBe(`…${'長'.repeat(12)}京都`)
+    expect(shown(`${'長'.repeat(30)} ${OPEN}京${CLOSE}`, 24)).toBe(`…${'長'.repeat(11)} 京`)
     expect(shown(lead, 24)).toBe(lead)
+  })
+
+  it('keeps the whole text for a list with the room, except one too wide for any', () => {
+    const cutWhenWide = (lead: string) => {
+      const { container } = render(
+        <SnippetHighlight snippet={`${lead}${OPEN}x${CLOSE}`} maxLead={24} wholeWhenWide />,
+      )
+      return container.querySelector('.hidden')?.textContent
+    }
+    expect(cutWhenWide('We agreed to paint the walls before the ')).toBe('We agreed to paint ')
+    expect(cutWhenWide('長'.repeat(101))).toBeUndefined()
   })
 
   it('escapes literal `<` and `&` via React (text content, not parsed HTML)', () => {

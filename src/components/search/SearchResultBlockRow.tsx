@@ -65,8 +65,9 @@ export interface SearchResultBlockRowProps {
   dataIndex?: number
 }
 
-/** The letters before the match that leave it in sight on a phone's two lines. */
+/** The letters before the match that leave it in sight on the two lines of a narrow row. */
 const PHONE_LEAD = 60
+const DESKTOP_LEAD = 110
 
 function SearchResultBlockRowImpl({
   row,
@@ -129,7 +130,8 @@ function SearchResultBlockRowImpl({
           {row.snippet ? (
             <SnippetHighlight
               snippet={row.snippet}
-              maxLead={phoneLayout ? PHONE_LEAD : undefined}
+              maxLead={phoneLayout ? PHONE_LEAD : DESKTOP_LEAD}
+              wholeWhenWide
             />
           ) : row.content ? (
             // A filter-only search, which sends no snippet. The

@@ -95,15 +95,16 @@ export function parseSnippet(snippet: string | null | undefined): SnippetFragmen
   })
 }
 
-/**
- * `fragments` with a text before the first mark that is longer than `maxLead`
- * letters cut to its last words, so a row that cuts at its edge still shows the match.
- */
-function trimLead(fragments: SnippetFragment[], maxLead: number): SnippetFragment[] {
-  const [lead, ...rest] = fragments
-  if (!lead || lead.marked || rest.length === 0 || lead.text.length <= maxLead) return fragments
-  const tail = Array.from(lead.text).slice(-maxLead).join('')
-  return [{ text: `…${tail.slice(tail.indexOf(' ') + 1)}`, marked: false }, ...rest]
+/** A Chinese, Japanese or Korean letter, and an emoji, is as wide as two others. */
+function widthOf(letters: string[]): number {
+  return letters.reduce((width, letter) => width + (letter >= '\u2E80' ? 2 : 1), 0)
+}
+
+/** How many of `letters` to cut from the front for the rest to fit `room`: up to a word's start near by. */
+function cutToFit(letters: string[], room: number): number {
+  let from = letters.length
+  while (from > 0 && widthOf(letters.slice(from - 1)) <= room) from--
+  return from === 0 ? 0 : from + letters.slice(from, from + 8).indexOf(' ') + 1
 }
 
 export interface SnippetHighlightProps {
@@ -111,9 +112,14 @@ export interface SnippetHighlightProps {
   snippet: string | null | undefined
   /** Optional className applied to the wrapping span (default: none). */
   className?: string
-  /** For a narrow row: the letters that may stand before the first mark. */
+  /** The letters that may stand before the first mark, for a row that cuts its text to show it. */
   maxLead?: number | undefined
+  /** A result list with room for a whole short block on two lines shows it all. */
+  wholeWhenWide?: boolean
 }
+
+/** What a list of 44rem has room for on two lines. */
+const WIDE_LEAD = 200
 
 /**
  * Render a snippet string as alternating `<span>` / `<mark>` React nodes.
@@ -124,10 +130,19 @@ export function SnippetHighlight({
   snippet,
   className,
   maxLead = Infinity,
+  wholeWhenWide = false,
 }: SnippetHighlightProps): React.ReactElement {
-  const fragments = trimLead(parseSnippet(snippet), maxLead)
+  const fragments = parseSnippet(snippet)
+  const [first] = fragments
+  const lead = first && !first.marked && fragments.length > 1 ? Array.from(first.text) : []
+  const cut = cutToFit(lead, maxLead)
+  const whole = wholeWhenWide && widthOf(lead) <= WIDE_LEAD
   return (
     <span className={className}>
+      {cut > 0 && whole && (
+        <span className="hidden @min-[44rem]/task-list:inline">{lead.slice(0, cut).join('')}</span>
+      )}
+      {cut > 0 && <span className={whole ? '@min-[44rem]/task-list:hidden' : undefined}>…</span>}
       {fragments.map((fragment, idx) => {
         const key = `${idx}-${fragment.marked ? 'm' : 't'}`
         if (fragment.marked) {
@@ -137,7 +152,9 @@ export function SnippetHighlight({
             </mark>
           )
         }
-        return <span key={key}>{fragment.text}</span>
+        return (
+          <span key={key}>{idx === 0 && cut > 0 ? lead.slice(cut).join('') : fragment.text}</span>
+        )
       })}
     </span>
   )

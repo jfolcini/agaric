@@ -1712,7 +1712,8 @@ async fn a_short_block_is_shown_whole_and_a_long_one_around_its_match() {
                     with the two tins of white that are left over from the hall upstairs";
     let filler = "lorem ".repeat(60);
     let long = format!("{filler}kitchen xy {filler}");
-    seed_short_term_blocks(&pool, &[sentence, &long]).await;
+    let late = format!("{filler}ends in zx");
+    seed_short_term_blocks(&pool, &[sentence, &long, &late]).await;
 
     let marked = sentence.replace("kitchen", "[kitchen]");
     for (query, whole_word) in [("kitchen", false), ("kitchen", true)] {
@@ -1733,6 +1734,17 @@ async fn a_short_block_is_shown_whole_and_a_long_one_around_its_match() {
     assert!(
         cut.starts_with('…') && cut.contains("kitchen [xy] lorem"),
         "{cut}"
+    );
+    let end = snippets(&pool, "zx", SearchToggles::default()).await;
+    let cut = end[0].as_deref().unwrap();
+    assert!(
+        cut.starts_with('…') && cut.ends_with("lorem ends in [zx]"),
+        "{cut}"
+    );
+    assert_eq!(
+        cut.chars().count(),
+        1 + 200 + 2,
+        "as long as any other: {cut}"
     );
 }
 

@@ -121,7 +121,17 @@ test.describe('Search matches block text as the editor shows it (#6277) @search'
   test('a sentence reads whole in its row', { tag: '@real-only' }, async ({ page }) => {
     const [id] = await seedSearchBlocks(page, [{ content: SENTENCE }])
     await expectSearchListed(page, 'zirconia', [id as string])
-    await expect(page.getByTestId(`search-result-row-${id}`)).toHaveText(SENTENCE)
+    await expect(page.getByTestId(`search-result-row-${id}`)).toHaveText(SENTENCE, {
+      useInnerText: true,
+    })
+  })
+
+  test('the found word is in sight in a narrow window', { tag: '@real-only' }, async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 700 })
+    const long = `${'We agreed to paint the hall before the guests arrive. '.repeat(3)}Mind the zirconia`
+    const [id] = await seedSearchBlocks(page, [{ content: long }])
+    await expectSearchListed(page, 'zirconia', [id as string])
+    await expectMarkInSight(page.getByTestId(`search-result-row-${id}`))
   })
 
   test(

@@ -109,6 +109,10 @@ test.describe('Search results — grouping + interaction @search', () => {
     const active = region.locator('[role="listbox"]:focus')
     const first = await region.getByRole('option').first().getAttribute('id')
 
+    // Among an IME's candidates the arrow is the IME's.
+    await field.dispatchEvent('keydown', { key: 'ArrowDown', isComposing: true })
+    await expect(field).toBeFocused()
+
     await field.press('ArrowDown')
     await expect(active).toHaveAttribute('aria-activedescendant', String(first))
     await page.keyboard.press('ArrowDown')

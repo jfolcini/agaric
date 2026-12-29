@@ -443,6 +443,17 @@ export function SearchPanel(): React.ReactElement {
   }, [])
   useRegisterPrimaryFocus(searchInputRef)
 
+  // The shortcut that opens this view goes back to the field from anywhere in it.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!matchesShortcutBinding(e, 'focusSearch')) return
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // Combobox a11y for the input. History and autocomplete are
   // mutually exclusive (history wants an empty query, autocomplete wants caret
   // content), so they share the input's combobox attrs.
@@ -587,6 +598,8 @@ export function SearchPanel(): React.ReactElement {
         }
       }
       if (cycling.handleKeyDown(e)) return
+      // An arrow among an IME's candidates is the IME's.
+      if (e.nativeEvent.isComposing) return
       if (e.key === 'ArrowDown' && !hasModifier(e) && focusFirstResult()) e.preventDefault()
     },
     [cycling, setQueryAndCaret, historyEntries, handleRemoveHistory, focusFirstResult],

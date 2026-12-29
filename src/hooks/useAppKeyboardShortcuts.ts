@@ -220,10 +220,10 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   return true
 }
 
-/** The text selected in the page, for a search to start with; `undefined` when there is none. */
+/** The text selected in the page, on one line, for a search to start with; `undefined` when there is none. */
 function selectedText(): string | undefined {
   const sel = typeof window !== 'undefined' ? window.getSelection?.() : null
-  return (sel && !sel.isCollapsed && sel.toString().trim()) || undefined
+  return (sel && !sel.isCollapsed && sel.toString().replace(/\s+/g, ' ').trim()) || undefined
 }
 
 /**
