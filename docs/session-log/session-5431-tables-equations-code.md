@@ -1,6 +1,6 @@
 # Session 5431 — Tables, equations and code edited without losing words
 
-Issue #8021: ten faults of tables, equations and code in block and page mode; the first ones replaced a user's words with the next letter typed.
+Issue #8021: eleven faults of tables, equations, code and diagrams in block and page mode; the first ones replaced a user's words with the next letter typed.
 
 ## What was decided
 
@@ -12,6 +12,7 @@ Issue #8021: ten faults of tables, equations and code in block and page mode; th
 - **After an equation just written, block mode's Enter still starts the next block** (`writtenMath`). A typed `$$ … $$` stays selected, so the next Enter opened its LaTeX instead; `math-katex.spec.ts` caught it. Page mode has no such exception: there Enter over a selection splits the block, which deletes the equation.
 - **The table handles go only on a touch phone**, not in a narrow window with a mouse, where they fit. On a touch tablet they keep their 36 px and stand clear of the cells by their hit area's overhang.
 - `PageTableBubble` is deleted: the toolbar's *Table* menu shows wherever it did.
+- **A diagram's source writes its caret back when it shows** (R2-01, added to the issue while the branch was in review). The caret is set while the source is hidden: WebKit drops it always, Chromium after *Show diagram*. Clearing the browser's selection first makes ProseMirror's `focus` write its own.
 
 ## Traps
 
@@ -24,3 +25,4 @@ Issue #8021: ten faults of tables, equations and code in block and page mode; th
 - vitest over `src/editor`, `src/components/editor`, `editor-toolbar`, `canvas`, `RichContentRenderer`, `src/lib/i18n` and `src/lib/__tests__`: green.
 - The editor, table, paste and page-mode specs on the built app: green after three repairs. `math-katex.spec.ts` found the Enter fault above; `table-cell-paragraphs-6530.spec.ts` asserted the old Enter in a cell; the new spec blurred the editor before it had the focus back from the LaTeX field, which now has its own wait (`closeSource`), five repeats green.
 - Stryker on the changed lines of `html-paste`, `page-keys` and `page-paste`: no survivor. One on `page-paste` showed that a special case for a file beside the cells could never run, so it was deleted.
+- The diagram fix: `page-mode-reveal.e2e.ts` on the real app, its new `it` red without the fix (what was typed never reached the source) and the whole file green with it; `mermaid-roundtrip.spec.ts` the same in Chromium for *Edit source*.
