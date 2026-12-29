@@ -22,6 +22,7 @@ vi.mock('@/lib/logger', () => ({
 
 vi.mock('d3-drag', () => ({
   drag: vi.fn(() => ({
+    touchable: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
   })),
 }))

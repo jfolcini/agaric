@@ -19,6 +19,7 @@ import {
   DEFAULT_WIDTH,
   fitTransform,
   type GSel,
+  recentreTransform,
   reducedMotionDuration,
   revealTransform,
   setupZoomBehavior,
@@ -30,7 +31,8 @@ import {
 export interface UseGraphZoomResult {
   /**
    * Wire the zoom behavior + keyboard shortcut to the rendered SVG/`g`
-   * selection, starting from `initial` when the view comes back.
+   * selection, starting from `initial` when the view comes back, `fitted` when
+   * that was still its last fit.
    * The fit shortcut calls `fitShortcut`, and every zoom that ends calls
    * `onZoomEnd`. Call inside the orchestrator's effect after render and
    * invoke the returned cleanup on effect teardown.
@@ -40,23 +42,30 @@ export interface UseGraphZoomResult {
     g: GSel,
     fitShortcut: () => void,
     onZoomEnd: () => void,
-    initial?: ZoomTransform,
+    initial?: { transform: ZoomTransform; fitted: boolean },
   ) => () => void
   zoomIn: () => void
   zoomOut: () => void
-  /** Zoom and pan so every node in `nodes` is in view; returns the zoom it eases to. */
-  fitToView: (nodes: readonly SimulationNodeDatum[]) => ZoomTransform | null
+  /** Zoom and pan so every node in `nodes` is in view. */
+  fitToView: (nodes: readonly SimulationNodeDatum[]) => void
+  /** Whether the view is still as it was last fitted, or on its way there. */
+  isFitted: () => boolean
+  /** Keep the middle of the view in the middle of a canvas grown by `dw` × `dh`. */
+  recentre: (dw: number, dh: number) => void
   /** Pan, at the current scale, to centre `node` when it is off screen. */
   reveal: (node: SimulationNodeDatum) => void
 }
 
 export function useGraphZoom(svgRef: React.RefObject<SVGSVGElement | null>): UseGraphZoomResult {
   const zoomBehaviorRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null)
+  // Holds the SVG itself: the layout is kept on unmount, when `svgRef` is already empty.
+  const fitRef = useRef<{ svg: SVGSVGElement; target: ZoomTransform; easing: boolean } | null>(null)
 
   const attach = useCallback<UseGraphZoomResult['attach']>(
     (svg, g, fitShortcut, onZoomEnd, initial) => {
       const zoomBehavior = setupZoomBehavior(svg, g, onZoomEnd)
-      if (initial) zoomBehavior.transform(select(svg), initial)
+      if (initial) zoomBehavior.transform(select(svg), initial.transform)
+      fitRef.current = initial?.fitted ? { svg, target: initial.transform, easing: false } : null
       zoomBehaviorRef.current = zoomBehavior
       const handleZoomKey = createZoomKeyHandler(svg, zoomBehavior, fitShortcut)
       svg.addEventListener('keydown', handleZoomKey)
@@ -88,19 +97,42 @@ export function useGraphZoom(svgRef: React.RefObject<SVGSVGElement | null>): Use
   const fitToView = useCallback<UseGraphZoomResult['fitToView']>(
     (nodes) => {
       const svg = svgRef.current
-      if (!svg) return null
+      if (!svg) return
       const target = fitTransform(
         nodes,
         svg.clientWidth || DEFAULT_WIDTH,
         svg.clientHeight || DEFAULT_HEIGHT,
       )
+      const fit = { svg, target, easing: true }
+      fitRef.current = fit
       zoomBehaviorRef.current?.transform(
-        select(svg).transition().duration(reducedMotionDuration(ZOOM_FIT_DURATION_MS)),
+        select(svg)
+          .transition()
+          .duration(reducedMotionDuration(ZOOM_FIT_DURATION_MS))
+          .on('end.fit interrupt.fit cancel.fit', () => {
+            fit.easing = false
+          }),
         target,
       )
-      return target
     },
     [svgRef],
+  )
+
+  const isFitted = useCallback(() => {
+    const fit = fitRef.current
+    return fit !== null && (fit.easing || zoomTransform(fit.svg) === fit.target)
+  }, [])
+
+  const recentre = useCallback<UseGraphZoomResult['recentre']>(
+    (dw, dh) => {
+      const svg = svgRef.current
+      if (!svg) return
+      const fitted = isFitted()
+      const target = recentreTransform(zoomTransform(svg), dw, dh)
+      zoomBehaviorRef.current?.transform(select(svg), target)
+      if (fitted) fitRef.current = { svg, target, easing: false }
+    },
+    [svgRef, isFitted],
   )
 
   const reveal = useCallback<UseGraphZoomResult['reveal']>(
@@ -122,5 +154,5 @@ export function useGraphZoom(svgRef: React.RefObject<SVGSVGElement | null>): Use
     [svgRef],
   )
 
-  return { attach, zoomIn, zoomOut, fitToView, reveal }
+  return { attach, zoomIn, zoomOut, fitToView, isFitted, recentre, reveal }
 }

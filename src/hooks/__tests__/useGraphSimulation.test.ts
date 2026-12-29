@@ -104,6 +104,8 @@ vi.mock('d3-zoom', async (importOriginal) => ({
   zoom: vi.fn(() => ({
     extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
+    wheelDelta: vi.fn().mockReturnThis(),
+    filter: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
     scaleBy: vi.fn(),
     transform: vi.fn(),
@@ -113,6 +115,7 @@ vi.mock('d3-zoom', async (importOriginal) => ({
 
 vi.mock('d3-drag', () => ({
   drag: vi.fn(() => ({
+    touchable: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
   })),
 }))
@@ -852,6 +855,14 @@ describe('useGraphSimulation', () => {
       expect(transformsApplied()).toHaveLength(1)
     })
 
+    /** The transition of every fit so far has run out, as the mocked d3 never says. */
+    function endFitEasing(): void {
+      for (const { value } of vi.mocked(select).mock.results) {
+        const { calls } = (value as { on: { mock: { calls: [string, () => void][] } } }).on.mock
+        calls.find(([type]) => type.startsWith('end.fit'))?.[1]()
+      }
+    }
+
     /** The worker posts a frame of a layout still moving, and it is drawn. */
     function frame(points: typeof SETTLED): void {
       const worker = MockWorker.instances.at(-1) as InstanceType<typeof MockWorker>
@@ -894,6 +905,7 @@ describe('useGraphSimulation', () => {
         frame(SETTLED)
         expect(transformsApplied()).toEqual([fitTransform(first, 800, 600)])
 
+        endFitEasing()
         vi.mocked(zoomTransform).mockReturnValueOnce(
           moved ? zoomIdentity.scale(3) : (transformsApplied()[0] as ZoomTransform),
         )
@@ -936,6 +948,9 @@ describe('useGraphSimulation', () => {
             ['b', { x: 300, y: 210 }],
           ]),
           transform: kept,
+          fitted: false,
+          width: 800,
+          height: 600,
           settled: false,
         }),
         keep: () => {},

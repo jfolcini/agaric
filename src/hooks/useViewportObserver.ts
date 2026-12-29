@@ -48,7 +48,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import { PRINT_FILL } from '@/lib/print-fill'
+import { isPrintFilling, PRINT_FILL } from '@/lib/print-fill'
 import { scrollParentY } from '@/lib/scroll-parent'
 
 /**
@@ -132,7 +132,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
    */
   const offscreenIdsRef = useRef<Set<string>>(new Set())
   /** True from `PRINT_FILL` or `beforeprint` to `afterprint`: no row is a placeholder then. */
-  const printingRef = useRef(false)
+  const printingRef = useRef(isPrintFilling())
   /**
    * The scroll container the observer uses as its root — the nearest VERTICAL
    * scroller above a mounted row, or `null` for the viewport.

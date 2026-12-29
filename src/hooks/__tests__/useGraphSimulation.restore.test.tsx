@@ -6,7 +6,7 @@
  */
 
 import { act, render, waitFor } from '@testing-library/react'
-import { zoomIdentity } from 'd3-zoom'
+import { zoomIdentity, zoomTransform } from 'd3-zoom'
 import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -124,6 +124,9 @@ const KEPT: GraphLayout = {
     ['b', { x: 300, y: 210 }],
   ]),
   transform: zoomIdentity.translate(40, -25).scale(1.69),
+  fitted: false,
+  width: 800,
+  height: 600,
   settled: false,
 }
 
@@ -178,6 +181,7 @@ describe('useGraphSimulation — coming back to the graph (#5434)', () => {
     )
     expect(layout.kept?.transform).toEqual(fitted)
     expect(layout.kept?.settled).toBe(true)
+    expect(layout.kept?.fitted).toBe(true)
   })
 
   it('tells the simulation whether the kept layout had settled', () => {
@@ -205,8 +209,48 @@ describe('useGraphSimulation — coming back to the graph (#5434)', () => {
     )
 
     unmount()
-    expect(layout.kept?.positions).toEqual(KEPT.positions)
-    expect(layout.kept?.transform).toEqual(KEPT.transform)
+    expect(layout.kept).toEqual(KEPT)
+  })
+
+  // The test canvas is 800 × 600: this layout was kept in a window twice as wide.
+  it('comes back with its middle in the middle of a canvas of another size (#8028)', () => {
+    const wide = { ...KEPT, width: 1600, settled: true }
+    const { container } = render(<Graph nodes={[A, B]} layout={memoryLayout(wide)} />)
+
+    expect(paintedAt(container)).toEqual({
+      Alpha: 'translate(-280,80)',
+      Beta: 'translate(-100,210)',
+    })
+    // 800 was the middle of it, at 40 + 1.69 × 800 on screen; 400 is now.
+    const view = zoomTransform(container.querySelector('svg') as SVGSVGElement)
+    expect(view.k).toBe(1.69)
+    expect(view.applyX(400)).toBeCloseTo(40 + 1.69 * 800 - 400)
+    expect(view.applyY(300)).toBeCloseTo(-25 + 1.69 * 300)
+  })
+
+  it('is fitted again on a canvas of another size only when it was left as fitted (#8028)', async () => {
+    const points: [number, number][] = [
+      [-280, 80],
+      [-100, 210],
+    ]
+    const refit = fitTransform(
+      points.map(([x, y]) => ({ x, y })),
+      800,
+      600,
+    )
+    for (const fitted of [true, false]) {
+      const wide = { ...KEPT, fitted, width: 1600, settled: true }
+      const layout = memoryLayout(wide)
+      const { container, unmount } = render(<Graph nodes={[A, B]} layout={layout} />)
+      const svg = container.querySelector('svg') as SVGSVGElement
+      const before = zoomTransform(svg)
+      act(() => RecordingWorker.last?.settle(points))
+      if (fitted) await waitFor(() => expect(zoomTransform(svg)).toEqual(refit))
+      else expect(zoomTransform(svg)).toBe(before)
+      unmount()
+      expect(layout.kept?.fitted).toBe(fitted)
+      expect(layout.kept?.width).toBe(800)
+    }
   })
 
   it('a node added in between starts and is painted at the centre, not the corner, so the layout starts warm', () => {

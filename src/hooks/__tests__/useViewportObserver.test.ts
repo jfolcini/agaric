@@ -17,7 +17,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { ViewportObserver } from '@/hooks/useViewportObserver'
 import { HYDRATION_ROWS_PER_FRAME, useViewportObserver } from '@/hooks/useViewportObserver'
-import { PRINT_FILL } from '@/lib/print-fill'
+import { fillPageForPrint, PRINT_FILL } from '@/lib/print-fill'
 
 // -- Minimal renderHook (no external deps needed) -----------------------------
 
@@ -1173,6 +1173,17 @@ describe('useViewportObserver', () => {
     act(() => void window.dispatchEvent(new Event('afterprint')))
     expect(result.current.isOffscreen('A')).toBe(true)
     unmount()
+  })
+
+  it('shows every row of a list that mounts while a print waits, to afterprint', async () => {
+    const filled = fillPageForPrint()
+    const { result, unmount } = renderHook(() => useViewportObserver())
+    expect(result.current.isOffscreen('A', true)).toBe(false)
+
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(result.current.isOffscreen('A', true)).toBe(true)
+    unmount()
+    await filled
   })
 
   it('counts an unattached row as off-screen only when it starts off-screen (#5329)', () => {
