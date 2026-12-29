@@ -123,6 +123,21 @@ function effectiveUndoTarget(entry: MockOpLogEntry): MockOpLogEntry {
   return (JSON.parse(entry.payload) as { re_applied?: MockOpLogEntry }).re_applied ?? entry
 }
 
+/** `refuse_taking_a_shown_file` over a step's results. */
+function refusingShownFiles<R extends Record<string, unknown>>(results: R[]): R[] {
+  for (const { new_op_ref } of results) {
+    const op = opLog.find((o) => o.seq === (new_op_ref as { seq: number }).seq)
+    if (op?.op_type !== 'delete_attachment') continue
+    const { attachment_id: id } = JSON.parse(op.payload) as { attachment_id: string }
+    for (const [blockId, block] of blocks) {
+      if (((block['content'] as string | null) ?? '').includes(`attachment:${id}`)) {
+        throw validationRejection(`the file this would delete is shown in block '${blockId}'`)
+      }
+    }
+  }
+  return results
+}
+
 /** The sentinel `page_id` that asks `list_page_history` for the WHOLE op log
  *  rather than one page's subtree (`pagination::list_page_history`). */
 const GLOBAL_HISTORY_PAGE_ID = '__all__'
@@ -452,10 +467,12 @@ export const historyHandlers = {
     const pageId = a['pageId'] as string
     const group = enumerateUndoGroup(pageId, since, windowMs, pageSubtreeIds(pageId))
     // A tag's rename and its page's are reverted together.
-    return withTagPathPartners(group.map(effectiveUndoTarget)).map(applyUndoForTarget)
+    return refusingShownFiles(
+      withTagPathPartners(group.map(effectiveUndoTarget)).map(applyUndoForTarget),
+    )
   }),
 
-  redo_page_op: (args) => {
+  redo_page_op: allOrNothing((args) => {
     const a = args as Record<string, unknown>
     const undoSeq = a['undoSeq'] as number
 
@@ -497,6 +514,7 @@ export const historyHandlers = {
     // `re_applied` rides along for `resolveUndoTarget`'s hop back to the
     // original.
     const newOp = pushOp(redoOpType, { ...redoPayload, re_applied: originalOp }, false)
+    refusingShownFiles([{ new_op_ref: newOp }])
     // BOTH identity fields name the UNDO row this call was handed, not the
     // original op it re-applies: `redo_page_op_inner` reads `reversed_op_type`
     // off `undo_row.op_type` and answers `undo_ref`, and `UndoResult`'s own doc
@@ -509,7 +527,7 @@ export const historyHandlers = {
       new_op_type: redoOpType,
       is_redo: true,
     }
-  },
+  }),
 
   // Ref-addressed single undo. The FE submits the exact `OpRef` it
   // captured from the mutation's `op_refs` response; validation + reversal
@@ -522,7 +540,9 @@ export const historyHandlers = {
     const opRef = a['opRef'] as { device_id: string; seq: number }
     const target = resolveUndoTarget(opRef)
     // Its partner goes too; the answer is the named op's.
-    const results = withTagPathPartners([target]).map((t) => applyUndoForTarget(t))
+    const results = refusingShownFiles(
+      withTagPathPartners([target]).map((t) => applyUndoForTarget(t)),
+    )
     return results.find((r) => {
       const reversed = r['reversed_op'] as { seq: number }
       return reversed.seq === target.seq
@@ -552,7 +572,9 @@ export const historyHandlers = {
     // Validate ALL before applying ANY (atomic-abort).
     const targets = newestFirst.map((ref) => resolveUndoTarget(ref))
     // A tag's rename and its page's are reverted together.
-    return withTagPathPartners(targets).map((target) => applyUndoForTarget(target))
+    return refusingShownFiles(
+      withTagPathPartners(targets).map((target) => applyUndoForTarget(target)),
+    )
   }),
 
   // `MIN(op_log.created_at)` in epoch ms. Not `opLog[0].created_at`: that is an

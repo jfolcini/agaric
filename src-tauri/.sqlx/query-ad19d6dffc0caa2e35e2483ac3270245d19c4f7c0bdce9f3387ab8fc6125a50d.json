@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.id AS \"id!: String\" FROM op_log deleted\n           JOIN blocks b ON instr(b.content, 'attachment:' || deleted.attachment_id) > 0\n           WHERE deleted.device_id = ?1 AND deleted.seq = ?2\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ad19d6dffc0caa2e35e2483ac3270245d19c4f7c0bdce9f3387ab8fc6125a50d"
+}

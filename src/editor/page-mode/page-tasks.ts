@@ -130,6 +130,8 @@ export interface PageTaskSource extends PageTaskActions {
   propertiesOf: (id: string) => InlineProperty[]
   /** Block `id`'s attachments. */
   attachmentsOf: (id: string) => AttachmentRow[]
+  /** The pictures its text has drawn, `now` among them (`PageAttachments`). */
+  picturesDrawn: (id: string, now: readonly string[]) => string[]
   /** How many blocks reference block `id`. */
   refCountOf: (id: string) => number
   /** The attached tags its text does not show. */
@@ -506,7 +508,10 @@ class PageBlockView implements NodeView {
       scheduledDate: shownDate(block?.scheduled_date),
       properties: this.tasks.propertiesOf(id),
       attachments,
-      inlineImages: attachments.length > 0 ? inlineImageIds(blockDocJson(this.node)) : [],
+      inlineImages:
+        attachments.length > 0
+          ? this.tasks.picturesDrawn(id, inlineImageIds(blockDocJson(this.node)))
+          : [],
       refCount: this.tasks.refCountOf(id),
       tagIds: this.tasks.tagsOf(id),
     })

@@ -14,7 +14,15 @@ import {
   type TypedHandlers,
   validationRejection,
 } from '@/lib/tauri-mock/handlers/shared'
-import { attachmentBytes, attachments, blocks, fakeId, pushOp } from '@/lib/tauri-mock/seed'
+import {
+  attachmentBytes,
+  attachments,
+  blocks,
+  fakeId,
+  opLog,
+  properties,
+  pushOp,
+} from '@/lib/tauri-mock/seed'
 
 /**
  * The backend's `ORDER BY created_at, id` (`list_attachments_inner` and the
@@ -92,6 +100,33 @@ function validateAttachmentFilename(filename: string): string {
   return trimmed
 }
 
+/** `delete_attachment_in_tx`. The BYTES are left to the GC pass: an undone delete must read them. */
+function deleteAttachment(id: string): { device_id: string; seq: number } {
+  const row = attachments.get(id)
+  if (!row) throw notFoundRejection(`attachment '${id}'`)
+  attachments.delete(id)
+  const { device_id, seq } = pushOp('delete_attachment', {
+    attachment_id: id,
+    fs_path: row['fs_path'],
+    filename: row['filename'],
+  })
+  return { device_id, seq }
+}
+
+const IMAGE_PROPERTIES = ['image_width', 'image_alignment', 'image_caption']
+
+/** Whether `delete_removed_pictures_inner` may take picture `id` of block `blockId`. */
+function isUnshown(id: string, blockId: string): boolean {
+  return (
+    attachments.get(id)?.['block_id'] === blockId &&
+    ![...blocks.values()].some((b) =>
+      ((b['content'] as string | null) ?? '').includes(`attachment:${id}`),
+    ) &&
+    !IMAGE_PROPERTIES.some((key) => properties.get(blockId)?.has(key)) &&
+    opLog.some((o) => o.op_type === 'add_attachment' && o.payload.includes(id))
+  )
+}
+
 export const attachmentsHandlers = {
   list_attachments: (args) => {
     const a = args as Record<string, unknown>
@@ -158,7 +193,7 @@ export const attachmentsHandlers = {
     }
     attachments.set(id, row)
     attachmentBytes.set(id, bytes)
-    pushOp('add_attachment', {
+    const { device_id, seq } = pushOp('add_attachment', {
       attachment_id: id,
       block_id: blockId,
       mime_type: mimeType,
@@ -166,7 +201,7 @@ export const attachmentsHandlers = {
       size_bytes: bytes.length,
       fs_path: fsPath,
     })
-    return row
+    return { ...row, op_refs: [{ device_id, seq }] }
   },
 
   // NOTE: `read_attachment` is NOT here — it returns a raw-byte
@@ -188,22 +223,16 @@ export const attachmentsHandlers = {
 
   delete_attachment: (args) => {
     const a = args as Record<string, unknown>
-    const id = a['attachmentId'] as string
-    const row = attachments.get(id)
-    if (!row) throw notFoundRejection(`attachment '${id}'`)
-    attachments.delete(id)
-    // The op records what was removed so a peer can reclaim the bytes; the
-    // BYTES themselves are left to the GC pass, which is why
-    // `delete_attachment_inner` takes its app-data dir as `_app_data_dir`.
-    // Dropping them here would let an undone delete restore a row whose
-    // `read_attachment` answers an empty buffer where the backend still has
-    // the file. `purge_block` is the path that does reclaim them.
-    pushOp('delete_attachment', {
-      attachment_id: id,
-      fs_path: row['fs_path'],
-      filename: row['filename'],
-    })
+    deleteAttachment(a['attachmentId'] as string)
     return null
+  },
+
+  delete_removed_pictures: (args) => {
+    const a = args as Record<string, unknown>
+    const unshown = (a['attachmentIds'] as string[])
+      .filter((id) => isUnshown(id, a['blockId'] as string))
+      .toSorted()
+    return { op_refs: unshown.map(deleteAttachment) }
   },
 
   rename_attachment: (args) => {
@@ -234,5 +263,6 @@ export const attachmentsHandlers = {
   | 'add_attachment_with_bytes'
   | 'read_attachment_meta'
   | 'delete_attachment'
+  | 'delete_removed_pictures'
   | 'rename_attachment'
 >

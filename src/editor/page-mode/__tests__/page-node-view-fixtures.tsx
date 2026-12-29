@@ -70,6 +70,7 @@ export class FakeTasks implements PageTaskSource {
   blockOf = (id: string) => this.blocks.get(id)
   propertiesOf = (id: string) => this.properties.get(id) ?? []
   attachmentsOf = (id: string) => this.attachments.of(id)
+  picturesDrawn = (id: string, now: readonly string[]) => this.attachments.drawnIn(id, now)
   refCountOf = (id: string) => this.refCounts.get(id) ?? 0
   tagsOf = (id: string) => this.tags.get(id) ?? []
   restingDayOf = () => this.restingDay

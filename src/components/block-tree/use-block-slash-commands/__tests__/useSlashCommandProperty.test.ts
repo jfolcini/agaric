@@ -617,6 +617,7 @@ describe('useSlashCommandProperty — attach', () => {
         size_bytes: 4,
         fs_path: 'attachments/att-1',
         created_at: 1_735_689_600_000,
+        op_refs: [],
       }),
     })
   }

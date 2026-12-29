@@ -37,11 +37,23 @@ function newPageId(): string {
   const created = dispatch('create_block', {
     parentId: null,
     blockType: 'page',
-    content: 'Uploads',
+    content: `Uploads ${opLog.length}`,
     position: null,
     scope: { kind: 'active', space_id: 'SPACE_PERSONAL' },
   }) as Record<string, unknown>
   return created['id'] as string
+}
+
+/** A line on a page of its own. */
+function newLineId(): string {
+  const created = dispatch('create_block', {
+    parentId: newPageId(),
+    blockType: 'content',
+    content: '',
+    position: null,
+    scope: { kind: 'active', space_id: 'SPACE_PERSONAL' },
+  }) as { id: string }
+  return created.id
 }
 
 describe('attachment add → undo → redo (mock-internal)', () => {
@@ -108,6 +120,51 @@ describe('attachment add → undo → redo (mock-internal)', () => {
 
     const restored = dispatch('read_attachment', { attachmentId }) as ArrayBuffer
     expect([...new Uint8Array(restored)]).toEqual([104, 105])
+  })
+
+  /** A picture attached to a new line, whose text shows it. */
+  function shownPicture(): { blockId: string; id: string; text: string; add: unknown } {
+    const blockId = newLineId()
+    const added = dispatch('add_attachment_with_bytes', {
+      blockId,
+      filename: 'cat.png',
+      mimeType: 'image/png',
+      bytes: 'aGk=',
+    }) as { id: string; op_refs: unknown[] }
+    const text = `![a cat](attachment:${added.id})`
+    dispatch('edit_block', { blockId, toText: text })
+    return { blockId, id: added.id, text, add: added.op_refs[0] }
+  }
+
+  it('keeps a removed picture while a text names it', () => {
+    const { blockId, id, text } = shownPicture()
+    const copy = newLineId()
+    dispatch('edit_block', { blockId: copy, toText: text })
+    const remove = () => dispatch('delete_removed_pictures', { blockId, attachmentIds: [id] })
+
+    expect(remove()).toEqual({ op_refs: [] })
+    dispatch('edit_block', { blockId, toText: 'gone' })
+    expect(remove()).toEqual({ op_refs: [] })
+    expect(dispatch('list_attachments', { blockId })).toHaveLength(1)
+
+    dispatch('edit_block', { blockId: copy, toText: 'gone too' })
+    const last = opLog.at(-1)?.seq as number
+    expect(remove()).toEqual({ op_refs: [{ device_id: 'mock-device', seq: last + 1 }] })
+    expect(dispatch('list_attachments', { blockId })).toEqual([])
+  })
+
+  it('refuses the undo of an add while a block names its file', () => {
+    const { blockId, text, add } = shownPicture()
+    const copy = newLineId()
+    dispatch('edit_block', { blockId: copy, toText: text })
+
+    expect(() => dispatch('undo_op', { opRef: add })).toThrow()
+    expect(dispatch('list_attachments', { blockId })).toHaveLength(1)
+
+    dispatch('edit_block', { blockId: copy, toText: 'gone' })
+    dispatch('edit_block', { blockId, toText: 'gone' })
+    dispatch('undo_op', { opRef: add })
+    expect(dispatch('list_attachments', { blockId })).toEqual([])
   })
 
   it('refuses to undo the delete of an attachment no op ever added', () => {

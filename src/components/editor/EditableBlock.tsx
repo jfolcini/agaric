@@ -35,6 +35,7 @@ import { dropDraft } from '@/lib/unsaved-edits'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { type PageBlockState, usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
+import { pictureInserted } from '@/stores/removed-pictures'
 import { latestUndoEntry } from '@/stores/undo'
 import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 
@@ -198,6 +199,7 @@ export async function processFileAttachments(
           .focus()
           .insertImage({ src: attachmentRef(row.id), alt: info.filename })
           .run()
+        pictureInserted(blockId, row)
       }
       notify.success(t('blockTree.attachedFileMessage', { filename: info.filename }))
     } catch (err) {
