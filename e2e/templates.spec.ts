@@ -92,7 +92,7 @@ test('the template picker leads to Templates, and what was typed stays @editor @
   await page.keyboard.press('End')
   await page.keyboard.type(' kept words ')
   const dialog = await openTemplatePicker(page)
-  await dialog.getByRole('button', { name: 'Manage templates…', exact: true }).click()
+  await dialog.getByRole('option', { name: 'Manage templates…', exact: true }).click()
   await expectViewLoaded(page, 'Templates')
 
   // Read back by id: a block still open in the editor is not a static one.
@@ -207,12 +207,53 @@ test.describe('Template picker via slash command @editor @pages', () => {
     await focusBlock(page)
     const dialog = await openTemplatePicker(page)
 
-    // Should show "Select a template" heading
-    await expect(dialog.getByText('Select a template')).toBeVisible()
-
     // The first child block's text, rendered without its Markdown
     await expect(dialog.getByText('Attendees', { exact: true })).toBeVisible()
     await expect(dialog).not.toContainText('##')
+  })
+
+  test('typing a name and Enter insert that template, from a list at the caret’s line', async ({
+    page,
+  }) => {
+    const template = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Weekly review',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'What went well',
+      parentId: template,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    await ipc(page, 'set_property', {
+      blockId: template,
+      key: 'template',
+      value: {
+        value_text: 'true',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+    await openPage(page, 'Getting Started')
+    await focusBlock(page)
+    const line = await page.getByTestId('block-editor').boundingBox()
+    const dialog = await openTemplatePicker(page)
+    await expect(dialog.getByRole('option')).toHaveCount(3)
+    const list = await dialog.boundingBox()
+    if (line === null || list === null) throw new Error('the block or the list has no box')
+    const below = list.y - (line.y + line.height)
+    const above = line.y - (list.y + list.height)
+    expect(Math.max(below, above)).toBeLessThan(40)
+
+    await page.keyboard.type('week')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Template inserted')).toBeVisible()
+    await expect(page.getByTestId('sortable-block').getByText('What went well')).toBeVisible()
   })
 
   test('Escape closes the template picker', async ({ page }) => {
@@ -223,6 +264,7 @@ test.describe('Template picker via slash command @editor @pages', () => {
     await page.keyboard.press('Escape')
 
     await expect(dialog).not.toBeVisible()
+    await expect(page.getByTestId('block-editor').locator('.ProseMirror')).toBeFocused()
   })
 })
 

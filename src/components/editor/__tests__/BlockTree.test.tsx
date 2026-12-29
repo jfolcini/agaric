@@ -10,7 +10,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
@@ -1824,9 +1824,8 @@ describe('BlockTree slash command wiring', () => {
     expect(results?.some((r) => r.id === 'table')).toBe(true)
   })
 
-  it('slash command dialog uses standard max-sm breakpoint', async () => {
+  it('/template opens the picker on the templates', async () => {
     seedPageWith('BLOCK_01')
-    useMockEditor = true
 
     renderBlockTree({ autoCreateFirstBlock: false })
 
@@ -1863,54 +1862,8 @@ describe('BlockTree slash command wiring', () => {
     await act(async () => {
       capturedOnSlashCommand?.({ id: 'template', label: 'TEMPLATE' })
     })
-
-    const dialog = await screen.findByRole('dialog')
-    const classes = dialog.className
-
-    expect(classes).not.toContain('max-[479px]')
-    expect(classes).toContain('max-sm:')
-  })
-
-  it('slash command dialog has responsive max-width', async () => {
-    seedPageWith('BLOCK_01')
-    useMockEditor = true
-
-    renderBlockTree({ autoCreateFirstBlock: false })
-
-    useBlockStore.setState({ focusedBlockId: 'BLOCK_01' })
-
-    await waitFor(() => {
-      expect(capturedOnSlashCommand).toBeDefined()
-    })
-
-    stubBlockTree({
-      query_by_property: () => ({
-        items: [makeBlockRow({ id: 'TPL_01', block_type: 'page', content: 'My Template' })],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }),
-      list_blocks: () => ({
-        items: [
-          makeBlockRow({
-            id: 'CHILD_01',
-            content: 'Template preview text',
-            parent_id: 'TPL_01',
-            position: 0,
-          }),
-        ],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }),
-    })
-
-    await act(async () => {
-      capturedOnSlashCommand?.({ id: 'template', label: 'TEMPLATE' })
-    })
-
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog.className).toContain('max-w-[calc(100vw-2rem)]')
+    const picker = await screen.findByRole('dialog', { name: t('slash.templatePicker') })
+    expect(await within(picker).findByRole('option', { name: /My Template/ })).toBeInTheDocument()
   })
 })
 
