@@ -158,10 +158,16 @@ export const references: Record<string, string> = {
   'tags.renamePlaceholder': 'Nom de l’étiquette',
   'tags.deleteTitle': 'Supprimer l’étiquette «\u00A0{{name}}\u00A0»\u00A0?',
   'tags.deleteDescription_one':
-    'Elle est retirée de {{count}} bloc. Cette action est irréversible.',
+    'Elle va dans la corbeille et est retirée de {{count}} bloc. La restaurer l’y remet.',
   'tags.deleteDescription_other':
-    'Elle est retirée de {{count}} blocs. Cette action est irréversible.',
+    'Elle va dans la corbeille et est retirée de {{count}} blocs. La restaurer l’y remet.',
+  'tags.deleteDescriptionUnused': 'Elle va dans la corbeille.',
   'tags.deleteConfirm': 'Supprimer l’étiquette',
+  'tags.deleted_one': '{{name}} supprimée de {{count}} bloc',
+  'tags.deleted_other': '{{name}} supprimée de {{count}} blocs',
+  'tags.deletedUnused': '{{name}} supprimée',
+  'tags.restored': 'Étiquette restaurée',
+  'tags.restoreFailed': 'Impossible de restaurer l’étiquette',
   'tagList.empty': 'Aucune étiquette pour l’instant. Saisissez un nom ci-dessus pour en créer une.',
   'taggedItems.title': 'Titre',
   'taggedItems.includeNested': 'Inclure les étiquettes imbriquées',
@@ -338,8 +344,6 @@ export const references: Record<string, string> = {
   'search.searching': 'Recherche…',
   'tags.addFailed': 'Impossible d’ajouter l’étiquette',
   'tags.deleteFailed': 'Impossible de supprimer l’étiquette',
-  'tags.purgeFailed':
-    'L’étiquette est dans la corbeille : impossible de la supprimer définitivement',
   'tags.createFailed': 'Impossible de créer l’étiquette',
   'references.panelLabel': 'Références',
   'unlinkedRefs.panelLabel': 'Mentions entrantes',

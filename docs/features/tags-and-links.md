@@ -28,6 +28,8 @@ Tags are first-class: each tag has its own page, reached from the **Tags** view.
   `Enter` opens the tag of the name you typed, else the first match, and creates the tag when nothing matches.
   The list sorts by name (*Alphabetical*) or by use (*Most used*), and keeps your choice on this device.
   A row opens its tag; its ⋮ recolours (*Set tag color*), renames (*Rename tag*) or deletes (*Delete tag*) it.
+  A deleted tag goes to the Trash, with *Undo*: it comes off its blocks, shows struck through where it is written in their text, and is back on all of them once restored.
+  It is not restored while another tag has its name.
 - **A tag's page** has, from the top, the tag's notes, what the tag is on, *Search everything under #tag*, and **Fields and bulk edit**.
 - **Notes on a tag**: *Add notes about this tag*, under the title, starts them.
   The notes are an ordinary page titled `Tag/<name>` (`Tag/projects/web` for the tag `projects/web`), listed and searched like any page; opened by itself it links back with **Notes of the tag #tag**.

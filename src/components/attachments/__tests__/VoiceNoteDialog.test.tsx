@@ -331,9 +331,14 @@ describe('VoiceNoteDialog', () => {
     render(<Harness />)
     await startRecording(user)
     act(() => recorder().emit(new Blob([new Uint8Array([1])])))
-    mockedInvoke.mockRejectedValueOnce({ kind: 'io', message: 'disk full' })
+    let full = true
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (full && cmd === 'add_attachment_with_bytes') throw new Error('disk full')
+      return dispatch(cmd, args)
+    })
     await user.click(screen.getByRole('button', { name: t('voiceNote.stop') }))
     await screen.findByRole('button', { name: t('voiceNote.retry') })
+    full = false
     await user.click(screen.getByRole('button', { name: t('ui.close') }))
 
     await waitFor(() => expect(screen.queryByTestId('voice-note-dialog')).not.toBeInTheDocument())
