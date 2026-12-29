@@ -1052,9 +1052,15 @@ describe('BugReportDialog', () => {
       expect(titleField()).toHaveValue('boomLost')
       crashed.unmount()
 
-      openAnew(crash)
+      const again = openAnew(crash)
       expect(titleField()).toHaveValue('boomLost')
       expect(descriptionField()).toHaveValue('at x.tsIt went away')
+      await user.click(screen.getByRole('button', { name: t('bugReport.cancel') }))
+      again.unmount()
+
+      openAnew()
+      expect(titleField()).toHaveValue('Lost')
+      expect(descriptionField()).toHaveValue('It went away')
     })
   })
 

@@ -198,6 +198,37 @@ for (const mode of ['blocks', 'one text', 'a canvas'] as const) {
   })
 }
 
+for (const mode of ['blocks', 'one text'] as const) {
+  test(`a reload that fails leaves a new page being written as ${mode} open @pages @editor`, async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    if (mode === 'one text') {
+      await page.evaluate(() => localStorage.setItem('agaric-edit-mode', 'page'))
+    }
+    await page.keyboard.press('Control+n')
+    await expect(page.getByRole('textbox', { name: 'New page title' })).toBeFocused()
+    await page.keyboard.type('Trip')
+    await page.keyboard.press('Enter')
+    const editor = page.locator('#main-content .ProseMirror')
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('Pack')
+
+    const readable = await failPageLoads(page)
+    await emitMockEvent(page, 'sync:complete', {
+      type: 'complete',
+      ops_received: 1,
+      ops_sent: 0,
+      changed_blocks: 1,
+    })
+    await expect(toast(page, 'Failed to load blocks')).toBeVisible()
+    await page.keyboard.type(' the bag')
+    await expect(editor).toHaveText('Pack the bag')
+    clearConsoleErrors(page)
+    await readable()
+  })
+}
+
 test('a day of the week that failed to load says so in its place, and Retry loads it @journal', async ({
   page,
 }) => {

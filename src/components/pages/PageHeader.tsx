@@ -558,7 +558,9 @@ export function PageHeader({
       enteredRef.current = true
       ;(e.target as HTMLElement).blur()
       enteredRef.current = false
-    } else if (e.key === 'Escape' && typedTitle?.refused) {
+    } else if (e.key === 'Escape' && typedTitle && typedTitle.renderedTitle !== title) {
+      // Only a refused title, changed since or not, is rendered for another one.
+      unsavedTitleRef.current = null
       setDraft(null)
     }
   }

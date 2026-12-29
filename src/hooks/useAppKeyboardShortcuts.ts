@@ -52,6 +52,7 @@ import {
   openNewPageDialog,
   TOGGLE_FOCUS_MODE_EVENT,
 } from '@/lib/overlay-events'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -518,6 +519,8 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleMouseHistoryNav(e: MouseEvent) {
       if (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD) return
       e.preventDefault()
+      // It would take away the page, and with it what a dialog over it holds.
+      if (isOverlayOpen()) return
       if (e.button === MOUSE_BACK) navigateBack()
       else navigateForward()
     }

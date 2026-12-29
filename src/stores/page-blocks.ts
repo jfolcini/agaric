@@ -163,14 +163,15 @@ function healStalePageReference(err: unknown, spaceId: string, pageId: string): 
  */
 function failedLoad(
   err: unknown,
-  { rootParentId, blocks, load }: PageBlockState,
+  { rootParentId, blocks, completedLoads, load }: PageBlockState,
   spaceId: string,
 ): Pick<PageBlockState, 'loading' | 'loadFailed'> {
   if (healStalePageReference(err, spaceId, rootParentId ?? '')) {
     return { loading: false, loadFailed: false }
   }
   logger.error('page-blocks', 'Failed to load blocks', { rootParentId: rootParentId ?? '' }, err)
-  const loadFailed = blocks.length === 0
+  // One read before and found empty may be what page mode is being typed into.
+  const loadFailed = blocks.length === 0 && completedLoads === 0
   if (!loadFailed) {
     notify.retry(i18n.t('error.loadBlocksFailed'), () => void load(), { id: 'load-blocks-failed' })
   }

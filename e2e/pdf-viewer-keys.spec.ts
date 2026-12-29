@@ -115,6 +115,23 @@ test.describe('Closing the PDF reader keeps what was marked in it @attachments',
     await expect(page.getByRole('dialog')).toBeHidden()
   })
 
+  test('Back does not take the page away under a comment that is not saved', async ({ page }) => {
+    await page.getByTestId('pdf-tool-comment').click()
+    await pinPdfComment(page, 1, 'Ask Ana')
+    await page.keyboard.press('Control+Alt+ArrowLeft')
+    await expect(page.locator('.freeTextEditor')).toHaveText('Ask Ana')
+
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(question(page)).toBeVisible()
+    await page.keyboard.press('Control+Alt+ArrowLeft')
+    await page.evaluate(() =>
+      document.body.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true })),
+    )
+    await question(page).getByRole('button', { name: 'Keep reading' }).click()
+    await expect(page.locator('.freeTextEditor')).toHaveText('Ask Ana')
+  })
+
   test('a press beside the reader with a comment being typed asks', async ({ page }) => {
     await page.getByTestId('pdf-tool-comment').click()
     await pinPdfComment(page, 1, 'Ask Ana')

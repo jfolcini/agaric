@@ -325,6 +325,10 @@ export function NewPageDialog({
                 clearCreateError()
                 search.schedule(e.target.value)
               }}
+              onFocus={({ target }) => {
+                // Typing replaces the title kept from before.
+                if (initialTitle === '' && title === startTitle) target.select()
+              }}
               placeholder={t('newPageDialog.placeholder')}
               aria-invalid={createError ? true : undefined}
               autoComplete="off"

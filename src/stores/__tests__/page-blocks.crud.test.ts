@@ -232,6 +232,15 @@ describe('PageBlockStore', () => {
       expect(store.getState()).toMatchObject({ loading: false, loadFailed: false })
     })
 
+    it('a failed reload of a page read as empty leaves it open: page mode may be writing in it', async () => {
+      stubInvoke(mockedInvoke, { load_page_subtree: () => subtreeResp([]) })
+      await store.getState().load()
+      stubInvoke(mockedInvoke, { load_page_subtree: () => Promise.reject(new Error('busy')) })
+      await store.getState().load()
+      expect(store.getState()).toMatchObject({ loading: false, loadFailed: false })
+      expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+
     it('#2926 — a failed reload keeps the rows and shows a retry toast whose action re-invokes load()', async () => {
       let call = 0
       // The ORDER is the subject: the reload fails, the toast's retry then

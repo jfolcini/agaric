@@ -382,6 +382,8 @@ describe('NewPageDialog', () => {
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Opener' }))
     expect(screen.getByRole('textbox')).toHaveValue('Garden')
+    await user.keyboard('Shopping')
+    expect(screen.getByRole('textbox')).toHaveValue('Shopping')
     await settleSearch()
 
     await user.click(screen.getByRole('button', { name: t('newPageDialog.cancel') }))

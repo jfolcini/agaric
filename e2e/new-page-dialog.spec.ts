@@ -182,17 +182,38 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
       await expect(titleInput(page)).toBeFocused()
       await page.keyboard.type('Weekend trip')
       await page.keyboard.press('Enter')
-      await page.keyboard.type('Pack the bag', { delay: 40 })
+      await page.keyboard.type('Pack')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('the bag', { delay: 40 })
       await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
-      await expect(page.locator('.ProseMirror')).toHaveText('Pack the bag')
+      const main = page.locator('#main-content')
+      await expect(main.getByText('Pack', { exact: true })).toBeVisible()
+      await expect(main.getByText('the bag', { exact: true })).toBeVisible()
       await expect(page.getByTestId('page-mode-editor')).toHaveCount(asText ? 1 : 0)
 
       await setMockLatency(page, 0)
       await navigateToView(page, 'Pages')
       await openPage(page, 'Weekend trip')
-      await expect(page.getByText('Pack the bag', { exact: true })).toBeVisible()
+      await expect(main.getByText('Pack', { exact: true })).toBeVisible()
+      await expect(main.getByText('the bag', { exact: true })).toBeVisible()
     })
   }
+
+  test('what is typed in the palette opened over the new page goes there @mock-only', async ({
+    page,
+  }) => {
+    await setMockLatency(page, 150)
+    await page.keyboard.press('Control+n')
+    await expect(titleInput(page)).toBeFocused()
+    await page.keyboard.type('Weekend trip')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
+    await page.keyboard.press('Control+k')
+    const search = page.getByRole('dialog').getByRole('combobox')
+    await expect(search).toBeFocused()
+    await page.keyboard.type('Quick')
+    await expect(search).toHaveValue('Quick')
+  })
 
   test('Escape closes the dialog and returns focus to the button that opened it', async ({
     page,

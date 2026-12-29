@@ -1841,4 +1841,6 @@ export const PREFERENCES = {
   newPageDraft: textDraft('agaric:draft:new-page'),
   bugReportTitleDraft: textDraft('agaric:draft:bug-report-title'),
   bugReportDescriptionDraft: textDraft('agaric:draft:bug-report-description'),
+  crashReportTitleDraft: textDraft('agaric:draft:crash-report-title'),
+  crashReportDescriptionDraft: textDraft('agaric:draft:crash-report-description'),
 } as const

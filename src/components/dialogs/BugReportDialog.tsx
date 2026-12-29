@@ -89,9 +89,18 @@ function startingText(draft: PreferenceDefinition<string>, initial = ''): string
   return typed.includes(initial) ? typed : initial
 }
 
-function clearDraft(): void {
-  removePreference(PREFERENCES.bugReportTitleDraft)
-  removePreference(PREFERENCES.bugReportDescriptionDraft)
+const REPORT_DRAFTS = {
+  title: PREFERENCES.bugReportTitleDraft,
+  description: PREFERENCES.bugReportDescriptionDraft,
+}
+const CRASH_REPORT_DRAFTS = {
+  title: PREFERENCES.crashReportTitleDraft,
+  description: PREFERENCES.crashReportDescriptionDraft,
+}
+
+function clearDraft(drafts: typeof REPORT_DRAFTS): void {
+  removePreference(drafts.title)
+  removePreference(drafts.description)
 }
 
 export function BugReportDialog({
@@ -102,6 +111,9 @@ export function BugReportDialog({
   integrityReport,
 }: BugReportDialogProps): React.ReactElement {
   const { t } = useTranslation()
+
+  // A crash report leaves the one the user was writing alone.
+  const drafts = initialTitle || initialDescription ? CRASH_REPORT_DRAFTS : REPORT_DRAFTS
 
   const [title, setTitle] = useState<string>('')
   const [description, setDescription] = useState<string>('')
@@ -146,8 +158,8 @@ export function BugReportDialog({
   useEffect(() => {
     if (!open) return
     // oxlint-disable-next-line react/set-state-in-effect -- re-opening resets every field to the incoming props or the kept text; a plain derive would discard the user's edits; the guarded adjust is out of scope; see #4407
-    setTitle(startingText(PREFERENCES.bugReportTitleDraft, initialTitle))
-    setDescription(startingText(PREFERENCES.bugReportDescriptionDraft, initialDescription))
+    setTitle(startingText(drafts.title, initialTitle))
+    setDescription(startingText(drafts.description, initialDescription))
     setIncludeLogs(false)
     setRedact(true)
     setConfirmed(false)
@@ -162,7 +174,7 @@ export function BugReportDialog({
     void executeCollectMetadata().finally(() => {
       setLoadingMetadata(false)
     })
-  }, [open, initialTitle, initialDescription, executeCollectMetadata])
+  }, [open, initialTitle, initialDescription, drafts, executeCollectMetadata])
 
   // Reload logs whenever the user toggles either switch while the dialog
   // is open. When the outer switch is off, we clear the list.
@@ -326,7 +338,7 @@ export function BugReportDialog({
         )
         return
       }
-      clearDraft()
+      clearDraft(drafts)
       notify.success(t('bugReport.submitted'))
       // PEND-bug-report-zip-affordance: with logs ON, stay open so the
       // user can re-trigger Download zip if needed. With logs OFF there
@@ -337,7 +349,7 @@ export function BugReportDialog({
     } finally {
       setSubmitting(false)
     }
-  }, [submitting, includeLogs, issueUrl, onOpenChange, t])
+  }, [submitting, includeLogs, issueUrl, drafts, onOpenChange, t])
 
   // Re-fetch logs and surface one entry inline for preview.
   // `setPreviewLoading` toggles outside the hook because it gates
@@ -413,11 +425,11 @@ export function BugReportDialog({
             redact={redact}
             onTitleChange={(next) => {
               setTitle(next)
-              writePreference(PREFERENCES.bugReportTitleDraft, next)
+              writePreference(drafts.title, next)
             }}
             onDescriptionChange={(next) => {
               setDescription(next)
-              writePreference(PREFERENCES.bugReportDescriptionDraft, next)
+              writePreference(drafts.description, next)
             }}
             onIncludeLogsChange={setIncludeLogs}
             onRedactChange={setRedact}
@@ -495,7 +507,7 @@ export function BugReportDialog({
             metadataReady={metadata != null}
             bodyLength={body.length}
             onCancel={() => {
-              clearDraft()
+              clearDraft(drafts)
               onOpenChange(false)
             }}
             onCopy={() => {

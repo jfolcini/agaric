@@ -893,6 +893,21 @@ describe('PageHeader, a title that could not be saved', () => {
     expect(titleField()).toBeValid()
   })
 
+  it('changed since, still gives way to the old title at Escape, and is not saved', async () => {
+    refuseRenames(TAKEN)
+    renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
+    const user = await retypeTitle('Taken')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(titleField()).toBeInvalid())
+    await user.type(titleField(), '!', { skipClick: true })
+    expect(titleField()).toHaveTextContent(/^Taken!$/)
+
+    await user.keyboard('{Escape}')
+    expect(titleField()).toHaveTextContent(/^Old$/)
+    await user.tab()
+    expect(saves()).toEqual(['Taken'])
+  })
+
   it('typed back to the old title is not saved', async () => {
     refuseRenames(TAKEN)
     renderPageHeader(<PageHeader pageId="PAGE_1" title="Old" />)
