@@ -84,8 +84,8 @@ export function WeeklyView({
   )
   const { tasks, titles, loading, failed } = useOpenTasks(true)
   const lists = useMemo(
-    () => weekTasks(tasks, { days: entries.map((e) => e.dateStr), today }),
-    [tasks, entries, today],
+    () => weekTasks(tasks, { weekStart: entries[0]?.dateStr ?? today, today, titles }),
+    [tasks, entries, today, titles],
   )
   const shared = { entries, today, titles, anyTasks: tasks.length > 0, ...lists, ...handlers }
   return columns ? (

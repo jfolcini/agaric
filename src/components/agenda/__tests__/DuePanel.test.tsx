@@ -1609,16 +1609,16 @@ describe('DuePanel', () => {
       },
     )
 
-    it('a coming day’s page keeps the chip for today: only its own day is said there (#7590)', async () => {
+    it('a coming day’s page says the other date of a task that stands there (#7590)', async () => {
       mockedListBlocks.mockResolvedValue(emptyResponse)
       mockedQueryByProperty.mockResolvedValue({
         items: [
           makeBlock({
             id: 'BOTH',
-            content: 'Planned today, due Friday',
+            content: 'Planned Friday, due Saturday',
             todo_state: 'TODO',
-            scheduled_date: TODAY,
-            due_date: '2026-11-27',
+            scheduled_date: '2026-11-27',
+            due_date: '2026-11-28',
           }),
         ],
         next_cursor: null,
@@ -1629,8 +1629,8 @@ describe('DuePanel', () => {
 
       const [row] = await findRows(1)
       expect([...(row?.querySelectorAll('time') ?? [])].map((time) => time.textContent)).toEqual([
+        'Saturday',
         'Friday',
-        'Today',
       ])
     })
 

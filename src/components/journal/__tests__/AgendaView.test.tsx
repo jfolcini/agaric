@@ -249,7 +249,7 @@ describe('AgendaView', () => {
   })
 
   it('keeps its filters while a task is open, and each space its own', async () => {
-    const queried = () => mockedExecuteAgendaFilters.mock.lastCall
+    const queried = () => mockedExecuteAgendaFilters.mock.lastCall?.slice(0, 2)
     const priority = [{ dimension: 'priority' as const, values: ['1'] }]
     const first = render(<AgendaView />)
     await waitFor(() => expect(filterChangeRef.current).not.toBeNull())
@@ -405,6 +405,25 @@ describe('AgendaView', () => {
     await waitFor(() => {
       expect(mockedLoadMoreAgendaFilters).toHaveBeenCalledTimes(2)
     })
+  })
+
+  it('draws the first rows with their pages’ titles, or an undated task would jump to its day', async () => {
+    const titles = deferred<{ id: string; title: string; block_type: string; deleted: boolean }[]>()
+    mockedBatchResolve.mockReturnValue(titles.promise)
+    mockedExecuteAgendaFilters.mockResolvedValue({
+      blocks: [makeBlock({ id: 'B1', page_id: 'DAY' })],
+      hasMore: false,
+      cursor: null,
+    })
+    render(<AgendaView />)
+    await waitFor(() => expect(mockedBatchResolve).toHaveBeenCalledTimes(1))
+    expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-block-count', '0')
+    await act(async () =>
+      titles.resolve([{ id: 'DAY', title: '2026-11-27', block_type: 'page', deleted: false }]),
+    )
+    const results = screen.getByTestId('agenda-results')
+    expect(results).toHaveAttribute('data-block-count', '1')
+    expect(JSON.parse(results.dataset['pageTitles'] ?? '[]')).toEqual([['DAY', '2026-11-27']])
   })
 
   // 6. Resolves page titles via batchResolve
@@ -583,6 +602,7 @@ describe('AgendaView', () => {
     expect(mockedExecuteAgendaFilters).toHaveBeenCalledWith(
       [{ dimension: 'status', values: ['TODO', 'DOING'] }],
       'SPACE_1',
+      expect.anything(),
     )
 
     // Simulate filter change from AgendaFilterBuilder
@@ -604,6 +624,7 @@ describe('AgendaView', () => {
     expect(mockedExecuteAgendaFilters).toHaveBeenLastCalledWith(
       [{ dimension: 'status', values: ['TODO'] }],
       'SPACE_1',
+      expect.anything(),
     )
   })
 
@@ -701,9 +722,14 @@ describe('AgendaView', () => {
       expect(mockedExecuteAgendaFilters).toHaveBeenLastCalledWith(
         [{ dimension: 'status', values: ['TODO', 'DOING'] }],
         'SPACE_1',
+        expect.anything(),
       )
     })
-    expect(mockedExecuteAgendaFilters).not.toHaveBeenLastCalledWith([], 'SPACE_1')
+    expect(mockedExecuteAgendaFilters).not.toHaveBeenLastCalledWith(
+      [],
+      'SPACE_1',
+      expect.anything(),
+    )
   })
 
   // 10. Load more — with active filters, routes through loadMoreAgendaFilters
@@ -976,9 +1002,10 @@ describe('AgendaView', () => {
     expect(mockedExecuteAgendaFilters).toHaveBeenCalledWith(
       [{ dimension: 'status', values: ['TODO', 'DOING'] }],
       'SPACE_1',
+      expect.anything(),
     )
     // Explicitly: the default must NOT be an empty filter array.
-    expect(mockedExecuteAgendaFilters).not.toHaveBeenCalledWith([], 'SPACE_1')
+    expect(mockedExecuteAgendaFilters).not.toHaveBeenCalledWith([], 'SPACE_1', expect.anything())
   })
 
   // 13. hasMore passed to AgendaResults

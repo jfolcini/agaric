@@ -19,6 +19,7 @@ import { FeaturePageHeader } from '@/components/ui/feature-page-header'
 import { DEFAULT_AGENDA_FILTERS, useAgendaPreferences } from '@/hooks/useAgendaPreferences'
 import { useAgendaProjectedEntries } from '@/hooks/useAgendaProjectedEntries'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
+import { useToday } from '@/hooks/useToday'
 import {
   executeAgendaFilters,
   loadMoreAgendaFilters,
@@ -62,6 +63,17 @@ const isNonDefaultAgendaFilters = (filters: AgendaFilter[]): boolean => {
   })
 }
 
+/** The titles of the pages `blocks` are on; none when they cannot be read. */
+async function titlesOf(blocks: BlockRow[], spaceId: string | null): Promise<Map<string, string>> {
+  if (spaceId == null || blocks.length === 0) return new Map()
+  try {
+    return await resolveTitles(spaceId, collectUniquePageIds(blocks))
+  } catch (err) {
+    logger.warn('AgendaView', 'Failed to resolve agenda page titles', undefined, err)
+    return new Map()
+  }
+}
+
 export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactElement {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   // ── Agenda filter, sort and group state (persisted in localStorage) ──
@@ -94,6 +106,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   const [refreshKey, setRefreshKey] = useState(0)
   // And after a task changes anywhere else, a synced peer included.
   const { invalidationKey } = useBlockPropertyEvents()
+  const today = useToday()
   const projected = useAgendaProjectedEntries(agendaFilters)
 
   // ── Agenda filter execution ────────────────────────────────────────
@@ -107,18 +120,20 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
 
     async function runFilters() {
       try {
-        const result = await executeAgendaFilters(agendaFilters, currentSpaceId)
+        const result = await executeAgendaFilters(agendaFilters, currentSpaceId, run.signal)
+        const outcome = processFilterResult(result)
+        // Before the rows are drawn: an open task without a date is under the
+        // day its page is titled by, and would jump there from *No date*.
+        const titles = await titlesOf(outcome.blocks, currentSpaceId)
         if (run.signal.aborted) return
 
-        const outcome = processFilterResult(result)
+        setAgendaPageTitles((prev) => new Map([...prev, ...titles]))
         setFilteredBlocks(outcome.blocks)
         setAgendaHasMore(outcome.hasMore)
         setAgendaCursor(outcome.cursor)
         setAgendaToday(result.today)
         setAgendaSignal(run.signal)
         setAgendaLoading(false)
-        // Page-title resolution deliberately does NOT live here — see the
-        // dedicated effect below.
       } catch (err) {
         logger.warn(
           'AgendaView',
@@ -135,9 +150,12 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
 
     void runFilters()
     return () => run.abort()
-  }, [agendaFilters, refreshKey, invalidationKey, currentSpaceId])
+    // `today` is a trigger: the date filters' presets count from the clock.
+  }, [agendaFilters, refreshKey, invalidationKey, currentSpaceId, today])
 
   // ── Page-title resolution ──────────────────────────────────
+  // The first page of rows brings its own (above); this is for the pages Load
+  // more appends and for the projected entries.
   // Keyed on `filteredBlocks` and the projected entries' pages, NOT on the
   // initial-query identity. The fetch effect's deps (`agendaFilters` /
   // `refreshKey` / `currentSpaceId`) do not change when `loadMoreAgenda`

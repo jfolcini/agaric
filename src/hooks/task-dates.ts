@@ -31,6 +31,8 @@ export function movedFields(
 export interface PlacedTask {
   task: BlockRow
   fields: RescheduleField[]
+  /** The day it stands under, `null` for *No date*; none for a task lifted out of its notes. */
+  date?: string | null
 }
 
 /**
@@ -38,7 +40,11 @@ export interface PlacedTask {
  * both). A task that no date put where it was moves its due date, or its
  * scheduled one if that is all it has. None when it is there already.
  */
-export function fieldsToMove({ task, fields }: PlacedTask, to: string | null): RescheduleField[] {
+export function fieldsToMove(
+  { task, fields, date }: PlacedTask,
+  to: string | null,
+): RescheduleField[] {
+  if (date === to) return []
   const moved = to === null ? RESCHEDULE_FIELDS : movedFields(task, fields)
   return moved.filter((field) => task[field] !== to)
 }
