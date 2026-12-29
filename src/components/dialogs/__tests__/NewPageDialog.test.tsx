@@ -311,6 +311,11 @@ describe('NewPageDialog', () => {
     expect(onOpenPage).not.toHaveBeenCalled()
     expect(await spacePageTitles()).toEqual(before)
     expect(await axe(view.container.ownerDocument.body)).toHaveNoViolations()
+    // The keys are the title's again, no longer kept for a page that is not coming.
+    act(() => input.focus())
+    await user.keyboard('?')
+    expect(input).toHaveValue('Doomed page?')
+    await user.keyboard('{Backspace}')
 
     // The same window makes the page once the create goes through.
     mockedInvoke.mockImplementation(async (cmd, args) => dispatch(cmd, args))

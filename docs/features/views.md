@@ -85,6 +85,7 @@ As you type a title it lists up to five pages with a similar name (the same matc
 When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
 In a space with [templates](#templates), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
 Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`.
+You can write on straight away: what you type while the page is being made becomes its first line.
 A folder's `+`, here or in the *Pages tree* under a page, and *Create page under …* in the menu of a page that holds others, open the dialog with the folder filled in and show the parent path.
 
 ## Tags

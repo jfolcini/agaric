@@ -40,6 +40,7 @@ import {
 import { SheetBody } from '@/components/ui/sheet'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import type { PickerItem } from '@/editor/SuggestionList'
+import { startTypeAhead } from '@/editor/type-ahead'
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback'
 import { useFocusOnClose } from '@/hooks/useFocusOnClose'
 import { templateCaretBlock } from '@/hooks/useJournalBlockCreation'
@@ -248,14 +249,15 @@ export function NewPageDialog({
     onOpenChange(false)
   }
 
-  async function create() {
+  /** Whether it made and opened a page. */
+  async function create(): Promise<boolean> {
     search.cancel()
     // Re-check the name as it stands now: Enter can land inside the debounce.
     const fresh = name === '' ? NO_RESULT : await runSearch(name)
     // Superseded by newer typing, or now showing "already exists".
-    if (fresh === null || fresh.existing) return
+    if (fresh === null || fresh.existing) return false
     const page = await createPage(name)
-    if (!page) return
+    if (!page) return false
     let cursorBlockId: string | undefined
     let firstBlockId: string | undefined
     if (page.isNew && template) {
@@ -277,6 +279,7 @@ export function NewPageDialog({
       firstBlockId = await journalDayCaret(page.id, page.title, spaceId)
     }
     openPage(page.id, page.title, cursorBlockId ?? firstBlockId)
+    return page.isNew
   }
 
   async function handleSubmit() {
@@ -287,7 +290,10 @@ export function NewPageDialog({
     }
     submittingRef.current = true
     setSubmitting(true)
-    await create()
+    // Whoever does not pause after the title is already writing the page's first line.
+    const typeAhead = startTypeAhead()
+    if (await create()) typeAhead.handOver()
+    else typeAhead.drop()
     submittingRef.current = false
     setSubmitting(false)
   }

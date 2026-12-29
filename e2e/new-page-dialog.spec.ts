@@ -16,6 +16,7 @@ import {
   navigateToView,
   openPage,
   replaceEditorText,
+  setMockLatency,
   test,
   waitForBoot,
 } from './helpers'
@@ -169,6 +170,29 @@ test.describe('New page dialog (desktop) @pages @mobile @search @settings', () =
 
     await expectOnePageTitled(page, 'Roadmap 2027')
   })
+
+  for (const mode of ['blocks', 'one text'] as const) {
+    test(`what is typed straight after Enter is the first line, a page being ${mode} @editor @mock-only`, async ({
+      page,
+    }) => {
+      const asText = mode === 'one text'
+      if (asText) await page.evaluate(() => localStorage.setItem('agaric-edit-mode', 'page'))
+      await setMockLatency(page, 60)
+      await page.keyboard.press('Control+n')
+      await expect(titleInput(page)).toBeFocused()
+      await page.keyboard.type('Weekend trip')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('Pack the bag', { delay: 40 })
+      await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekend trip')
+      await expect(page.locator('.ProseMirror')).toHaveText('Pack the bag')
+      await expect(page.getByTestId('page-mode-editor')).toHaveCount(asText ? 1 : 0)
+
+      await setMockLatency(page, 0)
+      await navigateToView(page, 'Pages')
+      await openPage(page, 'Weekend trip')
+      await expect(page.getByText('Pack the bag', { exact: true })).toBeVisible()
+    })
+  }
 
   test('Escape closes the dialog and returns focus to the button that opened it', async ({
     page,
