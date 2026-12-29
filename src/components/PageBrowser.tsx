@@ -58,7 +58,6 @@ import { useViewportObserver } from '@/hooks/useViewportObserver'
 import type { BlockRow } from '@/lib/bindings'
 import { isDateFormattedPage } from '@/lib/date-utils'
 import { matchesSearchFolded } from '@/lib/fold-for-search'
-import { notify } from '@/lib/notify'
 import { openNewPageDialog } from '@/lib/overlay-events'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import {
@@ -244,22 +243,19 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   )
 
   const handleSaveCurrentView = useCallback(
-    (name: string) => {
-      saveView(name, currentViewTuple)
-        .then((saved) => {
-          if (!saved)
-            notify.error(
-              t(
-                isDateFormattedPage(name)
-                  ? 'pageBrowser.savedViews.nameIsDate'
-                  : 'pageBrowser.savedViews.nameTaken',
-                { name },
-              ),
-            )
-        })
-        .catch((err: unknown) => {
-          reportIpcError('PageBrowser', 'pageBrowser.savedViews.saveFailed', err, t, { name })
-        })
+    async (name: string) => {
+      try {
+        if (await saveView(name, currentViewTuple)) return null
+      } catch (err) {
+        reportIpcError('PageBrowser', 'pageBrowser.savedViews.saveFailed', err, t, { name })
+        return null
+      }
+      return t(
+        isDateFormattedPage(name)
+          ? 'pageBrowser.savedViews.nameIsDate'
+          : 'pageBrowser.savedViews.nameTaken',
+        { name },
+      )
     },
     [saveView, currentViewTuple, t],
   )

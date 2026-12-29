@@ -231,9 +231,11 @@ export function FilterGroup({
       {node.children.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground" data-testid="filter-group-empty">
           {t(
-            node.op === 'And'
-              ? 'advancedQuery.builder.emptyGroupAnd'
-              : 'advancedQuery.builder.emptyGroupOr',
+            path.length > 0
+              ? 'advancedQuery.builder.emptyGroup'
+              : node.op === 'And'
+                ? 'advancedQuery.builder.emptyGroupAnd'
+                : 'advancedQuery.builder.emptyGroupOr',
           )}
         </p>
       ) : (

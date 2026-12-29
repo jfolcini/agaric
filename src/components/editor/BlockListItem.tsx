@@ -110,7 +110,7 @@ function RowCheckbox({ task, textId }: { task: RowTask | null; textId: string })
 }
 
 /** The date editor on the date `onReschedule` replaces: the due date before the scheduled one. */
-function RescheduleEditor({
+export function RescheduleEditor({
   date,
   onReschedule,
 }: {
@@ -253,7 +253,7 @@ function calendarOf(
 }
 
 /** The menu of a row that opens its page, and on a task's row what the row can change. */
-function RowMenu({
+export function RowMenu({
   pageId,
   pageTitle,
   task,

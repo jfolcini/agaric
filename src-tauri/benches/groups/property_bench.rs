@@ -515,6 +515,7 @@ fn filter_vault_request(
         fulltext: None,
         group_by: None,
         aggregates: Vec::new(),
+        in_groups: Vec::new(),
     }
 }
 

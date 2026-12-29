@@ -43,8 +43,11 @@ export interface SavedViewsDropdownProps<V extends NamedView> {
    * bin, which turns the menu into that view's own: these rows, then *Delete*.
    */
   renderViewActions?: ((view: V, close: () => void) => React.ReactNode) | undefined
-  /** Fires once the user confirms a name in the save dialog. */
-  onSaveCurrentView: (name: string) => void
+  /** Saves under the name the dialog takes; resolves to why that name is refused. */
+  onSaveCurrentView: (name: string) => Promise<string | null>
+  /** The view the query on screen comes from and no longer matches, which can take the changes. */
+  changedView?: V | null | undefined
+  onSaveChanges?: ((view: V) => void) | undefined
   /**
    * Replaces the labelled "Saved views" button. The phone Pages header passes
    * its ⋮ button, which turns this popover into the header's overflow menu.
@@ -63,6 +66,8 @@ export function SavedViewsDropdown<V extends NamedView>({
   onDelete,
   renderViewActions,
   onSaveCurrentView,
+  changedView,
+  onSaveChanges,
   canSaveCurrentView = true,
   trigger,
   children,
@@ -133,6 +138,22 @@ export function SavedViewsDropdown<V extends NamedView>({
   )
   const rows = actionsMenu || (
     <>
+      {changedView && (
+        <>
+          <PopoverMenuItem
+            onClick={() => {
+              setOpen(false)
+              onSaveChanges?.(changedView)
+            }}
+          >
+            <Save aria-hidden="true" />
+            <span className="truncate">
+              {t('pageBrowser.savedViews.saveChanges', { name: changedView.name })}
+            </span>
+          </PopoverMenuItem>
+          <Separator className="my-1" />
+        </>
+      )}
       {trigger != null && (
         <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
           {t('pageBrowser.savedViews.trigger')}

@@ -38,6 +38,7 @@ import type {
   FilterPrimitive,
   GroupKey,
   GroupSpec,
+  InGroup,
   QueryGroup,
   QueryResultRow,
   SortKey,
@@ -74,6 +75,8 @@ interface UseAdvancedQueryOptions {
   groupBy?: GroupSpec | null
   /** Optional global (and per-group, when grouped) aggregates. */
   aggregates?: AggregateSpec[]
+  /** Only the rows in each of these groups, for all the rows of one (flat mode). */
+  inGroups?: readonly InGroup[]
   /** `false` runs nothing: the board's columns each run their own query (#6542). */
   enabled?: boolean
 }
@@ -156,6 +159,7 @@ interface QueryInputs {
   sort: SortKey[] | undefined
   groupBy: GroupSpec | null | undefined
   aggregates: AggregateSpec[] | undefined
+  inGroups: readonly InGroup[]
 }
 
 /**
@@ -171,7 +175,7 @@ function buildQueryArgs(
   trimmedFulltext: string,
   pageCursor: string | undefined,
 ): { request: AdvancedQueryRequest; groupBy: GroupSpec | null } {
-  const { filters, filterExpr, sort, groupBy, aggregates } = inputs
+  const { filters, filterExpr, sort, groupBy, aggregates, inGroups } = inputs
   const sortRaw = sort ?? []
   const groupBySpec = groupBy ?? null
   const aggregateSpecs = aggregates ?? []
@@ -201,6 +205,7 @@ function buildQueryArgs(
     ...(cleanSort.length > 0 ? { sort: cleanSort } : {}),
     ...(groupBySpec != null ? { groupBy: groupBySpec } : {}),
     ...(aggregateSpecs.length > 0 ? { aggregates: aggregateSpecs } : {}),
+    ...(inGroups.length > 0 ? { inGroups: [...inGroups] } : {}),
     ...(pageCursor != null ? { cursor: pageCursor } : {}),
   }
   return { request, groupBy: groupBySpec }
@@ -244,7 +249,16 @@ interface AdvancedQueryPage {
 }
 
 export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQueryResult {
-  const { filters, filterExpr, fulltext, sort, groupBy, aggregates, enabled = true } = options
+  const {
+    filters,
+    filterExpr,
+    fulltext,
+    sort,
+    groupBy,
+    aggregates,
+    inGroups = [],
+    enabled = true,
+  } = options
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
 
   // Serialise every structural input into a value-stable key (the parent churns
@@ -265,6 +279,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   const sortKey = JSON.stringify(sort ?? [])
   const groupByKey = JSON.stringify(groupBy ?? null)
   const aggregatesKey = JSON.stringify(aggregates ?? [])
+  const inGroupsKey = JSON.stringify(inGroups)
 
   const {
     data,
@@ -290,6 +305,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         sortKey,
         groupByKey,
         aggregatesKey,
+        inGroupsKey,
       ],
       queryFn: async ({ pageParam }): Promise<AdvancedQueryPage> => {
         // The engine requires a space; with none known, nothing runs.
@@ -310,7 +326,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
           // input change). `parsedGroupBy` is returned separately because the
           // post-response branching keys off it.
           const { request, groupBy: parsedGroupBy } = buildQueryArgs(
-            { filters, filterExpr, sort, groupBy, aggregates },
+            { filters, filterExpr, sort, groupBy, aggregates, inGroups },
             currentSpaceId,
             trimmedFulltext,
             pageParam,
