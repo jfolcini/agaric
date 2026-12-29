@@ -254,6 +254,17 @@ export function unfoldHeading(
   dispatch(state.tr.setMeta(pageCollapseKey, [id]))
 }
 
+/** Expand every block whose fold hides block `id`. */
+export function unfoldOver(
+  { state, dispatch }: Pick<EditorView, 'state' | 'dispatch'>,
+  id: string,
+): void {
+  const index = blockIndex(state.doc, id)
+  if (index === null) return
+  const above = collapsedAbove(state.doc, index, stateOf(state).collapsed)
+  if (above.size > 0) dispatch(state.tr.setMeta(pageCollapseKey, [...above]))
+}
+
 function withId(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return ids.has(id) ? ids : new Set([...ids, id])
 }

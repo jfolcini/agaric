@@ -3,10 +3,11 @@
  *
  * Reads blocks from the per-page block store, extracts markdown headings
  * (# , ## , ### , etc.) and renders them as a hierarchical list inside a
- * slide-out Sheet. Clicking a heading scrolls its block to the top of the
- * view. The page-actions menu opens it.
+ * slide-out Sheet. Clicking a heading opens the folds that hide its block and
+ * scrolls it to the top of the view. The page-actions menu opens it.
  */
 
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -22,9 +23,11 @@ import {
 } from '@/components/ui/sheet'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
-import { scrollElementIntoView } from '@/lib/scroll-into-view'
+import { follow } from '@/hooks/useScrollToFocus'
+import { logger } from '@/lib/logger'
 import type { FlatBlock } from '@/stores/page-blocks'
 import { usePageBlockStore } from '@/stores/page-blocks'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 // ── Heading extraction ───────────────────────────────────────────────────
 
@@ -75,16 +78,30 @@ export function PageOutline({ open, onOpenChange, onCloseAutoFocus }: PageOutlin
   // tree's resolver provider.
   const resolvers = useRichContentCallbacks()
 
+  const stopFollowing = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopFollowing.current?.(), [])
+
   const handleClick = (blockId: string) => {
-    // Blocks render `data-block-id={blockId}`; the editable element's own `id`
-    // is `editor-${blockId}`, so `getElementById(blockId)` never matched and the
-    // click was a silent no-op.
-    const el = document.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`)
+    const id = CSS.escape(blockId)
+    const { setRevealBlockId } = useInPageFindStore.getState()
+    let found = false
+    const find = () => {
+      // A block's row, or its node in page mode.
+      const row = document.querySelector(`[data-block-id="${id}"], [data-page-block-id="${id}"]`)
+      found ||= row !== null
+      return row
+    }
+    stopFollowing.current?.()
+    // Under a fold: the page opens it, as for a match of find in page.
+    setRevealBlockId(blockId)
     // Jump to the top, not a smooth scroll to the center: rows never scrolled
     // into view are placeholders of estimated height that grow as they
     // hydrate, so a smooth scroll lands short by every row it passes, and a
     // centered target is pushed down by the rows above it.
-    if (el) scrollElementIntoView(el, { block: 'start' })
+    stopFollowing.current = follow(find, { block: 'start' }, () => {
+      setRevealBlockId(null)
+      if (!found) logger.warn('PageOutline', 'the heading has no row', { blockId })
+    })
   }
 
   return (

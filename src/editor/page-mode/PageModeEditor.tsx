@@ -105,7 +105,7 @@ import { pageAnchors } from '@/editor/anchor-block'
 import { focusStaysInEditor } from '@/editor/editor-portal'
 import { PageAttachments } from '@/editor/page-mode/page-attachments'
 import { PAGE_BLOCK } from '@/editor/page-mode/page-block-name'
-import { unfoldHeading, withSections } from '@/editor/page-mode/page-collapse'
+import { unfoldHeading, unfoldOver, withSections } from '@/editor/page-mode/page-collapse'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { changedBlocks, pageDocContent, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { SURFACE } from '@/editor/page-mode/page-keys'
@@ -192,6 +192,7 @@ import { clearTaskStates, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useSpaceStore } from '@/stores/space'
 import { holdUndoWhile } from '@/stores/undo-holds'
+import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 const BlockDatePicker = lazy(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
@@ -1446,6 +1447,11 @@ function PageModeDocument({
     if (!cursorInto(editor, selectedBlockId)) notify.error(t('error.blockNotFound'))
     useNavigationStore.getState().clearSelection()
   }, [editor, selectedBlockId])
+
+  const revealBlockId = useInPageFindStore((s) => s.revealBlockId)
+  useEffect(() => {
+    if (editor !== null && revealBlockId !== null) unfoldOver(editor.view, revealBlockId)
+  }, [editor, revealBlockId])
 
   useImperativeHandle(
     ref,
