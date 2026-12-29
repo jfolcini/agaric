@@ -617,6 +617,27 @@ describe('cut and paste', () => {
     ])
   })
 
+  it('a block whose first line is empty, cut and pasted where a block starts, moves under its id', () => {
+    const ed = build([
+      [A, 0, 'two'],
+      [B, 0, 'three'],
+      [C, 0, 'four'],
+    ])
+    // An empty paragraph over the text of A.
+    ed.view.dispatch(ed.state.tr.insert(1, ed.schema.node('paragraph')))
+    const html = cut(ed, posIn(ed, 0, 0), posIn(ed, 1, 0))
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [B, 0, 'three'],
+      [C, 0, 'four'],
+    ])
+    caret(ed, 1, 0)
+
+    pasteForms(ed.view, '', html)
+
+    expect(idsOf(ed.state.doc)).toEqual([B, A, C])
+    expect(ed.state.doc.child(1).childCount).toBe(2)
+  })
+
   it('whole blocks pasted, joining none, keep their ids, and the block pasted into its own', () => {
     const ed = build([
       [A, 0, 'one'],
