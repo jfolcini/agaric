@@ -3314,6 +3314,8 @@ export type MirrorStatus = {
 	folder: string | null,
 	/**  Why nothing is written while the folder is set, if nothing is. */
 	paused: string | null,
+	/**  Whether the folder is set and missing, as [`Pause::FolderMissing`] says. */
+	folder_missing: boolean,
 	/**
 	 *  Files changed outside Agaric, which it leaves alone: their pages are
 	 *  not written until the file is what Agaric last wrote again.

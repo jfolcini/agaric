@@ -91,6 +91,7 @@ function status(): MirrorStatus {
     supported: true,
     folder,
     paused: null,
+    folder_missing: false,
     diverged: [],
     failed: held.map((path) => ({ page_id: '', path, message: HOLD_REASON })),
     last_pass_ms: null,

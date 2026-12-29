@@ -22,7 +22,9 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useTauriEventListener } from '@/hooks/useTauriEventListener'
-import type { OpRef, PageSourceReport } from '@/lib/bindings'
+import { unwrap } from '@/lib/app-error'
+import { commands, type OpRef, type PageSourceReport } from '@/lib/bindings'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { clampText, clampTextEnd } from '@/lib/text-utils'
 import { useNavigationStore } from '@/stores/navigation'
@@ -143,17 +145,39 @@ export function useMirrorIngestEvents(): void {
     )
   })
 
-  useTauriEventListener<MirrorPause | null>(MIRROR_PAUSED_EVENT, ({ payload: pause }) => {
-    if (pause === null) notify.dismiss(MIRROR_PAUSED_TOAST_ID)
-    else {
-      warnUntilClosed(
-        MIRROR_PAUSED_TOAST_ID,
-        t(
-          pause === 'folder_missing' ? 'data.mirrorPausedFolderMissing' : 'data.mirrorPausedNotice',
-        ),
-      )
-    }
-  })
+  const sayPaused = (pause: MirrorPause): void => {
+    warnUntilClosed(
+      MIRROR_PAUSED_TOAST_ID,
+      t(pause === 'folder_missing' ? 'data.mirrorPausedFolderMissing' : 'data.mirrorPausedNotice'),
+    )
+  }
+
+  // Set once a pause or its end was told: newer than the status asked for below.
+  const pauseTold = useRef(false)
+  useTauriEventListener<MirrorPause | null>(
+    MIRROR_PAUSED_EVENT,
+    ({ payload: pause }) => {
+      pauseTold.current = true
+      if (pause === null) notify.dismiss(MIRROR_PAUSED_TOAST_ID)
+      else sayPaused(pause)
+    },
+    {
+      // A pause at the start of the app may be told before anything listens.
+      onSubscribed: () => {
+        commands
+          .getMirrorStatus()
+          .then((res) => {
+            const { paused, folder_missing: missing } = unwrap(res)
+            if (paused !== null && !pauseTold.current) {
+              sayPaused(missing ? 'folder_missing' : 'other')
+            }
+          })
+          .catch((err: unknown) => {
+            logger.warn('useMirrorIngestEvents', 'could not read the mirror status', undefined, err)
+          })
+      },
+    },
+  )
 
   useTauriEventListener<MirrorIngested>(MIRROR_INGESTED_EVENT, ({ payload }) => {
     const { kind, page_id, path, op_refs, report } = payload

@@ -2969,11 +2969,13 @@ async fn a_pause_is_told_once_as_it_starts_and_once_as_it_ends() {
         *fx.told_paused.lock().unwrap(),
         [Some(Pause::FolderMissing)]
     );
+    assert!(fx.status().await.folder_missing);
 
     std::fs::rename(&away, &fx.root).unwrap();
     fx.tick().await;
     std::fs::remove_file(fx.root.join(store::MARKER_NAME)).unwrap();
     fx.tick().await;
+    assert!(!fx.status().await.folder_missing);
     set_mirror_folder_inner(&fx.pool, DEV, &fx.state, None, false)
         .await
         .unwrap();

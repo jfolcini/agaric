@@ -137,6 +137,8 @@ pub struct MirrorStatus {
     pub folder: Option<String>,
     /// Why nothing is written while the folder is set, if nothing is.
     pub paused: Option<String>,
+    /// Whether the folder is set and missing, as [`Pause::FolderMissing`] says.
+    pub folder_missing: bool,
     /// Files changed outside Agaric, which it leaves alone: their pages are
     /// not written until the file is what Agaric last wrote again.
     pub diverged: Vec<MirrorFile>,
@@ -419,6 +421,9 @@ impl MirrorState {
         let on = folder.is_some();
         MirrorStatus {
             supported: cfg!(desktop),
+            folder_missing: folder
+                .as_ref()
+                .is_some_and(|path| !Path::new(path).is_dir()),
             folder,
             paused: inner
                 .start_error

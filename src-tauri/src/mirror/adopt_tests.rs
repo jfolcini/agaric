@@ -96,6 +96,23 @@ impl Fx {
         files
     }
 
+    /// Edit the page's block at `index` of its first level to `content`.
+    async fn edit(&self, page_id: &str, index: i64, content: &str) {
+        let block: String = sqlx::query_scalar(
+            "SELECT id FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \
+             ORDER BY position LIMIT 1 OFFSET ?",
+        )
+        .bind(page_id)
+        .bind(index)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap();
+        let block = BlockId::from_trusted(&block);
+        edit_block_inner(&self.pool, DEV, &self.mat, block, content.into())
+            .await
+            .unwrap();
+    }
+
     async fn adopt(&self, files: Vec<AdoptFile>) -> Result<super::super::MirrorStatus, AppError> {
         adopt_mirror_folder_inner(
             &self.pool,
@@ -734,9 +751,9 @@ async fn an_edit_in_agaric_keeps_the_lines_agaric_reads_otherwise_in_an_adopted_
 }
 
 /// A front matter line no property can hold is a block at the page's top, which
-/// its file does not hold: the file keeps its own lines until a property changes
-/// in Agaric, which moves that one to the body, where an edit of the file then
-/// leaves it.
+/// its file does not hold: the file keeps its own lines as another block is
+/// edited in Agaric, until a property changes, which moves that one to the body,
+/// where an edit of the file then leaves it.
 #[tokio::test]
 async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
     let own = "---\nrating: 4\naño: 1967\n---\n* One\n* Two\n";
@@ -747,6 +764,10 @@ async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
     let mut mirror = fx.mirror().await;
     fx.ticks(&mut mirror, 2).await;
     assert_eq!(fx.files()["Book.md"], own);
+
+    fx.edit(&page, 1, "ONE").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], own.replace("* One", "- ONE"));
 
     crate::commands::properties::set_property_inner(
         &fx.pool,
@@ -767,7 +788,7 @@ async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
     .unwrap();
     fx.ticks(&mut mirror, 2).await;
 
-    let written = "---\nrating: 5\n---\n\naño: 1967\n\n* One\n* Two\n";
+    let written = "---\nrating: 5\n---\n\naño: 1967\n\n- ONE\n* Two\n";
     assert_eq!(fx.files()["Book.md"], written);
 
     std::fs::write(fx.vault.join("Book.md"), written.replace("Two", "TWO")).unwrap();
@@ -779,7 +800,51 @@ async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
     .fetch_all(&fx.pool)
     .await
     .unwrap();
-    assert_eq!(blocks, ["año: 1967", "One", "TWO"]);
+    assert_eq!(blocks, ["año: 1967", "ONE", "TWO"]);
+}
+
+/// A value its property refuses is a line the front matter can be read with, so
+/// it is told from the block by its id alone.
+#[tokio::test]
+async fn a_refused_value_stays_once_in_the_adopted_file_over_edits_of_its_body() {
+    let own = "---\npriority: someday\n---\n* One\n* Two\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+
+    fx.edit(&page, 1, "ONE").await;
+    fx.ticks(&mut mirror, 2).await;
+    fx.edit(&page, 2, "TWO").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(
+        fx.files()["Book.md"],
+        own.replace("* One", "- ONE").replace("* Two", "- TWO")
+    );
+
+    fx.edit(&page, 0, "Someday").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], "Someday\n\n- ONE\n- TWO\n");
+}
+
+#[tokio::test]
+async fn front_matter_kept_as_text_leaves_the_adopted_files_front_matter_once_edited() {
+    let fx = Fx::new(&[("Book.md", "---\nrating: 4\naño: 1967\n---\n* One\n")]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+
+    fx.edit(&page, 0, "The year is 1967").await;
+    fx.ticks(&mut mirror, 2).await;
+
+    assert_eq!(
+        fx.files()["Book.md"],
+        "---\nrating: 4\n---\n\nThe year is 1967\n\n* One\n"
+    );
 }
 
 /// A folder refused while another is adopted leaves the adoption as it was:

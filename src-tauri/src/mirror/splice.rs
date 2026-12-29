@@ -24,9 +24,12 @@ use agaric_engine::import::{self, ParseOutput, ParsedBlock};
 /// that block as the render reads it, and the render's lines otherwise; the
 /// front matter likewise. With `base`, the render `old` was written from
 /// and its line ids, `old`'s lines are also kept for a block, or the front
-/// matter, whose render `base` already held so. Returns the text and its line
-/// ids. When the result would not read back as the render does, block for
-/// block, but for those kept by `base`, it is the render.
+/// matter, whose render `base` already held so. An id on a front matter line of
+/// `old` is the block that holds those lines as text (`adopt::seed_line_ids`):
+/// it is written only once it or the front matter changed, and the render's
+/// front matter with it. Returns the text and its line ids. When the result
+/// would not read back as the render does, block for block, but for those kept
+/// by `base`, it is the render.
 pub fn splice(
     old: &str,
     old_ids: &[Option<String>],
@@ -53,9 +56,16 @@ pub fn splice(
             .get(id)
             .is_some_and(|was| same_block(base, was, &new, segment))
     };
-    let front_unchanged = base
-        .as_ref()
-        .is_some_and(|base| same_front(&base.parsed, &new.parsed));
+    let in_front = old_ids.iter().take(old.front_end).flatten().next();
+    let in_front_unchanged = in_front.is_none_or(|id| {
+        let block = |segment: &&Segment| segment.id.as_ref() == Some(id);
+        (new.segments.iter().find(block)).is_some_and(|segment| unchanged(segment))
+    });
+    let front_unchanged = in_front_unchanged
+        && base
+            .as_ref()
+            .is_some_and(|base| same_front(&base.parsed, &new.parsed));
+    let in_front = in_front.filter(|_| front_unchanged);
     let by_id: HashMap<&str, &Segment> = old
         .segments
         .iter()
@@ -65,13 +75,17 @@ pub fn splice(
     let mut lines: Vec<&str> = Vec::new();
     let mut ids: Vec<Option<String>> = Vec::new();
     let front = if front_unchanged || same_front(&old.parsed, &new.parsed) {
+        ids.extend_from_slice(&old_ids[..old.front_end]);
         &old.lines[..old.front_end]
     } else {
+        ids.resize(new.front_end, None);
         &new.lines[..new.front_end]
     };
     lines.extend(front);
-    ids.resize(lines.len(), None);
     for segment in &new.segments {
+        if in_front.is_some() && segment.id.as_ref() == in_front {
+            continue;
+        }
         let kept = segment
             .id
             .as_deref()
@@ -98,7 +112,9 @@ pub fn splice(
         text = text.replace("\r\n", "\n").replace('\n', "\r\n");
     }
     match Laid::of(&text, &ids) {
-        Some(written) if written.reads_as(&new, front_unchanged, &unchanged) => (text, ids),
+        Some(written) if written.reads_as(&new, front_unchanged, in_front, &unchanged) => {
+            (text, ids)
+        }
         _ => rendered(),
     }
 }
@@ -173,11 +189,21 @@ impl<'a> Laid<'a> {
     /// Whether this reads as `other` does: the same front matter and the
     /// same blocks, each under the same id, in the same order; the front
     /// matter when `front_kept`, and a block of `other` that is `kept`, may
-    /// read otherwise, a kept block at the same depth.
-    fn reads_as(&self, other: &Laid, front_kept: bool, kept: &dyn Fn(&Segment) -> bool) -> bool {
+    /// read otherwise, a kept block at the same depth, and this lacks the block
+    /// `in_front`.
+    fn reads_as(
+        &self,
+        other: &Laid,
+        front_kept: bool,
+        in_front: Option<&String>,
+        kept: &dyn Fn(&Segment) -> bool,
+    ) -> bool {
+        let others: Vec<&Segment> = (other.segments.iter())
+            .filter(|segment| in_front.is_none() || segment.id.as_ref() != in_front)
+            .collect();
         (front_kept || same_front(&self.parsed, &other.parsed))
-            && self.segments.len() == other.segments.len()
-            && self.segments.iter().zip(&other.segments).all(|(a, b)| {
+            && self.segments.len() == others.len()
+            && self.segments.iter().zip(others).all(|(a, b)| {
                 a.id == b.id
                     && a.block.depth == b.block.depth
                     && (kept(b) || same_block(self, a, other, b))
