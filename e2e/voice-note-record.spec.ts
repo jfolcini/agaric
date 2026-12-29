@@ -100,6 +100,9 @@ async function recordVoiceNote(page: Page) {
   })
   await dialog.getByRole('button', { name: 'Stop and save' }).click()
   await expect(dialog).toBeHidden()
+  // The caret is back in the block, whose player shows once it is left.
+  await expect(page.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
+  await page.keyboard.press('Escape')
   await expectLengthBeforePlay(page)
 
   await reopenPage(page, 'Getting Started')
