@@ -26,6 +26,7 @@ import {
   navigateToView,
   openPageProperties,
   outlastUndoGroup,
+  pasteFile,
   settleBackend,
   test,
   typeSlashCommand,
@@ -250,17 +251,19 @@ test('a meeting comes back before the words typed ahead of its link @editor @att
   await expect.poll(() => trash(page)).toEqual([])
 })
 
+const attached = async (page: Page, blockId: string): Promise<string[]> => {
+  const files = await ipc<Record<string, AttachmentRow[]>>(page, 'list_attachments_batch', {
+    blockIds: [blockId],
+  })
+  return files[blockId]?.map((file) => file.filename) ?? []
+}
+
 for (const mode of ['block', 'page'] as const) {
   test(`an attached file goes before the words typed ahead of it, in ${mode} mode @editor @attachments`, async ({
     page,
   }) => {
     const { first, texts } = await typed(page, mode)
-    const files = async () =>
-      (
-        await ipc<Record<string, AttachmentRow[]>>(page, 'list_attachments_batch', {
-          blockIds: [first],
-        })
-      )[first]?.map((file) => file.filename) ?? []
+    const files = () => attached(page, first)
     if (mode === 'block') await focusBlockById(page, first)
     else await page.locator(PAGE_EDITOR).getByText('Hello there').click()
     await page.keyboard.press('End')
@@ -283,5 +286,31 @@ for (const mode of ['block', 'page'] as const) {
     for (let i = 0; i < 2; i++) await page.keyboard.press('Control+y')
     await expect.poll(texts).toEqual(['Hello there ', 'Tail'])
     await expect.poll(files).toEqual(['notes.txt'])
+  })
+
+  test(`a file pasted right behind typed words goes before them, in ${mode} mode @editor @attachments`, async ({
+    page,
+  }) => {
+    const { first, texts } = await typed(page, mode)
+    if (mode === 'block') await focusBlockById(page, first)
+    else await page.locator(PAGE_EDITOR).getByText('Hello there').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(', see the report')
+    const editor =
+      mode === 'page'
+        ? page.locator(PAGE_EDITOR)
+        : page.getByTestId('block-editor').locator('[contenteditable]')
+    await pasteFile(editor, { name: 'report.txt', type: 'text/plain', base64: 'YSByZXBvcnQ=' })
+    await expect.poll(() => attached(page, first)).toEqual(['report.txt'])
+    await blurEditors(page)
+    await expect.poll(texts).toEqual(['Hello there, see the report', 'Tail'])
+    await outlastUndoGroup()
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => attached(page, first)).toEqual([])
+    expect(await texts()).toEqual(['Hello there, see the report', 'Tail'])
+    await page.keyboard.press('Control+y')
+    await expect.poll(() => attached(page, first)).toEqual(['report.txt'])
+    expect(await texts()).toEqual(['Hello there, see the report', 'Tail'])
   })
 }

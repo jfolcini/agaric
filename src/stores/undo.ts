@@ -372,6 +372,16 @@ function stepTime(page: PageUndoState, direction: 'undo' | 'redo'): number {
   return top && counts ? top.at : -Infinity
 }
 
+/** Whether a change on another page, or one that is no step of undo, is newer than `top`. */
+function changedAfter(
+  { pages, passedOver, viewStart }: UndoStore,
+  pageId: string,
+  top: UndoStackEntry,
+): boolean {
+  if (passedOver && top.at < viewStart) return true
+  return [...pages].some(([id, page]) => id !== pageId && stepTime(page, 'undo') > top.at)
+}
+
 /**
  * The page of the newest change made, or undone, since the view on screen came up, whichever
  * page that is; `null` with none. A change made after an undo leaves nothing to redo.
@@ -751,11 +761,8 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           // Never coalesce into the entry an in-flight `undo()` is reverting
           // (see `undoInProgressEntry`); push a fresh entry above it instead.
           const topIsInFlightUndo = undoInProgressEntry.get(pageId) === top
-          // A change on another page came between: this one is newer than it, and the top older.
-          const changedElsewhere = [...state.pages].some(
-            ([id, page]) => id !== pageId && top !== undefined && stepTime(page, 'undo') > top.at,
-          )
-          const growable = top !== undefined && !topIsInFlightUndo && !changedElsewhere
+          const growable =
+            top !== undefined && !topIsInFlightUndo && !changedAfter(state, pageId, top)
           const sameKeyGroup =
             growable && coalesceKey !== undefined && top.coalesceKey === coalesceKey
           const withinWindow = growable && inTime(top)

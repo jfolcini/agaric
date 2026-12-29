@@ -2466,6 +2466,20 @@ describe('newestInView', () => {
     expect(store().passedOver).toBe(false)
   })
 
+  it('keeps what is typed on after a change that is no step out of the words before it', () => {
+    const [before, after] = [1, 2].map((seq) => [{ device_id: 'd', seq }])
+    store().beginView()
+    onNewAction('open', before, 'edit:B1')
+    at(10)
+    store().passOver()
+    onNewAction('open', after, 'edit:B1')
+    expect(
+      store()
+        .pages.get('open')
+        ?.undoStack.map(({ refs }) => refs),
+    ).toEqual([after, before])
+  })
+
   it('still names a change made before a write that failed', async () => {
     store().beginView()
     at(10)

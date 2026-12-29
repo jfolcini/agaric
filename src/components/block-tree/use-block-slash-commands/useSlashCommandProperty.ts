@@ -261,6 +261,7 @@ async function attachPicked(ctx: SlashCommandContext, file: File): Promise<void>
     ? notify.loading(ctx.t('blockTree.attachingFileMessage', { filename }))
     : undefined
   try {
+    await flushActiveDraft()
     await attachFile(ctx.rootParentId, ctx.blockId, { filename, mimeType, blob: file })
     if (progressToastId !== undefined) notify.dismiss(progressToastId)
     notify.success(ctx.t('blockTree.attachedFileMessage', { filename }))

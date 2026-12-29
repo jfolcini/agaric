@@ -24,6 +24,7 @@ import { useDraftAutosave } from '@/hooks/useDraftAutosave'
 import { useEditorBlur } from '@/hooks/useEditorBlur'
 import { useScrollIntoViewOnFocus } from '@/hooks/useScrollIntoViewOnFocus'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
+import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { attachFile } from '@/lib/attach-file'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { extractFileInfo, isAttachmentAllowed } from '@/lib/file-utils'
@@ -508,13 +509,10 @@ function EditableBlockInner({
     }
   }, [])
 
-  const handleDrop = useCallback(
-    async (e: React.DragEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      setIsDragOver(false)
-      const files = Array.from(e.dataTransfer.files)
-      if (files.length === 0) return
+  const attachHere = useCallback(
+    async (files: File[]) => {
+      // The words typed before the file are the older step of undo.
+      await flushActiveDraft()
       await processFileAttachments(
         files,
         pageStoreApiRef.current.getState().rootParentId,
@@ -524,6 +522,18 @@ function EditableBlockInner({
       )
     },
     [blockId, t],
+  )
+
+  const handleDrop = useCallback(
+    async (e: React.DragEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      setIsDragOver(false)
+      const files = Array.from(e.dataTransfer.files)
+      if (files.length === 0) return
+      await attachHere(files)
+    },
+    [attachHere],
   )
 
   // A page dragged onto the block from a list (`page-drag.ts`) is linked at its
@@ -554,15 +564,9 @@ function EditableBlockInner({
       const files = Array.from(e.clipboardData.files)
       if (files.length === 0) return // No files — let TipTap handle text paste
       e.preventDefault()
-      await processFileAttachments(
-        files,
-        pageStoreApiRef.current.getState().rootParentId,
-        blockId,
-        t,
-        rovingEditorRef.current,
-      )
+      await attachHere(files)
     },
-    [blockId, t],
+    [attachHere],
   )
 
   // The editing UI (EditorContent portal + toolbars) is provided by the

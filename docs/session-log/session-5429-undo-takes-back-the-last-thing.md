@@ -27,7 +27,7 @@ Issue #8019, ten faults around `Ctrl+Z` from the UX review of 1.1.2. The rule th
 
 ## Reds
 
-On `main`'s build, on the bridge (`npx playwright test <spec>`): all five first tests of `undo-from-message.spec.ts` and the block and page redo tests of `undo-keeps-words.spec.ts`; `pdf-viewer-keys.spec.ts` on the mock. On this branch before the review's fixes: *a bookmark, a property and a move…*, *a replace across pages…*, *words typed on today go first…*, and *a chip and a page property…* in both modes, and, before the second look's fixes, all six of `undo-older-stays.spec.ts`. `cargo nextest run conformance` for `undo_edit_of_a_trashed_block`.
+On `main`'s build, on the bridge (`npx playwright test <spec>`): all five first tests of `undo-from-message.spec.ts` and the block and page redo tests of `undo-keeps-words.spec.ts`; `pdf-viewer-keys.spec.ts` on the mock. On this branch before the review's fixes: *a bookmark, a property and a move…*, *a replace across pages…*, *words typed on today go first…*, and *a chip and a page property…* in both modes, and, before the second look's fixes, the first six of `undo-older-stays.spec.ts`; before the third look's fix, its paste right behind typed words, in block mode. `cargo nextest run conformance` for `undo_edit_of_a_trashed_block`.
 
 By `node scripts/falsify.mjs <file> <old> <new> -- npx vitest run <test>`, each red at the assertion of the test named for it:
 
@@ -59,3 +59,9 @@ A second look at those fixes, four findings, two blocking. All fixed.
 - An undo started on a page did not wait for a write held on no page in particular.
 
 `main` brought tables, queries and boards (#8072) and pictures, PDFs and recordings (#8081) meanwhile. The first's *Save changes* of a saved view is recorded as the other edits of a view are; the second answers the refs of a new attachment, so an attached file is its own step, and a picture put in the text stays one step with that edit (`attachFile`'s `placed`).
+
+A third look, one blocking finding and two smaller ones. All fixed.
+
+- A file pasted or dropped in a block, or picked by `/attach`, within 0.7 seconds of typing was recorded before those words were saved, so `Ctrl+Z` took the words and left the file (blocking). The words are saved first now (`flushActiveDraft`), but not inside `attachFile`: page mode calls it from its own save queue, where the flush would wait for itself.
+- Words typed on in the same block after a barrier joined the ones before it.
+- The page a voice note, a pasted file and `/attach` are recorded on had no unit test.
