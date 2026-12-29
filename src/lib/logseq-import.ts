@@ -30,7 +30,10 @@ const PAGE_LINK_RE = /\[\[([^\]\n]+)\]\]/g
 const PERCENT_RUN_RE = /(?:%[0-9A-Fa-f]{2})+/g
 
 /** A `tags::` or `alias::` line, whose items name tags or the page itself. */
-const NAMES_LINE_RE = /^\s*(?:-\s+)?(?:tags|alias)::/i
+const NAMES_LINE_RE = /^\s*(?:-\s+)?(?:tags|alias|aliases)::/i
+
+/** A property line of a block or a page, whose value names a page by its title alone. */
+const PROPERTY_LINE_RE = /^\s*(?:-\s+)?[A-Za-z0-9_-]+::\s/
 
 /** A page property line `key:: value` of the lines a Logseq page opens with. */
 const PAGE_PROPERTY_RE = /^([A-Za-z0-9_-]+)::(.*)$/
@@ -264,8 +267,11 @@ function rewriteLinks(
         const aliased = aliases.get(key)
         const title = tagPages.get(key) ?? aliased
         if (title === undefined) return link
-        const labelled = title !== aliased || LABELLED_BEFORE_RE.test(line.slice(0, at))
-        return labelled ? `[[${title}]]` : `[[${title}|${name.trim()}]]`
+        const bare =
+          title !== aliased ||
+          PROPERTY_LINE_RE.test(line) ||
+          LABELLED_BEFORE_RE.test(line.slice(0, at))
+        return bare ? `[[${title}]]` : `[[${title}|${name.trim()}]]`
       })
     })
     .join('\n')

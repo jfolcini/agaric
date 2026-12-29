@@ -24,8 +24,11 @@ const MD_LINK_DEST_RE = /\]\(([^)\s]+\.md)\)/g
 /** A `Key: value` property line Notion writes under a page title: any name, and maybe no value. */
 const PROPERTY_LINE_RE = /^([^:]{1,64}):(?: (.*))?$/u
 
-/** A line that opens as Markdown does: a list item, a quote, a heading, a table or styled text. */
-const MARKDOWN_LINE_RE = /^(?:(?:[-+]|#{1,6}|\d+[.)])\s|[>|<[`~*_])/
+/**
+ * A line that opens as Markdown does, a list item, a quote, a heading, a table
+ * or styled text, or has a link or an image before or around its first colon.
+ */
+const MARKDOWN_LINE_RE = /^(?:(?:[-+]|#{1,6}|\d+[.)])\s|[>|<[`~*_]|[^:]*(?:\[[^\]:]*:|\]\())/
 
 const MONTHS = [
   'January',
@@ -121,8 +124,9 @@ export function notionToMarkdown(content: string, title: string): NotionPage {
 /**
  * The lines under a page's title as `key:: value` lines, a date as its day, or
  * null when one of them is no property or none has a value: they are prose
- * then. A property with no value writes no line, and of two names that make one
- * key the second is `key-2`.
+ * then, as they are under a first line that ends in its colon and heads the
+ * others. A property with no value writes no line, and a name that makes a key
+ * another has taken, as {@link foldPropertyKey} folds them, is `key-2` and on.
  */
 function propertyLines(
   block: readonly string[],
@@ -130,14 +134,14 @@ function propertyLines(
   const lines: string[] = []
   const dateKeys: string[] = []
   const timesDropped: string[] = []
-  const seen = new Map<string, number>()
-  for (const line of block) {
+  const taken = new Set<string>()
+  for (const [at, line] of block.entries()) {
     const property = propertyLine(line)
-    if (property === null) return null
+    if (property === null || (at === 0 && line.endsWith(':'))) return null
     if (property.value === '') continue
-    const count = (seen.get(property.key) ?? 0) + 1
-    seen.set(property.key, count)
-    const key = count === 1 ? property.key : `${property.key}-${count}`
+    let key = property.key
+    for (let n = 2; taken.has(foldPropertyKey(key)); n += 1) key = `${property.key}-${n}`
+    taken.add(foldPropertyKey(key))
     const date = dayOf(property.value)
     if (date !== null) dateKeys.push(key)
     if (date?.timed === true) timesDropped.push(line.trim())

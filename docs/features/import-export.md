@@ -79,7 +79,7 @@ Pasting, *Edit as Markdown* and agent writes read the same syntax, except that t
 A folder with `logseq/config.edn`, or with both `pages/` and `journals/`, is read as a Logseq graph.
 `a___b.md` is the page `a/b`, and a leading `title::` line names the page instead.
 Journals become journal pages, and links to days by their Logseq date title, with a journal file or without, resolve, following the graph's configured date formats.
-A link to a page by its `alias::` links that page.
+A link to a page by its `alias::` or `aliases::` links that page.
 A page the graph also uses as a `#tag` imports as that tag's page (`pages/project.md` with a `#project` anywhere becomes `Tag/project`), and the graph's `[[project]]` links follow it.
 The `logseq/` folder is not imported.
 
@@ -126,9 +126,9 @@ Unzip Notion's *Markdown & CSV* export and pick the folder; a folder whose files
 - **Kept:** each page, titled without the id and nested by folder; links between pages; a database row's `Key: value` lines as page properties (`Due date` becomes `due-date`, `Finished?` becomes `finished`, `Tags` the page's tags); `<aside>` as a note callout; a `<details>` toggle as an open callout titled by its summary.
 - **Dropped:** the database tables (`.csv`), counted in one warning; each row is also a page of the export and imports with its properties.
   A date loses its time, with a warning, since a date property holds none.
-- **Dates:** a value that is one date (`December 30, 2026`, with or without a time) becomes a date, and its property, when new, a date property; a range stays text.
+- **Dates:** a value that is one date (`December 30, 2026`, with or without a time) becomes a date, and its property, when new, a date property, unless an earlier page of the import held other text under it; a range stays text.
 - **Values Agaric lacks:** one its property refuses (such as `Status: In progress` against the built-in `status`) becomes text in the page's first block, with a warning.
-  An empty value is left out.
+  An empty value is left out, but lines under a first line that ends in its colon (`Ingredients:`) stay text.
 
 ### Org (`.org`)
 

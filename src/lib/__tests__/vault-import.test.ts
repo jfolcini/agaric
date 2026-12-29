@@ -1557,14 +1557,31 @@ describe('Notion export (#6032)', () => {
 
   it('reads any name without a colon, an empty value as none, and keeps two columns apart', async () => {
     const plan = await loadPlan(
-      'Finished?: Yes\n✅ Done / not: No\nPrice ($): 3\nPrice (€): 4\nOwner:\nTeam: \n\nBody',
+      'Finished?: Yes\n✅ Done / not: No\nPrice ($): 3\nPrice (€): 4\nOwner [old]: Ann\nTeam: \n\nBody',
     )
 
-    expect(plan.content).toBe('finished:: Yes\ndone-not:: No\nprice:: 3\nprice-2:: 4\n\nBody')
+    expect(plan.content).toBe(
+      'finished:: Yes\ndone-not:: No\nprice:: 3\nprice-2:: 4\nowner-old:: Ann\n\nBody',
+    )
+  })
+
+  it('gives each column a key no other column has, however the two are spelled', async () => {
+    const plan = await loadPlan(
+      'Price: 1\nPrice 2: 2\nPrice?: 3\nDue date: soon\nDue_date: later\n\nBody',
+    )
+
+    expect(plan.content).toBe(
+      'price:: 1\nprice-2:: 2\nprice-3:: 3\ndue-date:: soon\ndue_date-2:: later\n\nBody',
+    )
   })
 
   it.each([
     ['a lone line that ends in a colon', 'Ingredients:'],
+    ['lines under one that ends in a colon', 'Ingredients:\nFlour: 500 g\nSugar: 200 g'],
+    ['an image with a caption', '![Figure 1: The plan](T/plan.png)'],
+    ['a link with a colon in its name', 'See [the doc: v2](https://x.y): good'],
+    ['a link before the colon', 'See [the doc](plan.md): good'],
+    ['a footnote', '[^1]: The source'],
     ['a list', '- Milk: 2\n- Eggs: 6'],
     ['tasks', '- [ ] Call: Ann'],
     ['numbered steps', '1. Mix: well\n2. Bake: long'],
@@ -1941,16 +1958,24 @@ describe('Logseq graph (#6033)', () => {
     const files = [
       folderFile(['{:file/name-format :triple-lowbar}'], 'config.edn', 'Graph/logseq/config.edn'),
       folderFile(
-        ['- [[Sweetgrass]] [[Plain]] [[Own]] [[Jan 15th, 2027]]'],
+        [
+          'reviewer:: [[Sweetgrass]]\n\n- [[Sweetgrass]] [[Plain]] [[Own]] [[Jan 15th, 2027]]\n  with:: [[Own]]',
+        ],
         'diary.md',
         'Graph/pages/diary.md',
       ),
-      folderFile(['alias:: Sweetgrass, plain, Own\n\n- x'], 'a___Own.md', 'Graph/pages/a___Own.md'),
+      folderFile(
+        ['aliases:: [[Sweetgrass]], plain, Own\n\n- x'],
+        'a___Own.md',
+        'Graph/pages/a___Own.md',
+      ),
       folderFile(['alias:: sweetgrass\n\n- y'], 'Plain.md', 'Graph/pages/Plain.md'),
     ]
 
-    expect((await loadAll(files))[0]?.content).toBe(
-      '- [[a/Own|Sweetgrass]] [[Plain]] [[a/Own|Own]] [[2027-01-15]]',
+    const [diary, own] = await loadAll(files)
+    expect(own?.content).toBe('aliases:: [[Sweetgrass]], plain, Own\n\n- x')
+    expect(diary?.content).toBe(
+      'reviewer:: [[a/Own]]\n\n- [[a/Own|Sweetgrass]] [[Plain]] [[a/Own|Own]] [[2027-01-15]]\n  with:: [[a/Own]]',
     )
   })
 

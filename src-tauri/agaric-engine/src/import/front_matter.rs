@@ -612,7 +612,7 @@ pub(super) fn scan_frontmatter<'a>(
             continue;
         }
         let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') || scan.absorb_text_line(raw) {
+        if line.is_empty() || scan.absorb_text_line(raw) || line.starts_with('#') {
             continue;
         }
         // A bare `- item` line is a YAML block-sequence element belonging to a

@@ -1599,6 +1599,21 @@ fn parse_frontmatter_invalid_non_indented_line_still_warns_1590() {
     );
 }
 
+/// A `#` line inside an entry kept as text is the entry's own; one outside is a
+/// comment, which says nothing.
+#[test]
+fn a_hash_line_of_an_entry_kept_as_text_is_kept_with_it() {
+    let mut list_items = std::collections::HashMap::new();
+    let mut warns = Vec::new();
+    let (pairs, text) = parse_frontmatter(
+        "# comment\nGröße: |\n  first\n  # heading\n\n  last\ncategory: notes",
+        &mut list_items,
+        &mut warns,
+    );
+    assert_eq!(text, ["Größe: |", "  first", "  # heading", "  last"]);
+    assert_eq!(pairs, [("category".to_owned(), "notes".to_owned())]);
+}
+
 /// Normal `key: value` scalars are unaffected by the block-scalar
 /// handling (no false block detection, no warnings).
 #[test]
