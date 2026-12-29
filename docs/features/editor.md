@@ -71,9 +71,10 @@ A mark delimiter follows CommonMark's flanking rule: one with a space on its inn
   In block mode a reference typed into the block being edited shows its label until you leave the block.
 - **Tables**: `/table` opens a size grid at the caret (arrows resize it, Enter inserts).
   A column is never narrower than its longest word; a table wider than the column scrolls sideways in its own box.
-  A cell holds text only.
-  With the cursor in a table, the handles on a row's edge and a column's top open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
-  *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations.
+  A cell holds one line of text only, so `Enter` and `Shift+Enter` go to the cell below, and in the last row to a new one.
+  Cells copied from a spreadsheet or a web page and pasted in a cell fill the table from there, adding the rows and columns they need.
+  With the cursor in a table, the handles beside its row and above its column open its operations: insert before or after, move, sort the rows by that column, and delete; dragging a handle moves the row or column, and `Alt+Shift` with an arrow does from the keyboard ([keyboard.md](keyboard.md#editor--block-operations)).
+  *Add row* and *Add column* add one at the end, and the toolbar's *Table* menu lists the same operations; a phone has no handles, only that menu.
   The header row stays first; a sort compares numbers and ISO dates by value when the whole column holds them, and one `Ctrl+Z` takes back a sort or a move.
 
 ## Markdown syntax around the cursor
@@ -402,9 +403,13 @@ Hovering or focusing a page link, or a Pages-list row scrolling into reach, load
 Code blocks highlight the common languages.
 Pick the language in the toolbar's *Turn into* › *Code*, or type it after the opening fence; a language not on the list can still be named, and then shows unhighlighted.
 An imported fence keeps its language.
+A line longer than the column wraps, and `Tab` indents the code by two spaces ([keyboard.md](keyboard.md#editor--block-operations)).
 
 Fence a code block as `mermaid` and it shows as a diagram.
 While you edit the block, moving the cursor into the diagram shows its source; *Show diagram* and *Edit source* switch between the two.
+
+An equation shows its LaTeX to edit on a click, or on `Enter` or `F2` once the cursor has selected it.
+A display equation's can have several lines: `Shift+Enter` starts one, and `Enter` or `Escape` goes back to the equation.
 
 Diagrams and display math scroll rather than shrink past legibility, and diagrams take their colours from the theme.
 Both open in a zoomable full-screen viewer with *Copy source*, and diagrams also with *Download SVG*.

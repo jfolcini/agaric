@@ -182,7 +182,7 @@ Two hooks with similar names; the split matters:
 
 Suggestion-popup passthrough: when a picker is visible, `Enter / Tab / Escape / Backspace` go to the picker, not the block handler. The block handler checks `isSuggestionPopupVisible()` before processing. The popup stays hidden until its first results, so `Enter`, `Tab` and `beforeinput` also ask `isPickerOpen`.
 
-`Tab` / `Shift+Tab` ARE bound to indent / dedent the focused block — the universal outliner restructure key (Logseq, Workflowy, Roam, Notion). `Ctrl+Shift+→` / `Ctrl+Shift+←` is the secondary alias. Suppressed inside a table (falls through to `@tiptap/extension-table`'s own `goToNextCell`/`goToPreviousCell` keymap) and inside a code block (falls through to browser/keymap focus handling), same guard as the Enter rule above.
+`Tab` / `Shift+Tab` ARE bound to indent / dedent the focused block — the universal outliner restructure key (Logseq, Workflowy, Roam, Notion). `Ctrl+Shift+→` / `Ctrl+Shift+←` is the secondary alias. Suppressed inside a table (falls through to `@tiptap/extension-table`'s own `goToNextCell`/`goToPreviousCell` keymap) and inside a code block (falls through to TipTap's own two-space indent, `enableTabIndentation`), same guard as the Enter rule above.
 
 `flushSync` on blur: `useEditorBlur` runs the synchronous `edit()` / `splitBlock()` calls of the unmount flush inside `flushSync()` (`runUnmountFlush`'s `invokeSync`) so the store update renders before the editor unmounts. Otherwise the editor disappears before the save completes.
 
