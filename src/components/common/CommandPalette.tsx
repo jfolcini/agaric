@@ -248,6 +248,9 @@ export function PaletteBody({
   // hints), by the rule that makes the palette a sheet (`useDialogOrSheet`).
   const phoneLayout = usePhoneLayout()
   const keyboardHints = useKeyboardHints()
+  // As it was on opening: a first key on a touch device turns the hints on, and the row they
+  // would bring stands above the field being typed in.
+  const [namesPrefixes] = useState(keyboardHints)
   const inputRef = useRef<HTMLInputElement>(null)
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const spaceIsReady = useSpaceStore((s) => s.isReady)
@@ -1089,7 +1092,7 @@ export function PaletteBody({
       }}
     >
       {/* In search it names the prefixes to type, for a keyboard; in another mode it is the way back. */}
-      {(keyboardHints || mode !== 'search') && <ModeChipRow mode={mode} setMode={setMode} t={t} />}
+      {(namesPrefixes || mode !== 'search') && <ModeChipRow mode={mode} setMode={setMode} t={t} />}
       <div className="relative">
         <CommandInput
           ref={inputRef}
