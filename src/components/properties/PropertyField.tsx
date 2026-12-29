@@ -105,7 +105,7 @@ export function PropertyField({
       onBlur={() => {
         setEditing(false)
         const typed = number && value !== '' && draft.trim() !== '' ? readNumber(draft) : undefined
-        const isSame = typed !== undefined && typed === readNumber(value)
+        const isSame = typed != null && typed === readNumber(value)
         // The stored text comes back over "12,0", which changes nothing, and over no number.
         if (isSame || typed === null) setDraft(value)
         if (!isSame) save(draft)

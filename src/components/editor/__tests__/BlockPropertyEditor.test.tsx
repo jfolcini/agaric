@@ -2324,6 +2324,7 @@ describe('BlockPropertyEditor', () => {
       await act(async () => answers[0]?.())
       fireEvent.pointerDown(document.body)
       expect(setEditingProp).not.toHaveBeenCalled()
+      expect(mockSetProperty).toHaveBeenCalledTimes(2)
       await act(async () => answers[1]?.())
       expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
     })

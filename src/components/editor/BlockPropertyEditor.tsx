@@ -454,7 +454,7 @@ export function BlockPropertyEditor({
       }
       // Remove the OLD key, now that the new one holds the value.
       unwrap(await commands.deleteProperty(blockId, editingKey.oldKey))
-      renamedRef.current = newKey
+      if (openRef.current.editingKey === editingKey) renamedRef.current = newKey
     } catch (err) {
       logger.error(
         'BlockPropertyEditor',

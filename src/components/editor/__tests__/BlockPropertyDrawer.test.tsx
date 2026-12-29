@@ -1942,17 +1942,27 @@ describe('PropertyField', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith('12,5')
   })
 
-  it('text that is no number is handed on to be refused, and the stored one comes back', async () => {
-    const user = userEvent.setup()
-    const onSave = vi.fn()
-    render(
-      <PropertyField label="Guests" value="12" number ariaLabel="Guests value" onSave={onSave} />,
-    )
-    const input = screen.getByLabelText('Guests value')
-    await user.type(input, 'h{Enter}')
-    expect(onSave).toHaveBeenCalledExactlyOnceWith('12h')
-    expect(input).toHaveValue('12')
-  })
+  it.each(['12', 'about 5'])(
+    'text that is no number is handed on to be refused, and the stored %s comes back',
+    async (stored) => {
+      const user = userEvent.setup()
+      const onSave = vi.fn()
+      render(
+        <PropertyField
+          label="Guests"
+          value={stored}
+          number
+          ariaLabel="Guests value"
+          onSave={onSave}
+        />,
+      )
+      const input = screen.getByLabelText('Guests value')
+      await user.clear(input)
+      await user.type(input, '5 people{Enter}')
+      expect(onSave).toHaveBeenCalledExactlyOnceWith('5 people')
+      expect(input).toHaveValue(stored)
+    },
+  )
 
   it('writes an edit again when left again, as after a save that failed', async () => {
     const user = userEvent.setup()
