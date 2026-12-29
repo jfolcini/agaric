@@ -12,7 +12,7 @@
  * where its blocks' tokens sit (`Tokens`).
  */
 
-import type { Node as PMNode, ResolvedPos, Slice } from '@tiptap/pm/model'
+import type { Node as PMNode, Slice } from '@tiptap/pm/model'
 import { Fragment, Slice as PMSlice } from '@tiptap/pm/model'
 import type { Transaction } from '@tiptap/pm/state'
 import { type Mappable, Mapping } from '@tiptap/pm/transform'
@@ -135,13 +135,13 @@ export function withPageIds(slice: Slice, pageIds: ReadonlySet<string | null>): 
 export function pasteKeepingIds(tr: Transaction, slice: Slice, atStart: boolean): Transaction {
   const { $from } = tr.selection
   const before = tr.doc
-  const steps = tr.steps.length
   tr.replaceSelection(slice)
   const first = slice.openStart > 0 ? slice.content.firstChild : null
   const id = first === null || !holdsContent(first) ? null : blockIdOf(first)
   if (id !== null && atStart && !holdsId(before, id)) {
-    const start = tr.mapping.slice(steps).map($from.pos, -1)
-    tr.setNodeAttribute(blockStart(tr.doc.resolve(start)), 'blockId', id)
+    // By index, not by where the caret maps to: a first block that opens with an empty line
+    // goes in whole before the block pasted into, and the caret stays in that one.
+    tr.setNodeAttribute(tr.doc.resolve(0).posAtIndex($from.index(0), 0), 'blockId', id)
   }
   return tr.scrollIntoView()
 }
@@ -154,9 +154,4 @@ export function holdsContent(node: PMNode): boolean {
     return !holds
   })
   return holds
-}
-
-/** The start of the top-level block `$pos` is in. */
-function blockStart($pos: ResolvedPos): number {
-  return $pos.before(1)
 }

@@ -689,6 +689,28 @@ const EXAMPLES: Array<
       { action: { kind: 'undo' }, peer: null, failures: 2 },
     ],
   ],
+  [
+    [
+      [B1, 0, ''],
+      [B2, 0, ''],
+    ],
+    [
+      {
+        action: { kind: 'propertyLine', block: 0, key: 'assignee', value: 'Ana', to: 0 },
+        peer: { kind: 'delete', block: 0 },
+        failures: null,
+        refuse: true,
+        late: true,
+      },
+      {
+        action: { kind: 'paste', from: 0, count: 1, to: 0, at: 0 },
+        peer: null,
+        failures: null,
+        refuse: true,
+      },
+      { action: { kind: 'cutPaste', from: 0, count: 1, to: 0 }, peer: null, failures: null },
+    ],
+  ],
 ]
 
 function firstTextLength(ed: Editor, index: number): number {
