@@ -4,7 +4,7 @@
 The Pages view lists every page in the active space, sortable and paginated.
 Beside the search box, which matches page titles, a row of **filter chips** narrows the list: stack a few ("pages with no links, edited long ago") instead of scrolling.
 
-Sorting, saved views, multi-select and creating pages are in [Views › Pages](features/views.md#pages).
+Sorting, saved views, multi-select and creating pages are in [Views › Pages](features/pages.md).
 For search across the content of pages, see [Search](SEARCH.md).
 
 ## Overview

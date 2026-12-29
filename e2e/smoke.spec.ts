@@ -1,3 +1,4 @@
+// @real-backend
 import { expect, test } from './helpers'
 
 test.describe('Smoke tests @boot', () => {

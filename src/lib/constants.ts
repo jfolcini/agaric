@@ -14,6 +14,6 @@ export const PAGINATION_LIMIT: SafeLimit = paginationLimit(50)
  * for a recurrence burst on a slow device, narrow enough not to merge two
  * intentional actions. Drives capture-time coalescing in the undo store's
  * `onNewAction` and the backend's grouping for the positional fallback. Here,
- * not in the store, so `e2e/helpers.ts` can read it in Node.
+ * not in the store, so `e2e/helpers/editor.ts` can read it in Node.
  */
 export const UNDO_GROUP_WINDOW_MS = 500

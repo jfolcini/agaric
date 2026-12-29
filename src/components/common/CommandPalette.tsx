@@ -916,7 +916,7 @@ export function PaletteBody({
       if (block == null) continue
       // Roam-style block reference syntax — Agaric's `((BLOCK_ID))`
       // picker-trigger inserts inline references using exactly this
-      // shape (per `docs/UX.md` § Keyboard model).
+      // shape (per `docs/ux/keyboard-model.md`).
       if (actionId === 'copy-block-link') {
         copyToClipboard(`((${block.id}))`, 'palette.copyLinkSuccess')
         return

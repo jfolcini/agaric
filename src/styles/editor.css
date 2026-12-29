@@ -1,0 +1,882 @@
+/* ── TipTap / ProseMirror editor ───────────────────────────────────── */
+
+/* The row controls inherit the font-size setting along with the block text,
+ * so icons sized in em scale with it; the app chrome stays at 1rem. */
+.block-tree {
+  font-size: var(--agaric-font-size, 1rem);
+}
+
+/* Heading sizes, in multiples of the font-size setting so h1 to h3 outrank
+   body text at every setting (#6558). From `sm` up, at Medium, they are 24 /
+   20 / 18 / 16 / 14 / 12 px; below it they step down, with h3 kept just above
+   body text. The editor (`.ProseMirror h1`…), the static render
+   (`HEADING_CLASSES`) and the first-line boxes below all read these. */
+:root {
+  --heading-1-size: calc(var(--agaric-font-size, 1rem) * 1.25);
+  --heading-1-leading: var(--text-xl--line-height);
+  --heading-2-size: calc(var(--agaric-font-size, 1rem) * 1.125);
+  --heading-2-leading: var(--text-lg--line-height);
+  --heading-3-size: calc(var(--agaric-font-size, 1rem) * 1.0625);
+  --heading-3-leading: var(--text-base--line-height);
+  --heading-4-size: calc(var(--agaric-font-size, 1rem) * 0.875);
+  --heading-4-leading: var(--text-sm--line-height);
+  --heading-5-size: calc(var(--agaric-font-size, 1rem) * 0.875);
+  --heading-5-leading: var(--text-sm--line-height);
+  --heading-6-size: calc(var(--agaric-font-size, 1rem) * 0.75);
+  --heading-6-leading: var(--text-xs--line-height);
+  @variant sm {
+    --heading-1-size: calc(var(--agaric-font-size, 1rem) * 1.5);
+    --heading-1-leading: var(--text-2xl--line-height);
+    --heading-2-size: calc(var(--agaric-font-size, 1rem) * 1.25);
+    --heading-2-leading: var(--text-xl--line-height);
+    --heading-3-size: calc(var(--agaric-font-size, 1rem) * 1.125);
+    --heading-3-leading: var(--text-lg--line-height);
+    --heading-4-size: var(--agaric-font-size, 1rem);
+    --heading-4-leading: var(--text-base--line-height);
+  }
+}
+@utility text-title {
+  font-family: var(--font-title);
+  font-size: var(--title-size);
+  line-height: var(--text-3xl--line-height);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+}
+@utility text-heading-1 {
+  font-family: var(--font-title);
+  font-size: var(--heading-1-size);
+  line-height: var(--heading-1-leading);
+}
+@utility text-heading-2 {
+  font-family: var(--font-title);
+  font-size: var(--heading-2-size);
+  line-height: var(--heading-2-leading);
+}
+@utility text-heading-3 {
+  font-family: var(--font-title);
+  font-size: var(--heading-3-size);
+  line-height: var(--heading-3-leading);
+}
+@utility text-heading-4 {
+  font-family: var(--font-title);
+  font-size: var(--heading-4-size);
+  line-height: var(--heading-4-leading);
+}
+@utility text-heading-5 {
+  font-family: var(--font-title);
+  font-size: var(--heading-5-size);
+  line-height: var(--heading-5-leading);
+}
+@utility text-heading-6 {
+  font-family: var(--font-title);
+  font-size: var(--heading-6-size);
+  line-height: var(--heading-6-leading);
+}
+/* Note text a step under the body, following the font-size setting like it;
+   `text-sm` at Medium. */
+@utility text-block-sm {
+  font-family: var(--font-note);
+  font-size: calc(var(--agaric-font-size, 1rem) * 0.875);
+  line-height: var(--text-sm--line-height);
+}
+/* A block's chips (priority, dates, repeat, properties, counts), whose text
+   grows with their icons; `text-xs` at Medium. `cn` knows both as font sizes. */
+@utility text-block-chip {
+  font-size: calc(var(--agaric-font-size, 1rem) * 0.75);
+  line-height: var(--text-xs--line-height);
+}
+
+/* The first line box of a block's text, on which its grip, chevron and
+   checkbox centre in both editing modes (`min-h-block-line`): the text's line
+   (`.ProseMirror`'s and `.block-static`'s 1.5), or a leading heading's. */
+:root {
+  --block-first-line: calc(var(--agaric-font-size, 1rem) * 1.5);
+}
+:is(
+  .sortable-block:has(:is(.block-static, .ProseMirror) > h1:first-child),
+  [data-page-block]:has(> .page-block-content > h1:first-child)
+) {
+  --block-first-line: calc(var(--heading-1-size) * var(--heading-1-leading));
+}
+:is(
+  .sortable-block:has(:is(.block-static, .ProseMirror) > h2:first-child),
+  [data-page-block]:has(> .page-block-content > h2:first-child)
+) {
+  --block-first-line: calc(var(--heading-2-size) * var(--heading-2-leading));
+}
+:is(
+  .sortable-block:has(:is(.block-static, .ProseMirror) > h3:first-child),
+  [data-page-block]:has(> .page-block-content > h3:first-child)
+) {
+  --block-first-line: calc(var(--heading-3-size) * var(--heading-3-leading));
+}
+:is(
+  .sortable-block:has(:is(.block-static, .ProseMirror) > h4:first-child),
+  [data-page-block]:has(> .page-block-content > h4:first-child)
+) {
+  --block-first-line: calc(var(--heading-4-size) * var(--heading-4-leading));
+}
+:is(
+  .sortable-block:has(:is(.block-static, .ProseMirror) > h5:first-child),
+  [data-page-block]:has(> .page-block-content > h5:first-child)
+) {
+  --block-first-line: calc(var(--heading-5-size) * var(--heading-5-leading));
+}
+:is(
+  .sortable-block:has(:is(.block-static, .ProseMirror) > h6:first-child),
+  [data-page-block]:has(> .page-block-content > h6:first-child)
+) {
+  --block-first-line: calc(var(--heading-6-size) * var(--heading-6-leading));
+}
+
+/* The room a heading keeps above itself, so it stands nearer the text it
+   introduces (#7595): a margin, which the row's hover and selection fills leave
+   bare. Not above the first row. */
+.block-tree > li:not(:first-child) > .sortable-block {
+  &:has(:is(.block-static, .ProseMirror) > :is(h1, h2):first-child) {
+    --heading-room: calc(1.5 * var(--agaric-font-size, 1rem));
+  }
+  &:has(:is(.block-static, .ProseMirror) > h3:first-child) {
+    --heading-room: var(--agaric-font-size, 1rem);
+  }
+  &:has(:is(.block-static, .ProseMirror) > :is(h4, h5, h6):first-child) {
+    --heading-room: calc(0.5 * var(--agaric-font-size, 1rem));
+  }
+  margin-top: var(--heading-room, 0px);
+}
+/* Keeps that room in the row's height, which its placeholder takes over off
+   screen. On the placeholder too: a row that changed `display` as it is drawn
+   would lose the scroll position the browser holds for it. */
+.block-tree > li {
+  display: flow-root;
+}
+
+/* Match static block padding and min-height so text doesn't jump on focus/blur.
+   On touch a shorter editor made a tap that blurred it grow the block, and the
+   rows below slid from under the finger before the release. */
+.ProseMirror {
+  @apply px-(--block-inset) py-1 outline-none;
+  font-size: var(--agaric-font-size, 1rem);
+  min-height: 1.75rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.ProseMirror {
+  @variant coarse {
+    min-height: var(--touch-target);
+  }
+}
+
+/* A block's chips sit just under its text and clearly apart from the next
+   block, so they read as that block's (#5928): its text box drops its bottom
+   padding, and the chips row takes that space below itself. Static and
+   editing boxes alike, so focus does not move the chips. A row with chips is
+   44 px tall without the text box's touch minimum. */
+.block-tree :has(+ .block-metadata-row) :is(.block-static, .ProseMirror) {
+  padding-bottom: 0;
+
+  @variant coarse {
+    min-height: 1.75rem;
+  }
+}
+.block-tree .block-metadata-row {
+  padding-bottom: 0.375rem;
+}
+
+/* Page mode (#5691): the page as one document, laid out as GitLab's rich text
+   editor lays one out (decision of 2026-10-28): no box per block and no mark on
+   the one the cursor is in, a document's spacing between blocks, and the indent
+   per depth and per task above (`PageBlock` sets it as a margin). The text sits in a frame
+   (`PageModeEditor`) that starts what block mode's row hangs (`--block-hang`)
+   left of the column, so the text starts the column's edge, as block mode's
+   does: past the lane (`::before` below) that holds a block's grip, the gap
+   and the inset, where its chevron sits, less the frame's border. A task's
+   checkbox, its gap and the inset push its text further in, as block mode's
+   row does. */
+.page-mode-frame {
+  margin-left: calc(-1 * var(--block-hang));
+}
+.ProseMirror.page-mode-editor {
+  @apply py-3 pr-4;
+  padding-left: calc(var(--block-hang) - 1px);
+  min-height: 0;
+}
+.page-mode-editor [data-page-block] {
+  @apply relative;
+}
+/* Paragraph spacing, tighter between list items (`page-tasks.ts` marks them);
+   the lane reaches up over it, so the grip stays as the pointer moves down. */
+.page-mode-editor [data-page-block] + [data-page-block] {
+  --page-block-gap: 0.75em;
+  margin-top: var(--page-block-gap);
+}
+.page-mode-editor [data-list-item] + [data-list-item] {
+  --page-block-gap: 0.25em;
+}
+/* A heading's room above, as block mode's with its row's padding. */
+.page-mode-editor [data-page-block] + [data-page-block] {
+  &:has(> .page-block-content > :is(h1, h2):first-child) {
+    --page-block-gap: calc(2 * var(--agaric-font-size, 1rem));
+  }
+  &:has(> .page-block-content > h3:first-child) {
+    --page-block-gap: calc(1.5 * var(--agaric-font-size, 1rem));
+  }
+  &:has(> .page-block-content > :is(h4, h5, h6):first-child) {
+    --page-block-gap: var(--agaric-font-size, 1rem);
+  }
+}
+/* A task's checkbox (`page-tasks.ts`) starts the block's edge, centred on its
+   first line: its box (`min-h-block-line`) counts block mode's `py-1`, which
+   page mode's text lacks, so it starts that much (`-top-1`) above the text. */
+.page-mode-editor .page-block-controls {
+  @apply absolute -top-1 -left-(--block-controls-lead) select-none;
+}
+.page-mode-editor [data-page-block][data-todo-state] {
+  padding-left: var(--block-task-shift);
+}
+/* A block's chevron (`page-gutter.ts`) ends `--chevron-clearance` left of its edge, on the first line. */
+.page-mode-editor .page-block-gutter {
+  @apply absolute -top-1 right-full z-10 mr-(--chevron-clearance) flex min-h-block-line items-center select-none;
+}
+/* The editor's one grip (`page-gutter.ts`), outside its text, placed at the top
+   left corner of the block under the pointer and moved from there into that
+   block's lane, left of the gap and the inset the chevron sits in. The text's
+   font size, as the lane's. */
+.page-grip {
+  @apply absolute -mt-1 -ml-[calc(var(--block-gap)+var(--block-inset))] flex min-h-block-line -translate-x-full items-center select-none;
+  font-size: var(--agaric-font-size, 1rem);
+}
+/* Its block's chevron stays shown while the pointer is on the grip, outside the
+   block, as it is while the pointer is on the block. */
+.page-mode-editor [data-page-grip-on] > .page-block-gutter > .collapse-toggle {
+  @apply pointer-events-auto opacity-100;
+}
+/* The block's lane, the gutter and the gap after it, is the block's too, so
+   pointing anywhere in it puts the grip there and shows the chevron. */
+.page-mode-editor [data-page-block]::before {
+  content: '';
+  @apply absolute bottom-0 right-full w-(--block-hang);
+  top: calc(-1 * var(--page-block-gap, 0px));
+}
+/* On a phone (`PageModeEditor`) the frame runs to the screen's sides, with no
+   side borders, so the text starts the column's edge as block mode's does. */
+.page-mode-phone > .page-mode-editor {
+  padding-left: var(--block-hang);
+}
+/* There a top-level block's chevron ends its line, as block mode's does: the
+   margin left of the column is too narrow for a 44 px target. Its hit area
+   (`touch-hit-area`) stays centred on the first line, so the line keeps its
+   height. */
+.page-mode-phone [data-page-block][data-depth='0']:has(> .page-block-gutter) {
+  padding-right: var(--touch-target);
+}
+.page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter {
+  @apply right-0 mr-0;
+}
+.page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter > .collapse-toggle {
+  @apply w-(--touch-target);
+}
+/* And no grip: a tap brought it to the tapped block, a drag handle a phone
+   does without; the toolbar's Block actions opens the menu it would (#7040). */
+.page-mode-phone .page-grip {
+  display: none;
+}
+/* What a collapsed block hides (`page-collapse.ts`). */
+.page-mode-editor [data-page-block].page-block-hidden {
+  display: none;
+}
+/* The blocks a drag carries (`page-drag.ts`), faded as block mode's lifted row. */
+.page-mode-editor .page-block-dragging {
+  @apply opacity-40 outline-dashed outline-1 outline-border;
+}
+/* A bullet or numbered block's marker (`page-lists.ts`) leads the text's first
+   line. It sits outside the editable text, so it floats beside it rather than
+   inline; a click on it lands on that line. The text is a box of its own beside
+   the float, so its lines hang past the marker as block mode's do, and an empty
+   block's placeholder follows it. */
+.page-mode-editor [data-page-block] > .list-marker {
+  /* From the right in a right-to-left block (#7040). */
+  float: inline-start;
+  margin-inline-start: 0;
+  pointer-events: none;
+}
+.page-mode-editor .list-marker + .page-block-content {
+  display: flow-root;
+}
+/* The priority badge and date chips sit under the text, lined up with it,
+   muted and smaller than block mode's: text, not pills. Muted by the token, as
+   a closed task is; the priority and an overdue or today date keep their colour
+   (`dueDateColor` gives a later date `bg-chip`). A solid P1 keeps its fill: its
+   label is the page colour. */
+.page-mode-editor .page-block-metadata {
+  @apply select-none;
+}
+.page-mode-editor .page-block-metadata .block-metadata-row {
+  @apply gap-x-3 px-0;
+}
+.page-mode-editor
+  .page-block-metadata
+  :is(
+    .due-date-chip,
+    .scheduled-chip,
+    .repeat-indicator,
+    .pdf-source-chip,
+    .priority-badge > span
+  ) {
+  @apply bg-transparent px-0 font-normal;
+  font-size: calc(var(--agaric-font-size, 1rem) * 0.6875);
+}
+.page-mode-editor
+  .page-block-metadata
+  :is(.due-date-chip.bg-chip, .scheduled-chip, .repeat-indicator, .pdf-source-chip) {
+  @apply text-muted-foreground;
+}
+.page-mode-editor .page-block-metadata .priority-badge > .bg-priority-urgent {
+  @apply bg-priority-urgent px-1;
+}
+/* Its property chips, attachment badge and reference count show on the block the pointer, the
+   caret or the focus is in, as the chevron does (`COLLAPSE_TOGGLE_HIDDEN_AT_REST`):
+   faded out, they keep their place, so nothing moves as they show, and Tab
+   still reaches them. */
+.page-mode-editor
+  .page-block-metadata
+  :is(.property-chip, .property-overflow, .attachment-badge, .ref-count-chip) {
+  @apply opacity-0;
+}
+.page-mode-editor
+  [data-page-block]:is(:hover, :focus-within, .page-block-current)
+  > .page-block-metadata
+  :is(.property-chip, .property-overflow, .attachment-badge, .ref-count-chip) {
+  @apply opacity-100;
+}
+/* Until the row mounts (`page-tasks.ts`), its empty box keeps its height, so
+   nothing moves as it mounts: the row's top margin, and a chip's height. */
+.page-mode-editor .page-block-metadata:empty {
+  margin-top: 0.125rem;
+  min-height: var(--block-chip-height);
+}
+/* A closed task reads as block mode's, struck and muted, but not while edited;
+   muted by the token rather than by opacity, which leaves it 3.4:1. */
+.page-mode-editor
+  [data-page-block]:is([data-todo-state='DONE'], [data-todo-state='CANCELLED']):not(
+    .page-block-current
+  )
+  > .page-block-content {
+  @apply line-through text-muted-foreground;
+}
+/* A query or embed block (`page-rendered.ts`) reads as block mode's: its
+   results or the embedded block in place of its text, and its text in place of
+   them while the cursor is in it. */
+.page-mode-editor [data-page-block][data-rendered]:not(.page-block-current) > .page-block-content,
+.page-mode-editor .page-block-current > .page-block-rendered {
+  display: none;
+}
+/* Its formatting context keeps their margins inside the block. */
+.page-mode-editor [data-page-block][data-rendered]:not(.page-block-current) {
+  display: flow-root;
+}
+/* The editor's own list and table rules (`.ProseMirror ul`, `.ProseMirror table`)
+   are not block mode's static ones, which an embed's rows and a query's table
+   carry. */
+.page-mode-editor .page-block-rendered :is(ul, ol) {
+  padding-inline-start: revert-layer;
+  list-style: revert-layer;
+}
+.page-mode-editor .page-block-rendered :is(table, th, td) {
+  all: revert-layer;
+  word-break: normal;
+}
+/* The placeholder shows where the cursor is, and on an empty page without it. */
+.page-mode-editor:not(.ProseMirror-focused)
+  > [data-page-block]:not(:only-child)
+  p.is-editor-empty::before {
+  content: none;
+}
+
+/* Static (non-focused) block content inherits user font size setting. */
+.block-static {
+  font-size: var(--agaric-font-size, 1rem);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* Breaking anywhere lets a table's column shrink to one letter to make room for
+   a longer one, so a table breaks between words only: its columns hold their
+   longest word, and it scrolls in its own box where they do not fit. */
+:is(.block-static, .ProseMirror) :is(table, th, td) {
+  word-break: normal;
+}
+
+/* Each paragraph of block text runs, and with `text-align: start` aligns, in
+   the direction of its first strong character, so Arabic or Hebrew sits on the
+   right while the chrome stays left-to-right (#6558). Not inherited, hence
+   every element that holds a paragraph, and each line of *Edit as Markdown*. */
+:is(.block-static, .ProseMirror),
+:is(.block-static, .ProseMirror) :is(p, h1, h2, h3, h4, h5, h6, li, th, td, [data-source-line]) {
+  unicode-bidi: plaintext;
+}
+
+/* The same for block text shown in a row (search, the palette, the references,
+   the agenda): mixed with English it reads in order, and a truncated Arabic
+   line keeps its start and loses its end (#7040). */
+@utility bidi-plaintext {
+  unicode-bidi: plaintext;
+}
+
+/* Remove default paragraph margins inside the editor */
+.ProseMirror p {
+  margin: 0;
+}
+
+/* Blockquote styles inside the editor */
+.ProseMirror blockquote {
+  border-inline-start: 3px solid var(--border);
+  padding-inline-start: 1rem;
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+/* Callout (typed blockquote) styles inside the editor.
+ *
+ * A callout is a blockquote carrying `data-callout-type` (set by the
+ * CalloutBlockquote extension, src/editor/extensions/callout-blockquote.ts).
+ * The view-mode look lives in RichContentRenderer/marks/blockquote.tsx
+ * (`renderCalloutBlock`): a coloured start-side border + tinted background +
+ * rounded end corners + a bold, coloured type label header. The generic
+ * `.ProseMirror blockquote` rule above only gave it a plain grey border and
+ * muted text, so a focused/editable callout looked nothing like the rendered
+ * one. These rules mirror the view-mode container + label so a callout reads
+ * the same whether you're editing it or reading it (same parity pattern as
+ * the editor table/mark rules above). The label is a non-editable `::before`
+ * pseudo-element so it never enters the ProseMirror document. */
+.ProseMirror blockquote[data-callout-type] {
+  border-inline-start-width: 3px;
+  border-inline-start-style: solid;
+  /* The `note` palette, which the per-style rules below override. Each rule
+   * keys on `data-callout-style`, the style the type maps to
+   * (`calloutStyle`, src/lib/callout-style.ts), as the view mode does. */
+  border-inline-start-color: var(--alert-note-border);
+  background-color: var(--alert-note);
+  padding: 0.5rem 1rem; /* py-2 px-4 — matches view-mode ps-4 py-2 */
+  border-start-end-radius: var(--radius-md); /* rounded-e-md */
+  border-end-end-radius: var(--radius-md);
+  color: var(--foreground);
+  position: relative;
+  /* The view mode's icon size and gap (`CalloutBlock`). */
+  --callout-icon-size: var(--agaric-font-size, 1rem);
+}
+
+/* Bold, coloured type label rendered above the callout body, matching the
+ * view-mode header, with room on its left for the icon. */
+.ProseMirror blockquote[data-callout-type]::before {
+  content: attr(data-callout-type);
+  display: block;
+  margin-bottom: 0.25rem;
+  padding-inline-start: calc(var(--callout-icon-size) + 0.375rem);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-transform: capitalize;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The style's icon, the view mode's lucide glyph (`CALLOUT_CONFIG`) as an SVG
+ * mask painted in the label's colour, centred on the label's line.
+ * Pseudo-elements never enter the ProseMirror document. */
+.ProseMirror blockquote[data-callout-type]::after {
+  content: '';
+  position: absolute;
+  top: calc(0.5rem + (1.25rem - var(--callout-icon-size)) / 2);
+  inset-inline-start: 1rem;
+  width: var(--callout-icon-size);
+  height: var(--callout-icon-size);
+  background-color: var(--callout-icon-color);
+  mask: var(--callout-icon) center / contain no-repeat;
+  pointer-events: none;
+}
+
+.ProseMirror blockquote[data-callout-style='info'] {
+  border-inline-start-color: var(--alert-info-border);
+  background-color: var(--alert-info);
+  --callout-icon-color: var(--alert-info-foreground);
+  --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
+}
+.ProseMirror blockquote[data-callout-style='info']::before {
+  color: var(--alert-info-foreground);
+}
+.ProseMirror blockquote[data-callout-style='warning'] {
+  border-inline-start-color: var(--alert-warning-border);
+  background-color: var(--alert-warning);
+  --callout-icon-color: var(--alert-warning-foreground);
+  --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
+}
+.ProseMirror blockquote[data-callout-style='warning']::before {
+  color: var(--alert-warning-foreground);
+}
+.ProseMirror blockquote[data-callout-style='tip'] {
+  border-inline-start-color: var(--alert-tip-border);
+  background-color: var(--alert-tip);
+  --callout-icon-color: var(--alert-tip-foreground);
+  --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'/%3E%3Cpath d='M9 18h6'/%3E%3Cpath d='M10 22h4'/%3E%3C/svg%3E");
+}
+.ProseMirror blockquote[data-callout-style='tip']::before {
+  color: var(--alert-tip-foreground);
+}
+.ProseMirror blockquote[data-callout-style='error'] {
+  border-inline-start-color: var(--alert-error-border);
+  background-color: var(--alert-error);
+  --callout-icon-color: var(--alert-error-foreground);
+  --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6'/%3E%3Cpath d='m9 9 6 6'/%3E%3C/svg%3E");
+}
+.ProseMirror blockquote[data-callout-style='error']::before {
+  color: var(--alert-error-foreground);
+}
+.ProseMirror blockquote[data-callout-style='note'] {
+  border-inline-start-color: var(--alert-note-border);
+  background-color: var(--alert-note);
+  --callout-icon-color: var(--alert-note-foreground);
+  --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z'/%3E%3Cpath d='M15 3v5a1 1 0 0 0 1 1h5'/%3E%3C/svg%3E");
+}
+.ProseMirror blockquote[data-callout-style='note']::before {
+  color: var(--alert-note-foreground);
+}
+/* Forced colours paint every background Canvas, which would blank the icon. */
+@media (forced-colors: active) {
+  .ProseMirror blockquote[data-callout-type]::after {
+    background-color: CanvasText;
+  }
+}
+
+/* Heading styles inside the editor: the same classes as the static render's
+   `HEADING_CLASSES` (RichContentRenderer/context.ts), so a heading does not
+   change size on focus. */
+.ProseMirror h1 {
+  @apply text-heading-1 font-bold;
+  margin: 0;
+}
+.ProseMirror h2 {
+  @apply text-heading-2 font-bold;
+  margin: 0;
+}
+.ProseMirror h3 {
+  @apply text-heading-3 font-semibold;
+  margin: 0;
+}
+.ProseMirror h4 {
+  @apply text-heading-4 font-semibold;
+  margin: 0;
+}
+.ProseMirror h5 {
+  @apply text-heading-5 font-semibold;
+  margin: 0;
+}
+.ProseMirror h6 {
+  @apply text-heading-6 font-semibold uppercase tracking-wide;
+  margin: 0;
+}
+/* A rule under the first two levels, in both editing modes; block mode's
+   static render draws it too, so focus does not move it. */
+:is(.block-tree :is(.block-static, .ProseMirror), .page-mode-editor .page-block-content)
+  :is(h1, h2) {
+  @apply border-b border-border pb-1;
+}
+
+/* Code block styles inside the editor */
+.ProseMirror pre {
+  @apply bg-muted rounded-md px-3 py-2 text-block-sm font-mono;
+  margin: 0;
+}
+.ProseMirror pre code {
+  @apply bg-transparent p-0 text-block-sm font-mono;
+}
+
+/* Lists and the thematic break inside the editor, as the static render draws
+   them (RichContentRenderer/marks/{block,orderedList,horizontalRule}.tsx).
+   `list-outside`, with the padding its marker sits in: a wrapped line hangs
+   under the item's text, and the `<p>` the editor wraps an item in stays on its
+   marker's line, where `list-inside` puts it below (#2999). */
+.ProseMirror ul {
+  @apply list-disc list-outside ps-5;
+  margin: 0;
+}
+.ProseMirror ol {
+  @apply list-decimal list-outside ps-5;
+  margin: 0;
+}
+.ProseMirror hr {
+  @apply my-2 border-t border-border;
+}
+
+/* #3000 — the block-level list marker (bullet / computed ordinal) drawn as a
+   leading, same-line inline decoration in the CONTENT column. Used by the
+   read-only `StaticBlock` (the <span class="list-marker">) and mirrored by the
+   roving editor's marker-decoration widget so focus does not shift the glyph.
+   `tabular-nums` keeps ordered numbers width-stable as they grow; the width
+   reserves a consistent column so text left-edges align across a list. A number
+   too wide for it, from 10 on, sticks out before the column, not into the text:
+   the spacer after a narrower one keeps that at the column's start. */
+.list-marker {
+  @apply inline-flex justify-end break-normal text-muted-foreground select-none;
+  width: var(--list-marker-width);
+  margin-inline: calc(-1 * (var(--list-marker-width) + var(--list-marker-gap)))
+    var(--list-marker-gap);
+  font-variant-numeric: tabular-nums;
+}
+.list-marker::after {
+  content: '';
+  flex: 1;
+}
+/* The text box that holds a marker is that much further in, and the marker hangs
+   in the room it leaves, so every line starts under the first one's text. */
+:is(.block-static, .embed-row-text):has(> .list-marker),
+.ProseMirror:has(> p:first-child > .list-marker) {
+  padding-inline-start: calc(
+    var(--block-inset) + var(--list-marker-width) + var(--list-marker-gap)
+  );
+}
+/* A bullet is a drawn dot, not the font's `•`, so its size and height on the
+   line do not change with the font; the glyph stays for the marker's width. A
+   collapsed block's dot wears a ring, which says what its chevron would, so a
+   collapsed bullet's chevron hides at rest as an expanded one does. */
+.list-marker[data-list-style='bullet'] {
+  position: relative;
+  color: transparent;
+}
+.list-marker[data-list-style='bullet']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: var(--bullet-lead);
+  top: 50%;
+  width: var(--bullet-size);
+  height: var(--bullet-size);
+  border-radius: 9999px;
+  background-color: var(--muted-foreground);
+  translate: 0 -50%;
+}
+@media (forced-colors: active) {
+  .list-marker[data-list-style='bullet']::before {
+    background-color: CanvasText;
+  }
+}
+:is(
+    li[aria-expanded='false'] > .sortable-block :is(.block-static, .ProseMirror),
+    li[aria-expanded='false'] > .sortable-block .ProseMirror > p:first-child,
+    [data-page-block]:has(> .page-block-gutter > [data-collapsed='true'])
+  )
+  > .list-marker[data-list-style='bullet']::before {
+  box-shadow: 0 0 0 calc(var(--bullet-size) * 0.6)
+    color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+}
+:root:not([data-touch])
+  :is(
+    li[aria-expanded='false']
+      > .sortable-block:has(
+        :is(.block-static, .ProseMirror, .ProseMirror > p:first-child)
+          > .list-marker[data-list-style='bullet']
+      ),
+    [data-page-block]:has(> .list-marker[data-list-style='bullet'])
+  ):not(:hover, :focus-within, .block-active, [data-page-grip-on])
+  .collapse-toggle[data-collapsed='true']:not(:focus-visible) {
+  opacity: 0;
+}
+
+/* #5689 — a revealed Markdown marker beside the caret's inline mark: a widget
+   decoration outside the document, faint so the formatted text still leads. */
+.ProseMirror .md-reveal-marker,
+.ProseMirror .md-reveal-chip-marker,
+.ProseMirror .md-reveal-syntax-marker {
+  @apply text-muted-foreground select-none;
+}
+
+/* #5691 — a code block's fences and display math's `$$`, drawn by the block's
+   own element on lines of their own outside its box. Generated content is no
+   text in the DOM: no caret goes in it, and reading the editor's text skips it.
+   The second `content` keeps it from screen readers where alt text is known. */
+.ProseMirror .md-reveal-block-syntax {
+  position: relative;
+  margin-block: calc(var(--agaric-font-size, 1rem) * 1.25);
+}
+/* The code's own size and line (`text-block-sm`), which the margins above make room for. */
+.ProseMirror .md-reveal-block-syntax::before,
+.ProseMirror .md-reveal-block-syntax::after {
+  @apply text-muted-foreground font-mono text-block-sm;
+  position: absolute;
+  left: 0;
+  white-space: pre;
+  pointer-events: none;
+}
+.ProseMirror .md-reveal-block-syntax::before {
+  bottom: 100%;
+  content: attr(data-reveal-open);
+  content: attr(data-reveal-open) / '';
+}
+.ProseMirror .md-reveal-block-syntax::after {
+  top: 100%;
+  content: attr(data-reveal-close);
+  content: attr(data-reveal-close) / '';
+}
+
+/* Inline code inside the editor — visible background so the user
+   knows they're typing inside a code span, not plain text. */
+.ProseMirror code {
+  @apply bg-muted rounded-sm px-1 py-0.5 text-[0.85em] leading-none font-mono;
+}
+
+/* Table styles inside the editor (TipTap table extension). Without these,
+   edit-mode tables rendered with raw browser defaults — no borders, cramped
+   cells — while the view-mode table (RichContentRenderer/marks/table.tsx) is
+   bordered and padded. These rules mirror that look so a table reads the same
+   whether you're editing it or reading it. */
+.ProseMirror .tableWrapper {
+  @apply my-1 overflow-x-auto;
+}
+/* The static table's look (`renderTableBlock`): the code block's corners, a
+   frame in the border token and lighter rules between cells (#7040). Cells
+   keep separate borders, as a collapsed table draws no rounded corners. */
+.ProseMirror table {
+  @apply w-auto border-separate border-spacing-0 rounded-md border border-border;
+}
+.ProseMirror th,
+.ProseMirror td {
+  @apply border-0 border-border/60 px-3 py-1.5 text-block-sm align-top;
+  min-width: 5rem;
+}
+.ProseMirror :is(th, td):not(:last-child) {
+  @apply border-e;
+}
+.ProseMirror tr:not(:first-child) > :is(th, td) {
+  @apply border-t;
+}
+.ProseMirror th {
+  @apply bg-muted/60 text-start font-medium;
+}
+/* The header's fill stays inside the frame's rounded corners. */
+.ProseMirror tr:first-child > :first-child {
+  border-start-start-radius: calc(var(--radius-md) - 1px);
+}
+.ProseMirror tr:first-child > :last-child {
+  border-start-end-radius: calc(var(--radius-md) - 1px);
+}
+/* Cells hold a single paragraph; drop its default margin so rows stay tight. */
+.ProseMirror th > p,
+.ProseMirror td > p {
+  margin: 0;
+}
+/* prosemirror-tables marks the active cell-selection range. */
+.ProseMirror .selectedCell {
+  @apply bg-ring/10;
+}
+
+/* Highlight mark inside the editor. TipTap's stock Highlight extension
+   renders a bare `<mark>` styled by the UA default (bright yellow, dark
+   text) — illegible in dark mode and mismatched against the view-mode
+   highlight (RichContentRenderer/marks/text.tsx, #211). #1096 routes
+   BOTH the editor `<mark>` and the view-mode highlight through the
+   fully-themed `--highlight` amber token (`bg-highlight`) instead of raw
+   `bg-yellow-*` literals, so a highlight looks identical editing vs reading
+   across every theme + high-contrast. This amber user-highlight is
+   intentionally DISTINCT from the search-match semantic
+   (`.search-result-mark`). */
+.ProseMirror mark {
+  @apply bg-highlight text-highlight-foreground rounded-sm px-0.5;
+}
+
+/* A coloured highlight (#6759), editing and reading alike: the editor's and
+   the renderer's `<mark>` carry `data-highlight-color`. */
+mark[data-highlight-color] {
+  color: var(--highlight-foreground);
+}
+mark[data-highlight-color='red'] {
+  background-color: var(--highlight-red);
+}
+mark[data-highlight-color='orange'] {
+  background-color: var(--highlight-orange);
+}
+mark[data-highlight-color='yellow'] {
+  background-color: var(--highlight-yellow);
+}
+mark[data-highlight-color='green'] {
+  background-color: var(--highlight-green);
+}
+mark[data-highlight-color='blue'] {
+  background-color: var(--highlight-blue);
+}
+mark[data-highlight-color='purple'] {
+  background-color: var(--highlight-purple);
+}
+
+/* #5745 — the block *Read aloud* is speaking: the highlight token, tinted under the text.
+   It changes no layout and does not animate, so reduced motion needs nothing. A faint tint is
+   what more contrast asks to avoid, and forced colours drop it, so both get an outline. */
+.sortable-block[data-reading] {
+  @apply rounded-sm bg-highlight/30;
+}
+@media (prefers-contrast: more) {
+  .sortable-block[data-reading] {
+    outline: 2px solid currentColor;
+  }
+}
+@media (forced-colors: active) {
+  .sortable-block[data-reading] {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Placeholder text (via TipTap Placeholder extension).
+
+   The stock TipTap recipe for this pseudo-element is `float: left; height: 0`,
+   which is what shipped here until #4307 — and it cannot contain its own text.
+   MEASURED at a 360px viewport, before the fix: the paragraph's content column
+   is 204px wide, a float is shrink-to-fit so the placeholder box was also
+   204px, and an 88-character placeholder WRAPPED to three
+   lines inside it — but `height: 0` meant that box contributed no height, so
+   the block stayed one line (24px) tall while the other two lines of
+   placeholder painted straight down over the content below. The spill is
+   VERTICAL, which is why the horizontal-overflow sweep never saw it. On desktop
+   the hint fits one line, so the defect was invisible until the phone report
+   (user, 2026-08-24: "the placeholder overflows the box instead of the box
+   growing to fit the placeholder").
+
+   Shortening the strings for narrow viewports would only hide it: the rule
+   itself cannot contain ANY string that needs a second line, so the next longer
+   translation — or the next narrower device — re-breaks it. The structural fix
+   is to take the placeholder out of flow with `position: absolute` instead of
+   `float` + `height: 0`, and bound it to one clipped line:
+
+     - It still contributes nothing to layout, so the empty paragraph keeps
+       exactly its natural single-line height (unchanged on every surface).
+     - It still does not shorten the paragraph's line box, so the caret stays
+       at x = 0 on an empty block (a float with `height: 0` never shortened a
+       line box either — that is why the stock recipe zeroes the height).
+     - Unlike the float it is BOUNDED by the paragraph (`max-w-full` against the
+       `relative` parent below) and `nowrap` + `overflow-hidden` + ellipsis keep
+       it to a single line, so no string can ever paint outside the block box.
+
+   The box deliberately does NOT grow to fit, which is the other half of what
+   the report asked for. An empty block that renders three lines tall and
+   collapses to one on the first keystroke moves the caret on every Enter; the
+   hint is truncated instead, and a touch screen has a shorter one
+   (`BlockTree`'s `editorPlaceholder`).
+
+   `start-0` (not `left-0`) so RTL locales anchor on the correct edge.
+
+   e2e: `mobile-overflow.spec.ts` → "an empty block placeholder stays inside
+   its block box" measures the `::before` box itself (non-degenerate, and
+   fitting the paragraph in both axes), the empty-vs-filled row height, and the
+   caret offset, at both 390px and 360px. */
+.ProseMirror p.is-editor-empty:first-child {
+  @apply relative;
+}
+.ProseMirror p.is-editor-empty:first-child::before {
+  @apply text-muted-foreground pointer-events-none absolute start-0 top-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap;
+  content: attr(data-placeholder);
+}
+
+/* #907 — inline `{{query …}}` syntax hint (ghost text). Rendered as a
+   ProseMirror widget decoration, NOT a suggestion popup, so it never
+   intercepts Enter. Muted + non-interactive; Tab accepts it. */
+.ProseMirror .query-hint {
+  @apply text-muted-foreground/60 pointer-events-none select-none;
+}

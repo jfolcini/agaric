@@ -1,0 +1,45 @@
+# Pages
+
+Browse every page in the active space.
+Its filter chips are detailed in [../PAGES.md](../PAGES.md).
+The first row is search, then sort, saved views and a **New page** button, which shrinks to an icon in a narrow window.
+Search takes focus when you open the view with a mouse or trackpad, never on a touch screen, so a phone's keyboard does not cover the list.
+Search looks through every page, loading the rest of the list while it finds few or none.
+If a part of the list fails to load, an error card offers *Retry*.
+While the search text names no page, the results start with a **Create page "…"** row that opens the New page dialog with that title.
+A saved view keeps the list's sort and filters; like an Advanced Query saved view, it is a page of its space that syncs between devices and stays out of every page list, the `[[` picker, the graph and search, and a deleted one waits in the Trash.
+
+- **Folders**: a `/` in a title puts the page in a folder, e.g. `Projects/Website/Backlog`.
+  A page in a folder is the same row as any other, indented; a folder shows how many pages it holds.
+  The arrow folds a folder, and this device remembers which ones are folded in each space.
+  An open page inside a folder has its path above the title: a folder there opens the page with that title, or *Pages* with only what that folder holds when there is no such page.
+  A `+` on a folder creates a page in it through the New page dialog.
+- **A page's menu**: right-click a row for *Open in new tab*, *Bookmark*, *Copy link*, *Rename*, *Move to space…* and *Delete*, or on a touch phone hold it, where *Select* comes first.
+- **Sort**: Alphabetical, Last opened, Created, Last edited, Most linked, Most content.
+  Every sort orders all the pages in the space, not just the loaded ones.
+  Alphabetical ignores accents and case (`Émile` sorts with E); Last edited counts an edit to any block on the page; Last opened is this device's own history, never synced.
+- **Filter chips** narrow the list.
+  A space starts with *Exclude journal pages*, which hides the `YYYY-MM-DD` pages until you remove it.
+  On a phone they are in a sheet behind the **Filters** button beside the search box, which shows how many you added; *Exclude journal pages* is a switch there and does not count, and the filters you added also stand on one line under the box.
+- **Multi-select** pages with their checkboxes, `Ctrl`/`Shift`+click on the row, or on a touch phone with *Select* in the menu a hold opens.
+  *Select all* takes every page the list has, those further down that are not loaded yet too. `Escape`, or Back on Android, ends the selection.
+  The bar that appears, above the list or on a phone at the foot of the screen, trashes them (asking first, with Undo), adds a tag, sets or clears a property, bookmarks them, or moves them to another space.
+- **Rename** a page from its menu, or by editing its title in the page editor: Enter saves it, and so does leaving the title or the page.
+  A right-click on the title offers *Insert emoji…*, *Paste* and, on selected text, *Cut* and *Copy*.
+  Titles are unique in a space, ignoring case and spaces at the ends, and a title cannot be another page's alias.
+  Renaming onto a taken name is refused, and creating one (`[[name]]` included) opens the page that has it.
+  Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).
+  When other pages stand under the old title (`Health/Sleep` under `Health`), a question shows what each would be called: *Rename 2 pages* renames them all, at every depth, and *Only this page* or Escape leaves them.
+  A page whose new title is taken keeps its name, and the question says so.
+  One `Ctrl+Z` on the renamed page puts all the titles back; past 200 pages, a second one does the rest.
+- **Bookmarks**: bookmarked pages appear in a separate flat list above the others.
+  A bookmark is stored on its page, so your bookmarks, and their order in the sidebar's Bookmarks list, sync to your other devices.
+  Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
+
+To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing, below any view the search names.
+Each opens the **New page** dialog; the last fills in the search text.
+As you type a title it lists up to five pages with a similar name (the same matching as the `[[` link picker, aliases included), each with an *Open* button.
+When a page already has that title or alias, the dialog says so and offers *Open it* in place of *Create*.
+In a space with [templates](templates.md), *Start from* under the title makes the page with a template's blocks in it; it starts at *Empty page* every time.
+Enter creates the page, which opens in the active tab; a blank title makes the first free `Untitled N`.
+A folder's `+`, here or in the *Pages tree* under a page, and *Create page under …* in the menu of a page that holds others, open the dialog with the folder filled in and show the parent path.
