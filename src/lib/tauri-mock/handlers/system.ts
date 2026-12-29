@@ -125,6 +125,9 @@ export const systemHandlers = {
 
   log_frontend: returnNull,
 
+  // A browser marks misspelt words by itself.
+  set_spell_check_language: returnNull,
+
   // A spec stands in for a Wayland session with `localStorage['__mockWayland'] = '1'`.
   get_on_wayland: () => globalThis.localStorage?.getItem('__mockWayland') === '1',
 
@@ -262,6 +265,7 @@ export const systemHandlers = {
   | 'log_frontend'
   | 'get_speech_status'
   | 'get_on_wayland'
+  | 'set_spell_check_language'
   | 'get_speech_engine_available'
   | 'speak_text'
   | 'stop_speaking'

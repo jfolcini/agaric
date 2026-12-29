@@ -21,7 +21,13 @@
 // `browser`, `$`, and `expect` are provided as globals by @wdio/globals at
 // runtime (typed via @wdio/globals/types in tsconfig.wdio.json).
 
-import { dismissWelcomeModalIfPresent, openJournalBlockEditor, typeMarkerVerified } from './helpers'
+import {
+  ACTION_TIMEOUT,
+  dismissWelcomeModalIfPresent,
+  openJournalBlockEditor,
+  typeMarkerVerified,
+  typeVerified,
+} from './helpers'
 
 describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
   it('boots the app, renders the Journal, and round-trips a block through the live backend', async () => {
@@ -94,5 +100,46 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     //    store, not from a re-query, so this is not a persistence check.
     const persisted = $(`[data-testid="block-static"]*=${marker}`)
     await expect(persisted).toBeDisplayed()
+  })
+
+  it('marks a misspelt word in the editor, and only that (#8030)', async () => {
+    // WebKitGTK checks no spelling until the app turns it on, and draws its marks outside the
+    // DOM, so the red under the word is read from a picture. English is always among the
+    // languages here, as the app is shown in it, and WebKitGTK's own package needs its dictionary.
+    await openJournalBlockEditor()
+    const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
+    const write = (text: string) =>
+      typeVerified(EDITOR, text, (selector) => $(selector).getText(), 'the checked words')
+    const redPixels = async () => {
+      const png = await browser.takeElementScreenshot(await $(EDITOR).elementId)
+      return await browser.execute(async (data: string) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${data}`
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')
+        if (context === null) return -1
+        context.drawImage(image, 0, 0)
+        const { data: rgba } = context.getImageData(0, 0, image.width, image.height)
+        let red = 0
+        for (let i = 0; i < rgba.length; i += 4) {
+          const [r = 0, g = 0, b = 0] = rgba.subarray(i, i + 3)
+          if (r - Math.max(g, b) > 80) red += 1
+        }
+        return red
+      }, png)
+    }
+
+    await write('these words are right')
+    expect(await redPixels()).toBe(0)
+    await browser.keys(['Control', 'a'])
+    await browser.keys(['Delete'])
+    await write('one wrnog word')
+    await browser.waitUntil(async () => (await redPixels()) > 10, {
+      timeout: ACTION_TIMEOUT,
+      timeoutMsg: 'the misspelt word was never marked',
+    })
   })
 })
