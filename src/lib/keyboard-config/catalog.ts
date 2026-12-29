@@ -87,6 +87,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Escape',
     category: 'keyboard.category.editing',
     description: 'keyboard.leaveBlockAndSelect',
+    condition: 'keyboard.condition.inEditor',
     rebindable: false,
   },
   {
@@ -676,8 +677,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.global',
     description: 'keyboard.toggleSidebar',
     // The window-level handler (`use-sidebar-keyboard.ts`) bails out
-    // while the user is editing in an input/textarea/contenteditable, exactly
-    // because TipTap maps Ctrl+B to Bold. Modelling that guard as the
+    // in a contenteditable, because TipTap maps Ctrl+B to Bold. Modelling that guard as the
     // `outsideEditor` condition makes it disjoint from the editor-scoped `bold`
     // entry (condition `inEditor`), so `findConflicts` does NOT flag the default
     // Ctrl+B pair (they never co-fire) while still flagging a wildcard global
