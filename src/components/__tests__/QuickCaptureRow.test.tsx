@@ -18,14 +18,17 @@
  *  - axe(container) audit clean.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { QuickCaptureRow } from '@/components/settings/QuickCaptureRow'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { registerGlobalShortcut } from '@/lib/platform/global-shortcut'
+import { queryClient } from '@/lib/query-client'
 
 // The row imports `registerGlobalShortcut`/`unregisterGlobalShortcut`
 // from `@/lib/platform/global-shortcut`; stub them so nothing reaches the
@@ -72,6 +75,8 @@ beforeEach(() => {
   setUserAgent(DESKTOP_UA)
   setInnerWidth(1280)
   localStorage.clear()
+  queryClient.clear()
+  stubInvoke(vi.mocked(invoke), { get_on_wayland: () => false })
 })
 
 afterEach(() => {
@@ -130,6 +135,20 @@ describe('QuickCaptureRow — capability gate (#742)', () => {
     const input = screen.getByLabelText(t('settings.quickCapture.label'))
     expect(input).toBe(screen.getByTestId('quick-capture-shortcut-input'))
     expect(input).toHaveAccessibleDescription(t('settings.quickCapture.description'))
+  })
+
+  it('on Wayland says that the chord works only while Agaric is in front', async () => {
+    stubInvoke(vi.mocked(invoke), { get_on_wayland: () => true })
+    render(<QuickCaptureRow />)
+
+    expect(await screen.findByText(/only while Agaric is in front/)).toBeInTheDocument()
+    expect(screen.queryByText(/from anywhere/)).toBeNull()
+    expect(screen.queryByText(/system-wide/)).toBeNull()
+    // The row's words still name and describe the field.
+    fireEvent.click(screen.getByTestId('quick-capture-shortcut-edit'))
+    expect(screen.getByLabelText('Quick capture')).toHaveAccessibleDescription(
+      t('settings.quickCapture.descriptionWayland'),
+    )
   })
 
   it('surfaces notify.error when the chord fails to register (IPC error path)', async () => {

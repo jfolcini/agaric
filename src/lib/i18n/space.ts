@@ -98,8 +98,9 @@ export const space: Record<string, string> = {
   // {{name}} = the space name.
   'space.accentBadge': '{{name}} space — click to switch',
 
-  // Translators: SpaceSwitcher (Sidebar dropdown of spaces): tooltip tip, keep "Alt+1–9"; and a
-  // dropdown item shown when the user has only one space, which opens Settings › Spaces.
-  'spaceSwitcher.shortcutHint': 'Tip: Alt+1–9 to switch spaces',
+  // Translators: SpaceSwitcher (Sidebar dropdown of spaces): tooltip heading of a list of spaces with
+  // their keys; and a dropdown item shown when the user has only one space, which opens Settings ›
+  // Spaces.
+  'spaceSwitcher.shortcutHint': 'Switch spaces from the keyboard:',
   'spaceSwitcher.createAnotherHint': 'Create another space\u2026',
 }

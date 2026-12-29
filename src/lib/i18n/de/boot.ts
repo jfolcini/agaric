@@ -60,7 +60,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleLink': 'Das ist ein Link: {{ideas}}. Tippe [[ für einen eigenen.',
   'welcome.exampleTags': 'Tags sammeln Zeilen von überall: {{tag}}.',
   'welcome.exampleUndo':
-    'Etwas gelöscht? Ctrl+Z holt es zurück, und der Papierkorb bewahrt es auch auf.',
+    'Etwas gelöscht? Rückgängig holt es zurück, und der Papierkorb bewahrt es auch auf.',
   'welcome.exampleUndoTouch':
     'Etwas gelöscht? Rückgängig steckt im ⋯ der Symbolleiste, und der Papierkorb bewahrt es auch auf.',
   'welcome.exampleDone': 'Fertig? Lösche diese Seite über ihr Menü ⋮.',

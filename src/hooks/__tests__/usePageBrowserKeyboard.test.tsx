@@ -4,7 +4,7 @@
  * the cursor's row only from the list itself or with nothing focused.
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -81,6 +81,21 @@ describe('usePageBrowserKeyboard', () => {
     await user.keyboard(' ')
     expect(onSelect).toHaveBeenNthCalledWith(2, 1)
     expect(onSelect).toHaveBeenCalledTimes(2)
+  })
+
+  it('Ctrl with the A key of a Russian keyboard selects every page', () => {
+    const selectAllPages = vi.fn()
+    renderHook(() =>
+      usePageBrowserKeyboard({
+        navHandleKeyDown: () => false,
+        listRef: { current: null },
+        selectAllPages,
+        clearMultiSelection: () => {},
+        multiSelectedSize: 0,
+      }),
+    )
+    fireEvent.keyDown(document, { key: 'ф', code: 'KeyA', ctrlKey: true })
+    expect(selectAllPages).toHaveBeenCalledTimes(1)
   })
 
   it('arrows on a focused button still move the cursor', async () => {

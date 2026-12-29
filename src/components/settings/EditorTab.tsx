@@ -28,6 +28,7 @@ import { useExternalImageAllowlist, useExternalImagePolicy } from '@/hooks/useEx
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { EMOJI_PICKER_ENABLED_KEY, TAB_INDENTS_BLOCKS_KEY } from '@/lib/editor-preferences'
 import { type ExternalImagePolicy, isExternalImagePolicy } from '@/lib/external-image-policy'
+import { shortcutText } from '@/lib/keyboard-config'
 import { useLocalStoragePreference } from '@/lib/local-storage-preference'
 import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, usePreference } from '@/lib/preferences'
@@ -69,7 +70,7 @@ export function EditorTab(): React.ReactElement {
         <SettingRow
           label={t('settings.editor.editModeLabel')}
           controlId="edit-mode-select"
-          description={t('settings.editor.editModeHelp')}
+          description={t('settings.editor.editModeHelp', { keys: shortcutText('togglePageMode') })}
         >
           <Select
             value={editMode}
@@ -108,7 +109,7 @@ export function EditorTab(): React.ReactElement {
             id="tab-indent-toggle"
             label={t('settings.editor.tabIndentLabel')}
             description={t('settings.editor.tabIndentHelp')}
-            info={t('settings.editor.tabIndentInfo')}
+            info={t('settings.editor.tabIndentInfo', { keys: shortcutText('indentBlock') })}
             checked={tabIndents}
             onCheckedChange={setTabIndents}
             data-testid="tab-indent-toggle"

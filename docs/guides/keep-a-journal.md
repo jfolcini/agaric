@@ -31,7 +31,7 @@ Until you write, today shows the template in grey. Click it and type: the day is
 
 **Tuesday.** Maya calls. You write "Call with [[Maya Okafor]] about the community garden", and under it "She starts tomatoes indoors in March". The two square brackets open a list of pages. Maya has no page yet, so you pick *Create*, and now she has one.
 
-**Wednesday.** You are out, and something occurs to you. On the phone, press the red pen in the bottom bar, type "Ask the neighbour for his old water butt", and press *Capture*. At the computer, `Ctrl+Alt+N` does the same from any other app while Agaric runs. The line lands at the end of today's page, so keep the heading for loose notes last.
+**Wednesday.** You are out, and something occurs to you. On the phone, press the red pen in the bottom bar, type "Ask the neighbour for his old water butt", and press *Capture*. At the computer, `Ctrl+Alt+N` (`⌘⌥N` on a Mac) does the same from any other app while Agaric runs; on Linux under Wayland, only with Agaric in front. The line lands at the end of today's page, so keep the heading for loose notes last.
 
 **Thursday.** The library books are still on your desk. You need not copy the task: *Tasks*, under today's page or beside it, lists what is open from earlier days. A task you wrote without a date on an earlier day's page is under *No date*.
 

@@ -57,7 +57,7 @@ export const boot: Record<string, string> = {
   'welcome.exampleLink': 'Esto es un enlace: {{ideas}}. Escribe [[ para crear el tuyo.',
   'welcome.exampleTags': 'Las etiquetas reúnen líneas de todas partes: {{tag}}.',
   'welcome.exampleUndo':
-    '¿Has eliminado algo? Ctrl+Z lo recupera, y la papelera también lo guarda.',
+    '¿Has eliminado algo? Deshacer lo recupera, y la papelera también lo guarda.',
   'welcome.exampleUndoTouch':
     '¿Has eliminado algo? Deshacer está en el ⋯ de la barra de herramientas, y la papelera también lo guarda.',
   'welcome.exampleDone': '¿Has terminado? Elimina esta página desde su menú ⋮.',
