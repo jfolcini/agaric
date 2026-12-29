@@ -49,7 +49,7 @@ import { codeHighlightPlugin } from '@/editor/extensions/code-highlight'
 import { CopyForms } from '@/editor/extensions/copy-forms'
 import { DividerInputRule } from '@/editor/extensions/divider-input-rule'
 import { EmojiPicker, emojiPickerPluginKey } from '@/editor/extensions/emoji-picker'
-import { ExternalLink } from '@/editor/extensions/external-link'
+import { ExternalLink, linkTypedAddress } from '@/editor/extensions/external-link'
 import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
 import { FootnoteRef } from '@/editor/extensions/footnote'
 import { HtmlPaste } from '@/editor/extensions/html-paste'
@@ -1236,7 +1236,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     // blur → unmount → replaceDocSilently destroys decorations while the plugin
     // may still be active.
     {
-      const { tr: suggTr } = editor.state
+      const suggTr = linkTypedAddress(editor.state) ?? editor.state.tr
       for (const key of suggestionPluginKeys) {
         suggTr.setMeta(key, { exit: true })
       }
@@ -1323,7 +1323,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     if (!editor) return null
     const { from, empty } = editor.state.selection
     if (!empty) return null
-    const { doc } = editor.state
+    const { doc } = linkTypedAddress(editor.state) ?? editor.state
     // At the start of a paragraph below another block, all of that paragraph is after: the cut
     // would keep an empty one, stored as a trailing line break.
     const $from = doc.resolve(from)

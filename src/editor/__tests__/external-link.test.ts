@@ -6,9 +6,12 @@
  */
 
 import { Editor } from '@tiptap/core'
+import Code from '@tiptap/extension-code'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
+import { closeHistory } from '@tiptap/pm/history'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { ExternalLink, isValidHttpUrl } from '@/editor/extensions/external-link'
@@ -576,5 +579,113 @@ describe('ExternalLink typed markdown links (#5160 N11)', () => {
     expect(editor.state.doc.textContent).toBe('[x](javascript:alert(1))')
     const marks = editor.state.doc.child(0).child(0).marks
     expect(marks.some((m) => m.type.name === 'link')).toBe(false)
+  })
+})
+
+describe('ExternalLink typed addresses (#8020)', () => {
+  let editor: Editor
+
+  /** An editor in which `typed` was typed, a key at a time. */
+  function typedIn(typed: string, content = ''): Editor {
+    editor?.destroy()
+    editor = new Editor({
+      element: document.createElement('div'),
+      extensions: [Document, Paragraph, Text, Code, UndoRedo, ExternalLink],
+      content,
+    })
+    typeKeys(typed)
+    return editor
+  }
+
+  function typeKeys(typed: string): void {
+    const { view } = editor
+    for (const key of typed) {
+      const { from, to } = view.state.selection
+      const insert = () => view.state.tr.insertText(key, from, to)
+      if (!view.someProp('handleTextInput', (f) => f(view, from, to, key, insert))) {
+        view.dispatch(insert())
+      }
+    }
+  }
+
+  /** The linked texts, each with its address where the two differ. */
+  function links(): string[] {
+    const found: string[] = []
+    editor.state.doc.descendants((node) => {
+      const href = node.marks.find((mark) => mark.type.name === 'link')?.attrs['href']
+      if (href) found.push(href === node.text ? href : `${node.text} -> ${href}`)
+    })
+    return found
+  }
+
+  const blur = () => editor.view.dom.dispatchEvent(new FocusEvent('blur'))
+
+  afterEach(() => {
+    editor?.destroy()
+  })
+
+  it.each([
+    ['See https://a.example. ', 'https://a.example'],
+    ['(https://a.example/b?c=d), ', 'https://a.example/b?c=d'],
+    ['https://a.example/x_(y)! ', 'https://a.example/x_(y)'],
+    ['https://a.example ', 'https://a.example'],
+  ])('%j links the address on its space, without the signs after it', (typed, address) => {
+    typedIn(typed.trimEnd())
+    expect(links()).toEqual([])
+    typeKeys(' ')
+    expect(links()).toEqual([address])
+  })
+
+  it('links the last address of the text as the editor loses the focus', () => {
+    typedIn('at https://a.example.')
+    blur()
+    expect(links()).toEqual(['https://a.example'])
+  })
+
+  it('links the address the caret leaves for another block', () => {
+    typedIn('', '<p></p><p>below</p>')
+    editor.commands.setTextSelection(1)
+    typeKeys('https://a.example')
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1)
+    expect(links()).toEqual(['https://a.example'])
+  })
+
+  it('leaves an address the user did not just type', () => {
+    typedIn('', '<p>https://a.example</p>')
+    editor.commands.focus('end')
+    blur()
+    expect(links()).toEqual([])
+    typedIn('at https://a.example')
+    editor.commands.setTextSelection(2)
+    editor.commands.focus('end')
+    blur()
+    expect(links()).toEqual([])
+  })
+
+  it('does not link again what Ctrl+Z unlinked', () => {
+    typedIn('https://a.example.')
+    editor.view.dispatch(closeHistory(editor.state.tr))
+    typeKeys(' ')
+    expect(links()).toEqual(['https://a.example'])
+    editor.commands.undo()
+    expect(links()).toEqual([])
+    blur()
+    expect(links()).toEqual([])
+  })
+
+  it.each([
+    'code `https://a.example. ',
+    'code `https://a.example ',
+    '`https://a.example`. ',
+    '[a](https://a.example. ',
+    'xhttps://a.example. ',
+    'https://. ',
+  ])('leaves %j as typed', (typed) => {
+    typedIn(typed)
+    blur()
+    expect(links()).toEqual([])
+    expect(editor.state.doc.textContent).toBe(
+      typed === '`https://a.example`. ' ? 'https://a.example. ' : typed,
+    )
   })
 })

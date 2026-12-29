@@ -1416,6 +1416,27 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
+  it('stores an address typed last in its block as a link, on Enter and as the block is left', async () => {
+    const { result, unmount: unmountHook } = await setup()
+    const typeAddress = () => {
+      const editor = result.current.editor as Editor
+      result.current.mount('block-address', 'at ')
+      editor.commands.focus('end')
+      editor.view.dispatch(editor.state.tr.insertText('https://a.example.'))
+    }
+
+    act(typeAddress)
+    expect(result.current.splitAtCaret()).toEqual({ before: 'at https://a.example.', after: '' })
+    let left: string | null = null
+    act(() => {
+      left = result.current.unmount()
+    })
+    expect(left).toBe('at https://a.example.')
+
+    result.current.editor?.destroy()
+    unmountHook()
+  })
+
   it('splitAtCaret() below a divider leaves the divider alone before the caret', async () => {
     const { result, unmount: unmountHook } = await setup()
 
