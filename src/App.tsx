@@ -586,7 +586,10 @@ function App() {
   // generic main-content container. A sheet or dialog open over the new view
   // keeps the focus.
   const focusRegistry = usePrimaryFocusRegistry()
+  const lastView = useRef(currentView)
   useEffect(() => {
+    const viewChanged = lastView.current !== currentView
+    lastView.current = currentView
     const before = document.activeElement
     // Small delay to let the new view render before moving focus
     const id = requestAnimationFrame(() => {
@@ -597,9 +600,9 @@ function App() {
       const focused = document.activeElement
       const taken = focused !== before && isEditableTarget(focused)
       if (focused !== main && (taken || main?.contains(focused))) return
-      // The arrow keys go on from tab to tab; after a click, the keys are the page's.
+      // The arrow keys go on from tab to tab; after a click that left another view, they are the page's.
       const byPointer = document.documentElement.hasAttribute('data-pointer')
-      if (!byPointer && focused?.closest('[role="tablist"]')) return
+      if (!(byPointer && viewChanged) && focused?.closest('[role="tablist"]')) return
       const focusedPrimary = focusRegistry?.focus() ?? false
       if (!focusedPrimary) {
         main?.focus({ preventScroll: true, focusVisible: false })

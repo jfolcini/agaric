@@ -19,7 +19,7 @@ The independent review found four more, fixed here:
 
 - A new, still empty line was cleaned up while the dialog opened from it was up, so there was nothing to go back to. The cleanup now waits for whatever holds the block's caret (`heldBlockLetGo`), which replaces the wait for the palette alone.
 - *No block on the screen* is not *an empty page*: Enter down at the references made a block. It writes nothing there now, nor while the page loads.
-- A page tab that was clicked kept the focus, and Space no longer scrolled.
+- A page tab clicked from another view kept the focus, and Space no longer scrolled. (From page to page the tab keeps it, as before: `←` and `→` go on along the tabs.)
 - `↓` left the title of a page that has no text to go to.
 
 The wide spec runs and a last look by the reviewer found five more:
