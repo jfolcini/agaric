@@ -424,7 +424,7 @@ export function HistoryView(): React.ReactElement {
           setConfirmRestore(open)
           if (!open) setRestoreTarget(null)
         }}
-        pageId={historyPageId}
+        page={scopedPage}
         restoreTarget={restoreTarget}
         onSuccess={reloadAfterMutation}
       />
