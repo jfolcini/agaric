@@ -19,6 +19,7 @@ import {
 import { unwrap } from '@/lib/app-error'
 import { type FolderFile, commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import { base64ToBytes } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { isLogseqGraph } from '@/lib/logseq-import'
@@ -36,12 +37,6 @@ export function folderName(folder: string): string {
   )
 }
 
-/** `base64` as UTF-8 text. */
-function decodeBase64(base64: string): string {
-  const bytes = Uint8Array.from(atob(base64), (c) => c.codePointAt(0) ?? 0)
-  return new TextDecoder().decode(bytes)
-}
-
 /** `file` of `folder` as the folder import reads a picked file, its bytes read on demand. */
 export function diskEntry(folder: string, name: string, file: FolderFile): VaultEntry {
   const base64 = async () => unwrap(await commands.readAdoptionFile(folder, file.path))
@@ -50,7 +45,7 @@ export function diskEntry(folder: string, name: string, file: FolderFile): Vault
     webkitRelativePath: `${name}/${file.path}`,
     size: file.size_bytes,
     base64,
-    text: async () => decodeBase64(await base64()),
+    text: async () => new TextDecoder().decode(base64ToBytes(await base64())),
   }
 }
 

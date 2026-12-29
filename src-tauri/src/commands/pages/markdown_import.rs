@@ -593,7 +593,7 @@ fn index_headings(blocks: &[import::ParsedBlock]) -> HashMap<String, usize> {
 pub(super) async fn resolve_document_refs(
     ctx: &mut ImportCtx<'_>,
     tx: CommandTx,
-    parse_output: &import::ParseOutput,
+    parse_output: &mut import::ParseOutput,
     counters: &mut ImportCounters,
 ) -> Result<(CommandTx, DocumentRefs), AppError> {
     // Leading YAML frontmatter → page-level properties.

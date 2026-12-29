@@ -4,8 +4,8 @@
  * from the folder are named or counted in one notice.
  */
 
-import { renderHook, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const eventListeners = new Map<string, (event: unknown) => void>()
 
@@ -22,14 +22,32 @@ vi.mock('@tauri-apps/api/event', () => ({
 
 vi.mock('@/lib/notify', () => ({ notify: { warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }))
 
+const getMirrorStatus = vi.fn()
+vi.mock('@/lib/bindings', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/bindings')>()
+  return { ...actual, commands: { ...actual.commands, getMirrorStatus: () => getMirrorStatus() } }
+})
+
+/** The mirror's status, paused for `why`. */
+function status(why: string | null, folderMissing = false) {
+  return { status: 'ok', data: { paused: why, folder_missing: folderMissing } }
+}
+
+beforeEach(() => {
+  getMirrorStatus.mockResolvedValue(status(null))
+})
+
 import {
   MIRROR_HELD_EVENT,
   MIRROR_INGESTED_EVENT,
+  MIRROR_PAUSED_EVENT,
   type MirrorIngested,
+  type MirrorPause,
   useMirrorIngestEvents,
 } from '@/hooks/useMirrorIngestEvents'
 import type { PageSourceReport } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { useNavigationStore } from '@/stores/navigation'
 import { useUndoStore } from '@/stores/undo'
@@ -66,6 +84,12 @@ function fromFolder(kind: MirrorIngested['kind'], page_id: string, path: string)
 async function held(folders: string[]) {
   await waitFor(() => expect(eventListeners.has(MIRROR_HELD_EVENT)).toBe(true))
   eventListeners.get(MIRROR_HELD_EVENT)?.({ payload: folders })
+}
+
+/** Why the mirror is paused as a tick tells it; null once it writes again. */
+async function paused(pause: MirrorPause | null) {
+  await waitFor(() => expect(eventListeners.has(MIRROR_PAUSED_EVENT)).toBe(true))
+  eventListeners.get(MIRROR_PAUSED_EVENT)?.({ payload: pause })
 }
 
 afterEach(() => {
@@ -271,5 +295,72 @@ describe('useMirrorIngestEvents', () => {
 
     expect(notify.warning).toHaveBeenCalledTimes(1)
     expect(notify.dismiss).toHaveBeenCalledExactlyOnceWith('mirror-held')
+  })
+
+  // A pause is said while Settings is closed, in one notice that stays.
+  it('says a pause in one notice that stays and opens Settings › Data', async () => {
+    renderHook(() => useMirrorIngestEvents())
+    await paused('folder_missing')
+    await paused('other')
+
+    const notice = {
+      id: 'mirror-paused',
+      duration: Number.POSITIVE_INFINITY,
+      action: { label: t('action.review'), onClick: expect.any(Function) },
+    }
+    expect(vi.mocked(notify.warning).mock.calls).toEqual([
+      ['The Markdown mirror is paused: its folder is missing', notice],
+      ['The Markdown mirror is paused', notice],
+    ])
+    const opts = vi.mocked(notify.warning).mock.lastCall?.[1] as unknown as {
+      action: { onClick: () => void }
+    }
+    opts.action.onClick()
+    expect(useNavigationStore.getState().currentView).toBe('settings')
+    expect(useNavigationStore.getState().pendingSettingsTab).toBe('data')
+    expect(notify.dismiss).not.toHaveBeenCalled()
+  })
+
+  // A pause at the start of the app is told once, perhaps before anything listens.
+  it.each([
+    [true, 'The Markdown mirror is paused: its folder is missing'],
+    [false, 'The Markdown mirror is paused'],
+  ])('says a pause told before it listened (folder missing: %s)', async (missing, notice) => {
+    getMirrorStatus.mockResolvedValue(status('why', missing))
+    renderHook(() => useMirrorIngestEvents())
+
+    await waitFor(() =>
+      expect(notify.warning).toHaveBeenCalledExactlyOnceWith(
+        notice,
+        expect.objectContaining({ id: 'mirror-paused' }),
+      ),
+    )
+  })
+
+  it('takes what it was told since over the status it asked for', async () => {
+    let answer: (status: unknown) => void = () => {}
+    getMirrorStatus.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    renderHook(() => useMirrorIngestEvents())
+    await paused(null)
+    await act(async () => answer(status('why', true)))
+
+    expect(notify.warning).not.toHaveBeenCalled()
+  })
+
+  it('logs a status that cannot be read', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    getMirrorStatus.mockRejectedValue(new Error('gone'))
+    renderHook(() => useMirrorIngestEvents())
+
+    await waitFor(() => expect(warn).toHaveBeenCalledOnce())
+    expect(notify.warning).not.toHaveBeenCalled()
+  })
+
+  it('closes the notice once the mirror writes again', async () => {
+    renderHook(() => useMirrorIngestEvents())
+    await paused('folder_missing')
+    await paused(null)
+
+    expect(notify.dismiss).toHaveBeenCalledExactlyOnceWith('mirror-paused')
   })
 })

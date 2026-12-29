@@ -1,5 +1,5 @@
 // @real-backend
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -97,6 +97,38 @@ test.describe('Settings › Data: Markdown mirror @settings @markdown', () => {
       await expect(readBack).toBeChecked()
     },
   )
+})
+
+test.describe('A paused mirror @settings @markdown', { tag: '@real-only' }, () => {
+  test('a folder that goes missing is said outside Settings until it is back', async ({ page }) => {
+    await waitForBoot(page)
+    const parent = mkdtempSync(path.join(os.tmpdir(), 'agaric-mirror-paused-'))
+    const folder = path.join(parent, 'mirror')
+    mkdirSync(folder)
+    try {
+      await startMirror(page, folder)
+      await navigateToView(page, 'Pages')
+      const notice = page
+        .locator('[data-sonner-toast]')
+        .filter({ hasText: 'The Markdown mirror is paused: its folder is missing' })
+      renameSync(folder, `${folder}-away`)
+      await expect(notice).toBeVisible({ timeout: 15_000 })
+
+      await notice.getByRole('button', { name: 'Review' }).click()
+      await expect(page.getByText(`Paused: the folder ${folder} is missing`)).toBeVisible()
+
+      renameSync(`${folder}-away`, folder)
+      // The card reads its status again as the mirror goes on.
+      await expect(page.getByText(/^Paused:/)).toHaveCount(0, { timeout: 15_000 })
+      renameSync(folder, `${folder}-away`)
+      await expect(notice).toBeVisible({ timeout: 15_000 })
+      renameSync(`${folder}-away`, folder)
+      await expect(notice).toHaveCount(0, { timeout: 15_000 })
+    } finally {
+      await ipc(page, 'set_mirror_folder', { path: null, readBack: false })
+      rmSync(parent, { recursive: true })
+    }
+  })
 })
 
 test.describe('Settings › Data: asking before many changes @settings @markdown', () => {
