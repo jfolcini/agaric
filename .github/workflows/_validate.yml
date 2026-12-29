@@ -1368,7 +1368,7 @@ jobs:
 
       # Evidence for review: a PR that changes UI files saves one screenshot of
       # each passing test in the specs `e2e-related.sh` picks for them (the
-      # `screenshotEvidence` fixture in `e2e/helpers.ts`). Any other run picks
+      # `screenshotEvidence` fixture in `e2e/helpers/fixtures.ts`). Any other run picks
       # nothing and the fixture does nothing.
       - name: Pick the specs to screenshot (UI changes on a PR)
         id: shots

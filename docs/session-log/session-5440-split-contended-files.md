@@ -6,10 +6,11 @@ The maintainer asked for a heat map of the git history and then for the splits i
 - **Interface text:** `common`, `pages` and `references` in `src/lib/i18n/` are split by key family, in English and the four translations.
 - **Stylesheet:** `src/index.css` imports `src/styles/*.css`, cut along its banner comments with the order kept. Tests that read it as text use `readAppCss`.
 - **Bridge specs:** the `REAL_BACKEND_SPECS` array is gone. A spec whose first line is `// @real-backend` runs on the bridge. Adding one used to edit `playwright.config.ts`, which made that PR run every Playwright lane whole; now it is a change to the spec alone.
+- **e2e helpers:** `e2e/helpers.ts` re-exports `e2e/helpers/*.ts`, one file per area, so no spec's import changes.
 
 Traps:
 
 - The scan that finds the marked specs sits in `playwright.config.ts` because `classify-changes.sh` runs no Playwright lane for a file under `scripts/`, so a mistake in a helper there would have merged untested.
 - The screenshot step in `_validate.yml` matches `src/index.css` by path, so it needed `src/styles/` too.
 
-Checked against `main`: the merged catalogs hold the same keys and values in all five languages; the built CSS is byte-identical; `playwright test --list` gives the same tests on the mock and on the bridge, and `playwright-shard.mjs` deals the same shards. Run: typecheck, oxlint, every pre-commit hook, `e2e-related.test.mjs`, and the vitest files for the catalogs, the stylesheet and the lane scripts. The full suites were left to CI.
+Checked against `main`: the merged catalogs hold the same keys and values in all five languages; the built CSS is byte-identical; `playwright test --list` gives the same tests on the mock and on the bridge, and `playwright-shard.mjs` deals the same shards. `e2e/helpers.ts` exports the same names. Run: typecheck, 12 mock specs that between them use every helper file, oxlint, every pre-commit hook, `e2e-related.test.mjs`, and the vitest files for the catalogs, the stylesheet and the lane scripts. The full suites were left to CI.

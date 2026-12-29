@@ -346,6 +346,7 @@ for (const path of [
   'src-tauri/migrations/0015_page_aliases.sql',
   'src-tauri/Cargo.toml',
   'e2e/helpers.ts',
+  'e2e/helpers/editor.ts',
 ]) {
   void test(`${path} picks the whole bridge lane`, () => {
     assert.equal(bridgePick([path]), 'ALL')
@@ -373,6 +374,7 @@ void test('a Rust test-only file picks nothing in any lane', () => {
 
 for (const { path, playwright, wdio } of [
   { path: 'e2e/helpers.ts', playwright: 'ALL', wdio: [] },
+  { path: 'e2e/helpers/editor.ts', playwright: 'ALL', wdio: [] },
   { path: 'src/lib/tauri-mock/seed.ts', playwright: 'ALL', wdio: [] },
   { path: 'e2e-tauri/helpers.ts', playwright: [], wdio: 'ALL' },
   { path: UNMAPPED.noArea, playwright: 'ALL', wdio: 'ALL' },

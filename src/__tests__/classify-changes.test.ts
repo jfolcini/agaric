@@ -396,13 +396,13 @@ describe('classify-changes.sh', () => {
     })
   })
 
-  it('a Playwright helper runs every shard, and still no vitest', () => {
-    const out = classifyWith(
-      ['e2e/app-chrome.spec.ts'],
-      ['e2e/app-chrome.spec.ts', 'e2e/helpers.ts'],
-    )
-    expect(out).toMatchObject({ vitest: 'false', playwright: 'true', playwright_specs: '' })
-  })
+  it.each(['e2e/helpers.ts', 'e2e/helpers/editor.ts'])(
+    '%s, a Playwright helper, runs every shard, and still no vitest',
+    (helper) => {
+      const out = classifyWith(['e2e/app-chrome.spec.ts'], ['e2e/app-chrome.spec.ts', helper])
+      expect(out).toMatchObject({ vitest: 'false', playwright: 'true', playwright_specs: '' })
+    },
+  )
 
   it('a Playwright spec next to a vitest test file runs vitest whole and that spec', () => {
     const out = classifyWith(
