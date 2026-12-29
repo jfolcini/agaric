@@ -40,14 +40,14 @@ import { TruncatedText } from '@/components/ui/truncated-text'
 import { useFocusMode } from '@/hooks/useFocusMode'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
-import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
+import { useOpenPageOnClick } from '@/hooks/useOpenInBackgroundTab'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useScrollPast } from '@/hooks/useScrolledUp'
 import { displayPageTitle } from '@/lib/date-utils'
 import { getPageDisplayName } from '@/lib/page-display'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
-import { type PageRef, selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
+import { selectRecentPagesForSpace, useRecentPagesStore } from '@/stores/recent-pages'
 import { useSpaceStore } from '@/stores/space'
 import { selectActiveTabIndexForSpace, selectTabsForSpace, useTabsStore } from '@/stores/tabs'
 
@@ -77,7 +77,7 @@ export function QuickAccessBar(): React.ReactElement | null {
 
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
   const isSettings = useNavigationStore((s) => s.currentView === 'settings')
-  const openInBackgroundTab = useOpenInBackgroundTab()
+  const openPage = useOpenPageOnClick()
 
   const visible = recentPages.filter((p) => p.pageId !== activePageId)
 
@@ -112,18 +112,6 @@ export function QuickAccessBar(): React.ReactElement | null {
       behavior: shouldReduceMotion() ? 'auto' : 'smooth',
     })
   }, [focusedIndex])
-
-  const handleRecentClick = useCallback(
-    (ref: PageRef, e: React.MouseEvent) => {
-      if ((e.ctrlKey || e.metaKey) && openInBackgroundTab) {
-        e.preventDefault()
-        openInBackgroundTab(ref.pageId, ref.title)
-        return
-      }
-      navigateToPage(ref.pageId, ref.title)
-    },
-    [navigateToPage, openInBackgroundTab],
-  )
 
   // Vertical wheel deltas → horizontal scroll (recents zone only).
   const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
@@ -203,7 +191,7 @@ export function QuickAccessBar(): React.ReactElement | null {
                     }}
                     tabIndex={idx === focusedIndex ? 0 : -1}
                     className="justify-start"
-                    onClick={(e) => handleRecentClick(ref, e)}
+                    onClick={(e) => openPage(e, ref.pageId, ref.title)}
                   >
                     <PageIcon pageId={ref.pageId} />
                     <TruncatedText text={fullTitle}>{displayTitle}</TruncatedText>

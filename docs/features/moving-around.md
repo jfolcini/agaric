@@ -12,7 +12,7 @@ The caret left of the tabs opens a switcher listing every open tab under a filte
 
 A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen: a `[[link]]` or `((ref))` in a block or a canvas card, a Pages row or tree entry, a bookmark, a recent page, a search result, a reference, an agenda or task row, a page link in a list, a graph node.
 Right-click (long-press on touch) offers *Open in new tab* for the same; on a block's link it is the first row of the block menu.
-A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block, in page mode, in a canvas card or in a task row, a page's name where a list shows it, a search result, a recent page, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
+A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block, in page mode, in a canvas card or in a task row, a page's name where a list shows it, a search result, a bookmark, a recent page, a page's tag under its title, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
 A `((ref))` or a block result opens its page on that block once its tab is brought forward.
 Dragged into the editor, a bookmark or a recent page links its page there (see [tags-and-links.md](tags-and-links.md#block--page-links)).
 A touch phone shows no tabs, so there none of these applies.
@@ -33,7 +33,7 @@ A phone layout does not offer it, and narrowing the window to one turns it off.
 
 ## Side pane
 
-A `Shift+click` on a page link or block reference, in a block, in page mode or in a canvas card, opens its page in a **side pane** beside the current view, which stays editable.
+A `Shift+click` on a page link or block reference, in a block, in page mode or in a canvas card, on a page's name where a list shows it, on a bookmark or on a recent page, opens its page in a **side pane** beside the current view, which stays editable.
 The block menu of a page link offers the same as *Open in side pane*, right after *Open in new tab*, so the keyboard reaches it too.
 The pane holds one page: opening another replaces it.
 Its text cannot be edited, but a task's checkbox there works, since it changes no text: ticking it completes the task, and the view moves with it.
@@ -47,7 +47,7 @@ A phone layout has no side pane, and there the menu row is absent; with a mouse,
 Below the top bar on desktop, a horizontal strip of the recently-opened pages in the active space.
 The page on screen is not in it; in any other view the page you came from is.
 A page opened in a background tab counts as opened once you see its tab, here, in the palette's recent pages and in *Last opened* alike.
-Click to re-open; Ctrl/Cmd-click or middle-click opens it in a background tab.
+Click to re-open; Ctrl/Cmd-click or middle-click opens it in a background tab, and Shift-click in the side pane.
 The strip slides away as you scroll down and comes back as you scroll up, or at the top, without moving the text.
 While the formatting bar or the bar for selected blocks stands above the text it stays away until you reach the top, and a list that scrolls in itself, as in Pages, does not move it.
 It gives way to the tab bar, which lists the open pages itself: from the second tab on it is gone, and it returns when one tab is left.

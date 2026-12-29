@@ -2,12 +2,14 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activePopover,
   activeSuggestionList,
   expect,
   focusBlock,
   focusBlockById,
   ipc,
   openPage,
+  pageTitle,
   pickWithEnter,
   saveBlock,
   test,
@@ -120,6 +122,53 @@ test.describe('Background tabs @pages @mobile @search', () => {
     await row.click({ button: 'middle' })
 
     await expectStillOnPagesWithBackgroundTab(page)
+  })
+
+  test('Ctrl+click on a bookmark opens it behind, and Shift+click in the side pane', async ({
+    page,
+  }) => {
+    await openPage(page, 'Quick Notes')
+    await page.getByRole('button', { name: 'Bookmark this page' }).click()
+    await openPage(page, 'Getting Started')
+    const bookmark = page
+      .getByTestId('sidebar-bookmarks')
+      .getByRole('button', { name: 'Quick Notes', exact: true })
+
+    await bookmark.click({ modifiers: ['Shift'] })
+    await expect(page.locator('[data-slot="side-pane"]')).toContainText('These notes complement')
+    await expect(tabs(page)).toHaveCount(0)
+    await bookmark.click({ modifiers: ['ControlOrMeta'] })
+    await expectStillOnGettingStartedWithBackgroundTab(page)
+  })
+
+  test('Shift+click on a recent page opens it in the side pane', async ({ page }) => {
+    await openPage(page, 'Quick Notes')
+    await openPage(page, 'Getting Started')
+    await page
+      .getByTestId('quick-access-bar')
+      .getByRole('button', { name: 'Quick Notes' })
+      .click({ modifiers: ['Shift'] })
+    await expect(page.locator('[data-slot="side-pane"]')).toContainText('These notes complement')
+    await expect(pageTitle(page)).toHaveText('Getting Started')
+  })
+
+  test('a page’s tag under its title opens: here, or in a tab behind', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Add tag', exact: true }).click()
+    await activePopover(page).getByRole('button', { name: 'work', exact: true }).click()
+    await page.keyboard.press('Escape')
+    const chip = page
+      .getByRole('group', { name: 'work', exact: true })
+      .getByRole('button', { name: 'work', exact: true })
+
+    await chip.click({ modifiers: ['ControlOrMeta'] })
+    await expect(tabs(page)).toHaveText([/Getting Started/, /work/])
+    await chip.click({ button: 'middle' })
+    await expect(tabs(page)).toHaveText([/Getting Started/, /work/, /work/])
+    await expect(pageTitle(page)).toHaveText('Getting Started')
+    await chip.click()
+    await expect(pageTitle(page)).toHaveText('work')
   })
 
   test('right click → "Open in new tab" on an inline link opens it behind the page', async ({
