@@ -25,7 +25,7 @@ import { PrimaryFocusProvider } from '@/hooks/usePrimaryFocus'
 import { SidePaneProvider } from '@/hooks/useSidePane'
 import { applyStoredTheme } from '@/hooks/useTheme'
 import { useTooltipDelay } from '@/hooks/useTooltipDelay'
-import { carriesFiles } from '@/lib/file-drag'
+import { carriesFiles, refuseOwnPictures } from '@/lib/file-drag'
 import { installGtkClipboard } from '@/lib/gtk-clipboard'
 import { resolveLocale } from '@/lib/i18n/locales'
 // i18next initialises as a side effect of importing this module. Import
@@ -112,6 +112,7 @@ window.addEventListener('dragover', (event) => {
   event.dataTransfer.dropEffect = 'none'
 })
 
+refuseOwnPictures()
 if (isWebKitGtk()) installGtkClipboard()
 
 /** Have the notes' and titles' typefaces at hand, or the first ones are set in another and swap. */
