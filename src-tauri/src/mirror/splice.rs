@@ -42,11 +42,7 @@ pub fn splice(
         return rendered();
     };
     let base = base.and_then(|(text, ids)| Laid::of(text, ids));
-    let base_by_id: HashMap<&str, &Segment> = base
-        .iter()
-        .flat_map(|base| base.segments.iter().rev())
-        .filter_map(|segment| Some((segment.id.as_deref()?, segment)))
-        .collect();
+    let base_by_id = base.as_ref().map(Laid::by_id).unwrap_or_default();
     // Whether the render of `segment`, a block of `new`, is what `base` held.
     let unchanged = |segment: &Segment| {
         let (Some(base), Some(id)) = (&base, segment.id.as_deref()) else {
@@ -59,29 +55,24 @@ pub fn splice(
     let in_front = old_ids.iter().take(old.front_end).flatten().next();
     let in_front_unchanged = in_front.is_none_or(|id| {
         let block = |segment: &&Segment| segment.id.as_ref() == Some(id);
-        (new.segments.iter().find(block)).is_some_and(|segment| unchanged(segment))
+        (new.segments.iter().find(block)).is_some_and(&unchanged)
     });
     let front_unchanged = in_front_unchanged
         && base
             .as_ref()
             .is_some_and(|base| same_front(&base.parsed, &new.parsed));
     let in_front = in_front.filter(|_| front_unchanged);
-    let by_id: HashMap<&str, &Segment> = old
-        .segments
-        .iter()
-        .rev()
-        .filter_map(|segment| Some((segment.id.as_deref()?, segment)))
-        .collect();
-    let mut lines: Vec<&str> = Vec::new();
-    let mut ids: Vec<Option<String>> = Vec::new();
+    let by_id = old.by_id();
     let front = if front_unchanged || same_front(&old.parsed, &new.parsed) {
-        ids.extend_from_slice(&old_ids[..old.front_end]);
         &old.lines[..old.front_end]
     } else {
-        ids.resize(new.front_end, None);
         &new.lines[..new.front_end]
     };
-    lines.extend(front);
+    let mut lines = front.to_vec();
+    let mut ids = match in_front {
+        Some(_) => old_ids[..old.front_end].to_vec(),
+        None => vec![None; front.len()],
+    };
     for segment in &new.segments {
         if in_front.is_some() && segment.id.as_ref() == in_front {
             continue;
@@ -184,6 +175,13 @@ impl<'a> Laid<'a> {
             segments,
             parsed,
         })
+    }
+
+    /// Each block by its id, the first of two that share one.
+    fn by_id(&self) -> HashMap<&str, &Segment> {
+        (self.segments.iter().rev())
+            .filter_map(|segment| Some((segment.id.as_deref()?, segment)))
+            .collect()
     }
 
     /// Whether this reads as `other` does: the same front matter and the

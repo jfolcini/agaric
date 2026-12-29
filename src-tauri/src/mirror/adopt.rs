@@ -350,15 +350,15 @@ fn seed_line_ids(text: &str, render: &str, render_ids: &[Option<String>]) -> Vec
     let mut ids = vec![None; text.split('\n').count()];
     let blocks = parse_document_outline(text).blocks;
     let mut rendered: Vec<&String> = render_ids.iter().flatten().collect();
-    if rendered.len() == blocks.len() + 1 {
-        let first = render.lines().zip(render_ids).find(|(_, id)| id.is_some());
-        let own = blocks.first().map_or("", |block| block.content.as_str());
-        if let Some(line) = first.and_then(|(line, _)| kept_front_matter(line, text, own)) {
-            ids[line] = Some(rendered.remove(0).clone());
-        }
-    }
+    let first = render.lines().zip(render_ids).find(|(_, id)| id.is_some());
+    let own = blocks.first().map_or("", |block| block.content.as_str());
+    let kept = first.and_then(|(line, _)| kept_front_matter(line, text, own));
+    let kept = kept.map(|line| (line, rendered.remove(0).clone()));
     if blocks.len() != rendered.len() {
         return ids;
+    }
+    if let Some((line, id)) = kept {
+        ids[line] = Some(id);
     }
     for (block, id) in blocks.iter().zip(rendered) {
         if let Some(slot) = block

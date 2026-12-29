@@ -419,17 +419,14 @@ impl MirrorState {
             adopted,
         } = settings;
         let on = folder.is_some();
+        let paused = inner.start_error.as_ref().or(inner.paused.as_ref());
         MirrorStatus {
             supported: cfg!(desktop),
             folder_missing: folder
                 .as_ref()
                 .is_some_and(|path| !Path::new(path).is_dir()),
             folder,
-            paused: inner
-                .start_error
-                .clone()
-                .or_else(|| inner.paused.clone())
-                .filter(|_| on),
+            paused: paused.filter(|_| on).cloned(),
             diverged: inner
                 .diverged
                 .iter()

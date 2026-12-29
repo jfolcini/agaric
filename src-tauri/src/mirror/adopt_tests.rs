@@ -113,6 +113,29 @@ impl Fx {
             .unwrap();
     }
 
+    /// Set the page's `key` to the text `value`.
+    async fn set(&self, page_id: &str, key: &str, value: &str) {
+        let page = crate::ulid::verify_active(&self.pool, &BlockId::from_trusted(page_id))
+            .await
+            .unwrap();
+        let value = Some(value.to_owned());
+        crate::commands::properties::set_property_inner(
+            &self.pool,
+            DEV,
+            &self.mat,
+            page,
+            key.into(),
+            value,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    }
+
     async fn adopt(&self, files: Vec<AdoptFile>) -> Result<super::super::MirrorStatus, AppError> {
         adopt_mirror_folder_inner(
             &self.pool,
@@ -769,23 +792,7 @@ async fn front_matter_kept_as_text_leaves_the_adopted_files_own_lines() {
     fx.ticks(&mut mirror, 2).await;
     assert_eq!(fx.files()["Book.md"], own.replace("* One", "- ONE"));
 
-    crate::commands::properties::set_property_inner(
-        &fx.pool,
-        DEV,
-        &fx.mat,
-        crate::ulid::verify_active(&fx.pool, &BlockId::from_trusted(&page))
-            .await
-            .unwrap(),
-        "rating".into(),
-        Some("5".into()),
-        None,
-        None,
-        None,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    fx.set(&page, "rating", "5").await;
     fx.ticks(&mut mirror, 2).await;
 
     let written = "---\nrating: 5\n---\n\naño: 1967\n\n- ONE\n* Two\n";
@@ -827,6 +834,72 @@ async fn a_refused_value_stays_once_in_the_adopted_file_over_edits_of_its_body()
     fx.edit(&page, 0, "Someday").await;
     fx.ticks(&mut mirror, 2).await;
     assert_eq!(fx.files()["Book.md"], "Someday\n\n- ONE\n- TWO\n");
+}
+
+/// The import takes no block from a heading that repeats the file's name, so the
+/// file holds as many blocks as the page with its kept line.
+#[tokio::test]
+async fn front_matter_kept_as_text_is_not_taken_for_the_adopted_files_title_heading() {
+    let own = "---\nrating: 4\naño: 1967\n---\n# Book\n\n* One\n";
+    let fx = Fx::new(&[("Book.md", own)]).await;
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(fx.files()["Book.md"], own);
+
+    fx.set(&page, "rating", "5").await;
+    fx.ticks(&mut mirror, 2).await;
+    assert_eq!(
+        fx.files()["Book.md"],
+        "---\nrating: 5\n---\n\naño: 1967\n\n- One\n"
+    );
+}
+
+/// Once the property holds the value, the front matter is its own again and the
+/// block stands in the body, where a later write leaves it.
+#[tokio::test]
+async fn front_matter_kept_as_text_is_the_bodys_once_its_property_holds_the_value() {
+    let fx = Fx::new(&[("Book.md", "---\nmood: wild\n---\n* One\n* Two\n")]).await;
+    crate::commands::properties::create_property_def_inner(
+        &fx.pool,
+        DEV,
+        &fx.mat,
+        TEST_SPACE_ID,
+        "mood".into(),
+        "select".into(),
+        Some(r#"["calm"]"#.into()),
+    )
+    .await
+    .unwrap();
+    let files = fx.import(&["Book.md"]).await;
+    let page = files[0].page_id.clone();
+    fx.adopt(files).await.unwrap();
+    let mut mirror = fx.mirror().await;
+    fx.ticks(&mut mirror, 2).await;
+
+    crate::commands::properties::update_property_def_options_inner(
+        &fx.pool,
+        DEV,
+        &fx.mat,
+        TEST_SPACE_ID,
+        "mood".into(),
+        r#"["calm","wild"]"#.into(),
+    )
+    .await
+    .unwrap();
+    fx.set(&page, "mood", "wild").await;
+    fx.ticks(&mut mirror, 2).await;
+    fx.edit(&page, 0, "Waiting for Anna").await;
+    fx.ticks(&mut mirror, 2).await;
+    fx.edit(&page, 1, "ONE").await;
+    fx.ticks(&mut mirror, 2).await;
+
+    assert_eq!(
+        fx.files()["Book.md"],
+        "---\nmood: wild\n---\nWaiting for Anna\n\n- ONE\n* Two\n"
+    );
 }
 
 #[tokio::test]
