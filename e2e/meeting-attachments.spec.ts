@@ -397,7 +397,7 @@ test.describe('A recording at the end of a long page opens its transcript in pla
   })
 })
 
-test('New meeting from the palette opens the meeting to write in, and Undo leaves it @attachments @pages @editor @agenda', async ({
+test('New meeting from the palette opens the meeting to write in, and Undo leaves it @attachments @pages @editor @journal', async ({
   page,
 }) => {
   const day = await today(page)
