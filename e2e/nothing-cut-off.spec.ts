@@ -367,3 +367,49 @@ test.describe('The Sync row @sync @mobile', () => {
     })
   }
 })
+
+/** A page's title reads in the full width of its page, and its buttons stand together. */
+test.describe('A longer page title @pages', () => {
+  const LONG = 'Quarterly planning review for the garden project with every neighbour in it'
+
+  for (const width of [780, 1440]) {
+    test(`takes the row, and the buttons stand under it, at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await waitForBoot(page)
+      const id = await seedPage(page, 'Garden')
+      await ipc(page, 'set_property', {
+        blockId: id,
+        key: 'icon',
+        value: { value_text: '🌿', value_num: null, value_date: null, value_ref: null },
+        scope: SCOPE,
+      })
+      await settleBackend(page)
+      await openPage(page, 'Garden')
+      const title = page.locator('[aria-label="Page title"]')
+      const icon = page.getByRole('button', { name: 'Change icon', exact: true })
+      const buttons = page.locator('[data-slot="title-actions"]').getByRole('button')
+      const box = async (locator: Locator) => {
+        const at = await locator.boundingBox()
+        if (at === null) throw new Error('not drawn')
+        return { ...at, right: at.x + at.width, bottom: at.y + at.height }
+      }
+
+      // A name with room beside the buttons shares their line.
+      const [short, menu] = [await box(title), await box(buttons.last())]
+      expect(Math.abs(short.y + short.height / 2 - (menu.y + menu.height / 2))).toBeLessThan(2)
+
+      await title.fill(LONG)
+      const [long, mark, first, last] = [
+        await box(title),
+        await box(icon),
+        await box(buttons.first()),
+        await box(buttons.last()),
+      ]
+      expect(long.right, 'the title ends where the row ends').toBeGreaterThanOrEqual(last.right - 1)
+      expect(long.x, 'the icon stays before the title').toBeGreaterThanOrEqual(mark.right)
+      expect(mark.y, 'on its first line').toBeCloseTo(long.y, 0)
+      expect(first.y, 'the buttons stand under it').toBeGreaterThanOrEqual(long.bottom)
+      expect(last.right).toBeCloseTo(menu.right, 0)
+    })
+  }
+})
