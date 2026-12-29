@@ -7,7 +7,7 @@
  * - All four resolve callbacks re-create when store version changes
  * - searchTags delegates to listAllTagsInSpace (space-scoped) and maps results
  * - searchPages short-query path (cache + fallback to listAllPagesInSpace)
- * - searchPages long-query path (FTS + cache supplementation)
+ * - searchPages long-query path (cached titles ranked, then what only FTS finds)
  * - searchPages "Create new" option logic
  * - onCreatePage creates block, updates store, and updates pagesListRef
  */
@@ -48,6 +48,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
+import { makePage } from '@/__tests__/fixtures'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { i18n, t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
@@ -351,6 +352,33 @@ describe('searchTags', () => {
         expect.objectContaining({ id: 'T2', label: 'priority' }),
       ]),
     )
+  })
+
+  it.each([
+    ['ai', 'Create first: "email" only holds the letters', ['__create__', 'EMAIL']],
+    ['ork', 'Create first: no word of "work/homework" starts so', ['__create__', 'WORK']],
+    ['wo', 'the tag it starts first', ['WORK', '__create__']],
+    ['home', 'a word after a slash counts', ['WORK', '__create__']],
+    ['notes', 'a word after a dash counts', ['QUICK', '__create__']],
+    ['qn', 'initials count', ['QUICK', '__create__']],
+    ['ideen', 'accents do not', ['IDEEN', '__create__']],
+    ['न', 'Create first: a vowel sign ends no word', ['__create__', 'HINDI']],
+  ])('#%s: %s', async (query, _why, ids) => {
+    mockedListAllTagsInSpace.mockResolvedValueOnce(
+      [
+        ['EMAIL', 'email'],
+        ['WORK', 'work/homework'],
+        ['QUICK', 'quick-notes'],
+        ['IDEEN', 'große-Idéen'],
+        ['HINDI', 'हिन्दी'],
+      ].map(([tag_id, name]) => ({ tag_id, name, usage_count: 1, updated_at: '2024-01-01' })),
+    )
+    const { result } = renderHook(() => useBlockResolve())
+    let items: Awaited<ReturnType<typeof result.current.searchTags>> = []
+    await act(async () => {
+      items = await result.current.searchTags(query)
+    })
+    expect(items.map((i) => i.id)).toEqual(ids)
   })
 
   it('returns only "Create new tag" option when no tags match', async () => {
@@ -1380,7 +1408,7 @@ describe('searchPages — long query (>2 chars)', () => {
     expect(items.filter((i) => !i.isCreate).map((i) => i.id)).toEqual(['P_BLANK_A', 'P_BLANK_B'])
   })
 
-  it('supplements from pagesListRef when FTS returns few results', async () => {
+  it('adds the cached titles that match to what FTS returns', async () => {
     mockedSearchBlocks.mockResolvedValueOnce({
       items: [
         {
@@ -1420,8 +1448,6 @@ describe('searchPages — long query (>2 chars)', () => {
     })
 
     const nonCreate = items.filter((i) => !i.isCreate)
-    // FTS returned 1 result (< 5), so cache supplementation kicks in
-    // F10 from FTS + C1 and C2 from cache (C3 doesn't match, F10 is deduped)
     expect(nonCreate).toEqual([
       expect.objectContaining({ id: 'F10', label: 'Design Doc' }),
       expect.objectContaining({ id: 'C1', label: 'Design Review' }),
@@ -1503,11 +1529,8 @@ describe('searchPages — long query (>2 chars)', () => {
   // prefix-only `matchesBlankRowFolded` excludes from matching a blank row
   // at all, so it cannot exercise the crowd-out this test is written for. A
   // genuine PREFIX of "Untitled" — "unt" here — still matches every blank
-  // row (prefix test), and `searchPagesViaFts` never got
-  // the same real-content-first partition `searchPagesViaCache` did: it
-  // hands the unpartitioned, pagesListRef-ordered (blanks-first) list
-  // straight to `.slice(0, 10)`, so ten blank rows fill the entire supplement
-  // budget before the genuine cache-only match is ever considered.
+  // row (prefix test), and the cached list is blanks-first, so without the
+  // real-content-first partition blank rows would fill the list.
   it('does not let "Untitled"-prefix blank rows crowd out a genuine cache-only match for a prefix query (#4152 prefix rule)', async () => {
     mockedSearchBlocks.mockResolvedValueOnce({
       items: [],
@@ -1520,8 +1543,7 @@ describe('searchPages — long query (>2 chars)', () => {
 
     // Ten NULL-content ("Untitled") pages, sorted first as #4138 dictates,
     // followed by one genuine page whose real title contains "unt" as a
-    // substring (not itself a prefix match, so it only ever surfaces via
-    // `matchesSearchFolded`'s ordinary substring test).
+    // substring.
     const placeholders = Array.from({ length: 10 }, (_, i) => ({ id: `NULL${i}`, title: '' }))
     act(() => {
       result.current.pagesListRef.current = [...placeholders, { id: 'GENUINE', title: 'Countdown' }]
@@ -1536,50 +1558,70 @@ describe('searchPages — long query (>2 chars)', () => {
     expect(nonCreateIds).toContain('GENUINE')
   })
 
-  it('does NOT supplement from cache when FTS returns >= 5 results', async () => {
-    const ftsPages = Array.from({ length: 6 }, (_, i) => ({
-      id: `FTS${i}`,
-      block_type: 'page' as const,
-      content: `Report ${i}`,
-      parent_id: null,
-      position: null,
-      deleted_at: null,
-      todo_state: null,
-      priority: null,
-      due_date: null,
-      scheduled_date: null,
-      page_id: null,
-      // CreateBlock resolves WithOps<BlockRow>.
-      op_refs: [],
-    }))
-
+  function ftsAnswers(...pages: Array<[id: string, content: string]>) {
     mockedSearchBlocks.mockResolvedValueOnce({
-      items: ftsPages,
+      items: pages.map(([id, content]) => makePage({ id, content })),
       next_cursor: null,
       has_more: false,
       total_count: null,
     })
+  }
 
+  async function idsFor(query: string, cached: Array<[id: string, title: string]>) {
     const { result } = renderHook(() => useBlockResolve())
-
     act(() => {
-      result.current.pagesListRef.current = [
-        { id: 'CACHE_EXTRA', title: 'Extra Report from Cache' },
-      ]
+      result.current.pagesListRef.current = cached.map(([id, title]) => ({ id, title }))
     })
-
     let items: Awaited<ReturnType<typeof result.current.searchPages>> = []
     await act(async () => {
-      items = await result.current.searchPages('report')
+      items = await result.current.searchPages(query)
     })
+    return items.map((i) => i.id)
+  }
 
-    const nonCreate = items.filter((i) => !i.isCreate)
-    // 6 FTS results >= 5, no cache supplementation
-    expect(nonCreate).toHaveLength(6)
-    expect(nonCreate.find((i) => i.id === 'CACHE_EXTRA')).toBeUndefined()
+  it('ranks titles as for two letters: a word that starts with the text above one that holds it', async () => {
+    ftsAnswers(
+      ['HOLDS', 'Improve process'],
+      ['HOLDS2', 'Approach'],
+      ['HOLDS3', 'Unproven'],
+      ['HOLDS4', 'Reproduce'],
+      ['STARTS', 'Product roadmap'],
+    )
+    expect(
+      await idsFor('pro', [
+        ['HOLDS2', 'Approach'],
+        ['WORD', 'Old projects'],
+        ['STARTS', 'Product roadmap'],
+        ['HOLDS3', 'Unproven'],
+        ['HOLDS4', 'Reproduce'],
+      ]),
+      // Then what only the search found, then Create.
+    ).toEqual(['STARTS', 'WORD', 'HOLDS2', 'HOLDS4', 'HOLDS3', 'HOLDS', '__create__'])
   })
 
-  it('does NOT supplement when pagesListRef is empty', async () => {
+  it('lists untitled pages after the matches, and titles that only hold the letters below Create', async () => {
+    ftsAnswers()
+    expect(
+      await idsFor('unt', [
+        ['BLANK', ''],
+        ['LOOSE', 'Current list'],
+        ['HOLDS', 'Countdown'],
+      ]),
+    ).toEqual(['HOLDS', 'BLANK', '__create__', 'LOOSE'])
+  })
+
+  it('keeps a page found by its alias above a loose match of its title', async () => {
+    ftsAnswers()
+    mockedListPageAliasesByPrefix.mockResolvedValueOnce([['P1', 'plan', 'Project lantern']])
+    expect(
+      await idsFor('plan', [
+        ['P1', 'Project lantern'],
+        ['P2', 'Planning'],
+      ]),
+    ).toEqual(['P1', 'P2'])
+  })
+
+  it('lists what FTS returns when pagesListRef is empty', async () => {
     mockedSearchBlocks.mockResolvedValueOnce({
       items: [
         {
@@ -3410,8 +3452,7 @@ describe('searchPages — strategy priority ordering', () => {
     expect(plainItem?.breadcrumb).toBeUndefined()
   })
 
-  it('long-query strategy caps total (FTS + cache supplement) at 20', async () => {
-    // FTS returns 2 pages (< 5 so supplementation kicks in)
+  it('long-query strategy caps cached and FTS matches together at 20', async () => {
     mockedSearchBlocks.mockResolvedValueOnce({
       items: Array.from({ length: 2 }, (_, i) => ({
         id: `FTS_CAP_${i}`,
@@ -3433,8 +3474,6 @@ describe('searchPages — strategy priority ordering', () => {
 
     const { result } = renderHook(() => useBlockResolve())
 
-    // Populate cache with 30 matches — supplementation should cap at 10,
-    // and the combined result set should cap at 20.
     act(() => {
       result.current.pagesListRef.current = Array.from({ length: 30 }, (_, i) => ({
         id: `CACHE_CAP_${i}`,
@@ -3448,10 +3487,8 @@ describe('searchPages — strategy priority ordering', () => {
     })
 
     const nonCreate = items.filter((i) => !i.isCreate && !i.isAlias)
-    // 2 FTS + 10 cache (per the internal .slice(0, 10)) = 12 ≤ 20 cap
-    expect(nonCreate).toHaveLength(12)
-    expect(nonCreate[0]?.id).toBe('FTS_CAP_0')
-    expect(nonCreate[1]?.id).toBe('FTS_CAP_1')
+    expect(nonCreate).toHaveLength(20)
+    expect(nonCreate[0]?.id).toBe('CACHE_CAP_0')
   })
 
   it('preserves alias priority even when FTS strategy runs', async () => {

@@ -22,8 +22,24 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { Locator, Page } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { attachFile, expect, expect44, openPage, reopenPage, test, waitForBoot } from './helpers'
+import {
+  attachFile,
+  centerOf,
+  drawnPng,
+  expect,
+  expect44,
+  ipc,
+  openPage,
+  openPageMobile,
+  pinch,
+  renderedFrame,
+  reopenPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
@@ -138,7 +154,7 @@ test.describe('ImageLightbox (zoom/pan viewer) @attachments', () => {
     // Negative deltaY == scroll up == zoom in (ImageLightbox's `handleWheel`).
     await page.mouse.wheel(0, -100)
 
-    await expect(page.getByTestId('lightbox-zoom-badge')).toContainText('125%')
+    await expect(page.getByTestId('lightbox-zoom-badge')).toContainText('122%')
   })
 
   test('dragging while zoomed pans the image, clamped to the overflow', async ({ page }) => {
@@ -253,9 +269,8 @@ test.describe('ImageLightbox (zoom/pan viewer) @attachments', () => {
 
     await openButton.click()
     await expect(dialog).toBeVisible()
-    // Click the dialog overlay well away from the centered content to
-    // exercise Radix's outside-click dismissal.
-    await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 5, y: 5 } })
+    // The dark ground, well away from the picture at its middle.
+    await dialog.click({ position: { x: 5, y: 5 } })
     await expect(dialog).toBeHidden()
   })
 })
@@ -306,12 +321,6 @@ test.describe('An image attachment’s size and caption @attachments @pages', ()
   })
 })
 
-/** Taller than the 130 px zoom cluster: the lightbox is as tall as its image. */
-const PNG_310 = [
-  ...readFileSync(join(import.meta.dirname, '..', 'src-tauri', 'icons', 'Square310x310Logo.png')),
-]
-
-/** Tall enough that the arrows at its middle clear the zoom cluster at its foot. */
 const PNG_512 = [
   ...readFileSync(join(import.meta.dirname, '..', 'src-tauri', 'icons', '512x512.png')),
 ]
@@ -320,23 +329,6 @@ test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
   // A tablet's width: the sidebar `openPage` goes through is there, and the pointer is coarse.
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
 
-  test('each zoom button keeps a 44 px tap area of its own', async ({ page }) => {
-    await waitForBoot(page)
-    await attachFile(page, BLOCK_GS_1, 'photo.png', 'image/png', PNG_310)
-    await openPage(page, 'Getting Started')
-    await expect(page.getByTestId('image-resize-wrapper').first()).toBeVisible({
-      timeout: 10_000,
-    })
-    await page.getByRole('button', { name: 'Open image photo.png in full screen' }).tap()
-    await expect(page.getByTestId('lightbox-image')).toBeVisible()
-    // Zoomed past fit, every button is live.
-    await page.keyboard.press('+') // not the button: its tooltip would cover the probe above it
-    await expect(page.getByTestId('lightbox-zoom-badge')).toContainText('125%')
-
-    for (const button of ['in', 'out', 'reset']) {
-      await expect44(page.getByTestId(`lightbox-zoom-${button}`), `zoom ${button}`)
-    }
-  })
   test('prev, next and Open externally each keep a 44 px tap area', async ({ page }) => {
     await waitForBoot(page)
     await attachFile(page, BLOCK_GS_1, 'photo-a.png', 'image/png', PNG_512)
@@ -355,5 +347,181 @@ test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
     await page.getByTestId('lightbox-next').tap()
     await expect(page.getByTestId('lightbox-counter')).toHaveText('2 of 2')
     await expect44(page.getByTestId('lightbox-prev'), 'previous')
+  })
+})
+
+/** Where in the picture, as fractions of its width and height, the window's point `at` lies. */
+async function spotAt(picture: Locator, at: { x: number; y: number }) {
+  const box = await picture.boundingBox()
+  if (!box) throw new Error('picture: no bounding box')
+  return { x: (at.x - box.x) / box.width, y: (at.y - box.y) / box.height, width: box.width }
+}
+
+/** Boxes of `locators` that lie over one another, by name. */
+async function overlaps(locators: Record<string, Locator>): Promise<string[]> {
+  const boxes = await Promise.all(
+    Object.entries(locators).map(async ([name, it]) => {
+      const box = await it.boundingBox()
+      if (!box) throw new Error(`${name}: no bounding box`)
+      return { name, box }
+    }),
+  )
+  return boxes.flatMap(({ name, box: a }, i) =>
+    boxes
+      .slice(i + 1)
+      .filter(
+        ({ box: b }) =>
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height,
+      )
+      .map((other) => `${name} over ${other.name}`),
+  )
+}
+
+const CAPTION = 'The lake from the north shore on the last evening, with the boats already taken in'
+
+async function openCaptioned(
+  page: Page,
+  goTo: typeof openPage,
+  sizes: ReadonlyArray<readonly [number, number]>,
+) {
+  await waitForBoot(page)
+  for (const [i, [width, height]] of sizes.entries()) {
+    const png = await drawnPng(page, width, height)
+    await attachFile(page, BLOCK_GS_1, `photo-${i}.png`, 'image/png', png)
+  }
+  await ipc(page, 'set_property', {
+    blockId: BLOCK_GS_1,
+    key: 'image_caption',
+    value: {
+      value_text: CAPTION,
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+    },
+  })
+  await goTo(page, 'Getting Started')
+  // A caption is the picture's name too.
+  await page
+    .getByRole('button', { name: /^Open image .* in full screen$/ })
+    .first()
+    .click()
+  const picture = page.getByTestId('lightbox-image')
+  await expect(picture).toBeVisible()
+  await page
+    .getByRole('dialog')
+    .evaluate((el) => Promise.all(el.getAnimations().map((opening) => opening.finished)))
+  return picture
+}
+
+test.describe('ImageLightbox fills the window @attachments', () => {
+  test('the wheel zooms into what the pointer is on, as far as the wheel turned', async ({
+    page,
+  }) => {
+    const picture = await openCaptioned(page, openPage, [[1200, 700]])
+    const box = await picture.boundingBox()
+    if (!box) throw new Error('picture: no bounding box')
+    const at = { x: Math.round(box.x + box.width * 0.8), y: Math.round(box.y + box.height * 0.2) }
+    const before = await spotAt(picture, at)
+    await page.mouse.move(at.x, at.y)
+    // A nudge on a trackpad.
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -4)
+    await renderedFrame(page)
+    await expect
+      .poll(async () => (await spotAt(picture, at)).width / before.width)
+      .toBeCloseTo(1.1, 1)
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -100)
+    await expect
+      .poll(async () => (await spotAt(picture, at)).width / before.width)
+      .toBeGreaterThan(2)
+    const after = await spotAt(picture, at)
+    expect(after.x).toBeCloseTo(before.x, 1)
+    expect(after.y).toBeCloseTo(before.y, 1)
+  })
+
+  test('a tall picture fits, its controls lie clear, and a click beside it closes the viewer', async ({
+    page,
+  }) => {
+    const window = page.viewportSize()
+    if (!window) throw new Error('no viewport')
+    const picture = await openCaptioned(page, openPage, [
+      [600, 2400],
+      [1200, 700],
+    ])
+    const box = await picture.boundingBox()
+    if (!box) throw new Error('picture: no bounding box')
+    expect(box.height).toBeCloseTo(window.height, 0)
+    expect(box.width).toBeCloseTo(window.height / 4, 0)
+    expect(await page.getByRole('dialog').boundingBox()).toEqual({ x: 0, y: 0, ...window })
+    expect(
+      await overlaps({
+        zoom: page.getByTestId('lightbox-zoom-controls'),
+        prev: page.getByTestId('lightbox-prev'),
+        next: page.getByTestId('lightbox-next'),
+        caption: page.getByTestId('lightbox-caption'),
+        external: page.getByTestId('lightbox-open-external'),
+        counter: page.getByTestId('lightbox-counter'),
+      }),
+    ).toEqual([])
+
+    // Zoomed in, a drag that ends on the ground moves the picture and closes nothing.
+    await page.keyboard.press('+')
+    const from = await centerOf(picture, 'picture')
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(box.x - 60, from.y, { steps: 5 })
+    await page.mouse.up()
+    await expect(picture).toBeVisible()
+    // Nor does a click on the picture.
+    await page.mouse.click(from.x, from.y)
+    await expect(picture).toBeVisible()
+
+    await page.mouse.click(box.x - 200, from.y + 120)
+    await expect(picture).toBeHidden()
+    await expect(page.getByTestId('block-editor')).toHaveCount(0)
+  })
+})
+
+test.describe('ImageLightbox on a phone @attachments @mobile', () => {
+  test.use({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true })
+
+  test('the picture is as wide as the screen, and nothing lies over anything', async ({ page }) => {
+    const picture = await openCaptioned(page, openPageMobile, [
+      [1200, 700],
+      [1200, 700],
+    ])
+    expect((await picture.boundingBox())?.width).toBeCloseTo(412, 0)
+    await expect(page.getByTestId('lightbox-zoom-controls')).toHaveCount(0)
+    const caption = page.getByTestId('lightbox-caption')
+    await expect(caption).toHaveText(CAPTION)
+    // All of it, on as many lines as it takes.
+    expect(await caption.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    expect(await caption.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+    expect(
+      await overlaps({
+        prev: page.getByTestId('lightbox-prev'),
+        next: page.getByTestId('lightbox-next'),
+        caption,
+        external: page.getByTestId('lightbox-open-external'),
+        counter: page.getByTestId('lightbox-counter'),
+        close: page.getByRole('dialog').getByRole('button', { name: 'Close' }),
+      }),
+    ).toEqual([])
+  })
+
+  test('two fingers zoom into what they are on', async ({ page }) => {
+    const picture = await openCaptioned(page, openPageMobile, [[1200, 700]])
+    const box = await picture.boundingBox()
+    if (!box) throw new Error('picture: no bounding box')
+    const at = { x: Math.round(box.x + box.width * 0.75), y: Math.round(box.y + box.height * 0.6) }
+    const before = await spotAt(picture, at)
+    await pinch(page, at, 40, 100)
+    const after = await spotAt(picture, at)
+    expect(after.width / before.width).toBeCloseTo(2.5, 1)
+    expect(after.x).toBeCloseTo(before.x, 2)
+    expect(after.y).toBeCloseTo(before.y, 2)
   })
 })

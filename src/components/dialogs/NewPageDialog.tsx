@@ -106,11 +106,13 @@ function toSearchResult(name: string, matches: PageMatches): SearchResult {
     alias: item.aliasText,
   })
   const existing = findExisting(name, matches, toPage)
+  // A title that only holds the letters in order is no similar name.
+  const unlike = new Set([existing?.id, ...matches.loose.map((row) => row.id)])
   return {
     name,
     existing,
     similar: matches.items
-      .filter((item) => !item.isCreate && item.id !== existing?.id)
+      .filter((item) => !item.isCreate && !unlike.has(item.id))
       .slice(0, SIMILAR_PAGES_SHOWN)
       .map(toPage),
   }

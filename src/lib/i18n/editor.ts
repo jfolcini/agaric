@@ -190,8 +190,8 @@ export const editor: Record<string, string> = {
   'slash.effortFailed': 'Failed to set effort',
 
   // Translators: inserting a template (a page whose blocks are copied in) with the /template
-  // command. Toasts, except templatePicker (aria-label of the popup list of templates) and
-  // selectTemplate (heading at its top). templateLoadFailed also shows in the Templates view.
+  // command. Toasts, except templatePicker (name of the popup list of templates) and
+  // manageTemplates (its last row). templateLoadFailed also shows in the Templates view.
   // Translators: "template" and "true" are a property name and value typed as is: keep them in
   // English.
   'slash.noTemplates':
@@ -202,7 +202,6 @@ export const editor: Record<string, string> = {
   'slash.templatePicker': 'Select template',
   // Translators: last row of the /template picker; opens the Templates view.
   'slash.manageTemplates': 'Manage templates…',
-  'slash.selectTemplate': 'Select a template',
 
   // Translators: error toasts when a slash command or toolbar button fails to change a block.
   // turnIntoFailed covers every change of block type (heading, quote, code language…).
@@ -417,6 +416,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.initFailed': 'Failed to open the PDF viewer',
   'pdfViewer.loadFailed': 'Failed to load PDF',
   'pdfViewer.pageIndicator': 'Page {{current}} / {{total}}',
+  // Translators: fitWidth = button, the page as wide as the viewer. find = button that opens the
+  // viewer's search field, and the field's own label and placeholder; closeFind = its close button.
+  'pdfViewer.fitWidth': 'Fit width',
+  'pdfViewer.find': 'Find in PDF',
+  'pdfViewer.closeFind': 'Close search',
 
   // Translators: PDF viewer toolbar for marking up the PDF. highlight, comment and save are short
   // button texts, each with a longer aria-label (…Label); saving, saved and saveFailed are toasts.

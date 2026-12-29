@@ -145,12 +145,9 @@ import { runUnmountFlush, textToSave } from '@/stores/unmount-flush'
 import { paletteClosed } from '@/stores/useCommandPaletteStore'
 
 // The slash-command pickers mount only while open; lazy so the date
-// picker's react-day-picker and the template list load on first use, not boot.
+// picker's react-day-picker loads on first use, not boot.
 const BlockDatePicker = lazy(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
-)
-const TemplatePicker = lazy(() =>
-  import('@/components/block-tree/TemplatePicker').then((m) => ({ default: m.TemplatePicker })),
 )
 const BlockTablePicker = lazy(() =>
   import('@/components/block-tree/BlockTablePicker').then((m) => ({
@@ -715,9 +712,9 @@ export function BlockTree({
     handleTemplateSelect,
     handleCheckboxSyntax,
     handleListStyleSyntax,
-    templatePickerOpen,
     setTemplatePickerOpen,
     templatePages,
+    TemplatePicker,
     tablePickerOpen,
     setTablePickerOpen,
   } = useBlockSlashCommands({
@@ -1922,15 +1919,14 @@ export function BlockTree({
               </Suspense>
             )}
 
-            {/* Floating template picker for /TEMPLATE slash command */}
-            {templatePickerOpen && (
-              <Suspense fallback={null}>
-                <TemplatePicker
-                  templatePages={templatePages}
-                  onSelect={(templatePageId) => void handleTemplateSelect(templatePageId)}
-                  onClose={() => setTemplatePickerOpen(false)}
-                />
-              </Suspense>
+            {/* Template picker for the /TEMPLATE slash command, at the caret */}
+            {TemplatePicker && (
+              <TemplatePicker
+                editor={rovingEditor.editor}
+                templatePages={templatePages}
+                onSelect={(templatePageId) => void handleTemplateSelect(templatePageId)}
+                onClose={() => setTemplatePickerOpen(false)}
+              />
             )}
 
             {/* Block-level dialog mounts: query builder, emoji picker,

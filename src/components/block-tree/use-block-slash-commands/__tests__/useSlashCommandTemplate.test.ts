@@ -5,18 +5,21 @@
  * top-level hook tests).
  */
 
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandTemplate } from '@/components/block-tree/use-block-slash-commands/useSlashCommandTemplate'
+import { notify } from '@/lib/notify'
+import { loadTemplatePagesWithPreview } from '@/lib/template-utils'
 import { createPageBlockStore } from '@/stores/page-blocks'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
+vi.mock('@/lib/notify', () => ({ notify: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/lib/template-utils', () => ({
   insertTemplateBlocks: vi.fn(async () => ['NEW_1']),
   loadTemplatePagesWithPreview: vi.fn(async () => []),
@@ -51,6 +54,33 @@ describe('useSlashCommandTemplate', () => {
     expect(typeof result.current.setTemplatePickerOpen).toBe('function')
     expect(result.current.templatePickerOpen).toBe(false)
     expect(result.current.templatePages).toEqual([])
+  })
+
+  it('hands over the loaded picker while it is open', async () => {
+    vi.mocked(loadTemplatePagesWithPreview).mockResolvedValueOnce([
+      { id: 'TPL', content: 'Weekly review', preview: null },
+    ])
+    const { result } = renderHook(() => useSlashCommandTemplate(defaultParams()))
+    expect(result.current.TemplatePicker).toBeNull()
+    await act(() => result.current.openTemplatePicker())
+    expect(result.current.TemplatePicker).not.toBeNull()
+    act(() => result.current.setTemplatePickerOpen(false))
+    expect(result.current.TemplatePicker).toBeNull()
+  })
+
+  it('says so when the picker does not load', async () => {
+    vi.doMock('@/components/block-tree/TemplatePicker', () => {
+      throw new Error('chunk gone')
+    })
+    vi.resetModules()
+    try {
+      const { result } = renderHook(() => useSlashCommandTemplate(defaultParams()))
+      await act(() => result.current.openTemplatePicker())
+      expect(notify.error).toHaveBeenCalledWith('slash.templateLoadFailed')
+      expect(result.current.TemplatePicker).toBeNull()
+    } finally {
+      vi.doUnmock('@/components/block-tree/TemplatePicker')
+    }
   })
 
   it('keeps the dispatch table identity stable across rerenders', () => {

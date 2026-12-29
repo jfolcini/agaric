@@ -12,12 +12,15 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
 - **Formatting** — bold / italic / strike / code / highlight + heading levels + code block.
 - **Search and navigation** — `Ctrl+F` finds within the current page, `Ctrl+Shift+F` opens the cross-page Search view, and `Ctrl+K` opens the command palette outside the editor.
   `?`, `Escape`, `Ctrl+1`-`Ctrl+9` and `Alt+1`-`Alt+9` expose shortcuts, close overlays, select tabs, and switch spaces.
-- **What `Escape` does**, one thing a press, the first that applies: end a drag; close the open menu, dialog, suggestion list or link preview, or the find bar or side pane the focus is in, or *Edit as Markdown*; leave the block (it stays selected); clear the selection; zoom out; in Focus mode, close the find bar, then leave the mode.
+- **What `Escape` does**, one thing a press, the first that applies: end a drag; close the open menu, dialog, suggestion list or link preview, or the find bar or side pane the focus is in, or *Edit as Markdown*; empty the search field the focus is in; leave the block (it stays selected); clear the selection; zoom out; in Focus mode, close the find bar, then leave the mode.
   A new handler takes its place in that order: it returns on `defaultPrevented`, prevents the default when it acts, and yields to `isPopupOpen` (`src/lib/overlay-events.ts`).
+- **Under a dialog or a sheet** no shortcut of the app acts, so the page a question is about stays the one behind it: `isPageCovered` (`src/stores/back-handlers.ts`).
+  The interface zoom still works, and so does the command palette, except over a question or over unsaved PDF marks or a recording.
 - **Undo / redo** — `Ctrl+Z` and `Ctrl+Y` / `Ctrl+Shift+Z` use editor history while editing and page-level history when focus is outside the editor on a PageEditor view.
   The page level stops at the start of the visit to the page.
   It has one message, which names the block or counts the changes, offers the way back, and is replaced by the next press; it goes once its button would do anything else.
 - **Journal** — `Alt+←` / `Alt+→` (prev / next), `Alt+T` (today).
+- **Menus** — the up and down arrows walk the rows of any menu of `PopoverMenuItem`s and wrap, `Home` and `End` go to the ends (`moveMenuFocus`, which `PopoverContent` and `MenuSheet` call); a text field in the menu keeps its keys.
 - **List navigation** — `Home` / `End` / `PageUp` / `PageDown` + optional wrap-around via `useKeyboardNavigableList`.
   In the Agenda and the other lists of `BlockListItem` rows, a query's results and the rows of the references and of a tag's page, these keys and the arrows go on from the row whose checkbox, date or button has the focus.
 
