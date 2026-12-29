@@ -65,3 +65,4 @@ A third look, one blocking finding and two smaller ones. All fixed.
 - A file pasted or dropped in a block, or picked by `/attach`, within 0.7 seconds of typing was recorded before those words were saved, so `Ctrl+Z` took the words and left the file (blocking). The words are saved first now (`flushActiveDraft`), but not inside `attachFile`: page mode calls it from its own save queue, where the flush would wait for itself.
 - Words typed on in the same block after a barrier joined the ones before it.
 - The page a voice note, a pasted file and `/attach` are recorded on had no unit test.
+- Left, found in the look at these fixes: with an unfinished `#name` in the line the flush saves nothing, as `active-draft-flush.ts` says it will not, so a file pasted then still goes below the words. A redo brings both back.

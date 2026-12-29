@@ -436,7 +436,7 @@ frontend	src/hooks/useDropDay.ts	ConditionalExpression	5	1	if (!list) return nul
 frontend	src/hooks/useDropDay.ts	ConditionalExpression	5	1	if (over !== outlined.current) {
 # useUndoShortcuts: `newestInView` answers for an undo unless asked for a redo
 frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	18	1	if (newestInView('undo') !== null) return null
-frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	31	1	if (inJournal && newestInView('undo') === null) notifyNothingInView()
+frontend	src/hooks/useUndoShortcuts.ts	StringLiteral	34	1	if (showsPages() && newestInView('undo') === null) notifyNothingInView()
 # useUndoShortcuts: `Promise.all` takes a text as done.
 frontend	src/hooks/useUndoShortcuts.ts	ArrayDeclaration	32	1	const loads: Promise<void>[] = []
 # useUndoShortcuts: a press that found nothing left has returned above.
