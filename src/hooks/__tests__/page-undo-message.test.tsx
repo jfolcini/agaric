@@ -8,7 +8,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
@@ -100,7 +100,7 @@ describe('the message of a page undo or redo (#7599)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     seedBlocks()
-    useUndoStore.setState({ pages: new Map() })
+    useUndoStore.setState({ pages: new Map(), undone: new Set() })
     useSpaceStore.setState({ currentSpaceId: SPACE_PERSONAL })
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({}, { fallback: async (cmd, args) => dispatch(cmd, args) }),
@@ -126,6 +126,9 @@ describe('the message of a page undo or redo (#7599)', () => {
     await expectNoMessage()
     vi.useRealTimers()
   })
+
+  // Sonner lets go of a dismissed message 200 ms later, which needs a window still there.
+  afterAll(() => new Promise((resolve) => setTimeout(resolve, 200)))
 
   it('names the block that came back, and Redo and Undo go back and forth', async () => {
     await act(() => store.getState().remove(idOf('Second idea')))
