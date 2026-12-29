@@ -426,13 +426,13 @@ interface FirstPress {
 /** The press at the pointer, none off the editor's text. */
 function pressAt(view: EditorView, event: MouseEvent): FirstPress | null {
   const { doc } = view.state
+  const top = event.clientY
   let left = event.clientX
-  const hitAtLeft = () => view.posAtCoords({ left, top: event.clientY })
-  let hit = hitAtLeft()
+  let hit = view.posAtCoords({ left, top })
   if (hit && !doc.resolve(hit.pos).parent.inlineContent) {
     // In the padding beside the text, where the browser takes the line's first word: read the text's edge.
     left = Math.max(left, view.coordsAtPos(Selection.near(doc.resolve(hit.pos)).from).left)
-    hit = hitAtLeft()
+    hit = view.posAtCoords({ left, top })
   }
   if (!hit) return null
   const char = view.coordsAtPos(hit.pos).left > left ? hit.pos - 1 : hit.pos
