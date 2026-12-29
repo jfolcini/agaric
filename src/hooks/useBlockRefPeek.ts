@@ -250,6 +250,8 @@ export function useBlockRefPeek(
 
   const handlePointerLeave = useCallback(
     (e: Event) => {
+      // A finger leaves by lifting, which would close the sheet its long press opened.
+      if ((e as PointerEvent).pointerType === 'touch') return
       const chip = (e.target as HTMLElement | null)?.closest(CHIP_SELECTOR) as HTMLElement | null
       if (!chip) return
       // `pointerleave` fires on the inner `.block-ref-chip-label` span too —

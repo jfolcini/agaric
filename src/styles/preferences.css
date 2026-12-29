@@ -1,0 +1,128 @@
+/* ── Accessibility / preference: forced colours ────────────────────────
+ *
+ * A Windows contrast theme paints every fill in the page's own colour, so a
+ * state shown by a fill alone needs an outline or a system colour instead.
+ * The keyboard's ring on such a control is in the text colour: on a control
+ * that insets it (`TabBar`) it lies exactly over the selection's outline. */
+@media (forced-colors: active) {
+  :is(
+    [role='radio'][aria-checked='true'],
+    [aria-selected='true']:not(.list-cursor, [data-elsewhere]),
+    [aria-pressed='true']:not(.priority-badge),
+    button[aria-current='true'],
+    [data-slot='sidebar-menu-button'][data-active='true']
+  ) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+    &:focus-visible {
+      outline-color: CanvasText;
+    }
+  }
+  .list-cursor::before {
+    background-color: Highlight;
+  }
+  /* A transparent border is forced to the text colour like any other, which
+     would draw a line over every page tab but the chosen one. */
+  [role='tab']:is([aria-selected='false'], [data-elsewhere]) {
+    border-color: Canvas;
+  }
+  [data-slot='switch-thumb'] {
+    background-color: CanvasText;
+  }
+  [data-slot='switch'][data-state='checked'] {
+    background-color: Highlight;
+    [data-slot='switch-thumb'] {
+      background-color: HighlightText;
+    }
+  }
+  /* An icon keeps its own colour, and this one's was chosen for the fill. */
+  .task-checkbox svg {
+    color: CanvasText;
+  }
+}
+
+/* ── Accessibility / preference: no motion ─────────────────────────────
+ *
+ * Two triggers collapse motion to zero and share the same reset:
+ *   1. `@media (prefers-reduced-motion: reduce)` — the OS accessibility flag,
+ *      honoured whenever the in-app Animations setting is "System" (the
+ *      default; no inline `--motion-scale` is written, so the media query's
+ *      `:root { --motion-scale: 0 }` wins).
+ *   2. `:root[data-motion='off']` — the in-app "Off" choice, which also sets
+ *      an inline `--motion-scale: 0`. This attribute path lets a user kill
+ *      motion even when the OS flag is unset.
+ *
+ * Setting the SCALE to 0 already zeroes every design-token duration (they are
+ * `base * var(--motion-scale)`). The blanket `*` reset + hard-kill list below
+ * additionally neutralise motion that ISN'T token-driven: tw-animate-css
+ * enter/exit (`.animate-in` / `.animate-out`, used by Radix dialogs, popovers,
+ * menus, toasts), and the animation-shorthand spinners.
+ *
+ * The reset turns transitions off rather than shortening them: a duration on
+ * its own leaves `transition-property` at its initial `all`, so every element
+ * would gain a transition and report its old size for a frame, which made
+ * Mermaid lay diagrams out several times too large (#5692).
+ *
+ * The in-app "Full" choice (`data-motion='full'`) overrides the OS flag: its
+ * inline scale restores the tokens, and the reset below stays off. `:where()`
+ * keeps the reset at the specificity it has without the condition. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-scale: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion='full'])) *,
+  :where(:root:not([data-motion='full'])) *::before,
+  :where(:root:not([data-motion='full'])) *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition: none;
+    scroll-behavior: auto;
+  }
+
+  /* #1722: The `*` rule above is non-`!important` (specificity 0,0,0), so the
+     Tailwind / tw-animate-css `animation`-shorthand utilities — `.animate-spin`
+     et al. (specificity 0,1,0) — re-apply their full duration + infinite
+     iteration count and keep animating under reduced motion. The app's primary
+     loading indicator (Spinner → `.animate-spin`, used in ~35 files) was
+     spinning at full speed. Hard-kill the animation utilities so they come to
+     rest instead of spinning. `!important` beats the utilities' specificity.
+     (Skeleton already self-guards via `motion-safe:animate-pulse`, so its pulse
+     is never applied under reduced motion regardless.)
+
+     A Radix exit (`data-[state=closed]:animate-out`) keeps its name and the
+     0.01ms above: an exit that loses its name while it plays never ends for
+     Radix, so the Select that turns Animations off would stay in the page. */
+  :where(:root:not([data-motion='full'])) {
+    .animate-spin,
+    .animate-pulse,
+    .animate-bounce,
+    .animate-ping,
+    .animate-in {
+      animation: none !important;
+    }
+  }
+}
+
+/* In-app "Off" — mirror of the reduced-motion reset above, keyed off the
+   `data-motion='off'` attribute the motion hook stamps on <html>. Kept as a
+   parallel block because a media query and an attribute selector can't be
+   merged into one rule. */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  transition: none;
+  scroll-behavior: auto;
+}
+
+:root[data-motion='off'] .animate-spin,
+:root[data-motion='off'] .animate-pulse,
+:root[data-motion='off'] .animate-bounce,
+:root[data-motion='off'] .animate-ping,
+:root[data-motion='off'] .animate-in {
+  animation: none !important;
+}

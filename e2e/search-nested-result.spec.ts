@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Search: a result for an indented block opens its page with the block focused.
  *

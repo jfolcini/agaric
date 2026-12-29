@@ -1,0 +1,60 @@
+/**
+ * i18n namespace: graph — German (`de`).
+ *
+ * Mirrors `src/lib/i18n/graph.ts` key for key, in the same order.
+ */
+
+export const graph: Record<string, string> = {
+  'graph.noPages': 'Keine Seiten zum Anzeigen',
+  'graph.noMatches': 'Keine Seiten entsprechen den aktuellen Filtern',
+  'graph.loadFailed': 'Graphdaten konnten nicht geladen werden',
+  'graph.tagsLoadFailed': 'Tags für den Filter konnten nicht geladen werden',
+  'graph.title': 'Seitenbeziehungen',
+  'graph.keyboardHint':
+    'Mit Tab gelangst du in den Graphen, danach bewegst du dich mit den Pfeiltasten oder durch Eintippen eines Namens zwischen den Knoten. Die Leertaste oder ein Klick wählt einen Knoten aus; Enter oder ein zweiter Klick öffnet seine Seite; Escape hebt die Auswahl auf.',
+  'graph.selected': '"{{page}}" ausgewählt',
+  'graph.zoomIn': 'Vergrößern',
+  'graph.zoomOut': 'Verkleinern',
+  'graph.zoomReset': 'An Ansicht anpassen',
+  'graph.filterByTag': 'Nach Tag filtern',
+  'graph.allPages': 'Alle Seiten',
+  'graph.local.focus': 'Diese Seite fokussieren',
+  'graph.local.exit': 'Fokus beenden',
+  'graph.local.active': 'Nachbarn von "{{page}}" werden angezeigt',
+  'graph.local.back': 'Zurück zu "{{page}}"',
+  'graph.local.noPage': 'Öffne eine Seite, um den Graphen auf sie zu fokussieren',
+  'graph.local.noPageInfo': 'Warum der Fokus nicht verfügbar ist',
+  'graph.local.seedHidden': '"{{page}}" ist durch die aktiven Filter ausgeblendet',
+  'graph.local.seedIsTag': '"{{page}}" ist ein Tag, und der Graph zeigt nur Seiten',
+  'graph.local.depthLabel': 'Schritte',
+  'graph.local.depthOption_one': '{{count}} Schritt',
+  'graph.local.depthOption_other': '{{count}} Schritte',
+  'graph.local.depthGroupLabel': 'Nachbarschaftstiefe',
+  'graph.filter.legend': 'Graphfilter',
+  'graph.filter.filtersApplied_one': '{{count}} Filter angewendet',
+  'graph.filter.filtersApplied_other': '{{count}} Filter angewendet',
+  'graph.filter.showingCount': '{{filtered}} von {{total}} Seiten werden angezeigt',
+  'graph.filter.edgesTruncated':
+    '{{shown}} von {{total}} Links werden angezeigt — großer Graph gekürzt',
+  'graph.filter.backlinksUnavailableTruncated':
+    'Backlink-Anzahlen sind nicht verfügbar, solange der Graph gekürzt ist.',
+  'graph.filter.tag': 'Tags',
+  'graph.filter.status': 'Status',
+  'graph.filter.priority': 'Priorität',
+  'graph.filter.hasDueDate': 'Hat Fälligkeitsdatum',
+  'graph.filter.hasScheduledDate': 'Hat geplantes Datum',
+  'graph.filter.hasBacklinks': 'Hat Backlinks',
+  'graph.filter.excludeTemplates': 'Vorlagen ausschließen',
+  'graph.filter.excludeJournal': 'Journalseiten ausschließen',
+  'graph.filter.yes': 'Ja',
+  'graph.filter.no': 'Nein',
+  'graph.filter.removeFilter': 'Filter entfernen: {{label}}',
+  'graph.filter.statusValue.TODO': 'TODO',
+  'graph.filter.statusValue.DOING': 'DOING',
+  'graph.filter.statusValue.DONE': 'DONE',
+  'graph.filter.statusValue.CANCELLED': 'CANCELLED',
+  'graph.filter.priorityValue.1': 'Hoch (1)',
+  'graph.filter.priorityValue.2': 'Mittel (2)',
+  'graph.filter.priorityValue.3': 'Niedrig (3)',
+  'graph.filterBar.errorBoundary': 'Die Filterleiste konnte nicht angezeigt werden.',
+}

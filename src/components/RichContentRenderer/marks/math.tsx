@@ -13,7 +13,11 @@ export function renderMathInline(node: MathInlineNode, key: string): React.React
   return (
     <Suspense
       key={key}
-      fallback={<span className="text-muted-foreground">{node.attrs.latex}</span>}
+      fallback={
+        <span aria-busy="true" className="text-muted-foreground">
+          {node.attrs.latex}
+        </span>
+      }
     >
       <LazyKatexMath latex={node.attrs.latex} />
     </Suspense>
@@ -23,7 +27,14 @@ export function renderMathInline(node: MathInlineNode, key: string): React.React
 /** Static (read-only) render of a block `$$…$$` math node. */
 export function renderMathBlock(node: MathBlockNode, key: string): React.ReactElement {
   return (
-    <Suspense key={key} fallback={<div className="text-muted-foreground">{node.attrs.latex}</div>}>
+    <Suspense
+      key={key}
+      fallback={
+        <div aria-busy="true" className="text-muted-foreground">
+          {node.attrs.latex}
+        </div>
+      }
+    >
       <LazyKatexMath latex={node.attrs.latex} display expandable />
     </Suspense>
   )

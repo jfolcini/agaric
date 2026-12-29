@@ -162,7 +162,13 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
           onClick={() => setShowSource(true)}
         >
           {latex.trim().length > 0 ? (
-            <Suspense fallback={<span className="text-muted-foreground">{latex}</span>}>
+            <Suspense
+              fallback={
+                <span aria-busy="true" className="text-muted-foreground">
+                  {latex}
+                </span>
+              }
+            >
               <KatexMath latex={latex} display={display} />
             </Suspense>
           ) : (

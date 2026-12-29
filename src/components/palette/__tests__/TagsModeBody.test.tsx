@@ -48,7 +48,7 @@ function renderBody(
   return render(
     <Command label="Palette">
       <CommandList>
-        <TagsModeBody onEscalate={onEscalate} t={t} />
+        <TagsModeBody onEscalate={onEscalate} onAnswer={() => {}} t={t} />
       </CommandList>
     </Command>,
   )

@@ -52,6 +52,7 @@ export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles here from whatever in the pane holds focus; the landmark only routes the key and takes no focus itself
     <aside
+      data-slot="side-pane"
       aria-label={t('sidePane.label', { title })}
       className="relative flex shrink-0 flex-col border-l bg-background"
       style={{ width: `${share}%` }}

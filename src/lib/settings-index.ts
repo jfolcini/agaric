@@ -5,6 +5,7 @@
  */
 
 import { t } from '@/lib/i18n'
+import { isMobilePlatform } from '@/lib/platform'
 import { wordsBegin } from '@/lib/word-starts'
 import type { SettingsTab } from '@/types/settings-tab'
 
@@ -244,6 +245,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
 
   { tab: 'status', labelKey: 'settings.tabStatus', keywordsKey: 'settings.search.status' },
 ]
+
+/** Whether this device has the entry's row; its section can still be hidden. */
+export function isOnThisDevice(entry: SettingEntry, keyboardHints: boolean): boolean {
+  return (
+    !(entry.desktopOnly && isMobilePlatform()) &&
+    (entry.keyboardHints ?? keyboardHints) === keyboardHints
+  )
+}
 
 /**
  * The entries in which every typed word begins a word, those found by their name
