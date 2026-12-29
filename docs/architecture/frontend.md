@@ -69,7 +69,7 @@ No router. Navigation is store-driven. `useTabsStore` owns the per-tab page stac
 
 **Lazy boundary.** Only `JournalPage` is eager-mounted. Every other view is `React.lazy()` + `<Suspense fallback={<ViewFallback />}>`. Each lazy view becomes its own Rollup chunk.
 Once the app is idle `ViewDispatcher` loads them all, then every `lazyPart` (`src/lib/lazy-with-preload.ts`: calendars, date fields, a block's dialogs, page mode), one after another, so a first use does not wait.
-A part inside a view is a `lazyPart`, since React holds a plain `lazy` one back for 300 ms however fast its chunk comes.
+A part people open often is a `lazyPart`, since React holds a plain `lazy` one back for 300 ms however fast its chunk comes.
 
 **Error boundaries.** Every view in the dispatcher is wrapped in `FeatureErrorBoundary` so a crashed view doesn't take down the shell.
 

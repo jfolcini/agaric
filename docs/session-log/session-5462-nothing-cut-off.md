@@ -18,6 +18,9 @@ The fourteen boxes of #8042: what a row, a bar, a title, a sheet or a list shows
 - A sheet's rule for a low window is `max-height: 299px` (`short`), which a keyboard leaves on a phone on its side.
 - *Outgoing links* cuts its rows as *Incoming links* does, so it got the same two lines.
 - The state while a device is paired and nothing has synced is *Never*; the issue names none.
+- A row cuts at its second line, so a link that comes later in a long block is still not in it. The issue leaves starting the row near the link for later.
+- *Incoming mentions* keeps its one line: the issue names the links alone.
+- *Load more* in Trash and History stands under the list's room, so at the foot of the window when a filter leaves few rows.
 - Giving the focus back to the line of a refused Markdown save, which the issue calls optional, is not built: the message stays in view, and it names the line.
 
 ## Red first
