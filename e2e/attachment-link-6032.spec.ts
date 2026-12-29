@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E for #6032 — a link to an attachment, `[label](attachment:<id>)`, which
  * an import writes for a linked file or an embedded one that is not an image.

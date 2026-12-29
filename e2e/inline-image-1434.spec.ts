@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E for #1434 — inline image stored as an attachment + attachment-ref render.
  *

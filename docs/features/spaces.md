@@ -19,7 +19,7 @@ Every page belongs to exactly one space, and switching the active space changes 
   If that space is deleted, the setting returns to *Last used*.
   If the space you are in is deleted on another device, Agaric switches to your *Open on launch* space (or the first space alphabetically) and says so.
 - **Set the space's journal template**: Settings › General › *Journal template* (or *Set as journal template* in the page menu ⋮).
-  Each space has its own; see [Journal](journal-and-agenda.md) and [Templates](views.md#templates), which lists the variables a template can use.
+  Each space has its own; see [Journal](journal-and-agenda.md) and [Templates](templates.md), which lists the variables a template can use.
 - **Delete a space**, after a confirmation, only when it has no live pages and is not the last space.
   Its saved views are deleted with it and cannot be restored.
   Neither can the items in its Trash, which is only shown for a live space: the confirmation says how many there are of each.
@@ -60,6 +60,6 @@ A link that ended up across spaces because its page moved shows again in the tar
 ## Per-space integrations
 
 - **Journal & journal template**: fully per-space.
-- **Page titles and tag names**: each unique within its space, in any case ([Views](views.md)); see [Sync](sync.md#how-sync-runs) for names created on two devices at once.
+- **Page titles and tag names**: each unique within its space, in any case ([Pages](pages.md)); see [Sync](sync.md#how-sync-runs) for names created on two devices at once.
 - **Property definitions**: each space declares its own; see [properties.md](properties.md#where-to-manage-definitions).
 - **MCP / agents**: each agent may use every space or a list of them, and names one in each tool call; see [agent-access.md](agent-access.md#space-scoping).

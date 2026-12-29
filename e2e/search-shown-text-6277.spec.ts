@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — search matches block text as the editor shows it: a
  * backslash escape is found by the character it shows, and a `((ULID))` block

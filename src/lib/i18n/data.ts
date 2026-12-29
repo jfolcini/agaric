@@ -1,0 +1,445 @@
+/**
+ * i18n namespace: data
+ *
+ * Flat dotted keys merged into the `en.translation` resource
+ * by `src/lib/i18n/index.ts`. Do not import this file directly
+ * from app code; use `t('namespace.key')` via the index.
+ */
+
+export const data: Record<string, string> = {
+  // Translators: Settings › Data, Import card: title and description.
+  'data.importTitle': 'Import',
+  'data.importDesc':
+    'Import Markdown, text and Org files, Logseq graphs, Obsidian vaults, Notion exports, and Evernote and Joplin notes as pages.',
+
+  // Translators: Settings › Data, Import card: one button per source, also the screen-reader label
+  // of its file picker. Keep product names (Obsidian, Evernote, Joplin) and file extensions.
+  'data.importButton': 'Choose files',
+  // Second affordance: a folder pick so a whole folder/vault can be
+  // imported (folder hierarchy → page namespace).
+  'data.importFolderButton': 'Import folder',
+  // Dedicated, discoverable Obsidian-vault affordance. Drives the
+  // SAME folder pick + import pipeline as `importFolderButton`
+  // (wikilinks, tags, embeds, frontmatter, folders, and `^block-id` anchors
+  // all resolve on import); the separate, explicitly-named
+  // button makes Obsidian support discoverable rather than hidden behind the
+  // generic "Import folder" label.
+  'data.importObsidianButton': 'Import Obsidian vault',
+  // Third affordance: import Evernote `.enex` exports. Each note in
+  // the file becomes its own page (ENML → Markdown, frontend-only).
+  'data.importEnexButton': 'Import Evernote (.enex)',
+  // Translators: error toast; {{name}} = the picked file's name.
+  // A `.enex` file whose XML could not be parsed.
+  'data.importEnexParseFailed': 'Could not read {{name}}: not a valid Evernote export.',
+  // Fourth affordance: import Joplin `.jex` archives. Each note
+  // in the archive becomes its own page (Markdown, frontend-only).
+  'data.importJexButton': 'Import Joplin (.jex)',
+  // Translators: error toast; {{name}} = the picked file's name.
+  // A `.jex` archive whose tar could not be read / had no notes.
+  'data.importJexParseFailed': 'Could not read {{name}}: not a valid Joplin export.',
+
+  // Translators: warnings listed in the import result panel; {{count}} = number of links, items,
+  // files, queries or tables concerned.
+  // Evernote note links whose text names no note of their file.
+  'data.importEnexNoteLinks_one':
+    '{{count}} Evernote note link stays an Evernote link: its text names no note in its file.',
+  'data.importEnexNoteLinks_other':
+    '{{count}} Evernote note links stay Evernote links: their text names no note in their file.',
+  // Items skipped during a `.jex` import (encrypted or
+  // unreadable metadata), surfaced as a soft warning in the result panel.
+  'data.importJexSkipped_one': 'Skipped {{count}} unreadable or encrypted item.',
+  'data.importJexSkipped_other': 'Skipped {{count}} unreadable or encrypted items.',
+  // A folder pick's file that is neither a note nor an image or PDF a note may
+  // embed.
+  'data.importFolderSkipped_one': 'Skipped {{count}} file that is not a note, an image or a PDF.',
+  'data.importFolderSkipped_other': 'Skipped {{count}} files that are not notes, images or PDFs.',
+  // A Logseq `{{query}}` with no query-block equivalent stays as a code block.
+  'data.importLogseqQueriesKept_one':
+    '{{count}} Logseq query has no equivalent here and was kept as a code block to rebuild.',
+  'data.importLogseqQueriesKept_other':
+    '{{count}} Logseq queries have no equivalent here and were kept as code blocks to rebuild.',
+  // A Notion export's database table; its rows are pages of the export too.
+  'data.importNotionDatabases_one':
+    'Skipped {{count}} Notion database table (.csv); its rows import as pages.',
+  'data.importNotionDatabases_other':
+    'Skipped {{count}} Notion database tables (.csv); their rows import as pages.',
+
+  // Translators: Settings › Data, Import card: button that imports a bibliography (list of cited
+  // references); keep ".bib/.json".
+  // Fifth affordance: import a BibTeX (`.bib`) or CSL-JSON
+  // (`.json`) bibliography. One reference page per entry.
+  'data.importBibliographyButton': 'Import bibliography (.bib/.json)',
+
+  // Translators: Settings › Data, Import card: label at the start of each row, naming the kind of
+  // source the row's button imports.
+  'data.importFilesLabel': 'Markdown, text or Org files',
+  'data.importFolderLabel': 'Folder (Logseq graph, Notion export, or any Markdown folder)',
+  'data.importObsidianLabel': 'Obsidian vault',
+  'data.importEnexLabel': 'Evernote',
+  'data.importJexLabel': 'Joplin',
+  'data.importBibliographyLabel': 'Bibliography',
+
+  // Translators: toasts after a bibliography import: success ({{count}} = pages created, one per
+  // reference; {{skipped}} = entries skipped) or errors ({{name}} = the file name).
+  // Success toast + result-panel summary. `count` drives the plural
+  // (pages created); `skipped` is the entries the backend skipped.
+  'data.importBibliographyResult_one': 'Imported {{count}} reference page ({{skipped}} skipped)',
+  'data.importBibliographyResult_other': 'Imported {{count}} reference pages ({{skipped}} skipped)',
+  // Picked a file whose extension maps to no bibliography format.
+  'data.importBibliographyUnsupported':
+    'Cannot import {{name}}: only .bib and .json bibliography files are supported.',
+  // Picked file has no content to import.
+  'data.importBibliographyEmpty': 'Cannot import {{name}}: the file is empty.',
+
+  // Translators: button shown while an import runs, and the message after the user stopped it;
+  // {{count}} = files imported before it stopped.
+  // Cancel a long-running multi-file/vault import between files.
+  'data.importCancelButton': 'Cancel',
+  // Partial result after the user cancels a multi-file import.
+  'data.importCancelled_one': 'Import cancelled — {{count}} file imported.',
+  'data.importCancelled_other': 'Import cancelled — {{count}} files imported.',
+
+  // Translators: line under the import buttons; {{name}} = the space (set of pages) that receives
+  // the imported pages.
+  // Show the target space near the controls so the destination
+  // is never silent.
+  'data.importTargetSpace': 'Importing into: {{name}}',
+
+  // Translators: button on the success toast and in the result panel that opens the imported page.
+  // Post-import navigation action (success toast + result panel).
+  'data.importViewAction': 'View',
+
+  // Translators: Settings › Data, import in progress: the import button's label while it runs, a
+  // hint shown while no space is active yet, and the progress lines below.
+  'data.importingMessage': 'Importing...',
+  'data.importSpaceNotReady': 'Select a space before importing.',
+  // Translators: error toast when a second import is started while one runs.
+  'data.importAlreadyRunning':
+    'Another import is still running. Wait for it to end, or cancel it first.',
+  // Translators: {{index}} = number of the file being imported, {{total}} = number of files,
+  // {{name}} = its file name.
+  'data.importingProgress': 'Importing file {{index}} of {{total}}: {{name}}',
+  // Translators: {{blocks}} = blocks imported so far, {{bytes}} = a size such as "1.2 MB".
+  'data.importingProgressDetail': '{{blocks}} blocks · {{bytes}} processed',
+  // Translators: {{done}} = blocks done in the current file, {{total}} = its number of blocks.
+  'data.importingBlocks': 'Block {{done}} of {{total}}',
+
+  // Translators: success toast after an import; {{totalBlocks}} = blocks created, {{count}} = files
+  // (or Evernote notes) imported.
+  'data.importedMessage_one': 'Imported {{totalBlocks}} blocks from {{count}} file',
+  'data.importedMessage_other': 'Imported {{totalBlocks}} blocks from {{count}} files',
+  // Evernote `.enex` aggregate success toast. Each unit is a NOTE (one
+  // page per note), so label it "note(s)" rather than the file-worded string.
+  'data.importedNotesMessage_one': 'Imported {{totalBlocks}} blocks from {{count}} note',
+  'data.importedNotesMessage_other': 'Imported {{totalBlocks}} blocks from {{count}} notes',
+
+  // Translators: Settings › Data, import result panel, summary line; {{title}} = the imported
+  // page's title, or "N files" / "N notes" (keys below); {{count}} = blocks created.
+  // Result-panel summary line. `count` is the number of blocks created so the
+  // i18next plural selector picks the right form; `title` is the page title
+  // (single file) or the multi-file placeholder (`data.importResultFilesTitle`).
+  'data.importResultSummary_one': 'Imported “{{title}}”: {{count}} block',
+  'data.importResultSummary_other': 'Imported “{{title}}”: {{count}} blocks',
+  // Translators: appended to the summary after ", " (so lowercase); {{count}} = properties set.
+  'data.importResultProperties_one': '{{count}} property',
+  'data.importResultProperties_other': '{{count}} properties',
+  // Translators: inserted as {{title}} in the summary when several files were imported.
+  // Multi-file placeholder title used in place of a single page_title.
+  'data.importResultFilesTitle_one': '{{count}} file',
+  'data.importResultFilesTitle_other': '{{count}} files',
+  // Multi-note placeholder title for the Evernote `.enex` result panel.
+  'data.importResultNotesTitle_one': '{{count}} note',
+  'data.importResultNotesTitle_other': '{{count}} notes',
+
+  // Translators: import outcome (toasts and result panel): nothing imported, nothing changed, files
+  // that failed, warnings; {{count}} = files or warnings, {{name}} = a file name, {{reason}} = the
+  // error message.
+  // Failure / warning surfacing.
+  'data.importNoContent': 'No content was imported.',
+  'data.importUpToDate': 'Already up to date',
+  'data.importAllFailed_one': 'All {{count}} file failed to import.',
+  'data.importAllFailed_other': 'All {{count}} files failed to import.',
+  'data.importFailuresHeading_one': '{{count}} file failed to import',
+  'data.importFailuresHeading_other': '{{count}} files failed to import',
+  'data.importWarningsHeading_one': '{{count}} warning',
+  'data.importWarningsHeading_other': '{{count}} warnings',
+  'data.importFailedFile': 'Failed to import {{name}}',
+  // Surface WHY a file failed (Validation errors carry real
+  // text; internal errors are already sanitized backend-side).
+  'data.importFailedFileDetail': 'Failed to import {{name}}: {{reason}}',
+
+  // Translators: warning in the import result panel; {{reason}} = the error message.
+  'data.importLinkingFailed':
+    'The links between the imported notes could not be completed: {{reason}}',
+
+  // Translators: warnings in the import result panel when an Agaric export's settings could not be
+  // restored; keep ".agaric/space.json". {{key}} = a property name, {{reason}} = the error message.
+  // An export's `.agaric/space.json` restores the space's
+  // property definitions and the titles its file names cannot spell.
+  'data.importSpaceFileFailed': 'The export’s .agaric/space.json could not be restored: {{reason}}',
+  'data.importPropertyDefFailed': 'The property “{{key}}” could not be restored: {{reason}}',
+  'data.importTagFailed': 'The tag “{{name}}” could not be restored: {{reason}}',
+
+  // Translators: appended to the import summary after ", " (so lowercase); {{count}} = existing
+  // pages the import updated / that were already identical to their file.
+  // A file whose title names an existing page merges into it.
+  'data.importResultUpdated_one': '{{count}} existing page updated',
+  'data.importResultUpdated_other': '{{count}} existing pages updated',
+  'data.importResultUpToDate_one': '{{count}} existing page already up to date',
+  'data.importResultUpToDate_other': '{{count}} existing pages already up to date',
+
+  // Translators: ConfirmDialog before an import that updates existing pages of the same title;
+  // {{count}} = number of such pages.
+  'data.importMergeTitle_one': 'Update an existing page?',
+  'data.importMergeTitle_other': 'Update {{count}} existing pages?',
+  'data.importMergeDescription_one':
+    'A file has the title of this page, so the import updates it in place: changed lines update their blocks, new lines add blocks, and lines missing from the file go to the Trash. The page’s history can take the update back.',
+  'data.importMergeDescription_other':
+    'These files have the titles of existing pages, so the import updates each in place: changed lines update their blocks, new lines add blocks, and lines missing from a file go to the Trash. A page’s history can take its update back.',
+  'data.importMergeConfirm': 'Update and import',
+  // Translators: line heading each space's list of pages when several spaces are restored;
+  // {{name}} = a space name.
+  // Which space's pages the question is about, in a restore of several.
+  'data.importMergeSpace': 'In the space {{name}}:',
+
+  // Translators: ConfirmDialog when the picked folder is an "Export all spaces" backup, which
+  // restores every space; {{count}} = number of spaces. List rows: {{name}} = a space name.
+  // A folder pick of an unzipped Export all spaces ZIP restores each space.
+  'data.importVaultTitle_one': 'Restore {{count}} space?',
+  'data.importVaultTitle_other': 'Restore {{count}} spaces?',
+  'data.importVaultDescription':
+    'This folder is an export of every space. Each space’s notes and property definitions import into the space of its name, which is created when there is none; the active space stays as it is. History, block ids and the Trash are not restored.',
+  'data.importVaultConfirm': 'Restore spaces',
+  'data.importVaultExisting': '{{name}}: imported into the existing space',
+  'data.importVaultNew': '{{name}}: created',
+
+  // Translators: inserted as {{reason}} in data.importFailedFileDetail ("Failed to import {{name}}:
+  // {{reason}}"), so lowercase; its own {{reason}} = the error message.
+  'data.importSpaceCreateFailed': 'the space could not be created: {{reason}}',
+
+  // Translators: warning in the import result panel; {{reason}} = the error message.
+  'data.importMergeCheckFailed':
+    'The import did not run: the pages it would update could not be read: {{reason}}',
+
+  // Translators: link-style toggle under the import result's list of failures and warnings.
+  'data.importShowAll': 'Show all',
+  'data.importShowLess': 'Show less',
+
+  // Translators: screen-reader names of the two import progress bars (files; blocks of the current
+  // file).
+  // Accessible names for the two progress bars.
+  'data.importFileProgressLabel': 'File import progress',
+  'data.importBlockProgressLabel': 'Block import progress',
+
+  // Translators: Settings › Data, Export card: title, "Current space" row (description, button,
+  // button label while running), label of the "All spaces" row, and the result toasts.
+  'data.exportTitle': 'Export all pages',
+  'data.exportDesc': 'Download all pages as a ZIP of Markdown files.',
+  'data.exportButton': 'Export this space',
+  'data.exportCurrentSpaceLabel': 'Current space',
+  'data.exportAllSpacesLabel': 'All spaces',
+  'data.exporting': 'Exporting...',
+  'data.exportSuccess': 'Export complete',
+  'data.exportFailed': 'Export failed',
+  'data.exportNoSpace': "Couldn't export: there's no space left on this device.",
+
+  // Translators: warning toast; {{detail}} = the skipped-item parts below, joined with "; ".
+  // Partial-export warning: some pages/attachments were skipped but
+  // the ZIP (with an `.agaric/export-report.txt` ledger) still downloaded.
+  'data.exportPartial': 'Export finished with some items skipped: {{detail}}',
+  'data.exportSkippedPages_one': '{{count}} page skipped',
+  'data.exportSkippedPages_other': '{{count}} pages skipped',
+  'data.exportSkippedAttachments_one': '{{count}} attachment skipped',
+  'data.exportSkippedAttachments_other': '{{count}} attachments skipped',
+
+  // Translators: Settings › Data, Export card, "All spaces" row: description, button, button label
+  // while running, and toasts ({{count}} = number of spaces exported).
+  // Whole-vault "Export all spaces" action: every space's pages in
+  // one ZIP, one top-level folder per space. Separate from the
+  // `data.export*` keys above, which only ever cover the active space.
+  'data.exportAllSpacesDesc': 'Download every space as a single ZIP, with one folder per space.',
+  'data.exportAllSpacesButton': 'Export all spaces',
+  'data.exportingAllSpaces': 'Exporting all spaces...',
+  'data.exportAllSpacesSuccess_one': 'Exported {{count}} space',
+  'data.exportAllSpacesSuccess_other': 'Exported {{count}} spaces',
+
+  // Translators: Android success toast after saving a file; {{fileName}} = the saved file's name.
+  // Android's file save: every export, attachment and report lands in Downloads.
+  'data.savedToDownloads': 'Saved {{fileName}} to Downloads',
+
+  // Translators: Settings › Data, "Daily snapshot" row (an automatic daily backup copy of the
+  // database): label, description, status line ({{time}} = a localized date and time), and the
+  // "Open folder" button with its error toast.
+  // The daily snapshot row: when the last copy of the database was
+  // taken, and on desktop the folder that holds the copies.
+  'data.snapshotLabel': 'Daily snapshot',
+  'data.snapshotDesc':
+    'Agaric saves a copy of your notes every day; restoring one puts it in place of them.',
+  'data.snapshotLast': 'Last snapshot: {{time}}',
+  'data.snapshotNone': 'No snapshot yet. The first is taken shortly after Agaric starts.',
+  'data.snapshotUnreadable': 'The time of the last snapshot could not be read.',
+  'data.snapshotOpenFolder': 'Open folder',
+  'data.snapshotOpenFolderFailed': 'Could not open the data folder',
+  // Translators: Settings › Data, the daily snapshot row's Restore dialog: the button, the dialog
+  // title and text, the snapshot picker's label, the confirm button, and two error toasts
+  // ({{reason}} = the error message). The restore runs when Agaric starts again.
+  'data.snapshotRestoreButton': 'Restore…',
+  'data.snapshotRestoreTitle': 'Restore a daily snapshot?',
+  'data.snapshotRestoreDesc':
+    'Agaric restarts with your notes as they were when the snapshot was taken. Edits and attachments made since then come back only from a paired device that has them, at its next sync. The notes you have now and the files attached since the snapshot are kept beside the database for 30 days, then deleted.',
+  'data.snapshotRestoreSelectLabel': 'Snapshot',
+  'data.snapshotRestoreConfirm': 'Restore and restart',
+  'data.snapshotRestoreListFailed': 'Could not list the snapshots',
+  'data.snapshotRestoreFailed': 'The snapshot was not restored: {{reason}}',
+
+  // Translators: Settings › Data, "Markdown mirror" card (Agaric keeps a .md file of every page in
+  // a folder the user picks): title, description, the folder row and its buttons. The "Not on this
+  // device yet" text replaces the card on phones. A page's history opens from its
+  // menu. The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
+  // The Markdown mirror: one `.md` file per page in a folder this
+  // device writes to. A file edited elsewhere is read back into its page.
+  'data.mirrorTitle': 'Markdown mirror',
+  'data.mirrorDesc':
+    'Keeps every page as a .md file in a folder you choose, and can read your edits back.',
+  'data.mirrorFolderLabel': 'Mirror folder',
+  'data.mirrorUnsupported':
+    'Only the desktop app keeps this folder; notes written here reach it by sync.',
+  'data.mirrorOff': 'Off. No folder chosen.',
+  'data.mirrorChooseButton': 'Choose folder…',
+  'data.mirrorTurnOffButton': 'Turn off',
+  // Translators: Markdown mirror: "Open a folder of notes" keeps an existing folder of
+  // Markdown notes (an Obsidian vault) where it is: its notes are imported into a new space named
+  // after the folder, then the folder becomes that space's mirror folder. A dialog shows first
+  // how the files would change; {{name}} = the folder's name, {{current}}/{{total}} = files
+  // imported so far / in all, {{reason}} = the error message. "Import above" is the Import card.
+  'data.mirrorAdoptLabel': 'Open a folder of notes',
+  'data.mirrorAdoptDesc':
+    'Imports an Obsidian vault or a folder of Markdown files into a new space, and leaves the folder in place.',
+  'data.mirrorAdoptInfo':
+    "The folder becomes the new space's mirror folder, and no file is rewritten or moved. A Logseq graph is imported instead, as Evernote and Org files are.",
+  'data.mirrorAdoptButton': 'Open a folder of notes…',
+  'data.mirrorAdoptImporting': 'Importing {{current}} of {{total}}…',
+  'data.mirrorAdoptCancel': 'Cancel',
+  'data.mirrorAdoptLogseq':
+    'That folder is a Logseq graph. Logseq graphs are imported, not opened in place: use Import above.',
+  'data.mirrorAdoptFailed': 'The folder was not opened: {{reason}}',
+  'data.mirrorAdoptTitle': 'Keep “{{name}}” as it is?',
+  'data.mirrorAdoptDescription':
+    "Its notes are pages of the new space “{{name}}”. Agaric writes no file of the folder now. A block you change in Agaric is written to its file in Agaric's form; a page you rename renames its file in its folder, moving it only if the part before its last / changes; a page you delete sends its file to the system trash.",
+  'data.mirrorAdoptConfirm': 'Keep it in place',
+  'data.mirrorAdoptDecline': 'Not now',
+  'data.mirrorAdoptChangesHeading_one':
+    '{{count}} file has lines Agaric writes in its own form once their block is changed',
+  'data.mirrorAdoptChangesHeading_other':
+    '{{count}} files have lines Agaric writes in its own form once their block is changed',
+  'data.mirrorAdoptNoChanges': 'Agaric reads every note as it is written.',
+  'data.mirrorAdoptLeftAloneHeading_one': '{{count}} file left alone: no note Agaric imported',
+  'data.mirrorAdoptLeftAloneHeading_other': '{{count}} files left alone: no notes Agaric imported',
+  'data.mirrorAdopted': 'Agaric keeps “{{name}}” in step with its space.',
+
+  // Translators: Markdown mirror: error toast, and a status line when the mirror stopped;
+  // {{reason}} = the error message.
+  'data.mirrorFailed': 'The mirror folder was not changed: {{reason}}',
+  'data.mirrorPaused': 'Paused: {{reason}}',
+
+  // Translators: Markdown mirror: lists of files changed outside Agaric or failing (headings,
+  // empty message, rows: {{path}} = file path, {{message}} = the error), and a warning toast after
+  // a file was read in ({{count}} = number of warnings, {{first}} = the first warning).
+  'data.mirrorDivergedHeading': 'Changed outside Agaric; not read in yet',
+  'data.mirrorDivergedNone': 'No file has changed outside Agaric.',
+  'data.mirrorFailedHeading': 'Could not be written or read',
+  'data.mirrorIngestedWarnings_one': '{{path}} was read in with a warning: {{first}}',
+  'data.mirrorIngestedWarnings_other': '{{path}} was read in with {{count}} warnings: {{first}}',
+  // Translators: The same warning toast when several files were read in with warnings at once;
+  // {{count}} = number of files.
+  'data.mirrorIngestedWarningsFiles_one': '{{count}} file was read in with warnings',
+  'data.mirrorIngestedWarningsFiles_other': '{{count}} files were read in with warnings',
+  'data.mirrorFailedItem': '{{path}}: {{message}}',
+
+  // Translators: Markdown mirror: toast after pages changed because their files were deleted,
+  // renamed or moved, or added in the mirror folder outside Agaric. One page is named ({{path}} =
+  // its file's path in the folder); several are counted: {{changes}} = the counts below joined as
+  // a list ("1 page moved to the Trash, 2 new pages"), {{count}} = number of pages. Its button
+  // opens the Trash.
+  'data.mirrorReadBackTrashed':
+    '{{path}} was deleted from the mirror folder, so its page moved to the Trash',
+  'data.mirrorReadBackRenamed':
+    '{{path}} was renamed or moved in the mirror folder, and its page with it',
+  'data.mirrorReadBackCreated': '{{path}} was added to the mirror folder and is now a page',
+  'data.mirrorReadBackSeveral': 'From changes in the mirror folder: {{changes}}',
+  'data.mirrorReadBackTrashedCount_one': '{{count}} page moved to the Trash',
+  'data.mirrorReadBackTrashedCount_other': '{{count}} pages moved to the Trash',
+  'data.mirrorReadBackRenamedCount_one': '{{count}} page renamed or moved',
+  'data.mirrorReadBackRenamedCount_other': '{{count}} pages renamed or moved',
+  'data.mirrorReadBackCreatedCount_one': '{{count}} new page',
+  'data.mirrorReadBackCreatedCount_other': '{{count}} new pages',
+
+  // Translators: Markdown mirror: switch row that reads outside edits of the files back into Agaric
+  // (label, description), and its error toast; {{reason}} = the error message.
+  'data.mirrorReadBackLabel': 'Read changes back',
+  'data.mirrorReadBackDesc':
+    'What you change, add, rename or delete in the folder changes in Agaric too.',
+  'data.mirrorReadBackInfo':
+    "A page's history can take back an edit that was read in. A deleted file moves its page to the Trash, which deletes it for good after 90 days. When this is off, Agaric still writes the files, and never overwrites one changed elsewhere.",
+  'data.mirrorReadBackFailed': 'Reading changes back was not changed: {{reason}}',
+
+  // Translators: Markdown mirror: heading of the list of spaces to mirror (checkboxes), and its
+  // error toast; {{reason}} = the error message.
+  'data.mirrorSpacesHeading': 'Spaces mirrored',
+  'data.mirrorSpaceFailed': 'Which spaces are mirrored was not changed: {{reason}}',
+
+  // Translators: Markdown mirror: switch row that copies attachments into the folder (label,
+  // description), and its error toast; {{reason}} = the error message.
+  'data.mirrorCopyFilesLabel': 'Copy attachments into the folder',
+  'data.mirrorCopyFilesDesc':
+    'Copies the images and files your pages link into an assets folder beside them.',
+  'data.mirrorCopyFilesFailed': 'Copying attachments was not changed: {{reason}}',
+
+  // Translators: Markdown mirror: switch row that makes Agaric ask before reading in many files of
+  // a space changed or deleted outside Agaric at once (label, description), and its error toast;
+  // {{reason}} = the error message.
+  'data.mirrorAskMassChangeLabel': 'Ask before reading in many changes',
+  'data.mirrorAskMassChangeDesc':
+    'When many files change or vanish at once, Agaric asks before it reads them in.',
+  'data.mirrorAskMassChangeInfo':
+    'This protects your notes when a folder is deleted by mistake. Turn it off if you often change many files on purpose, such as renaming a note that many others link to.',
+  'data.mirrorAskMassChangeFailed':
+    'Asking before reading in many changes was not changed: {{reason}}',
+
+  // Translators: Markdown mirror: shown when Agaric stopped reading back because many files of a
+  // space changed or vanished at once: the read-in question's text in that case, a sentence saying
+  // asking can be turned off, and a button that moves to the "Ask before reading in many changes"
+  // switch.
+  'data.mirrorReadMassChangeDesc':
+    'Many files of a space changed or vanished outside Agaric at once, so Agaric asks before reading them in. Reading them in applies every change listed, and a page whose file was deleted moves to the Trash.',
+  'data.mirrorMassChangeTurnOff':
+    'If you change many files at once on purpose, such as renaming a note that many others link to, you can stop Agaric asking.',
+  'data.mirrorMassChangeShowSetting': 'Show the setting',
+
+  // Translators: Markdown mirror: toast when Agaric stopped reading back because many files of one
+  // or more spaces changed or vanished outside Agaric at once; {{spaces}} = the spaces' folder
+  // names joined as a list ("Work and Home"). It stays until closed; its button opens
+  // Settings › Data, where the files are listed.
+  'data.mirrorHeld':
+    'Many files in {{spaces}} changed or vanished outside Agaric at once, so nothing is read back until you review them',
+
+  // Translators: ConfirmDialog when "Read changes back" is turned on, or a folder is chosen, while
+  // files there changed outside Agaric; {{count}} = number of files; its two buttons. The files are
+  // listed under three headings by what reading them in does: edited files, files that are new
+  // (or a page's file moved), and files that are gone (deleted, or a page's file moved).
+  'data.mirrorReadPendingTitle': 'Read in what changed?',
+  'data.mirrorReadPendingDesc_one':
+    'This file changed outside Agaric and has not been read in. Turning reading back on reads it in.',
+  'data.mirrorReadPendingDesc_other':
+    'These {{count}} files changed outside Agaric and have not been read in. Turning reading back on reads them in.',
+  'data.mirrorPendingEdited': 'Edited: read into their pages',
+  'data.mirrorPendingNew': 'New: each becomes a page, or is the new place of a moved file',
+  'data.mirrorPendingGone': 'Gone: their pages move to the Trash, unless the file was moved',
+  'data.mirrorReadPendingConfirm': 'Read them in',
+  'data.mirrorReadPendingCancel': 'Keep it off',
+
+  // Translators: warning toast when "Export all spaces" finds no space to export.
+  // The vault genuinely has no spaces at all — distinct from a space that
+  // simply has no pages, so an empty ZIP is never downloaded silently.
+  'data.exportAllSpacesNoSpaces': 'No spaces to export',
+}

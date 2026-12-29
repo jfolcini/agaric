@@ -1,3 +1,4 @@
+// @real-backend
 import type { Page } from '@playwright/test'
 
 import { expect, navigateToView, openPage, test, waitForBoot } from './helpers'

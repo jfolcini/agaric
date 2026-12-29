@@ -1,0 +1,197 @@
+@custom-variant dark (&:is(.dark *));
+/* Touch layout as the platform decides it (`detectTouch`, `src/lib/touch.ts`,
+ * writes `<html data-touch>`), so CSS and `useIsTouch` agree. Not
+ * `@media (pointer: coarse)`, which WebKitGTK reports for a mouse (#1236). */
+@custom-variant coarse (&:where([data-touch], [data-touch] *));
+/* The journal day's tasks stand beside its notes (`data-tasks-beside`, `JournalPage`). */
+@custom-variant tasks-beside (&:where([data-tasks-beside] *));
+
+/* A task row takes two lines: on a narrow window, in a list the side pane leaves little room
+ * (`@container/task-list`), beside the day's notes, and in the week's columns. */
+@custom-variant two-line {
+  @media (width < 40rem) {
+    @slot;
+  }
+  @container task-list (width < 30rem) {
+    @slot;
+  }
+  &:where([data-tasks-beside] *, [data-week-columns] *) {
+    @slot;
+  }
+}
+
+/* A touch device no hardware keyboard has shown itself on (`useHasHardwareKeyboard`
+ * writes `<html data-keyboard>`): no keys to move focus with, so no focus ring. */
+@custom-variant bare-touch (&:where([data-touch]:not([data-keyboard]) *));
+/* The keyboard moved focus last (`syncPointerAttribute`, `src/lib/input-modality.ts`),
+ * on a device that has a keyboard: a script-moved focus ring shows only then. */
+@custom-variant key-led (&:where(:root:not([data-pointer], [data-touch]:not([data-keyboard])) *));
+
+@theme inline {
+  /* A bare `transition-*` runs at the Animations setting's speed (see the token utilities). */
+  --default-transition-duration: var(--duration-normal);
+  --default-transition-timing-function: var(--ease-out);
+  /* `max-w-reading`: the line length of block text, about 84 characters at every *Note text size* (#7595). */
+  --container-reading: calc(41 * var(--agaric-font-size, 1rem));
+  /* `max-w-settings`: Settings' panel, which stays put while its own page changes the text size. */
+  --container-settings: 46rem;
+  /* `max-w-list`: list views (Pages, Search, Tags, …) keep a row's title and metadata in reach. */
+  --container-list: 60rem;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-chip: var(--chip);
+  --color-chip-foreground: var(--chip-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  /* The logo red. Only the quick-capture button, the graph's current page and a
+   * switch that is on wear it (#5332, #7040, #7165); everything else, today
+   * included, is ink, so the red stays a signature. */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-tab-indicator: var(--tab-indicator);
+  /* Icons in ghost / outline buttons and sidebar nav rows (#5368). */
+  --color-icon: var(--icon);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  /* Semantic badge colors (status, priority) */
+  --color-status-done: var(--status-done);
+  --color-status-done-foreground: var(--status-done-foreground);
+  --color-status-active: var(--status-active);
+  --color-status-active-foreground: var(--status-active-foreground);
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-priority-urgent: var(--priority-urgent);
+  --color-priority-urgent-foreground: var(--priority-urgent-foreground);
+  --color-priority-high: var(--priority-high);
+  --color-priority-high-foreground: var(--priority-high-foreground);
+  --color-priority-normal: var(--priority-normal);
+  --color-priority-normal-foreground: var(--priority-normal-foreground);
+  /* History's Moved label, its text */
+  --color-op-move: var(--op-move);
+  /* Date source colors */
+  --color-date-due: var(--date-due);
+  --color-date-due-foreground: var(--date-due-foreground);
+  --color-date-scheduled: var(--date-scheduled);
+  --color-date-scheduled-foreground: var(--date-scheduled-foreground);
+  --color-date-property: var(--date-property);
+  --color-date-property-foreground: var(--date-property-foreground);
+  /* Notification/alert colors */
+  --color-alert-info: var(--alert-info);
+  --color-alert-info-foreground: var(--alert-info-foreground);
+  --color-alert-info-border: var(--alert-info-border);
+  --color-alert-warning: var(--alert-warning);
+  --color-alert-warning-foreground: var(--alert-warning-foreground);
+  --color-alert-warning-border: var(--alert-warning-border);
+  --color-alert-tip: var(--alert-tip);
+  --color-alert-tip-foreground: var(--alert-tip-foreground);
+  --color-alert-tip-border: var(--alert-tip-border);
+  --color-alert-error: var(--alert-error);
+  --color-alert-error-foreground: var(--alert-error-foreground);
+  --color-alert-error-border: var(--alert-error-border);
+  --color-alert-note: var(--alert-note);
+  --color-alert-note-foreground: var(--alert-note-foreground);
+  --color-alert-note-border: var(--alert-note-border);
+  /* Task checkbox state colors */
+  --color-task-done: var(--task-done);
+  --color-task-done-foreground: var(--task-done-foreground);
+  --color-task-doing: var(--task-doing);
+  --color-task-cancelled: var(--task-cancelled);
+  --color-task-custom: var(--task-custom);
+  /* Highlight/search */
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  /* Block reference chip */
+  --color-block-ref: var(--block-ref);
+  --color-block-ref-foreground: var(--block-ref-foreground);
+  /* Page links and URLs: the hue of a block reference's text, so every reference reads as one kind */
+  --color-link: var(--block-ref-foreground);
+  /* Star/favourite */
+  --color-star: var(--star);
+  /* Sync status */
+  --color-sync-idle: var(--sync-idle);
+  --color-sync-active: var(--sync-active);
+  /* Legibility outline for icons sized down onto an arbitrary accent
+   * fill (e.g. the Check glyph on the space-accent swatch grid). This
+   * is intentionally a 1-px dark halo, not a brand shadow — keeping it
+   * a token so the two Settings › Spaces call sites don't drift. */
+  --shadow-accent-stroke: 0 0 1.5px rgb(0 0 0 / 0.9);
+  /* Elevation-by-prominence scale (#1098). The third prominence axis
+   * alongside radius and motion. Larger shadow = more "lifted" the surface.
+   * Apply by tier, not by component whim — the tiers mirror the radius scale:
+   *   resting  — in-flow cards (the default resting surface) [was shadow-sm].
+   *   floating — tight/transient floating surfaces: popover, select, command,
+   *              tooltip, dropdown/context menus, combobox [was shadow-md].
+   *   overlay  — modals that float above everything: dialog, alert-dialog,
+   *              sheet [was shadow-lg].
+   * Registered in @theme so they're usable as `shadow-(--shadow-floating)`;
+   * the actual box-shadow values are per-theme custom props (--elevation-*)
+   * defined in :root / .dark, so dark mode can soften its shadows with a
+   * one-line token edit instead of per-component `dark:` tweaks. */
+  --shadow-resting: var(--elevation-resting);
+  --shadow-floating: var(--elevation-floating);
+  --shadow-overlay: var(--elevation-overlay);
+  /* Radius-by-prominence scale (#1010). Larger radius = more prominent /
+   * more "lifted" the surface. Apply by tier, not by component whim:
+   *   sm  (4px)  — small inline items (chips, badges, kbd, inline code,
+   *                highlights, link chips, skeleton lines) and concentric
+   *                inner items (select/command rows, swatches) nested inside
+   *                an md/lg surface; always smaller than parent.
+   *   md  (6px)  — buttons, inputs, rows, and tight/transient floating
+   *                surfaces: popover, select, command, tooltip, menus.
+   *   lg  (8px)  — in-flow cards (the default resting surface).
+   *   xl  (12px) — modals that float above everything: dialog,
+   *                alert-dialog. A sheet runs to the screen's edges and
+   *                stays square.
+   * A contained card must never read rounder than the modal over it.
+   * Radius stays subtle: anything that carries text — button, input, chip,
+   * badge, filter pill, toggle, segmented control, row — takes sm (chips
+   * and badges, via `Badge`) or md (controls), never `rounded-full` or a
+   * tier above its own. Full rounding is for things round by nature only:
+   * dots, colour swatches, avatars, the switch, spinners, progress and
+   * scrollbar thumbs, the capture button, and icon-only buttons floating over media. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Not inlined, so a custom CSS snippet can override them (#6558). */
+@theme {
+  /* Inter Variable is bundled (`@fontsource-variable/inter`, imported in
+   * main.tsx) so every webview sets the same face. */
+  --font-sans: 'Inter Variable', var(--font-system);
+  /* The faces of *Note typeface* (Settings › Appearance). A letter a bundled
+   * face lacks falls back to the interface font, then the system's. */
+  --font-literata: 'Literata Variable', var(--font-sans);
+  --font-hyperlegible: 'Atkinson Hyperlegible Next Variable', var(--font-sans);
+  --font-system:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-bricolage: 'Bricolage Grotesque Variable', var(--font-sans);
+  /* Note text. */
+  --font-note: var(--font-sans);
+  /* Page and day titles, and headings in notes. */
+  --font-title: var(--font-note);
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+}

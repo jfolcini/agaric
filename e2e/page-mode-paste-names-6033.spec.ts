@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Page mode's paste reads names as block mode's does: a `[[Name]]`
  * pasted in one line or in several goes through block mode's `paste_blocks`,

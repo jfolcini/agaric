@@ -66,12 +66,11 @@
  *
  * What it does NOT accept is the bound going away.
  */
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { describe, expect, it } from 'vitest'
 
-const CSS_SOURCE = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+import { readAppCss } from '@/__tests__/helpers/app-css'
+
+const CSS_SOURCE = readAppCss()
 
 /**
  * Extract a single top-level rule's DECLARATIONS by its selector.

@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — the desktop header's Go to… button opens the Ctrl+K palette, so a
  * user who has never heard of the shortcut can still go to a page.
