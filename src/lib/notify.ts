@@ -11,7 +11,7 @@
  * wrapper forwards args with the same arity — `opts` is spread, never
  * explicitly passed as `undefined`.
  *
- * When to raise a toast, and what it says: docs/UX.md § Toasts. A toast
+ * When to raise a toast, and what it says: docs/ux/patterns.md, Toasts. A toast
  * that can recur (a file read back, a report from another device) passes a
  * fixed `id` per source, so a burst updates one toast in place.
  *

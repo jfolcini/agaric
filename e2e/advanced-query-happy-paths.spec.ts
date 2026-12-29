@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * Advanced query happy paths: a nested AND / OR / NOT tree built from
  * filter leaves, and the controls bar's full-text term plus a sort key, on the
@@ -65,7 +66,7 @@ test('a nested AND / OR / NOT tree returns exactly the blocks it selects @search
 
   await root.getByRole('button', { name: 'Add group', exact: true }).click()
   const anyGroup = root.getByRole('group', { name: 'Filter group', exact: true })
-  // One border width all round (docs/UX.md § Design tokens, Radius).
+  // One border width all round (docs/ux/design-tokens.md, Radius).
   await expect(anyGroup).toHaveCSS('border-left-width', '1px')
   await anyGroup.getByRole('radio', { name: 'Any', exact: true }).click()
   await addTagLeaf(page, anyGroup, 'work')

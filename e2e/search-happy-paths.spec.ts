@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — search happy paths: Enter commits a search without waiting
  * for the debounce, and searches again on an unchanged query; a result click

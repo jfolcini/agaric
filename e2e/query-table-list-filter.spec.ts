@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * #6741, mock lane: a filter on a key that holds several values holds for a
  * block when it holds for one of its items, so a query table filtered to one

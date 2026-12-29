@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * A page lists what its blocks link to, under the page each target
  * lives on, and a row jumps to the linking block. The section shows only while

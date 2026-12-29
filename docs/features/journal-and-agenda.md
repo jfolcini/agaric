@@ -114,7 +114,7 @@ A task is the same row in the Agenda, *Tasks*, *Completed* and the Week view's l
 
 - A click on the checkbox ticks it or opens it again, one on the priority goes to the next (1, 2, 3, none), and one on a date opens its editor.
 - A finished or cancelled task is struck through and muted, as on its page.
-- The rows of [a tag's page and of the references](tags-and-links.md) and of [query results](views.md#query-advanced-query) show a task's priority and dates in the same order and change them there too. Search results and board cards only show them.
+- The rows of [a tag's page and of the references](tags-and-links.md) and of [query results](query.md) show a task's priority and dates in the same order and change them there too. Search results and board cards only show them.
 - Under a heading that names the page, a row does not name it again.
 - A right-click, or on touch a hold let go without moving, opens the row's menu: *Due today*, *Tomorrow*, *Next week*, *Pick a date…*, the next priority, *Cancel task* on an open one, and *Open in new tab* where there are tabs.
   Its days move the date the row is listed by; elsewhere the due date, or the scheduled date of a task that has only that, and the first row then says *Today*.
@@ -207,7 +207,7 @@ Quick capture jots a note into today's journal of the active space without leavi
 Open it:
 
 - with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
-- with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](views.md#settings) (desktop);
+- with *Quick capture* in the menu of the tray icon, when Agaric [keeps running with its window closed](settings.md) (desktop);
 - with the red pen button in the middle of a phone's bottom bar, or *Quick capture* under *New page* in a touch tablet's sidebar;
 - by holding Agaric's icon on Android and choosing *New note*;
 - with the *Quick capture* tile in Android's quick settings, once you have [added it](agent-access.md#what-you-can-do);
@@ -225,7 +225,7 @@ Escape, the × and a click outside keep what you typed for the next time you ope
 Agaric can send an OS notification for each open task on its due date; the tasks on a template page or the journal template send none.
 Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
 On desktop reminders fire while Agaric is running, minimised included, never while it is closed.
-On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([views.md](views.md#settings)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
+On desktop, closing the window quits Agaric unless *Keep running when I close the window* is on ([settings.md](settings.md)); while it is off, a line under the reminders switch says that reminders stop, and its *Keep running* link turns it on.
 On Android they also come while Agaric is closed, and after the phone was restarted, for tasks due in the next 14 days (the 100 nearest).
 Android may deliver one up to an hour late, and later in battery saver; a change made on another device counts after Agaric has been opened on the phone.
 Each task is announced once on its due date; opening Agaric later that day still announces it.

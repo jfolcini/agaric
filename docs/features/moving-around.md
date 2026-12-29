@@ -1,0 +1,64 @@
+# Moving around
+
+## Tabs
+
+A tab bar above the active view holds open pages (hidden on a touch phone and when a single tab is open; a narrow mouse window keeps it).
+Each tab persists per space — switching spaces restores that space's tabs.
+While another view covers the page, its tab lies back among the others with a dot before its name: a click there returns to it.
+A click on a tab opens it, and a middle click closes it.
+When the tabs are wider than the window, the strip scrolls to the tab you switch to.
+Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
+The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
+
+A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen: a `[[link]]` or `((ref))` in a block, a Pages row or tree entry, a bookmark, a recent page, a search result, a reference, an agenda or task row, a page link in a list, a graph node.
+Right-click (long-press on touch) offers *Open in new tab* for the same; on a block's link it is the first row of the block menu.
+A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block or in page mode, a recent page, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
+A `((ref))` or a block result opens its page on that block once its tab is brought forward.
+Dragged into the editor, a bookmark or a recent page links its page there (see [tags-and-links.md](tags-and-links.md#block--page-links)).
+A touch phone shows no tabs, so there none of these applies.
+On desktop, `Alt+Enter` follows the link at the cursor ([keyboard.md](keyboard.md)).
+
+## Focus mode
+
+*Focus mode* in the palette, or `F11`, leaves only a page's title, tags and notes, in the middle of the window.
+In the journal it works on Day, Week and Stream.
+The sidebar, the top bar, the tabs, the recent pages, the formatting toolbar, the buttons beside the title and everything under the notes (tasks, sub-pages, references, page details, a tag's lists) go; the column of a day's tasks goes too, and a wide Week is the list, which holds the notes.
+An open side pane stays, find in page floats over the notes, and the place in the text and the caret stay where they were.
+
+`F11` again, also while you type, *Exit Focus mode* at the top right, or `Escape` once nothing nearer takes it ([keyboard.md](keyboard.md#global-navigation)) leave it, and so does `Ctrl+B`.
+Links, Back / Forward and switching tabs keep it on; another view, such as Settings, turns it off, and so does a restart.
+
+On a tablet the toolbar above the keyboard stays, and the system Back leaves Focus mode after it has closed what is open and zoomed out.
+A phone layout does not offer it, and narrowing the window to one turns it off.
+
+## Side pane
+
+A `Shift+click` on a page link or block reference, in a block or in page mode, opens its page in a **side pane** beside the current view, which stays editable.
+The block menu of a page link offers the same as *Open in side pane*, right after *Open in new tab*, so the keyboard reaches it too.
+The pane holds one page: opening another replaces it.
+Its text cannot be edited, but a task's checkbox there works, since it changes no text: ticking it completes the task, and the view moves with it.
+Its page links and block references are inert; a tag chip opens its tag in the view, and a web link opens in the browser.
+Its close button or Escape inside it closes it; dragging its left edge, or `←` / `→` on that edge, resizes it, except on a touch screen, where it keeps its width.
+It closes when the space is switched, and coming back does not reopen it; it closes when its page is trashed or moved to another space, and it is not kept across a restart.
+A phone layout has no side pane, and there the menu row is absent; with a mouse, `Shift+click` on a link opens its page in a tab behind instead.
+
+## Recent pages strip
+
+Below the top bar on desktop, a horizontal strip of the recently-opened pages in the active space.
+The page on screen is not in it; in any other view the page you came from is.
+A page opened in a background tab counts as opened once you see its tab, here, in the palette's recent pages and in *Last opened* alike.
+Click to re-open; Ctrl/Cmd-click or middle-click opens it in a background tab.
+The strip slides away as you scroll down and comes back as you scroll up, or at the top, without moving the text.
+While the formatting bar or the bar for selected blocks stands above the text it stays away until you reach the top, and a list that scrolls in itself, as in Pages, does not move it.
+It gives way to the tab bar, which lists the open pages itself: from the second tab on it is gone, and it returns when one tab is left.
+A touch phone and Settings do not show it; on a phone the search sheet's all-pages list and the command palette offer the same recent pages, without the one on screen.
+
+## Back and Forward
+
+Browser-style **Back** and **Forward** arrows sit in the header on every view except on a touch phone, where an open page has Back alone.
+They step through the journal days, pages and views visited in the current space.
+Zooming a page into a block, or back out, is a step too: Back returns to the zoom before it, Forward goes back in, and the zoom stays with the page in its tab, through a tab switch, a closed tab reopened and a restart.
+A journal day's zoom is not a step; there the back gesture zooms out first.
+`Ctrl+Alt+←` / `Ctrl+Alt+→` and the mouse's back and forward buttons do the same ([keyboard.md](keyboard.md)).
+Android's back gesture, the phone's way back, closes an open dialog, menu or popup first, then walks the same history.
+Going back to the Pages, Search or Templates view finds its search text as it was left, with its filter chips and results, until a restart.

@@ -1,3 +1,4 @@
+// @real-backend
 /**
  * E2E — the Pages view leads with search, and every new page is made in the
  * New page dialog, which lists pages with a similar name first.

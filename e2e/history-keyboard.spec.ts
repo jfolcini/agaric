@@ -1,3 +1,4 @@
+// @real-backend
 import { PAGINATION_LIMIT } from '../src/lib/constants'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'

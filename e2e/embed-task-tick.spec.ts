@@ -1,3 +1,4 @@
+// @real-backend
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { stateMenu } from './domain'
 import { settleBackend, expect, ipc, navigateToView, openPage, test, waitForBoot } from './helpers'
