@@ -9,7 +9,7 @@
  */
 
 import { FileText } from 'lucide-react'
-import { matchSorter } from 'match-sorter'
+import { matchSorter, rankings } from 'match-sorter'
 
 import type { PickerItem } from '@/editor/SuggestionList'
 import { unwrap } from '@/lib/app-error'
@@ -17,7 +17,7 @@ import { commands } from '@/lib/bindings'
 import { untitledOr } from '@/lib/block-title'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { displayPageTitle, isDateFormattedPage } from '@/lib/date-utils'
-import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
+import { foldForSearch } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { getPageDisplayName } from '@/lib/page-display'
 import { searchBlocksLimit } from '@/lib/safe-limit'
@@ -121,6 +121,9 @@ function makePagePickerItem(id: string, title: string): PickerItem {
   const shown = breadcrumb === undefined ? displayPageTitle(label) : label
   return { id, label: shown, title, icon: FileText, breadcrumb }
 }
+
+/** The most title rows a query lists. */
+const PAGE_ROWS_SHOWN = 20
 
 /**
  * Short-query strategy: fuzzy-match against the preloaded pages cache.
@@ -286,7 +289,7 @@ async function searchPagesViaCache(
   // Copy rather than hand back `pagesListRef.current`'s own objects — the
   // dispatcher and the cache seed both read these, and aliasing the ref's
   // entries would let a future consumer mutate the lazily-filled cache.
-  return filtered.slice(0, 20).map((p) => ({ id: p.id, title: p.title }))
+  return filtered.slice(0, PAGE_ROWS_SHOWN).map((p) => ({ id: p.id, title: p.title }))
 }
 
 /**
@@ -331,9 +334,9 @@ function orderForEmptyQuery(source: readonly PageRow[]): PageRow[] {
  * of them fills a result budget before any genuine match is considered.
  * `title` is a realistic query.
  *
- * Both filter paths (`searchPagesViaCache` and `searchPagesViaFts`'s cache
- * supplement) route blank rows through this one function, so they cannot
- * disagree about which rows a blank page's match text qualifies for;
+ * Both filter paths (`searchPagesViaCache` and `searchPagesViaFts`) route
+ * blank rows through this one function, so they cannot disagree about which
+ * rows a blank page's match text qualifies for;
  * otherwise blank pages appear and then vanish as a query typed
  * progressively crosses the length threshold between them.
  *
@@ -436,10 +439,24 @@ function partitionPageRows(
   return { real, blank }
 }
 
+/** Titles ranked as the short-query path ranks them, with both sides folded like every other filter. */
+function rankTitles(
+  rows: readonly PageRow[],
+  q: string,
+  threshold: (typeof rankings)[keyof typeof rankings],
+): PageRow[] {
+  const folded = foldForSearch(q)
+  // Combining marks alone fold to nothing, which every title would start with.
+  if (folded === '') return []
+  return matchSorter(rows, folded, {
+    keys: [{ key: (row) => foldForSearch(row.title), threshold }],
+  })
+}
+
 /**
- * Long-query strategy: FTS5 search filtered to pages. When FTS returns fewer
- * than 5 results and the preloaded cache is non-empty, supplements the result
- * set from cache (deduped, capped at 20 total).
+ * Long-query strategy: the cached titles that hold the query, best match
+ * first, then the pages only the full-text search finds, then blank ones. A
+ * cold cache leaves the search's own order.
  *
  * The FTS call is scoped to the current space.
  */
@@ -449,7 +466,7 @@ async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise
   const spaceId = useSpaceStore.getState().currentSpaceId
   if (spaceId == null) return []
   const resp = unwrap(
-    await commands.searchBlocks(q, null, searchBlocksLimit(20), {
+    await commands.searchBlocks(q, null, searchBlocksLimit(PAGE_ROWS_SHOWN), {
       parentId: null,
       tagIds: [],
       scope: requireActiveSearchScope(spaceId),
@@ -488,41 +505,36 @@ async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise
   // invalidation landing mid-typing reopens the window. Closing it means
   // giving this path a fill of its own, with the fill's space / generation /
   // sequence guards, which is a change to the caching contract.
-  if (matches.length >= 5 || pagesListRef.current.length === 0) {
-    return matches
-  }
-  const ftsIds = new Set(matches.map((m) => m.id))
-  // A row with real content is matched by
-  // `matchesSearchFolded`'s ordinary folded-SUBSTRING test — including its
-  // Unicode-aware fold and ASCII fast path, which keeps this hot
-  // cache-lookup cheap when the query is ASCII. A NULL-content row instead
-  // matches the DISPLAYED "Untitled" placeholder, prefix-only, via
-  // `matchesBlankRowFolded` (see its own docstring for why substring is too
-  // noisy here). `p.title` in the returned row (the `.map` below) stays raw
-  // either way.
-  //
-  // A flat filter + `.slice(0, 10)` over `pagesListRef.current`'s own
-  // order, which is blanks-first (an empty title sorts before any real one),
-  // would let a prefix of "Untitled" (`unt` and longer) fill the whole
-  // supplement budget with blank rows before a genuine cache-only match is
-  // considered. Partitioned the same way as `searchPagesViaCache`, so the
-  // two paths can't diverge on the rule: real-content matches first, blank
-  // rows only fill the slots real matches don't use.
-  //
-  // The placeholder is folded once here, and the blank-row comparison
-  // itself (which takes no per-row input) is hoisted to a single value
-  // (`blankRowsMatch`) evaluated once rather than once per blank row inside
-  // `matchesBlankRowFolded`. See `foldedUntitledPlaceholder`'s comment for
-  // why the placeholder is recomputed per call rather than cached at module
-  // scope.
+  if (pagesListRef.current.length === 0) return matches
+  // The placeholder is folded once per call: see `foldedUntitledPlaceholder`.
   const blankRowsMatch = matchesBlankRowFolded(foldForSearch(q), foldedUntitledPlaceholder())
   const { real, blank } = partitionPageRows(
     pagesListRef.current,
-    (p) => !ftsIds.has(p.id) && matchesSearchFolded(p.title, q),
-    (p) => blankRowsMatch && !ftsIds.has(p.id),
+    () => true,
+    () => blankRowsMatch,
   )
-  const cacheMatches = [...real, ...blank].slice(0, 10).map((p) => ({ id: p.id, title: p.title }))
-  return [...matches, ...cacheMatches].slice(0, 20)
+  return uniqueRows([...rankTitles(real, q, rankings.ACRONYM), ...matches, ...blank])
+}
+
+/** The cached titles that hold the query's letters in order and are not listed yet, best first. */
+function looseTitleMatches(
+  q: string,
+  listed: readonly PickerItem[],
+  pages: readonly PageRow[],
+): PageRow[] {
+  const listedIds = new Set(listed.map((item) => item.id))
+  return rankTitles(
+    pages.filter((row) => !isBlankPageRow(row.title) && !listedIds.has(row.id)),
+    q,
+    rankings.MATCHES,
+  ).slice(0, Math.max(0, PAGE_ROWS_SHOWN - listed.length))
+}
+
+/** The rows once each, at the first place each has, up to what a query lists. */
+function uniqueRows(rows: readonly PageRow[]): PageRow[] {
+  const byId = new Map<string, PageRow>()
+  for (const row of rows) if (!byId.has(row.id)) byId.set(row.id, { id: row.id, title: row.title })
+  return [...byId.values()].slice(0, PAGE_ROWS_SHOWN)
 }
 
 /**
@@ -676,13 +688,18 @@ export interface PageMatches {
    * (where the picker drops the alias hit as a duplicate).
    */
   aliasRows: AliasRow[]
-  /** Alias hits first, then title hits, then a create item when no title or alias matches exactly. */
+  /** The titles that only hold a longer query's letters in order: `items` lists them after the rest. */
+  loose: PageRow[]
+  /**
+   * Alias hits first, then title hits, then the loose ones, then a create item when no title or
+   * alias matches exactly.
+   */
   items: PickerItem[]
 }
 
 /**
- * Short queries are matched against the cached page list, longer ones by FTS
- * (supplemented from the cache); alias prefix hits are prepended and a create
+ * Short queries are matched against the cached page list, longer ones by it and
+ * by FTS; alias prefix hits are prepended and a create
  * item appended when no page title or alias matches the query exactly.
  */
 export async function matchPages(query: string, cache: PageMatchCache): Promise<PageMatches> {
@@ -696,6 +713,9 @@ export async function matchPages(query: string, cache: PageMatchCache): Promise<
   // `makePagePickerItem`'s leaf/breadcrumb split stays a DISPLAY concern.
   const items = rows.map((r) => makePagePickerItem(r.id, r.title))
   const aliasRows = await mergeAliasPrefixMatches(items, q)
+  // After the aliases, or a page found by its alias would sink to its loose title match.
+  const loose = q.length <= 2 ? [] : looseTitleMatches(q, items, cache.pagesListRef.current)
+  items.push(...loose.map((r) => makePagePickerItem(r.id, r.title)))
   appendCreatePageOptionIfNeeded(items, rows, aliasRows, query, q, cache.pagesListRef)
-  return { rows, aliasRows, items }
+  return { rows, aliasRows, loose, items }
 }

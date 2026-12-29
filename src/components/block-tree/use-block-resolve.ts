@@ -818,7 +818,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
       // resolves after a space switch can't seed the resolve cache for the
       // wrong space (mirrors the captured-space guard).
       const requestSpaceId = useSpaceStore.getState().currentSpaceId ?? null
-      const { rows, items } = await matchPages(query, {
+      const { rows, loose, items } = await matchPages(query, {
         pagesListRef,
         generationRef: nameChangeGenerationRef,
         requestSeqRef: pagesRequestSeqRef,
@@ -826,7 +826,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
       // Seed from the ROWS (raw, un-split titles), never the rendered
       // items, so the resolve store keeps the full path. Alias-only hits are
       // not in `rows`, so they are not seeded.
-      populatePageResolveCache(rows, requestSpaceId)
+      populatePageResolveCache([...rows, ...loose], requestSpaceId)
       logSlowQuery('searchPages', query, t0, items.length)
       return items
     } catch (err) {

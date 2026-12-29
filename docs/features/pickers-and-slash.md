@@ -19,6 +19,7 @@ The trigger characters are **not user-rebindable**; [Keyboard](keyboard.md#whats
 | `:` | Emoji | The matching emoji, replacing the `:shortcode`. Needs at least two letters or digits after the colon, and a space or the start of the block before it, so `3:30`, `http://` and `::` stay plain text. Typing the closing colon of an exact name (`:joy:`) converts it without the popup. Can be turned off in Settings → Editor. | `:tada` → 🎉 |
 
 The popups share the same look and keys: `↑ ↓` to move, `Enter` or `Tab` (or a click) to pick, `Esc` to close; `Space` types into the query, so `[[multi word page` works.
+The first row is chosen until you move; a mouse left lying over the list chooses nothing until it moves.
 `Enter` or `Tab` pressed while the results still load picks the first one when they arrive, in the place it was pressed: you can keep typing after it. Leaving the block before then, or editing what you searched for, keeps the text as you typed it.
 The popup sits near the trigger and flips to stay on screen.
 
@@ -28,6 +29,7 @@ The popup sits near the trigger and flips to stay on screen.
 - Matching is forgiving: case and accents are ignored, and the tag, page and emoji lists match characters in order even when they are not adjacent; `((` searches block text the way Search does. The slash menu is stricter, because `Enter` runs what it highlights ([below](#slash-menu-commands)).
 - Each row shows a short breadcrumb (parent page or namespace) when relevant, so you can tell same-named pages apart; `[[Project/Roadmap]]` works for nested pages.
 - Before you type, `[[` lists the pages you used last (without the one you are on), then the named pages, then journal days from the newest.
+- As you type, `[[` puts the pages whose name starts with the text first, then those with a word that does, then those that hold it anywhere, and last those that only hold its letters in order.
 - A journal day reads as its date (*Wed, Nov 4, 2026*) in `[[` and `((`.
 - In `[[`, a day in words (`tomorrow`, `fri`, `in 3 days`) offers that journal day first, *Create* below it. Picking a day that has no page yet makes its page.
 - Page, tag, block and property results come from the active space only.
