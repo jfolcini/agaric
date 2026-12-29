@@ -48,6 +48,8 @@ interface MockEditorOptions {
   nodeSize?: number
   /** Current editor selection. Defaults to far outside the node. */
   selection?: { from: number; to: number }
+  /** Whether the editor has the focus. Defaults to no. */
+  focused?: boolean
 }
 
 /**
@@ -59,7 +61,9 @@ interface MockEditorOptions {
 function makeMockEditor(opts: MockEditorOptions = {}) {
   const { pos = 0, nodeSize = 20 } = opts
   const listeners = new Set<() => void>()
+  const view = { hasFocus: () => opts.focused ?? false, focus: vi.fn() }
   const editor = {
+    view,
     state: {
       selection: opts.selection ?? { from: 1000, to: 1000 },
       doc: { nodeAt: (p: number) => (p === pos ? { nodeSize } : null) },
@@ -253,6 +257,49 @@ describe('MermaidCodeBlockView (#1438)', () => {
       expect(props.__mock.listeners.size).toBe(1)
       unmount()
       expect(props.__mock.listeners.size).toBe(0)
+    })
+  })
+
+  // The browser drops a caret whose text is hidden, and ProseMirror writes its selection back
+  // only over one it does not find there.
+  describe('writes the caret back when the source shows (#8021)', () => {
+    /** The view, and what each `view.focus()` found: whether the source showed, and the browser's ranges. */
+    function open(focused: boolean) {
+      mockedRender.mockResolvedValue({ svg: '<svg></svg>', diagramType: 'flowchart' })
+      const props = makeProps('mermaid', 'graph TD; A-->B;', { focused })
+      const found: { shown: boolean; ranges: number }[] = []
+      props.__mock.editor.view.focus.mockImplementation(() => {
+        const shown = !screen.getByTestId('node-view-content').closest('pre')?.hidden
+        found.push({ shown, ranges: document.getSelection()?.rangeCount ?? -1 })
+      })
+      render(<MermaidCodeBlockView {...props} />)
+      document.getSelection()?.selectAllChildren(document.body)
+      return { found, props }
+    }
+
+    it('on the editor’s focus, once the source is in view, and not when the diagram comes back', () => {
+      const { found, props } = open(true)
+      expect(found).toEqual([])
+
+      act(() => props.__mock.fireSelectionUpdate({ from: 3, to: 3 }))
+      expect(found).toEqual([{ shown: true, ranges: 0 }])
+
+      fireEvent.click(screen.getByTestId('mermaid-toggle-source'))
+      expect(found).toHaveLength(1)
+
+      document.getSelection()?.selectAllChildren(document.body)
+      fireEvent.click(screen.getByTestId('mermaid-toggle-source'))
+      expect(found).toEqual([
+        { shown: true, ranges: 0 },
+        { shown: true, ranges: 0 },
+      ])
+    })
+
+    it('takes no focus the editor does not have', () => {
+      const { found } = open(false)
+      fireEvent.click(screen.getByTestId('mermaid-toggle-source'))
+      expect(found).toEqual([])
+      expect(document.getSelection()?.rangeCount).toBe(1)
     })
   })
 

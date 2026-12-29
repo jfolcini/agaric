@@ -335,27 +335,41 @@ it.each(KIND_CHANGES)(
   },
 )
 
-it.each([
-  ['/h2', '## typed', slashCommand('h2')],
-  ['/divider', '---', slashCommand('divider')],
-  ['the toolbar’s divider', '---', busCommand('INSERT_DIVIDER')],
-])(
-  'one undo takes back %s and the typing it saved, however late the answer',
-  async (_, written, command) => {
-    const page = await loadedPage()
-    const before = await storedRows()
-    const answer = holdBack('edit_block', (args) => (args as { toText: string }).toText === written)
-    command(page, 'typed')
-    // The typing is stored; the command's own write, sent after it, is not answered yet.
-    await vi.waitFor(() => expect(entries()).toHaveLength(1))
-    answerAfterTheWindow(answer)
-    await Promise.all(undoHolds(PAGE))
-    expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
+it('one undo takes back /h2 and the typing it saved, however late the answer', async () => {
+  const written = '## typed'
+  const page = await loadedPage()
+  const before = await storedRows()
+  const answer = holdBack('edit_block', (args) => (args as { toText: string }).toText === written)
+  slashCommand('h2')(page, 'typed')
+  // The typing is stored; the command's own write, sent after it, is not answered yet.
+  await vi.waitFor(() => expect(entries()).toHaveLength(1))
+  answerAfterTheWindow(answer)
+  await Promise.all(undoHolds(PAGE))
+  expect((await storedRows()).find(([id]) => id === FIRST)?.[2]).toBe(written)
 
-    await useUndoStore.getState().undo(PAGE)
-    expect(await storedRows()).toEqual(before)
-  },
-)
+  await useUndoStore.getState().undo(PAGE)
+  expect(await storedRows()).toEqual(before)
+})
+
+it.each([
+  ['/divider', slashCommand('divider')],
+  ['the toolbar’s divider', busCommand('INSERT_DIVIDER')],
+])('one undo takes back both blocks of %s, however late the answer', async (_, command) => {
+  const page = await loadedPage()
+  const before = await storedRows()
+  // The block below the rule, whose create goes out after the rule's.
+  const answer = holdBack('create_block', (args) => (args as { content: string }).content === '')
+  command(page)
+  await vi.waitFor(() => expect(entries()).toHaveLength(1))
+  answerAfterTheWindow(answer)
+  await Promise.all(undoHolds(PAGE))
+  const texts = (await storedRows()).map(([, , text]) => text)
+  expect(texts.slice(1, 3)).toEqual(['---', ''])
+  expect(texts).toHaveLength(before.length + 2)
+
+  await useUndoStore.getState().undo(PAGE)
+  expect(await storedRows()).toEqual(before)
+})
 
 it('one undo takes back the text and the list style the editor’s undo gave back, however late the answer', async () => {
   // Saved as a heading, which took its style off.
@@ -494,6 +508,48 @@ describe('one action over two pages', () => {
     expect(await store().undo('OTHER')).toBeNull()
     expect(mockedInvoke).not.toHaveBeenCalled()
     expect(seqs()).toEqual(before)
+  })
+
+  it('that each tree writes its own page’s part of is one, until the last of them has answered', async () => {
+    const answers = [deferred<void>(), deferred<void>()] as const
+    const part = (page: string, other: string, at: 0 | 1, seq: number) =>
+      holdUndoWhile(page, async () => {
+        await answers[at].promise
+        store().onNewAction(page, [ref(seq)])
+      }, [other])
+    const parts = [part(PAGE, 'OTHER', 0, 2), part('OTHER', PAGE, 1, 3)]
+    answers[0].resolve()
+    await parts[0]
+    age(0)
+    answers[1].resolve()
+    await parts[1]
+    expect(seqs()).toEqual([
+      [[2, 3], [1]],
+      [[2, 3], [1], [8]],
+    ])
+    age(0)
+    store().onNewAction('OTHER', [ref(4)])
+    expect(seqs()[0]).toEqual([[2, 3], [1]])
+  })
+
+  it('that opens while another runs on one of them outlasts that one', async () => {
+    const answer = deferred<void>()
+    const older = holdUndoWhile('OTHER', () => answer.promise)
+    await holdUndoWhile(PAGE, async () => {
+      store().onNewAction(PAGE, [ref(2)])
+      answer.resolve()
+      await older
+      store().onNewAction('OTHER', [ref(3)])
+    }, ['OTHER'])
+    expect(seqs().map(([newest] = []) => newest)).toEqual([
+      [2, 3],
+      [2, 3],
+    ])
+  })
+
+  it('a delete’s toast undo leaves none of it on either', async () => {
+    await store().takeBack([ref(1)])
+    expect(seqs()).toEqual([[], [[8]]])
   })
 
   it('a redo puts it on both again, and a write on either ends the redo', async () => {

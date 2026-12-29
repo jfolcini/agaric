@@ -9,6 +9,7 @@ import { NO_DATE } from '@/hooks/useDropDay'
 import { shownText } from '@/hooks/useUndoShortcuts'
 import type { OpRef, TagCacheRow } from '@/lib/bindings'
 import { inChunks, MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { markTreeInteracted } from '@/lib/last-interacted-tree'
 import { clearListStyles } from '@/lib/list-style'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
@@ -16,7 +17,7 @@ import { setTodoStateBatch } from '@/lib/repeat-utils'
 import { buildIndexById, computeSelectionRoots, getDragDescendants } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
-import { holdUndo } from '@/stores/undo-holds'
+import { holdUndo, openAction } from '@/stores/undo-holds'
 
 export interface UseBlockMultiSelectParams {
   /**
@@ -62,6 +63,8 @@ export interface UseBlockMultiSelectReturn {
   handleBatchSetDate: (day: string | null) => Promise<void>
   handleBatchAddTag: (tag: TagCacheRow) => Promise<void>
   handleBatchDelete: () => Promise<void>
+  /** Run a batch after the ones before it have answered. */
+  inTurn: (batch: () => Promise<unknown>) => Promise<void>
 }
 
 /**
@@ -156,6 +159,9 @@ async function writeTodoStates(
   return true
 }
 
+/** What each action has deleted so far, on every day of a journal view: one toast tells of it all. */
+const deletions = new WeakMap<object, { id: string; count: number; on: string[]; refs: OpRef[] }>()
+
 export function useBlockMultiSelect({
   selectedBlockIds,
   clearSelected,
@@ -188,19 +194,23 @@ export function useBlockMultiSelect({
   const deleting = useRef(false)
 
   // The selection stays, so a second change can come before the first is written: it goes after it.
-  const inTurn = useCallback(async (batch: () => Promise<unknown>) => {
-    setRunning((n) => n + 1)
-    const run = lastBatch.current.then(batch)
-    lastBatch.current = run.then(
-      () => undefined,
-      () => undefined,
-    )
-    try {
-      await run
-    } finally {
-      setRunning((n) => n - 1)
-    }
-  }, [])
+  const inTurn = useCallback(
+    async (batch: () => Promise<unknown>) => {
+      markTreeInteracted(pageStore)
+      setRunning((n) => n + 1)
+      const run = lastBatch.current.then(batch)
+      lastBatch.current = run.then(
+        () => undefined,
+        () => undefined,
+      )
+      try {
+        await run
+      } finally {
+        setRunning((n) => n - 1)
+      }
+    },
+    [pageStore],
+  )
 
   const handleBatchSetTodo = useCallback(
     (state: string | null) =>
@@ -309,15 +319,25 @@ export function useBlockMultiSelect({
         )
       } else if (rootParentId) {
         // One Undo for the whole batch, as a single block's delete offers.
-        const [only] = deleted
+        const action = openAction(rootParentId) ?? {}
+        const all = deletions.get(action) ?? {
+          id: `deleted-${deleted[0]}`,
+          count: 0,
+          on: [],
+          refs: [],
+        }
+        deletions.set(action, all)
+        all.count += deleted.length
+        all.on.push(rootParentId)
+        all.refs.push(...opRefs)
         const text =
-          deleted.length === 1 ? shownText(blocksById.get(only as string)?.content ?? '') : ''
+          all.count === 1 ? shownText(blocksById.get(deleted[0] as string)?.content ?? '') : ''
         const message =
           text === ''
-            ? t('blockTree.deletedMessageUndo', { count: deleted.length })
+            ? t('blockTree.deletedMessageUndo', { count: all.count })
             : t('undo.deleted', { text })
-        const undo = () => void takeBack([rootParentId], opRefs)
-        offerUndo(message, opRefs, undo, { kind: 'success' })
+        const { id, on, refs } = all
+        offerUndo(message, refs, () => void takeBack(on, refs), { id, kind: 'success' })
       } else {
         notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }))
       }
@@ -344,5 +364,6 @@ export function useBlockMultiSelect({
     handleBatchSetDate,
     handleBatchAddTag,
     handleBatchDelete,
+    inTurn,
   }
 }

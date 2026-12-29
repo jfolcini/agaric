@@ -2,7 +2,9 @@
  * TipTap extension: external URL links.
  *
  * Wraps @tiptap/extension-link with app-specific defaults:
- * - autolink: detect bare URLs as the user types
+ * - autolink: detect bare URLs as the user types. TipTap's links one only when a space comes
+ *   straight after it; `typedAddressPlugin` links any other once the caret has left it, and keeps the
+ *   address of a link that reads as its own address when that is edited.
  * - linkOnPaste: pasting a URL over selected text creates a link
  * - markdownLinks: typing `[text](url)` creates a link
  * - openOnClick: false — a plain click places the caret (to edit the link);
@@ -18,10 +20,14 @@
  * Serialized as `[text](url)` in our Markdown subset.
  */
 
+import { getMarkRange } from '@tiptap/core'
 import Link from '@tiptap/extension-link'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { isHistoryTransaction } from '@tiptap/pm/history'
+import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 
+import { inUnclosedCode, outsideUnclosedCode } from '@/editor/extensions/code-context'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
+import { scanBareUrl } from '@/editor/markdown-common'
 import { unwrap } from '@/lib/app-error'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
@@ -47,6 +53,153 @@ export function isValidHttpUrl(text: string): boolean {
 
 const pastePluginKey = new PluginKey('externalLinkPaste')
 
+/** The address of a run of text without spaces; not the one of a `[text](url` being typed. */
+const ADDRESS_RE = /(?:^|(?<!\])\()(https?:\/\/\S+)/i
+
+interface Run {
+  from: number
+  to: number
+  text: string
+}
+
+/** The run of text without spaces that ends at `pos` or goes on past it, no further than `limit`. */
+function runAt(state: EditorState, pos: number, limit: number): Run | null {
+  const $pos = state.doc.resolve(pos)
+  const { parent } = $pos
+  if (!parent.isTextblock || parent.type.spec.code) return null
+  // A leaf counts one character, as it takes one position.
+  const text = parent.textBetween(0, parent.content.size, undefined, '\uFFFC')
+  const head = /\S+$/.exec(text.slice(0, $pos.parentOffset))
+  if (!head) return null
+  const tail = /^\S*/.exec(text.slice($pos.parentOffset, limit - $pos.start()))?.[0] ?? ''
+  return { from: $pos.start() + head.index, to: pos + tail.length, text: head[0] + tail }
+}
+
+const typedKey = new PluginKey<Typed | null>('externalLinkTyped')
+
+/** What the user typed last: up to where, and whether it changed the words of a link that were its address. */
+interface Typed {
+  at: number
+  renames: boolean
+}
+
+/** The address of `run`, but for the punctuation after it, which ends it as when it is read. */
+function addressIn(run: Run): Run | null {
+  const found = ADDRESS_RE.exec(run.text)
+  if (!found) return null
+  const start = found[0].length - (found[1] as string).length + found.index
+  let end = scanBareUrl(run.text, start)
+  if (end === -1) return null
+  // An underscore is a sign of an address (`/__init__`); as it is read, one can close italics.
+  while (run.text[end] === '_') end += 1
+  return { from: run.from + start, to: run.from + end, text: run.text.slice(start, end) }
+}
+
+/** Link the address the user typed, up to `limit`; one that is a link already names what it now says. */
+function linkTyped(
+  state: EditorState,
+  typed: Typed | null,
+  limit = state.doc.content.size,
+): Transaction | null {
+  if (!typed) return null
+  const { link, code } = state.schema.marks
+  const pos = Math.min(typed.at, limit)
+  const run = runAt(state, pos, limit)
+  if (!link || !run) return null
+  const tr = state.tr.setMeta(typedKey, null)
+  const old = typed.renames ? getMarkRange(state.doc.resolve(pos), link) : undefined
+  if (old) tr.removeMark(old.from, old.to, link)
+  const address = addressIn(run)
+  if (!address) return old ? tr : null
+  const { from, to, text } = address
+  const marked = [link, code].some((type) => type && tr.doc.rangeHasMark(from, to, type))
+  if (marked || inUnclosedCode(state, from)) return old ? tr : null
+  return tr.addMark(from, to, link.create({ href: text }))
+}
+
+/** Whether the caret is in a link that reads as its own address, so an edit there is one of the address. */
+function inOwnAddress({ doc, schema, selection: { $from } }: EditorState): boolean {
+  const { link } = schema.marks
+  const range = link && getMarkRange($from, link)
+  if (!range || $from.pos === range.from) return false
+  const mark = doc.resolve(range.from).nodeAfter?.marks.find(({ type }) => type === link)
+  return mark?.attrs['href'] === doc.textBetween(range.from, range.to)
+}
+
+/** Link the address the user just typed, up to `limit`, for an editor about to lose the caret. */
+export function linkTypedAddress(state: EditorState, limit?: number): Transaction | null {
+  return linkTyped(state, typedKey.getState(state) ?? null, limit)
+}
+
+/** The same once the caret has left it: until then the user can still be typing it. */
+function linkLeftAddress(state: EditorState): Transaction | null {
+  const typed = typedKey.getState(state)
+  if (!typed) return null
+  const run = runAt(state, typed.at, state.doc.content.size)
+  const { head } = state.selection
+  return run && head >= run.from && head <= run.to ? null : linkTyped(state, typed)
+}
+
+function typedAddressPlugin(composing: () => boolean): Plugin<Typed | null> {
+  return new Plugin<Typed | null>({
+    key: typedKey,
+    state: {
+      init: () => null,
+      apply: (tr, last, old, state) => {
+        if (tr.getMeta(typedKey) !== undefined) return null
+        const edited = tr.steps.some((step) => 'slice' in step)
+        // Not an undo, which can have taken the link off, nor a document put in from elsewhere.
+        const typedHere = !isHistoryTransaction(tr) && tr.getMeta('addToHistory') !== false
+        if (tr.docChanged && !typedHere) return null
+        const kept = last && { ...last, at: tr.mapping.map(last.at, -1) }
+        // An address still to link comes before what is typed after it.
+        if (linkTyped(state, kept)) return kept
+        if (!edited) return null
+        // In a link, where it was edited: the caret can be past the words that came with the edit.
+        const renames = inOwnAddress(old)
+        const at = renames ? tr.mapping.map(old.selection.from, -1) : state.selection.from
+        return { at, renames }
+      },
+    },
+    appendTransaction: (_trs, _old, state) => (composing() ? null : linkLeftAddress(state)),
+    props: {
+      handleDOMEvents: {
+        compositionend: (view) => {
+          setTimeout(() => {
+            const tr = view.isDestroyed || view.composing ? null : linkLeftAddress(view.state)
+            if (tr) view.dispatch(tr)
+          })
+          return false
+        },
+        blur: (view) => {
+          const tr = linkTypedAddress(view.state)
+          if (tr) view.dispatch(tr)
+          return false
+        },
+      },
+    },
+  })
+}
+
+/**
+ * TipTap's autolink, the one plugin of its `Link` that appends a transaction, but not in code still
+ * being typed, which would then have a link in it. In the middle of a composition it makes no link,
+ * which would take in the rest, but still takes a link off the space typed after it.
+ */
+function guardedAutolink(plugin: Plugin, composing: () => boolean): Plugin {
+  const { appendTransaction } = plugin.spec
+  if (!appendTransaction) return plugin
+  return new Plugin({
+    ...plugin.spec,
+    appendTransaction: (trs, old, state) => {
+      if (inUnclosedCode(state, state.selection.from)) return null
+      const tr = appendTransaction.call(plugin, trs, old, state)
+      const links = tr?.steps.some((step) => step.toJSON().stepType === 'addMark')
+      return composing() && links ? null : tr
+    },
+  })
+}
+
 export const ExternalLink = Link.extend({
   addKeyboardShortcuts() {
     return tipTapShortcutMap('linkPopover', () => {
@@ -63,12 +216,26 @@ export const ExternalLink = Link.extend({
     })
   },
 
+  addInputRules() {
+    return (this.parent?.() ?? []).map(outsideUnclosedCode)
+  },
+
   addProseMirrorPlugins() {
-    const parentPlugins = this.parent?.() ?? []
+    let composing = () => false
+    const parentPlugins = (this.parent?.() ?? []).map((plugin) =>
+      guardedAutolink(plugin, () => composing()),
+    )
     const linkType = this.editor.schema.marks['link']
     if (!linkType) return parentPlugins
 
     parentPlugins.push(
+      new Plugin({
+        view: (view) => {
+          composing = () => view.composing
+          return {}
+        },
+      }),
+      typedAddressPlugin(() => composing()),
       new Plugin({
         key: pastePluginKey,
         props: {

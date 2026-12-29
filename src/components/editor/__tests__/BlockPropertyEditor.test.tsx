@@ -95,6 +95,8 @@ const NO_HOLDERS = {
 }
 const mockQueryByProperty = vi.fn().mockResolvedValue(NO_HOLDERS)
 const mockListReferenceClasses = vi.fn()
+const mockListPropertyDefs = vi.fn()
+const NO_DEFS = { status: 'ok', data: { items: [], next_cursor: null, has_more: false } }
 const mockDeletePropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -110,6 +112,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
       queryByProperty: (...args: unknown[]) => mockQueryByProperty(...args),
       deletePropertyDef: (...args: unknown[]) => mockDeletePropertyDef(...args),
       listReferenceClasses: () => mockListReferenceClasses(),
+      listPropertyDefs: () => mockListPropertyDefs(),
     },
   }
 })
@@ -165,6 +168,7 @@ import {
   BlockPropertyEditor,
   type BlockPropertyEditorProps,
 } from '@/components/editor/BlockPropertyEditor'
+import { dayFromToday } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
@@ -200,6 +204,16 @@ function makeProps(overrides: Partial<BlockPropertyEditorProps> = {}): BlockProp
   }
 }
 
+/** What is wrong is said under the field, which keeps the text and the popup. */
+async function expectRefused(reason: string, typed: string, close: unknown): Promise<void> {
+  expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+  const field = screen.getByRole('textbox')
+  expect(field).toHaveValue(typed)
+  expect(field).toHaveAccessibleDescription(reason)
+  expect(close).not.toHaveBeenCalled()
+  expect(mockToastError).not.toHaveBeenCalled()
+}
+
 describe('BlockPropertyEditor', () => {
   beforeEach(() => {
     // `clearAllMocks()` clears CALLS but does NOT drain a queued
@@ -221,6 +235,7 @@ describe('BlockPropertyEditor', () => {
     mockQueryByProperty.mockReset().mockResolvedValue(NO_HOLDERS)
     mockDeletePropertyDef.mockReset().mockResolvedValue({ status: 'ok', data: null })
     mockListReferenceClasses.mockReset().mockResolvedValue({ status: 'ok', data: [] })
+    mockListPropertyDefs.mockReset().mockResolvedValue(NO_DEFS)
     mockToastError.mockReset()
     // `computePosition` also takes a `mockRejectedValueOnce` below (the
     // "logs a warning when computePosition rejects" test) — the identical
@@ -363,7 +378,7 @@ describe('BlockPropertyEditor', () => {
     expect(setEditingProp).toHaveBeenCalledWith(null)
   })
 
-  it('shows toast on save error', async () => {
+  it('says a save error under the field', async () => {
     mockSetProperty.mockRejectedValueOnce(new Error('fail'))
     const setEditingProp = vi.fn()
     render(
@@ -378,9 +393,7 @@ describe('BlockPropertyEditor', () => {
     fireEvent.change(input, { target: { value: 'new' } })
     fireEvent.blur(input)
 
-    await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith('Failed to save property')
-    })
+    await expectRefused('Failed to save property', 'new', setEditingProp)
   })
 
   // Inline chip edits on a user-defined `number`/`date` property used
@@ -419,7 +432,7 @@ describe('BlockPropertyEditor', () => {
       expect(setEditingProp).toHaveBeenCalledWith(null)
     })
 
-    it('commits a date-typed inline edit through value_date, not value_text', async () => {
+    it('writes the date typed in words through value_date, not value_text', async () => {
       const setEditingProp = vi.fn()
       render(
         <BlockPropertyEditor
@@ -430,23 +443,34 @@ describe('BlockPropertyEditor', () => {
           })}
         />,
       )
-      const input = screen.getByRole('textbox')
-      fireEvent.change(input, { target: { value: '2026-09-15' } })
-      fireEvent.blur(input)
+      const input = await screen.findByRole('textbox', { name: t('dateChip.inputLabel') })
+      fireEvent.change(input, { target: { value: 'tomorrow' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
 
       await waitFor(() => {
         expect(mockSetProperty).toHaveBeenCalledWith('BLOCK_1', 'deadline', {
           value_text: null,
           value_num: null,
-          value_date: '2026-09-15',
+          value_date: dayFromToday(1),
           value_ref: null,
           value_bool: null,
         })
       })
-      expect(setEditingProp).toHaveBeenCalledWith(null)
+      await waitFor(() => expect(setEditingProp).toHaveBeenCalledWith(null))
     })
 
-    it('shows the invalidNumber toast and does not write when a number field gets unparseable input', async () => {
+    it('a date the backend refuses is said in a toast', async () => {
+      mockSetProperty.mockRejectedValueOnce(new Error('fail'))
+      const editingProp = { key: 'deadline', value: '2026-08-01' }
+      render(<BlockPropertyEditor {...makeProps({ editingProp, valueType: 'date' })} />)
+      fireEvent.click(await screen.findByRole('button', { name: t('dateChip.tomorrow') }))
+
+      await waitFor(() => {
+        expect(mockToastError).toHaveBeenCalledWith('Failed to save property')
+      })
+    })
+
+    it('says a number field takes no unparseable input, and does not write', async () => {
       const setEditingProp = vi.fn()
       render(
         <BlockPropertyEditor
@@ -461,13 +485,11 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: 'abc' } })
       fireEvent.blur(input)
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Invalid number value')
-      })
+      await expectRefused('Invalid number value', 'abc', setEditingProp)
       expect(mockSetProperty).not.toHaveBeenCalled()
     })
 
-    // The chip edits a datetime as its local `YYYY-MM-DD HH:MM` and saves it as UTC.
+    // The chip edits a datetime as its local date and time and saves it as UTC.
     describe('datetime', () => {
       afterEach(() => {
         vi.unstubAllEnvs()
@@ -478,6 +500,7 @@ describe('BlockPropertyEditor', () => {
         return new Date(Date.UTC(2026, 10, 14, 8, 30)).getHours() === 9
       }
       const setEditingProp = vi.fn()
+      beforeEach(() => setEditingProp.mockReset())
       const renderDatetime = () =>
         render(
           <BlockPropertyEditor
@@ -489,16 +512,18 @@ describe('BlockPropertyEditor', () => {
           />,
         )
 
-      it('shows the local value and commits an edit as the canonical UTC value_date', async () => {
+      const timeInput = () => screen.getByLabelText(/time$/)
+
+      it('shows the local value, and Enter in the time commits the canonical UTC value_date', async () => {
         if (!inBerlin()) return
         renderDatetime()
-        const input = screen.getByRole('textbox')
-        expect(input).toHaveValue('2026-11-14 09:30')
-        fireEvent.change(input, { target: { value: '2026-11-14 10:15' } })
-        fireEvent.blur(input)
+        const input = timeInput()
+        expect(input).toHaveValue('09:30')
+        fireEvent.change(input, { target: { value: '10:15' } })
+        fireEvent.keyDown(input, { key: 'Enter' })
 
         await waitFor(() => {
-          expect(mockSetProperty).toHaveBeenCalledWith('BLOCK_1', 'meeting', {
+          expect(mockSetProperty).toHaveBeenCalledExactlyOnceWith('BLOCK_1', 'meeting', {
             value_text: null,
             value_num: null,
             value_date: '2026-11-14T09:15Z',
@@ -506,26 +531,34 @@ describe('BlockPropertyEditor', () => {
             value_bool: null,
           })
         })
+        await waitFor(() => expect(setEditingProp).toHaveBeenCalledWith(null))
+      })
+
+      it('a time left by a click outside is saved, and the close follows the save', async () => {
+        if (!inBerlin()) return
+        let answer: (value: Awaited<ReturnType<typeof defaultSetProperty>>) => void = () => {}
+        mockSetProperty.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        const { rerender } = renderDatetime()
+        const input = timeInput()
+        input.focus()
+        fireEvent.change(input, { target: { value: '10:15' } })
+        await waitFor(() => {
+          fireEvent.pointerDown(document.body)
+          expect(mockSetProperty).toHaveBeenCalledOnce()
+        })
+        rerender(<BlockPropertyEditor {...makeProps({ setEditingProp })} />)
+        setEditingProp.mockClear()
+        await act(async () => answer({ status: 'ok', data: {} as never }))
+
+        expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
       })
 
       it('writes nothing for an untouched value', async () => {
         if (!inBerlin()) return
         renderDatetime()
-        fireEvent.blur(screen.getByRole('textbox'))
+        fireEvent.keyDown(timeInput(), { key: 'Enter' })
         await waitFor(() => {
           expect(setEditingProp).toHaveBeenCalledWith(null)
-        })
-        expect(mockSetProperty).not.toHaveBeenCalled()
-      })
-
-      it('refuses a value that names no instant, a day alone included', async () => {
-        renderDatetime()
-        const input = screen.getByRole('textbox')
-        fireEvent.change(input, { target: { value: '2026-11-14' } })
-        fireEvent.blur(input)
-
-        await waitFor(() => {
-          expect(mockToastError).toHaveBeenCalledWith(t('property.invalidDatetime'))
         })
         expect(mockSetProperty).not.toHaveBeenCalled()
       })
@@ -605,51 +638,14 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: '2026-09-15' } })
       fireEvent.blur(input)
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Failed to save property')
-      })
+      await expectRefused('Failed to save property', '2026-09-15', setEditingProp)
       expect(mockSetProperty).not.toHaveBeenCalled()
-      expect(setEditingProp).toHaveBeenCalledWith(null)
     })
 
-    // Routing the inline chip through
-    // `buildPropertyParams` also brought `boolean` and `date` under it, and
-    // both still render the PLAIN TEXT input. The two cases are deliberately
-    // NOT treated alike, and these pin the difference:
-    //
-    //  * `date` passes the raw string through into `value_date` unvalidated.
-    //    Kept: it is what #3275 asked for, it matches the drawer, and nothing
-    //    is destroyed — whatever the user typed is what gets stored.
-    //  * `boolean` used to COERCE anything that isn't the literal 'true' to
-    //    `value_bool: false`, discarding the user's text. That is
-    //    data-loss-shaped, so the inline path now refuses the commit and says
-    //    so, exactly as it already does for an unparseable number.
-    it('passes a date-typed inline edit through to value_date verbatim, unvalidated', async () => {
-      const setEditingProp = vi.fn()
-      render(
-        <BlockPropertyEditor
-          {...makeProps({
-            editingProp: { key: 'deadline', value: '2026-08-01' },
-            valueType: 'date',
-            setEditingProp,
-          })}
-        />,
-      )
-      const input = screen.getByRole('textbox')
-      fireEvent.change(input, { target: { value: 'next tuesday' } })
-      fireEvent.blur(input)
-
-      await waitFor(() => {
-        expect(mockSetProperty).toHaveBeenCalledWith('BLOCK_1', 'deadline', {
-          value_text: null,
-          value_num: null,
-          value_date: 'next tuesday',
-          value_ref: null,
-          value_bool: null,
-        })
-      })
-    })
-
+    // `boolean` renders the plain text input. It used to coerce anything that
+    // isn't the literal 'true' to `value_bool: false`, discarding the user's
+    // text: the inline path refuses the commit and says so, as it does for an
+    // unparseable number.
     it('commits a boolean-typed inline edit through value_bool for the literal true/false', async () => {
       const setEditingProp = vi.fn()
       render(
@@ -718,9 +714,7 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: 'maybe' } })
       fireEvent.blur(input)
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Invalid boolean value — use true or false')
-      })
+      await expectRefused('Invalid boolean value — use true or false', 'maybe', setEditingProp)
       // The stored `value_bool: true` must survive: no write at all, rather
       // than a silent overwrite with `false`.
       expect(mockSetProperty).not.toHaveBeenCalled()
@@ -771,8 +765,80 @@ describe('BlockPropertyEditor', () => {
       // Neither the new-key write NOR the old-key clear may run: the original
       // `effort` row survives untouched.
       expect(mockSetProperty).not.toHaveBeenCalled()
-      expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
-      expect(setEditingKey).toHaveBeenCalledWith(null)
+      await expectRefused('Failed to rename property', 'duration', setEditingKey)
+    })
+
+    it('says which signs a key takes while it is typed, and Enter keeps the field open', async () => {
+      const setEditingKey = vi.fn()
+      render(
+        <BlockPropertyEditor
+          {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' }, setEditingKey })}
+        />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'año' } })
+      expect(input).toHaveAccessibleDescription(t('propertiesView.keySigns'))
+      expect(input).toBeInvalid()
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(input).toHaveFocus()
+      expect(mockGetProperties).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: 'effort' } })
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(input).toBeValid()
+    })
+
+    it('renames to a key with hyphens for the spaces typed', async () => {
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [{ key: 'effort', value_text: '2h' }],
+      })
+      render(
+        <BlockPropertyEditor {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' } })} />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'time spent' } })
+      fireEvent.blur(input)
+
+      await waitFor(() =>
+        expect(mockSetProperty).toHaveBeenCalledWith(
+          'BLOCK_1',
+          'time-spent',
+          expect.objectContaining({ value_text: '2h' }),
+        ),
+      )
+      await waitFor(() => expect(mockDeleteProperty).toHaveBeenCalledWith('BLOCK_1', 'effort'))
+    })
+
+    it.each([
+      ['Reading time', 'reading_time'],
+      ['read-time', 'read-time'],
+    ])('renames to %s as %s, the property of that name if there is one', async (typed, key) => {
+      mockListPropertyDefs.mockResolvedValue({
+        status: 'ok',
+        data: {
+          items: [{ key: 'reading_time' }, { key: 'read_time' }],
+          next_cursor: null,
+          has_more: false,
+        },
+      })
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [{ key: 'read_time', value_text: '2h' }],
+      })
+      const editingKey = { oldKey: 'read_time', value: '2h' }
+      render(<BlockPropertyEditor {...makeProps({ editingKey })} />)
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: typed } })
+      fireEvent.blur(input)
+
+      await waitFor(() =>
+        expect(mockSetProperty).toHaveBeenCalledWith(
+          'BLOCK_1',
+          key,
+          expect.objectContaining({ value_text: '2h' }),
+        ),
+      )
     })
 
     it('aborts the rename when getProperties returns an error result', async () => {
@@ -790,11 +856,8 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: 'duration' } })
       fireEvent.blur(input)
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
-      })
+      await expectRefused('Failed to rename property', 'duration', setEditingKey)
       expect(mockSetProperty).not.toHaveBeenCalled()
-      expect(setEditingKey).toHaveBeenCalledWith(null)
     })
 
     it('aborts the rename when getProperties rejects', async () => {
@@ -812,11 +875,8 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: 'duration' } })
       fireEvent.blur(input)
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
-      })
+      await expectRefused('Failed to rename property', 'duration', setEditingKey)
       expect(mockSetProperty).not.toHaveBeenCalled()
-      expect(setEditingKey).toHaveBeenCalledWith(null)
     })
 
     it('carries the typed value_date column over on key rename instead of nulling it', async () => {
@@ -1000,9 +1060,9 @@ describe('BlockPropertyEditor', () => {
         })
       })
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Invalid boolean value — use true or false')
-      })
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Invalid boolean value — use true or false',
+      )
       expect(mockSetProperty).not.toHaveBeenCalled()
     })
   })
@@ -1520,7 +1580,7 @@ describe('BlockPropertyEditor', () => {
 
     // The other arm: the fixture must still be able to FAIL a rename, or the
     // test above would pass against a mock that simply says yes again.
-    it('surfaces the failure toast when the carried write is genuinely rejected', async () => {
+    it('says the failure when the carried write is genuinely rejected', async () => {
       installDefinitionRegistry([])
       mockGetProperties.mockResolvedValue({
         status: 'ok',
@@ -1545,9 +1605,7 @@ describe('BlockPropertyEditor', () => {
         fireEvent.blur(keyInput)
       })
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
-      })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Failed to rename property')
       // The carried write failed, so the old key must SURVIVE — a rename that
       // could not write the new key must not delete the original.
       expect(mockDeleteProperty).not.toHaveBeenCalled()
@@ -1679,9 +1737,7 @@ describe('BlockPropertyEditor', () => {
           fireEvent.blur(keyInput)
         })
 
-        await waitFor(() => {
-          expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
-        })
+        expect(await screen.findByRole('alert')).toHaveTextContent('Failed to rename property')
         // The copy did happen — this is not passing by never declaring.
         expect(mockCreatePropertyDef).toHaveBeenCalledWith(
           'SPACE_1',
@@ -1805,9 +1861,7 @@ describe('BlockPropertyEditor', () => {
           fireEvent.blur(keyInput)
         })
 
-        await waitFor(() => {
-          expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
-        })
+        expect(await screen.findByRole('alert')).toHaveTextContent('Failed to rename property')
         expect(mockCreatePropertyDef).not.toHaveBeenCalled()
         expect(defs.has('repeat')).toBe(false)
       })
@@ -1838,9 +1892,7 @@ describe('BlockPropertyEditor', () => {
           fireEvent.blur(keyInput)
         })
 
-        await waitFor(() => {
-          expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
-        })
+        expect(await screen.findByRole('alert')).toHaveTextContent('Failed to rename property')
         expect(mockCreatePropertyDef).not.toHaveBeenCalled()
         expect(mockDeletePropertyDef).not.toHaveBeenCalled()
         expect(defs.has('effortPoints')).toBe(true)
@@ -1886,9 +1938,13 @@ describe('BlockPropertyEditor', () => {
       ['repeat-count', '3', 'number'],
     ] as const)('clears a %s chip by deleting it', async (key, value, valueType) => {
       render(<BlockPropertyEditor {...makeProps({ editingProp: { key, value }, valueType })} />)
-      const input = screen.getByRole('textbox')
-      fireEvent.change(input, { target: { value: '' } })
-      fireEvent.blur(input)
+      if (valueType === 'date') {
+        fireEvent.click(await screen.findByRole('button', { name: t('dateChip.clear') }))
+      } else {
+        const input = screen.getByRole('textbox')
+        fireEvent.change(input, { target: { value: '' } })
+        fireEvent.blur(input)
+      }
 
       await waitFor(() => {
         expect(mockDeleteProperty).toHaveBeenCalledWith('BLOCK_1', key)
@@ -1908,9 +1964,7 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: '' } })
       fireEvent.blur(input)
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Failed to save property')
-      })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Failed to save property')
     })
   })
 
@@ -2138,7 +2192,7 @@ describe('BlockPropertyEditor', () => {
 
     // The browser sends the outside click's pointerdown before it blurs the
     // field, and React hears no blur from a field it is removing.
-    it('saves a typed value on an outside click, and closes again once the save answers', async () => {
+    it('saves a typed value on an outside click, and closes once the save answers', async () => {
       let answer: (value: Awaited<ReturnType<typeof defaultSetProperty>>) => void = () => {}
       mockSetProperty.mockImplementation(
         () =>
@@ -2147,7 +2201,7 @@ describe('BlockPropertyEditor', () => {
           }),
       )
       const setEditingProp = vi.fn()
-      const { rerender } = render(
+      render(
         <BlockPropertyEditor
           {...makeProps({ editingProp: { key: 'effort', value: '2h' }, setEditingProp })}
         />,
@@ -2161,11 +2215,8 @@ describe('BlockPropertyEditor', () => {
         'effort',
         expect.objectContaining({ value_text: '4h' }),
       )
-      expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
-      rerender(<BlockPropertyEditor {...makeProps({ setEditingProp })} />)
-
-      // Page mode reads the chips on a close: one before the write alone would show the old value.
-      setEditingProp.mockClear()
+      // Page mode reads the chips on a close: one before the write would show the old value.
+      expect(setEditingProp).not.toHaveBeenCalled()
       await act(async () => answer({ status: 'ok', data: {} as never }))
       expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
     })
@@ -2290,7 +2341,7 @@ describe('BlockPropertyEditor', () => {
         ],
       })
       const setEditingKey = vi.fn()
-      const { rerender } = render(
+      render(
         <BlockPropertyEditor
           {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' }, setEditingKey })}
         />,
@@ -2299,28 +2350,82 @@ describe('BlockPropertyEditor', () => {
 
       fireEvent.pointerDown(document.body)
 
-      expect(setEditingKey).toHaveBeenCalledExactlyOnceWith(null)
-      rerender(<BlockPropertyEditor {...makeProps({ setEditingKey })} />)
       await waitFor(() => expect(mockDeleteProperty).toHaveBeenCalledWith('BLOCK_1', 'effort'))
       expect(mockSetProperty).toHaveBeenCalledExactlyOnceWith(
         'BLOCK_1',
         'time',
         expect.objectContaining({ value_text: '2h' }),
       )
-      await waitFor(() => expect(setEditingKey).toHaveBeenCalledTimes(2))
-      expect(setEditingKey).toHaveBeenLastCalledWith(null)
+      await waitFor(() => expect(setEditingKey).toHaveBeenCalledExactlyOnceWith(null))
     })
 
-    it('Escape still discards a typed value and a typed key', () => {
+    it('a refusal that comes after another chip was opened is said in a toast', async () => {
+      let refuse: (reason: Error) => void = () => {}
+      mockSetProperty.mockReturnValue(new Promise((_, reject) => (refuse = reject)))
+      const { rerender } = render(
+        <BlockPropertyEditor {...makeProps({ editingProp: { key: 'effort', value: '2h' } })} />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: '4h' } })
+      fireEvent.blur(input)
+      await waitFor(() => expect(mockSetProperty).toHaveBeenCalledOnce())
+      rerender(
+        <BlockPropertyEditor {...makeProps({ editingProp: { key: 'room', value: 'A1' } })} />,
+      )
+      await act(async () => refuse(new Error('locked')))
+
+      expect(mockToastError).toHaveBeenCalledWith('Failed to save property')
+      expect(screen.getByRole('textbox')).toHaveValue('A1')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('Enter in a chip saves while another chip’s save still runs', async () => {
+      const answers: (() => void)[] = []
+      mockSetProperty.mockImplementation(
+        () => new Promise((resolve) => answers.push(() => resolve({ status: 'ok', data: {} }))),
+      )
+      const setEditingProp = vi.fn()
+      const chip = (key: string, value: string) => (
+        <BlockPropertyEditor {...makeProps({ editingProp: { key, value }, setEditingProp })} />
+      )
+      const type = (value: string) => {
+        fireEvent.change(screen.getByRole('textbox'), { target: { value } })
+        fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+      }
+      const { rerender } = render(chip('effort', '2h'))
+      type('4h')
+      rerender(chip('room', 'A1'))
+      type('B2')
+      expect(mockSetProperty.mock.calls.map(([, key]) => key)).toEqual(['effort', 'room'])
+      // The first answer leaves the second chip's own save in charge of its popup.
+      await act(async () => answers[0]?.())
+      fireEvent.pointerDown(document.body)
+      expect(setEditingProp).not.toHaveBeenCalled()
+      expect(mockSetProperty).toHaveBeenCalledTimes(2)
+      await act(async () => answers[1]?.())
+      expect(setEditingProp).toHaveBeenCalledExactlyOnceWith(null)
+    })
+
+    it('text typed before its definition lands stays in its field', () => {
+      const editingProp = { key: 'deadline', value: '2026-08-01' }
+      const { rerender } = render(
+        <BlockPropertyEditor {...makeProps({ editingProp, valueType: null })} />,
+      )
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: '2026-09-15' } })
+      rerender(<BlockPropertyEditor {...makeProps({ editingProp, valueType: 'date' })} />)
+      expect(input).toBeInTheDocument()
+      expect(input).toHaveValue('2026-09-15')
+    })
+
+    it.each(['value', 'key'])('Escape discards a typed %s', (part) => {
       function Host() {
-        const [prop, setProp] = useState<BlockPropertyEditorProps['editingProp']>({
-          key: 'effort',
-          value: '2h',
-        })
-        const [key, setKey] = useState<BlockPropertyEditorProps['editingKey']>({
-          oldKey: 'effort',
-          value: '2h',
-        })
+        const [prop, setProp] = useState<BlockPropertyEditorProps['editingProp']>(
+          part === 'value' ? { key: 'effort', value: '2h' } : null,
+        )
+        const [key, setKey] = useState<BlockPropertyEditorProps['editingKey']>(
+          part === 'key' ? { oldKey: 'effort', value: '2h' } : null,
+        )
         return (
           <BlockPropertyEditor
             {...makeProps({
@@ -2333,10 +2438,9 @@ describe('BlockPropertyEditor', () => {
         )
       }
       render(<Host />)
-      for (const input of screen.getAllByRole('textbox')) {
-        fireEvent.change(input, { target: { value: 'typed' } })
-        fireEvent.keyDown(input, { key: 'Escape' })
-      }
+      const input = screen.getByRole('textbox')
+      fireEvent.change(input, { target: { value: 'typed' } })
+      fireEvent.keyDown(input, { key: 'Escape' })
 
       expect(screen.queryAllByRole('textbox')).toHaveLength(0)
       expect(mockSetProperty).not.toHaveBeenCalled()
@@ -2843,7 +2947,7 @@ describe('BlockPropertyEditor', () => {
       expect(mockSetProperty).not.toHaveBeenCalled()
     })
 
-    it('shows toast on rename error', async () => {
+    it('says a rename error under the field', async () => {
       // The old key's row must resolve, otherwise the rename aborts before it
       // ever reaches `setProperty` (see the getProperties-miss test above) and
       // this would pass without exercising the write-failure path at all.
@@ -2874,9 +2978,39 @@ describe('BlockPropertyEditor', () => {
       fireEvent.change(input, { target: { value: 'time' } })
       fireEvent.blur(input)
 
-      await waitFor(() => {
-        expect(mockToastError).toHaveBeenCalledWith('Failed to rename property')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Failed to rename property')
+    })
+
+    it('writes nothing onto a key the block holds, and says so', async () => {
+      const row = (key: string, value_text: string) => ({
+        key,
+        value_text,
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
       })
+      mockGetProperties.mockResolvedValue({
+        status: 'ok',
+        data: [row('effort', '2h'), row('website', 'example.com')],
+      })
+      const setEditingKey = vi.fn()
+      render(
+        <BlockPropertyEditor
+          {...makeProps({ editingKey: { oldKey: 'effort', value: '2h' }, setEditingKey })}
+        />,
+      )
+      const input = screen.getByRole('textbox', { name: t('property.rename') })
+      fireEvent.change(input, { target: { value: 'website' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      await expectRefused('This line already has Website.', 'website', setEditingKey)
+      expect(mockSetProperty).not.toHaveBeenCalled()
+      expect(mockDeleteProperty).not.toHaveBeenCalled()
+      expect(mockCreatePropertyDef).not.toHaveBeenCalled()
+      // The refused text is left behind by the next press outside.
+      fireEvent.pointerDown(document.body)
+      await waitFor(() => expect(setEditingKey).toHaveBeenCalledExactlyOnceWith(null))
     })
 
     it('closes on Escape key', () => {

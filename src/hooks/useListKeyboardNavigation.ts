@@ -23,6 +23,8 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 
+import { type ChordEvent, chordKey } from '@/lib/keyboard-config/match'
+
 export interface UseListKeyboardNavigationOptions {
   /** Number of items in the list */
   itemCount: number
@@ -111,8 +113,13 @@ export function resolveNavOptions(options: UseListKeyboardNavigationOptions): Re
 // Dispatch infrastructure
 // ---------------------------------------------------------------------------
 
-interface KeyLike {
-  key: string
+type Modifiers = Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>
+
+/** Whether a key is pressed with a modifier: Ctrl+Enter is another key than Enter. */
+export const hasModifier = (e: Modifiers): boolean =>
+  e.ctrlKey || e.metaKey || e.altKey || e.shiftKey
+
+interface KeyLike extends ChordEvent {
   defaultPrevented: boolean
   preventDefault: () => void
 }
@@ -163,12 +170,12 @@ function stepNext(prev: number, o: ResolvedNavOptions): number {
 const KEY_RULES: readonly KeyRule[] = [
   // Previous: ArrowUp / ArrowLeft (horizontal) / k (vim, non-horizontal)
   {
-    matches: (e, o) => isPrevKey(e.key, o),
+    matches: (e, o) => isPrevKey(chordKey(e), o),
     apply: (setIndex, o) => setIndex((prev) => stepPrev(prev, o)),
   },
   // Next: ArrowDown / ArrowRight (horizontal) / j (vim, non-horizontal)
   {
-    matches: (e, o) => isNextKey(e.key, o),
+    matches: (e, o) => isNextKey(chordKey(e), o),
     apply: (setIndex, o) => setIndex((prev) => stepNext(prev, o)),
   },
   // Home → first item
@@ -197,7 +204,9 @@ const KEY_RULES: readonly KeyRule[] = [
   // on the key itself has prevented its default; selecting too would act twice.
   {
     matches: (e, o) =>
-      (e.key === 'Enter' || e.key === ' ') && o.onSelect !== undefined && !e.defaultPrevented,
+      ((e.key === 'Enter' && !hasModifier(e)) || e.key === ' ') &&
+      o.onSelect !== undefined &&
+      !e.defaultPrevented,
     apply: (_setIndex, o, focusedIndex) => o.onSelect?.(focusedIndex),
     selects: true,
   },

@@ -2160,7 +2160,12 @@ describe('a drag to another day (#7616)', () => {
       } as never),
     )
     const collide = (y: number, x = 10) =>
-      result.current.collisionDetection({ pointerCoordinates: { x, y } } as never)
+      result.current.collisionDetection({
+        pointerCoordinates: { x, y },
+        active: { id },
+        droppableRects: new Map(),
+        collisionRect: new DOMRect(0, 0, 100, 20),
+      } as never)
     return { result, params, collide }
   }
   type Lifted = ReturnType<typeof lift>

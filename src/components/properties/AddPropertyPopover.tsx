@@ -3,10 +3,12 @@
  * existing definitions, or from one it creates in the active space.
  */
 
+import type { TFunction } from 'i18next'
 import { Plus } from 'lucide-react'
 import { useCallback, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useMatchMark } from '@/components/properties/use-match-mark'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -27,10 +29,12 @@ import {
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { isInternalPropertyKey } from '@/lib/block-utils'
+import { INTERNAL_PROPERTY_KEYS, isInternalPropertyKey } from '@/lib/block-utils'
 import { foldForSearch, matchesSearchFolded } from '@/lib/fold-for-search'
+import { isInlinePropertyKey, knownSpelling, typedPropertyKey } from '@/lib/inline-property-parse'
 import { keepFocusThatMovedOn } from '@/lib/keep-focus-that-moved-on'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
+import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { formatPropertyName, selectOptionsJson, valueTypeLabel } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
@@ -57,6 +61,15 @@ export interface AddPropertyPopoverProps {
   disabledTooltip?: string
   /** The trigger is a bare plus, without its words. */
   iconOnly?: boolean
+}
+
+/** Why `key` is no name for a new property, or null when it is one. */
+function refusedKey(key: string, t: TFunction): string | null {
+  if (key === '') return null
+  if (isInternalPropertyKey(knownSpelling(key, INTERNAL_PROPERTY_KEYS))) {
+    return t('propertiesView.reservedKey', { key })
+  }
+  return isInlinePropertyKey(key) ? null : t('propertiesView.keySigns')
 }
 
 export function AddPropertyPopover({
@@ -96,30 +109,51 @@ export function AddPropertyPopover({
     [isControlled, controlledOnOpenChange],
   )
 
-  const newKey = defSearch.trim()
+  // A name that is another spelling of a property's is that property.
+  const newKey = knownSpelling(typedPropertyKey(defSearch), [
+    ...definitions.map((d) => d.key),
+    ...heldKeys,
+    ...NON_DELETABLE_PROPERTIES,
+  ])
 
   // Unicode-aware fold. Both the filter and the
   // "exists-exact-match" check must agree on Unicode equivalence
   // (`café-visits` matching `cafe`), otherwise the picker shows
   // the matching definition AND the `t('pageProperty.createButton')`
   // suggestion at the same time.
-  const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, defSearch))
+  const filteredDefs = definitions.filter((d) => matchesSearchFolded(d.key, newKey))
 
-  const typedKey = foldForSearch(defSearch.trim())
+  const typedKey = foldForSearch(newKey)
   const searchMatchesExistingDef = definitions.some((d) => foldForSearch(d.key) === typedKey)
+  const keyError = searchMatchesExistingDef ? null : refusedKey(newKey, t)
 
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
-      await onAdd(def)
+      // First, for the row it adds to take the focus: a sheet, the picker of a phone, holds it.
       setPopoverOpen(false)
       setDefSearch('')
+      await onAdd(def)
     },
     [onAdd, setPopoverOpen],
   )
 
-  const handleCreateDef = useCallback(async () => {
+  // Marked once something is typed: the key of that very name, else the first
+  // match, and none for one already there.
+  const exact = filteredDefs.findIndex((d) => foldForSearch(d.key) === typedKey)
+  const isHeld = exact === -1 && heldKeys.some((key) => foldForSearch(key) === typedKey)
+  const { rowProps, fieldProps } = useMatchMark({
+    search: defSearch,
+    itemCount: filteredDefs.length,
+    start: typedKey === '' || isHeld ? -1 : Math.max(exact, 0),
+    onTake: (index) => {
+      const def = filteredDefs[index]
+      if (def) void handleAddFromDef(def)
+    },
+  })
+
+  const handleCreateDef = async () => {
     if (spaceId === null) return
-    const key = defSearch.trim()
+    const key = newKey
     try {
       const def = unwrap(
         await commands.createPropertyDef(
@@ -149,7 +183,7 @@ export function AddPropertyPopover({
     setNewDefType('text')
     setNewDefOptions('')
     setNewDefSeveral(false)
-  }, [defSearch, newDefType, newDefOptionsJson, newDefMultiple, spaceId, onAdd, t, setPopoverOpen])
+  }
 
   const triggerButton = (
     <Button
@@ -187,27 +221,19 @@ export function AddPropertyPopover({
           setDefSearch(e.target.value)
           setCreatingDef(false)
         }}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing || typedKey === '') return
-          const exact = filteredDefs.find((d) => foldForSearch(d.key) === typedKey)
-          if (!exact && heldKeys.some((key) => foldForSearch(key) === typedKey)) return
-          const match = exact ?? filteredDefs[0]
-          if (match === undefined) return
-          // Or the key goes on to press the button the closing picker hands the focus to.
-          e.preventDefault()
-          void handleAddFromDef(match)
-        }}
+        {...fieldProps}
         aria-label={t('pageProperty.searchLabel')}
-        aria-invalid={isInternalPropertyKey(newKey)}
-        aria-describedby={isInternalPropertyKey(newKey) ? 'property-key-reserved' : undefined}
+        aria-invalid={keyError !== null}
+        aria-describedby={keyError === null ? undefined : 'property-key-error'}
       />
       <ScrollArea className="max-h-[min(240px,40vh)]">
-        {filteredDefs.map((def) => (
+        {filteredDefs.map((def, index) => (
           <Button
             key={def.key}
+            {...rowProps(index)}
             variant="ghost"
             size="sm"
-            className="w-full justify-start gap-2"
+            className="w-full justify-start gap-2 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
             onClick={() => void handleAddFromDef(def)}
           >
             <span className="flex-1 text-left">{formatPropertyName(def.key)}</span>
@@ -218,15 +244,11 @@ export function AddPropertyPopover({
         ))}
       </ScrollArea>
 
-      {isInternalPropertyKey(newKey) && (
-        <FieldError id="property-key-reserved">
-          {t('propertiesView.reservedKey', { key: newKey })}
-        </FieldError>
-      )}
+      {keyError !== null && <FieldError id="property-key-error">{keyError}</FieldError>}
 
       {/* "Create new definition" prompt —  sub-fix 7: surface the
           default value type so users know what they get when clicking. */}
-      {newKey && !isInternalPropertyKey(newKey) && !searchMatchesExistingDef && !creatingDef && (
+      {newKey && keyError === null && !searchMatchesExistingDef && !creatingDef && (
         <Button
           variant="ghost"
           size="sm"

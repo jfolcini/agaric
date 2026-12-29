@@ -24,10 +24,12 @@ import { unwrap } from '@/lib/app-error'
 import { type AdoptionPreview, type ImportAnchor, type ImportMerge, commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t, type UiCopy } from '@/lib/i18n'
+import { foldPropertyKey } from '@/lib/inline-property-parse'
 import { importMarkdown } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
+import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 import { type ImportUnit } from '@/lib/vault-import'
 import { useNavigationStore } from '@/stores/navigation'
@@ -321,6 +323,30 @@ async function linkImported(
   }
 }
 
+/**
+ * What declares the keys a note gives dates to as dates in `spaceId`, but for
+ * those the space has a definition for, as {@link foldPropertyKey} folds them.
+ * Refused, as for a key blocks of the space hold text under, a key's values
+ * import as text.
+ */
+function dateKeyDeclarer(spaceId: string): (keys?: readonly string[]) => Promise<void> {
+  let known: Set<string> | undefined
+  return async (keys = []) => {
+    if (keys.length === 0) return
+    known ??= new Set((await listAllPropertyDefs(spaceId)).map((def) => foldPropertyKey(def.key)))
+    for (const key of keys) {
+      const folded = foldPropertyKey(key)
+      if (known.has(folded)) continue
+      known.add(folded)
+      try {
+        unwrap(await commands.createPropertyDef(spaceId, key, 'date', null, null, null))
+      } catch (err) {
+        logger.warn('DataSettingsTab', 'an imported date property was not declared', { key }, err)
+      }
+    }
+  }
+}
+
 /** Each of `imported` read from a folder's file, by that file's path. */
 function folderNotes(
   imported: readonly { unit: ImportUnit; pageId: string }[],
@@ -475,6 +501,7 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
     // A folder's notes link into one another once all of them are imported.
     const anchors: ImportAnchor[] = []
     const deferred: string[] = []
+    const declareDateKeys = dateKeyDeclarer(spaceId)
     for (const unit of units) {
       // Check the abort flag BETWEEN units. The currently in-flight
       // `importMarkdown` (if any) still completes, but no further units are
@@ -491,7 +518,9 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
         currentFileBlocksTotal: 0,
       })
       try {
-        const { content, path, dialect, vaultFiles, vaultNotes } = await unit.load()
+        const note = await unit.load()
+        const { content, path, dialect, vaultFiles, vaultNotes } = note
+        await declareDateKeys(note.dateKeys)
         const result = await importMarkdown(
           content,
           path,
@@ -541,7 +570,7 @@ export async function runImport(opts: RunOptions): Promise<RunOutcome> {
         }
         totalBlocks += result.blocks_created
         totalProps += result.properties_set
-        allWarnings.push(...result.warnings)
+        allWarnings.push(...[note.warnings, result.warnings].flatMap((each) => each ?? []))
         anchors.push(...result.anchors)
         deferred.push(...result.deferred)
         succeededFiles += 1

@@ -15,6 +15,7 @@ import { axe } from 'vitest-axe'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import {
   SCOPE,
+  seedBlock,
   seedCanvas,
   setText,
   sizeCanvasViewport,
@@ -643,6 +644,30 @@ describe('CanvasView delete', () => {
       expect([alpha, beta, gamma].map(isLive)).toEqual([true, true, true])
     },
   )
+
+  it('says how many blocks under the cards went too, with an Undo that brings all back', async () => {
+    const { pageId, alpha } = await openBoard()
+    const child = seedBlock(alpha, 'Child')
+    const grandchild = seedBlock(child, 'Grandchild')
+    await act(async () => getPageStore(pageId)?.getState().load())
+    click(card('Gamma'))
+    fireEvent.keyDown(viewport(), { key: 'Delete' })
+    await waitFor(() => expect(cardEls()).toHaveLength(2))
+    // Nothing lay under Gamma.
+    expect(toast.success).not.toHaveBeenCalled()
+
+    click(cardEls()[0] as HTMLElement)
+    fireEvent.keyDown(viewport(), { key: 'Delete' })
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    expect([alpha, child, grandchild].map(isLive)).toEqual([false, false, false])
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] ?? []
+    expect(message).toBe(t('canvas.nestedDeleted', { count: 2 }))
+    const undo = options?.action as unknown as { onClick: () => void }
+    await act(async () => undo.onClick())
+    await waitFor(() => expect([alpha, child, grandchild].map(isLive)).toEqual([true, true, true]))
+    await waitFor(() => expect(cardEls()).toHaveLength(2))
+  })
 
   it('a page nested under a deleted card is no longer offered by a warm `[[` picker', async () => {
     const { alpha } = await openBoard()

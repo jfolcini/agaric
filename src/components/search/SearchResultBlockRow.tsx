@@ -3,8 +3,7 @@
  * Listbox.
  *
  * Renders the matched block's snippet (with `<mark>` highlights via
- * `SnippetHighlight`); for a short term, which carries match offsets instead,
- * the block's raw content with those marked; and when the row has neither (a
+ * `SnippetHighlight`); when the row has none (a
  * filter-only search), the block's text as a static block shows it, inline:
  * not its Markdown. Each row is the `role="option"`
  * `<li>` itself — the click handler sits on the `<li>` so axe's
@@ -19,7 +18,7 @@
  */
 
 import type React from 'react'
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { NewTabTarget } from '@/components/common/NewTabTarget'
@@ -30,15 +29,17 @@ import { SnippetHighlight } from '@/components/search/SnippetHighlight'
 import { Badge } from '@/components/ui/badge'
 import { listRowVariants, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { Spinner } from '@/components/ui/spinner'
+import { useOpenInBackgroundTab } from '@/hooks/useOpenInBackgroundTab'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
-import type { MatchOffset, SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
+import type { SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
 import { cn } from '@/lib/utils'
 
 export interface SearchResultBlockRowProps {
   row: SearchBlockRowT
   isFocused: boolean
   onClick: () => void
-  /** The page the row belongs to, which a middle click opens in a background tab. */
+  /** The page the row opens, which a middle click or Ctrl/Cmd+click opens in a background tab. */
   page?: { id: string; title: string } | undefined
   /** Whether the row is currently waiting on a navigation IPC. */
   loading?: boolean
@@ -64,45 +65,11 @@ export interface SearchResultBlockRowProps {
   dataIndex?: number
 }
 
-/**
- * Split `content` into alternating plain spans and `<mark>`
- * highlight runs from a list of UTF-16 offset pairs. NO
- * `dangerouslySetInnerHTML`; React renders each fragment as its own
- * node so axe + react-dom escape every span.
- *
- * Out-of-range / overlapping / inverted offsets are skipped defensively
- * — the backend caps the offset count and sorts in match order, but a
- * malformed payload (e.g. from an older bundle) must never throw.
- */
-function renderOffsetHighlights(content: string, offsets: ReadonlyArray<MatchOffset>) {
-  const len = content.length
-  const out: React.ReactNode[] = []
-  let cursor = 0
-  for (let i = 0; i < offsets.length; i++) {
-    const o = offsets[i]
-    if (!o) continue
-    const start = Math.max(0, Math.min(len, o.start))
-    const end = Math.max(start, Math.min(len, o.end))
-    if (end <= cursor || start === end) continue
-    if (start > cursor) {
-      out.push(<span key={`p${cursor}`}>{content.slice(cursor, start)}</span>)
-    }
-    out.push(
-      // Route through the shared `.search-result-mark` treatment so
-      // the offset-highlighted row reads as the SAME colour as its
-      // `SnippetHighlight` sibling inside the one listbox, instead of a
-      // hand-coded yellow that diverged.
-      <mark key={`m${start}`} className="search-result-mark">
-        {content.slice(start, end)}
-      </mark>,
-    )
-    cursor = end
-  }
-  if (cursor < len) {
-    out.push(<span key={`p${cursor}`}>{content.slice(cursor)}</span>)
-  }
-  return out
-}
+/** The letters before the match that leave it in sight on the two lines of a narrow row. */
+const PHONE_LEAD = 60
+const DESKTOP_LEAD = 110
+/** Where a priority and dates stand beside the text. */
+const MARKED_LEAD = 40
 
 function SearchResultBlockRowImpl({
   row,
@@ -117,21 +84,20 @@ function SearchResultBlockRowImpl({
 }: SearchResultBlockRowProps): React.ReactElement {
   const { t } = useTranslation()
   const richCallbacks = useRichContentCallbacks()
-  const hasOffsets =
-    row.match_offsets != null && row.match_offsets.length > 0 && row.content != null
-  const hasSnippet = !hasOffsets && row.snippet != null && row.snippet.length > 0
-  // Derive the offset-driven React nodes once per row.
-  // Inputs change only when the row identity / offsets change.
-  const offsetNodes = useMemo(() => {
-    if (!hasOffsets || row.content == null) return null
-    return renderOffsetHighlights(row.content, row.match_offsets ?? [])
-  }, [hasOffsets, row.content, row.match_offsets])
+  const openInBackgroundTab = useOpenInBackgroundTab()
+  const phoneLayout = usePhoneLayout()
 
-  function handleClick() {
+  function handleClick(e: React.MouseEvent) {
     if (loading) return
+    if ((e.ctrlKey || e.metaKey) && page && openInBackgroundTab) {
+      openInBackgroundTab(page.id, page.title, row.id === page.id ? undefined : row.id)
+      return
+    }
     onClick()
   }
 
+  const marked = hasTaskMarks(row)
+  const desktopLead = marked ? MARKED_LEAD : DESKTOP_LEAD
   const li = (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- tabIndex={-1} keeps the row out of the focus path; keyboard activation flows through the parent combobox's input via aria-activedescendant per the WAI-ARIA 1.2 combobox pattern
     <li
@@ -150,7 +116,7 @@ function SearchResultBlockRowImpl({
           density: 'compact',
           className: 'list-none gap-2 text-sm cursor-pointer',
         }),
-        hasTaskMarks(row) && 'two-line:items-start',
+        marked && 'two-line:items-start',
         'active:bg-accent/70',
         isFocused && 'list-cursor',
         loading && 'opacity-60 cursor-progress',
@@ -165,12 +131,14 @@ function SearchResultBlockRowImpl({
       )}
       <div className={ROW_BODY_CLASS}>
         <span className={cn(ROW_TEXT_CLASS, 'text-block-sm line-clamp-2 bidi-plaintext')}>
-          {hasOffsets ? (
-            offsetNodes
-          ) : hasSnippet ? (
-            <SnippetHighlight snippet={row.snippet} />
+          {row.snippet ? (
+            <SnippetHighlight
+              snippet={row.snippet}
+              maxLead={phoneLayout ? PHONE_LEAD : desktopLead}
+              wholeWhenWide={!marked}
+            />
           ) : row.content ? (
-            // A filter-only search, which sends no snippet and no offsets. The
+            // A filter-only search, which sends no snippet. The
             // whole row is the click target, so its chips stay inert.
             renderRichContent(row.content, { inline: true, interactive: false, ...richCallbacks })
           ) : (
@@ -228,7 +196,6 @@ export const SearchResultBlockRow = memo(
     prev.row.id === next.row.id &&
     prev.row.content === next.row.content &&
     prev.row.snippet === next.row.snippet &&
-    prev.row.match_offsets === next.row.match_offsets &&
     prev.row.todo_state === next.row.todo_state &&
     prev.row.priority === next.row.priority &&
     prev.row.due_date === next.row.due_date &&

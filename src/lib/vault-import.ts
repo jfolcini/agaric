@@ -25,7 +25,7 @@ import {
   sanitizeNoteTitleToFilename,
 } from '@/lib/enex-import'
 import { formatErrorForDisplay } from '@/lib/error-display'
-import { blobToBase64 } from '@/lib/file-utils'
+import { base64ToBytes, blobToBase64 } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
 import { NOTE_EXTENSIONS, scanAttachmentRefs } from '@/lib/import-attachments'
 import { type JexNote, jexNoteToMarkdown } from '@/lib/jex-import'
@@ -35,6 +35,7 @@ import {
   isLogseqGraph,
   LOGSEQ_CONFIG,
   type LogseqGraph,
+  logseqAliases,
   logseqGraph,
   logseqTagPages,
   logseqTitleProperty,
@@ -87,6 +88,28 @@ function entryBase64(entry: VaultEntry): Promise<string> {
   if (entry instanceof Blob) return blobToBase64(entry)
   if (entry.base64 !== undefined) return entry.base64()
   return Promise.reject(new TypeError(`${entry.name} has no reader`))
+}
+
+/**
+ * The text of a picked note, with a warning when its bytes are not UTF-8: an
+ * older Windows text file is read as Windows-1252, and a UTF-8 one with broken
+ * bytes, which any other letter outside ASCII tells, keeps its `\uFFFD`.
+ */
+async function readNote(entry: VaultEntry): Promise<{ text: string; warnings: string[] }> {
+  const text = await entry.text()
+  if (!text.includes('\uFFFD')) return { text, warnings: [] }
+  const bytes = base64ToBytes(await entryBase64(entry))
+  const name = vaultRelativePath(entry.webkitRelativePath) || entry.name
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return { text, warnings: [] }
+  } catch {
+    if (/[^\p{ASCII}\uFFFD]/u.test(text)) {
+      return { text, warnings: [t('data.importBrokenLetters', { name })] }
+    }
+    const read = new TextDecoder('windows-1252').decode(bytes)
+    return { text: read, warnings: [t('data.importOldEncoding', { name })] }
+  }
 }
 
 /**
@@ -562,6 +585,10 @@ export interface ImportUnit {
     dialect: ImportDialect
     vaultFiles: VaultFile[] | null
     vaultNotes: string[] | null
+    /** What was read of the source other than as it was written. */
+    warnings?: string[]
+    /** The keys of the note's properties that hold dates, which a space without them gets as dates. */
+    dateKeys?: string[]
   }>
 }
 
@@ -664,6 +691,8 @@ interface NamedNotes {
   tags: ReadonlySet<string>
   /** A graph's tag pages ({@link logseqTagPages}). */
   tagPages: ReadonlyMap<string, string>
+  /** The title of the page each alias of a graph names, by the alias lowercased. */
+  aliases: ReadonlyMap<string, string>
 }
 
 /**
@@ -672,7 +701,7 @@ interface NamedNotes {
  */
 async function noteText(file: VaultEntry): Promise<string | null> {
   try {
-    return await file.text()
+    return (await readNote(file)).text
   } catch (err) {
     logger.warn('vault-import', 'a picked note could not be read', { name: file.name }, err)
     return null
@@ -685,7 +714,8 @@ async function noteText(file: VaultEntry): Promise<string | null> {
  * by the `title::` a page names itself by (not in a Notion export) or else its
  * file name, a Markdown page the graph makes a tag as that tag's page, and only
  * one outside a namespace is keyed, since a Logseq link names a whole title.
- * Every note of a graph is read here, for those titles and its tags. A
+ * Every note of a graph is read here, for those titles, its tags and its
+ * pages' aliases, of which a page's own title is none. A
  * `config.edn` that cannot be read fails the whole graph: it says which date
  * each journal is titled as.
  */
@@ -701,6 +731,7 @@ async function nameNotes(
     : undefined
   const graph = logseq ? logseqGraph((await config?.text()) ?? null, relPaths) : null
   const tags = new Set<string>()
+  const aliasesOf: string[][] = []
   const titles = await Promise.all(
     notes.map(async ({ file, extension, path }, index) => {
       const fallback = graph?.titles[index] ?? path.slice(0, -'.md'.length)
@@ -708,8 +739,9 @@ async function nameNotes(
       const text = await noteText(file)
       if (text === null) return fallback
       for (const tag of logseqTagNames(text)) tags.add(tag)
-      const named = extension === '.org' || notion ? null : logseqTitleProperty(text)
-      return named ?? fallback
+      if (extension === '.org' || notion) return fallback
+      aliasesOf[index] = logseqAliases(text)
+      return logseqTitleProperty(text) ?? fallback
     }),
   )
   const tagPages = logseqTagPages(relPaths, titles, tags)
@@ -717,6 +749,15 @@ async function nameNotes(
     const tagPage =
       (relPaths[index] as string).startsWith('pages/') && tagPages.get(title.toLowerCase())
     return `${tagPage || title}.md`
+  })
+  const held = new Set(titles.map((title) => title.toLowerCase()))
+  const aliases = new Map<string, string>()
+  // In the notes' order, not the order they were read in; a note not read is a hole.
+  aliasesOf.forEach((names, index) => {
+    for (const name of names.map((alias) => alias.toLowerCase())) {
+      if (held.has(name) || aliases.has(name)) continue
+      aliases.set(name, (paths[index] as string).slice(0, -'.md'.length))
+    }
   })
   const notesByName = new Map<string, string[]>()
   for (const path of paths) {
@@ -726,7 +767,7 @@ async function nameNotes(
     const name = basename(path).slice(0, -'.md'.length).toLowerCase()
     notesByName.set(name, [...(notesByName.get(name) ?? []), path])
   }
-  return { paths, notesByName, graph, tags, tagPages }
+  return { paths, notesByName, graph, tags, tagPages, aliases }
 }
 
 /** Where the Org links of a pick lead: its `:ID:`s and its Org files' page titles by vault path. */
@@ -811,8 +852,9 @@ export function mdFilesToUnits(
           }
         : importedAs,
     load: async () => {
-      const { paths, notesByName, graph, tags, tagPages } = await naming()
-      const text = await file.text()
+      const { paths, notesByName, graph, tags, tagPages, aliases } = await naming()
+      const { text, warnings } = await readNote(file)
+      let dateKeys: string[] = []
       let content = text
       let org: OrgPage | undefined
       const notePath = vaultRelativePath(file.webkitRelativePath)
@@ -829,7 +871,12 @@ export function mdFilesToUnits(
         content = org.markdown
       } else if (notion && extension === '.md') {
         const name = basename(paths[index] as string).slice(0, -'.md'.length)
-        content = notionToMarkdown(text, name)
+        const page = notionToMarkdown(text, name)
+        content = page.content
+        dateKeys = page.dateKeys
+        for (const line of page.timesDropped) {
+          warnings.push(t('data.importTimeDropped', { name: paths[index] as string, line }))
+        }
       }
       const path = retitle(paths[index] as string, org?.title ?? null)
       if (graph !== null) {
@@ -837,7 +884,7 @@ export function mdFilesToUnits(
         const queries = translateLogseqQueries(content, tags, tagPages)
         content = queries.content
         if (keptQueries) keptQueries.count += queries.kept
-        content = graph.rewrite(content, tagPages)
+        content = graph.rewrite(content, tagPages, aliases)
       }
       // On a vault/folder import, ship matched sibling bytes; a
       // single-file import (no index) has no siblings. A folder note always
@@ -847,7 +894,7 @@ export function mdFilesToUnits(
         vaultIndex == null ? null : await collectVaultFiles(content, noteDir, vaultIndex)
       const vaultNotes = vaultIndex == null ? null : linkedNotePaths(content, notesByName)
       const dialect = logseq || extension === '.org' ? 'LogseqOrg' : 'Markdown'
-      return { content, path, dialect, vaultFiles, vaultNotes }
+      return { content, path, dialect, vaultFiles, vaultNotes, warnings, dateKeys }
     },
   }))
 }

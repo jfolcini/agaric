@@ -2,7 +2,6 @@ import type React from 'react'
 import { Fragment, useEffect, useState } from 'react'
 
 import { renderMermaidBlock } from '@/components/RichContentRenderer/marks/mermaid'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import type { CodeBlockNode } from '@/editor/types'
 
 // `curatedLowlight` bundles highlight.js grammars (~51 kB chunk). It is
@@ -350,13 +349,13 @@ export function renderCodeBlock(block: CodeBlockNode, key: string): React.ReactE
   const language = block.attrs?.language ?? ''
   if (language === 'mermaid') return renderMermaidBlock(code, key)
   return (
-    // Its root writes `dir="ltr"`, which keeps code left to right in a right-to-left block.
-    <ScrollArea key={key} className="bg-muted rounded-md text-block-sm font-mono">
-      <pre className="px-3 py-2">
+    // Code runs left to right in a right-to-left block too.
+    <div key={key} dir="ltr" className="bg-muted rounded-md text-block-sm font-mono">
+      <pre className="px-3 py-2 whitespace-pre-wrap wrap-anywhere">
         <code className={language ? `language-${language} hljs` : 'hljs'}>
           <HighlightedCode code={code} language={language} keyPrefix={`${key}-code`} />
         </code>
       </pre>
-    </ScrollArea>
+    </div>
   )
 }

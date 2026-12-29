@@ -19,6 +19,7 @@
 import { type RefObject, useEffect } from 'react'
 
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
+import { chordKey } from '@/lib/keyboard-config/match'
 
 interface UsePageBrowserKeyboardParams {
   /** Returns `true` when the navigation handler consumed the key. */
@@ -71,7 +72,7 @@ export function usePageBrowserKeyboard({
       )
         return
       if (pressesFocusedControl(e, listRef.current)) return
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+      if ((e.ctrlKey || e.metaKey) && chordKey(e).toLowerCase() === 'a') {
         e.preventDefault()
         selectAllPages()
         return

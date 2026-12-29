@@ -187,6 +187,8 @@ vi.mock('d3-zoom', async (importOriginal) => ({
   zoom: vi.fn(() => ({
     extent: vi.fn().mockReturnThis(),
     scaleExtent: vi.fn().mockReturnThis(),
+    wheelDelta: vi.fn().mockReturnThis(),
+    filter: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
     scaleBy: vi.fn(),
     transform: vi.fn(),
@@ -196,6 +198,7 @@ vi.mock('d3-zoom', async (importOriginal) => ({
 
 vi.mock('d3-drag', () => ({
   drag: vi.fn(() => ({
+    touchable: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
   })),
 }))
@@ -2231,7 +2234,8 @@ describe('kept graph layout (#5434)', () => {
   // d3-zoom is mocked in this file, so a transform is its plain fields.
   function layoutAt(x: number): GraphLayout {
     const transform = { k: 1, x, y: 0 } as GraphLayout['transform']
-    return { positions: new Map([['page-1', { x, y: 0 }]]), transform, settled: false }
+    const positions = new Map([['page-1', { x, y: 0 }]])
+    return { positions, transform, fitted: false, width: 800, height: 600, settled: false }
   }
 
   /** The node list of the newest worker's `start`. */

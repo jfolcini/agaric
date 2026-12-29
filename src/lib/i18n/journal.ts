@@ -125,7 +125,7 @@ export const journal: Record<string, string> = {
   // Translators: Journal Month view: screen-reader suffix after a day cell's full date, e.g.
   // "Monday, June 17, 2026, has notes, 2 agenda items, 1 reference". Starts lowercase; joined
   // with commas. "has notes" = the day has a journal page.
-  // Agenda items = tasks dated that day; references = links to that day.
+  // Agenda items = tasks for that day and other lines dated that day; references = links to that day.
   'journal.dayCellHasNotes': 'has notes',
   'journal.dayCellAgendaCount_one': '{{count}} agenda item',
   'journal.dayCellAgendaCount_other': '{{count}} agenda items',
@@ -148,6 +148,15 @@ export const journal: Record<string, string> = {
   'journal.chooseMonth': 'Choose month',
   'journal.chooseYear': 'Choose year',
   'journal.goToWeek': 'Go to week {{weekNum}}',
+
+  // Translators: Every calendar, for screen readers: a day's whole date ({{day}}, e.g. "Tuesday,
+  // October 6th, 2026"), with "Today" before it and "selected" after it where they hold; the arrows
+  // that show another month; the name of a row ({{weekNum}} = the week number).
+  'calendar.dayToday': 'Today, {{day}}',
+  'calendar.daySelected': '{{day}}, selected',
+  'calendar.previousMonth': 'Go to the previous month',
+  'calendar.nextMonth': 'Go to the next month',
+  'calendar.week': 'Week {{weekNum}}',
 
   // Translators: Legend under the Journal's calendar picker: short labels next to colored dots.
   // Page = the day has a journal page; Due / Scheduled = tasks due or scheduled that day; Property

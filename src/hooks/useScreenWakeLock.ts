@@ -23,8 +23,8 @@
  *
  * Deliberately parameterised on a flag rather than mounted app-wide. Holding a
  * device awake is a real cost to the user (battery, screen burn, a phone that
- * will not lock in a pocket) and the only window that needs it is the one where
- * a pairing handshake is in flight. The lock is released on every exit path:
+ * will not lock in a pocket) and the only windows that need it are the one where
+ * a pairing handshake is in flight and the one where a voice note records. The lock is released on every exit path:
  * the flag going false, unmount, and the browser's own release.
  *
  * ## Why the Web API and not `FLAG_KEEP_SCREEN_ON` over JNI
@@ -131,7 +131,7 @@ export function useScreenWakeLock(active: boolean): ScreenWakeLockState {
     setHeld(false)
     if (sentinel == null) return
     void sentinel.release().catch((err: unknown) => {
-      logger.warn('PairingDialog', 'screen wake lock release failed', undefined, err)
+      logger.warn('useScreenWakeLock', 'screen wake lock release failed', undefined, err)
     })
   }, [])
 
@@ -179,7 +179,7 @@ export function useScreenWakeLock(active: boolean): ScreenWakeLockState {
           settle()
           // A refusal is not a failure worth escalating: the pair may still
           // complete if the user keeps the screen on themselves.
-          logger.warn('PairingDialog', 'screen wake lock request refused', undefined, err)
+          logger.warn('useScreenWakeLock', 'screen wake lock request refused', undefined, err)
           setHeld(false)
         })
     }

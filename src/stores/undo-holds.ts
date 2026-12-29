@@ -58,8 +58,11 @@ export async function holdUndoWhile(
     await writes()
   } finally {
     action.running -= 1
-    for (const id of otherPages) openActions.delete(id)
-    if (action.running === 0) openActions.delete(pageId)
+    // A page that this call alone brought in leaves with it; the action's own stay to its end.
+    const over = pageIds.filter((id) => !action.pageIds.includes(id))
+    if (action.running === 0) over.push(...action.pageIds)
+    // Not one that a newer action has taken since.
+    for (const id of over) if (openActions.get(id) === action) openActions.delete(id)
     for (const release of recorded) release()
   }
 }

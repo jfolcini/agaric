@@ -41,7 +41,7 @@ export const settings: Record<string, string> = {
   'settings.tabEditor': 'Éditeur',
   'settings.editor.editModeLabel': 'Mode d’édition des pages',
   'settings.editor.editModeHelp':
-    'Modifiez un bloc à la fois, ou toute la page comme un seul texte\u00A0; Ctrl+E change le mode de la page affichée.',
+    'Modifiez un bloc à la fois, ou toute la page comme un seul texte\u00A0; {{keys}} change le mode de la page affichée.',
   'settings.editor.editModeBlocks': 'Blocs',
   'settings.editor.editModePage': 'Page',
   'settings.editor.emojiPickerLabel': 'Sélecteur d’emoji',
@@ -50,7 +50,7 @@ export const settings: Record<string, string> = {
   'settings.editor.tabIndentHelp':
     'Tab et Shift+Tab changent le retrait des blocs, au lieu de déplacer le focus.',
   'settings.editor.tabIndentInfo':
-    'Si l’option est désactivée, changez le retrait avec Ctrl/Cmd+Shift+Arrow. Dans les deux cas, Escape quitte l’éditeur.',
+    'Si l’option est désactivée, changez le retrait avec {{keys}}. Dans les deux cas, Escape quitte l’éditeur.',
   'settings.editor.revealMarkdownLabel': 'Afficher la syntaxe Markdown autour du curseur',
   'settings.editor.revealMarkdownHelp':
     'Affiche les signes Markdown d’un texte mis en forme, d’un titre ou d’un lien tant que le curseur s’y trouve.',
@@ -145,18 +145,21 @@ export const settings: Record<string, string> = {
   'settings.quickCapture.label': 'Capture rapide (dans tout le système)',
   'settings.quickCapture.description':
     'Appuyez sur cette combinaison de touches depuis n’importe où pour ajouter une ligne au journal du jour.',
+  'settings.quickCapture.descriptionWayland':
+    'Appuyez sur cette combinaison de touches pour ajouter une ligne au journal du jour. Sous Wayland, elle ne fonctionne que lorsque Agaric est au premier plan.',
   'settings.quickCapture.editButton': 'Modifier le raccourci',
   'settings.quickCapture.saveFailed':
     'Impossible d’enregistrer le raccourci. Il est peut-être en conflit avec une autre application.',
   'quickCapture.dialogTitle': 'Capture rapide',
-  'quickCapture.descriptionShortcut':
-    'Appuyez sur <keys/> depuis n’importe où pour ajouter une ligne au journal du jour.',
-  'quickCapture.descriptionTouch': 'Notez une ligne\u00A0; elle ira dans le journal du jour.',
+  'quickCapture.landsInJournal': 'Ira dans le journal du jour.',
+  'quickCapture.landsInSpaceJournal': 'Ira dans le journal du jour de {{space}}.',
+  'quickCapture.saveKey': '<keys/> enregistre.',
   'quickCapture.captureInputLabel': 'Contenu de la capture rapide',
   'quickCapture.placeholder': 'À quoi pensez-vous\u00A0?',
   'quickCapture.saveButton': 'Capturer',
   'quickCapture.successToast': 'Ajouté au journal du jour',
   'quickCapture.failureToast': 'Impossible d’enregistrer la capture rapide',
+  'quickCapture.discarded': 'Note abandonnée',
   'quickCapture.linkTooLong':
     'Le texte du lien est plus long que ce qu’un bloc peut contenir, la capture rapide ne s’est donc pas ouverte.',
   'settings.tabHelp': 'À propos',

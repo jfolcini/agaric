@@ -4,7 +4,7 @@
  * menu and the inline property editor popover.
  *
  * State:
- * - `contextMenu`: `{ x, y, linkUrl?, pageLinkId?, caret? } | null` — anchor for the floating menu
+ * - `contextMenu`: `{ x, y, linkUrl?, pageLinkId?, caret?, turnInto? } | null` — anchor for the floating menu
  * - `editingProp`: `{ key, value } | null` — property currently being edited
  * - `editingKey`:  `{ oldKey, value } | null` — property key currently being renamed
  *
@@ -23,6 +23,8 @@ export interface BlockContextMenuPosition {
   pageLinkId?: string
   /** The right-clicked place in the block's text, while the block only shows it. */
   caret?: TextPoint
+  /** Asked for by the *Turn into* key: the menu opens with that open. */
+  turnInto?: boolean
 }
 
 export interface BlockEditingProp {
@@ -43,6 +45,7 @@ export interface UseBlockContextMenuReturn {
     linkUrl?: string,
     pageLinkId?: string,
     caret?: TextPoint,
+    turnInto?: boolean,
   ) => void
   closeContextMenu: () => void
   editingProp: BlockEditingProp | null
@@ -57,13 +60,21 @@ export function useBlockContextMenu(): UseBlockContextMenuReturn {
   const [editingKey, setEditingKey] = useState<BlockEditingKey | null>(null)
 
   const openContextMenu = useCallback(
-    (x: number, y: number, linkUrl?: string, pageLinkId?: string, caret?: TextPoint) => {
+    (
+      x: number,
+      y: number,
+      linkUrl?: string,
+      pageLinkId?: string,
+      caret?: TextPoint,
+      turnInto?: boolean,
+    ) => {
       setContextMenu({
         x,
         y,
         ...(linkUrl ? { linkUrl } : {}),
         ...(pageLinkId ? { pageLinkId } : {}),
         ...(caret ? { caret } : {}),
+        ...(turnInto ? { turnInto } : {}),
       })
     },
     [],

@@ -23,7 +23,7 @@
 
 import { FilterX, RefreshCw, Search } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -71,6 +71,7 @@ import { useLocalStoragePreference } from '@/lib/local-storage-preference'
 import { recordPathHistory } from '@/lib/path-history'
 import type { FilterToken } from '@/lib/search-query'
 import { addFilter, parse, removeFilterAt, serialize } from '@/lib/search-query'
+import { steppedBackTo } from '@/stores/navigation-history'
 import { useSpaceStore } from '@/stores/space'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
@@ -214,6 +215,10 @@ function RegexScopeNotice({
   )
 }
 
+function hasModifier(e: React.KeyboardEvent): boolean {
+  return e.shiftKey || e.ctrlKey || e.altKey || e.metaKey
+}
+
 /** Ctrl+H inside the panel toggles its replace row, before the app-wide handler opens the in-page bar. */
 function onReplaceShortcut(e: React.KeyboardEvent, toggle: () => void): void {
   if (!matchesShortcutBinding(e.nativeEvent, 'replaceInPage')) return
@@ -322,6 +327,7 @@ export function SearchPanel(): React.ReactElement {
     visibleRows,
     focusedIndex,
     handleListKeyDown,
+    focusFirstResult,
     expandedGroups,
     handleToggleGroup,
     handleResultClick,
@@ -422,14 +428,30 @@ export function SearchPanel(): React.ReactElement {
     debounced.schedule(value)
   }
 
-  // Auto-focus search input on mount.
-  // useLayoutEffect to focus before paint, matching
-  // InPageFind (avoids the one-frame unfocused flash).
+  // The field takes the focus on arrival, before paint. From its ref, not a mount
+  // effect: a new view mounts it first into the header outlet that is going away.
   const searchInputRef = useRef<HTMLInputElement>(null)
-  useRegisterPrimaryFocus(searchInputRef)
-  useLayoutEffect(() => {
+  const arrivingRef = useRef(true)
+  const attachSearchInput = useCallback((input: HTMLInputElement | null) => {
+    searchInputRef.current = input
+    if (!input?.isConnected || !arrivingRef.current) return
+    arrivingRef.current = false
     // No ring for a focus the user did not make (`usePrimaryFocus`).
-    searchInputRef.current?.focus({ focusVisible: false })
+    input.focus({ focusVisible: false })
+    // Selected, the last search is typed over; Back goes on with it.
+    if (!steppedBackTo('search')) input.select()
+  }, [])
+  useRegisterPrimaryFocus(searchInputRef)
+
+  // The shortcut that opens this view goes back to the field from anywhere in it.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!matchesShortcutBinding(e, 'focusSearch')) return
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   // Combobox a11y for the input. History and autocomplete are
@@ -575,10 +597,21 @@ export function SearchPanel(): React.ReactElement {
           return
         }
       }
-      cycling.handleKeyDown(e)
+      if (cycling.handleKeyDown(e)) return
+      // An arrow among an IME's candidates is the IME's.
+      if (e.nativeEvent.isComposing) return
+      if (e.key === 'ArrowDown' && !hasModifier(e) && focusFirstResult()) e.preventDefault()
     },
-    [cycling, setQueryAndCaret, historyEntries, handleRemoveHistory],
+    [cycling, setQueryAndCaret, historyEntries, handleRemoveHistory, focusFirstResult],
   )
+
+  function handleResultsKeyDown(e: React.KeyboardEvent): boolean {
+    if (e.key === 'ArrowUp' && !hasModifier(e) && focusedIndex === 0) {
+      searchInputRef.current?.focus()
+      return true
+    }
+    return handleListKeyDown(e)
+  }
 
   // Chip / helper handlers. Each edits the filter tokens of
   // the AST and re-serialises the canonical query string; they read the `ast`
@@ -656,7 +689,7 @@ export function SearchPanel(): React.ReactElement {
       {/* Input form lifted into `SearchHeader`. */}
       {/* append toggle row + history dropdown + regex error slot. */}
       <SearchHeader
-        inputRef={searchInputRef}
+        inputRef={attachSearchInput}
         query={query}
         onInputChange={handleInputChange}
         onSubmit={handleSubmit}
@@ -901,7 +934,7 @@ export function SearchPanel(): React.ReactElement {
         onToggleGroup={handleToggleGroup}
         onResultClick={(block) => void handleResultClick(block)}
         loadingResultId={loadingResultId}
-        onKeyDown={handleListKeyDown}
+        onKeyDown={handleResultsKeyDown}
         replacePreview={replaceMode.preview}
       />
 

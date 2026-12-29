@@ -1,7 +1,7 @@
 /**
  * WeeklyView — the week's notes and open tasks, any of which can be dragged to
  * another day. A wide pane has seven columns (`WeekColumns`); a narrower one a
- * list: each day's notes and, under them, the open tasks from other pages dated
+ * list: each day's notes and, under them, the open tasks from other pages under
  * that day; then what is overdue from before the week and what has no date.
  */
 
@@ -10,7 +10,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MoveToToday } from '@/components/agenda/MoveToToday'
-import { weekTasks } from '@/components/agenda/task-buckets'
+import { projectedByDay, weekTasks } from '@/components/agenda/task-buckets'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { DaySection } from '@/components/journal/DaySection'
 import { DayTaskList } from '@/components/journal/DayTaskList'
@@ -22,6 +22,7 @@ import { useBatchCounts } from '@/hooks/useBatchCounts'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useOpenTasks } from '@/hooks/useOpenTasks'
+import { useRepeatsToCome } from '@/hooks/useRepeatsToCome'
 import { useToday } from '@/hooks/useToday'
 import type { DayEntry } from '@/lib/date-utils'
 import { getWeekDays } from '@/lib/date-utils'
@@ -83,11 +84,17 @@ export function WeeklyView({
     [currentDate, makeDayEntry],
   )
   const { tasks, titles, loading, failed } = useOpenTasks(true)
+  const days = useMemo(() => entries.map((e) => e.dateStr), [entries])
+  const anyTasks = tasks.length > 0
+  const repeats = useRepeatsToCome(days, anyTasks)
   const lists = useMemo(
-    () => weekTasks(tasks, { days: entries.map((e) => e.dateStr), today }),
-    [tasks, entries, today],
+    () => ({
+      ...weekTasks(tasks, { weekStart: days[0] ?? today, today, titles }),
+      projected: projectedByDay(repeats, tasks, { today, titles }),
+    }),
+    [tasks, repeats, days, today, titles],
   )
-  const shared = { entries, today, titles, anyTasks: tasks.length > 0, ...lists, ...handlers }
+  const shared = { entries, today, titles, anyTasks, ...lists, ...handlers }
   return columns ? (
     <WeekColumns {...shared} tasksRead={!loading && !failed} />
   ) : (
@@ -100,6 +107,7 @@ function WeekList({
   today,
   titles,
   byDay,
+  projected,
   overdue,
   noDate,
   anyTasks,
@@ -126,6 +134,7 @@ function WeekList({
         const dayTasks = (byDay.get(dateStr) ?? []).filter(
           ({ task }) => pageId == null || task.page_id !== pageId,
         )
+        const toCome = projected.get(dateStr) ?? []
         return (
           <RescheduleDropZone key={entry.dateStr} dateStr={entry.dateStr}>
             <DaySection
@@ -140,9 +149,10 @@ function WeekList({
               onPageDeleted={onPageDeleted}
               lazyMount
               otherTasks={
-                dayTasks.length > 0 ? (
+                dayTasks.length + toCome.length > 0 ? (
                   <DayTaskList
                     tasks={dayTasks}
+                    projected={toCome}
                     titles={titles}
                     label={t('journal.dayTasks', { date: displayDate })}
                     // On a day gone by the chip says that the task is late.

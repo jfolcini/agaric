@@ -1,6 +1,6 @@
 /**
  * ProjectedEntries -- the projected future occurrences of repeating tasks
- * (`list_projected_agenda`), shared by the Due panel and Agenda mode so a
+ * (`list_projected_agenda`), shared by the Due panel, Agenda mode and Week so a
  * projection looks the same wherever it shows: a dashed row, its text, then a
  * "Projected" label, its priority and the date chip of the date it falls on,
  * listed after the host's committed tasks. A projected row is not a block of
@@ -62,7 +62,7 @@ function ProjectedEntryContentInner({
     () =>
       // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
       renderRichContent(content, {
-        // The row's tag chips ARE meant to be clickable: `ProjectedEntriesSection`
+        // The row's tag chips ARE meant to be clickable: `ProjectedEntriesList`
         // wires `useTagClickHandler()` down to this component explicitly, and the
         // chips `stopPropagation` so a tag click navigates to the tag rather
         // than to the entry's page. (Block-link chips stay inert regardless —
@@ -106,6 +106,8 @@ interface ProjectedEntryRowProps {
   emptyContentLabel: string
   /** The page's heading says this occurrence's day: no chip for it. */
   dayInHeading: boolean
+  /** In a day of the week: its whole text, and of the badge only the icon. */
+  compact: boolean
 }
 
 /**
@@ -129,6 +131,7 @@ function ProjectedEntryRowInner({
   projectedBadgeLabel,
   emptyContentLabel,
   dayInHeading,
+  compact,
 }: ProjectedEntryRowProps): React.ReactElement {
   // Source the rich-content callbacks INSIDE the memoized row (the
   // `BlockListItem` pattern) rather than taking them as a prop.
@@ -168,7 +171,12 @@ function ProjectedEntryRowInner({
     >
       {/* `truncate` would clip the chips' touch area (`tag-chip-row`) to the
           line; clipped sideways only, the text still ends in an ellipsis. */}
-      <span className="tag-chip-row text-block-sm min-w-0 flex-1 overflow-x-clip text-ellipsis whitespace-nowrap bidi-plaintext">
+      <span
+        className={cn(
+          'tag-chip-row text-block-sm min-w-0 flex-1 bidi-plaintext',
+          compact ? 'wrap-anywhere' : 'overflow-x-clip text-ellipsis whitespace-nowrap',
+        )}
+      >
         {entry.block.content ? (
           <ProjectedEntryContent
             content={entry.block.content}
@@ -181,7 +189,7 @@ function ProjectedEntryRowInner({
       </span>
       <Badge tone="metadata">
         <Repeat />
-        {projectedBadgeLabel}
+        {compact ? <span className="sr-only">{projectedBadgeLabel}</span> : projectedBadgeLabel}
       </Badge>
       {entry.block.priority && <PriorityBadge priority={entry.block.priority} />}
       {!dayInHeading && (
@@ -197,7 +205,7 @@ function ProjectedEntryRowInner({
 const ProjectedEntryRow = memo(ProjectedEntryRowInner)
 ProjectedEntryRow.displayName = 'ProjectedEntryRow'
 
-interface ProjectedEntriesSectionProps {
+interface ProjectedEntriesListProps {
   entries: ActiveProjectedAgendaEntry[]
   pageTitles: Map<string, string>
   /** Where the first entry sits in the host list's keyboard-navigation order. */
@@ -206,44 +214,58 @@ interface ProjectedEntriesSectionProps {
   onNavigateToPage: NavigateToPageFn | undefined
   /** The day the page's heading says, whose chip the rows leave out. */
   headingDate?: string | undefined
+  compact?: boolean
 }
 
-export function ProjectedEntriesSection({
+export function ProjectedEntriesList({
   entries,
   pageTitles,
   firstFlatIndex,
   focusedIndex,
   onNavigateToPage,
   headingDate,
-}: ProjectedEntriesSectionProps): React.ReactElement | null {
+  compact = false,
+}: ProjectedEntriesListProps): React.ReactElement | null {
   const { t } = useTranslation()
   const onTagClick = useTagClickHandler()
   if (entries.length === 0) return null
+  return (
+    <ul className="space-y-1" aria-label={t('duePanel.projectedListLabel')}>
+      {entries.map((entry, i) => (
+        <ProjectedEntryRow
+          key={`projected-${entry.block.id}-${entry.source}-${entry.projected_date}`}
+          entry={entry}
+          pageTitle={
+            entry.block.page_id
+              ? (pageTitles.get(entry.block.page_id) ?? t('duePanel.untitled'))
+              : ''
+          }
+          isFocused={focusedIndex === firstFlatIndex + i}
+          rowIndex={firstFlatIndex + i}
+          onNavigateToPage={onNavigateToPage}
+          dayInHeading={entry.projected_date === headingDate}
+          compact={compact}
+          onTagClick={onTagClick}
+          projectedBadgeLabel={t('duePanel.projectedBadge')}
+          emptyContentLabel={t('duePanel.emptyContent')}
+        />
+      ))}
+    </ul>
+  )
+}
+
+/** The list under its own heading, after the tasks of a panel. */
+export function ProjectedEntriesSection(
+  props: Omit<ProjectedEntriesListProps, 'compact'>,
+): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (props.entries.length === 0) return null
   return (
     <div className="mt-3 border-t border-dashed border-muted-foreground/30 pt-3">
       <h2 className="text-xs coarse:text-sm font-medium text-muted-foreground mb-2">
         {t('due.projected')}
       </h2>
-      <ul className="space-y-1" aria-label={t('duePanel.projectedListLabel')}>
-        {entries.map((entry, i) => (
-          <ProjectedEntryRow
-            key={`projected-${entry.block.id}-${entry.source}-${entry.projected_date}`}
-            entry={entry}
-            pageTitle={
-              entry.block.page_id
-                ? (pageTitles.get(entry.block.page_id) ?? t('duePanel.untitled'))
-                : ''
-            }
-            isFocused={focusedIndex === firstFlatIndex + i}
-            rowIndex={firstFlatIndex + i}
-            onNavigateToPage={onNavigateToPage}
-            dayInHeading={entry.projected_date === headingDate}
-            onTagClick={onTagClick}
-            projectedBadgeLabel={t('duePanel.projectedBadge')}
-            emptyContentLabel={t('duePanel.emptyContent')}
-          />
-        ))}
-      </ul>
+      <ProjectedEntriesList {...props} />
     </div>
   )
 }

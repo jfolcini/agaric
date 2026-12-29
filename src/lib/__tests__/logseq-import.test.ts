@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '@/lib/logger'
 import {
   isLogseqGraph,
+  logseqAliases,
   logseqGraph,
   logseqTagPages,
   logseqTitleProperty,
@@ -87,10 +88,22 @@ describe('logseqGraph titles', () => {
 describe('logseqGraph journal links', () => {
   const paths = ['journals/2026_10_21.md', 'pages/a.md']
 
-  it("links a journal's default title to its day, in any case, and leaves other dates", () => {
+  it("links a journal's default title to its day, in any case, and leaves other names", () => {
     const { rewrite } = logseqGraph(null, paths)
-    expect(rewrite('- [[Oct 21st, 2026]], [[ oct 21ST, 2026 ]] and [[Oct 22nd, 2026]]')).toBe(
-      '- [[2026-10-21]], [[2026-10-21]] and [[Oct 22nd, 2026]]',
+    expect(rewrite('- [[Oct 21st, 2026]], [[ oct 21ST, 2026 ]] and [[Trip, 2026]]')).toBe(
+      '- [[2026-10-21]], [[2026-10-21]] and [[Trip, 2026]]',
+    )
+  })
+
+  it('links a day without a journal to that day, in the format of the graph', () => {
+    expect(
+      logseqGraph(null, ['pages/a.md']).rewrite(
+        '- [[Jan 15th, 2027]], [[feb 29th, 2028]] and [[Feb 29th, 2027]]',
+      ),
+    ).toBe('- [[2027-01-15]], [[2028-02-29]] and [[Feb 29th, 2027]]')
+    const edn = '{:journal/page-title-format "EEEE, dd.MM.yyyy"}'
+    expect(logseqGraph(edn, paths).rewrite('[[Friday, 31.12.2027]] [[Monday, 31.12.2027]]')).toBe(
+      '[[2027-12-31]] [[Monday, 31.12.2027]]',
     )
   })
 
@@ -169,6 +182,44 @@ describe('logseqTagPages', () => {
       '  [[project]]',
       '  ```',
     ])
+  })
+})
+
+describe('logseqAliases', () => {
+  it('reads the `alias::` names among the lines a page opens with', () => {
+    expect(
+      logseqAliases('title:: T\nalias:: Sweetgrass, [[Beta, Inc]], #tagged,\n\n- body'),
+    ).toEqual(['Sweetgrass', 'Beta, Inc', 'tagged'])
+    expect(logseqAliases('Alias:: a\r\naliases:: b\r\n- body')).toEqual(['a', 'b'])
+  })
+
+  it('reads none from a block or after prose', () => {
+    expect(logseqAliases('- alias:: x')).toEqual([])
+    expect(logseqAliases('intro\nalias:: x')).toEqual([])
+  })
+})
+
+describe('logseqGraph alias links', () => {
+  const { rewrite } = logseqGraph(null, ['pages/Reading.md'])
+  const aliases = new Map([['sweetgrass', 'Reading/Braiding']])
+  const link = (text: string) => rewrite(text, new Map(), aliases)
+
+  it('links an alias to its page, showing the alias as it was written', () => {
+    expect(link('- see [[Sweetgrass]] and [[ sweetGrass ]]')).toBe(
+      '- see [[Reading/Braiding|Sweetgrass]] and [[Reading/Braiding|sweetGrass]]',
+    )
+  })
+
+  it('writes no second label where Logseq gives one, nor in an embed', () => {
+    expect(link('- [that book]([[Sweetgrass]]) {{embed [[Sweetgrass]]}}')).toBe(
+      '- [that book]([[Reading/Braiding]]) {{embed [[Reading/Braiding]]}}',
+    )
+  })
+
+  it('leaves a `#[[tag]]`, the names of a `tags::` or `alias::` line, and code', () => {
+    const text =
+      'alias:: [[Sweetgrass]]\ntags:: [[Sweetgrass]]\n- #[[Sweetgrass]]\n```\n[[Sweetgrass]]\n```'
+    expect(link(text)).toBe(text)
   })
 })
 

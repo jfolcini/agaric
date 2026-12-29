@@ -17,7 +17,7 @@ Most tasks need neither. Give a date only to what a date would change.
 2. At the end of that line, type a space and `/due` and press `Enter`, then type `fri` and press `Enter` again. Days, dates such as `12 jan`, and words such as `tomorrow` all work. On a phone, press *More* (⋯) on the toolbar, then *Set due date*.
 3. For something you only plan, use `/schedule` in the same way.
 4. For something that matters most, press `Ctrl+Shift+1`. That is priority 1; `2` and `3` come after it. On a phone, the **P** button on the toolbar does it.
-5. Open *Agenda* in the sidebar. Your open tasks are there, whichever page they are on: *Overdue* first, then *Today*, *Tomorrow* and the days after, and *No date* at the end.
+5. Open *Agenda* in the sidebar. Your open tasks are there, whichever page they are on: *Overdue* first, then *Today*, *Tomorrow* and the days after, and *No date* at the end. A task with both days is under the first of the two.
 
 `Ctrl+Enter` in a line takes it through its states: to do, doing, done, cancelled. A click on the checkbox finishes it.
 
@@ -25,7 +25,7 @@ Most tasks need neither. Give a date only to what a date would change.
 
 **Monday.** You open *Journal* and choose *Week*. "Order seed potatoes" is on Wednesday, but the shop is closed then. You drag the task onto Thursday. A message confirms the new day and offers *Undo*. With a finger, hold the task until it lifts, then drag.
 
-**Tuesday.** The compost heap needs turning every week. The task has a scheduled day, which a repeat needs. At its end you type a space and `/repeat`, and choose *REPEAT WEEKLY*. When you finish it, the next one appears a week later. A task that repeats every day also shows its next days in the Agenda, marked *Projected*.
+**Tuesday.** The compost heap needs turning every week. The task has a scheduled day, which a repeat needs. At its end you type a space and `/repeat`, and choose *REPEAT WEEKLY*. When you finish it, the next one appears a week later. Until then the days it comes back on show it too, dashed, in Week, in Month and in the Agenda.
 
 **Wednesday.** Two things are late. In the Agenda, right-click one, or hold it on a phone, and choose *Tomorrow*. For the rest press *Move to today*, beside *Overdue*. It leaves tasks that repeat where they are: finish those, or move them one by one.
 

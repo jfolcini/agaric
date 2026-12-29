@@ -12,13 +12,13 @@
 
 import { CalendarCheck, FilterX } from 'lucide-react'
 import type React from 'react'
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DropDayBoxes } from '@/components/agenda/DropDayBoxes'
 import { MoveToToday } from '@/components/agenda/MoveToToday'
 import { ProjectedEntriesSection } from '@/components/agenda/ProjectedEntries'
-import { placedInAgenda } from '@/components/agenda/task-buckets'
+import { taskOnDay } from '@/components/agenda/task-buckets'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { PageIcon } from '@/components/common/PageIcon'
@@ -170,20 +170,33 @@ export function AgendaResults({
   useKeepListFocus(listRef)
   const { setListEl, scroller, scrollMargin } = useListScroller()
 
+  const today = useToday()
+  const placed = useMemo(
+    () => new Map(blocks.map((b) => [b.id, taskOnDay(b, { today, titles: pageTitles })])),
+    [blocks, today, pageTitles],
+  )
+  const dayOf = useCallback((block: BlockRow) => placed.get(block.id)?.date ?? null, [placed])
+
   // The groups keep this order.
   const sortedBlocks = useMemo(
-    () => sortAgendaBlocksBy(blocks, sortBy, pageTitles),
-    [blocks, sortBy, pageTitles],
+    () => sortAgendaBlocksBy(blocks, sortBy, pageTitles, dayOf),
+    [blocks, sortBy, pageTitles, dayOf],
   )
 
   // Compute groups for display (needed before flatItems)
   const groups = useMemo(() => {
-    if (groupBy === 'date') return groupByDate(sortedBlocks)
+    if (groupBy === 'date') return groupByDate(sortedBlocks, dayOf, today)
     if (groupBy === 'priority') return groupByPriority(sortedBlocks)
     if (groupBy === 'state') return groupByState(sortedBlocks)
     if (groupBy === 'page') return groupByPage(sortedBlocks, pageTitles)
     return null
-  }, [sortedBlocks, groupBy, pageTitles])
+  }, [sortedBlocks, groupBy, pageTitles, dayOf, today])
+
+  /** The day each row's heading says; none under *Overdue* and *No date*. */
+  const headingDates = useMemo(
+    () => new Map(groups?.flatMap((g) => (g.date ? g.blocks.map((b) => [b.id, g.date]) : []))),
+    [groups],
+  )
 
   const projectedEntries = useMemo(() => projected?.entries ?? [], [projected?.entries])
 
@@ -195,12 +208,6 @@ export function AgendaResults({
       ...projectedEntries.map((e) => e.block),
     ],
     [groups, sortedBlocks, projectedEntries],
-  )
-
-  const today = useToday()
-  const placed = useMemo(
-    () => new Map(blocks.map((block) => [block.id, placedInAgenda(block, today)])),
-    [blocks, today],
   )
 
   // Stable list of block IDs for the BatchPropertiesProvider. The
@@ -347,6 +354,7 @@ export function AgendaResults({
     // `BlockListItem.memo` shallow-compare hits cleanly across parent
     // re-renders (perf-review 2026-05-14 follow-up).
     const rowHandlers = getRowHandlers(block)
+    const headingDate = headingDates.get(block.id)
     return (
       <BlockListItem
         key={virtualRow.key}
@@ -369,7 +377,8 @@ export function AgendaResults({
         dueDate={block.due_date}
         scheduledDate={block.scheduled_date}
         dueDateBlockId={block.id}
-        placed={placed.get(block.id)}
+        placed={block.todo_state === null ? undefined : placed.get(block.id)}
+        {...(headingDate && { headingDate })}
         {...(onDateChanged !== undefined && { onDateChanged })}
         dependencyBlockId={block.id}
         pageId={block.page_id}

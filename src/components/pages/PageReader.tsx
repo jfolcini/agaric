@@ -18,6 +18,7 @@ import {
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { EmptyState } from '@/components/common/EmptyState'
 import { EmbeddedBlockTree } from '@/components/editor/embed/EmbeddedBlockTree'
+import { PageLoadGate } from '@/components/editor/PageLoadGate'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
@@ -44,7 +45,6 @@ function ReaderRows({ pageId }: PageReaderProps): React.ReactElement | null {
   const store = usePageBlockStoreApi()
   const blocks = usePageBlockStore((s) => s.blocks)
   const loading = usePageBlockStore((s) => s.loading)
-  const loaded = usePageBlockStore((s) => s.completedLoads > 0)
   const [mountLimit, setMountLimit] = useState(INITIAL_MOUNT_LIMIT)
 
   useEffect(() => {
@@ -76,9 +76,11 @@ function ReaderRows({ pageId }: PageReaderProps): React.ReactElement | null {
 
   if (rows.length === 0) {
     if (loading) return <LoadingSkeleton count={4} height="h-6" />
-    // A load that failed says so in its own toast, which retries; the page is not known empty.
-    if (!loaded) return null
-    return <EmptyState compact headingLevel="p" message={t('sidePane.emptyPage')} />
+    return (
+      <PageLoadGate>
+        <EmptyState compact headingLevel="p" message={t('sidePane.emptyPage')} />
+      </PageLoadGate>
+    )
   }
   return (
     <BlockResolversProvider value={resolvers}>

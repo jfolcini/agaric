@@ -774,6 +774,11 @@ export const commands = {
 	 * the new words on the menu.
 	 */
 	setKeepRunning: (enabled: boolean, text: TrayText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_keep_running", { enabled, text }, options)),
+	/**
+	 * Whether this is a Wayland session, which shows a system-wide shortcut's keys only to the app in
+	 * front: the shortcut plugin knows X11 alone on Linux.
+	 */
+	getOnWayland: (options?: InvokeOptions) => typedError<boolean, AppError>(__TAURI_INVOKE("get_on_wayland", undefined, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),
@@ -971,7 +976,7 @@ export const commands = {
 	 * A successful compaction that actually deleted ops enqueues
 	 * `CleanupOrphanedAttachments` so attachments whose owning block was
 	 * just purged get swept. The daily `cleanup_orphaned_attachments_tick`
-	 * maintenance job in `lib.rs` covers the case where the user never triggers
+	 * maintenance job covers the case where the user never triggers
 	 * compaction.
 	 */
 	compactOpLogCmd: (retentionDays: number, options?: InvokeOptions) => typedError<CompactionResult, AppError>(__TAURI_INVOKE("compact_op_log_cmd", { retentionDays }, options)),
@@ -2203,7 +2208,7 @@ export type DailySnapshot = {
 export type DateBucketUnit = 
 /**  One bucket per calendar day, rendered `YYYY-MM-DD`. */
 "day" | 
-/**  One bucket per ISO-ish week, rendered `YYYY-Www` (`strftime('%Y-W%W')`). */
+/**  One bucket per week, rendered as its Monday, `YYYY-MM-DD`. */
 "week" | 
 /**  One bucket per calendar month, rendered `YYYY-MM`. */
 "month";
@@ -2674,7 +2679,7 @@ export type FrontendSpanAttr = {
  *  Every variant resolves to a fixed SQL group-key expression built from
  *  STATIC column literals; the only user-controlled inputs are bound as `?`
  *  parameters ([`GroupKey::Property`]'s `key`, [`GroupKey::DateBucket`]'s
- *  `source`/`unit` — and `unit` maps to a literal `strftime` format, never
+ *  `source`/`unit` — and `unit` maps to a literal date function, never
  *  interpolated). No user string is ever spliced in as an identifier, so
  *  grouping cannot inject SQL.
  * 
@@ -2711,13 +2716,13 @@ export type GroupKey =
 key: string } | 
 /**
  *  Group by a calendar bucket over a date column. `source` selects the
- *  column / op-log timestamp; `unit` selects the `strftime` granularity.
+ *  column / op-log timestamp; `unit` selects the granularity.
  *  Blocks with no date in the source → the `"none"` bucket.
  */
 { type: "DateBucket"; 
 /**  Which date the bucket is computed over. */
 source: DateField; 
-/**  The calendar granularity (day / ISO-week / month). */
+/**  The calendar granularity (day / week / month). */
 unit: DateBucketUnit };
 
 /**
@@ -3317,6 +3322,8 @@ export type MirrorStatus = {
 	folder: string | null,
 	/**  Why nothing is written while the folder is set, if nothing is. */
 	paused: string | null,
+	/**  Whether the folder is set and missing, as [`Pause::FolderMissing`] says. */
+	folder_missing: boolean,
 	/**
 	 *  Files changed outside Agaric, which it leaves alone: their pages are
 	 *  not written until the file is what Agaric last wrote again.
@@ -4350,8 +4357,8 @@ export type QueryByPropertyRequest = {
  *  One group bucket of a grouped advanced query.
  * 
  *  `key` is the RENDERED group key — a tag id, page id, todo state /
- *  priority string, block type, date-bucket label (`YYYY-MM-DD` /
- *  `YYYY-Www` / `YYYY-MM`), or the literal `"none"` for the NULL/absent
+ *  priority string, block type, date-bucket label (`YYYY-MM-DD`, a week's
+ *  being its Monday, or `YYYY-MM`), or the literal `"none"` for the NULL/absent
  *  bucket. `count` is the FULL bucket size (every matched row in the group,
  *  not just the previewed members). `members` is a BOUNDED preview — the
  *  first N members in the engine's default sort — so a huge bucket cannot
@@ -4655,19 +4662,14 @@ export type ScheduledReminder = {
  * 
  *  Mirrors `ActiveBlockRow` column-for-column so the wire format is a
  *  strict superset (every field in `ActiveBlockRow` is reproduced
- *  verbatim) and adds `snippet` — the FTS5 [`snippet`] window with
+ *  verbatim) and adds `snippet` — the text the editor shows, with
  *  #828 PUA sentinel boundaries (U+E000 open / U+E001 close) on every
  *  match span. The web UI parses the sentinels into React nodes (no
  *  `dangerouslySetInnerHTML`); the MCP search tool converts them back to
  *  `<mark>` / `</mark>` so the agent-facing contract is unchanged. See
  *  For the renderer contract.
  * 
- *  Appends `match_offsets: Vec<MatchOffset>` for the
- *  regex/whole-word offset rendering path; `#[serde(default)]` keeps
- *  The wire shape additive (pre-existing frontends see an empty array
- *  from absent payloads and fall through to the snippet path).
- * 
- *  [`snippet`]: https://www.sqlite.org/fts5.html#the_snippet_function
+ *  `match_offsets` index the raw `content`, for the MCP search tool.
  */
 export type SearchBlockRow = {
 	id: ActiveBlockId,
@@ -4687,7 +4689,8 @@ export type SearchBlockRow = {
 	scheduled_date: string | null,
 	page_id: string | null,
 	/**
-	 *  FTS5 `snippet()` window for the matched block. `None` when the
+	 *  The matched block's text as the editor shows it, names in place of
+	 *  ids: whole when short, else a window around the match. `None` when the
 	 *  match has no content snippet (e.g. a page-title-only hit on a
 	 *  block with `content IS NULL`). Contains #828 PUA sentinel
 	 *  boundaries (U+E000 open / U+E001 close) around each match span —
@@ -4697,13 +4700,10 @@ export type SearchBlockRow = {
 	 */
 	snippet?: string | null,
 	/**
-	 *  UTF-16 code-unit match offsets for the toggle
-	 *  pipeline. Populated when any of the three search toggles
-	 *  (`case_sensitive` / `whole_word` / `is_regex`) is on and the
-	 *  post-FTS regex pass produced matches; empty otherwise. The
-	 *  frontend prefers offsets over the snippet when both are
-	 *  present, splitting `content` into React nodes (no
-	 *  `dangerouslySetInnerHTML`). Capped at
+	 *  UTF-16 code-unit offsets of the matches in the raw `content`, when
+	 *  one of the three search toggles (`case_sensitive` / `whole_word` /
+	 *  `is_regex`) is on or the query has a term under the trigram floor;
+	 *  empty otherwise. Capped at
 	 *  `MAX_OFFSETS_PER_BLOCK` per row to bound IPC payload size on
 	 *  pathological patterns (e.g. `.` against a long block).
 	 */

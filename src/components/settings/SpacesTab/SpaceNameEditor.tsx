@@ -20,15 +20,16 @@
  *  - Escape cancels (revert + blur, no IPC).
  *  - Empty / unchanged trims are silently dropped (no IPC, no toast).
  *  - On IPC failure the draft reverts to the canonical name and a
- *    `space.renameFailed` toast surfaces.
+ *    `space.renameFailed` toast surfaces, whose Retry saves the typed name
+ *    unless the backend refused it.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { unwrap } from '@/lib/app-error'
+import { unwrap, validationCode } from '@/lib/app-error'
 import { editBlock } from '@/lib/edit-block'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -68,21 +69,23 @@ export function SpaceNameEditor({
     setName(spaceName)
   }, [spaceName])
 
-  const handleCommit = useCallback(async () => {
-    const trimmed = name.trim()
-    if (!trimmed || trimmed === spaceName) {
-      setName(spaceName)
-      return
-    }
+  const rename = async (to: string): Promise<void> => {
     try {
-      unwrap(await editBlock(spaceId, trimmed, { replaceAll: true }))
+      unwrap(await editBlock(spaceId, to, { replaceAll: true }))
       await onRefresh()
     } catch (err) {
       logger.error(LOG_MODULE, 'rename failed', { spaceId }, err)
-      notify.error(t('space.renameFailed'))
+      if (validationCode(err)) notify.error(t('space.renameFailed'))
+      else notify.retry(t('space.renameFailed'), () => void rename(to))
       setName(spaceName)
     }
-  }, [name, spaceName, spaceId, onRefresh, t])
+  }
+
+  const handleCommit = async (): Promise<void> => {
+    const trimmed = name.trim()
+    if (!trimmed || trimmed === spaceName) setName(spaceName)
+    else await rename(trimmed)
+  }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {

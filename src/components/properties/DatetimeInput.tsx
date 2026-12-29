@@ -74,7 +74,9 @@ export function DatetimeInput({
         readOnly={busy}
         onChange={(e) => setTime(e.target.value)}
         onBlur={() => commit(day, time)}
+        data-unsaved={time !== parts.time || undefined}
         onKeyDown={(e) => {
+          if (e.key === 'Escape') setTime(parts.time)
           if (e.key !== 'Enter') return
           e.preventDefault()
           commit(day, time)

@@ -68,6 +68,17 @@ describe('overlayBackHandler', () => {
     expect(overlayBackHandler()).toBe(false)
   })
 
+  it('leaves a field with an unsaved change, so its text is saved, with nothing open too', () => {
+    document.body.innerHTML = '<input data-unsaved="true"><input>'
+    const [changed, untouched] = document.querySelectorAll('input')
+    changed?.focus()
+    expect(overlayBackHandler()).toBe(false)
+    expect(document.activeElement).toBe(document.body)
+    untouched?.focus()
+    overlayBackHandler()
+    expect(document.activeElement).toBe(untouched)
+  })
+
   it.each(['dialog', 'alertdialog', 'menu', 'listbox'] as const)(
     'consumes the press and dispatches Escape when a %s overlay is open',
     (role) => {

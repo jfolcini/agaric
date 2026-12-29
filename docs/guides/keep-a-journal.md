@@ -10,7 +10,7 @@ On a Mac, press `⌘` where this page says `Ctrl`, and `⌥` where it says `Alt`
 2. Click the grey words *Start writing* and write a line. `Enter` starts the next one. Later, click below the last line to go on. `Tab` moves a line under the one above it, `Shift+Tab` moves it back. On a phone, the toolbar above the keyboard has buttons for both.
 3. Type `[ ]` and a space at the start of a line to make it a task. `Enter` gives you the next task, and `Enter` on an empty one ends the list.
 
-That is a journal. It opens on the day you last looked at, so press *Today* (`Alt+T`) or *Journal* once more each morning. Or let it start there: *Settings*, *General*, *Open on startup*, *Today's journal*.
+That is a journal. Each morning it is on the new day, also when you left it open overnight. If you left it on another day, it opens there: press *Today* (`Alt+T`), or *Journal* once more. To start on today whatever you left open, choose *Settings*, *General*, *Open on startup*, *Today's journal*.
 
 Write for a few days before you add a template: by then you know which headings you want.
 
@@ -31,9 +31,9 @@ Until you write, today shows the template in grey. Click it and type: the day is
 
 **Tuesday.** Maya calls. You write "Call with [[Maya Okafor]] about the community garden", and under it "She starts tomatoes indoors in March". The two square brackets open a list of pages. Maya has no page yet, so you pick *Create*, and now she has one.
 
-**Wednesday.** You are out, and something occurs to you. On the phone, press the red pen in the bottom bar, type "Ask the neighbour for his old water butt", and press *Capture*. At the computer, `Ctrl+Alt+N` does the same from any other app while Agaric runs. The line lands at the end of today's page, so keep the heading for loose notes last.
+**Wednesday.** You are out, and something occurs to you. On the phone, press the red pen in the bottom bar, type "Ask the neighbour for his old water butt", and press *Capture*. At the computer, `Ctrl+Alt+N` (`⌘⌥N` on a Mac) does the same from any other app while Agaric runs; on Linux under Wayland, only with Agaric in front. The line lands at the end of today's page, so keep the heading for loose notes last.
 
-**Thursday.** The library books are still on your desk. You need not copy the task: *Tasks*, under today's page or beside it, lists what is open from earlier days. A task without a date is under *No date*.
+**Thursday.** The library books are still on your desk. You need not copy the task: *Tasks*, under today's page or beside it, lists what is open from earlier days. A task you wrote without a date on an earlier day's page is under *No date*.
 
 **Sunday.** Press *Week* at the top of the journal (on a phone, press *Day* there and choose *Week*) to see the seven days together. *Month* shows which days have something on them, and *Stream* puts the days one under the other so you can scroll back. In *Day*, `Alt+←` and `Alt+→` go back and forward while you are not writing in a line; `Esc` leaves the line.
 

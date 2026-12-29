@@ -9,8 +9,6 @@
  *   empty.
  * - Clicking a history entry refills the input + fires a search.
  * - Toggle state persists across re-mounts via localStorage.
- * - Backward-compat: a row carrying `match_offsets` renders highlight
- *   nodes.
  *
  * NB: these tests intentionally use synchronous `fireEvent` + form
  * submit (mirroring `SearchPanel.test.tsx`) because the debounce-
@@ -367,44 +365,6 @@ describe('SearchPanel history', () => {
     await waitFor(() => expect(screen.getByTestId('search-history-clear')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('search-history-clear'))
     expect(useSearchHistoryStore.getState().bySpace['SPACE_TEST']).toEqual([])
-  })
-})
-
-describe('SearchPanel match-offset rendering', () => {
-  it('renders <mark> highlights from match_offsets when the backend provides them', async () => {
-    stubInvoke({
-      search_blocks: () => ({
-        items: [
-          {
-            id: 'B1',
-            block_type: 'content',
-            content: 'TODO review Alpha cohort',
-            parent_id: null,
-            position: 1,
-            deleted_at: null,
-            todo_state: null,
-            priority: null,
-            due_date: null,
-            scheduled_date: null,
-            page_id: null,
-            snippet: null,
-            // "Alpha" lives at UTF-16 indices 12..17.
-            match_offsets: [{ start: 12, end: 17 }],
-          },
-        ],
-        next_cursor: null,
-        has_more: false,
-        total_count: null,
-      }),
-    })
-    render(<SearchPanel />)
-    const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
-    typeAndSubmit(input, 'Alpha')
-    await waitFor(() => {
-      const marks = document.querySelectorAll('mark')
-      expect(marks.length).toBeGreaterThan(0)
-      expect(marks[0]?.textContent).toBe('Alpha')
-    })
   })
 })
 

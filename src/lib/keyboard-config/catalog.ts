@@ -87,6 +87,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Escape',
     category: 'keyboard.category.editing',
     description: 'keyboard.leaveBlockAndSelect',
+    condition: 'keyboard.condition.inEditor',
     rebindable: false,
   },
   {
@@ -119,7 +120,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   },
   // Documentation-only, as the other positional editor keys: with the *Tab
   // indents blocks* setting on, Tab indents and Shift+Tab dedents; in a table
-  // they move between cells instead.
+  // they move between cells instead, and in a code block they indent its lines.
   {
     id: 'indentBlockTab',
     keys: 'Tab',
@@ -419,6 +420,32 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.notEditingOrAtBlockEdge',
     rebindable: false,
   },
+  // Documentation-only, on selected blocks with none being edited: positional
+  // keys of `use-ticked-block-keys.ts`. The block menu's own keys act there too.
+  {
+    id: 'moveBlockSelection',
+    keys: 'Arrow Up / Arrow Down',
+    category: 'keyboard.category.blockSelection',
+    description: 'keyboard.moveBlockSelection',
+    condition: 'keyboard.condition.withSelection',
+    rebindable: false,
+  },
+  {
+    id: 'deleteSelectedBlocks',
+    keys: 'Delete / Backspace',
+    category: 'keyboard.category.blockSelection',
+    description: 'keyboard.deleteSelectedBlocks',
+    condition: 'keyboard.condition.withSelection',
+    rebindable: false,
+  },
+  {
+    id: 'indentSelectedBlocks',
+    keys: 'Tab / Shift + Tab',
+    category: 'keyboard.category.blockSelection',
+    description: 'keyboard.indentSelectedBlocks',
+    condition: 'keyboard.condition.tabIndents',
+    rebindable: false,
+  },
   {
     // Move the block-select cursor without changing the selection, as
     // Ctrl+Arrow does in a multi-select list (WAI-ARIA APG, Windows list views).
@@ -676,8 +703,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.global',
     description: 'keyboard.toggleSidebar',
     // The window-level handler (`use-sidebar-keyboard.ts`) bails out
-    // while the user is editing in an input/textarea/contenteditable, exactly
-    // because TipTap maps Ctrl+B to Bold. Modelling that guard as the
+    // in a contenteditable, because TipTap maps Ctrl+B to Bold. Modelling that guard as the
     // `outsideEditor` condition makes it disjoint from the editor-scoped `bold`
     // entry (condition `inEditor`), so `findConflicts` does NOT flag the default
     // Ctrl+B pair (they never co-fire) while still flagging a wildcard global

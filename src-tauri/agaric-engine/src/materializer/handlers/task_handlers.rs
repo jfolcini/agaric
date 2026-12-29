@@ -1065,7 +1065,7 @@ async fn run_cleanup_orphaned_attachments(
         // `attachments/` subtree. This is the expected state in
         // unit tests that use `Materializer::new(pool)` without
         // calling `set_app_data_dir`. Production wiring in
-        // `lib.rs` always installs the dir.
+        // `boot_vault.rs` always installs the dir.
         tracing::debug!("CleanupOrphanedAttachments skipped: app_data_dir not set on Materializer");
         Ok(())
     }

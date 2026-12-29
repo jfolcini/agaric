@@ -26,7 +26,7 @@ It is stored as that moment in UTC (`2026-11-14T08:30Z`) and always shown and ed
 Built-in dates (`due_date`, `scheduled_date`, `meeting_date`) are always days, and a date-and-time property does not show in the Agenda.
 
 - **Editing.**
-  The Block properties drawer, the page's Properties table and a list's add control take a date and a time; the inline chip takes `2026-11-14 09:30`.
+  The Block properties drawer, the page's Properties table, a list's add control and the inline chip take a date and a time.
   A time is to the minute.
 - **Typing it.**
   `start:: 2026-11-14T09:30` (or with a space instead of `T`) under a key declared Date & time is read in your device's time zone; a time with an offset (`+01:00`) or `Z` is read as written.
@@ -50,7 +50,7 @@ A key with no definition takes a single value or a list.
 The app's own keys take no list, except a tag's suggested properties ([tags-and-links.md](tags-and-links.md#tags)).
 
 - **Editing.**
-  The Block properties drawer and the page's Properties table show each item as a chip with a remove button, and an add control of the item type: a text box (Enter adds), a number, a date, the select's options not yet in the list, or the page picker.
+  The Block properties drawer and the page's Properties table show each item as a chip with a remove button, and an add control of the item type: a text box or a number (Enter or leaving the field adds what is typed, an item the list already holds is not added twice, and Escape drops it), a date, the select's options not yet in the list, or the page picker.
   Removing the last item removes the property.
   The inline chip shows the items, separated by commas, a ref's by their pages' titles.
 - **Typing it.**
@@ -100,6 +100,7 @@ Five properties drive recurrence on a task:
 | `repeat-origin` | Links each occurrence to the first task of its chain. Set by the app. |
 
 Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, and the completed one stays in the Completed panel and History.
+A monthly or yearly repeat that began on the 29th, 30th or 31st falls on the last day of a shorter month and goes back to its own day after it: 31 January, 28 February, 31 March. With `.+`, which counts from the day you finish, it doesn't, nor once the first task of the chain is deleted for good.
 The next occurrence carries the task's priority, tags and properties, but not the values the app sets itself, such as `completed_at`.
 
 It also brings a copy of every line under the task, in the same order, with every task in it a TODO again; the completed one keeps its own lines and ticks, and a step left open there stays open.
@@ -140,12 +141,16 @@ The **Block properties** drawer opens with `Ctrl+Shift+P`, the toolbar's *Proper
 It is a side sheet on the focused block, a bottom sheet on a phone.
 
 - The due and scheduled dates, when set, come first, each with a date field and a clear button.
-- Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, the date editor for a date, a date and a time for a date and time, item chips for a list, and a text field for the rest, saved on blur or Enter.
+- Each other property is a row that edits its value in place: a page picker for a ref, a checkbox for a boolean, the date editor for a date, a date and a time for a date and time, the options for a select, item chips for a list, and a field for a number or text, saved on Enter or when you leave it.
+  Escape puts back what the field held, and the next one closes the drawer (Android's Back saves what is typed); clearing the field removes the property.
+  A number takes a comma or a point (`1,5` is 1.5), and what is not a number is refused with a message and the old value comes back.
   `created_at` and `completed_at` are listed with the others and cannot be removed.
   Values the app keeps for itself, such as a bookmark's place, a page's icon or a list's style, are not listed here or in a page's Properties, and its *Properties N* chip does not count them.
   A property of your own that was already called `icon` is the page's icon now: its value stays and is exported, and *Edit as Markdown* shows it.
 - Keys the block's tags suggest show as empty rows ([tags-and-links.md](tags-and-links.md#tags)).
-- **Add property** searches the space's definitions or creates a new one with a type; `Enter` takes the property of the name you typed, else the first match; on the name of one that is already there it adds nothing.
+- **Add property** searches the space's definitions or creates a new one with a type; `↑` and `↓` choose one, and `Enter` takes the marked one: the property of the name you typed, else the first match; on the name of one that is already there it adds nothing.
+  The caret then goes to the value of the property you added.
+  A ref's page picker takes the same keys, down to *Create*.
   A name the app keeps for itself, such as `bookmark`, is not offered.
   A page's Properties and a tag's *Properties for tagged blocks* have the same menu.
 
@@ -154,8 +159,12 @@ It is a side sheet on the focused block, a bottom sheet on a phone.
 Set properties appear as chips on the block:
 
 - Up to a small handful of chips render inline; the rest collapse into a *+N* pill, which opens the Block properties drawer.
-- Click a chip's key to rename the key, and its value to open the inline editor for that property.
-  Enter or a click elsewhere saves what you typed; Escape drops it.
+- A long value is cut with *…*, and its tooltip has all of it; the open-link button stays.
+- Click a chip's key to rename the key, and its value to open the inline editor for that property: the options for a select, the page picker for a ref, the date editor for a date, a date and a time for a date and time, and a text field for the rest.
+  It opens under the chip, or in a sheet on a phone.
+  Enter, a click elsewhere or Android's Back saves what you typed; Escape drops it.
+  What cannot be saved stays in the field with the reason under it; a second click elsewhere drops it.
+  A key the block already has is refused as a new name, so no value is overwritten.
 - Priority, due and scheduled dates have their own chips: the priority label, and a date chip per kind, a flag for the due date (red once past, amber today, neutral once the task is finished or cancelled) and a calendar with a clock for the scheduled date (neutral: colour is for urgency).
 - A ref chip shows its target's current title (a rename shows at once); clicking the title opens the target.
   A boolean chip says *Yes* or *No*; clicking it opens the Block properties drawer, where the value is a checkbox.
@@ -171,7 +180,7 @@ Inline lines follow the same rules as imported files:
 
 - The whole line (after trimming) must be `key:: value`, a space or a tab after the `::`.
   A `::`-plus-space appearing mid-sentence, or `::` without a following space (`std::vector`), never matches.
-- Keys are 1–64 characters of letters, digits, `-` and `_`.
+- Keys are 1–64 characters of the letters a to z, digits, `-` and `_`.
   A key names the built-in key or definition it matches ignoring case and treating `-` and `_` alike, and is stored in that spelling: `Priority::` sets the priority, `due-date::` the due date.
   There are no aliases: `due::` is its own key, not `due_date`.
   A key that matches two definitions this way is kept as typed.
@@ -224,6 +233,8 @@ History lists it as *Property option renamed*, `key: old → new`.
 
 **Rename**, a new *Name* in the sheet, moves a definition and every value under it to a new key, and every tag that lists the key ([Properties for tagged blocks](tags-and-links.md)) lists the new one.
 The new key must be free in that space: not a built-in, not a key the app keeps for itself (`template`, `accent_color`, …; those are never renamed either), not declared, and not held by any block.
+Spaces in a name you type, for a new property or a renamed one, become hyphens (`Reading time` is `Reading-time`), and a name with any other sign a key cannot hold is refused under the field.
+A name that differs from a property's only in case, spaces, `-` or `_` is that property (`Due Date` is `due_date`), not a second one.
 **Merge into…** folds one definition into another of the same type: each value moves to the target key, a block that already holds the target keeps its own value and loses the merged one, and a select target gains the merged key's options it lacks; the merged definition goes away, and a tag that lists it lists the target.
 Undoing a merge restores each moved value as it was before the merge, so an edit made to it since is lost.
 A saved query or filter that names the old key in its text is not rewritten.

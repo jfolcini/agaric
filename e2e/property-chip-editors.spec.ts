@@ -29,7 +29,7 @@ test.describe('property chip editors @editor', () => {
   test('the chip’s key renames the property, keeping its value', async ({ page }) => {
     await openPage(page, 'Meetings')
     await blockRow(page, MTG_1).getByRole('button', { name: 'Edit property Context' }).click()
-    const input = page.getByRole('textbox', { name: 'Edit property', exact: true })
+    const input = page.getByRole('textbox', { name: 'Rename property', exact: true })
     await input.fill('setting')
     await input.press('Enter')
 

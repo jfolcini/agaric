@@ -196,8 +196,8 @@ test('a heading filters every match, not the first page of them, and the block k
     await heading.press('Enter')
     await activePopover(page).getByRole('button', { name: 'Filter…' }).press('Enter')
     await chooseSelectOption(page, 'What to ask', 'is between')
-    await form.getByRole('spinbutton', { name: 'From' }).fill(from)
-    await form.getByRole('spinbutton', { name: 'To' }).fill(to)
+    await form.getByRole('textbox', { name: 'From' }).fill(from)
+    await form.getByRole('textbox', { name: 'To' }).fill(to)
     await page.keyboard.press('Enter')
   }
   // One split has to be in the range: not one above its start and another below its end.
@@ -357,7 +357,7 @@ test('a column whose only value is removed stays until the page is opened again 
   const headers = table.getByRole('columnheader')
   await expect(headers).toHaveText(['Content', 'State', 'Due date', 'Lent By', 'Page'])
 
-  await table.getByRole('button', { name: 'Edit Due date: 2099-01-15' }).click()
+  await table.getByRole('button', { name: 'Edit Due date: Jan 15, 2099' }).click()
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(table.getByRole('button', { name: 'Set Due date' })).toBeFocused()
   await expect(headers).toHaveText(['Content', 'State', 'Due date', 'Lent By', 'Page'])
@@ -409,7 +409,7 @@ test('query table cells hold their words whole beside a long one, in block mode 
       ),
     )
   const expectWhole = async (where: string) => {
-    await expect(table.getByRole('cell', { name: '2099-01-15' })).toBeVisible()
+    await expect(table.getByRole('cell', { name: 'Jan 15, 2099' })).toBeVisible()
     // The property columns come in after the rows.
     await expect(table.getByRole('cell', { name: long })).toBeVisible()
     const { [long]: longLines, ...rest } = await lines()
@@ -421,8 +421,8 @@ test('query table cells hold their words whole beside a long one, in block mode 
         'Scheduled',
         'Shelf Side',
         'DOING',
-        '2099-01-15',
-        '2099-01-14',
+        'Jan 15, 2099',
+        'Jan 14, 2099',
       ]),
     )
     await expectNoHorizontalOverflow(page, undefined, where)

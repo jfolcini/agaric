@@ -63,6 +63,7 @@ import { useFocusMode } from '@/hooks/useFocusMode'
 import { useFontSize } from '@/hooks/useFontSize'
 import { useInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { useJournalFollowsToday } from '@/hooks/useJournalFollowsToday'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useLeftOutNotices } from '@/hooks/useLeftOutNotices'
 import { useMinuteClock } from '@/hooks/useMinuteClock'
@@ -563,6 +564,9 @@ function App() {
   // safe to slot adjacent to the other boot hooks.
   useUpdateCheck()
 
+  // The journal left open on today goes to the new today.
+  useJournalFollowsToday()
+
   // ── Android system back button ─────────────────────────────
   // Bridges hardware/gesture back into the in-app priority chain:
   // overlay-close → zoom-out → page-stack/view back → background at root.
@@ -928,7 +932,8 @@ function App() {
       {/* Quick-capture dialog — driven by the global hotkey
           registered in App's startup effect, the phone's bottom bar, the
           sidebar's row on a tablet, and `agaric://capture` links (#6555).
-          Mounted from its first open on: it holds the unsaved text. */}
+          Mounted from its first open on: a remount would take the last
+          link's text again. */}
       {quickCaptureOpened && (
         <FeatureErrorBoundary name="Quick capture" nameKey="errorBoundary.section.quickCapture">
           <QuickCaptureDialog

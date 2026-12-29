@@ -16,13 +16,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
+import { runBackChain } from '@/lib/back-chain'
 
 const NO_LIST = { current: null }
 
 describe('BatchActionToolbar', () => {
   it('renders selection count badge', () => {
     render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={3}>
+      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={3}>
         <button type="button">Action</button>
       </BatchActionToolbar>,
     )
@@ -32,7 +33,7 @@ describe('BatchActionToolbar', () => {
 
   it('renders children', () => {
     render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={1}>
+      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={1}>
         <button type="button">Revert</button>
         <button type="button">Clear</button>
       </BatchActionToolbar>,
@@ -42,9 +43,27 @@ describe('BatchActionToolbar', () => {
     expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument()
   })
 
+  it('ends the selection on Android’s Back, while it is shown', () => {
+    const onClear = vi.fn()
+    const { unmount } = render(
+      <BatchActionToolbar listRef={NO_LIST} selectedCount={1} onClear={onClear}>
+        <button type="button">Action</button>
+      </BatchActionToolbar>,
+    )
+    expect(runBackChain()).toBe(true)
+    expect(onClear).toHaveBeenCalledExactlyOnceWith()
+    unmount()
+    expect(runBackChain()).toBe(false)
+  })
+
   it('applies custom className', () => {
     render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={1} className="my-custom-class">
+      <BatchActionToolbar
+        onClear={vi.fn()}
+        listRef={NO_LIST}
+        selectedCount={1}
+        className="my-custom-class"
+      >
         <button type="button">Action</button>
       </BatchActionToolbar>,
     )
@@ -55,7 +74,7 @@ describe('BatchActionToolbar', () => {
 
   it('updates selection count when prop changes', () => {
     const { rerender } = render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={2}>
+      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={2}>
         <button type="button">Action</button>
       </BatchActionToolbar>,
     )
@@ -63,7 +82,7 @@ describe('BatchActionToolbar', () => {
     expect(screen.getByText('2 selected')).toBeInTheDocument()
 
     rerender(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={7}>
+      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={7}>
         <button type="button">Action</button>
       </BatchActionToolbar>,
     )
@@ -73,7 +92,7 @@ describe('BatchActionToolbar', () => {
 
   it('has toolbar role with accessible label', () => {
     render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={4}>
+      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={4}>
         <button type="button">Action</button>
       </BatchActionToolbar>,
     )
@@ -84,7 +103,7 @@ describe('BatchActionToolbar', () => {
 
   it('wires the range-select hint to the toolbar via aria-describedby', () => {
     render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={2}>
+      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={2}>
         <button type="button">Action</button>
       </BatchActionToolbar>,
     )
@@ -98,7 +117,12 @@ describe('BatchActionToolbar', () => {
 
   it('omits aria-describedby when the range-select hint is suppressed', () => {
     render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={2} suppressRangeSelectHint>
+      <BatchActionToolbar
+        onClear={vi.fn()}
+        listRef={NO_LIST}
+        selectedCount={2}
+        suppressRangeSelectHint
+      >
         <button type="button">Action</button>
       </BatchActionToolbar>,
     )
@@ -113,7 +137,7 @@ describe('BatchActionToolbar', () => {
     const onClick = vi.fn()
 
     render(
-      <BatchActionToolbar listRef={NO_LIST} selectedCount={1}>
+      <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={1}>
         <button type="button" onClick={onClick}>
           Do something
         </button>
@@ -127,7 +151,7 @@ describe('BatchActionToolbar', () => {
   describe('a11y', () => {
     it('has no a11y violations', async () => {
       const { container } = render(
-        <BatchActionToolbar listRef={NO_LIST} selectedCount={3}>
+        <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={3}>
           <button type="button">Revert</button>
           <button type="button">Clear</button>
         </BatchActionToolbar>,
@@ -139,7 +163,12 @@ describe('BatchActionToolbar', () => {
 
     it('has no a11y violations with custom className', async () => {
       const { container } = render(
-        <BatchActionToolbar listRef={NO_LIST} selectedCount={1} className="extra-class">
+        <BatchActionToolbar
+          onClear={vi.fn()}
+          listRef={NO_LIST}
+          selectedCount={1}
+          className="extra-class"
+        >
           <button type="button">Action</button>
         </BatchActionToolbar>,
       )
@@ -162,7 +191,7 @@ describe('BatchActionToolbar', () => {
     function renderToolbar(height: number) {
       vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height)
       return render(
-        <BatchActionToolbar listRef={NO_LIST} selectedCount={1}>
+        <BatchActionToolbar onClear={vi.fn()} listRef={NO_LIST} selectedCount={1}>
           <button type="button">Action</button>
         </BatchActionToolbar>,
       )

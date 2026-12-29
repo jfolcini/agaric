@@ -19,7 +19,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -43,7 +43,7 @@ vi.mock('@/lib/bindings', async () => {
 
 // Mock Calendar to capture onSelect for simulated date selection
 let mockCalendarOnSelect: ((day: Date | undefined) => void) | undefined
-let mockCalendarProps: { selected?: Date; defaultMonth?: Date; weekStartsOn?: number } | undefined
+let mockCalendarProps: { selected?: Date; month?: Date; weekStartsOn?: number } | undefined
 vi.mock('@/components/ui/calendar', () => ({
   Calendar: (
     props: { onSelect?: (day: Date | undefined) => void } & NonNullable<typeof mockCalendarProps>,
@@ -102,7 +102,7 @@ vi.mock('@/hooks/useRichContentCallbacks', () => ({
 }))
 
 vi.mock('@/components/pages/PageLink', () => ({
-  PageLink: ({ pageId, title }: { pageId: string; title: string; className?: string }) => (
+  PageLink: ({ pageId, title, children }: PageLinkProps) => (
     <span
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- test mock mirrors PageLink's ARIA link role (a span, not an anchor)
       role="link"
@@ -116,7 +116,7 @@ vi.mock('@/components/pages/PageLink', () => ({
         if (e.key === 'Enter') mockNavigateToPage(pageId, title)
       }}
     >
-      {title}
+      {children ?? title}
     </span>
   ),
 }))
@@ -126,6 +126,8 @@ import { toast } from 'sonner'
 import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { BlockListItem, type BlockListItemProps } from '@/components/editor/BlockListItem'
+import type { PageLinkProps } from '@/components/pages/PageLink'
+import { renderRichContent } from '@/components/RichContentRenderer'
 import { dayFromToday, formatFullDate } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'
 import { latestUndoEntry, useUndoStore } from '@/stores/undo'
@@ -179,6 +181,20 @@ describe('BlockListItem', () => {
 
     expect(screen.getByTestId('page-link-PAGE1')).toBeInTheDocument()
     expect(screen.getByText('My Page')).toBeInTheDocument()
+  })
+
+  it('names a page in a namespace by its own name, with the path in the tooltip (#8028)', () => {
+    render(
+      <ul>
+        <BlockListItem
+          {...defaultProps({ pageId: 'PAGE1', pageTitle: 'Private & Shared/Projects/Kitchen' })}
+        />
+      </ul>,
+    )
+
+    const link = screen.getByTestId('page-link-PAGE1')
+    expect(link).toHaveTextContent(/^Kitchen$/)
+    expect(within(link).getByTitle('Private & Shared/Projects/Kitchen')).toBeInTheDocument()
   })
 
   // 5. Hides breadcrumb when pageId is null/undefined
@@ -732,13 +748,13 @@ describe('BlockListItem — what the calendar opens on', () => {
   ])('selects and shows %s', async (_name, dates, day) => {
     const calendar = await calendarOf(dates)
     expect(calendar?.selected).toEqual(day)
-    expect(calendar?.defaultMonth).toEqual(day)
+    expect(calendar?.month).toEqual(day)
   })
 
-  it('selects nothing on an undated row', async () => {
+  it('selects nothing on an undated row, and shows this month', async () => {
     const calendar = await calendarOf({})
     expect(calendar?.selected).toBeUndefined()
-    expect(calendar).not.toHaveProperty('defaultMonth')
+    expect(calendar?.month?.toDateString()).toBe(new Date().toDateString())
   })
 })
 
@@ -840,6 +856,62 @@ describe('BlockListItem — one task row (#7040)', () => {
         `part ${i} comes before part ${i + 1}`,
       ).toBeTruthy()
     }
+  })
+
+  it('Ctrl+Enter and Ctrl+L on the row, or on its checkbox, step its state; on a link in it they do not', async () => {
+    const written: unknown[] = []
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: ({ blockId, state }) => {
+        written.push(state)
+        return { ...makeBlockRow({ id: blockId as string }), op_refs: [] }
+      },
+      get_property: () => null,
+    })
+    mockGetBlock.mockResolvedValue({
+      status: 'ok',
+      data: makeBlockRow({ id: 'BLOCK1', todo_state: 'TODO' }),
+    })
+    const onKeyDown = vi.fn()
+    renderTask({ onKeyDown })
+    const user = userEvent.setup()
+    screen.getByRole('listitem').focus()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(written).toEqual(['DOING']))
+    await user.keyboard('{Control>}l{/Control}')
+    await waitFor(() => expect(written).toHaveLength(2))
+    screen.getByTestId('task-marker').focus()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    // The state after TODO, not the DONE a press of the checkbox gives.
+    await waitFor(() => expect(written).toEqual(['DOING', 'DOING', 'DOING']))
+    const keys = () => onKeyDown.mock.calls.map(([e]) => e.key).filter((key) => key !== 'Control')
+    expect(keys()).toEqual([])
+
+    screen.getByTestId('page-link-PAGE1').focus()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    expect(mockNavigateToPage).toHaveBeenCalledTimes(1)
+    expect(written).toHaveLength(3)
+  })
+
+  it('Ctrl+Enter on a row that is no task makes none of it', async () => {
+    const onKeyDown = vi.fn()
+    renderTask({ taskState: null, onKeyDown })
+    screen.getByRole('listitem').focus()
+    await userEvent.setup().keyboard('{Control>}{Enter}{/Control}')
+    expect(onKeyDown).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'Enter' }))
+    expect(mockGetBlock).not.toHaveBeenCalled()
+  })
+
+  it('a link in its text that leads nowhere says so', async () => {
+    mockGetBlock.mockResolvedValue({
+      status: 'error',
+      error: { kind: 'not_found', message: 'block' },
+    })
+    renderTask()
+    const options = vi.mocked(renderRichContent).mock.lastCall?.[1]
+    options?.onNavigate?.('GONE')
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('blockTree.linkTargetNotFound')),
+    )
   })
 
   it('a click on its checkbox names the task in a toast and is a step of its page’s undo', async () => {

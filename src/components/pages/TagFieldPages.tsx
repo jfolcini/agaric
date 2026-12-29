@@ -6,6 +6,7 @@
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PROPERTY_LABEL_WIDTH } from '@/components/properties/PropertyField'
 import {
   useReferenceClasses,
   useReferenceClassWrite,
@@ -18,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSpaceTags } from '@/hooks/useSpaceTags'
+import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 const ANY = '__any__'
@@ -30,7 +32,7 @@ export function TagFieldPages({ propKey }: { propKey: string }): React.ReactElem
   if (classes === undefined) return null
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm">
-      <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+      <span aria-hidden className={cn('text-xs text-muted-foreground', PROPERTY_LABEL_WIDTH)}>
         {t('tagProperties.pages')}
       </span>
       <Select

@@ -1,39 +1,61 @@
 /**
- * BlockPropertyEditor — inline edit popup for block properties.
- *
- * Renders the popup as a React portal anchored to a 0×0 placeholder
- * sibling and positions it with `@floating-ui/dom` (`computePosition` +
- * `autoUpdate`). This mirrors `suggestion-renderer.ts` so the popup escapes
- * `overflow: hidden` ancestors and reflows on scroll/resize. The portal carries
- * `data-editor-portal` so `EDITOR_PORTAL_SELECTOR` (`@/editor/editor-portal`)
- * recognises it as transient editor UI and does not blur the surrounding block.
+ * BlockPropertyEditor — the inline editors of a block's property chips: a
+ * value's, by its type, and its key's. Each is a `ChipPopup` by the clicked
+ * chip. What is typed is saved on leaving the field, or kept with the reason
+ * it is refused (`ChipTextField`).
  */
 
-import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
 import type React from 'react'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ChipPopup } from '@/components/editor/ChipPopup'
+import { ChipTextField } from '@/components/editor/ChipTextField'
+import { DatetimeInput } from '@/components/properties/DatetimeInput'
 import { type RefPage, RefPageList } from '@/components/properties/RefPageList'
 import { useReferenceClasses } from '@/components/properties/use-reference-classes'
-import { Input } from '@/components/ui/input'
 import { menuRowVariants } from '@/components/ui/menu-row'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { formatDatetimeForDisplay } from '@/lib/datetime-value'
-import { applySafePosition } from '@/lib/floating-position'
+import { formatDatetimeForDisplay, isCanonicalDatetime } from '@/lib/datetime-value'
+import type { UiCopy } from '@/lib/i18n'
+import {
+  foldPropertyKey,
+  isInlinePropertyKey,
+  knownSpelling,
+  typedPropertyKey,
+} from '@/lib/inline-property-parse'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import {
   buildPropertyParams,
   carriedRenameDefinition,
+  listAllPropertyDefs,
   renameMayDeclareKey,
 } from '@/lib/property-save-utils'
-import { reportIpcError } from '@/lib/report-ipc-error'
+import { formatPropertyName } from '@/lib/property-utils'
+import { refusalReason, reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
+
+// Lazy: react-day-picker loads when a date chip first opens, not with every block.
+const DateEditor = lazy(() =>
+  import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
+)
+
+/** As wide as the chip, 12rem at least, for a field to type in. */
+const FIELD_POPUP_CLASS = 'w-[clamp(12rem,var(--chip-width),min(28rem,calc(100vw-2rem)))]'
 
 export interface BlockPropertyEditorProps {
   blockId: string
@@ -43,7 +65,8 @@ export interface BlockPropertyEditorProps {
   setEditingKey: (keyInfo: { oldKey: string; value: string } | null) => void
   selectOptions: string[] | null
   isRefProp: boolean
-  refPages: RefPage[]
+  /** `null` until they are read. */
+  refPages: RefPage[] | null
   refSearch: string
   setRefSearch: (search: string) => void
   /**
@@ -63,21 +86,6 @@ export interface BlockPropertyEditorProps {
    * the text the user just typed. Only a lookup that actually FAILS aborts.
    */
   valueType: string | null
-}
-
-/** Placeholder offsets used while the popup is mounted but before the first
- *  `computePosition` call resolves — keeps it off-screen to prevent a flash
- *  at (0, 0). Mirrors the pattern in `suggestion-renderer.ts`. */
-const HIDDEN_LEFT = '-9999px'
-const HIDDEN_TOP = '-9999px'
-
-/**
- * Saves the text typed in `popup`'s field through the field's own blur. Closing the popup would
- * remove the field before the browser blurs it, and React hears no blur from a removed element.
- */
-function blurFieldIn(popup: HTMLElement): void {
-  const field = document.activeElement
-  if (field instanceof HTMLElement && popup.contains(field)) field.blur()
 }
 
 export function BlockPropertyEditor({
@@ -112,10 +120,20 @@ export function BlockPropertyEditor({
     if (open === null || open === editingKey) setEditingKey(null)
   }
 
-  const propAnchorRef = useRef<HTMLSpanElement | null>(null)
-  const propPopupRef = useRef<HTMLDivElement | null>(null)
-  const keyAnchorRef = useRef<HTMLSpanElement | null>(null)
-  const keyPopupRef = useRef<HTMLDivElement | null>(null)
+  // A save whose answer closes the popup, or keeps it open with what is wrong:
+  // until then leaving the field closes nothing.
+  const saving = useRef(false)
+  const dismissProp = useCallback((): void => {
+    if (!saving.current) setEditingProp(null)
+  }, [setEditingProp])
+  const dismissKey = useCallback((): void => {
+    if (!saving.current) setEditingKey(null)
+  }, [setEditingKey])
+  // Text typed before the definition landed keeps its field.
+  const [typedInto, setTypedInto] = useState<BlockPropertyEditorProps['editingProp']>(null)
+  const isTyping = editingProp !== null && typedInto === editingProp
+  const [dateLoaded, setDateLoaded] = useState(false)
+
   // Stable id base for select-options listbox so each option
   // can carry a unique `id` referenced by `aria-activedescendant`.
   const selectListboxId = useId()
@@ -138,6 +156,10 @@ export function BlockPropertyEditor({
     }
     const selectedIdx = selectOptions.indexOf(editingProp.value)
     setActiveIndex(Math.max(selectedIdx, 0))
+  }, [editingProp, selectOptions])
+
+  useEffect(() => {
+    if (editingProp && selectOptions) selectListRef.current?.focus({ preventScroll: true })
   }, [editingProp, selectOptions])
 
   // Keep the keyboard-active option scrolled into view as the user navigates.
@@ -239,615 +261,462 @@ export function BlockPropertyEditor({
   // `RefPageList` shows a spinner until these are read.
   const refClasses = useReferenceClasses(isRefProp && editingProp ? editingProp.key : null)
 
-  // ── Position + autoUpdate for the value popup ──────────────────────────
-  useEffect(() => {
-    if (!editingProp) return
-    const anchor = propAnchorRef.current
-    const popup = propPopupRef.current
-    if (!anchor || !popup) {
-      logger.warn('BlockPropertyEditor', 'value popup mounted without refs', {
-        hasAnchor: anchor !== null,
-        hasPopup: popup !== null,
-        key: editingProp.key,
-      })
-      return
-    }
-
-    // The side is chosen once the content has loaded (the popup opens as a
-    // plain input and grows as the definition and ref pages arrive, re-running
-    // this effect). Re-flipping as the ref picker's filtered list shrinks would
-    // move its search input under the user's typing; above the chip, the
-    // loaded height is kept so neither edge moves.
-    let placement: 'bottom-start' | 'top-start' | null = null
-    popup.style.minHeight = ''
-
-    const update = () => {
-      if (!anchor.isConnected || !popup.isConnected) {
-        logger.warn('BlockPropertyEditor', 'anchor unmounted while value popup open', {
-          key: editingProp.key,
-          anchorConnected: anchor.isConnected,
-          popupConnected: popup.isConnected,
-        })
-        return
+  /** Writes `typed` as the value. Answers why it is refused, or `null` once it is written. */
+  const saveTyped = async (key: string, typed: string): Promise<UiCopy | null> => {
+    try {
+      // An emptied chip means "remove this value", which for a user-defined key
+      // is only expressible as a delete: the backend refuses both an empty
+      // `value_text` and an all-null payload. No type is needed to clear, so
+      // this runs before the definition is resolved.
+      if (typed === '') {
+        unwrap(await commands.deleteProperty(blockId, key))
+        return null
       }
-      computePosition(anchor, popup, {
-        placement: placement ?? 'bottom-start',
-        middleware: [
-          offset(4),
-          ...(placement ? [] : [flip({ padding: 8 })]),
-          shift({ padding: 8 }),
-        ],
-      })
-        .then(({ x, y, placement: chosen }) => {
-          if (placement === null) {
-            placement = chosen.startsWith('top') ? 'top-start' : 'bottom-start'
-            if (placement === 'top-start') popup.style.minHeight = `${popup.offsetHeight}px`
-          }
-          applySafePosition(popup, { x, y })
-        })
-        .catch((err: unknown) => {
-          logger.warn(
-            'BlockPropertyEditor',
-            'value popup computePosition failed',
-            { key: editingProp.key },
-            err,
-          )
-          // Push popup off-screen on failure so it doesn't
-          // float orphaned mid-page after the anchor scrolls or moves.
-          applySafePosition(popup, null)
-        })
-    }
-
-    return autoUpdate(anchor, popup, update)
-  }, [editingProp, selectOptions, isRefProp, refPages, refClasses])
-
-  // ── Outside-click for the value popup ──────────────────────────────────
-  useEffect(() => {
-    if (!editingProp) return
-
-    const handlePointerDown = (e: PointerEvent) => {
-      const popup = propPopupRef.current
-      const anchor = propAnchorRef.current
-      if (!popup) return
-      const target = e.target as Node | null
-      if (!target) return
-      if (popup.contains(target)) return
-      if (anchor?.contains(target)) return
-      blurFieldIn(popup)
-      setEditingProp(null)
-    }
-
-    // Escape closes the value popup. Handled at the document level (canonical
-    // dialog dismissal) so it works regardless of which inner control — the
-    // search input or any of the ref/select option buttons — has focus,
-    // without hanging a keyboard listener on the non-interactive grouping
-    // element (jsx-a11y/no-noninteractive-element-interactions).
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      setEditingProp(null)
-    }
-
-    // Defer registration by a frame so the click that opened the popup
-    // doesn't immediately close it (mirrors suggestion-renderer.ts).
-    let frameId: number | null = null
-    frameId = requestAnimationFrame(() => {
-      frameId = null
-      document.addEventListener('pointerdown', handlePointerDown, true)
-    })
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      if (frameId !== null) cancelAnimationFrame(frameId)
-      document.removeEventListener('pointerdown', handlePointerDown, true)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [editingProp, setEditingProp])
-
-  // ── Position + autoUpdate for the key-rename popup ─────────────────────
-  useEffect(() => {
-    if (!editingKey) return
-    const anchor = keyAnchorRef.current
-    const popup = keyPopupRef.current
-    if (!anchor || !popup) {
-      logger.warn('BlockPropertyEditor', 'key popup mounted without refs', {
-        hasAnchor: anchor !== null,
-        hasPopup: popup !== null,
-        oldKey: editingKey.oldKey,
-      })
-      return
-    }
-
-    const update = () => {
-      if (!anchor.isConnected || !popup.isConnected) {
-        logger.warn('BlockPropertyEditor', 'anchor unmounted while key popup open', {
-          oldKey: editingKey.oldKey,
-          anchorConnected: anchor.isConnected,
-          popupConnected: popup.isConnected,
-        })
-        return
+      // The definition for THIS key may not have resolved yet (`valueType ===
+      // null`): the chip autofocuses and is meant to be typed into straight
+      // away. Writing against another key's type would route a date string
+      // through `Number(...)` into `value_num`, so it is resolved right here,
+      // and a lookup that fails writes nothing.
+      let type = valueType
+      if (type === null) {
+        const def = spaceId === null ? null : unwrap(await commands.getPropertyDef(spaceId, key))
+        // A MISS is a real answer ('text'), matching
+        // `usePropertyDefForEdit` and `BlockPropertyDrawer.getType`.
+        type = def?.value_type ?? 'text'
       }
-      computePosition(anchor, popup, {
-        placement: 'bottom-start',
-        middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })],
-      })
-        .then(({ x, y }) => {
-          applySafePosition(popup, { x, y })
-        })
-        .catch((err: unknown) => {
-          logger.warn(
-            'BlockPropertyEditor',
-            'key popup computePosition failed',
-            { oldKey: editingKey.oldKey },
-            err,
-          )
-          // Push popup off-screen on failure so it doesn't
-          // float orphaned mid-page after the anchor scrolls or moves.
-          applySafePosition(popup, null)
-        })
+      // `buildPropertyParams` reads any text but 'true' as false, for the
+      // drawer's checkbox: here that would overwrite the stored value.
+      if (type === 'boolean' && !['true', 'false'].includes(typed)) {
+        return t('property.invalidBoolean')
+      }
+      const result = buildPropertyParams(blockId, key, typed, type)
+      if (!result.ok) {
+        return t(
+          result.error === 'invalidDatetime'
+            ? 'property.invalidDatetime'
+            : 'property.invalidNumber',
+        )
+      }
+      unwrap(
+        await commands.setProperty(result.params.blockId, result.params.key, {
+          value_text: result.params.valueText ?? null,
+          value_num: result.params.valueNum ?? null,
+          value_date: result.params.valueDate ?? null,
+          value_ref: result.params.valueRef ?? null,
+          value_bool: result.params.valueBool ?? null,
+        }),
+      )
+      return null
+    } catch (err) {
+      logger.error('BlockPropertyEditor', 'property.saveFailed (IPC error)', { blockId, key }, err)
+      return refusalReason(err) ?? t('property.saveFailed')
     }
+  }
 
-    return autoUpdate(anchor, popup, update)
+  /** Writes a value picked, not typed, so a refusal has no text to keep. */
+  const savePicked = async (key: string, value: string): Promise<void> => {
+    const reason = await saveTyped(key, value)
+    if (reason !== null) notify.error(reason)
+  }
+
+  const renamedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (editingKey) renamedRef.current = null
   }, [editingKey])
+  /** Why the name typed for a key is none, if it is none. */
+  const refusedName = (text: string): UiCopy | null => {
+    const name = typedPropertyKey(text)
+    return name === '' || isInlinePropertyKey(name) ? null : t('propertiesView.keySigns')
+  }
 
-  // ── Outside-click for the key-rename popup ─────────────────────────────
-  useEffect(() => {
-    if (!editingKey) return
+  /**
+   * The key `typed` names: the space's property it is another spelling of, but
+   * for `oldKey`'s own name spelled anew.
+   */
+  const keyNamed = async (typed: string, oldKey: string): Promise<string> => {
+    if (spaceId === null || foldPropertyKey(typed) === foldPropertyKey(oldKey)) return typed
+    const defs = await listAllPropertyDefs(spaceId)
+    return knownSpelling(
+      typed,
+      defs.map((def) => def.key),
+    )
+  }
 
-    const handlePointerDown = (e: PointerEvent) => {
-      const popup = keyPopupRef.current
-      const anchor = keyAnchorRef.current
-      if (!popup) return
-      const target = e.target as Node | null
-      if (!target) return
-      if (popup.contains(target)) return
-      if (anchor?.contains(target)) return
-      blurFieldIn(popup)
-      setEditingKey(null)
-    }
-
-    let frameId: number | null = null
-    frameId = requestAnimationFrame(() => {
-      frameId = null
-      document.addEventListener('pointerdown', handlePointerDown, true)
-    })
-
-    return () => {
-      if (frameId !== null) cancelAnimationFrame(frameId)
-      document.removeEventListener('pointerdown', handlePointerDown, true)
-    }
-  }, [editingKey, setEditingKey])
-
-  const propPopup = editingProp ? (
-    <div
-      ref={propPopupRef}
-      data-editor-portal=""
-      className="rounded-md border bg-popover p-1 shadow-(--shadow-floating) max-w-[calc(100vw-2rem)]"
-      style={{ position: 'fixed', left: HIDDEN_LEFT, top: HIDDEN_TOP, zIndex: 50 }}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- fixed-position custom popover; native <dialog> brings top-layer/modal semantics and ::backdrop that conflict with this manually-positioned non-modal popup
-      role="dialog"
-      aria-label={t('block.editProperty')}
-    >
-      {selectOptions ? (
-        // Listbox semantics so screen-reader / keyboard users
-        // see a navigable list rather than a stack of generic buttons.
-        (() => {
-          const selectedIdx = selectOptions.indexOf(editingProp.value)
-          const optionId = (i: number) => `${selectListboxId}-option-${i}`
-          return (
-            <div
-              ref={selectListRef}
-              className="flex flex-col gap-0.5"
-              data-testid="select-options-dropdown"
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- custom ARIA listbox of styled <button> options with aria-activedescendant nav; <select>/<datalist> can't render this or support async setProperty handlers
-              role="listbox"
-              aria-label={t('block.editProperty')}
-              // Track the KEYBOARD-active row, not just the
-              // currently-stored value, so arrow navigation moves the AT focus
-              // ring. Falls back to the selected option when no key nav yet.
-              aria-activedescendant={
-                activeIndex >= 0
-                  ? optionId(activeIndex)
-                  : selectedIdx >= 0
-                    ? optionId(selectedIdx)
-                    : undefined
-              }
-              tabIndex={0}
-              // Arrow/Home/End/Enter listbox navigation. Held on
-              // the listbox container (it owns `tabIndex={0}` + focus) rather than
-              // per-option. Escape is handled at
-              // the document level (see the value-popup effect above).
-              onKeyDown={handleSelectListboxKeyDown}
-            >
-              {selectOptions.map((opt, i) => (
-                <button
-                  key={opt}
-                  id={optionId(i)}
-                  type="button"
-                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- option in a custom ARIA listbox; this is a <button> click target, native <option> can't host the handler or focus styling
-                  role="option"
-                  aria-selected={i === selectedIdx}
-                  className={cn(
-                    // `active` marks the STORED value, not the nav cursor.
-                    menuRowVariants({ active: i === selectedIdx }),
-                    // The keyboard-active row gets the accent bg too so the nav
-                    // cursor is visible even before the option is committed.
-                    i === activeIndex && 'bg-accent',
-                  )}
-                  onClick={() => void commitSelectOption(opt)}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
+  const renameKey = async (text: string): Promise<UiCopy | null> => {
+    const typed = typedPropertyKey(text)
+    if (!editingKey || typed === '') return null
+    const refused = refusedName(typed)
+    if (refused !== null) return refused
+    try {
+      const newKey = await keyNamed(typed, editingKey.oldKey)
+      // Read the OLD key's raw typed row instead of
+      // re-writing `editingKey.value` (the already-flattened
+      // display string from `useExtraBlockProperties`'s `extraPropertiesOf`,
+      // which collapses value_text/value_date/value_num into one
+      // string and cannot tell them apart). Re-flattening it back
+      // into `value_text` on rename would null `value_num` /
+      // `value_date` for a renamed number/date property.
+      const rows: PropertyRow[] = unwrap(await commands.getProperties(blockId))
+      // The value under that key would be overwritten.
+      if (rows.some((r) => r.key === newKey)) {
+        return t('property.lineHasProperty', { key: formatPropertyName(newKey) })
+      }
+      const oldRow = rows.find((r) => r.key === editingKey.oldKey)
+      if (!oldRow) {
+        // No row for the old key (empty or
+        // stale result, a concurrent delete, a key mismatch). Every
+        // `oldRow?.value_X ?? null` below would collapse to null and
+        // write an ALL-NULL row under the new key, destroying the
+        // value. There is nothing safe to carry over — the flattened
+        // `editingKey.value` cannot tell value_text from value_date —
+        // so abort with the same `renameFailed` toast the IPC-failure
+        // path uses and leave the original key exactly as it is.
+        throw new Error(
+          `rename aborted: no property row for key "${editingKey.oldKey}" on block ${blockId}`,
+        )
+      }
+      // Carry the property DEFINITION to the new key as well.
+      // `set_property` never inserts a `property_definitions` row, so
+      // without this the renamed key is undeclared: the next chip
+      // edit's `getPropertyDef` misses, `valueType` falls back to
+      // `'text'`, and the `value_num`/`value_date` the block below
+      // carefully carries over is re-flattened into `value_text` one
+      // edit later.
+      //
+      // Deliberately BEST-EFFORT and ahead of the value write:
+      // ahead, because the engine validates the payload shape against
+      // the declaration; best-effort, because the value carry is the
+      // part that must not be lost, and it worked before definitions
+      // were carried at all. `create_property_def` is INSERT OR
+      // IGNORE, so renaming onto an already-declared key is a no-op.
+      //
+      // Writing the declaration first means
+      // the value write can still fail AFTER it lands (a concurrently
+      // soft-deleted block, a cross-space `ref`, an IPC error), and a
+      // `property_definitions` row covers its whole space and can be
+      // permanent: `delete_property_def_inner` refuses while any of
+      // the space's `block_properties` rows reference the key, and refuses every
+      // builtin outright. A compensating delete therefore cannot be
+      // the safety mechanism — the case that hurts most is the case it
+      // refuses. `renameMayDeclareKey` is the pre-flight that makes the
+      // row withdrawable BEFORE it exists (not builtin/column-backed,
+      // not already declared, referenced by no block); see its doc
+      // comment for the full argument and for what is given up when it
+      // says no.
+      //
+      // The backend refuses `create_property_def` when
+      // the target key's existing values contradict the carried
+      // type, in the same transaction as the insert. That is the
+      // race-free backstop this pre-flight cannot be (two pools, no
+      // shared transaction). The carry is best-effort, so a refusal
+      // lands in the `catch` below, the
+      // key stays undeclared, and the VALUE carry proceeds — which
+      // is exactly the outcome the pre-flight aims for.
+      let declaredKey: string | null = null
+      try {
+        // Old key's declaration first: when there is nothing to carry
+        // (an untyped key — the common case) the pre-flight's two
+        // lookups are never issued at all.
+        const carried =
+          spaceId === null
+            ? null
+            : carriedRenameDefinition(
+                unwrap(await commands.getPropertyDef(spaceId, editingKey.oldKey)),
+                oldRow,
+              )
+        if (carried && spaceId && (await renameMayDeclareKey(spaceId, newKey))) {
+          unwrap(
+            await commands.createPropertyDef(
+              spaceId,
+              newKey,
+              carried.valueType,
+              carried.options,
+              carried.multiple ?? null,
+              null,
+            ),
           )
-        })()
-      ) : isRefProp ? (
+          declaredKey = newKey
+        }
+      } catch (err) {
+        logger.warn(
+          'BlockPropertyEditor',
+          'could not carry property definition to renamed key',
+          { blockId, oldKey: editingKey.oldKey, newKey },
+          err,
+        )
+      }
+      try {
+        unwrap(
+          await commands.setProperty(blockId, newKey, {
+            // Non-optional access on purpose: `oldRow` is guaranteed
+            // present by the guard above, and `?.` here is what let the
+            // all-null write through in the first place.
+            value_text: oldRow.value_text ?? null,
+            value_num: oldRow.value_num ?? null,
+            value_date: oldRow.value_date ?? null,
+            value_ref: oldRow.value_ref ?? null,
+            value_bool: oldRow.value_bool != null ? oldRow.value_bool !== 0 : null,
+            ...(oldRow.value_list == null ? {} : { value_list: oldRow.value_list }),
+          }),
+        )
+      } catch (err) {
+        // The rename did not happen, so the declaration it created
+        // must go. This is the tidy-up, NOT the guarantee: the
+        // pre-flight above already established the row is ours and
+        // unreferenced, which is why this delete is expected to
+        // succeed. It can still be refused if another write claimed
+        // the key in between — and what then survives is a declaration
+        // over an unused key, which the user can still remove from the
+        // Properties tab. Never the un-exitable state of note 4.
+        if (declaredKey && spaceId) {
+          try {
+            unwrap(await commands.deletePropertyDef(spaceId, declaredKey))
+          } catch (cleanupErr) {
+            logger.warn(
+              'BlockPropertyEditor',
+              'could not withdraw the definition a failed rename created',
+              { blockId, oldKey: editingKey.oldKey, newKey },
+              cleanupErr,
+            )
+          }
+        }
+        throw err
+      }
+      // Remove the OLD key, now that the new one holds the value.
+      unwrap(await commands.deleteProperty(blockId, editingKey.oldKey))
+      if (openRef.current.editingKey === editingKey) renamedRef.current = newKey
+    } catch (err) {
+      logger.error(
+        'BlockPropertyEditor',
+        'property.renameFailed (IPC error)',
+        { blockId, oldKey: editingKey.oldKey },
+        err,
+      )
+      return t('property.renameFailed')
+    }
+    return null
+  }
+
+  const phoneLayout = usePhoneLayout()
+  const kind = isTyping
+    ? 'text'
+    : selectOptions
+      ? 'select'
+      : isRefProp
+        ? 'ref'
+        : (valueType ?? 'text')
+  const renderValueEditor = (prop: { key: string; value: string }): React.ReactElement => {
+    if (kind === 'select' && selectOptions) {
+      // Listbox semantics so screen-reader / keyboard users
+      // see a navigable list rather than a stack of generic buttons.
+      const selectedIdx = selectOptions.indexOf(prop.value)
+      const optionId = (i: number) => `${selectListboxId}-option-${i}`
+      return (
+        <div
+          ref={selectListRef}
+          className="flex flex-col gap-0.5"
+          data-testid="select-options-dropdown"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- custom ARIA listbox of styled <button> options with aria-activedescendant nav; <select>/<datalist> can't render this or support async setProperty handlers
+          role="listbox"
+          aria-label={t('block.editProperty')}
+          // Track the KEYBOARD-active row, not just the
+          // currently-stored value, so arrow navigation moves the AT focus
+          // ring. Falls back to the selected option when no key nav yet.
+          aria-activedescendant={
+            activeIndex >= 0
+              ? optionId(activeIndex)
+              : selectedIdx >= 0
+                ? optionId(selectedIdx)
+                : undefined
+          }
+          tabIndex={0}
+          // Arrow/Home/End/Enter listbox navigation. Held on
+          // the listbox container (it owns `tabIndex={0}` + focus) rather than
+          // per-option. Escape is handled at
+          // the document level (`ChipPopup`).
+          onKeyDown={handleSelectListboxKeyDown}
+        >
+          {selectOptions.map((opt, i) => (
+            <button
+              key={opt}
+              id={optionId(i)}
+              type="button"
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- option in a custom ARIA listbox; this is a <button> click target, native <option> can't host the handler or focus styling
+              role="option"
+              aria-selected={i === selectedIdx}
+              className={cn(
+                // `active` marks the STORED value, not the nav cursor.
+                menuRowVariants({ active: i === selectedIdx }),
+                // The keyboard-active row gets the accent bg too so the nav
+                // cursor is visible even before the option is committed.
+                i === activeIndex && 'bg-accent',
+              )}
+              onClick={() => void commitSelectOption(opt)}
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+      )
+    }
+    if (kind === 'ref') {
+      return (
         <fieldset
-          className="flex flex-col gap-0.5 w-56 border-none p-0 m-0"
+          className="flex flex-col gap-0.5 border-none p-0 m-0"
           data-testid="ref-picker"
           aria-label={t('block.refPickerLabel')}
         >
-          <Input
-            size="sm"
-            ref={(el) => {
-              el?.focus()
-            }}
-            type="text"
-            aria-label={t('block.searchPages')}
-            placeholder={t('block.searchPages')}
-            data-testid="ref-search-input"
-            value={refSearch}
-            onChange={(e) => setRefSearch(e.target.value)}
-          />
           <RefPageList
-            propKey={editingProp.key}
+            propKey={prop.key}
             pages={refPages}
             search={refSearch}
-            selectedId={editingProp.value}
+            onSearch={setRefSearch}
+            selectedId={prop.value}
             savingId={null}
             onPick={(page) => void saveRef(page.id)}
           />
         </fieldset>
-      ) : (
-        <Input
-          size="sm"
-          ref={(el) => {
-            el?.focus()
-          }}
-          type="text"
-          className="w-32"
-          aria-label={t('block.editProperty')}
-          // A datetime is edited as its local `YYYY-MM-DD HH:MM`.
-          defaultValue={formatDatetimeForDisplay(editingProp.value)}
-          onBlur={(e) =>
-            void (async () => {
-              const newValue = e.target.value.trim()
-              if (newValue !== formatDatetimeForDisplay(editingProp.value)) {
-                // An emptied chip means "remove this
-                // value", and for a user-defined key that is only expressible
-                // as a delete. `buildPropertyParams` would send `value_text:
-                // ''` (rejected by `set_property.value_text.empty`) or an
-                // all-null payload (rejected by the exactly-one-value rule for
-                // non-reserved keys), so clearing that way always fails with
-                // `property.saveFailed`. No type is
-                // needed to clear, so this runs before the definition is
-                // resolved.
-                if (newValue === '') {
-                  try {
-                    unwrap(await commands.deleteProperty(blockId, editingProp.key))
-                  } catch (err) {
-                    reportIpcError('BlockPropertyEditor', 'property.saveFailed', err, t, {
-                      blockId,
-                      key: editingProp.key,
-                    })
-                  }
-                  closeSavedProp()
-                  return
-                }
-                // The definition for THIS key may not have resolved
-                // yet (`valueType === null`). The chip autofocuses and is meant
-                // to be typed into straight away, so the user routinely
-                // finishes before the per-key lookup lands. The only type in
-                // hand may belong to a DIFFERENT key, and writing against it
-                // routes a date string through `Number(...)` into `value_num`.
-                // Resolving the definition for `editingProp.key` right here
-                // removes that hazard without discarding the typed text, so a
-                // late definition costs a moment instead of the user's input.
-                let resolvedValueType = valueType
-                if (resolvedValueType === null) {
-                  try {
-                    const def =
-                      spaceId === null
-                        ? null
-                        : unwrap(await commands.getPropertyDef(spaceId, editingProp.key))
-                    // A MISS is a real answer ('text'), matching
-                    // `usePropertyDefForEdit` and `BlockPropertyDrawer.getType`.
-                    resolvedValueType = def?.value_type ?? 'text'
-                  } catch (err) {
-                    // The lookup itself failed, so there is still no type for
-                    // this key, and we never write against a guess. This is the
-                    // ONLY path that discards the edit, and it takes a real IPC
-                    // failure to reach.
-                    //
-                    // `usePropertyDefForEdit` answers the SAME failure
-                    // differently on purpose: its `.catch` degrades to 'text' so
-                    // the popup still renders. That one runs before the user has
-                    // typed and only chooses a widget; this one runs with typed
-                    // text in hand, where a guessed type is a wrong-column WRITE.
-                    logger.warn('BlockPropertyEditor', 'commit skipped: value type unresolved', {
-                      blockId,
-                      key: editingProp.key,
-                    })
-                    reportIpcError('BlockPropertyEditor', 'property.saveFailed', err, t, {
-                      blockId,
-                      key: editingProp.key,
-                    })
-                    closeSavedProp()
-                    return
-                  }
-                }
-                // The inline chip renders a PLAIN TEXT
-                // input for every non-select/non-ref type, so a `boolean`
-                // property reaches `buildPropertyParams` as free text. Its
-                // boolean branch is written for the drawer's checkbox, which
-                // only ever supplies 'true' / 'false' / '': anything else maps
-                // to `value_bool: false`, silently discarding what the user
-                // typed AND overwriting the stored value. Refuse instead —
-                // exactly what the number branch already does for unparseable
-                // input, and the reason `date` (which stores the typed string
-                // verbatim, destroying nothing) is deliberately left alone.
-                if (resolvedValueType === 'boolean' && !['', 'true', 'false'].includes(newValue)) {
-                  notify.error(t('property.invalidBoolean'))
-                  closeSavedProp()
-                  return
-                }
-                // Route through the SAME `buildPropertyParams` the
-                // drawer path uses (`property-save-utils.ts` →
-                // `handleSaveProperty`) instead of hard-coding
-                // `value_text`/nulling every other typed column. This is what
-                // keeps a user-defined `number`/`date` property's typed
-                // column intact when edited from the inline chip, and
-                // surfaces the same `property.invalidNumber` toast the
-                // drawer shows for an unparseable number.
-                const result = buildPropertyParams(
-                  blockId,
-                  editingProp.key,
-                  newValue,
-                  resolvedValueType,
-                )
-                if (!result.ok) {
-                  notify.error(
-                    t(
-                      result.error === 'invalidDatetime'
-                        ? 'property.invalidDatetime'
-                        : 'property.invalidNumber',
-                    ),
-                  )
-                } else {
-                  try {
-                    unwrap(
-                      await commands.setProperty(result.params.blockId, result.params.key, {
-                        value_text: result.params.valueText ?? null,
-                        value_num: result.params.valueNum ?? null,
-                        value_date: result.params.valueDate ?? null,
-                        value_ref: result.params.valueRef ?? null,
-                        value_bool: result.params.valueBool ?? null,
-                      }),
-                    )
-                  } catch (err) {
-                    reportIpcError('BlockPropertyEditor', 'property.saveFailed', err, t, {
-                      blockId,
-                      key: editingProp.key,
-                    })
-                  }
-                }
-              }
-              closeSavedProp()
-            })()
-          }
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-            if (e.key === 'Escape') setEditingProp(null)
+      )
+    }
+    if (kind === 'date') {
+      const pick = (day: string): void => {
+        if (day === prop.value) setEditingProp(null)
+        else void savePicked(prop.key, day).then(closeSavedProp)
+      }
+      return (
+        <Suspense fallback={null}>
+          <DateEditor value={prop.value} onPick={pick} onClear={() => pick('')} />
+          <OnMount run={setDateLoaded} />
+        </Suspense>
+      )
+    }
+    if (kind === 'datetime') {
+      return (
+        <DatetimeChipEditor
+          stored={isCanonicalDatetime(prop.value) ? prop.value : null}
+          label={t('block.editProperty')}
+          save={(value) => savePicked(prop.key, value)}
+          onDone={closeSavedProp}
+          // Page mode reads the chip again on a close that follows the save.
+          onSaved={() => {
+            if (openRef.current.editingProp === null) setEditingProp(null)
           }}
         />
-      )}
-    </div>
-  ) : null
-
-  const keyPopup = editingKey ? (
-    <div
-      ref={keyPopupRef}
-      data-editor-portal=""
-      className="property-key-editor rounded-md border bg-popover p-1 shadow-(--shadow-floating)"
-      style={{ position: 'fixed', left: HIDDEN_LEFT, top: HIDDEN_TOP, zIndex: 50 }}
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- as the value popup above
-      role="dialog"
-      aria-label={t('block.editProperty')}
-    >
-      <Input
-        size="sm"
-        ref={(el) => {
-          el?.focus()
-        }}
-        type="text"
-        className="w-32"
-        aria-label={t('block.editProperty')}
-        defaultValue={editingKey.oldKey}
-        onBlur={(e) =>
-          void (async () => {
-            const newKey = e.target.value.trim()
-            if (newKey && newKey !== editingKey.oldKey) {
-              try {
-                // Read the OLD key's raw typed row instead of
-                // re-writing `editingKey.value` (the already-flattened
-                // display string from `useExtraBlockProperties`'s `extraPropertiesOf`,
-                // which collapses value_text/value_date/value_num into one
-                // string and cannot tell them apart). Re-flattening it back
-                // into `value_text` on rename would null `value_num` /
-                // `value_date` for a renamed number/date property.
-                const rows: PropertyRow[] = unwrap(await commands.getProperties(blockId))
-                const oldRow = rows.find((r) => r.key === editingKey.oldKey)
-                if (!oldRow) {
-                  // No row for the old key (empty or
-                  // stale result, a concurrent delete, a key mismatch). Every
-                  // `oldRow?.value_X ?? null` below would collapse to null and
-                  // write an ALL-NULL row under the new key, destroying the
-                  // value. There is nothing safe to carry over — the flattened
-                  // `editingKey.value` cannot tell value_text from value_date —
-                  // so abort with the same `renameFailed` toast the IPC-failure
-                  // path uses and leave the original key exactly as it is.
-                  throw new Error(
-                    `rename aborted: no property row for key "${editingKey.oldKey}" on block ${blockId}`,
-                  )
-                }
-                // Carry the property DEFINITION to the new key as well.
-                // `set_property` never inserts a `property_definitions` row, so
-                // without this the renamed key is undeclared: the next chip
-                // edit's `getPropertyDef` misses, `valueType` falls back to
-                // `'text'`, and the `value_num`/`value_date` the block below
-                // carefully carries over is re-flattened into `value_text` one
-                // edit later.
-                //
-                // Deliberately BEST-EFFORT and ahead of the value write:
-                // ahead, because the engine validates the payload shape against
-                // the declaration; best-effort, because the value carry is the
-                // part that must not be lost, and it worked before definitions
-                // were carried at all. `create_property_def` is INSERT OR
-                // IGNORE, so renaming onto an already-declared key is a no-op.
-                //
-                // Writing the declaration first means
-                // the value write can still fail AFTER it lands (a concurrently
-                // soft-deleted block, a cross-space `ref`, an IPC error), and a
-                // `property_definitions` row covers its whole space and can be
-                // permanent: `delete_property_def_inner` refuses while any of
-                // the space's `block_properties` rows reference the key, and refuses every
-                // builtin outright. A compensating delete therefore cannot be
-                // the safety mechanism — the case that hurts most is the case it
-                // refuses. `renameMayDeclareKey` is the pre-flight that makes the
-                // row withdrawable BEFORE it exists (not builtin/column-backed,
-                // not already declared, referenced by no block); see its doc
-                // comment for the full argument and for what is given up when it
-                // says no.
-                //
-                // The backend refuses `create_property_def` when
-                // the target key's existing values contradict the carried
-                // type, in the same transaction as the insert. That is the
-                // race-free backstop this pre-flight cannot be (two pools, no
-                // shared transaction). The carry is best-effort, so a refusal
-                // lands in the `catch` below, the
-                // key stays undeclared, and the VALUE carry proceeds — which
-                // is exactly the outcome the pre-flight aims for.
-                let declaredKey: string | null = null
-                try {
-                  // Old key's declaration first: when there is nothing to carry
-                  // (an untyped key — the common case) the pre-flight's two
-                  // lookups are never issued at all.
-                  const carried =
-                    spaceId === null
-                      ? null
-                      : carriedRenameDefinition(
-                          unwrap(await commands.getPropertyDef(spaceId, editingKey.oldKey)),
-                          oldRow,
-                        )
-                  if (carried && spaceId && (await renameMayDeclareKey(spaceId, newKey))) {
-                    unwrap(
-                      await commands.createPropertyDef(
-                        spaceId,
-                        newKey,
-                        carried.valueType,
-                        carried.options,
-                        carried.multiple ?? null,
-                        null,
-                      ),
-                    )
-                    declaredKey = newKey
-                  }
-                } catch (err) {
-                  logger.warn(
-                    'BlockPropertyEditor',
-                    'could not carry property definition to renamed key',
-                    { blockId, oldKey: editingKey.oldKey, newKey },
-                    err,
-                  )
-                }
-                try {
-                  unwrap(
-                    await commands.setProperty(blockId, newKey, {
-                      // Non-optional access on purpose: `oldRow` is guaranteed
-                      // present by the guard above, and `?.` here is what let the
-                      // all-null write through in the first place.
-                      value_text: oldRow.value_text ?? null,
-                      value_num: oldRow.value_num ?? null,
-                      value_date: oldRow.value_date ?? null,
-                      value_ref: oldRow.value_ref ?? null,
-                      value_bool: oldRow.value_bool != null ? oldRow.value_bool !== 0 : null,
-                      ...(oldRow.value_list == null ? {} : { value_list: oldRow.value_list }),
-                    }),
-                  )
-                } catch (err) {
-                  // The rename did not happen, so the declaration it created
-                  // must go. This is the tidy-up, NOT the guarantee: the
-                  // pre-flight above already established the row is ours and
-                  // unreferenced, which is why this delete is expected to
-                  // succeed. It can still be refused if another write claimed
-                  // the key in between — and what then survives is a declaration
-                  // over an unused key, which the user can still remove from the
-                  // Properties tab. Never the un-exitable state of note 4.
-                  if (declaredKey && spaceId) {
-                    try {
-                      unwrap(await commands.deletePropertyDef(spaceId, declaredKey))
-                    } catch (cleanupErr) {
-                      logger.warn(
-                        'BlockPropertyEditor',
-                        'could not withdraw the definition a failed rename created',
-                        { blockId, oldKey: editingKey.oldKey, newKey },
-                        cleanupErr,
-                      )
-                    }
-                  }
-                  throw err
-                }
-                // Remove the OLD key, now that the new one holds the value.
-                unwrap(await commands.deleteProperty(blockId, editingKey.oldKey))
-              } catch (err) {
-                reportIpcError('BlockPropertyEditor', 'property.renameFailed', err, t, {
-                  blockId,
-                  oldKey: editingKey.oldKey,
-                })
-              }
-            }
-            closeSavedKey()
-          })()
-        }
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-          if (e.key === 'Escape') setEditingKey(null)
-        }}
+      )
+    }
+    return (
+      <ChipTextField
+        label={t('block.editProperty')}
+        // A datetime is edited as its local `YYYY-MM-DD HH:MM`.
+        stored={formatDatetimeForDisplay(prop.value)}
+        inputMode={kind === 'number' ? 'decimal' : undefined}
+        savingRef={saving}
+        save={(typed) => saveTyped(prop.key, typed)}
+        onDone={closeSavedProp}
+        onTyped={() => setTypedInto(prop)}
       />
-    </div>
-  ) : null
+    )
+  }
 
   return (
     <>
-      {editingProp && (
-        <span
-          ref={propAnchorRef}
-          aria-hidden="true"
-          data-testid="block-property-editor-anchor"
-          style={{ display: 'inline-block', width: 0, height: 0 }}
-        />
+      {/* On a phone the surface goes by the type, so it waits for it. */}
+      {editingProp && !(phoneLayout && valueType === null) && (
+        <ChipPopup
+          key={editingProp.key}
+          propKey={editingProp.key}
+          part="value"
+          label={t('block.editProperty')}
+          // A short list stays by the chip.
+          sheetTitle={kind === 'select' ? undefined : formatPropertyName(editingProp.key)}
+          contentKey={`${kind} ${refPages?.length} ${refClasses !== undefined} ${dateLoaded}`}
+          className={
+            kind === 'select'
+              ? undefined
+              : kind === 'ref'
+                ? 'w-58'
+                : kind === 'date'
+                  ? 'p-3'
+                  : kind === 'datetime'
+                    ? 'w-72'
+                    : FIELD_POPUP_CLASS
+          }
+          onDismiss={dismissProp}
+        >
+          {renderValueEditor(editingProp)}
+        </ChipPopup>
       )}
       {editingKey && (
-        <span
-          ref={keyAnchorRef}
-          aria-hidden="true"
-          data-testid="block-property-key-editor-anchor"
-          style={{ display: 'inline-block', width: 0, height: 0 }}
-        />
+        <ChipPopup
+          key={editingKey.oldKey}
+          propKey={editingKey.oldKey}
+          part="key"
+          label={t('property.rename')}
+          sheetTitle={t('property.rename')}
+          contentKey=""
+          className={cn('property-key-editor', FIELD_POPUP_CLASS)}
+          renamedRef={renamedRef}
+          onDismiss={dismissKey}
+        >
+          <ChipTextField
+            label={t('property.rename')}
+            stored={editingKey.oldKey}
+            savingRef={saving}
+            save={renameKey}
+            check={refusedName}
+            onDone={closeSavedKey}
+          />
+        </ChipPopup>
       )}
-      {propPopup && createPortal(propPopup, document.body)}
-      {keyPopup && createPortal(keyPopup, document.body)}
     </>
+  )
+}
+
+/** Runs once what it stands beside in a `Suspense` has loaded. */
+function OnMount({ run }: { run: (mounted: boolean) => void }): null {
+  useEffect(() => {
+    run(true)
+    return () => run(false)
+  }, [run])
+  return null
+}
+
+/** A date and time: a picked day waits for its time, Enter in the time is done. */
+function DatetimeChipEditor({
+  stored,
+  label,
+  save,
+  onSaved,
+  onDone,
+}: {
+  stored: string | null
+  label: string
+  save: (value: string) => Promise<void>
+  onSaved: () => void
+  onDone: () => void
+}): React.ReactElement {
+  const [value, setValue] = useState(stored)
+  const lastSave = useRef<Promise<void>>(Promise.resolve())
+  const rowRef = useRef<HTMLDivElement>(null)
+  useEffect(() => rowRef.current?.querySelector('button')?.focus(), [])
+  return (
+    /* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Enter bubbles up from the time input; the wrapper takes no focus itself */
+    <div
+      ref={rowRef}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type === 'time') {
+          void lastSave.current.then(onDone)
+        }
+      }}
+    >
+      <DatetimeInput
+        value={value}
+        ariaLabel={label}
+        onCommit={(canonical) => {
+          setValue(canonical)
+          lastSave.current = save(canonical).then(onSaved)
+        }}
+      />
+    </div>
   )
 }

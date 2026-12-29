@@ -113,7 +113,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'No se ha podido insertar el destacado',
   'slash.numberedListFailed': 'No se ha podido insertar la lista numerada',
   'slash.bulletListFailed': 'No se ha podido insertar la lista con viñetas',
-  'slash.dividerFailed': 'No se ha podido insertar el separador',
   'slash.turnIntoFailed': 'No se ha podido cambiar el tipo de bloque',
   'slashCommand.categories.tasks': 'Tareas',
   'slashCommand.categories.dates': 'Fechas',
@@ -155,7 +154,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.table': 'Inserta una tabla.',
   'slashCommand.description.numberedList': 'Convierte el bloque en un elemento de lista numerada.',
   'slashCommand.description.bulletList': 'Convierte el bloque en un elemento de lista con viñetas.',
-  'slashCommand.description.divider': 'Sustituye el bloque por una línea horizontal.',
+  'slashCommand.description.divider': 'Añade una línea horizontal debajo del texto.',
   'slashCommand.description.turn': 'Escribe /turn para cambiar el tipo del bloque.',
   'slashCommand.description.duplicate': 'Copia el bloque y todo lo que hay debajo.',
   'slashCommand.description.move': 'Mueve el bloque y todo lo que hay debajo a otra página.',
@@ -263,6 +262,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Guardando el PDF anotado…',
   'pdfViewer.saved': 'Se ha guardado la copia anotada',
   'pdfViewer.saveFailed': 'No se ha podido guardar el PDF anotado',
+  'pdfViewer.unsavedTitle': '¿Guardar los resaltados y comentarios?',
+  'pdfViewer.unsavedBody':
+    'Todavía no están en el PDF. Si los descartas, el PDF se queda como estaba.',
+  'pdfViewer.discard': 'Descartar',
+  'pdfViewer.keepReading': 'Seguir leyendo',
   'pdfViewer.annotationBlocksFailed':
     'Los resaltados y comentarios se han guardado en el PDF, pero no se han añadido como bloques',
   'pdfViewer.source': '{{filename}} · pág. {{page}}',

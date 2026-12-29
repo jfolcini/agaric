@@ -43,6 +43,7 @@ import { useEffect, useEffectEvent } from 'react'
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { useFocusMode } from '@/hooks/useFocusMode'
 import { changeInterfaceZoom } from '@/hooks/useInterfaceZoom'
+import { retainText } from '@/hooks/useRetainedText'
 import { announce } from '@/lib/announcer'
 import type { UiCopy } from '@/lib/i18n'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -52,6 +53,8 @@ import {
   openNewPageDialog,
   TOGGLE_FOCUS_MODE_EVENT,
 } from '@/lib/overlay-events'
+import { isMac } from '@/lib/platform'
+import { isOverlayOpen } from '@/stores/back-handlers'
 import { type JournalMode, useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { navigateBack, navigateForward } from '@/stores/navigation-history'
@@ -89,6 +92,15 @@ function isTypingInField(target: HTMLElement | null): boolean {
   // listener in `KeyboardShortcuts.tsx`.
   if (target.isContentEditable) return true
   return target.getAttribute?.('contenteditable') === 'true'
+}
+
+/**
+ * Whether `e` switches the space from a field too: Alt with a digit of the top row, which types
+ * nothing there. Not on macOS, where Option types a character, nor with the number pad, with which
+ * Windows does. Nor in an open window: switching would close it, and drop what its field holds.
+ */
+function switchesSpaceWhileTyping(e: KeyboardEvent): boolean {
+  return e.altKey && /^Digit\d$/.test(e.code) && !isMac() && !isOverlayOpen()
 }
 
 /** Per-mode date shifters used by journal nav shortcuts. */
@@ -219,6 +231,12 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
   return true
 }
 
+/** The text selected in the page, for a search to start with; `undefined` when there is none. */
+function selectedText(): string | undefined {
+  const sel = typeof window !== 'undefined' ? window.getSelection?.() : null
+  return (sel && !sel.isCollapsed && sel.toString().trim()) || undefined
+}
+
 /**
  * Open the in-page find toolbar from a global keyboard
  * shortcut. Captures the user's current text selection (if any) so it
@@ -229,10 +247,8 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
  * dispatcher stays within oxlint's eslint/complexity budget.
  */
 function openInPageFindFromShortcut(t: (key: string) => UiCopy, replace = false): void {
-  const sel = typeof window !== 'undefined' ? window.getSelection?.() : null
-  const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : ''
   const find = useInPageFindStore.getState()
-  find.open$(selectedText.length > 0 ? selectedText : undefined)
+  find.open$(selectedText())
   if (replace) find.setReplaceOpen(true)
   announce(t('announce.findInPageOpened'))
 }
@@ -261,7 +277,7 @@ function tryFindInPage(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
 
 /**
  * `focusSearch` (Ctrl+Shift+F by default) opens the global
- * find-in-files view.
+ * find-in-files view, on the text selected in the page when there is any.
  *
  * The destination announcement is no longer inlined here; it was
  * the only one of the three `setView` routes (palette / sidebar /
@@ -272,7 +288,11 @@ function tryFindInPage(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
 function tryFocusSearch(e: KeyboardEvent): boolean {
   if (!matchesShortcutBinding(e, 'focusSearch')) return false
   e.preventDefault()
-  useNavigationStore.getState().setView('search')
+  const { currentView, setView } = useNavigationStore.getState()
+  // One line, as the box is: words of two blocks would run together without their line break.
+  const text = selectedText()?.replace(/\s+/g, ' ')
+  if (text !== undefined && currentView !== 'search') retainText('search', text)
+  setView('search')
   return true
 }
 
@@ -285,7 +305,8 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
  * TipTap `collapseExpand` chord on the same keys stays unaffected.
  */
 function tryRunLastCommand(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
-  if (!matchesShortcutBinding(e, 'runLastCommand')) return false
+  // With blocks ticked the chord folds them (`use-ticked-block-keys.ts`).
+  if (e.defaultPrevented || !matchesShortcutBinding(e, 'runLastCommand')) return false
   // Consume (no preventDefault) so the editor chord still fires while typing.
   if (isTypingInField(e.target as HTMLElement | null)) return true
   e.preventDefault()
@@ -417,6 +438,14 @@ function tryLeaveFocusMode(e: KeyboardEvent, leave: () => void): boolean {
   return true
 }
 
+/**
+ * Whether a dialog holds what leaving the page under it would lose: marks in a PDF, a recording. It
+ * says so with `data-unsaved` and hears its own keys, pdf.js's on `window` among them.
+ */
+function holdsUnsavedWork(): boolean {
+  return document.querySelector('[data-unsaved]') !== null
+}
+
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
@@ -442,7 +471,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleJournalNav(e: KeyboardEvent) {
       // Ignore auto-repeat so holding Alt+Arrow doesn't spam
       // setCurrentDate / SR announcements.
-      if (e.repeat) return
+      if (e.repeat || holdsUnsavedWork()) return
       if (useNavigationStore.getState().currentView !== 'journal') return
       if (isTypingInField(e.target as HTMLElement | null)) return
 
@@ -468,7 +497,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleGlobalShortcuts(e: KeyboardEvent) {
       // Ignore auto-repeat so holding the shortcut doesn't
       // re-fire view changes / new-page creation on every keypress.
-      if (e.repeat) return
+      if (e.repeat || holdsUnsavedWork()) return
       if (tryFindInPage(e, t)) return
       if (tryFocusSearch(e)) return
       if (tryRunLastCommand(e, t)) return
@@ -485,14 +514,13 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
 
   // ── digit hotkeys for instant space switching (`Alt+1` … `Alt+9`) ──
   // Jump to the Nth entry of `availableSpaces`, which the backend serves
-  // alphabetical by name. Out-of-range digits are silent no-ops. Skipped while
-  // typing, where macOS's Option+digit types a character.
+  // alphabetical by name. Out-of-range digits are silent no-ops.
   useEffect(() => {
     function handleSpaceShortcuts(e: KeyboardEvent) {
       // Ignore auto-repeat so holding the chord doesn't
       // re-fire the space-switch on every frame.
-      if (e.repeat) return
-      if (isTypingInField(e.target as HTMLElement | null)) return
+      if (e.repeat || holdsUnsavedWork()) return
+      if (isTypingInField(e.target as HTMLElement | null) && !switchesSpaceWhileTyping(e)) return
       for (let n = 1; n <= 9; n++) {
         if (!matchesShortcutBinding(e, `switchSpace${n}`)) continue
         e.preventDefault()
@@ -518,6 +546,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleMouseHistoryNav(e: MouseEvent) {
       if (e.button !== MOUSE_BACK && e.button !== MOUSE_FORWARD) return
       e.preventDefault()
+      if (holdsUnsavedWork()) return
       if (e.button === MOUSE_BACK) navigateBack()
       else navigateForward()
     }
@@ -563,7 +592,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
     function handleTabShortcuts(e: KeyboardEvent) {
       // Ignore auto-repeat so holding the tab-cycle shortcut
       // doesn't spin through every tab on each frame.
-      if (e.repeat) return
+      if (e.repeat || holdsUnsavedWork()) return
       if (isTouchPhone) return
       const state = useTabsStore.getState()
 

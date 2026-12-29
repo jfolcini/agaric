@@ -128,13 +128,18 @@ function decodeUnfilteredCursor(cursor: string): UnfilteredCursorState {
   }
 }
 
+/** The Agenda leaves out a line without words, as the day's *Tasks* do, and a template's blocks. */
+function isListed(block: BlockRow, templates: ReadonlySet<string>): boolean {
+  return Boolean(block.content?.trim()) && !templates.has(block.page_id ?? '')
+}
+
 /**
  * Fetch ONE window of the unfiltered agenda: one page per non-exhausted
  * source (due_date / scheduled_date / undated tasks), merged and
- * deduplicated by block id, less those of template pages. `hasMore` is true
+ * deduplicated by block id, less what `isListed` leaves out. `hasMore` is true
  * while any source has more pages; the composite cursor records where each
- * source resumes. A window that held nothing but template pages is passed
- * over, for the reason {@link fetchFilteredBlocksWindow} gives.
+ * source resumes. A window of which no row is left is passed over, for the
+ * reason {@link fetchFilteredBlocksWindow} gives.
  */
 async function fetchUnfilteredAgendaPage(
   state: UnfilteredCursorState,
@@ -204,7 +209,7 @@ async function fetchUnfilteredAgendaPage(
     next.undated = undatedResp.next_cursor
   }
   const cursor = encodeUnfilteredCursor(next)
-  const blocks = merged.filter((b) => !templates.has(b.page_id ?? ''))
+  const blocks = merged.filter((b) => isListed(b, templates))
   if (blocks.length === 0 && cursor !== null) {
     return fetchUnfilteredAgendaPage(next, spaceId, templatePageIds)
   }
@@ -562,8 +567,8 @@ function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): B
 
 /**
  * Dispatch ONE logical page of `filtered_blocks_query`, applying the
- * residual post-filters, leaving out the blocks of template pages, and
- * advancing past backend pages of which no row is left.
+ * residual post-filters and `isListed`, and advancing past backend pages of
+ * which no row is left. While `readsOn()`, the next page joins this one.
  *
  * Without the walk, a page fully consumed by the residual would return
  * `blocks: []` with `hasMore: true` — on page 1 AgendaResults renders
@@ -582,9 +587,11 @@ async function fetchFilteredBlocksWindow(
   postFilters: BlockPostFilter[],
   spaceId: string,
   initialCursor?: string,
+  readsOn?: () => boolean,
 ): Promise<{ blocks: BlockRow[]; hasMore: boolean; cursor: string | null }> {
   // Read beside the first page, so the list does not wait for it.
   const templatePageIds = loadTemplatePageIds(spaceId)
+  const blocks: BlockRow[] = []
   let cursor = initialCursor
   for (;;) {
     const [templates, resp] = await Promise.all([
@@ -600,10 +607,11 @@ async function fetchFilteredBlocksWindow(
         )
         .then(unwrap),
     ])
-    const blocks = applyPostFilters(resp.items, postFilters).filter(
-      (block) => !templates.has(block.page_id ?? ''),
+    blocks.push(
+      ...applyPostFilters(resp.items, postFilters).filter((block) => isListed(block, templates)),
     )
-    if (blocks.length > 0 || !resp.has_more || resp.next_cursor === null) {
+    const enough = blocks.length > 0 && !readsOn?.()
+    if (enough || !resp.has_more || resp.next_cursor === null) {
       return { blocks, hasMore: resp.has_more, cursor: resp.next_cursor }
     }
     cursor = resp.next_cursor
@@ -667,6 +675,18 @@ async function resolveTagFilters(
 // ---------------------------------------------------------------------------
 
 /**
+ * Whether a State filter leaves only open tasks. Those are read to the end: a
+ * window of them, in the order they were made, can hide the most overdue one.
+ * Finished tasks can be thousands, so a list with them keeps its pages.
+ */
+function asksForOpenTasksOnly(filters: AgendaFilter[]): boolean {
+  return filters.some(
+    ({ dimension, values }) =>
+      dimension === 'status' && values.length > 0 && !values.some(isClosedTaskState),
+  )
+}
+
+/**
  * Execute agenda filters against the backend.
  *
  * - Empty filter list → default unfiltered: all blocks with due_date /
@@ -676,7 +696,9 @@ async function resolveTagFilters(
  * - Non-empty → ONE `filtered_blocks_query` IPC. Property filters AND
  *   together server-side; values WITHIN a dimension
  *   OR together; tag filters union via `mode: 'or'` across
- *   resolved tag IDs.
+ *   resolved tag IDs. A list of open tasks only is read to its end.
+ *
+ * `signal` stops that read once its answer is no longer wanted.
  *
  * `spaceId` — the active space every dispatched IPC is scoped to; `null`
  * (store not hydrated) returns an empty result without dispatching.
@@ -684,6 +706,7 @@ async function resolveTagFilters(
 export async function executeAgendaFilters(
   filters: AgendaFilter[],
   spaceId: string | null,
+  signal?: AbortSignal,
 ): Promise<ExecuteFiltersResult> {
   if (spaceId == null) return EMPTY_RESULT
 
@@ -720,7 +743,15 @@ export async function executeAgendaFilters(
     return { blocks: [], hasMore: false, cursor: null, today }
   }
 
-  const window = await fetchFilteredBlocksWindow(propertyFilters, tagFilters, postFilters, spaceId)
+  const toTheEnd = asksForOpenTasksOnly(filters)
+  const window = await fetchFilteredBlocksWindow(
+    propertyFilters,
+    tagFilters,
+    postFilters,
+    spaceId,
+    undefined,
+    () => toTheEnd && !signal?.aborted,
+  )
   return { ...window, today }
 }
 

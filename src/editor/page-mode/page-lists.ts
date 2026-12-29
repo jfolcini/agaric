@@ -7,10 +7,9 @@
  * counted as block mode counts it (`computeListOrdinals`): its place in the
  * run of numbered siblings it is in.
  *
- * The keys are block mode's: `- ` or `1. ` typed at the start of a
- * block, then a character, makes it a bullet or numbered block and takes the
- * prefix out of the text; a `[` after the `- ` waits, so `- [ ] ` stays a task
- * marker. Enter on a list block gives the block it makes the same style, and
+ * The keys are block mode's: `- ` or `1. ` typed at the start of a block makes
+ * it a bullet or numbered block and takes the marker out of the text
+ * (`TypedListMarkers`); a `[ ] ` after it is a task marker. Enter on a list block gives the block it makes the same style, and
  * Enter on an empty one leaves the list instead; Backspace at a list block's
  * start takes its style off, and the next one joins it. A list block whose
  * text stops opening with a paragraph leaves the list (`leftTheirList`). A
@@ -28,14 +27,15 @@
  * undo (`leaveByUndo`): no other change brings it back.
  */
 
-import { Extension, InputRule } from '@tiptap/core'
+import { Extension } from '@tiptap/core'
 import { isHistoryTransaction, redoDepth, undoDepth } from '@tiptap/pm/history'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { type EditorState, Plugin } from '@tiptap/pm/state'
 
 import { docShowsListMarker } from '@/editor/extensions/list-marker-decoration'
+import { TypedListMarkers } from '@/editor/extensions/list-style-input-rule'
 import { serialize } from '@/editor/markdown-serializer'
-import { blockDocJson, depthOf, REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { blockDocJson, blockIndex, depthOf, REMOTE_PATCH } from '@/editor/page-mode/page-document'
 import { inOwnTextblock, pickerOpen, splitPageBlock } from '@/editor/page-mode/page-keys'
 import { blockIdOf } from '@/editor/token-ids'
 import type { PropertyRow } from '@/lib/bindings'
@@ -324,7 +324,10 @@ function leftTheirList(before: PMNode, doc: PMNode, lists: PageLists): string[] 
 }
 
 // Configured only through `pageListKeys`, so `source` is always set.
-const PageListKeys = Extension.create<{ source: PageListSource }, { depth: number }>({
+const PageListKeys = Extension.create<
+  { source: PageListSource },
+  { depth: number; typed: TypedListMarkers }
+>({
   name: 'pageListKeys',
   // Ahead of page mode's own Enter and Backspace (`PageKeys`).
   priority: 1001,
@@ -364,29 +367,15 @@ const PageListKeys = Extension.create<{ source: PageListSource }, { depth: numbe
   },
   addInputRules() {
     const { source } = this.options
-    // Block mode's `- ` and `1. ` (the stock list rules), then the character
-    // its `ListStyleInputRule` waits for: a bullet's not `[`, a checkbox's start.
-    // Not `\n` either: TipTap runs the rules on Enter with that text.
-    const rule = (find: RegExp, style: ListStyle) =>
-      new InputRule({
-        find,
-        // Backspace after it deletes the character typed, rather than giving the prefix back.
-        undoable: false,
-        handler: ({ state, range, match }) => {
-          const { $from } = state.selection
-          const id = $from.depth === 2 ? blockIdOf($from.node(1)) : null
-          if (id === null || $from.parent.type.name !== 'paragraph' || $from.index(1) !== 0) {
-            return null
-          }
-          // The character typed, which every pattern ends on.
-          state.tr.insertText(match[0].slice(-1), range.from, range.to)
-          source.setStyle(id, style)
-          return undefined
-        },
-      })
-    return [rule(/^\s*[-+*]\s[^[\n]$/, 'bullet'), rule(/^\d+\.\s.$/, 'ordered')]
+    return [
+      this.storage.typed.rule(this.editor, {
+        idOf: blockIdOf,
+        styleOf: (id) => source.lists.styleOf(id),
+        setStyle: source.setStyle,
+      }),
+    ]
   },
-  addStorage: () => ({ depth: 0 }),
+  addStorage: () => ({ depth: 0, typed: new TypedListMarkers(1) }),
   onTransaction({ editor, transaction }) {
     if (!transaction.docChanged || transaction.getMeta(REMOTE_PATCH) === true) return
     const { source } = this.options
@@ -403,6 +392,11 @@ const PageListKeys = Extension.create<{ source: PageListSource }, { depth: numbe
       else source.lists.leave(id, depth)
       source.setStyle(id, 'none')
     }
+    const typed = this.storage.typed.changed(transaction, state, (doc, id) => {
+      const index = blockIndex(doc, id)
+      return index === null ? null : doc.child(index)
+    })
+    for (const [id, style] of typed) source.setStyle(id, style)
     // Only an undo or a redo can give a style back: a key typed does no more here.
     if (!history) return
     for (const [id, style] of source.lists.undone(transaction.before, state.doc, depth, redo)) {
@@ -412,6 +406,7 @@ const PageListKeys = Extension.create<{ source: PageListSource }, { depth: numbe
   addProseMirrorPlugins() {
     const { source } = this.options
     return [
+      this.storage.typed.plugin(),
       new Plugin({
         view: (view) => {
           source.lists.layout(view.state.doc)

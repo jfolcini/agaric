@@ -35,7 +35,8 @@
  * text as literal lines, directly; browsers send only `text/plain` for it, so
  * the chord is read on keydown. Inside a table or a list in the block's
  * content, a paste that would make blocks takes that literal path too: the
- * splice would cut the table or list in two.
+ * splice would cut the table or list in two. Cells pasted in a table fill its
+ * cells instead (`pastesCells`).
  *
  * No regressions: any other paste without USABLE `text/html` (absent, empty, or
  * only a bare wrapper) returns `false` so the existing handlers (`task-paste`,
@@ -68,8 +69,10 @@ import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { parseLine, serialize } from '@/editor/markdown-serializer'
 import { ownCopy, parseUsableHtmlBody } from '@/editor/pasted-input'
 import { parsePastedText } from '@/editor/source-buffer-document'
+import { pastesCells } from '@/editor/table-edit'
 import type { DocNode } from '@/editor/types'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
+import { chordKey } from '@/lib/keyboard-config/match'
 import { logger } from '@/lib/logger'
 import { scanNameTokens } from '@/lib/name-tokens'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
@@ -345,7 +348,7 @@ function isPlainPasteChord(event: KeyboardEvent): boolean {
     (event.ctrlKey || event.metaKey) &&
     event.shiftKey &&
     !event.altKey &&
-    event.key.toLowerCase() === 'v'
+    chordKey(event).toLowerCase() === 'v'
   )
 }
 
@@ -472,6 +475,8 @@ export const HtmlPaste = Extension.create({
             const html = clipboard.getData('text/html')
             const own = ownCopy(html, plainText)
             const inside = inTableOrList($from)
+            // Cells go to the table's own paste (`TableMoveKeys`), later in this chain.
+            if (!plain && pastesCells($from, own, html, plainText)) return false
             const literal = plain || (inside && (own?.kind === 'blocks' || isBlockPaste(plainText)))
             if (literal && plainText.length > 0) {
               insertLiteralLines(view, plainText)

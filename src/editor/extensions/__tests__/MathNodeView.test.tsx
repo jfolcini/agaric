@@ -146,6 +146,16 @@ describe('MathNodeView source editor focus retention (finding 44)', () => {
     ).toHaveBeenCalled()
   })
 
+  it('Shift+Enter closes an inline equation too, whose LaTeX is one line', async () => {
+    render(<MathInlineNodeView {...makeProps('a^2')} />)
+    fireEvent.click(await screen.findByTestId('math-rendered'))
+    const input = await screen.findByTestId('math-source-input')
+
+    expect(fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })).toBe(false)
+
+    await waitFor(() => expect(input).not.toBeInTheDocument())
+  })
+
   it('Escape closes the source editor and returns focus to the editor', async () => {
     const props = makeProps('x_1')
     render(<MathInlineNodeView {...props} />)
@@ -312,6 +322,21 @@ describe('MathBlockNodeView (#1437)', () => {
     render(<MathBlockNodeView {...makeProps('\\int_0^1 x')} />)
     const el = await screen.findByTestId('katex-block')
     expect(el.textContent).toBe('rendered:\\int_0^1 x')
+  })
+
+  it('edits its LaTeX in a text area as tall as its lines: Shift+Enter starts one, Enter closes', async () => {
+    render(<MathBlockNodeView {...makeProps('a\nb\nc')} />)
+    fireEvent.click(await screen.findByTestId('math-rendered'))
+    const field = await screen.findByTestId('math-source-input')
+    expect(field).toHaveValue('a\nb\nc')
+    expect(field).toHaveAttribute('rows', '3')
+
+    // Not prevented: the browser puts the line break in.
+    expect(fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })).toBe(true)
+    expect(field).toBeInTheDocument()
+
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false)
+    await waitFor(() => expect(field).not.toBeInTheDocument())
   })
 
   it('toggles back to the rendered view after editing source (blur)', async () => {

@@ -156,7 +156,7 @@ describe('PageSourceEditor link to page mode', () => {
     )
     await user.hover(pageLink())
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      `${t('pageMode.pageHint')} (Ctrl + E / Ctrl + Shift + M)`,
+      `${t('pageMode.pageHint')}Ctrl+E/Ctrl+Shift+M`,
     )
     expect(await axe(container)).toHaveNoViolations()
   })

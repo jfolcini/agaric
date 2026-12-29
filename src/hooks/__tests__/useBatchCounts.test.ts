@@ -34,10 +34,9 @@ function ok<T>(data: T): { status: 'ok'; data: T } {
 
 function makeDayEntry(dateStr: string, pageId: string | null = null): DayEntry {
   // `displayDate` is intentionally rendered to a HUMAN-FACING format
-  // distinct from `dateStr` so any test asserting on `agendaCounts` keys would
-  // FAIL if the hook were ever refactored to key by `displayDate` instead of
-  // the canonical `dateStr`. Pairs with
-  // the explicit `Object.keys(...).toEqual([...])` assertion below.
+  // distinct from `dateStr` so any test asserting on `agendaCountsBySource`
+  // would FAIL if the hook were ever refactored to key by `displayDate`
+  // instead of the canonical `dateStr`.
   const date = new Date(dateStr)
   const displayDate = date.toLocaleDateString('en-US', {
     weekday: 'short',
@@ -92,7 +91,6 @@ describe('useBatchCounts', () => {
   it('returns empty counts initially', () => {
     mockedCountAgendaBatchBySource.mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() => useBatchCounts([]))
-    expect(result.current.agendaCounts).toEqual({})
     expect(result.current.agendaCountsBySource).toEqual({})
     expect(result.current.backlinkCounts).toEqual({})
   })
@@ -111,17 +109,10 @@ describe('useBatchCounts', () => {
     const { result } = renderHook(() => useBatchCounts(entries))
 
     await waitFor(() => {
-      expect(result.current.agendaCounts).toEqual({ '2025-01-06': 3, '2025-01-07': 1 })
-    })
-
-    // Lock cache-key contract: agendaCounts is keyed by canonical `dateStr`,
-    // not the timezone-formatted `displayDate`. Pinning the exact keys here
-    // documents the contract for future refactors.
-    expect(Object.keys(result.current.agendaCounts)).toEqual(['2025-01-06', '2025-01-07'])
-
-    expect(result.current.agendaCountsBySource).toEqual({
-      '2025-01-06': { 'column:due_date': 2, 'column:scheduled_date': 1 },
-      '2025-01-07': { 'column:due_date': 1 },
+      expect(result.current.agendaCountsBySource).toEqual({
+        '2025-01-06': { 'column:due_date': 2, 'column:scheduled_date': 1 },
+        '2025-01-07': { 'column:due_date': 1 },
+      })
     })
     expect(result.current.backlinkCounts).toEqual({ 'page-1': 5, 'page-2': 2 })
     expect(mockedCountAgendaBatchBySource).toHaveBeenCalledWith(
@@ -172,7 +163,9 @@ describe('useBatchCounts', () => {
       recordBlockPropertyChange()
     })
     await waitFor(() => {
-      expect(result.current.agendaCounts).toEqual({ '2025-01-06': 1 })
+      expect(result.current.agendaCountsBySource).toEqual({
+        '2025-01-06': { 'column:due_date': 1 },
+      })
     })
     expect(mockedCountAgendaBatchBySource).toHaveBeenCalledTimes(2)
   })
@@ -186,7 +179,6 @@ describe('useBatchCounts', () => {
       expect(mockedCountAgendaBatchBySource).toHaveBeenCalledWith([], requireActiveScope('SPACE_1'))
     })
 
-    expect(result.current.agendaCounts).toEqual({})
     expect(result.current.agendaCountsBySource).toEqual({})
     expect(result.current.backlinkCounts).toEqual({})
     expect(mockedCountBacklinksBatch).not.toHaveBeenCalled()
@@ -204,7 +196,9 @@ describe('useBatchCounts', () => {
     const { result } = renderHook(() => useBatchCounts(entries))
 
     await waitFor(() => {
-      expect(result.current.agendaCounts).toEqual({ '2025-01-06': 1 })
+      expect(result.current.agendaCountsBySource).toEqual({
+        '2025-01-06': { 'column:due_date': 1 },
+      })
     })
 
     expect(result.current.backlinkCounts).toEqual({})
@@ -265,10 +259,9 @@ describe('useBatchCounts', () => {
     })
 
     await waitFor(() => {
-      expect(hookB.result.current.agendaCounts).toEqual({ '2025-01-06': 99 })
-    })
-    expect(hookB.result.current.agendaCountsBySource).toEqual({
-      '2025-01-06': { 'column:due_date': 99 },
+      expect(hookB.result.current.agendaCountsBySource).toEqual({
+        '2025-01-06': { 'column:due_date': 99 },
+      })
     })
     expect(hookB.result.current.backlinkCounts).toEqual({ 'page-1': 7 })
 

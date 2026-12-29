@@ -13,10 +13,13 @@
  * ProseMirror text.
  */
 
-import { InputRule, mergeAttributes, Node } from '@tiptap/core'
+import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
+import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
+import { inUnclosedCode } from '@/editor/extensions/code-context'
 import { MathBlockNodeView, MathInlineNodeView } from '@/editor/extensions/MathNodeView'
+import { openMathSource, selectedMath, writtenMath } from '@/editor/selected-math'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -71,7 +74,8 @@ export const MathInline = Node.create({
     const type = this.type
     return [
       new InputRule({
-        find: /\$([^\s$0-9][^$]*?)\$$/,
+        // Not the second `$` of a `$$`, whose own closing pair makes it display math.
+        find: /(?<!\$)\$([^\s$0-9][^$]*?)\$$/,
         handler: ({ state, range, match }) => {
           // Keep `$…$` literal inside code contexts (a code block, or
           // text carrying the inline-code mark). Defense-in-depth: TipTap's
@@ -82,7 +86,8 @@ export const MathInline = Node.create({
           const codeMark = state.schema.marks['code']
           if (
             $from.parent.type.spec.code ||
-            (codeMark != null && codeMark.isInSet($from.marks()))
+            (codeMark != null && codeMark.isInSet($from.marks())) ||
+            inUnclosedCode(state, range.from)
           ) {
             return
           }
@@ -162,7 +167,9 @@ export const MathBlock = Node.create({
           // Replace the entire enclosing textblock (paragraph) with the atom.
           const blockStart = $from.before($from.depth)
           const blockEnd = $from.after($from.depth)
-          state.tr.replaceWith(blockStart, blockEnd, type.create({ latex }))
+          const node = type.create({ latex })
+          writtenMath.add(node)
+          state.tr.replaceWith(blockStart, blockEnd, node)
         },
       }),
     ]
@@ -175,5 +182,37 @@ export const MathBlock = Node.create({
         ({ commands }) =>
           commands.insertContent({ type: this.name, attrs: { latex } }),
     }
+  },
+})
+
+/**
+ * The keys on a selected equation: Enter or F2 opens its LaTeX, and text typed there goes
+ * nowhere, where ProseMirror would put it in the equation's place.
+ */
+export const MathKeys = Extension.create({
+  name: 'mathKeys',
+  // Ahead of page mode's Enter (`page-keys.ts`), which splits the block over the selection.
+  priority: 1001,
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleKeyDown(view, event) {
+            if (event.key !== 'Enter' && event.key !== 'F2') return false
+            if (event.ctrlKey || event.metaKey || event.altKey) return false
+            if (selectedMath(view.state) === null) return false
+            openMathSource(view, view.state.selection.from)
+            return true
+          },
+          handleTextInput: (view) => selectedMath(view.state) !== null,
+        },
+        view: () => ({
+          update(view, before) {
+            const left = selectedMath(before)
+            if (left !== null && left !== selectedMath(view.state)) writtenMath.delete(left)
+          },
+        }),
+      }),
+    ]
   },
 })

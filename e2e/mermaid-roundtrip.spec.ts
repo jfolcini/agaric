@@ -161,6 +161,10 @@ test.describe('Mermaid diagram round-trip (#1438) @editor @markdown', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await expect(nodeView.locator('pre.mermaid-source')).toBeVisible()
     await expect(nodeView.locator('pre.mermaid-source')).toContainText('graph TD')
+    // The caret is back in it: the browser drops one whose text is hidden.
+    await page.keyboard.press('End')
+    await page.keyboard.type(' B-->C;')
+    await expect(nodeView.locator('pre.mermaid-source')).toContainText('A-->B; B-->C;')
     // Leave the node view in diagram mode before the blur/round-trip leg.
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')

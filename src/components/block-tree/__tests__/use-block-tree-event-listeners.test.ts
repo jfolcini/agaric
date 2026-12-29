@@ -34,6 +34,7 @@ import {
 } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 
 // #4552 slice 2 — `setListStyle` is a real IPC-backed write; stub it so the
 // TURN_INTO_BLOCK tests exercise the dispatch wiring only (the IPC path itself
@@ -108,6 +109,8 @@ function stubListenerInvoke(overrides: TypedInvokeHandlers = {}): void {
         makeBlockRow({ id: args['blockId'] as string, todo_state: args['state'] as string | null }),
       ),
     get_property: () => null,
+    create_block: (args) =>
+      withOps(makeBlockRow({ id: args['blockId'] as string, content: args['content'] as string })),
     ...overrides,
   })
 }
@@ -117,6 +120,7 @@ beforeEach(() => {
   stubListenerInvoke()
   __resetBlockCommandBus()
   setGlobalFocus('BLOCK_1')
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
 })
 
 afterEach(() => {
@@ -364,14 +368,27 @@ describe('useBlockTreeEventListeners', () => {
       return { opts, mount }
     }
 
-    it.each([
-      ['INSERT_DIVIDER', '---'],
-      ['INSERT_CALLOUT', '> [!INFO] hello'],
-    ] as const)('%s edits the focused block to "%s"', async (event, toText) => {
+    it('INSERT_DIVIDER puts a divider and an empty block below the focused block', async () => {
+      const { opts } = structuralOpts('hello')
+      renderHook(() => useBlockTreeEventListeners(opts))
+
+      dispatchBlockCommand('INSERT_DIVIDER')
+
+      await vi.waitFor(() =>
+        expect(opts.pageStore.getState().blocks.map((b) => b.content)).toEqual([
+          'hello',
+          '---',
+          '',
+        ]),
+      )
+    })
+
+    it('INSERT_CALLOUT edits the focused block to a callout', async () => {
+      const toText = '> [!INFO] hello'
       const { opts, mount } = structuralOpts('hello')
       renderHook(() => useBlockTreeEventListeners(opts))
 
-      dispatchBlockCommand(event)
+      dispatchBlockCommand('INSERT_CALLOUT')
 
       await vi.waitFor(() =>
         expect(mockedInvoke).toHaveBeenCalledWith('edit_block', {
@@ -644,16 +661,20 @@ describe('useBlockTreeEventListeners', () => {
       expect(treeB.setDatePickerOpen).not.toHaveBeenCalled()
     })
 
-    it('INSERT_DIVIDER edits the block exactly once, via the owning tree only', async () => {
-      renderTwoTrees()
+    it('INSERT_DIVIDER puts one divider in, via the owning tree only', async () => {
+      const { treeA, treeB } = renderTwoTrees()
+      const untouched = treeB.pageStore.getState().blocks
 
       dispatchBlockCommand('INSERT_DIVIDER')
 
-      await vi.waitFor(() => {
-        const calls = mockedInvoke.mock.calls.filter((c: unknown[]) => c[0] === 'edit_block')
-        expect(calls).toHaveLength(1)
-        expect(calls[0]?.[1]).toEqual({ blockId: 'BLOCK_A', toText: '---', baseText: 'hello' })
-      })
+      await vi.waitFor(() =>
+        expect(treeA.pageStore.getState().blocks.map((b) => b.content)).toEqual([
+          'hello',
+          '---',
+          '',
+        ]),
+      )
+      expect(treeB.pageStore.getState().blocks).toBe(untouched)
     })
 
     it('a non-owning tree alone performs zero side effects', async () => {

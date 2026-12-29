@@ -68,13 +68,7 @@ async fn insert_tag(pool: &SqlitePool, block_id: &str, tag_id: &str) {
 const TAG_RED: &str = "01TAGRED0000000000000000R";
 const TAG_BLUE: &str = "01TAGBLUE000000000000000B";
 
-/// Seed a small fixture:
-///   B1 — space A, todo TODO,  tag RED,            due 2026-03-01, pos 1
-///   B2 — space A, todo DONE,  tag RED + BLUE,     due 2026-03-05, pos 2
-///   B3 — space A, todo TODO,  tag BLUE,           due NULL,       pos 3
-///   B4 — space A, todo NULL,  (no tags),          due 2026-01-01, pos 4
-///   BX — space B, todo TODO,  tag RED,            due 2026-03-01, pos 1
-async fn seed(pool: &SqlitePool) {
+async fn insert_spaces(pool: &SqlitePool) {
     // `blocks.space_id` is an FK to a block id; insert the space blocks first.
     // The space block itself is unscoped (`space_id` NULL) so it does not
     // self-reference before it exists and stays out of `b.space_id = ?`
@@ -97,6 +91,16 @@ async fn seed(pool: &SqlitePool) {
             .await
             .unwrap();
     }
+}
+
+/// Seed a small fixture:
+///   B1 — space A, todo TODO,  tag RED,            due 2026-03-01, pos 1
+///   B2 — space A, todo DONE,  tag RED + BLUE,     due 2026-03-05, pos 2
+///   B3 — space A, todo TODO,  tag BLUE,           due NULL,       pos 3
+///   B4 — space A, todo NULL,  (no tags),          due 2026-01-01, pos 4
+///   BX — space B, todo TODO,  tag RED,            due 2026-03-01, pos 1
+async fn seed(pool: &SqlitePool) {
+    insert_spaces(pool).await;
     insert_block(
         pool,
         "01B1000000000000000000000",
@@ -1588,6 +1592,41 @@ async fn group_by_date_bucket_due_month_labels() {
         counts.contains_key("none"),
         "NULL due → none; got {counts:?}"
     );
+}
+
+/// A week is one group, keyed by its Monday, whatever the date comes from: over
+/// New Year and at both edges of a week.
+#[tokio::test]
+async fn group_by_date_bucket_week_is_keyed_by_its_monday() {
+    let (pool, _d) = test_pool().await;
+    insert_spaces(&pool).await;
+    for day in [
+        "2026-12-27",
+        "2026-12-28",
+        "2026-12-31",
+        "2027-01-01",
+        "2027-01-03",
+        "2027-01-04",
+    ] {
+        let last_second: chrono::DateTime<chrono::Utc> =
+            format!("{day}T23:59:59Z").parse().unwrap();
+        let created = u64::try_from(last_second.timestamp_millis()).unwrap();
+        let id = ulid::Ulid::from_parts(created, 0).to_string();
+        insert_block(&pool, &id, Some(SPACE), "content", None, Some(day), None).await;
+    }
+    for source in [DateField::Due, DateField::Created, DateField::LastEdited] {
+        let unit = DateBucketUnit::Week;
+        let key = GroupKey::DateBucket { source, unit };
+        let resp = compile_and_run(&pool, group_req(default_filter(), key))
+            .await
+            .unwrap();
+        let weeks = [("2026-12-21", 1), ("2026-12-28", 4), ("2027-01-04", 1)];
+        assert_eq!(
+            group_counts(&resp),
+            weeks.map(|(monday, n)| (monday.to_string(), n)).into(),
+            "{source:?}"
+        );
+    }
 }
 
 #[tokio::test]

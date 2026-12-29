@@ -13,6 +13,7 @@ import {
   reopenPage,
   settleBackend,
   test,
+  ungroupAgenda,
   waitForBoot,
 } from './helpers'
 
@@ -68,7 +69,7 @@ async function typeIntoChipEditor(page: Page, input: string, parsed: string): Pr
   await expect(field).toBeFocused()
   await field.fill(input)
   // Enter applies only once the debounced parse has produced a preview.
-  await expect(popover.locator('strong')).toHaveText(parsed)
+  await expect(popover.getByText(`${parsed} · Enter`, { exact: true })).toBeVisible()
   return popover
 }
 
@@ -88,12 +89,13 @@ test.describe('Agenda due-date chip editor @editor @journal', () => {
   })
 
   for (const { input, parsed, chip } of [
-    { input: '+3d', parsed: '2026-03-14', chip: 'Saturday' },
-    { input: 'next monday', parsed: '2026-03-16', chip: 'Monday' },
-    { input: 'Apr 15', parsed: '2026-04-15', chip: 'Apr 15' },
+    { input: '+3d', parsed: 'Sat, Mar 14, 2026', chip: 'Saturday' },
+    { input: 'next monday', parsed: 'Mon, Mar 16, 2026', chip: 'Monday' },
+    { input: 'Apr 15', parsed: 'Wed, Apr 15, 2026', chip: 'Apr 15' },
   ]) {
     test(`"${input}" + Enter moves the due date and it persists`, async ({ page }) => {
       await openAgenda(page)
+      await ungroupAgenda(page)
       await expect(submitReportChip(page)).toHaveText('Yesterday')
 
       const popover = await typeIntoChipEditor(page, input, parsed)
@@ -110,7 +112,7 @@ test.describe('Agenda due-date chip editor @editor @journal', () => {
     await openAgenda(page)
     await expect(submitReportChip(page)).toHaveText('Yesterday')
 
-    const popover = await typeIntoChipEditor(page, '+3d', '2026-03-14')
+    const popover = await typeIntoChipEditor(page, '+3d', 'Sat, Mar 14, 2026')
     await page.keyboard.press('Escape')
     await expect(popover).toBeHidden()
     await expect(submitReportChip(page)).toHaveText('Yesterday')
@@ -160,7 +162,7 @@ test.describe('Due panel row date chips @editor @journal', () => {
       const field = popover.getByRole('textbox', { name: 'Type a date' })
       await expect(field).toBeFocused()
       await field.fill('today')
-      await expect(popover.locator('strong')).toHaveText('2026-03-11')
+      await expect(popover.getByText('Wed, Mar 11, 2026 · Enter', { exact: true })).toBeVisible()
       await page.keyboard.press('Enter')
       await expect(popover).toBeHidden()
       await expect(row).toHaveCount(0)

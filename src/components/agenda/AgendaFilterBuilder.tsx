@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { FilterPill } from '@/components/ui/filter-pill'
 import { InfoPopover } from '@/components/ui/info-popover'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { DEFAULT_AGENDA_FILTERS } from '@/hooks/useAgendaPreferences'
 import {
   ALL_DIMENSIONS,
   type AgendaFilter,
@@ -127,6 +128,10 @@ function ensureAddId(filter: AgendaFilter): AgendaFilterWithKey {
   }
   return { ...filter, _addId: id }
 }
+
+/** The State filter the Agenda opens on. */
+const isDefaultState = ({ dimension, values }: AgendaFilter): boolean =>
+  DEFAULT_AGENDA_FILTERS.some((f) => f.dimension === dimension && f.values.join() === values.join())
 
 export interface AgendaFilterBuilderProps {
   filters: AgendaFilter[]
@@ -297,7 +302,12 @@ export function AgendaFilterBuilder({
       // filters coexist. `_addId` is frontend-only; agenda-filters reads
       // dimension/values and ignores the extra field.
       const stamped: AgendaFilterWithKey = { ...filter, _addId: ++nextFilterAddId }
-      onFiltersChange([...filters, stamped])
+      // Nothing is completed and open: the untouched State filter would leave no task.
+      const kept =
+        filter.dimension === 'completedDate'
+          ? filters.map((f) => (isDefaultState(f) ? { ...ensureAddId(f), values: ['DONE'] } : f))
+          : filters
+      onFiltersChange([...kept, stamped])
     },
     [filters, onFiltersChange],
   )

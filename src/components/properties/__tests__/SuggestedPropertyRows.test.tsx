@@ -60,7 +60,7 @@ describe('SuggestedPropertyRows', () => {
     expect(screen.getByText(t('property.suggestedFrom', { tag: 'book' }))).toBeInTheDocument()
     expect(screen.getByText(t('property.suggestedFrom', { tag: 'book/novel' }))).toBeInTheDocument()
     expect(input('isbn')).toHaveAttribute('type', 'text')
-    expect(input('pages')).toHaveAttribute('type', 'number')
+    expect(input('pages')).toHaveAttribute('inputmode', 'decimal')
   })
 
   it('saves a filled row and nothing for one left empty', async () => {

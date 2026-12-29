@@ -323,6 +323,8 @@ export const properties: Record<string, string> = {
   'propertiesView.copyFailed': 'Não foi possível copiar a definição da propriedade',
   'propertiesView.renameDescription':
     'Todos os blocos deste espaço que têm {{key}}, inclusive os da Lixeira, recebem a nova chave.',
+  'propertiesView.keySigns':
+    'Um nome só leva as letras de a a z, algarismos, “-” e “_”, 64 no máximo',
   'propertiesView.reservedKey': '{{key}} é usada pelo aplicativo',
   'propertiesView.renamed': 'Propriedade {{from}} renomeada para {{to}}',
   'propertiesView.renameFailed': 'Não foi possível renomear a propriedade',
@@ -448,7 +450,7 @@ export const properties: Record<string, string> = {
   'propertiesView.noFilterResults': 'Nenhuma propriedade corresponde à sua pesquisa',
   'propertiesView.taskCycleHelpLabel': 'Ajuda sobre o ciclo de tarefas',
   'propertiesView.taskCycleHelpContent':
-    'Um clique na caixa de uma tarefa a marca como DONE e reabre uma que esteja em DONE ou CANCELLED. Clique com o botão direito na caixa, ou mantenha-a pressionada na tela sensível ao toque, para escolher qualquer estado. Ctrl+Enter percorre os estados em uma ordem fixa: TODO → DOING → DONE → CANCELLED → nenhum. CANCELLED fecha uma tarefa sem concluí-la.',
+    'Um clique na caixa de uma tarefa a marca como DONE e reabre uma que esteja em DONE ou CANCELLED. Clique com o botão direito na caixa, ou mantenha-a pressionada na tela sensível ao toque, para escolher qualquer estado. {{keys}} percorre os estados em uma ordem fixa: TODO → DOING → DONE → CANCELLED → nenhum. CANCELLED fecha uma tarefa sem concluí-la.',
   'properties.refPickerEmptyTitle': 'Nenhuma página encontrada',
   'properties.refPickerEmptyDescription': 'Tente outro termo de pesquisa.',
   'properties.createNewPageAction': 'Criar nova página "{{name}}"',
@@ -477,6 +479,8 @@ export const properties: Record<string, string> = {
   'sourceFilter.searchPlaceholder': 'Pesquisar páginas...',
   'sourceFilter.searchLabel': 'Pesquisar páginas de origem',
   'sourceFilter.noPagesFound': 'Nenhuma página encontrada',
+  'property.rename': 'Renomear propriedade',
+  'property.lineHasProperty': 'Esta linha já tem {{key}}.',
   'property.renameFailed': 'Não foi possível renomear a propriedade',
   'property.editKeyLabel': 'Editar a propriedade {{key}}',
   'property.selectValue': '{{key}}: {{value}}',

@@ -3136,7 +3136,7 @@ describe('PageModeEditor properties (#5743)', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: t('property.editKeyLabel', { key: 'Assignee' }) }),
     )
-    const field = await screen.findByRole('textbox', { name: t('block.editProperty') })
+    const field = await screen.findByRole('textbox', { name: t('property.rename') })
     fireEvent.change(field, { target: { value: 'location' } })
     await act(async () => {
       fireEvent.keyDown(field, { key: 'Enter' })
@@ -3190,12 +3190,10 @@ describe('PageModeEditor properties (#5743)', () => {
       fireEvent.keyDown(field, { key: 'Enter' })
     })
 
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.saveFailed'))
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('property.saveFailed'))
+    expect(field).toHaveValue('Bo')
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
     expect(chips(container, ids[0] as string)).toEqual([chip('Assignee', 'Ana')])
     expect(backendProps(ids[0] as string)).toEqual({ assignee: 'Ana' })
   })
@@ -3217,12 +3215,10 @@ describe('PageModeEditor properties (#5743)', () => {
       fireEvent.keyDown(field, { key: 'Enter' })
     })
 
-    await waitFor(() => {
-      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.saveFailed'))
-    })
-    await waitFor(() => {
-      expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('property.saveFailed'))
+    expect(field).toHaveValue('')
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: t('block.editProperty') })).toBeNull()
     expect(chips(container, ids[0] as string)).toEqual([chip('Assignee', 'Ana')])
     expect(backendProps(ids[0] as string)).toEqual({ assignee: 'Ana' })
   })
@@ -3248,7 +3244,7 @@ describe('PageModeEditor properties (#5743)', () => {
     const drawer = await screen.findByRole('dialog', { name: t('property.drawerTitle') })
     await within(drawer).findByTestId('property-value-input-assignee')
     await act(async () => {
-      fireEvent.click(within(drawer).getByRole('button', { name: t('property.delete') }))
+      fireEvent.click(within(drawer).getByRole('button', { name: /^Delete property / }))
     })
     await waitFor(() => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('property.deleteFailed'))
@@ -3285,7 +3281,7 @@ describe('PageModeEditor properties (#5743)', () => {
     // Its rows by key, as the backend answers them: the third is `location`'s.
     await within(drawer).findByTestId('property-value-input-location')
     fireEvent.click(
-      within(drawer).getAllByRole('button', { name: t('property.delete') })[2] as HTMLElement,
+      within(drawer).getAllByRole('button', { name: /^Delete property / })[2] as HTMLElement,
     )
     await waitFor(() => {
       expect(backendProps(ids[0] as string)).not.toHaveProperty('location')
@@ -4534,7 +4530,7 @@ describe('PageModeEditor lists (#5743)', () => {
     expect(stored()).toEqual(['first', 'TODO', null])
   })
 
-  it('`- [` waits: a typed task marker stays one, as block mode’s rule leaves it', async () => {
+  it('`- [ ] ` makes the bullet a task, and leaves no list style', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container, handle } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -4542,8 +4538,8 @@ describe('PageModeEditor lists (#5743)', () => {
     caretTo(editor, 0)
     typeKeys(editor, '- [ ] ')
 
-    expect(docTexts(editor)).toEqual(['\\- \\[ \\] first'])
-    expect(markers(container)).toEqual([''])
+    expect(docTexts(editor)).toEqual(['\\[ \\] first'])
+    expect(markers(container)).toEqual(['•'])
     await act(async () => {
       await handle.current?.flush()
     })
@@ -4571,7 +4567,7 @@ describe('PageModeEditor lists (#5743)', () => {
     expect(markers(container)).toEqual(['1.', '2.'])
   })
 
-  it('`- ` then Enter splits the block: the Enter is no character for the bullet rule', async () => {
+  it('`- ` then Enter leaves the list, as on every empty item', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container, handle } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -4583,17 +4579,14 @@ describe('PageModeEditor lists (#5743)', () => {
     typeKeys(editor, '- ')
     expect(press(editor, 'Enter')).toBe(true)
 
-    expect(docTexts(editor)).toEqual(['first', '\\- ', ''])
-    expect(markers(container)).toEqual(['', '', ''])
+    expect(docTexts(editor)).toEqual(['first', ''])
+    expect(markers(container)).toEqual(['', ''])
     await act(async () => {
       await handle.current?.flush()
     })
-    const made = blockIdOf(editor.state.doc.child(1)) as string
-    expect(backendPage(pageId)).toEqual([
-      [ids[0], 'first'],
-      [made, '\\- '],
-    ])
-    expect(backendStyle(made)).toBeNull()
+    const [first, ...made] = backendPage(pageId)
+    expect(first).toEqual([ids[0], 'first'])
+    for (const [id] of made) expect(backendStyle(id as string)).toBeNull()
   })
 
   it('Enter continues the list into a new block, and Enter on that empty block leaves it', async () => {
@@ -4701,7 +4694,7 @@ describe('PageModeEditor lists (#5743)', () => {
     expect(backendStyle(ids[0] as string)).toBe('ordered')
   })
 
-  it('Ctrl+Z gives the prefix back, then the typing, and leaves the style, as block mode’s undo does', async () => {
+  it('Ctrl+Z gives the prefix back as text and takes the bullet off, and a redo gives it again', async () => {
     const { pageId, ids } = seedPage(['first'])
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
@@ -4714,14 +4707,18 @@ describe('PageModeEditor lists (#5743)', () => {
     act(() => {
       editor.commands.undo()
     })
-    expect(docTexts(editor)).toEqual(['\\- afirst'])
-    act(() => {
-      editor.commands.undo()
+    expect(docTexts(editor)).toEqual(['\\- first'])
+    expect(markers(container)).toEqual([''])
+    await waitFor(() => {
+      expect(backendStyle(ids[0] as string)).toBeNull()
     })
-
-    expect(docTexts(editor)).toEqual(['first'])
+    act(() => {
+      editor.commands.redo()
+    })
     expect(markers(container)).toEqual(['•'])
-    expect(backendStyle(ids[0] as string)).toBe('bullet')
+    await waitFor(() => {
+      expect(backendStyle(ids[0] as string)).toBe('bullet')
+    })
   })
 
   it('a peer’s list style, set or cleared, shows on reload, outside the document and its undo', async () => {

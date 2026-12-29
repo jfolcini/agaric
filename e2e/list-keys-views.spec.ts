@@ -74,7 +74,7 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     )
     const rows = page.getByTestId('agenda-results-item')
     const focused = page.locator('[data-testid="agenda-results-item"]:focus')
-    for (const control of ['.task-marker', '.due-date-chip']) {
+    for (const control of ['.task-marker', '[data-testid="reschedule-btn"]']) {
       await navigateToView(page, 'Pages')
       await navigateToView(page, 'Journal')
       await page.getByRole('tab', { name: 'Agenda view' }).click()

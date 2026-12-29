@@ -326,7 +326,7 @@ jobs:
         if: runner.os == 'Linux'
         env:
           BUNDLE_DIR: src-tauri/target/${{ matrix.target }}/release/bundle/appimage
-          # `bootstrap_spaces_and_sweep` (src-tauri/src/lib.rs) logs this as the
+          # `bootstrap_spaces_and_sweep` (src-tauri/src/boot_vault.rs) logs this as the
           # last step of opening the vault: past the migrations, the recovery
           # and the repairs. It takes well under a second on an empty vault.
           BOOT_LINE: 'boot: space bootstrap, sweep and repairs done'

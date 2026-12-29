@@ -84,6 +84,7 @@ test('Monthly mode dots each source on a day, none on an empty day, and a click 
   await expect(viewMode).toHaveAccessibleName('Journal view mode: Day')
   await expect(page.getByTestId('date-display')).toHaveText(
     CLICKED.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    { useInnerText: true },
   )
   await expect(page.getByText(`Note for ${iso(CLICKED)}`, { exact: true })).toBeVisible()
   const duePanel = page.getByTestId('due-panel')

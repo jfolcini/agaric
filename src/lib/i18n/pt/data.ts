@@ -88,6 +88,11 @@ export const data: Record<string, string> = {
     'Não foi possível concluir os links entre as notas importadas: {{reason}}',
   'data.importSpaceFileFailed':
     'Não foi possível restaurar o .agaric/space.json da exportação: {{reason}}',
+  'data.importTimeDropped': '{{name}}: “{{line}}” foi lido como um dia, sem a hora.',
+  'data.importOldEncoding':
+    '{{name}} não é UTF-8. Foi lido como um arquivo de texto antigo do Windows: verifique os acentos.',
+  'data.importBrokenLetters':
+    'Não foi possível ler algumas letras de {{name}}, que aparecem como \uFFFD.',
   'data.importPropertyDefFailed': 'Não foi possível restaurar a propriedade “{{key}}”: {{reason}}',
   'data.importTagFailed': 'Não foi possível restaurar a etiqueta “{{name}}”: {{reason}}',
   'data.importResultUpdated_one': '{{count}} página existente atualizada',
@@ -190,6 +195,9 @@ export const data: Record<string, string> = {
   'data.mirrorAdopted': 'O Agaric mantém “{{name}}” em dia com o espaço dela.',
   'data.mirrorFailed': 'A pasta do espelho não foi alterada: {{reason}}',
   'data.mirrorPaused': 'Pausado: {{reason}}',
+  'data.mirrorPausedFolderMissing':
+    'O espelho Markdown está pausado: a pasta dele não foi encontrada',
+  'data.mirrorPausedNotice': 'O espelho Markdown está pausado',
   'data.mirrorDivergedHeading': 'Alterados fora do Agaric; ainda não lidos',
   'data.mirrorDivergedNone': 'Nenhum arquivo foi alterado fora do Agaric.',
   'data.mirrorFailedHeading': 'Não foi possível gravar nem ler',

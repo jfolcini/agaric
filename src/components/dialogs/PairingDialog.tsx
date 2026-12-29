@@ -576,6 +576,8 @@ export function PairingDialog({
           next[index] = trimmed
           return next
         })
+        // A soft keyboard's space is no `keydown` ' ', so it ends the word here.
+        if (trimmed !== '' && /\s$/.test(value)) getWordInputs()[index + 1]?.focus()
       }
     },
     [applyPairingCode, getWordInputs],
@@ -625,7 +627,7 @@ export function PairingDialog({
     setPairLoading(false)
   }, [words, executePair])
 
-  // Space auto-advance and Enter-to-submit (uses DOM queries for focus)
+  // A keyboard's space auto-advance, and Enter-to-submit (uses DOM queries for focus)
   const handleWordKeyDown = useCallback(
     (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === ' ') {

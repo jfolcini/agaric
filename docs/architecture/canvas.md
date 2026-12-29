@@ -50,7 +50,7 @@ The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on 
 
 | Module | Owns |
 | --- | --- |
-| `engine/scene.ts` | `sceneFrom`: the page's blocks and their properties to cards, pure. Unplaced cards wait in a grid right of the placed ones, `CARD_SIZE` each, computed once per view so no drawn card moves when another arrives |
+| `engine/scene.ts` | `sceneFrom`: the page's blocks and their properties to cards, pure. Unplaced cards wait in a grid right of the placed ones, `CARD_SIZE` each, a row as far below the last as that one's tallest card needs (`guessedHeight`, from the text, the task's marks and whether anything is nested: no card is drawn yet). A place is given once per view, so no drawn card moves when another arrives. `nestedCounts`: how many blocks lie under each card |
 | `engine/store.ts` | `CanvasStore`: the transient state of one mounted view — card records, measured text heights, selection, the visible set, the tier and whether a gesture or write is under way. A plain class with one listener set per card id, not a Zustand store |
 | `engine/geometry.ts` | Shapes, the inscribed text box (`INSCRIBED`, `fitHeight`), side points, the Bézier and arrowheads |
 | `engine/sessions.ts` | What each gesture makes of the cards it began with, pure: drag, nudge, resize, marquee, toggle, connect, restyle |
@@ -66,8 +66,9 @@ A read that began before a gesture or a write and answered after it is dropped a
 
 - A world element holds the connector SVG (`EdgesLayer`), the cards (`CardView`) and the handles; the controller writes its transform, so a pan frame renders nothing in React.
 - Only the visible set is mounted: the cards within the viewport and half a viewport around it, found through a grid index. React state changes only when that set does. The connector SVG is not culled.
-- Below `FAR_ZOOM`, with hysteresis, cards show only their first line, enlarged against the zoom, and the background dots hide.
+- Below `FAR_ZOOM`, with hysteresis, cards show only their first line and a task's checkbox, enlarged against the zoom, and the background dots hide.
 - A card is drawn at least its rect's height and grows to show its text in its shape's inscribed box; the width is the user's.
+- A card's task state, priority and dates are the list rows' own pictures (`TaskCheckbox`, `TaskRowMarks`), without their controls. A closed task's text is muted only on a card without a colour, as muted text is too faint on some tints.
 - The rectangle and ellipse are CSS; the diamond is an SVG polygon. All three touch their box at the side midpoints, which is where connectors attach.
 
 ## The write path and undo
@@ -88,10 +89,12 @@ Undo, redo, sync and MCP writes reach a mounted canvas through the page store's 
 Click, Shift- or Ctrl-click, a marquee on empty canvas, Ctrl+A and Esc select.
 A drag or the arrow keys move the selection on a grid of `SNAP`; a held arrow key is one gesture.
 A single selected card has eight resize handles (`ResizeHandles`), and Alt+Shift with an arrow key resizes it; a card never gets shorter than its text.
-Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`.
+Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`; a toast counts the nested ones, which the board never showed.
 Shape and colour come from the floating `SelectionToolbar`, as one write for every selected card.
 Its `⋯` menu holds, for a single card, *Edit text*, *Connect to…*, *Connections*, *Open in Blocks view* and *Copy block link*, and *Delete* for any selection.
 
+The viewport takes the focus as the canvas opens, unless the user put it elsewhere, and again after a pointer's press on a zoom button.
+Its focus frame shows while no card or connector is selected, and not before the first key on a canvas just opened (`data-just-opened`).
 From the keyboard, the viewport keeps the focus and points `aria-activedescendant` at the single selected card.
 Cards are `treeitem`s in an `aria-multiselectable` tree, each named by its first line, because `option` would make their links, fields and editor presentational.
 Tab and Shift+Tab, only with the focus on the viewport, select the next or previous card in reading order (`readingOrder`): rows top to bottom, a card joining a row when its vertical centre lies within half the row's first card's height below it, then left to right, with ties broken by id.
@@ -109,8 +112,8 @@ The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F1
 
 ## Connectors
 
-- Dragging one of a card's four side dots (`ConnectDots`) onto another card stores a default connector on the source, as one write and one undo step. At most one connector runs in each direction between two cards.
-- The keyboard's twins live in the card menu (`ConnectMenu`). *Connect to…* swaps the menu for a searchable list (`Command`) of the page's other cards in reading order, each named by its first line, matched by name only. Choosing one stores the connector through the drop's own path, `storeConnector`, and announces it once saved; a card the source already runs to is marked, and choosing it selects that connector and writes nothing, as a drop on it does. *Connections* lists the card's drawn connectors (`drawnEdges`), to and from it, in reading order of the other card; choosing one selects it through the announcer. Either choice hands the focus to the viewport, so `F6` or Alt+F10 reaches the selection's toolbar, and Escape closes the list with the selection kept.
+- Dragging one of a card's four side dots (`ConnectDots`) onto another card stores a default connector on the source, as one write and one undo step, and selects it. At most one connector runs in each direction between two cards.
+- The keyboard's twins live in the card menu (`ConnectMenu`). *Connect to…* swaps the menu for a searchable list (`Command`) of the page's other cards in reading order, each named by its first line, matched by name only. Choosing one stores the connector through the drop's own path, `storeConnector`, selects it and announces it once saved; a card the source already runs to is marked, and choosing it selects that connector and writes nothing, as a drop on it does. *Connections* lists the card's drawn connectors (`drawnEdges`), to and from it, in reading order of the other card; choosing one selects it through the announcer. Either choice hands the focus to the viewport, so `F6` or Alt+F10 reaches the selection's toolbar, and Escape closes the list with the selection kept.
 - Each end floats to the midpoint of the side facing the other card, and the line is a cubic Bézier along the sides' normals (`connectorPaths`).
 - `EdgesLayer` draws a connector's stored style: `line` as a dash pattern, `ends` as arrowheads at the target, both ends or none, and `color` as an accent token. An arrowhead is a filled path, not an SVG `<marker>`, because WebKit lacks `context-stroke`.
 - A label is a chip at the curve's midpoint (`EdgeLabels`), in the world above the cards. A press on it acts on its connector. The chips hide in the far tier, while an open label field stays at least 100 % on screen.
@@ -123,5 +126,6 @@ The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F1
 - **A tablet edits.** A tap selects; a drag on a card, a handle or a dot does what a mouse's does; a drag on empty canvas pans and two fingers pinch. A hold of `LONG_PRESS_DELAY` (`@/lib/touch-press`, the outline's) selects the card under it, whose menu opens on release, or, on empty canvas, turns the drag that follows into a marquee. A second tap on a card within `DOUBLE_TAP` edits it. A finger's drift is judged by `exceedsThreshold`, the outline's too. As the outline does, it keeps off the menu Android opens at its own long-press timeout.
 - **The camera and the gestures share one finger through `data-finger` on the viewport**, which the gesture sets while a finger is its own. d3-zoom's `filter` refuses a touch that starts under it; a capture listener stops the `touchmove` of a pan d3 had already begun when a hold became a marquee. A second finger drops the gesture, and d3 takes both for the pinch.
 - **A touch pointer is captured by the element it lands on**, so capturing it on the viewport sends `lostpointercapture` from the card up through the viewport: `onLostPointerCapture` cancels only for the viewport's own.
+- **The card being edited stays above the keyboard.** The viewport gets lower as a tablet's keyboard comes up, and the controller's `ResizeObserver` pans the card, or its caret where the card is taller than what is left, clear of the pinned formatting bar (`pinnedToolbarCover`).
 - **Targets**: the handles and dots carry `touch-hit-area`. On touch the dots stand `TOUCH_TARGET` off the card, clear of the handles' areas, and the toolbar stands past the dots' areas (`dotReach`); a connector is reached from half a target away.
 - **A touch phone views** (`viewOnly`, `useIsTouch() && usePhoneLayout()`, read once in `CanvasSurface`): every drag pans, a tap selects a card, and `SelectionToolbar` renders `OutlineToolbar`, whose one button, *Edit in Blocks view*, calls `openInOutline`. No handles, dots, *Add card*, hold or double tap; an empty canvas says to add cards in the Blocks view.

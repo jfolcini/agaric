@@ -19,8 +19,10 @@ import type React from 'react'
 import { lazy, memo, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { openLinkTarget } from '@/components/block-tree/use-block-navigate-to-link'
 import { DependencyIndicator } from '@/components/common/DependencyIndicator'
 import { NewTabTarget, type TargetMenuItem } from '@/components/common/NewTabTarget'
+import { PageIcon } from '@/components/common/PageIcon'
 import { getPriorityLabel } from '@/components/editor/block-context-menu/hints'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { TaskRowMarks } from '@/components/editor/TaskRowMarks'
@@ -28,6 +30,7 @@ import { PageLink } from '@/components/pages/PageLink'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { listRowVariants } from '@/components/ui/list-item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { TruncatedText } from '@/components/ui/truncated-text'
 import {
   cycleRowTaskPriority,
   type RowTask,
@@ -41,18 +44,57 @@ import {
   type RescheduleField,
 } from '@/hooks/task-dates'
 import { useRovingRowFocus } from '@/hooks/useListKeyboardNavigation'
+import {
+  delegatedLinkClickProps,
+  type LinkClickProps,
+  useOpenLinkInNewTab,
+} from '@/hooks/useOpenInBackgroundTab'
 import { useTaskDragSource } from '@/hooks/useRescheduleDragSource'
 import { useRichContentCallbacks, useTagClickHandler } from '@/hooks/useRichContentCallbacks'
-import { dayFromToday } from '@/lib/date-utils'
+import type { NavigateToPageFn } from '@/lib/block-events'
+import { dayFromToday, displayPageTitle } from '@/lib/date-utils'
+import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
+import { getPageDisplayName } from '@/lib/page-display'
 import { isClosedTaskState } from '@/lib/task-states'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
+import { useTabsStore } from '@/stores/tabs'
 
 // Lazy: react-day-picker loads when a row's date first opens, not with every
 // agenda/due-panel row.
 const DateEditor = lazy(() =>
   import('@/components/common/DateEditor').then((m) => ({ default: m.DateEditor })),
 )
+
+/** Opens the links in a row's text as those in a page's: the page, or the block it names on its page. */
+function useRowLinks(): { openLink: (linkId: string) => void; linkProps: Partial<LinkClickProps> } {
+  const { t } = useTranslation()
+  const navigateToPage = useTabsStore((s) => s.navigateToPage)
+  const open = useCallback(
+    async (linkId: string, openPage: NavigateToPageFn): Promise<void> => {
+      try {
+        await openLinkTarget(linkId, openPage, t)
+      } catch (err) {
+        logger.warn('BlockListItem', 'opening a link failed', { linkId }, err)
+        notify.error(t('blockTree.linkTargetNotFound'))
+      }
+    },
+    [t],
+  )
+  const openLink = useCallback(
+    (linkId: string) =>
+      void open(linkId, (pageId, title = '', blockId) => navigateToPage(pageId, title, blockId)),
+    [open, navigateToPage],
+  )
+  const openInNewTab = useOpenLinkInNewTab(open)
+  const linkProps = useMemo(
+    () => (openInNewTab ? delegatedLinkClickProps(openInNewTab) : {}),
+    [openInNewTab],
+  )
+  return { openLink, linkProps }
+}
 
 /** The row's leading control: a task's checkbox, which writes its state from here. */
 function RowCheckbox({ task, textId }: { task: RowTask | null; textId: string }) {
@@ -290,6 +332,7 @@ function BlockListItemInner({
   const { resolveBlockTitle, resolveBlockStatus, resolveTagName, resolveTagStatus } =
     useRichContentCallbacks()
   const onTagClick = useTagClickHandler()
+  const { openLink, linkProps } = useRowLinks()
   const [popoverOpen, setPopoverOpen] = useState(false)
   /** The calendar's close leaves the focus on the row: its button may be gone. */
   const focusRowOnClose = useRef(false)
@@ -311,6 +354,7 @@ function BlockListItemInner({
         ? renderRichContent(content, {
             interactive: true,
             onTagClick,
+            onNavigate: openLink,
             resolveBlockTitle,
             resolveBlockStatus,
             resolveTagName,
@@ -321,6 +365,7 @@ function BlockListItemInner({
     [
       content,
       onTagClick,
+      openLink,
       resolveBlockTitle,
       resolveBlockStatus,
       resolveTagName,
@@ -400,6 +445,16 @@ function BlockListItemInner({
         if (e.currentTarget.contains(e.target as Node)) onClick?.()
       }}
       onKeyDown={onKeyDown}
+      // Before the row's own controls, whose Enter is theirs; a link's opens the link.
+      onKeyDownCapture={(e) => {
+        const target = e.target as Element
+        if (!task?.todo_state || !e.currentTarget.contains(target)) return
+        if (target.closest('[role="link"]')) return
+        if (!matchesShortcutBinding(e, 'cycleTaskState')) return
+        e.preventDefault()
+        e.stopPropagation()
+        void setRowTaskState(task, 'next')
+      }}
       {...pickUp}
     >
       <RowCheckbox task={task} textId={textId} />
@@ -410,12 +465,13 @@ function BlockListItemInner({
       <span
         id={textId}
         className={cn(
-          'tag-chip-row text-block-sm min-w-0 two-line:basis-full bidi-plaintext',
+          'tag-chip-row text-block-sm min-w-0 wrap-anywhere two-line:basis-full bidi-plaintext',
           // With nothing under the title, the button over the row's corner is beside its last line.
           'not-coarse:in-data-week-columns:has-[+.reschedule-btn:last-child]:pr-6',
           isClosedTaskState(taskState) && 'line-through text-muted-foreground',
           contentClassName,
         )}
+        {...linkProps}
       >
         {richContent ?? emptyContentFallback ?? t('common.empty')}
       </span>
@@ -496,7 +552,12 @@ function BlockListItemInner({
             breadcrumbClassName,
           )}
         >
-          <PageLink pageId={pageId} title={pageTitle} />
+          <PageLink pageId={pageId} title={pageTitle}>
+            <PageIcon pageId={pageId} className="me-1 align-[-1px]" />
+            <TruncatedText text={displayPageTitle(pageTitle)}>
+              {displayPageTitle(getPageDisplayName(pageTitle, 'leaf').label)}
+            </TruncatedText>
+          </PageLink>
         </span>
       )}
     </li>

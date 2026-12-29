@@ -23,6 +23,7 @@ Representative scope rules (see [Keyboard](../features/keyboard.md) for the curr
   In the Agenda and the other lists of `BlockListItem` rows, a query's results and the rows of the references and of a tag's page, these keys and the arrows go on from the row whose checkbox, date or button has the focus.
 
 Shortcuts are drawn by `Kbd` (`src/components/ui/kbd.tsx`) from the catalog's `Ctrl + Shift + F` format: one keycap per alternative, `⌘⇧F` on macOS and `Ctrl+Shift+F` elsewhere, arrows as glyphs.
+  Keep keys out of a translated string: a tooltip draws them after its words with `ShortcutHint` or `IconButton`'s `shortcut`, and a sentence takes them from `shortcutText`, so they are the platform's and follow a rebinding.
 A menu row's hint is muted secondary text (`tone="muted"`), not a keycap (#7155).
 Keyboard-only UI (shortcut hints, picker key footers, the Keyboard settings tab, the Quick reference's key tables) shows on a fine pointer, and on a touch device only once `useKeyboardHints` has seen a hardware keyboard.
 The two gestures nothing on screen shows, swiping a line and holding one, are told once, in `GestureCoachMark` (mounted by `useWelcomeGate`), once the caret has left the first line written, nothing is open over the view, no field has the focus and no line is held.

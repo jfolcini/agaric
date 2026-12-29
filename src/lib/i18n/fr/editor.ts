@@ -111,7 +111,6 @@ export const editor: Record<string, string> = {
   'slash.calloutFailed': 'Impossible d’insérer l’encadré',
   'slash.numberedListFailed': 'Impossible d’insérer la liste numérotée',
   'slash.bulletListFailed': 'Impossible d’insérer la liste à puces',
-  'slash.dividerFailed': 'Impossible d’insérer le séparateur',
   'slash.turnIntoFailed': 'Impossible de changer le type du bloc',
   'slashCommand.categories.tasks': 'Tâches',
   'slashCommand.categories.dates': 'Dates',
@@ -153,7 +152,7 @@ export const editor: Record<string, string> = {
   'slashCommand.description.table': 'Insérer un tableau.',
   'slashCommand.description.numberedList': 'Transformer le bloc en élément de liste numérotée.',
   'slashCommand.description.bulletList': 'Transformer le bloc en élément de liste à puces.',
-  'slashCommand.description.divider': 'Remplacer le bloc par une ligne horizontale.',
+  'slashCommand.description.divider': 'Ajouter une ligne horizontale sous le texte.',
   'slashCommand.description.turn': 'Saisir /turn pour changer le type du bloc.',
   'slashCommand.description.duplicate': 'Copier le bloc et tout ce qui se trouve en dessous.',
   'slashCommand.description.move':
@@ -260,6 +259,11 @@ export const editor: Record<string, string> = {
   'pdfViewer.saving': 'Enregistrement du PDF annoté…',
   'pdfViewer.saved': 'Copie annotée enregistrée',
   'pdfViewer.saveFailed': 'Impossible d’enregistrer le PDF annoté',
+  'pdfViewer.unsavedTitle': 'Enregistrer vos surlignages et commentaires\u00A0?',
+  'pdfViewer.unsavedBody':
+    'Ils ne sont pas encore dans le PDF. Si vous les abandonnez, le PDF reste tel qu’il était.',
+  'pdfViewer.discard': 'Abandonner',
+  'pdfViewer.keepReading': 'Continuer la lecture',
   'pdfViewer.annotationBlocksFailed':
     'Surlignages et commentaires enregistrés dans le PDF, mais non ajoutés en tant que blocs',
   'pdfViewer.source': '{{filename}} · p. {{page}}',

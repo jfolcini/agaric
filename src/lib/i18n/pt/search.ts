@@ -301,7 +301,7 @@ export const search: Record<string, string> = {
   'search.help.regex.bypassesFts':
     'Um padrão é <strong>mais lento</strong> e só procura nos blocos mais recentes que passam pelos filtros, então um filtro ajuda. Também ajuda dizer onde fica a ocorrência: <mono>^foo</mono> (no começo), <mono>bar$</mono> (no fim), <mono>\\bword\\b</mono> (uma palavra isolada).',
   'search.help.regex.seeAlso':
-    'Tudo sobre isso: <lnk>sintaxe de regex do Rust</lnk>. A localização na página (<mono>Ctrl+F</mono>) lê os padrões como o JavaScript, então alguns só funcionam em um dos dois lugares.',
+    'Tudo sobre isso: <lnk>sintaxe de regex do Rust</lnk>. A localização na página (<keys/>) lê os padrões como o JavaScript, então alguns só funcionam em um dos dois lugares.',
   'search.help.regex.seeAlsoLinkLabel': 'Documentação da sintaxe de regex do Rust',
   'search.help.boolean.intro': 'Coloque entre palavras, em maiúsculas ou não:',
   'search.help.boolean.and':

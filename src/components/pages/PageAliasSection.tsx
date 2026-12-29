@@ -14,7 +14,9 @@ export interface PageAliasSectionProps {
   onAddAlias: () => void
   onRemoveAlias: (alias: string) => void
   onStartEditing: () => void
+  /** Adds what is typed first. */
   onStopEditing: () => void
+  onCancelEditing: () => void
 }
 
 export function PageAliasSection({
@@ -26,6 +28,7 @@ export function PageAliasSection({
   onRemoveAlias,
   onStartEditing,
   onStopEditing,
+  onCancelEditing,
 }: PageAliasSectionProps) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -77,6 +80,9 @@ export function PageAliasSection({
             placeholder={t('pageHeader.newAliasPlaceholder')}
             value={aliasInput}
             onChange={(e) => onAliasInputChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancelEditing()
+            }}
             aria-label={t('pageHeader.newAliasInput')}
           />
           <Button type="submit" variant="ghost" size="xs">

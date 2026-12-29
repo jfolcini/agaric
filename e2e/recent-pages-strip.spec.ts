@@ -141,6 +141,8 @@ test.describe('on a phone @mobile @pages', () => {
 
     // The page left behind is still a recent: the sheet's empty state offers it.
     const sheet = await openSearchSheet(page)
+    // It opens on the words that found the last page.
+    await sheet.getByTestId('command-palette-input').fill('')
     await expect(
       sheet.getByTestId('palette-recents-group').getByText('Getting Started', { exact: true }),
     ).toBeVisible()

@@ -314,7 +314,7 @@ struct Peer {
 }
 
 impl Peer {
-    /// The app's own vault layout (`init_persistence` in `src/lib.rs`), with the
+    /// The app's own vault layout (`init_persistence` in `src/boot_vault.rs`), with the
     /// boot step a write needs: the seeded spaces registered, so a block made
     /// under a synced page resolves its space and enters that space's doc.
     async fn open(vault: &Path) -> Result<Self, AppError> {

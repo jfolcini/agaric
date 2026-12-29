@@ -59,9 +59,49 @@ export function usePropertySave({
 }: UsePropertySaveOptions): UsePropertySaveReturn {
   const { t } = useTranslation()
 
+  const handleDelete = useCallback(
+    async (key: string) => {
+      if (!blockId) return
+      try {
+        await handleDeleteProperty(
+          blockId,
+          key,
+          () => {
+            // Removing the rule removes its bounds with it (`delete_property`).
+            setProperties?.((prev) =>
+              prev.filter(
+                (p) => p.key !== key && !(key === 'repeat' && REPEAT_RULE_BOUNDS.has(p.key)),
+              ),
+            )
+          },
+          onWritten,
+        )
+        if (announceOnDelete) {
+          announce(t(announceOnDelete))
+        }
+      } catch (err) {
+        if (logTag) {
+          logger.error(
+            logTag,
+            'Failed to delete property',
+            {
+              blockId,
+              key,
+            },
+            err,
+          )
+        }
+        notify.error(t(deleteFailed ?? 'property.deleteFailed'))
+      }
+    },
+    [blockId, t, setProperties, deleteFailed, announceOnDelete, logTag, onWritten],
+  )
+
   const handleSave = useCallback(
     async (key: string, value: string, type: string) => {
       if (!blockId) return
+      // No type has an empty value: an emptied field, or a select's "—", takes the property off.
+      if (value.trim() === '') return handleDelete(key)
       try {
         const ok = await handleSaveProperty(
           blockId,
@@ -99,45 +139,17 @@ export function usePropertySave({
         notify.error(repeatReason ?? t(saveFailed ?? 'property.saveFailed'))
       }
     },
-    [blockId, t, setProperties, invalidNumber, saveFailed, announceOnSave, logTag, onWritten],
-  )
-
-  const handleDelete = useCallback(
-    async (key: string) => {
-      if (!blockId) return
-      try {
-        await handleDeleteProperty(
-          blockId,
-          key,
-          () => {
-            // Removing the rule removes its bounds with it (`delete_property`).
-            setProperties?.((prev) =>
-              prev.filter(
-                (p) => p.key !== key && !(key === 'repeat' && REPEAT_RULE_BOUNDS.has(p.key)),
-              ),
-            )
-          },
-          onWritten,
-        )
-        if (announceOnDelete) {
-          announce(t(announceOnDelete))
-        }
-      } catch (err) {
-        if (logTag) {
-          logger.error(
-            logTag,
-            'Failed to delete property',
-            {
-              blockId,
-              key,
-            },
-            err,
-          )
-        }
-        notify.error(t(deleteFailed ?? 'property.deleteFailed'))
-      }
-    },
-    [blockId, t, setProperties, deleteFailed, announceOnDelete, logTag, onWritten],
+    [
+      blockId,
+      t,
+      setProperties,
+      invalidNumber,
+      saveFailed,
+      announceOnSave,
+      logTag,
+      onWritten,
+      handleDelete,
+    ],
   )
 
   return { handleSave, handleDelete }
