@@ -195,6 +195,7 @@ describe('journal persist migrate', () => {
     currentDateBySpace: Record<string, string>
     modeBySpace: Record<string, string>
     modeBeforeAgendaBySpace: Record<string, string>
+    knownToday: string
   }
   const run = (blob: unknown): PersistedJournal => migrate?.(blob, 0) as PersistedJournal
 
@@ -207,11 +208,13 @@ describe('journal persist migrate', () => {
       currentDateBySpace: {},
       modeBySpace: {},
       modeBeforeAgendaBySpace: {},
+      knownToday: '',
     })
     expect(run('corrupt')).toEqual({
       currentDateBySpace: {},
       modeBySpace: {},
       modeBeforeAgendaBySpace: {},
+      knownToday: '',
     })
   })
 
@@ -220,6 +223,7 @@ describe('journal persist migrate', () => {
       currentDateBySpace: { SPACE_A: '2026-05-25', SPACE_B: '2026-01-01' },
       modeBySpace: { SPACE_A: 'weekly', SPACE_B: 'agenda' },
       modeBeforeAgendaBySpace: { SPACE_B: 'monthly' },
+      knownToday: '2026-05-25',
     }
     expect(run(blob)).toEqual(blob)
   })
@@ -241,6 +245,7 @@ describe('journal persist migrate', () => {
       currentDateBySpace: { SPACE_A: '2026-05-25', SPACE_B: '2026-01-01' },
       modeBySpace: { SPACE_A: 'weekly', SPACE_B: 'agenda' },
       modeBeforeAgendaBySpace: { SPACE_B: 'monthly' },
+      knownToday: '2026-05-25',
     }
     const once = run(blob)
     const twice = run(once)

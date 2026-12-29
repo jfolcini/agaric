@@ -3,20 +3,28 @@ import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PageIcon } from '@/components/common/PageIcon'
+import { priorityLabel } from '@/components/editor/PriorityBadge'
 import { TaskMarkerButton } from '@/components/editor/TaskMarkerButton'
 import { PageLink } from '@/components/pages/PageLink'
 import { ColumnDrag, ColumnHeadings, type TableColumn } from '@/components/query/ColumnHeadings'
+import { QueryCheckboxCell } from '@/components/query/QueryCheckboxCell'
 import {
   QueryResultRowContent,
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
-import { QUERY_VALUE_CLASS, QueryTableCell } from '@/components/query/QueryTableCell'
+import { QueryResultTarget } from '@/components/query/QueryResultTarget'
+import {
+  QUERY_CELL_PRESS_CLASS,
+  QUERY_VALUE_CLASS,
+  QueryTableCell,
+} from '@/components/query/QueryTableCell'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow, SortKey } from '@/lib/bindings'
 import type { ColumnFilter } from '@/lib/column-filter'
+import { formatCompactDate } from '@/lib/date-utils'
 import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 import { cn } from '@/lib/utils'
@@ -85,6 +93,12 @@ function cellProperty(
   return DATE_COLUMNS.has(key) ? { ...empty, value_date: value } : { ...empty, value_text: value }
 }
 
+/** A cell's value as the rest of the app writes it: "Feb 14", "P1". */
+function shownValue(value: string, prop: PropertyRow): string {
+  if (prop.value_date !== null) return formatCompactDate(value)
+  return prop.key === 'priority' && value !== '' ? priorityLabel(value) : value
+}
+
 export function QueryResultTable({
   results,
   columns,
@@ -122,14 +136,14 @@ export function QueryResultTable({
   const pageOf = ({ block, pageTitle }: (typeof rows)[number]) =>
     pageTitle && block.parent_id && block.page_id ? { id: block.page_id, title: pageTitle } : null
   const showPage = rows.some((row) => pageOf(row) !== null)
-  const cellClass = roomy
-    ? 'relative h-10 px-3 py-1.5 coarse:h-(--touch-target)'
-    : 'relative px-3 py-1.5 coarse:py-3'
+  const cellClass = cn('px-3 py-1.5 coarse:h-(--touch-target)', roomy && 'h-10')
   return (
     <ColumnDrag columns={columns.slice(1)} onColumns={onColumns}>
       <ScrollArea
         orientation="horizontal"
         className="w-full"
+        // A cell the focus reaches scrolls clear of the titles.
+        viewportClassName="scroll-ps-[min(44cqw,22rem)]"
         viewportProps={SCROLL_ONLY_WHEN_WIDER}
       >
         <table ref={tableRef} className={cn('w-full', roomy ? 'text-sm' : 'text-xs')}>
@@ -161,9 +175,21 @@ export function QueryResultTable({
                   className="hover:bg-muted/40 transition-colors"
                 >
                   {columns.map((col) => (
-                    <td key={col.key} className={cellClass}>
+                    <td
+                      key={col.key}
+                      className={cn(
+                        cellClass,
+                        col.key === 'content'
+                          ? 'table-title-column'
+                          : 'relative transition-colors hover:has-[button:hover]:bg-muted/60',
+                      )}
+                    >
                       {col.key === 'content' ? (
-                        <div className="flex items-center gap-2">
+                        // The column asks for less than half the room the table has (its
+                        // `@container`'s), to leave some for the values, and for 22rem at
+                        // most. A table with room left gives it more: at layout the
+                        // minimum wins. The checkbox stays above the title's press area.
+                        <div className="flex min-w-full max-w-[calc(min(44cqw,22rem)-1.5rem)] items-center gap-2 [&>.task-marker]:z-1">
                           {block.todo_state && (
                             <TaskMarkerButton
                               blockId={block.id}
@@ -173,41 +199,41 @@ export function QueryResultTable({
                             />
                           )}
                           <div className="min-w-0 flex-1">
-                            <button
-                              type="button"
-                              id={`${tableId}${block.id}`}
-                              className={cn(
-                                'touch-hit-area focus-ring-visible block max-w-[300px] rounded-sm text-left font-note hover:underline',
-                                // A title asks for 300 px at most, and takes the whole
-                                // of its column: at layout the minimum wins.
-                                roomy && 'min-w-full',
-                              )}
-                              // See `resolveBlockDisplay` for why this string is
-                              // safe as a name.
-                              aria-label={title}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                if (onOpen) onOpen(block)
-                                else handleBlockNavigation(block, onNavigate)
-                              }}
-                            >
-                              {/* Inside, for a clipped button would clip its touch area too. */}
-                              <span className="block truncate">
-                                <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
-                                {displayMarkdown !== null ? (
-                                  <QueryResultRowContent content={displayMarkdown} />
-                                ) : (
-                                  title
+                            <QueryResultTarget block={block} pageTitle={row.pageTitle ?? title}>
+                              <button
+                                type="button"
+                                id={`${tableId}${block.id}`}
+                                className={cn(
+                                  QUERY_CELL_PRESS_CLASS,
+                                  'focus-ring-visible block max-w-full rounded-sm text-left font-note hover:underline',
                                 )}
-                              </span>
-                            </button>
+                                // See `resolveBlockDisplay` for why this string is
+                                // safe as a name.
+                                aria-label={title}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (onOpen) onOpen(block)
+                                  else handleBlockNavigation(block, onNavigate)
+                                }}
+                              >
+                                {/* Inside, for a clipped button would clip its press area too. */}
+                                <span className="block truncate">
+                                  <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
+                                  {displayMarkdown !== null ? (
+                                    <QueryResultRowContent content={displayMarkdown} />
+                                  ) : (
+                                    title
+                                  )}
+                                </span>
+                              </button>
+                            </QueryResultTarget>
                           </div>
                         </div>
                       ) : (
                         <ValueCell
                           block={block}
                           col={col}
-                          display={
+                          value={
                             (col.propKey
                               ? customProps?.get(block.id)?.get(col.propKey)
                               : (block[col.key as keyof BlockRow] as string)) || ''
@@ -245,30 +271,35 @@ export function QueryResultTable({
 function ValueCell({
   block,
   col,
-  display,
+  value,
   prop,
   defs,
   onEditing,
 }: {
   block: BlockRow
   col: TableColumn
-  display: string
+  value: string
   prop: PropertyRow
   defs: ReturnType<typeof useSpacePropertyDefs>
   onEditing: QueryResultTableProps['onEditing']
 }): React.ReactElement {
+  const display = shownValue(value, prop)
   // A named column can be any key; the app's own (`created_at`, `space`) are not the user's to set.
   if (defs === undefined || (col.propKey !== undefined && isExcludedColumnKey(col.propKey))) {
     return (
       <span className={cn('text-muted-foreground', QUERY_VALUE_CLASS)}>{display || '\u2014'}</span>
     )
   }
+  const def = defs.get(prop.key)
+  if (def?.value_type === 'boolean' && !def.multiple) {
+    return <QueryCheckboxCell block={block} label={col.label} prop={prop} />
+  }
   return (
     <QueryTableCell
       block={block}
       label={col.label}
       prop={prop}
-      def={defs.get(prop.key)}
+      def={def}
       display={display}
       onEditing={onEditing}
     />

@@ -1,10 +1,10 @@
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { makeBlock, makeBlockRow } from '@/__tests__/fixtures'
+import { makeBlock, makeBlockRow, makePropertyRow } from '@/__tests__/fixtures'
 import { mockInvokeCommands, strictInvokeFallback, stubInvoke } from '@/__tests__/helpers/invoke'
 import { seedPageIcons } from '@/__tests__/helpers/page-icons'
 import { toast } from '@/__tests__/mocks/sonner'
@@ -488,7 +488,61 @@ describe('QueryResultTable', () => {
       />,
     )
 
-    expect(screen.getByText('2025-06-01')).toBeInTheDocument()
+    expect(screen.getByText('Jun 1, 2025')).toBeInTheDocument()
+  })
+
+  it('shows a date in short, and a priority as its badge does', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 31, 23, 59) })
+    onTestFinished(() => void vi.useRealTimers())
+    render(
+      <QueryResultTable
+        results={[
+          makeBlock({ id: 'B1', content: 'This year', due_date: '2026-02-14', priority: '1' }),
+          makeBlock({ id: 'B2', content: 'Next year', due_date: '2027-01-01' }),
+        ]}
+        columns={[
+          { key: 'content', label: 'Content' },
+          { key: 'due_date', label: 'Due' },
+          { key: 'priority', label: 'Priority' },
+          { key: 'bought', label: 'Bought', propKey: 'bought' },
+          { key: 'made', label: 'Made', propKey: 'made' },
+        ]}
+        pageTitles={new Map()}
+        sort={[]}
+        onSort={vi.fn()}
+        propertyRows={{
+          B1: [
+            makePropertyRow({ key: 'bought', value_date: '2026-03-01' }),
+            makePropertyRow({ key: 'made', value_text: '2026-03-01' }),
+          ],
+        }}
+        customProps={
+          new Map([
+            [
+              'B1',
+              new Map([
+                ['bought', '2026-03-01'],
+                ['made', '2026-03-01'],
+              ]),
+            ],
+          ])
+        }
+      />,
+    )
+    const cells = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .slice(1)
+          .map((cell) => cell.textContent),
+      )
+    // A text stays as it was written.
+    expect(cells).toEqual([
+      ['Feb 14', 'P1', 'Mar 1', '2026-03-01'],
+      ['Jan 1, 2027', '—', '—', '—'],
+    ])
   })
 
   // Missing values must render as an em-dash placeholder, not blank.
@@ -589,9 +643,7 @@ describe('QueryResultTable', () => {
     expect(screen.getByText('\u2014')).toBeInTheDocument()
   })
 
-  // The content cell must carry the same coarse-pointer padding as
-  // the adjacent page cell so the row is consistently 44 px tall on touch.
-  it('content cell has coarse:py-3 to match the page cell', () => {
+  it('every cell is a touch target high on a coarse pointer', () => {
     const columns: TableColumn[] = [{ key: 'content', label: 'Content' }]
     const { container } = render(
       <QueryResultTable
@@ -613,10 +665,8 @@ describe('QueryResultTable', () => {
 
     const cells = container.querySelectorAll('tbody td')
     expect(cells.length).toBeGreaterThanOrEqual(2)
-    // Every <td> in the body should have the coarse-pointer padding so the
-    // Row sizing is consistent (visual mismatch fix).
     for (const cell of cells) {
-      expect((cell as HTMLElement).className).toContain('coarse:py-3')
+      expect((cell as HTMLElement).className).toContain('coarse:h-(--touch-target)')
     }
   })
 

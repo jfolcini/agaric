@@ -196,7 +196,7 @@ describe('a query or an embed in its block', () => {
     ])
   })
 
-  it('a click on the results puts the caret in the text, through the block’s edit', async () => {
+  it('a click on a query’s header puts the caret in the text, through the block’s edit', async () => {
     const tasks = new FakeTasks()
     const { container } = mount(
       [
@@ -207,9 +207,7 @@ describe('a query or an embed in its block', () => {
     )
     await settleReads()
 
-    fireEvent.click(
-      blockEl(container, B).querySelector('[data-testid="query-result-item"]') as Element,
-    )
+    fireEvent.click(within(blockEl(container, B)).getByText('tag: work'))
 
     expect(tasks.edit).toHaveBeenCalledWith(B)
   })

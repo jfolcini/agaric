@@ -76,7 +76,7 @@ test.describe('the journal’s titles @journal', () => {
     await expect(title(page)).toHaveCSS('font-size', '30px')
     await expect(title(page)).toHaveCSS('line-height', '36px')
     await expect(dateLine(page)).toHaveText('Today · November 25, 2026')
-    await expect(stepper(page)).toHaveText('Nov 25')
+    await expect(stepper(page)).toHaveText('Nov 25', { useInnerText: true })
     await expect(stepper(page)).toHaveAccessibleName('Wed, Nov 25, 2026 · Open calendar picker')
     await expect(today).toHaveAttribute('aria-current', 'date')
 
@@ -89,7 +89,7 @@ test.describe('the journal’s titles @journal', () => {
     await expect(today).not.toHaveAttribute('aria-current')
     // The buttons hold still under a pointer that steps on, a shorter date included.
     for (let i = 0; i < 16; i++) await previous.click()
-    await expect(stepper(page)).toHaveText('Nov 8')
+    await expect(stepper(page)).toHaveText('Nov 8', { useInnerText: true })
     await expect(dateLine(page)).toHaveText('November 8, 2026')
     expect((await boxOf(previous)).x).toBe(at.x)
   })

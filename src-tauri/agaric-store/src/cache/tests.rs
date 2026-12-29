@@ -2619,6 +2619,19 @@ async fn projected_agenda_cache_split_matches_single_pool() {
 
     for pool in [&pool_split, &pool_single] {
         insert_repeating_block(pool, "RPT06", &due, None, "daily", None, None, None).await;
+        // A series begun on a 31st, whose day its second task takes (#8023).
+        let next_year = chrono::Datelike::year(&today) + 1;
+        for (id, day) in [("RPT07", "01-31"), ("RPT08", "02-28")] {
+            let due = format!("{next_year}-{day}");
+            insert_repeating_block(pool, id, &due, None, "monthly", None, None, None).await;
+        }
+        sqlx::query(
+            "INSERT INTO block_properties (block_id, key, value_text) \
+             VALUES ('RPT08', 'repeat-origin', 'RPT07')",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
     }
 
     rebuild_projected_agenda_cache_split(&pool_split, &pool_split)

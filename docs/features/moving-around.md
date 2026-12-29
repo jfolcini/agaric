@@ -10,9 +10,9 @@ When the tabs are wider than the window, the strip scrolls to the tab you switch
 Drag a tab to reorder it; the order is kept with the tabs, and the tab keys (open, close, reopen, switch, move) are in [keyboard.md](keyboard.md).
 The caret left of the tabs opens a switcher listing every open tab under a filter field: typing narrows the list to the tabs whose title or full path contains the text, ignoring case; the arrow keys move through the matches, Enter opens one, Escape closes, and each row's × closes its tab.
 
-A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen: a `[[link]]` or `((ref))` in a block or a canvas card, a Pages row or tree entry, a bookmark, a recent page, a search result, a reference, an agenda or task row, a page link in a list, a graph node.
+A middle click on anything that opens a page opens it in a **background tab**, as a browser does, leaving the current view on screen: a `[[link]]` or `((ref))` in a block or a canvas card, a Pages row or tree entry, a bookmark, a recent page, a search result, a query's result in a list, a table or a board, a reference, an agenda or task row, a page link in a list, a graph node.
 Right-click (long-press on touch) offers *Open in new tab* for the same; on a block's link it is the first row of the block menu.
-A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block, in page mode, in a canvas card or in a task row, a page's name where a list shows it, a search result, a recent page, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
+A `Ctrl+click` (`Cmd+click` on macOS) opens a background tab too, on a `[[link]]` or `((ref))` in a block, in page mode, in a canvas card or in a task row, a page's name where a list shows it, a search result, a query's result, a recent page, a graph node, and a page or a result in the command palette, where `Ctrl+Enter` does the same.
 A `((ref))` or a block result opens its page on that block once its tab is brought forward.
 Dragged into the editor, a bookmark or a recent page links its page there (see [tags-and-links.md](tags-and-links.md#block--page-links)).
 A touch phone shows no tabs, so there none of these applies.

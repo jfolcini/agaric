@@ -19,6 +19,7 @@ import { ListErrorState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { AddTagField } from '@/components/pages/AddTagField'
 import { NewTaggedPage } from '@/components/pages/NewTaggedPage'
+import { PaneWideBox } from '@/components/pages/PaneWideBox'
 import { useHasNestedTags } from '@/components/pages/use-tag-fields'
 import { shownKeys, useTagTable, withColumns } from '@/components/pages/use-tag-table'
 import { TAGGED_ITEMS_KEY, useTaggedRows } from '@/components/pages/use-tagged-rows'
@@ -173,39 +174,41 @@ export function TaggedTable({
         </div>
       )}
       <ColumnFilterChips filters={filters} onChange={setFilters} className="mx-3 mb-2" />
-      <QueryResultTable
-        roomy
-        results={shown}
-        columns={[{ key: 'content', label: t('taggedItems.title') }, ...columns]}
-        pageTitles={pageTitles}
-        sort={sort}
-        onSort={(next) => {
-          setMadeIds([])
-          setTable({ ...table, sort: next })
-        }}
-        onColumns={setColumns}
-        onFilter={(added) => setFilters(addColumnFilter(filters, added))}
-        onOpen={(row) => {
-          if (row.block_type === 'page') onNavigateToPage?.(row.id, row.content || untitled)
-          else handleBlockClick(row)
-        }}
-        customProps={customProps}
-        propertyRows={properties}
-        onEditing={setEditing}
-        headEnd={
-          <div className="flex items-center">
-            <AddTagField tagId={tagId} iconOnly />
-            <QueryColumnPicker
-              columns={columns}
-              pickable={keys.map((key) => namedColumn(key, t))}
-              named={table.order.length > 0 || table.hidden.length > 0}
-              automaticLabel={t('taggedItems.columnsOfTag')}
-              onChange={setColumns}
-            />
-          </div>
-        }
-        lastRow={<NewTaggedPage tagId={tagId} tagName={tagName} onTagged={onTagged} />}
-      />
+      <PaneWideBox>
+        <QueryResultTable
+          roomy
+          results={shown}
+          columns={[{ key: 'content', label: t('taggedItems.title') }, ...columns]}
+          pageTitles={pageTitles}
+          sort={sort}
+          onSort={(next) => {
+            setMadeIds([])
+            setTable({ ...table, sort: next })
+          }}
+          onColumns={setColumns}
+          onFilter={(added) => setFilters(addColumnFilter(filters, added))}
+          onOpen={(row) => {
+            if (row.block_type === 'page') onNavigateToPage?.(row.id, row.content || untitled)
+            else handleBlockClick(row)
+          }}
+          customProps={customProps}
+          propertyRows={properties}
+          onEditing={setEditing}
+          headEnd={
+            <div className="flex items-center">
+              <AddTagField tagId={tagId} iconOnly />
+              <QueryColumnPicker
+                columns={columns}
+                pickable={keys.map((key) => namedColumn(key, t))}
+                named={table.order.length > 0 || table.hidden.length > 0}
+                automaticLabel={t('taggedItems.columnsOfTag')}
+                onChange={setColumns}
+              />
+            </div>
+          }
+          lastRow={<NewTaggedPage tagId={tagId} tagName={tagName} onTagged={onTagged} />}
+        />
+      </PaneWideBox>
       <LoadMoreButton
         hasMore={query.hasNextPage}
         loading={query.isFetchingNextPage}

@@ -220,3 +220,59 @@ test(
     await expect(page.getByText('grouped by Page › State · groups sorted by')).toBeVisible()
   },
 )
+
+test(
+  'a group shows its first ten blocks and then all of them @search',
+  { tag: '@real-only' },
+  async ({ page }) => {
+    await seedSearchBlocks(
+      page,
+      Array.from({ length: 12 }, (_, i) => ({
+        content: `allword ${i}`,
+        todo: 'TODO' as const,
+        priority: i % 2 === 0 ? ('1' as const) : ('2' as const),
+      })),
+    )
+    await seedSearchBlocks(page, [{ content: 'allword done', todo: 'DONE' }])
+    await scopeTo(page, 'allword', 13)
+    await page.getByRole('button', { name: 'Add sort', exact: true }).click()
+    await chooseSelectOption(page, 'Sort field', 'Priority')
+    await chooseSelectOption(page, 'Group by', 'State')
+    const group = page.getByTestId('advanced-query-group-section')
+    const rows = group.first().getByTestId('query-result-item')
+    // Both by priority, the newest first in each: the ten are the first of the twelve.
+    const sorted = [10, 8, 6, 4, 2, 0, 11, 9, 7, 5, 3, 1].map((n) => new RegExp(`^allword ${n}P`))
+    await expect(rows).toHaveText(sorted.slice(0, 10))
+    await group.first().getByRole('button', { name: 'Show all 12', exact: true }).press('Enter')
+    await expect(rows).toHaveText(sorted)
+    await expect(rows.nth(10)).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(rows.nth(11)).toBeFocused()
+    await expect(group.getByRole('button', { name: /Show all|Load more/ })).toHaveCount(0)
+
+    // A ticked task leaves the open group's rows as it leaves its count.
+    await rows.last().getByRole('button', { name: /To do/ }).click()
+    await expect(rows).toHaveCount(11)
+  },
+)
+
+test(
+  'groups the days around New Year as one week, by name @search',
+  { tag: '@real-only' },
+  async ({ page }) => {
+    // Only the names are seen from today, and the browser writes them.
+    await page.clock.setFixedTime(new Date('2026-12-29T12:00:00'))
+    await seedSearchBlocks(page, [
+      { content: 'wkword one', due: '2026-12-28' },
+      { content: 'wkword two', due: '2026-12-31' },
+      { content: 'wkword six', due: '2027-01-01' },
+      { content: 'wkword ten', due: '2027-01-03' },
+      { content: 'wkword win', due: '2027-01-04' },
+    ])
+    await scopeTo(page, 'wkword', 5)
+    await chooseSelectOption(page, 'Group by', 'Date')
+    await expect
+      .poll(() => groupHeaders(page))
+      .toEqual(['This week | 4 blocks', 'Next week | 1 block'])
+  },
+)

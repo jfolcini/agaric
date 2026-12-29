@@ -21,6 +21,7 @@ import type { PlacedTask } from '@/hooks/task-dates'
 import { NO_DATE } from '@/hooks/useDropDay'
 import { useFirstBlocks } from '@/hooks/useFirstBlocks'
 import { useKeepListFocus } from '@/hooks/useListKeyboardNavigation'
+import type { ActiveProjectedAgendaEntry } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { getDateLocale } from '@/lib/date-locale'
 import type { DayEntry } from '@/lib/date-utils'
@@ -39,6 +40,8 @@ interface WeekColumnsProps extends TaskListsProps {
   entries: DayEntry[]
   today: string
   byDay: Map<string, PlacedTask[]>
+  /** The repeating tasks to come, by day. */
+  projected: Map<string, ActiveProjectedAgendaEntry[]>
   overdue: PlacedTask[]
   noDate: PlacedTask[]
   /** The space has a task, so *No date* stands there to take it. */
@@ -54,6 +57,7 @@ function DayColumn({
   today,
   words,
   tasks,
+  projected,
   onAddBlock,
   ...lists
 }: TaskListsProps & {
@@ -61,6 +65,7 @@ function DayColumn({
   today: string
   words: string
   tasks: PlacedTask[]
+  projected: ActiveProjectedAgendaEntry[] | undefined
   onAddBlock: (dateStr: string) => Promise<boolean>
 }): React.ReactElement {
   const { t } = useTranslation()
@@ -111,9 +116,10 @@ function DayColumn({
             {words}
           </button>
         )}
-        {tasks.length > 0 && (
+        {(tasks.length > 0 || projected) && (
           <DayTaskList
             tasks={tasks}
+            projected={projected}
             label={t('journal.dayTasks', { date: displayDate })}
             // On a day gone by the chip says that the task is late.
             headingDate={dateStr >= today ? dateStr : undefined}
@@ -172,6 +178,7 @@ export function WeekColumns({
   entries,
   today,
   byDay,
+  projected,
   overdue,
   noDate,
   anyTasks,
@@ -207,6 +214,7 @@ export function WeekColumns({
               today={today}
               words={words}
               tasks={tasks}
+              projected={projected.get(entry.dateStr)}
               onAddBlock={onAddBlock}
               {...lists}
             />
