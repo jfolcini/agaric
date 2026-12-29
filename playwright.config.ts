@@ -260,6 +260,7 @@ const REAL_BACKEND_SPECS = [
   'template-keeps-fields-6530.spec.ts',
   'templates-view.spec.ts',
   'templates.spec.ts',
+  'ticked-blocks.spec.ts',
   'tooltip-pointer-events.spec.ts',
   'trash-badge.spec.ts',
   'trash-bulk.spec.ts',
