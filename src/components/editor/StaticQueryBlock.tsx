@@ -38,15 +38,12 @@ export function StaticQueryBlock({
   // Capture-phase handler used for query blocks. QueryResult's inner
   // subtree is densely interactive (chevron toggle, edit-pencil, result
   // items that navigate to their parent page, PageLink badges) and those
-  // inner handlers call `stopPropagation()`. That left no reliable
-  // bubble-phase click path for "click anywhere on the query block to
-  // re-enter edit mode" — a plain `.click()` on the block-static element
-  // would always land on a result item and never reach this wrapper.
+  // inner handlers call `stopPropagation()`.
   //
   // Running in the capture phase lets us eagerly focus the block for any
-  // non-interactive target (result item content, empty header area, card
-  // background), while still yielding the click to explicit `<button>` /
-  // `<a>` / `role="link"` elements when those are the actual target.
+  // non-interactive target (the pills, empty header area, card background),
+  // while still yielding the click to a result of the list, which opens it, and
+  // to explicit `<button>` / `<a>` / `role="link"` elements.
   const handleQueryBlockClickCapture = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement
@@ -54,12 +51,14 @@ export function StaticQueryBlock({
       // handle their own clicks, and a table cell's open field. A
       // click in an overlay a result opened (the column picker, a cell's
       // picker sheet or its scrim) reaches here only through React's portal.
-      if (!e.currentTarget.contains(target) || target.closest('button, a, input, [role="link"]')) {
+      if (
+        !e.currentTarget.contains(target) ||
+        target.closest('button, a, input, [role="link"], li[data-query-result]')
+      ) {
         return
       }
       // Otherwise treat the click as "focus this block" (or select, with
-      // modifier keys) and suppress the downstream item-level navigation
-      // that would otherwise send us away to a result's parent page.
+      // modifier keys).
       e.preventDefault()
       e.stopPropagation()
       if ((e.ctrlKey || e.metaKey) && onSelect) onSelect(blockId, 'toggle')
@@ -72,7 +71,7 @@ export function StaticQueryBlock({
   return (
     // Passive container — no role/tabIndex; the inner subtree
     // owns keyboard + focus. Click capture forwards bare-card clicks to
-    // onFocus while yielding to inner button/link targets.
+    // onFocus while yielding to results and inner button/link targets.
     <div
       className="block-static w-full min-h-[1.75rem] rounded-md text-left text-sm coarse:min-h-(--touch-target)"
       data-testid="block-static"

@@ -10,6 +10,7 @@ import {
   QueryResultRowContent,
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
+import { QueryResultTarget } from '@/components/query/QueryResultTarget'
 import { listRowVariants, ROW_BODY_CLASS, ROW_TEXT_CLASS } from '@/components/ui/list-item'
 import { setRowTaskState } from '@/hooks/block-value-write'
 import { useKeepListFocus, useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
@@ -122,82 +123,83 @@ export function QueryResultList({
           .filter(Boolean)
           .join(' ')
         return (
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the li is the focusable list row itself, as in `BlockListItem`; it can't be a <button> because it holds the checkbox
-          <li
-            key={block.id}
-            className={cn(
-              listRowVariants({
-                density,
-                className: cn(
-                  'query-result-item cursor-pointer text-sm',
-                  (shownPage || hasTaskMarks(block)) && 'two-line:items-start',
-                ),
-              }),
-              index === focusedIndex && 'list-cursor',
-            )}
-            data-testid="query-result-item"
-            data-query-result
-            data-row-index={index}
-            // Composed rather than left to the contents: content the inline
-            // renderer drops entirely (a lone `---`) would leave the row
-            // unnamed. Why the string is safe to use as a name: see
-            // `resolveBlockDisplay`.
-            aria-label={rowLabel}
-            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focusable row itself, see above
-            tabIndex={index === focusedIndex ? 0 : -1}
-            onClick={(e) => {
-              e.stopPropagation()
-              // A tap that closes a date's sheet reaches the row through React's tree.
-              if (!e.currentTarget.contains(e.target as Node)) return
-              handleBlockNavigation(block, onNavigate)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                e.stopPropagation()
-                handleBlockNavigation(block, onNavigate)
-              }
-            }}
-          >
-            {block.todo_state ? (
-              <TaskMarkerButton
-                blockId={block.id}
-                textId={`${listId}${block.id}`}
-                todoState={block.todo_state}
-                tabIndex={index === focusedIndex ? 0 : -1}
-                onSetTodo={(_, state) => setRowTaskState(block, state)}
-              />
-            ) : (
-              <ResultTypeIcon block={block} />
-            )}
-            <div className={ROW_BODY_CLASS}>
-              <span
-                id={`${listId}${block.id}`}
-                className={cn(ROW_TEXT_CLASS, 'truncate text-block-sm')}
-              >
-                {displayMarkdown !== null ? (
-                  <QueryResultRowContent content={displayMarkdown} />
-                ) : (
-                  title
-                )}
-              </span>
-              <TaskRowMarks
-                task={block}
-                taskState={block.todo_state}
-                priority={block.priority}
-                dueDate={block.due_date}
-                scheduledDate={block.scheduled_date}
-                tabIndex={index === focusedIndex ? 0 : -1}
-              />
-              {shownPage && (
-                // Plain text, not `PageLink`: the row's own click and Enter open this page.
-                <span className="ml-auto max-w-[120px] shrink-0 truncate text-xs text-muted-foreground two-line:ml-0">
-                  <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
-                  {shownPage}
-                </span>
+          <QueryResultTarget key={block.id} block={block} pageTitle={storedPageTitle ?? title}>
+            {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the li is the focusable list row itself, as in `BlockListItem`; it can't be a <button> because it holds the checkbox */}
+            <li
+              className={cn(
+                listRowVariants({
+                  density,
+                  className: cn(
+                    'query-result-item cursor-pointer text-sm',
+                    (shownPage || hasTaskMarks(block)) && 'two-line:items-start',
+                  ),
+                }),
+                index === focusedIndex && 'list-cursor',
               )}
-            </div>
-          </li>
+              data-testid="query-result-item"
+              data-query-result
+              data-row-index={index}
+              // Composed rather than left to the contents: content the inline
+              // renderer drops entirely (a lone `---`) would leave the row
+              // unnamed. Why the string is safe to use as a name: see
+              // `resolveBlockDisplay`.
+              aria-label={rowLabel}
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focusable row itself, see above
+              tabIndex={index === focusedIndex ? 0 : -1}
+              onClick={(e) => {
+                e.stopPropagation()
+                // A tap that closes a date's sheet reaches the row through React's tree.
+                if (!e.currentTarget.contains(e.target as Node)) return
+                handleBlockNavigation(block, onNavigate)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  handleBlockNavigation(block, onNavigate)
+                }
+              }}
+            >
+              {block.todo_state ? (
+                <TaskMarkerButton
+                  blockId={block.id}
+                  textId={`${listId}${block.id}`}
+                  todoState={block.todo_state}
+                  tabIndex={index === focusedIndex ? 0 : -1}
+                  onSetTodo={(_, state) => setRowTaskState(block, state)}
+                />
+              ) : (
+                <ResultTypeIcon block={block} />
+              )}
+              <div className={ROW_BODY_CLASS}>
+                <span
+                  id={`${listId}${block.id}`}
+                  className={cn(ROW_TEXT_CLASS, 'truncate text-block-sm')}
+                >
+                  {displayMarkdown !== null ? (
+                    <QueryResultRowContent content={displayMarkdown} />
+                  ) : (
+                    title
+                  )}
+                </span>
+                <TaskRowMarks
+                  task={block}
+                  taskState={block.todo_state}
+                  priority={block.priority}
+                  dueDate={block.due_date}
+                  scheduledDate={block.scheduled_date}
+                  tabIndex={index === focusedIndex ? 0 : -1}
+                />
+                {shownPage && (
+                  // Plain text, not `PageLink`: the row's own click and Enter open this page.
+                  <span className="ml-auto max-w-[120px] shrink-0 truncate text-xs text-muted-foreground two-line:ml-0">
+                    <PageIcon pageId={block.page_id ?? ''} className="me-1 align-[-1px]" />
+                    {shownPage}
+                  </span>
+                )}
+              </div>
+            </li>
+          </QueryResultTarget>
         )
       })}
     </ul>

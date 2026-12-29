@@ -11,6 +11,7 @@ import {
   QueryResultRowContent,
   useRefTitleResolver,
 } from '@/components/query/QueryResultRowContent'
+import { QueryResultTarget } from '@/components/query/QueryResultTarget'
 import { QUERY_VALUE_CLASS, QueryTableCell } from '@/components/query/QueryTableCell'
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { setRowTaskState } from '@/hooks/block-value-write'
@@ -185,32 +186,34 @@ export function QueryResultTable({
                             />
                           )}
                           <div className="min-w-0 flex-1">
-                            <button
-                              type="button"
-                              id={`${tableId}${block.id}`}
-                              className={cn(
-                                'touch-hit-area focus-ring-visible block max-w-full rounded-sm text-left font-note hover:underline',
-                                roomy && 'min-w-full',
-                              )}
-                              // See `resolveBlockDisplay` for why this string is
-                              // safe as a name.
-                              aria-label={title}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                if (onOpen) onOpen(block)
-                                else handleBlockNavigation(block, onNavigate)
-                              }}
-                            >
-                              {/* Inside, for a clipped button would clip its touch area too. */}
-                              <span className="block truncate">
-                                <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
-                                {displayMarkdown !== null ? (
-                                  <QueryResultRowContent content={displayMarkdown} />
-                                ) : (
-                                  title
+                            <QueryResultTarget block={block} pageTitle={row.pageTitle ?? title}>
+                              <button
+                                type="button"
+                                id={`${tableId}${block.id}`}
+                                className={cn(
+                                  'touch-hit-area focus-ring-visible block max-w-full rounded-sm text-left font-note hover:underline',
+                                  roomy && 'min-w-full',
                                 )}
-                              </span>
-                            </button>
+                                // See `resolveBlockDisplay` for why this string is
+                                // safe as a name.
+                                aria-label={title}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (onOpen) onOpen(block)
+                                  else handleBlockNavigation(block, onNavigate)
+                                }}
+                              >
+                                {/* Inside, for a clipped button would clip its touch area too. */}
+                                <span className="block truncate">
+                                  <PageIcon pageId={block.id} className="me-1 align-[-1px]" />
+                                  {displayMarkdown !== null ? (
+                                    <QueryResultRowContent content={displayMarkdown} />
+                                  ) : (
+                                    title
+                                  )}
+                                </span>
+                              </button>
+                            </QueryResultTarget>
                           </div>
                         </div>
                       ) : (

@@ -3,6 +3,7 @@ import {
   expect,
   focusBlock,
   openPage,
+  pageTitle,
   reopenPage,
   replaceEditorText,
   saveBlock,
@@ -10,6 +11,7 @@ import {
   test,
   typeSlashCommand,
   waitForBoot,
+  writeQueryBlock,
 } from './helpers'
 
 /**
@@ -494,6 +496,14 @@ test.describe('Query result interactions @editor @search', () => {
 
     // Results should be hidden after collapse
     await expect(queryResult.locator('[data-testid="query-result-item"]')).not.toBeVisible()
+  })
+
+  test('a press on a result opens it, not the query', async ({ page }) => {
+    const query = await writeQueryBlock(page, 'tag:work')
+    const result = query.getByTestId('query-result-item').filter({ hasText: 'Projects' }).first()
+    // The text, which is no control of its own.
+    await result.click({ position: { x: 80, y: 10 } })
+    await expect(pageTitle(page)).toHaveText('Projects')
   })
 
   test('query result shows the task checkbox for task blocks', async ({ page }) => {

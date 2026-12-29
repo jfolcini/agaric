@@ -7,12 +7,14 @@
  */
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   carryOver,
   centerOf,
   dndClickGuardLifted,
   expect,
   expectNoHorizontalOverflow,
+  ipc,
   navigateToView,
   renderedFrame,
   seedSearchBlocks,
@@ -192,6 +194,75 @@ test('a card dragged onto another column moves there, and the toast takes it bac
 
   await moveCard(page, 'DOING', 'Board spec dragged', 'TODO')
   await expect(card(page, 'TODO', 'Board spec dragged')).toHaveCount(1)
+})
+
+/** Carry the card with `text` from TODO to a point, let go there, and see it moved. */
+async function dropAt(page: Page, text: string, x: number, y: number): Promise<void> {
+  await page.mouse.move(x, y, { steps: 10 })
+  await expect(page.getByTestId('query-board-drag-overlay')).toHaveText(text)
+  await renderedFrame(page)
+  await page.mouse.up()
+  await dndClickGuardLifted(page)
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Moved to' })).toBeVisible()
+}
+
+test('a card let go below the last card of a short column lands in that column @search', async ({
+  page,
+}) => {
+  await seedSearchBlocks(page, [{ content: 'Board spec below', todo: 'TODO' }])
+  await openStateBoard(page)
+  await page.getByRole('searchbox').fill('board spec below')
+  await expect(page.getByTestId('query-board-card')).toHaveCount(1)
+  const done = await column(page, 'DONE').boundingBox()
+  const from = await centerOf(card(page, 'TODO', 'Board spec below'), 'card')
+  if (done === null) throw new Error('the column has no box')
+
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await dropAt(page, 'Board spec below', done.x + done.width / 2, from.y + 200)
+  await expect(card(page, 'DONE', 'Board spec below')).toHaveCount(1)
+})
+
+test('the board stays where a card was dropped @search', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await seedSearchBlocks(page, [{ content: 'Board spec far', todo: 'TODO' }])
+  await openStateBoard(page)
+  await page.getByRole('searchbox').fill('board spec far')
+  await expect(page.getByTestId('query-board-card')).toHaveCount(1)
+  const pane = page.getByTestId('query-board').locator('[data-slot=scroll-area-viewport]').first()
+  const left = () => pane.evaluate((el) => el.scrollLeft)
+  const from = await centerOf(card(page, 'TODO', 'Board spec far'), 'card')
+
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(965, from.y, { steps: 20 })
+  await expect
+    .poll(() => pane.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft))
+    .toBeLessThan(1)
+  const held = await left()
+  expect(held).toBeGreaterThan(250)
+  await dropAt(page, 'Board spec far', 850, from.y)
+  await expect(card(page, 'No value', 'Board spec far')).toHaveCount(1)
+  expect(await left()).toBe(held)
+})
+
+test('a card is as wide as its column, whatever its page is called @search', async ({ page }) => {
+  const long = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: `Board spec ${'and a long name '.repeat(6)}`.trim(),
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  await seedSearchBlocks(page, [{ content: 'Board spec wide', todo: 'TODO', parentId: long }])
+  await openStateBoard(page)
+  await page.getByRole('searchbox').fill('board spec wide')
+  const wide = card(page, 'TODO', 'Board spec wide')
+  await expect(wide).toHaveCount(1)
+  const [col, item] = await Promise.all([
+    column(page, 'TODO').boundingBox(),
+    wide.locator('xpath=ancestor::li').boundingBox(),
+  ])
+  if (col === null || item === null) throw new Error('no box')
+  expect(item.x + item.width).toBeLessThanOrEqual(col.x + col.width)
 })
 
 test.describe('The board on a touch tablet @search @mobile', () => {
