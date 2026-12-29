@@ -2,6 +2,7 @@
 # Keyboard
 
 Every action in Agaric is keyboard-reachable.
+The shortcuts work on every keyboard layout: on a Russian or Greek one, `Ctrl` with the key that is `K` on a US keyboard is `Ctrl+K`, and on a French one `Ctrl` with a key of the digit row is its digit, without `Shift` (all but `Ctrl+6`, whose key is the `-` that zooms out).
 The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`, `/help`, or Settings → About) show them with your own changes.
 
 ## Where to customise
@@ -14,6 +15,7 @@ A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults*, beside the search field, resets every row after a confirmation; it is off while nothing is customised.
 Your bindings are kept on this device and apply at once to every open window.
 A shortcut that another action in the same context already uses is flagged *Conflicts with: …* as you type it; you can save it all the same.
+*Navigation*, *Editing*, *Block tree* and *Editor formatting* are one context, the block being edited.
 The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the sidebar outside it) is not a conflict.
 
 ## What's not rebindable
@@ -120,8 +122,8 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+Alt+←` / `Ctrl+Alt+→` | Back / forward, as the header's arrows. The mouse's back and forward buttons do the same, for desktops that keep `Ctrl+Alt+←/→` for workspaces |
 | `?` | Open the *Quick reference*: every shortcut with your keys, the Markdown syntax and the `agaric://` links |
 | `Escape` | Close all overlays; clear selection. In Focus mode, the last press leaves it: from a block, the first leaves the block, the second clears its selection, the third leaves Focus mode |
-| `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical) |
-| `Ctrl+B` | Toggle the sidebar (only when focus is outside the editor); in Focus mode, leave it |
+| `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical), also while typing; on macOS only outside a text, where `⌥` with a digit types a character. The digits are the top row's: on Windows `Alt` with the number pad types a character |
+| `Ctrl+B` | Toggle the sidebar (outside the editor, a search or name field included); in Focus mode, leave it |
 | `F11` | Focus mode on or off, also while typing |
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open a page in a new tab (desktop): the palette's page search opens, pages before commands, and the page picked or created there opens in a new tab |
@@ -136,7 +138,7 @@ The global shortcuts follow Obsidian's.
 | `Space`, `←` / `→`, `Space` | On a focused tab: pick it up, move it, drop it; `Escape` puts it back (desktop) |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; the level is kept per device and shown in Settings → Appearance → Zoom) |
 | `+` / `-` / `0` (in the Graph view or an image viewer) | Zoom in / out / reset |
-| `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open [Quick capture](journal-and-agenda.md#quick-capture), from anywhere, even while the app is in the background (desktop; the first row of Settings → Keyboard) |
+| `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open [Quick capture](journal-and-agenda.md#quick-capture), from anywhere, even while the app is in the background (desktop; the first row of Settings → Keyboard). On Linux under Wayland it works only while Agaric is in front |
 
 ## Journal
 
